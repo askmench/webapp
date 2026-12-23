@@ -1,6 +1,5 @@
 // App 3904955 on mench.com: Test Cases (@TestCases). What people come here to do, gone through from end to end.
-// Shervin, 22 December 2026, 1:27 pm: "Add the journeys people depend on: sign in, publish, ask an AI, a guest's message, a task
-// given and done." Of the 138 cases there were, 97 ask whether an address answers, and none did what a person does.
+// Of the 138 cases there were, 97 ask whether an address answers, and none did what a person does.
 //
 //   tried        signing in, joining, publishing, and a task given and finished are done for real, by the code that does them for
 //                everybody, inside one change to the ledger that is always taken back (trial). Nobody ever sees it, nothing of it

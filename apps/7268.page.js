@@ -1,6 +1,5 @@
-  // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
-  // name and description. One is left (Shervin, 13 December 2026: Duplicate Posts, Icon Search and Tree Lister are removed):
-  // the users that share a name, an email or a phone number, hidden from the App Store.
+  // The apps that read what the ledger already holds: one table each, read live, with the app's own name and description.
+  // One is left: the users that share a name, an email or a phone number, hidden from the App Store.
   views.userdupes = async arg => { return reportPage('SourceDuplicates', arg); };
   async function reportPage(app, arg) {
     const sp = new URLSearchParams(location.search), post = arg || sp.get('post') || '', words = sp.get('q') || '';

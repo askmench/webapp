@@ -3,9 +3,9 @@
      tries it with the service and, if it is accepted, keeps it on the member's Follow link, a private value. From then on a post of theirs
      that references the app is answered by it, in public, as a reply written by the exact model. The same window, opened
      from the app's profile, changes the model, replaces the key, or removes the connection (the follow stays). */
-  // The window of a member's connection to an AI app (Shervin, 10 December, 2:40 pm): with none, it makes one, a user they
-  // name, with their key; with one, it is that connection's: the versions its key can use, a new key, its removal. Following
-  // the app opens it with fresh set, offering a connection and asking for nothing: a follow keeps no key.
+  // The window of a member's connection to an AI app: with none, it makes one, a user they name, with their key; with one,
+  // it is that connection's: the versions its key can use, a new key, its removal. Following the app opens it with fresh
+  // set, offering a connection and asking for nothing: a follow keeps no key.
   aiOpen = windowOnce(aiOpen);                              // it reads the app before it opens (page/onewindow.js)
   async function aiOpen(handle, fresh) {
     let u = null; try { u = await get('/api/user/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
@@ -36,9 +36,9 @@
         + '<p class="aiuse" data-aiuse></p><div class="aishare" data-aishare></div><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
         + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + addressField(true) + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
         + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
-      // Shared keys (Shervin, 10 December): the workspaces this member made or is a member of, each a press that shares this
-      // connection with it or stops. A post that names a workspace it is shared with is answered with this key for that
-      // workspace's people, who never see the key; the answer says whose key paid, and the cost is this member's.
+      // Shared keys: the workspaces this member made or is a member of, each a press that shares this connection with it or
+      // stops. A post that names a workspace it is shared with is answered with this key for that workspace's people, who
+      // never see the key; the answer says whose key paid, and the cost is this member's.
       const shareDraw = () => get('/api/ai/shares?app=' + encodeURIComponent(u.handle)).then(r => { const box = d.querySelector('[data-aishare]'); if (!box || !r || !r.ok || !(r.workspaces || []).length) return;
         box.innerHTML = '<h3>' + Hx('SayShareWithATeam', "Share with a team") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnTheNotesTha4fu0', "Its people are answered with this key on the notes that name the team. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the team's own.") + '</p>'
           + '<p class="aiws">' + r.workspaces.map(w => '<button type="button" class="pfchip" data-aishare-ws="' + esc(w.handle) + '" data-app="' + esc(u.handle) + '" aria-pressed="' + (w.shared ? 'true' : 'false') + '">' + coverIcon(w.cover, 'users') + '<span>' + esc(w.name) + '</span></button>').join('') + '</p>'; }).catch(() => {});
@@ -78,11 +78,10 @@
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.', r.open);
-      // their first AI app: what it can do for them by itself, none of it on until they turn it on (Shervin, 15 and 22 December 2026)
+      // their first AI app: what it can do for them by itself, none of it on until they turn it on
       if ((r.features || []).length) { const at = d.querySelector('[data-aidone]'); if (at) at.insertAdjacentHTML('afterend', '<p class="say aifon1">' + icon('wand-magic-sparkles') + ' '
         + Hx('SayCanAlsoDoTheseForYouByItselfNoneIsOnUntilYou83zm', "{} can also do these for you by itself: {}. None is on until you turn it on, in {}.", '<b>@' + esc(app) + '</b>', r.features.map(x => '<b>' + esc(x.name) + '</b>').join(', '), '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>'); }
-      // every new connection says who their default AI is, with a press to make this one it (Shervin, 13 December 2026: "we're going
-      // to notify them of who the current default AI is, and they would have the chance to switch")
+      // every new connection says who their default AI is, with a press to make this one it
       if (r.default && r.default.now) { const at = d.querySelector('.aifon1') || d.querySelector('[data-aidone]'), D = r.default; if (at) at.insertAdjacentHTML('afterend', '<p class="say aidfnow">' + icon('star') + ' <span>'
         + (D.mine ? Hx('SayIsYourItAnswersANoteThatReferences0hlk', "{} is your {}: it answers a note that references {}.", '<b>' + esc(D.now.name) + '</b>', esc(D.name), '<b>@' + esc(D.handle) + '</b>')
           : Hx('SayYourIsStill0ka1', "Your {} is still {}.", esc(D.name), '<b>' + esc(D.now.name) + '</b>')) + '</span>'

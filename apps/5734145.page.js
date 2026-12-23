@@ -1,16 +1,12 @@
-  /* Teams (born @Workspaces; the server's side is apps/5734145.js, and who is in a team and what that opens is teams.js). The teams a
-     member opens, as a tree in which a whole company is set out in a few minutes (Shervin, 18 December 2026, 5:39 am: "a user can
-     hierarchically manage the Teams by dropping them into one another"; 22 December, 1:28 pm: "Rework the Teams app so I can organize
-     a whole company in it in a few minutes, on a computer or a phone ... It should respond at once and save in the background").
+  /* Teams (born @Workspaces; the server's side is apps/5734145.js, and who is in a team and what that opens is teams.js). The
+     teams a member opens, as a tree in which a whole company is set out in a few minutes.
 
      What is pressed shows at once. The tree is this page's own (wsSeen.list): a change is made in it, then sent, one after the
      other (teamsSave), and the answer to the last brings the tree as the ledger has it. One that is refused says why, and the
      tree is read again. A move is undone from the line at the foot of the window, or with Ctrl or Cmd and Z (teamsUndo).
 
-     The same tree stands beside the tasks (Shervin, 22 December 2026, 5:57 pm: "I should be able to organize that hierarchy from
-     either the Tasks app or the Teams app. On both apps, it should show the same hierarchical structure of my teams"). It is this
-     code there too, from the same reading of the ledger: teamsDraw draws whichever of the two is on the page, and only what a
-     line says differs (teamsLine here, tasksTeam in apps/3897375.page.js).
+     The same tree stands beside the tasks. It is this code there too, from the same reading of the ledger: teamsDraw draws
+     whichever of the two is on the page, and only what a line says differs (teamsLine here, tasksTeam in apps/3897375.page.js).
 
        this file                     the tree, the box that finds and adds, a team's line and its menu
        apps/5734145.page.move.js     carrying teams, choosing several, "Move under", the arrow keys
@@ -193,9 +189,8 @@
   /* ---------- a line, and the list of them ---------- */
   const teamsHid = w => teamsAbove(w).some(x => teamsShut().has(x.id));      // folded away with a team above it
   const teamsAway = w => !!w.archived || teamsAbove(w).some(x => x.archived);
-  /* At the end of a line, two numbers, each under its picture at the head of the list: the people, and the teams under it (Shervin,
-     22 December 2026, 6:22 pm: "two icons for a member and a team icon at the very top, and then below those icons, you just put a
-     number"). Resting on one says what it counts */
+  /* At the end of a line, two numbers, each under its picture at the head of the list: the people, and the teams under it.
+     Resting on one says what it counts */
   const teamsPeople = w => { const all = w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)), own = w.direct === undefined ? w.members : w.direct;
     return (own < w.members ? Tx('SayInItOnlyInTeamsUnderIt70wa', "{}: {} in it, {} only in teams under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayStaffOfItsConnections1ycz', "{} staff of its connections", n(w.staff)) : ''); };
   const teamsNums = w => { const put = teamsAway(w), under = teamsWith(w).slice(1).filter(x => put || !teamsAway(x)), k = under.length, near = under.filter(x => x.under === w.id).length;

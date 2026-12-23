@@ -14,16 +14,15 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
   // Where an app that takes a post or a user opens, once it has been given one. {Followers} and {Followings} are the
   // entries of a profile's menu, by the handles the ledger gives them.
   const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}', doc: '/doc/{post}', json: '/json/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}',
-    // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in the page's code)
+    // every view is an app: a post's page and a user's page open on what they are given, and the windows that write a post or a
+    // user open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}',
     // two pages of their own that open on a post they are given: a task in its window over Tasks, a loop opened in Loops
     tasks: '/tasks?task={post}', loops: '/loops?loop={post}',
     // and Domains, which asks for nothing: a note that names it leads to the maker of a site (the note #ConnectYourDomain does)
     domains: '/domains?from={post}' };
-  // Where each live app that opens on a post opens with one, by the handle the app has today (Shervin, 14 December 2026,
-  // 5:23 pm: "if a certain post references a user that is an app, then that reference in the preview should transform to a
-  // link to that app (where this post is loaded), so they can essentially load this post via the app directly as well. In
-  // that way, it's kind of like a shortcut"). The page sends a post's reference to one of these apps there, with the post.
+  // Where each live app that opens on a post opens with one, by the handle the app has today. The page sends a post's
+  // reference to one of these apps there, with the post.
   async function appsOnPost() {
     const at = Object.entries(APP_OPEN).filter(([b, to]) => /^\/[^:]*\{post\}/.test(to) && (APP_STATE[b] || [])[0] === 'live');
     const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [at.map(([b]) => ids[b] || ids[b.toLowerCase()]).filter(Boolean)]);
@@ -33,10 +32,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
       out[String(r.handle).toLowerCase()] = to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(r.handle).toLowerCase());      // an address is the app's handle as the ledger spells it today
       opens.set(Number(r.id), out[String(r.handle).toLowerCase()]);
     }
-    // What an app reads beside itself (Shervin, 16 December 2026, 12:16 pm: "@ToDo opens Tasks"): a user an app holds by a
-    // link of the type @AppReads leads to that app too, with the post. Tasks reads the user that makes a post a task, so a
-    // post's @ToDo opens that task in Tasks. The ledger says which: a link from another app to another user adds one, with
-    // no change here. An app's own handle is never taken by this.
+    // What an app reads beside itself: a user an app holds by a link of the type @AppReads leads to that app too, with the
+    // post. Tasks reads the user that makes a post a task, so a post's @ToDo opens that task in Tasks. The ledger says
+    // which: a link from another app to another user adds one, with no change here. An app's own handle is never taken by
+    // this.
     const reads = Number(ids.appreads) || 0;
     if (reads && opens.size) for (const r of await q(`SELECT l.user_in AS app, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [reads, [...opens.keys()]])) {
@@ -71,13 +70,15 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     payroll: ['live', 'self', () => Sx('SayYourPayrollHistoryFivePayrollsAPageEachWithW5gwq', "Your payroll history, five payrolls a page, each with what it paid you, and your reimbursements, added with a photo of the receipt; whoever runs a team, its payroll period by period")],
     multicalendar: ['live', 'self', () => Sx('SayEveryPropertyGenieIsOnForOnOneCalendarEachRe91sh', "Every property Genie is on for on one calendar, each reservation from its check-in to its check-out")],
     channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
-    // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
+    // every view is an app: the two pages that had none, and the four windows that write a post or a user
     post: ['live', '', () => Sx('SayANoteOnItsOwnPageAtItsHashtag12x4', "A note on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayASourceOnItsOwnPageAtAndItsHandle19t8', "A source on its own page, at @ and its handle")],
     newidea: ['live', '', () => Sx('SayTheWindowANoteOrAReplyIsWrittenIn', "The window a note or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewSourceIsMadeInForMembersWhoHold2zyc', "The window a new source is made in, for members who hold the superpower of Ideation")],
     ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesANote', "The window where an author changes a note")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereASourceIsChangedItsNameHandleP7r9a', "The window where a source is changed: its name, handle, picture and description")],
     backgroundview: ['live', 'self', () => Sx('SayEverythingTheServerDoesByItselfEachBackgroun6h5l', "Everything the server does by itself: each background job with when it last ran and will next, what it did, and whether one is late, failing or paused")],
     testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayNotesThatRunAgainAndAgainAtTheTimesEachOneSa0zjx', "Notes that run again and again, at the times each one says: the AI models a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll5a8r', "Where a new member starts: people and hashtags to follow, an AI model to connect, a first note")], feed: ['live', 'self', () => Sx('SayNotesFromAcrossMenchForYouRankedForEachReade0zc8', "Notes from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIModelsAtTheFootO6l8m', "Who to follow, starting with the AI models: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], ideation: ['live', '', () => Sx('SayWritingAndEditingNotesInAWindowOverAnyPage0t9z', "Writing and editing notes, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndNotesWhileYouType2ynl', "People and notes, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
-    history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
+    history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps: the chain itself and a chain's type are users History and Stats name their parts by. The old
+platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no
+address but their user's */ 
     json: ['live', '', () => Sx('SayANotesWholeSequenceAsJSONAtItsAddressFollowe1hrg', "A note's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayANotesWholeSequenceAsOneDocumentAtItsAddress8pa7', "A note's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
     up: ['live', '', () => Sx('SayFollowingOnAProfile5rin', "Following, on a profile")], community: ['live', '', () => Sx('SayFollowersOnAProfile58rx', "Followers, on a profile")], 
     tree: ['live', '', () => Sx('SayTheWalkThroughATreeStartOnANoteThatLeadsSome8jds', "The walk through a tree: Start on a note that leads somewhere")], treemap: ['live', '', () => Sx('SayInTheMenuOfANoteForItsAuthorAndAdministrator75aq', "In the menu of a note, for its author and administrators")], sheet: ['live', '', () => Sx('SayANotesMembersAndWhatEachAnsweredAtItsAddress2hua', "A note's members and what each answered, at its address followed by a hashtag (its author and administrators)")], 
@@ -91,7 +92,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     presentation: ['live', '', () => Sx('SayANotesWholeTreeAsSlidesOneNoteASlideAtItsAdd8m5t', "A note's whole tree as slides, one note a slide, at its address followed by a hashtag")],
     agreements: ['live', 'self', () => Sx('SayTheNotesOfYoursThatAskForASignatureEverySign0pxp', "The notes of yours that ask for a signature, every signature collected on each, and what you signed")],
     drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio8774', "Your files, and every sheet, document and presentation you opened of a note")],
-    // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
+    // only what the ledger places under @apps is listed here
   };
   // The apps of the old platform, read from the ledger (the users under @apps), each with where it stands here.
   // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
@@ -110,15 +111,14 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
-    // Apps and connectors are apart (Shervin, 12 December 2026, 12:04 pm: "any kind of app that must be connected externally,
-    // we would label that as a connector ... Let's keep it that way moving forward"). An app that needs a connection to
-    // something outside Mench is a connector, and is in Connectors alone, not in the App Store: an AI app that speaks to an
-    // outside service (ChatGPT, Claude, Gemini AI, Grok: Connectors lists them under AI Models), and any app placed in one of
-    // Connectors' groups. What works on Mench itself (stats, sheets, messages, All AI Agents, which asks the member's own
-    // connections) stays an app. Its page and its place on the ledger are as they were.
+    // Apps and connectors are apart. An app that needs a connection to something outside Mench is a connector, and is in
+    // Connectors alone, not in the App Store: an AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok:
+    // Connectors lists them under AI Models), and any app placed in one of Connectors' groups. What works on Mench itself
+    // (stats, sheets, messages, All AI Agents, which asks the member's own connections) stays an app. Its page and its place
+    // on the ledger are as they were.
     const connector = r => r.connector === true || !!(talks.get(Number(r.id)) || {}).service;
     const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY ${ledgerOrder.UNDER('')}`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
-    // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
+    // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
         st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheNote4cyj', "Follow it and connect your own key: it answers the notes where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
@@ -131,7 +131,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
       .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
     const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
     // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
-    // makes users (Shervin, 12 December), so New User is in the App Store of a member who holds it
+    // makes users, so New User is in the App Store of a member who holds it
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
     return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
   }

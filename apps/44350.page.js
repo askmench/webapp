@@ -1,5 +1,5 @@
-  /* Presentation (the ledger's own app @presentation, brought to life on 12 December): a post's whole tree as slides, one
-     post a slide, in the order the tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
+  /* Presentation (the ledger's own app @presentation): a post's whole tree as slides, one post a slide, in the order the
+     tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
   const pres = { tag: '', i: 0, n: 0, x: null };
   const presShow = i => { const box = $('pres'); if (!box) return; pres.i = Math.max(0, Math.min(pres.n - 1, i));
     box.querySelectorAll('.psl').forEach((s, j) => { s.hidden = j !== pres.i; if (s.hidden) s.querySelectorAll('video, audio').forEach(v => v.pause()); });

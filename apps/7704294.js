@@ -1,10 +1,10 @@
-// App 7704294 on mench.com: Genie AI (@GenieAI), as it was named on 16 December 2026.
-/* Genie AI (Shervin, 16 December 2026, 1:44 am): "We need another app called Genie AI, and that Genie AI basically would be a
-   portal, similar to how you see a user interface for ChatGPT or Claude ... Genie AI would be giving information on the
-   properties and the reservations to the guest and assisting them with their reservation as a hospitality assistant ...
-   Every time an inbound message comes, we want to scan that to see what the intent is and if we can match it to one of
-   the skills ... If it does, then we map that, suggest that, and go through the responding process if we have high
-   confidence. If we don't, then we leave it as pending for a human to review."
+// App 7704294 on mench.com: Genie AI (@GenieAI).
+/* Genie AI: "We need another app called Genie AI, and that Genie AI basically would be a portal, similar to how you see a
+   user interface for ChatGPT or Claude ... Genie AI would be giving information on the properties and the reservations to the
+   guest and assisting them with their reservation as a hospitality assistant ... Every time an inbound message comes, we want
+   to scan that to see what the intent is and if we can match it to one of the skills ... If it does, then we map that,
+   suggest that, and go through the responding process if we have high confidence. If we don't, then we leave it as pending
+   for a human to review."
 
    One reading does all of it. A guest's message is read once by the AI app its member chose for the AI feature
    @GenieGuestReplies (apps/3895805.js), with that member's own key: Mench pays for no AI. It is told what is known of
@@ -208,8 +208,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   }
 
   /* ---------- what else it may tell: a PMS's custom fields, as whoever runs the project chose ----------
-     Shervin's check-in and check-out instructions and his house rules are custom fields of his PMS, beside the cleaning
-     budgets and the lockbox codes: which of them a guest is told is his to say, field by field. A link of the type
+     Check-in and check-out instructions and house rules can be custom fields of a PMS, beside cleaning budgets and
+     lockbox codes: which of them a guest is told is said field by field, by whoever runs the team. A link of the type
      @GenieTells from the field to the project, written by whoever runs the project; its value is who is told and what the
      field is of (near:Listings), or off. The newest word of whoever runs the project stands. */
   const toldKept = new Map();                                   // project → { at, list }: read for every message, so kept half a minute

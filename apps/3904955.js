@@ -1,10 +1,10 @@
-// App 3904955 on mench.com: Test Cases (@TestCases), as it was named on 15 December 2026. Until then this file was health.js.
-// Test Cases (@TestCases; Shervin, 9 December 2026): an index of everything that has to hold for Mench and its chain to
-// work, and a check of all of it each time the app is opened. When every case passes the site is whole; when one does
-// not, the page says which, and what it found, in words that can be handed to whoever (a person or an AI) will put it right.
+// App 3904955 on mench.com: Test Cases (@TestCases). Test Cases (@TestCases): an index of everything that has to hold for
+// Mench and its chain to work, and a check of all of it each time the app is opened. When every case passes the site is
+// whole; when one does not, the page says which, and what it found, in words that can be handed to whoever (a person or an
+// AI) will put it right.
 //
 //   a case       one thing that has to be true ("Every chain follows the one before it"). It is a user on the ledger,
-//                placed under its group, written once as @Shervin: its name is the statement, its description says
+//                placed under its group: its name is the statement, its description says
 //                what is looked at. Rename it or reword it on the ledger and the page follows
 //   a group      the cases of one part of the site, in the ledger's order, placed under @TestCases
 //   the ledger's own lists as cases
@@ -19,7 +19,7 @@
 //                or for what a page reads, or asks a service whether it is there. A run is kept for twenty seconds,
 //                so two readers do not run it twice; Run Again runs it afresh. Nobody else starts one, but the server
 //                itself, every fifteen minutes (@JobTestCases), so a failure is in the log without anyone looking
-//   asked twice  (Shervin, 12 December 2026: "the test cases app is not passing 100%") a case that fails is asked once
+//   asked twice a case that fails is asked once
 //                more, by itself, when the others are done. A run asks several things at once of a server that is
 //                answering its readers too: a page can take longer than it is given, a connection can be waited for. A
 //                case that passes when it is asked alone was held up, and is not broken; it says what it found the first
@@ -131,11 +131,9 @@ const RUN = {
   },
   async TestSiteKeyReady(x) {
     const k = await x.keys();
-    if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadNeitherTheSettingMEN8dkm', "The site key could not be read: neither the setting MENCH_SITE_KEY nor a keyring in the database holds one"));
-    // where it is read from (Shervin, 12 December 2026: the key is a setting, and the table that held it is gone)
-    const where = x.keyKept ? await x.keyKept() : 'table';
-    return pass(where === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere3fgq', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it")
-      : where === 'table' ? Sx('SayReadFromTheTableMenchKeyringWhereItIsStillKe6pi0', "Read from the table mench.keyring, where it is still kept: set MENCH_SITE_KEY to the same key, and the next start drops the table")
+    if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadTheSettingMENCHSITEK99n8', "The site key could not be read: the setting MENCH_SITE_KEY holds none"));
+    // where it is read from
+    return pass(await x.keyKept() === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere3fgq', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it")
       : Sx('SayAKeyForThisRunOnlyEverySignInEndsWhenTheServ67ze', "A key for this run only: every sign-in ends when the server stops"));
   },
   async TestPrivateListed(x) {

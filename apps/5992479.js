@@ -4,12 +4,12 @@
 const born = require('../born'), engine = require('../skills');
 
 module.exports = ({ ai, api, myData, q }) => {
-  // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made themselves, newest first, each
-  // as one line: a user by its picture and name, a post by the first line of its words. `total` counts all of them.
-  // AI Chats (Shervin, 12 December 2026, 4:44 pm): the conversations a member started with AI agents, newest first. A chat
-  // starts with a post of theirs that references an AI app, a version of one, or a collection of them (all agents, every
-  // model, @Auto), and that does not itself answer an AI's post: a reply to an answer belongs to the chat it continues. For
-  // each: its first line, how many answers the agents wrote anywhere under it, and which agents. Only the member's own.
+  // Recently Created: the users and posts a member made themselves, newest first, each as one line: a user by its picture
+  // and name, a post by the first line of its words. `total` counts all of them.
+  // AI Chats: the conversations a member started with AI agents, newest first. A chat starts with a post of theirs that
+  // references an AI app, a version of one, or a collection of them (all agents, every model, @Auto), and that does not
+  // itself answer an AI's post: a reply to an answer belongs to the chat it continues. For each: its first line, how many
+  // answers the agents wrote anywhere under it, and which agents. Only the member's own.
   async function aiChats(me, { before = '', n = 10 } = {}) {
     const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60), REPLY = [31834, 42337, 1734047];
     const every = await ai.apps(), apps = every.filter(a => !a.beside), sets = await api.aiSets(), appOf = new Map(apps.map(a => [Number(a.id), a]));

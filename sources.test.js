@@ -1,9 +1,8 @@
 // What holds for every source of the site, whoever wrote it. Run: node sources.test.js
 //
-// Several hands write these files at once. A name given to two functions in one scope is no error to JavaScript: the
-// later one silently takes the place of the earlier, and whatever called the earlier now calls the other. On 9 December
-// apps/3900164.js held two functions called changesOf, and the list of the price changes an administrator approved was answered
-// by the one that lists the changes still waiting: it showed nothing, and no test said so.
+// Several hands write these files at once. A name given to two functions in one scope is no error to JavaScript: the later one
+// silently takes the place of the earlier, and whatever called the earlier now calls the other. It happened: a list of approved
+// changes was answered by the function that lists the ones still waiting, showed nothing, and no test said so.
 //
 // The check needs a parser (acorn, a development package). Without one it is skipped, and says so.
 'use strict';

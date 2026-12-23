@@ -64,9 +64,9 @@
   const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
   const wsMine = () => (tk.data ? tk.data.workspaces : []).filter(w => w.member || w.follows);
   const wsBy = handle => (tk.data ? tk.data.workspaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
-  /* The teams stand under each other here as they do in Teams (Shervin, 22 December 2026, 1:28 pm: "Tasks has its own list of 27
-     teams, and the tree doesn't reach them"), and come in that order. wsAbove: the ones above one, nearest first; wsWithin:
-     one and every team under it, since its list and its number hold their tasks too; wsDeep: how far in one is drawn in a list */
+  /* The teams stand under each other here as they do in Teams, and come in that order. wsAbove: the ones above one, nearest
+     first; wsWithin: one and every team under it, since its list and its number hold their tasks too; wsDeep: how far in one is
+     drawn in a list */
   const wsAbove = w => { const out = []; for (let x = w && w.under ? wsBy(w.under) : null; x && !out.includes(x); x = x.under ? wsBy(x.under) : null) out.push(x); return out; };
   const wsWithin = handle => { const low = String(handle).toLowerCase(); return new Set([low, ...(tk.data ? tk.data.workspaces : []).filter(w => wsAbove(w).some(x => x.handle.toLowerCase() === low)).map(w => w.handle.toLowerCase())]); };
   const wsDeep = (w, list) => wsAbove(w).filter(x => list.includes(x)).length;
@@ -124,8 +124,8 @@
       return;
     }
     if (p.what === 'people') {
-      // a super admin who may change it only as one (Shervin, 15 December 2026, 9:54 am) chooses among the people of its task
-      // group: they are offered, and no search for anyone else
+      // a super admin who may change it only as one chooses among the people of its task group: they are offered, and no
+      // search for anyone else
       const inGroup = !!(t.giveGroup && t.workspace);
       if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.workspace.name)) + '</p>'
         : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off">') + '<div data-tpbody></div>'; }

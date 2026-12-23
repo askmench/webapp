@@ -18,10 +18,9 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async function user(site, handle, me, tab, before, only) {
-    // A user's id in place of its handle (/@43017): it leads to the user's own address (Shervin, 15 December 2026,
-    // 11:46 am). A handle always holds a letter, so a number is never one.
-    // The id of a user since merged into another leads to that one, as the handles it had do (merge.js; seen on
-    // 16 December 2026, when /@5708891 answered "Not found" a minute after its user was merged into @MuseEmber11).
+    // A user's id in place of its handle (/@43017): it leads to the user's own address. A handle always holds a
+    // letter, so a number is never one.
+    // The id of a user since merged into another leads to that one, as the handles it had do (merge.js).
     if (/^\d{1,18}$/.test(String(handle))) {
       let [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]);
       if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [into]); }
@@ -49,11 +48,11 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
-    // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
-    // `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every value, is the member's and administrators'.
-    // a copy of each entry for this request (Shervin, 8 December: his own posts vanished from his profile now and then). The
-    // list is shared by every request; written onto directly, a profile read at the same moment as another (crawlers read
-    // them all day) could have its entries' user and types replaced by the other's, and be given that user's empty list.
+    // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page
+    // nor ends the list early) `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every
+    // value, is the member's and administrators'. a copy of each entry for this request. The list is shared by every request;
+    // written onto directly, a profile read at the same moment as another (crawlers read them all day) could have its entries'
+    // user and types replaced by the other's, and be given that user's empty list.
     const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
@@ -94,7 +93,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
         realPeople([u.id]).catch(() => null)]);                                       // a person: their points are asked for once the page is drawn
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
-      if (mine) out.runs = (await teamsApp.runsTeam(me, u).catch(() => false)) || undefined;      // a team or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`; 22 December 2026)
+      if (mine) out.runs = (await teamsApp.runsTeam(me, u).catch(() => false)) || undefined;      // a team or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;
       out.social = around;
@@ -164,15 +163,14 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);
       const [, cs, people] = await Promise.all([objs.length ? importedNames(objs, me, admin).catch(() => {}) : null, countsOf(uids, admin), realPeople(uids, mine)]);
       if (objs.length) { const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
-      // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
+      // a real person the reader does not follow yet is offered to be followed right in the list
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
     }
     if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
     if (restAsk) out.rest = ((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })).filter(t => t.name);
     return out;
   }
-  // Which of those values this reader may read where a list shows them (Shervin, 14 December 2026, 4:52 pm: "As the admin and
-  // the owner of that user, I should be able to see all the private values and also search for them"). The same rule as search:
+  // Which of those values this reader may read where a list shows them. The same rule as search:
   //   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
   //   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
   //     connection; anyone else, for the connections they read in the project they are in;

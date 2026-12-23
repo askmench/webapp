@@ -1,7 +1,5 @@
 'use strict';
-/* Points: what discovering is worth (Shervin, 22 December 2026, 1:22 pm: "Reward people for discovering notes ... starts with
-   points that live inside Mench", from his idea of 3 December: the more a writer's notes are discovered, the more their writer
-   has earned).
+/* Points: what discovering is worth (the more a writer's notes are discovered, the more their writer has earned).
 
    A discovery is a member going through a note, in a walk through a tree (apps/44328.js). It earns twice: whoever goes
    through a note somebody else wrote, and whoever wrote it. A member counts once for a note, however often they come back, and

@@ -1,9 +1,8 @@
-  /* Distill (apps/7694817.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): one of a member's models
-     reads what they point at (a post by its #hashtag, with the conversation or the document it is in; a web address;
-     words they paste) and breaks it into facts, decisions, tasks and open questions. It is asked only at their press:
-     what would be read, about how many tokens that is and which model is asked are shown first. The pieces are theirs
-     to tick, and each one kept is a post of theirs. Everything the page shows is drawn from `ds`, since the page is
-     drawn again each time the ledger moves. */
+  /* Distill (apps/7694817.js): one of a member's models reads what they point at (a post by its #hashtag, with the
+     conversation or the document it is in; a web address; words they paste) and breaks it into facts, decisions, tasks and
+     open questions. It is asked only at their press: what would be read, about how many tokens that is and which model is
+     asked are shown first. The pieces are theirs to tick, and each one kept is a post of theirs. Everything the page shows
+     is drawn from `ds`, since the page is drawn again each time the ledger moves. */
   const ds = { data: null, pre: null, one: null, busy: '', said: '', from: '', to: '' };
   const dsKind = k => k === 'fact' ? Tx('SayFact', "Fact") : k === 'decision' ? Tx('SayDecision', "Decision") : k === 'task' ? Tx('SayTask', "Task") : Tx('SayOpenQuestion', "Open question");
   const dsFrom = s => s.kind === 'post' ? (s.post ? '<a class="u" href="/' + esc(s.post) + '">#' + esc(s.post) + '</a>' : Hx('SayANoteThatIsGone', "A note that is gone")) : s.kind === 'web' ? '<span>' + esc(s.url) + '</span>' : Hx('SayWordsYouPasted', "Words you pasted");

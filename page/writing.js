@@ -73,15 +73,12 @@
     setsSync();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
-     From 9 December to 17 December 2026 the bar was four buttons beside the upload, each with one short menu under it:
-     the links to a user (@), the links to a post (#), the form builder and the AI apps. Every entry is read from the
-     ledger: the marks from its type tree, the forms and the AI apps from its own lists. */
+     Every entry is read from the ledger: the marks from its type tree, the forms and the AI apps from its own lists. */
   let refRead = null, refHeld = null;
-  // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind
-  // them each time the page is loaded (Shervin, 10 December): only the marks and the forms' settings, nothing of the member's own.
-  // Since 14 December (2:20 am: "all of the post menu, its submenu items, and the information icons need to be preloaded,
-  // cached, saved, and instantly available") it is one light read, /api/writemenu, which also says what each entry of every
-  // menu is: its information button shows that at once (wiOpen), and the pictures the menus show are loaded ahead (refPics).
+  // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind them
+  // each time the page is loaded: only the marks and the forms' settings, nothing of the member's own. It is one light read,
+  // /api/writemenu, which also says what each entry of every menu is: its information button shows that at once (wiOpen), and the
+  // pictures the menus show are loaded ahead (refPics).
   const REF_KEY = 'mench.writemenu';
   const refKeep = data => { try { const j = JSON.stringify(data); if (j.length < 1500000) localStorage.setItem(REF_KEY, j); localStorage.removeItem('mench.refs'); } catch (e) { /* a browser that keeps nothing reads it each time */ } };
   const refData = () => {
@@ -105,9 +102,9 @@
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { covers.push(l.cover); for (const u of l.items || []) { covers.push(u.cover); for (const v of u.versions || []) covers.push(v.cover); } }
     for (const c of covers) { const u = String(c || '').trim(); if (/^(https:\/\/|\/)\S+$/.test(u) && !refPicsHeld.has(u) && refPicsHeld.size < 400) { const i = new Image(); i.decoding = 'async'; i.src = u; refPicsHeld.set(u, i); } }
   }
-  /* The bar of the writing window (Shervin, 17 December 2026, 1:51 pm): "Instead of having the file upload, to a user, to a
-     post, emoji, and unlocked menu items all showing in that row, we want to have them all tucked into a multi-level menu
-     that opens up with a plus icon ... Next to it ... 'reply' ... [then] 'project' and then a downwards arrow."
+  /* The bar of the writing window: "Instead of having the file upload, to a user, to a post, emoji, and unlocked menu items
+     all showing in that row, we want to have them all tucked into a multi-level menu that opens up with a plus icon ... Next
+     to it ... 'reply' ... [then] 'project' and then a downwards arrow."
        +          what is added to a post, a line each: an upload, the lock (Locked to you), a link to a user and a link to
                   a post (each opens its kinds of link beside it, on the pointer resting on it or on a press), an emoji
        Reply      the replies the post asks for, two lists side by side: from people (the forms, which the ledger names
@@ -127,21 +124,17 @@
     if (!proj.read) proj.read = get('/api/teams?reads=1').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => w.handle && !w.shut && !w.archived); proj.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return proj.list; }, () => { proj.read = null; return proj.list; });
     return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
   };
-  // One project (17 December 2026, 1:51 pm: "they get to only select one if they want"): pressed, it is referenced on a line
-  // of its own and any other project of theirs leaves the post; pressed again it leaves the post. The menu closes, and the
-  // button says the project by its name.
-  // (Until 18 December 2026, 5:20 am, a button of its own, Project and then Team, referenced one of the member's teams in
-  // the post. He merged it into the button that says who reads the post: "merge the project, which should also be called
-  // 'team,' into public". A team is chosen there now, and the note is kept to its members: composer.js, whoPick.)
+  // One project: pressed, it is referenced on a line of its own and any other project of theirs leaves the post; pressed
+  // again it leaves the post. The menu closes, and the button says the project by its name.
+  // (a team is chosen in the button that says who reads the note, and the note is kept to its members: composer.js, whoPick)
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisNoteAsksFor5oaj', "The replies this note asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisNoteAsksForFromPeopleOrFromAI7kgb', "The replies this note asks for: from people or from AI");
   /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
-     under each of those. Shervin, 21 December 2026, 11:06 am: "This entire menu should be mapped ... all of that is stored
-     on-chain, and there's only code that reads the chain." Every button, every line of a menu and every headline is a user
-     there: it says that user's name, wears its cover, and stands where it stands among its parent's followers. Renamed,
-     sorted, unlinked or added to on the ledger, the bar follows (menuKids, start.js). What this code keeps is what a press
-     does, for the entries it knows by the handle they were born with:
+     under each of those. Every button, every line of a menu and every headline is a user there: it says that user's name, wears
+     its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on the ledger, the
+     bar follows (menuKids, start.js). What this code keeps is what a press does, for the entries it knows by the handle they
+     were born with:
        NewNoteAdd      the plus. Under it NewNoteUpload opens the file chooser and NewNoteEmoji the emoji list; an entry
                        that holds the ledger's list of the links to a user (@Mentions) or to a post (@Ideas) opens those
                        kinds of link one level further
@@ -169,14 +162,14 @@
     say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], W('NewNoteReply'), replySays);
   }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
-  // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
-  // info button at its right, which says it in a line or two (the user's description, never the whole card): on the pointer
-  // over that button, and on a press, so a phone has it too.
-  // How long a model has been out (Shervin, 13 December 2026), on the left of the information icon, with the exact date it
-  // was released on hovering over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
+  // An entry of the writing bar's menus: pointing at it opens nothing. What it is waits behind the info button at its
+  // right, which says it in a line or two (the user's description, never the whole card): on the pointer over that button,
+  // and on a press, so a phone has it too.
+  // How long a model has been out, on the left of the information icon, with the exact date it was released on hovering
+  // over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
   const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
-    // in days, months and years (13 December, 1:11 and 1:16 pm): "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a
-    // month on, then 1Y, 2Y from a year on. Months and years are counted on the calendar, in UTC, as the day is kept.
+    // in days, months and years: "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a month on, then 1Y, 2Y from a
+    // year on. Months and years are counted on the calendar, in UTC, as the day is kept.
     const now = new Date(), r = new Date(t), d = Math.max(0, Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - t) / 86400000));
     const months = Math.max(0, (now.getUTCFullYear() - r.getUTCFullYear()) * 12 + now.getUTCMonth() - r.getUTCMonth() - (now.getUTCDate() < r.getUTCDate() ? 1 : 0));
     const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? d + 'D' : months < 12 ? months + 'M' : Math.floor(months / 12) + 'Y';
@@ -226,11 +219,11 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.preventDefault(); e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);      // Escape closes the tip alone: the window it stands over stays open, with what was changed in it
   document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);
-  // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to
-  // be scrolled to (Shervin, 12 December 2026, 4:14 pm). Only where the screen is too short for the window with the whole
-  // menu in it does the menu keep to the room there is and scroll inside itself.
-  // Where even that leaves the window taller than the screen (a long post, the answers of a choice, the panels above the
-  // bar), the window scrolls: the menu then takes what the window shows under its bar, and the rest scrolls above it (17 December 2026).
+  // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to be
+  // scrolled to. Only where the screen is too short for the window with the whole menu in it does the menu keep to the room there
+  // is and scroll inside itself.
+  // Where even that leaves the window taller than the screen (a long post, the answers of a choice, the panels above the bar),
+  // the window scrolls: the menu then takes what the window shows under its bar, and the rest scrolls above it.
   const wdropFit = () => { const box = $('wdrop'), d = box && box.closest('dialog'); if (!box || box.hidden) return;
     box.style.maxHeight = 'none';
     const tall = innerHeight - (d && getComputedStyle(d).height === innerHeight + 'px' ? 0 : 24), rest = d ? d.scrollHeight - box.offsetHeight : 0, room = tall - rest;
@@ -238,9 +231,9 @@
     const row = d && d.querySelector('.write .row'), head = d && d.querySelector('.wrhead'), under = tall - (head ? head.offsetHeight : 0) - (row ? row.offsetHeight + 28 : 0) - 22;
     box.style.maxHeight = Math.max(room, Math.min(box.scrollHeight, under), 200) + 'px'; };
   addEventListener('resize', () => { if (wsub.open) subOpen(''); wdropFit(); wkeep('open'); });
-  /* The bar stays where it is while one of its menus is open (17 December 2026). The window is centred on the screen, so
-     whatever grew in it moved all of it: a menu that opened pushed the bar up from under the pointer, and each reference a
-     menu added to the words moved the menu by half a line, so the line pointed at was no longer the one pressed next.
+  /* The bar stays where it is while one of its menus is open. The window is centred on the screen, so whatever grew in it moved
+     all of it: a menu that opened pushed the bar up from under the pointer, and each reference a menu added to the words moved
+     the menu by half a line, so the line pointed at was no longer the one pressed next.
        as a menu opens     the window is held where it stands and grows downwards; it goes up only as far as the screen
                            makes it, and its box (where it starts and how tall it is) is then kept (wkeep 'open')
        as the menu grows   (a list of versions, a second level under its line, a note) the window grows downwards as far
@@ -304,10 +297,10 @@
     d.style.marginTop = d.getBoundingClientRect().top + 'px'; d.style.marginBottom = 'auto'; };
   const wfree = () => { const box = $('wdrop'), d = box && box.closest('dialog'); wanchor.y = null;
     if (d && (d.style.marginTop || d.style.height)) { d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; } };
-  /* The AI menu marks what the post references, both ways (Shervin, 13 December 2026, 1:19 pm): "every time one of those AI
-     agents is selected ... show a green check mark next to that agent (indicating that agent is referenced within the text
-     of the post) ... If the user ... deletes or removes that reference from the post, that check mark ... should
-     automatically be removed as well ... Also, put smart logic in that."
+  /* The AI menu marks what the post references, both ways: "every time one of those AI agents is selected ... show a green
+     check mark next to that agent (indicating that agent is referenced within the text of the post) ... If the user ...
+     deletes or removes that reference from the post, that check mark ... should automatically be removed as well ... Also,
+     put smart logic in that."
        ticked        whatever the words of the post reference, read from the words themselves each time they change
        pressed again a ticked entry is taken out of the post
        @AllAIAgents  asks every AI app the member connected, so choosing it takes the single apps out of the post
@@ -324,13 +317,13 @@
     }
     hearsSync(on); setsSync(on, ta.value); choiceSync(on); pickSync(on); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
-  /* The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
-     functionality, but in the form of single choice or multiple choice. When they ... select single choice or multiple
-     choice, you can give them similar options as a poll to create their next post ... They can either reference an
-     existing hashtag, or they can type in something new, in which case it would create a hashtag." While a new post
-     references Single Choice or Multiple Choice, a list of answers stands under the words: each is new words, which
-     become a post of their own, or the #hashtag of a post that exists. When the reference leaves the words the list
-     goes with it, and comes back as it was if the reference does. Which of the two forms it is says one or several. */
+  /* The answers of a choice: "Remove the poll functionality ... still have the poll functionality, but in the form of
+     single choice or multiple choice. When they ... select single choice or multiple choice, you can give them similar
+     options as a poll to create their next post ... They can either reference an existing hashtag, or they can type in
+     something new, in which case it would create a hashtag." While a new post references Single Choice or Multiple
+     Choice, a list of answers stands under the words: each is new words, which become a post of their own, or the
+     #hashtag of a post that exists. When the reference leaves the words the list goes with it, and comes back as it was
+     if the reference does. Which of the two forms it is says one or several. */
   // the two forms that pick among answers, as the ledger's list of forms has them today (by their ids, so a rename is followed)
   const choiceForm = multi => formsOf().find(u => Number(u.id) === (multi ? 7231 : 6684)) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
   function choiceSync(on) {
@@ -391,7 +384,7 @@
     insLine('@' + h);                                       // (how it answers shows with it: setsSync, as the words change)
   }
   // A list of a menu, headed by the list's own name and information button: one side of the Reply menu, the projects.
-  // (Until 17 December 2026 the AI commands were such a list too, beside the AI apps: they stand in the line of the AI they change now, aiAsked.)
+  // (the AI commands stand in the line of the AI they change: aiAsked)
   const wcol = (l, id, rows) => !l || !rows ? '' : '<div class="wcol" role="group" aria-labelledby="' + id + '"><div class="wline whead"><span class="wht" id="' + id + '">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
     + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' + rows + '</div>';
   const refShut = () => { wiClose(); clearTimeout(wsub.t); wsub.open = ''; const box = $('wdrop'), was = box && !box.hidden;
@@ -417,15 +410,13 @@
   const moreMenu = kind => { const e = menuKids('NewNoteMenu').find(x => 'n' + x.id === kind);
     return '<div class="wadd">' + (e ? e.kids.map(u => wline('data-insline="@' + esc(u.handle) + '" title="' + esc(u.about || '') + '"', coverIcon(u.cover, 'at'), u.name)).join('') : '') + '</div>'; };
   // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
-  // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too (Shervin,
-  // 18 December 2026, 2:15 am: "even in the mobile view ... make sure that both columns are side by side"; until then the
-  // second stood under the first where the window was narrow): styles.css, .wcols.
+  // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: styles.css, .wcols.
   function replyMenu() {
     const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
     // the forms, headed by their list's own name on the ledger
-    const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
+    const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
-      // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
+      // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
       + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayTeams', "Teams") + '</a>') + '</p>' : '')) : '';
     // the AI, headed by the entry that holds their list
     const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
@@ -438,13 +429,10 @@
     const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
   }
-  /* The teams of the menu of who reads a note (Shervin, 18 December 2026, 5:41 am: "First step, they select the team. They can see
-     if a team has subteams ... and then they get to expand that, and so on"; 22 December, 1:28 pm: "open the Public button, see my
-     teams, see which ones have subteams, and go down one level at a time. At every level, each team shows how many active users
-     it would reach"). A press on a team keeps the note to it alone, and the menu closes. Its box adds it to the ones chosen, or
-     takes it out again, and the menu stays. The number at its right is of everyone who can open the note (whoReach). In more
-     than PROJMANY teams, the ones chosen stand first, then the ones this member keeps most notes to, and a field finds a team at any level by the
-     words of its name or its handle; Enter takes the first one found. */
+  /* The teams of the menu of who reads a note. A press on a team keeps the note to it alone, and the menu closes. Its box adds it
+     to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the note
+     (whoReach). In more than PROJMANY teams, the ones chosen stand first, then the ones this member keeps most notes to, and a
+     field finds a team at any level by the words of its name or its handle; Enter takes the first one found. */
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoUnder = x => (proj.list || []).filter(k => k.under === x.id);
@@ -479,7 +467,7 @@
     // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
     const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
-    // a team everyone may read the note for: its entry on the ledger opens the writer's teams under it (Shervin, 22 December 2026: "a team's note, but public")
+    // a team everyone may read the note for: its entry on the ledger opens the writer's teams under it
     const forTeam = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforteam" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforteam" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
       + '<div class="gsub" id="wforteam"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheNotePublicRemovesIt7h41', "Also limited by {}, written in the note. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
@@ -518,11 +506,10 @@
   // the menu stands right under its button, as far as the row lets it
   const wplace = btn => { const box = $('wdrop'), row = btn && btn.closest('.row'); if (!box || !row) return; box.style.marginLeft = '0px';
     box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px'; };
-  /* The second level of the plus menu (17 December 2026, 1:51 pm: "if that's a two-level menu, when they hover over that, the
-     next level opens and they get to see that"). To a user and To a post each open the kinds of link there are (the marks of
-     the ledger's type tree), beside the lines where the window has room for both and under their own line where it has
-     not. On a screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a
-     press opens and closes it anywhere, so a phone and a keyboard have it too. One at a time. */
+  /* The second level of the plus menu. To a user and To a post each open the kinds of link there are (the marks of the
+     ledger's type tree), beside the lines where the window has room for both and under their own line where it has not. On a
+     screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a press opens and
+     closes it anywhere, so a phone and a keyboard have it too. One at a time. */
   const wsub = { t: 0, open: '' }, WSUBW = 236;
   async function subOpen(kind, focus) {
     const add = $('wadd'); if (!add) { wsub.open = ''; return; }
@@ -541,11 +528,10 @@
         : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of link could not be read. Try again.") + '</p>';
       if ((own || types).length) { list.dataset.filled = '1'; list.dataset.n = String((own || types).length); }
     }
-    // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has
-    // not (a phone), under its own line, and the window grows with it. Beside the menu it is one column (Shervin, 17 December
-    // 2026, 2:48 pm: "Turn that into a single-column menu when an expansion happens"; it was two columns of six for an
-    // hour). It starts at its own line, higher where the screen ends before it does, never higher than the menu (the bar
-    // is not covered), and scrolls inside itself beyond that.
+    // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has not
+    // (a phone), under its own line, and the window grows with it. Beside the menu it is one column. It starts at its own
+    // line, higher where the screen ends before it does, never higher than the menu (the bar is not covered), and scrolls
+    // inside itself beyond that.
     const box = $('wdrop'), edge = box.getBoundingClientRect(), room = w => innerWidth - edge.right - 4 - w - 8 >= 0;
     const side = room(WSUBW);
     add.classList.toggle('side', side);
@@ -565,7 +551,7 @@
     else if (line) { clearTimeout(wsub.t); if (wsub.open) wsub.t = setTimeout(() => { if (line.matches(':hover')) subOpen(''); }, 260); }
     else clearTimeout(wsub.t);                               // inside the second level: it stays
   });
-  /* The settings of a form, under the bar of the writing window (Shervin, 13 December 2026, 1:27 and 1:30 pm).
+  /* The settings of a form, under the bar of the writing window.
        follows the words   the panel is the settings of a form the post references. When that reference leaves the words,
                            by the menu or by deleting it, the panel goes to another form the post still references, or
                            closes. Each setting the post references is ticked, with its value where it has one.
@@ -583,12 +569,8 @@
   // one entry of a panel: its name, the tick, and what it takes (a data type's name, or its value once it is set)
   const wsetRow = (x, pic) => { const kind = x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '';
     return wrow('data-wset="' + esc(x.handle) + '"', (pic ? wic(x.cover) : '') + '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(kind) + '">' + esc(kind) + '</small>', x.handle); };
-  /* A form's settings stand inside the form's own line of the list of references under the words (Shervin, 18 December
-     2026, 2:17 am: "show the settings for that form within the reference box that you already show ... There should not be
-     an X ... Settings are kind of a fixed package of the reference, and if they delete the reference ... the whole thing
-     goes away. Other than that, it's going to be there"). Until then they were one panel above the bar, for one form at
-     a time, closed by an X. Now every form the post references that has settings shows them, for as long as it is
-     referenced, with nothing to close.
+  /* A form's settings stand inside the form's own line of the list of references under the words. Every
+     form the note references that has settings shows them, for as long as it is referenced, with nothing to close.
        kept             the list of references is written again each time the server reads the words (plan), so a
                         form's settings are one element kept between those times: set aside as the list is written
                         (setsHold) and put back into its form's line after (setsSync), with a value being typed still
@@ -628,9 +610,7 @@
     b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
     if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
   /* How the AI a note asks is to answer it: the AI commands (commands.js), inside the line of that AI in the list of
-     references under the words, as a form's settings stand in the form's (Shervin, 17 December 2026: "after a user selects
-     an AI app ... we give them additional options"; 22 December: "Move the AI commands into the reference box"). Until
-     then they were a panel above the bar, closed by an X.
+     references under the words, as a form's settings stand in the form's.
        where         in the line of the first AI the note names, and it holds for every AI the note names: the panel says
                      which. A command with no AI beside it is answered by the writer's Default AI, and then the panel
                      stands in the line of that command
@@ -649,9 +629,8 @@
     if (by && !names.length) return said || draft.how ? { home: 'rehow', names: [by.name] } : null;
     return one ? { at: one.handle, names: [...(by ? [by.name] : []), ...names.map(u => u.name)] } : null;
   }
-  /* Who answers a reply (ai.js, whoHears; Shervin, 22 December 2026, 1:27 pm: "Several models answered, and I reply to one.
-     Should the others hear it? How do I ask all of them to go on? ... Give me one rule for who answers"). The rule: the AI
-     you reply to answers, told the whole conversation, and nobody else hears it unless you name them.
+  /* Who answers a reply (ai.js, whoHears). The rule: the AI you reply to answers, told the whole conversation, and nobody
+     else hears it unless you name them.
        the row     every AI of the conversation is a button at the top of the window, and the ones ticked answer. The one
                    whose note is replied to is ticked from the start. Another, ticked, is referenced in the reply; All ticks
                    every one of them. The first, with its tick taken off, leaves the reference that says a reply is answered

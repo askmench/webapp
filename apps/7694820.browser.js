@@ -1,5 +1,5 @@
-/* Knowledge Sources (apps/7694820.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): "A PDF, a
-   Word file, a text file or a web address becomes a knowledge document split into parts."
+/* Knowledge Sources (apps/7694820.js): "A PDF, a Word file, a text file or a web address becomes a knowledge document
+   split into parts."
 
    This file takes the words out of a file. It runs in the member's own browser, so a file is read where it lies and
    only its words are sent; the same code runs in Node for its tests (apps/7694820.test.js) and for a page the server

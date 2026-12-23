@@ -9,11 +9,10 @@
      blind    @ArenaNamesHidden   Model Arena keeps back who wrote each answer until the best is picked: the link is there, or it is not
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
 
-   Until 22 December 2026 the last three were kept by one browser (Shervin, that day, 1:27 pm: "Move what one browser keeps to
-   the ledger"), so every device had its own and a new one began with none. Their sources stand under @PrivateValues: no list,
-   search or download says what is in them. The phone is told to its member alone, when they are about to call; the rest comes
-   with the page (`kept`, in what /api/me answers). Which conversations a member has looked at needs no such link: a message is
-   seen when a View Post of it is written (page/inview.js), and the number beside Messages is counted by that. */
+   Their sources stand under @PrivateValues: no list, search or download says what is in them. The phone is told to its member
+   alone, when they are about to call; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
+   member has looked at needs no such link: a message is seen when a View Post of it is written (page/inview.js), and the number
+   beside Messages is counted by that. */
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const N = Number, INCLUDE = 4230, VOID = 44395, WIDE = ['tasks', 'messages'];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));

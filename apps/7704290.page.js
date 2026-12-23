@@ -1,14 +1,12 @@
-  /* Skills (Shervin, 16 December 2026, 1:44 am; apps/7704290.js): the skills of a project, each a post that references
-     @Skill, as Genie AI answers by them. One line a skill: its name, what it applies to (every property Genie is on for,
-     or the ones it names), where it came from (written by one of the project's people, or brought in by a connection as
-     a saved reply), and when it applies; pressed, it opens to what it says in full, with its post. Found by typing, and
-     narrowed to the skills in force for one property. A skill another skill leads to is drawn under it. Whoever runs
-     the project adds one here: its name, when it applies, what Genie says or does, and the properties it is for. */
-  /* Tags (Shervin, 18 December 2026, 5:26 am: "let them group the skills by different tags, such as Loops or any other tags
-     that they may have, so that they can further browse through their skills"). A row of the tags the project's skills
-     carry, most used first: one press narrows the list to that tag, another shows them all again. Grouped, the list is
-     drawn in sections, one a tag, each skill under every tag it carries. A loop that is a skill says so: Genie does not
-     answer guests by it. */
+  /* Skills (apps/7704290.js): the skills of a project, each a post that references @Skill, as Genie AI answers by them.
+     One line a skill: its name, what it applies to (every property Genie is on for, or the ones it names), where it came
+     from (written by one of the project's people, or brought in by a connection as a saved reply), and when it applies;
+     pressed, it opens to what it says in full, with its post. Found by typing, and narrowed to the skills in force for
+     one property. A skill another skill leads to is drawn under it. Whoever runs the project adds one here: its name,
+     when it applies, what Genie says or does, and the properties it is for. */
+  /* Tags. A row of the tags the project's skills carry, most used first: one press narrows the list to that tag, another
+     shows them all again. Grouped, the list is drawn in sections, one a tag, each skill under every tag it carries. A loop
+     that is a skill says so: Genie does not answer guests by it. */
   const sk = { project: '', q: '', prop: '', tag: '', grouped: false, open: new Set(), form: false, busy: false, data: null, only: [], scope: 'every', hot: -1, draft: { name: '', when: '', how: '' } };
   views.skills = async () => {
     document.title = W('Skill') + ' | ' + SITE.name;

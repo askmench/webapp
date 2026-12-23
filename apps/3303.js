@@ -1,7 +1,7 @@
-// App 3303 on mench.com: Github (@Github), as it was named on 15 December 2026. Until then this file was github.js.
-// GitHub, the first coding app Connectors speaks to (apps/3900164.js; Shervin, 9 December 2026, 11:03 pm). Like apps/43017.js, this
-// file knows how to ask one service and nothing about the ledger: the client and the tokens are handed in, and apps/3900164.js
-// keeps them on the connection as private values.
+// App 3303 on mench.com: Github (@Github).
+// GitHub, the first coding app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one service
+// and nothing about the ledger: the client and the tokens are handed in, and apps/3900164.js keeps them on the connection as
+// private values.
 //
 //   What it is     where code is kept. An account reaches repositories; a repository holds branches, commits and
 //                  pull requests. Nothing here is a listing, a guest or a booking

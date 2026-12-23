@@ -1,10 +1,7 @@
-#!/usr/bin/env node
-// An app's files follow its id. An app's own files are named by the id of its user on mench.com (apps/README.md). When
-// that user is merged into another one (merge.js), the app is that other user from then on, with its id, so its files,
-// and every place the code names the old number, take the new one (Shervin, 18 December 2026, 5:33 am: "If they're going
-// to be merged into a different user, that means they're going to adopt their ID, so those files need to be renamed using
-// the script. Make sure that's possible so that nothing breaks when renames include things such as apps that are
-// referenced in hard-coded numbers"). The server says at its start which files are still under an old id:
+// #!/usr/bin/env node
+// An app's files follow its id. An app's own files are named by the id of its user on mench.com (apps/README.md). When that
+// user is merged into another one (merge.js), the app is that other user from then on, with its id, so its files, and every
+// place the code names the old number, take the new one. The server says at its start which files are still under an old id:
 // "[apps] the files apps/<was>.* are an app that was merged into user <now>: run  node tools/appid.js <was> <now>".
 //
 //   node tools/appid.js 7704290 42496 --dry    what it would do: the files it renames and the lines it changes

@@ -1,9 +1,9 @@
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
   let pmsSeen = null, pmsTimer = 0, agSeen = null;      // agSeen: the AI models of Connectors' first group, as /api/agents last said
-  // A connection is one line (Shervin, 9 December, 12:45 pm): its name, which opens its user; what is under way or what it
-  // holds, in a few words; and a button for everything that can be done with it. The rest (the kinds it brought in, its
-  // loops, a preview or an import as it goes) stands under the line, closed until it is opened or a preview starts. Drawn
-  // in the app and on the page of the app it connects to; `shared` is one another member made, which is read and nothing else.
+  // A connection is one line: its name, which opens its user; what is under way or what it holds, in a few words; and a button
+  // for everything that can be done with it. The rest (the kinds it brought in, its loops, a preview or an import as it goes)
+  // stands under the line, closed until it is opened or a preview starts. Drawn in the app and on the page of the app it
+  // connects to; `shared` is one another member made, which is read and nothing else.
   const pmsWide = new Set();                                   // the connections whose details stand open, by handle in small letters: kept while the page is open
   const pmsTip = label => ' title="' + label + '" aria-label="' + label + '"';
   // What its line says of a connection: what is under way, what is wrong, or when it last took something in and what it holds.
@@ -43,13 +43,12 @@
   const pmsWhen = c => c.checked ? cnxWhen('synced', c.checked) : c.last && c.last.at ? cnxWhen('synced', c.last.at) : cnxWhen('connected', c.since);
   const pmsAt$ = c => c.checked || (c.last && c.last.at) || c.since || 0;
   const pmsNum = v => v ? n(v) : '<span class="dim">–</span>';
-  // What a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm): none, read, or read and
-  // write, a dropdown for each. Read and write is offered only where Mench can change that kind at the app. How often a
-  // kind is read is not a choice: the line under its name says what the server does.
-  // A new connection starts each kind at the most it allows (Shervin, 11 December, 3:30 pm: "always assume the maximum
-  // permission of read and write if available per connector. From there, if the user wants, they can reduce that"): read
-  // and write where Mench can change that kind at the app, read where it can only read. The window says so, and each
-  // can be lowered there before connecting or from the connection afterwards.
+  // What a connection does with each kind of thing its app holds: none, read, or read and write, a dropdown for each.
+  // Read and write is offered only where Mench can change that kind at the app. How often a kind is read is not a
+  // choice: the line under its name says what the server does.
+  // A new connection starts each kind at the most it allows: read and write where Mench can change that kind at the app,
+  // read where it can only read. The window says so, and each can be lowered there before connecting or from the
+  // connection afterwards.
   const pmsPermPick = (k, perm, attrs) => '<select class="field pmsps" ' + attrs + ' aria-label="' + esc(k.name) + '">'
     + inOrder('ConnectorPermissions', [['none', 'ConnectorNone'], ['read', 'ConnectorRead'], ...(k.sends ? [['write', 'ConnectorReadWrite']] : [])], x => x[1]).map(([v, h]) => '<option value="' + v + '"' + (v === perm ? ' selected' : '') + '>' + esc(W(h)) + '</option>').join('') + '</select>';
   const pmsEveryWords = m => m % 60 ? Hx('SayEveryMinutes3667', "every {} minutes", n(m)) : m === 60 ? Hx('SayEveryHour29og', "every hour") : Hx('SayEveryHours5bdh', "every {} hours", n(m / 60));
@@ -59,9 +58,9 @@
       + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
       + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n))) : '') + '</small></span>'
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
-  // What a site itself sends goes through a connection it follows (Shervin, 12 December 2026; apps/3900164.siteuses.js). An
-  // administrator sees, on a connection of Twilio, Amazon Web Services or PayPal that an administrator made, whether the
-  // site they are on uses it, and says so there. Taking it back is asked once more.
+  // What a site itself sends goes through a connection it follows (apps/3900164.siteuses.js). An administrator sees, on a
+  // connection of Twilio, Amazon Web Services or PayPal that an administrator made, whether the site they are on uses it,
+  // and says so there. Taking it back is asked once more.
   const pmsUseSays = (what, site) => what === 'texts' ? [Hx('SaySendsItsOwnTextsThroughThisConnectionSignInC2hwq', "{} sends its own texts through this connection: sign-in codes and notices.", site), Hx('SayCanSendItsOwnTextsThroughThisConnectionSignI1vrt', "{} can send its own texts through this connection: sign-in codes and notices.", site)]
     : what === 'email' ? [Hx('SaySendsItsOwnEmailThroughThisConnectionAndKeep70oz', "{} sends its own email through this connection and keeps its photos and videos in its bucket.", site), Hx('SayCanSendItsOwnEmailThroughThisConnectionAndKe1hxw', "{} can send its own email through this connection and keep its photos and videos in its bucket.", site)]
     : [Hx('SayIsSetToTakePaymentsThroughThisConnectionNoth5hk5', "{} is set to take payments through this connection. Nothing takes payments through it yet.", site), Hx('SayCanBeSetToTakePaymentsThroughThisConnectionN6jtg', "{} can be set to take payments through this connection. Nothing takes payments through it yet.", site)];
@@ -85,16 +84,15 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(on ? Tx('SayThisSiteUsesItNow', "This site uses it now") : Tx('SayThisSiteNoLongerUsesIt', "This site no longer uses it")); render();
   });
-  // The teams a connection belongs to, on its row: a press chooses them again (Shervin, 22 December 2026, 1:28 pm: "let me change
-  // which teams an existing connection belongs to, from the connection's own row"). The first by its name and how many more; on
-  // a phone, how many. One somebody else made says the teams its reader opens it through, and is not theirs to change
+  // The teams a connection belongs to, on its row: a press chooses them again. The first by its name and how many more; on a
+  // phone, how many. One somebody else made says the teams its reader opens it through, and is not theirs to change
   const pmsTeams = (c, shared) => {
     const ts = c.teams || [], say = ts.length ? ts.map(t => t.name).join(', ') : W('NewNoteJustMe'), tip = ' title="' + esc(W('Workspaces') + ': ' + say) + '" aria-label="' + esc(W('Workspaces') + ': ' + say) + '"';
     const in$ = (ts.length ? pic('Workspaces', 'user-group') : icon('user')) + '<b>' + esc(ts.length ? ts[0].name : say) + '</b>' + (ts.length > 1 ? '<small>+' + n(ts.length - 1) + '</small>' : '') + (ts.length ? '<small class="pmstn">' + n(ts.length) + '</small>' : '');
     return !shared && !c.company ? '<span></span>' : shared ? '<span class="pmstm"' + tip + '>' + in$ + '</span>' : '<button type="button" class="pmstm" data-pmsteams="' + esc(c.handle) + '" aria-haspopup="dialog"' + tip + '>' + in$ + '</button>'; };
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
-    // Sync (Shervin, 14 December 2026: "show a Sync button that allows the user to force a sync at any time on any connection"): where its app is read and something is set to sync
+    // Sync: where its app is read and something is set to sync
     const syncs = !shared && c.reads && c.company && (c.elements || []).some(k => k.perm && k.perm !== 'none');
     const acts = shared ? '' : (syncs ? '<button type="button" class="btn small line pmssync" data-pmsupdate="' + h + '"' + (c.run && c.run.state === 'running' ? ' disabled' : '') + ' title="' + Hx('SayReadEverythingItSyncsNow', "Read everything it syncs now") + '">' + icon('rotate') + '<span>' + Hx('SaySync', "Sync") + '</span></button>' : '')
       + (c.perf ? '<button type="button" class="pmsib" data-pmsocc="' + h + '"' + pmsTip(esc(W('PMSOccupancy'))) + '>' + pic('PMSOccupancy', 'chart-bar') + '</button>' : '') + '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
@@ -128,8 +126,8 @@
   views.pms = async () => {
     document.title = W('PMSImporter') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (Shervin, 10 December:
-    // agents are connected in Connectors, under AI Models, no longer in All AI Agents)
+    // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (agents are connected
+    // in Connectors, under AI Models)
     const at = new URLSearchParams(location.search), asking = at.get('connect') || '';      // (not `word`: that reads the ledger's words here)
     const fresh = !$('cnq'), typing = !fresh && document.activeElement === $('cnq'); if (fresh) { cnQ = ''; cnG = ''; cnP = 0; }      // arriving starts on every connector; a page drawn again keeps what was chosen
     if (asking) return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
@@ -137,19 +135,19 @@
     // AI Models, the first group, for every member: what the ledger names it, and every AI app as its models
     const aiG = ((r && r.groups) || []).find(g => g.born === 'aimodels') || { handle: 'AIModels', name: Tx('SayAIModels9f7d', "AI Models"), cover: '', about: '', apps: [] };
     agSeen = ag && ag.agents ? ag : null;
-    // Live Connections (Shervin, 11 December): one list of every connection, whatever its app, the latest active first.
-    // Each is live, so no column says so. One with something wrong (a sign-in to finish, a key refused, a reading that
-    // failed) stands in a list of its own above, Connection Errors, which is not there when nothing is wrong.
+    // Live Connections: one list of every connection, whatever its app, the latest active first. Each is live, so no
+    // column says so. One with something wrong (a sign-in to finish, a key refused, a reading that failed) stands in a
+    // list of its own above, Connection Errors, which is not there when nothing is wrong.
     const why = agentRefused(at.get('refused') || ''), refused = why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '';
-    // One whose app has no connector yet is not live: it is Initiating, in a list of its own between the two, there
-    // only while something waits (Shervin, 11 December, 5:55 pm: "it would show the user that it is initiating").
-    // Live Connections stand group by group (Shervin, 12 December, 2:38 pm): each group of connectors that has a
-    // connection, in the order of the filter above, under its name in grey. The name is not a control of the list; pressing
-    // it sets the filter above to that group, so its connectors can be browsed. Within a group, the latest active first.
+    // One whose app has no connector yet is not live: it is Initiating, in a list of its own between the two, there only
+    // while something waits.
+    // Live Connections stand group by group: each group of connectors that has a connection, in the order of the filter
+    // above, under its name in grey. The name is not a control of the list; pressing it sets the filter above to that
+    // group, so its connectors can be browsed. Within a group, the latest active first.
     const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, group: cnGroupOf('p:' + (c.pms ? c.pms.handle : '')) })), ...(agSeen ? agentRows(agSeen).map(x => ({ ...x, group: aiG.handle })) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
       const wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
       return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
-        // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
+        // the title, its number and the clock over the times are one line: the list has no line of column titles
         + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
         + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
         + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
@@ -175,8 +173,8 @@
     const shelfReady = cnReady(fresh || typing);
     ready = () => { shelfReady(); for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); }
       if (oq.get('add') && pmsAdded !== oq.get('add') && !(d && d.open)) { pmsAdded = oq.get('add'); const b = document.createElement('button'); b.dataset.pmsopen = pmsAdded; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } };      // ?add=Stripe opens that app's window once (Genie Billing sends an administrator here)
-    // Every connector on one shelf, as the apps are (Shervin, 11 December): mixed together whatever their group, a filter
-    // that opens on All Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
+    // Every connector on one shelf, as the apps are: mixed together whatever their group, a filter that opens on All
+    // Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
     const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
     return appHead('PMSImporter') + about
       + cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>'

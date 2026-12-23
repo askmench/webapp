@@ -57,8 +57,8 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
           // while chains are being written (read apart, a link written in between came out as one of no kind)
           sec.count = [...by.values()].reduce((sum, c) => sum + c, 0);
           sec.live = Number(n.links);
-          // Every link type is to sit under one of the four kinds (Shervin, 10 December): a link chain of a type no kind lists
-          // is named here, type by type, so the one to place is plain to see, and the server log says it too
+          // Every link type is to sit under one of the four kinds: a link chain of a type no kind lists is named here, type by
+          // type, so the one to place is plain to see, and the server log says it too
           const listed = new Set(kinds.flatMap(k => k.types.map(t => t.id))), loose = [...by].filter(([id, c]) => c > 0 && !listed.has(id));
           if (loose.length) {
             sec.other = loose.reduce((sum, x) => sum + x[1], 0);

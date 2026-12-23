@@ -1,8 +1,8 @@
-  /* Loops (Shervin, 9 December): the posts that run again and again. A member's own loops (every loop, for an
-     administrator), each with when it runs, when next, who it asks, and the log of its last runs. A new loop is a post
-     like any other, begun here with its @Loops line in place. */
-  // The views of a loop (Shervin, 11 December): every run leaves one. A blank one found nothing to add or change; one with
-  // words says what was added or changed, or why the run was not done. They are filtered by which of those they are.
+  /* Loops: the posts that run again and again. A member's own loops (every loop, for an administrator), each with when
+     it runs, when next, who it asks, and the log of its last runs. A new loop is a post like any other, begun here
+     with its @Loops line in place. */
+  // The views of a loop: every run leaves one. A blank one found nothing to add or change; one with words says what was
+  // added or changed, or why the run was not done. They are filtered by which of those they are.
   let loopsNow = { app: null, open: {}, asked: 0 };
   const loopWide = new Set();                                  // the loops whose line stands open, by hashtag, while the page is open
   // how long until a loop runs next, as short as the times of its last run are said: "9m", "8h", "3d"
@@ -40,7 +40,7 @@
     return l.cron;
   };
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  // the filters of a loop's views: the users under @LoopViewKinds, in their followers' order, by their own names (16 December 2026)
+  // the filters of a loop's views: the users under @LoopViewKinds, in their followers' order, by their own names
   const LOOP_KIND_LIST = [['', () => W('LoopViewsAll') || Tx('SayAll', "All"), 'LoopViewsAll'], ['said', () => W('LoopViewsSaid') || Tx('SaySaidSomething', "Said something"), 'LoopViewsSaid'], ['found', () => W('LoopViewsFound') || Tx('SayAddedOrChanged', "Added or changed"), 'LoopViewsFound'], ['trouble', () => W('LoopViewsTrouble') || Tx('SayNotDone', "Not done"), 'LoopViewsTrouble'], ['none', () => W('LoopViewsNone') || Tx('SayNothingNew', "Nothing new"), 'LoopViewsNone']];
   const LOOP_KINDS = { find: f => LOOP_KIND_LIST.find(f), map: f => inOrder('LoopViewKinds', LOOP_KIND_LIST, x => x[2]).map(f) };
   // how a run stands, by the name of the source its view names (apps/3904406.js); what was found is said by its own words
@@ -64,8 +64,8 @@
     const tag = card.dataset.loop, box = card.querySelector('[data-lviews]'), last = add ? [...box.querySelectorAll('[data-lv]')].pop() : null, asked = String(++loopsNow.asked);
     card.dataset.lvasked = asked;                              // the answer to an earlier press is dropped when a later one was made meanwhile
     // A history opens on the views that said something: the runs that added, changed, sent or could not. The blank ones,
-    // when nothing happened, are one press away (All, Nothing new). A loop whose views are all blank, or all say
-    // something, opens on all of them (Shervin, 12 December, 1:18 pm). `auto`: that choice, made once the counts are known.
+    // when nothing happened, are one press away (All, Nothing new). A loop whose views are all blank, or all say something,
+    // opens on all of them. `auto`: that choice, made once the counts are known.
     const auto = only === 'auto'; if (auto) only = 'said';
     if (!add) for (const b of box.querySelectorAll('[data-lvonly]')) b.setAttribute('aria-pressed', String(b.dataset.lvonly === only));
     const r = await get('/api/loops/views?loop=' + encodeURIComponent(tag) + (only ? '&only=' + only : '') + (last ? '&before=' + last.dataset.lv : '')).catch(() => null);
@@ -123,8 +123,8 @@
     loopsNow = { app: r.app, open: {}, asked: loopsNow.asked };
     const asked = new URLSearchParams(location.search).get('loop'); if (asked) loopWide.add(asked.replace(/^#/, '').toLowerCase());      // /loops?loop=… opens that one
     const paused = r.loops.filter(l => l.paused).length;
-    // One line a loop (Shervin, 11 December, 5:45 pm), as Live Connections are: what its last run came to, its name and
-    // when it runs, when it runs next and when it last ran. Its line opens on its views, what it asks, and what can be done with it.
+    // One line a loop, as Live Connections are: what its last run came to, its name and when it runs, when it runs next and when
+    // it last ran. Its line opens on its views, what it asks, and what can be done with it.
     const one = l => {
       const key = l.hashtag.toLowerCase(), open = loopWide.has(key), last = l.views[0], st = last ? last.state : 'never', tag = esc(l.hashtag);
       const lastSaid = !last ? Tx('SayItHasNotRunYet', "It has not run yet") : Tx('SayLastRun63t5', "Last run {}", agoWords(last.at)) + ' · ' + new Date(last.at).toLocaleString() + ': ' + (st === 'none' && !last.said ? Tx('SayNothingToAddOrChange3v3k', "nothing to add or change") : st === 'trouble' ? Tx('SayNotDone8zc0', "not done: {}", last.said) : st === 'open' ? Tx('SayUnderWay6dc1', "under way: {}", last.said) : last.said);
@@ -132,14 +132,14 @@
       const next = !l.ok ? '<span class="lpnext bad" title="' + esc(Tx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) + '">' + Hx('SayNotSet', "Not set") + '</span>'
         : l.paused ? '<span class="lpnext paused" title="' + esc(Tx('SayPausedBy6sxo', "Paused {} by @{}", loopWhen(l.paused.at), l.paused.by)) + '">' + icon('pause') + '<span>' + Hx('SayPaused', "Paused") + '</span></span>'
         : l.next ? '<span class="lpnext" tabindex="0" title="' + esc(Tx('SayNextRun5qa7', "Next run {}", loopWhen(l.next))) + '">' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + '</span>' : '<span class="lpnext dim">–</span>';
-      // who is asked, and how often, each in a column of its own and said shortly (Shervin, 12 December, 2:34 pm)
+      // who is asked, and how often, each in a column of its own and said shortly
       const agents = l.asks || [], agentSaid = agents.map(a => a.name).join(', ');
       const agent = agents.length ? '<span class="lpag" title="' + esc(agentSaid) + '">' + coverIcon(agents[0].cover, 'robot') + '<span>' + esc(agents[0].name) + (agents.length > 1 ? ' +' + (agents.length - 1) : '') + '</span></span>' : '<span class="lpag dim" title="' + esc(Tx('SayItNamesNoAgentSoNobodyIsAsked734r', "It names no agent, so nobody is asked")) + '">–</span>';
-      // Two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row; under it, in gray, the agent the loop
-      // references, when it last ran (an arrow back) and when it runs next (an arrow on). How often it runs is in the opened loop.
+      // Two lines: the whole title across the row; under it, in gray, the agent the loop references, when it last ran (an arrow
+      // back) and when it runs next (an arrow on). How often it runs is in the opened loop.
       const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
       // its writer edits it, as any post of theirs; an administrator may too. On the gray line too, after when it runs next:
-      // Edit opens the post in the writing window (Shervin, 15 December 2026, 8:08 am)
+      // Edit opens the post in the writing window
       const edit = !l.limited && (l.mine || ME.admin);
       const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
           + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'

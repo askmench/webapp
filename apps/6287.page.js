@@ -12,11 +12,12 @@
         + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
     document.title = W('apps') + ' | ' + SITE.name;
     // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
-    // A hidden app is on no shelf, an administrator's included (Shervin, 13 December 2026: "make them a hidden app so they're not shown in the app store"). It is still an app: it opens at its address, and the ledger lists it under @HiddenApp.
+    // A hidden app is on no shelf, an administrator's included. It is still an app: it opens at its address, and the ledger lists
+    // it under @HiddenApp.
     const usable = x => x.status === 'live' && (x.href || x.open), apps = r.apps.filter(x => !x.hidden && (ME || x.handle.toLowerCase() !== String(H('logout')).toLowerCase()));
     const top = apps.filter(x => x.featured && usable(x)).sort((a, b) => a.featured - b.featured), rest = apps.filter(x => !top.includes(x));
     const shelfOf = list => '<div class="shelf">' + list.map(tile).join('') + '</div>';
-    // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed (Shervin, 8 December)
+    // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed
     const fresh = !$('appq'); if (fresh) appsQuery = '';      // a page drawn again as the ledger moves keeps what was typed; arriving starts empty
     ready = (was => () => { if (was) was(); const b = $('appq'); if (!b) return; b.value = appsQuery; appsFilter(); if (fresh || document.activeElement === document.body) b.focus({ preventScroll: true }); })(ready);
     if (appsOpen) { const want = appShelf.get(String(H(appsOpen)).toLowerCase()); appsOpen = '';      // its address had nothing to open on: the page is the Apps page, asking for it
@@ -55,7 +56,7 @@
     const d = $('dlg'); if (d && d.open) d.close();
     if (to.startsWith('map:')) return treeMap({ name: x.name, cover: x.cover }, p);
     if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });
-    // the windows that write a post or a user are apps (Shervin, 12 December): each opens as its window, over the page
+    // the windows that write a post or a user are apps: each opens as its window, over the page
     if (to === 'new:post') return composer();
     if (to === 'new:user') return newUser(null);
     if (to.startsWith('edit:@')) return act('editUser', { k: 'user', user: u, own: !!ME && ME.handle.toLowerCase() === u.toLowerCase() });
@@ -109,7 +110,7 @@
     e.preventDefault();
     const x = appShelf.get(f.dataset.appin.toLowerCase()); if (x && !f.querySelector('button[type=submit]').disabled) appEnter(x);
   });
-  /* ---------- The site kept as an app (Shervin, 22 December 2026, 1:22 pm: "Let people install Mench on a phone") ----------
+  /* ---------- The site kept as an app ----------
      The server says what the app is called and shows (sharecard.js, /manifest.webmanifest). A browser that can install it
      says so by an event, kept here until somebody presses Install. An iPhone and an iPad say nothing and do it from their
      Share menu, so there the line says how. It is one line at the top of the Apps page, and there is none where the site

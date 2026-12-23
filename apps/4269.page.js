@@ -1,6 +1,6 @@
   /* Signing in, and a new member's first profile. */
   views.login = async () => {
-    // an invite link (Shervin, 8 December): ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
+    // an invite link: ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
     { const inv = new URLSearchParams(location.search).get('invite') || ''; if (/^[A-Za-z0-9]{1,55}$/.test(inv)) { try { sessionStorage.setItem('mench.invite', inv); } catch (e) { /* kept in the address only */ } } }
     // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
     const powered = SITE.home ? '' : '<p class="powered">' + Hx('SayPoweredByMenchComOpenSource87l9', "Powered by {}mench.com{} · {}open source{}", '<a href="https://mench.com" target="_blank" rel="noopener">', '</a>', '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">', '</a>') + '</p>';
@@ -10,7 +10,7 @@
     // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
     // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
     const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? Hx('SayIsForMembersSignInAndYouGoStraightToIt3rz2', "{} is for members. Sign in and you go straight to it.", '<b>' + (esc(W(app))) + '</b>') : Hx('SaySignInAndYouGoStraightBackToWhereYouWere01kw', "Sign in and you go straight back to where you were.")) + '</span></p>';
-    // On its own, with no menu around it (Shervin, 8 December): one box, one button, and the next step where the eye is.
+    // On its own, with no menu around it: one box, one button, and the next step where the eye is.
     ready = () => { const c = $('contact'); if (c && !c.value) c.focus(); };
     return '<div class="lonely"><form class="signin solo" data-signin novalidate>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h1>' + esc(SITE.name) + '</h1>' + why
       + (inviteNow() ? '<p class="invby" role="status">' + icon('user') + '<span>' + Hx('SayInvitedYouJoinAndYouFollowEachOtherFromTheSt6ast', "{} invited you. Join, and you follow each other from the start.", '<b>@' + (esc(inviteNow())) + '</b>') + '</span></p>' : '')
@@ -32,7 +32,7 @@
   const onward = () => {
     const next = new URLSearchParams(location.search).get('next') || '';
     const page = next.split(/[?#]/)[0].toLowerCase();
-    // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors; All AI Agents before 10 December)
+    // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors)
     const most = (page === urlOf('pms') || page === urlOf('agents')) && /^\?connect=[A-Za-z0-9_-]{40,6000}$/.test(next.slice(page.length)) ? 6200 : 600;
     return next.length <= most && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
   };

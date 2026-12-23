@@ -1,6 +1,6 @@
-// The layout of the repository holds (Shervin, 15 December 2026): "only create files on the server that are named after
-// the ID of the user that is corresponding to that file's app ... If the file did not match an app with a specific ID,
-// then you're just going to have it as a standard filename." Run: node layout.test.js
+// The layout of the repository holds: "only create files on the server that are named after the ID of the user that is
+// corresponding to that file's app ... If the file did not match an app with a specific ID, then you're just going to
+// have it as a standard filename." Run: node layout.test.js
 //
 //   apps/     a file that is one app's own, named by the id of the app's user on mench.com (apps/README.md)
 //   page/     the parts of the page every app shares; page/order.json lists every part, these and each app's own
@@ -59,6 +59,14 @@ test('the parts make one program', () => {
 const sources = [];
 (function walk(dir) { for (const f of ls(dir)) { if (!dir && /^(node_modules|\.git|genie|coverage|web)$/.test(f)) continue; const p = dir ? dir + '/' + f : f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.js$/.test(f)) sources.push(p); } })('');
 
+test('a comment says what the code does and why, and not who asked for it or on which day: the commit says that', () => {
+  const day = '\\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)', asked = new RegExp('(?:Shervin|Since|Until|since|until|before|Before)[, ]+(?:(?:on|at) )?' + day + '|\\(' + day + '(?: \\d{4})?[,:)]|Shervin, (?:that day|\\d{1,2}[:.])');
+  const odd = [];
+  for (const f of [...sources, 'web/styles.css']) { if (f === 'layout.test.js') continue;
+    for (const m of read(f).matchAll(/\/\*[\s\S]*?\*\/|(?:^[ \t]*\/\/[^\n]*\n)+|[ \t]\/\/ [^\n]*/gm)) { const w = asked.exec(m[0].replace(/\s*\n\s*(?:\/\/)?\s*/g, ' ')); if (w) odd.push(f + ': "' + w[0] + ' ..."'); } }
+  assert.deepStrictEqual(odd, [], 'leave the day and the request to the message of the commit: ' + odd.slice(0, 12).join('; '));
+});
+
 test('every require() names a file that is there', () => {
   const lost = [];
   for (const f of sources) for (const m of read(f).matchAll(/\brequire\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)) {
@@ -73,9 +81,6 @@ test('every shared module is named in AGENTS.md', () => {
   assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of AGENTS.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
 });
 
-// Shervin, 15 December 2026, 11:57 am: "don't just reference mench.com, but rather reference mench.com/about where we give
-// a further full insight on that about page to all the bots ... update all the MD files across the codebase to
-// reference the About URL."
 test('every Markdown file points to the About page', () => {
   const docs = [];
   (function walk(dir) { for (const f of ls(dir)) { if (!dir && /^(node_modules|\.git|coverage)$/.test(f)) continue; const p = dir ? dir + '/' + f : f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.md$/.test(f)) docs.push(p); } })('');

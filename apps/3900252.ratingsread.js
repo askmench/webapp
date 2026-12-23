@@ -1,6 +1,5 @@
-// App 3900252 on mench.com: Reviews (@Reviews, born @Channels), as it was named on 15 December 2026. Until then this file was ratingsread.js.
-// Ratings read for what lies behind them, and what the team can do about it (Shervin, 11 December 2026, 6:09 pm; the
-// words and the checking are apps/3900252.ratings.js, the ratings themselves portfolio.js).
+// App 3900252 on mench.com: Reviews (@Reviews, born @Channels). Ratings read for what lies behind them, and what the team can do
+// about it (the words and the checking are apps/3900252.ratings.js, the ratings themselves portfolio.js).
 //
 // A run reads every rating of its member that is not read yet, the latest first:
 //   a rating with no words   is not sent to an AI. A 10 has nothing to read; one below 10 is mapped to "No reason given"
@@ -142,13 +141,12 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     await portfolio.ratingsFresh(me); moved();
     return { ok: true, tag: t.tag };
   }
-  // Carried over (Shervin, 13 December 2026, 11:16 pm: "patterns also need to be populated"). On 12 December at 3:55 pm,
-  // when Guest Reviews was given to read, the import wrote every review that was still one post as a thread, and took the
-  // old post back with every link to it (apps/3900164.pmsimport.js, thread): the reasons the reading of that morning had mapped them to,
-  // and the replies of the tasks suggested from them. Nothing of it was lost from the chain, but nothing pointed at the
-  // reviews any more. For each review written anew, found by the fingerprint of its record (the same on the old post and
-  // the new one), the reasons are written again on the new post, by whoever wrote them, with their pattern, feeling and
-  // why; and each suggested task that answered the old post is edited to answer the new one, as making it a task edits it.
+  // Carried over. When Guest Reviews was first given to read, the import wrote every review that was still one post as a thread,
+  // and took the old post back with every link to it (apps/3900164.pmsimport.js, thread): the reasons a reading had mapped it to,
+  // and the replies of the tasks suggested from it. Nothing of it was lost from the chain, but nothing pointed at the reviews any
+  // more. For each review written anew, found by the fingerprint of its record (the same on the old post and the new one), the
+  // reasons are written again on the new post, by whoever wrote them, with their pattern, feeling and why; and each suggested
+  // task that answered the old post is edited to answer the new one, as making it a task edits it.
   // A review that has reasons already is left as it is, so this runs at every start and does nothing once it has run.
   async function carry({ kind, reason, marker }) {
     const MENTION = 31835, REPLY = 31834, out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };

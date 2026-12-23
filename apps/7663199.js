@@ -1,12 +1,11 @@
-// App 7663199 on mench.com: My Data (@MyData), as it was named on 15 December 2026. Until then this file was mydata.js.
+// App 7663199 on mench.com: My Data (@MyData).
 'use strict';
-// My Data (Shervin, 13 December 2026, 4:29 pm): "This app allows for any user to import data from any other model
-// company, such as Claude or ChatGPT, into MENCH. It would also allow them to export all their MENCH data in that same
-// format into another LLM company ... It would look at my current connections and see which agents I've already
-// connected. It would prioritize those ... step-by-step instructions in each, and once I do that, I can easily upload the
-// files there. It would not only store the files and make it accessible through the drive, but it would also use that
-// file to generate a lot of posts and users as needed (to translate that to the MENCH protocol), so I can use that
-// context on MENCH across different models moving forward."
+// My Data: "This app allows for any user to import data from any other model company, such as Claude or ChatGPT, into MENCH. It
+// would also allow them to export all their MENCH data in that same format into another LLM company ... It would look at my
+// current connections and see which agents I've already connected. It would prioritize those ... step-by-step instructions in
+// each, and once I do that, I can easily upload the files there. It would not only store the files and make it accessible through
+// the drive, but it would also use that file to generate a lot of posts and users as needed (to translate that to the MENCH
+// protocol), so I can use that context on MENCH across different models moving forward."
 //
 // What a service exports is read in the member's own browser (apps/7663199.browser.js) and sent here a few conversations at a time.
 // On the ledger, and nowhere else:
@@ -103,7 +102,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
   // Of these notes, the ones the member may read. An AI model writes for many: what it answered somebody else in private, under
-  // a note of this member's or named by its number, is not theirs to take along (22 December 2026)
+  // a note of this member's or named by its number, is not theirs to take along
   const open = async (rows, me) => { const { bodies } = await reads(rows, me); return rows.filter(r => typeof bodies.get(String(r.id)) === 'string'); };
   const known = () => made('the sources of My Data', async () => {                                   // the app and its two lists, as the ledger has them
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };

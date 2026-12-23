@@ -1,14 +1,14 @@
-  /* Drive (Shervin, 12 December 2026, 4:08 pm): a member's files and the sheets, documents and presentations they opened of
-     a post, read from the ledger (apps/5990204.js). A post opened with one of those apps shows that shortcut under it from then
-     on, for everyone who can open the post; a signed-in member is also offered the ones not opened yet, more quietly, and
-     opening one is what writes it. The apps are named and drawn by their own users on the ledger. */
+  /* Drive: a member's files and the sheets, documents and presentations they opened of a post, read from the ledger
+     (apps/5990204.js). A post opened with one of those apps shows that shortcut under it from then on, for everyone who can
+     open the post; a signed-in member is also offered the ones not opened yet, more quietly, and opening one is what writes it.
+     The apps are named and drawn by their own users on the ledger. */
   const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);
   const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
     const on = list.filter(a => a.on), off = list.filter(a => !a.on);
     return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
       + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisNoteAs7zen', "Open this note as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
   const drv = { tab: '', tabs: [] };
-  // how an agreement stands for the reader: every one of theirs is in the folder, signed or not (22 December 2026)
+  // how an agreement stands for the reader: every one of theirs is in the folder, signed or not
   const drvState = x => x.kind !== 'agreements' || !x.state ? '' : ' · ' + (x.state === 'whole' ? Hx('SaySignedAndComplete', "Signed and complete") : x.state === 'signed' ? Hx('SayYouSignedItTheRestIsStillToGoThrough9cau', "You signed it; the rest is still to go through")
     : x.state === 'collected' ? Hx('SaySigned9f25', "{} signed", n(x.signatures)) : x.own ? Hx('SayNobodyHasSignedItYet', "Nobody has signed it yet") : Hx('SayWaitingForYourSignature', "Waiting for your signature"));
   const drvRow = x => x.kind === 'user'
@@ -29,16 +29,15 @@
     drv.tab = r.tab; drv.tabs = r.tabs || [];
     const vault = r.tab === 'credentials' ? await get('/api/vault').catch(() => null) : null;
     if (vault && vault.rows) vaultRows = vault.rows;
-    // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its folders, each with how many it holds, and
-    // the newest of everything under them; inside a folder, the way back and that folder's own list in the same rows.
-    // The folders are the followers of @Drive, in their order, each with its own name and picture as the ledger gives them
-    // (7:33 pm: no folder drawn behind it, no picture of this code's own)
+    // Files and folders: the Drive opens on its folders, each with how many it holds, and the newest of everything under
+    // them; inside a folder, the way back and that folder's own list in the same rows. The folders are the followers of
+    // @Drive, in their order, each with its own name and picture as the ledger gives them (no folder drawn behind it, no
+    // picture of this code's own)
     const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['users', 'posts', 'files', 'credentials'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
-    // (14 December 2026, 3:35 am: the name across the whole box, never cut; under it the folder's icon, then how many it holds)
+    // (the name across the whole box, never cut; under it the folder's icon, then how many it holds)
     const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><b class="drvfn">' + esc(nameOf(t)) + '</b><span class="drvfc"><span class="drvfi">' + coverIcon(t.cover, 'file') + '</span><small class="dim">' + n(t.n) + '</small></span></a>';
-    // All nine kinds, always (Shervin, 18 December 2026, 6:09 am: "they should be able to see all nine types"): the folders on
-    // Drive's first page, and inside a folder the same nine as a row under the way back, the one open marked. The plus beside
-    // the count adds one of them (drvMake below), from a menu of those same users.
+    // All nine kinds, always: the folders on Drive's first page, and inside a folder the same nine as a row under the way
+    // back, the one open marked. The plus beside the count adds one of them (drvMake below), from a menu of those same users.
     const kind = t => '<a class="drvtab' + (t.key === r.tab ? ' on" aria-current="page' : '') + '" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(nameOf(t)) + '</span><b>' + n(t.n) + '</b></a>';
     if (here) setTimeout(() => { const on = document.querySelector('.drvkinds .drvtab.on'), row = on && on.parentNode;      // the open one in view, on a phone too
       if (row) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; }, 0);
@@ -47,7 +46,7 @@
       + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
           + '<nav class="drvtabs drvkinds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(kind).join('') + '</nav>'
         : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
-      // one line (3:35 am): a post's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
+      // one line: a post's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
       + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenANoteAs', "Open a note as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#hashtag") + '" aria-label="' + Hx('SayTheHashtagOfANote', "The hashtag of a note") + '" maxlength="60">'
       + '<select class="field" id="drvas" data-drvas aria-label="' + Hx('SayTheKindOfFileToOpenItAs', "The kind of file to open it as") + '"><option value="" selected disabled>' + Hx('SayChooseAType', "Choose a type") + '</option>' + apps.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>'
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
@@ -61,9 +60,8 @@
     if (!by) { if (say) say.textContent = Tx('SayChooseWhatToOpenItAs299d', "Choose what to open it as."); as.focus(); return; }
     go('/' + by.toLowerCase() + '/' + tag); };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault(); drvOpen(); });
-  /* Adding to Drive (Shervin, 18 December 2026, 6:09 am: "with a plus icon, they should be able to add any of those nine
-     items"): the menu is the folders, the followers of @Drive in their order with the names and pictures the ledger gives them,
-     and each starts what makes one of its kind, where that is already made elsewhere on the site:
+  /* Adding to Drive: the menu is the folders, the followers of @Drive in their order with the names and pictures the ledger
+     gives them, and each starts what makes one of its kind, where that is already made elsewhere on the site:
        a user          New User
        a post          New Post
        a file          the file chooser of Drive's own Upload files

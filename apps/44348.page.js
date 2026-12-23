@@ -1,9 +1,7 @@
   /* ---------- Documents: a note and all it leads to, as one page (the app @Documents, born @doc) ----------
-     Shervin, 22 December 2026, 3:52 pm: "The Documents app is essentially an app that you give the top of a note tree, and it
-     loads the entire note tree in the form of a document ... The whole tree should be navigable through a note tree as his
-     primary method of navigation". Two columns: the tree of its notes, by their titles, and the document. A press on a title goes
-     to that note in the document, the tree opens where the reader is, and the note being read is marked in it as they scroll. On
-     a phone the tree is a bar under the head that says where the reader is, and opens at a press.
+     Two columns: the tree of its notes, by their titles, and the document. A press on a title goes to that note in the document,
+     the tree opens where the reader is, and the note being read is marked in it as they scroll. On a phone the tree is a bar
+     under the head that says where the reader is, and opens at a press.
      What the document holds is the server's to say (apps/44348.js). Here every reference reads as its writer typed it: one alone
      on its line stands with its picture beside the others like it, one with words after it is a line of a list, and one the note
      asks a list of has that list under it. A #hashtag of a note that is in the document goes to it there. */

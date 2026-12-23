@@ -28,7 +28,7 @@
       name: '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.offered ? '<small class="amby">' + Hx('SayOfferedBy3cyq', "Offered by {}", m.offered.map(o => '<a href="/@' + esc(o.handle) + '"' + (o.ids ? ' title="' + esc(o.ids.join(', ')) + '"' : '') + '>' + esc(o.who) + '</a>').join(', ')) + '</small>' : '')
       + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>',
       score: '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>',
-      released: '<td class="amage">' + (m.released ? wage(m) : '–') + '</td>', arena: '<td>' + (m.arena ?? '–') + '</td>',      // its age as the New Post menu says it (13 December, 1:45 pm): the day it was released on hovering
+      released: '<td class="amage">' + (m.released ? wage(m) : '–') + '</td>', arena: '<td>' + (m.arena ?? '–') + '</td>',      // its age as the New Post menu says it: the day it was released on hovering
       iq: '<td>' + (m.iq ?? '–') + '</td>', tpt: '<td>' + amSecs(m.tpt) + '</td>', cpt: '<td>' + amCost(m.cpt) + '</td>', input: '<td>' + amPrice(m) + '</td>' }) + '</tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
   }

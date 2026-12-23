@@ -1,7 +1,7 @@
-  /* Unassign (Shervin, 16 December 2026, 1:48 am; apps/7703989.js): the reservations parked on a multi-unit, waiting for one
-     of its units, as @Unassigned lists them. Each with its guest (the reservation opens in its window), its dates, the
-     multi-unit it is parked on (which opens in its window), the task that asks for it to be assigned, and its page at its
-     PMS. Above them, the loop that keeps the list and when it last ran; for a holder of Ideation, Check now. */
+  /* Unassign (apps/7703989.js): the reservations parked on a multi-unit, waiting for one of its units, as @Unassigned lists
+     them. Each with its guest (the reservation opens in its window), its dates, the multi-unit it is parked on (which opens
+     in its window), the task that asks for it to be assigned, and its page at its PMS. Above them, the loop that keeps the
+     list and when it last ran; for a holder of Ideation, Check now. */
   const una = { busy: false };
   views.unassign = async () => {
     document.title = W('Unassign') + ' | ' + SITE.name;

@@ -1,19 +1,18 @@
-  /* The Left Menu Editor (Shervin, 13 December 2026, 1:44 to 3:50 pm), from the cog at the foot of the open menu. Its name
-     is the ledger's (@LeftMenuEditor). Three columns on a wide screen, one under the other on a phone (3:50 pm: "three
-     columns in the expanded view, but in mobile, it's one column"):
+  /* The Left Menu Editor, from the cog at the foot of the open menu. Its name is the ledger's (@LeftMenuEditor). Three columns
+     on a wide screen, one under the other on a phone:
        1. In your menu: everything in the menu in one list, apps, pinned users and pinned posts, each taken out with its x.
-       2. Apps available to add (Shervin, 14 December 2026, 1:41 am): its title, how many apps the member can add, one
+       2. Apps available to add: its title, how many apps the member can add, one
           search (plain words find apps, @ finds users, # finds posts) and under it the apps that are not in the menu,
           the App Store's featured ones first, then the site's own menu, then A to Z. The first 55 are drawn; scrolled
           to the end, 55 more come, and so on up to 250 ("they can fully browse everything"); past 250 the search finds
           the rest. A plus puts one into the first column, where it blinks.
        3. The widgets (@LeftMenuWidgets), each on or off for this member on this site.
-     Every row of the three is one line of the same height: its picture, its name, an "i" that says what it is (the
-     description the ledger keeps for it, on the pointer over the "i" or on a press) and, last, what its column does
-     with it: an x, a plus, a switch. There are no arrows ("the overall sorting could happen on them. Maybe you just want
-     to show some indicator upon hover that's sortable"): a row of the menu or of the widgets is put in order by dragging
-     it, and a grip at its left edge shows that when the pointer is on the row. Nothing is written until Save menu, which
-     saves all of it; Reset to default (always there, 16 December 2026) gives back the site's apps and widgets, in its order. */
+     Every row of the three is one line of the same height: its picture, its name, an "i" that says what it is (the description
+     the ledger keeps for it, on the pointer over the "i" or on a press) and, last, what its column does with it: an x, a plus,
+     a switch. There are no arrows ("the overall sorting could happen on them. Maybe you just want to show some indicator upon
+     hover that's sortable"): a row of the menu or of the widgets is put in order by dragging it, and a grip at its left edge
+     shows that when the pointer is on the row. Nothing is written until Save menu, which saves all of it; Reset to default
+     gives back the site's apps and widgets, in its order. */
   menuEdit = windowOnce(menuEdit);                          // it reads the menu before it opens: asked for once, behind the loading window (page/onewindow.js)
   async function menuEdit() {
     if (!ME) return go(loginFor());
@@ -92,8 +91,7 @@
           + '<ol class="lmerows lmewl"></ol></section></div>'
       + '<span class="vh" role="status" aria-live="polite" data-lmelive></span></div>'
       + '<p class="err" data-msg role="status"></p>'
-      // Reset to default, always there (Shervin, 16 December 2026, 1:35 am: "For anyone who clicks on the customization of their
-      // left menu, put a "Reset to default." That would reset that person's app settings to that domain's default, whatever it is")
+      // Reset to default, always there
       + '<div class="dfoot"><button type="button" class="btn line" data-mmreset>' + Hx('SayResetToDefault', "Reset to default") + '</button><span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); drawList(); drawFound(); drawWidgets(); d.showModal();
     const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
@@ -130,7 +128,7 @@
         // what was added is brought into view in the first column and blinks a few times
         const li = d.querySelector('li.lmenew'); if (li) li.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (fresh === keyOf(x)) fresh = ''; }, 2600); return; }
       if (drop) { const k = drop.closest('li').dataset.k; list = list.filter(x => keyOf(x) !== k); say(''); drawList(); return drawFound(); }
-      // Save menu saves all of it (2:49 pm): what is in the menu and its order, which widgets are on, and the widgets' order
+      // Save menu saves all of it: what is in the menu and its order, which widgets are on, and the widgets' order
       if (e.target.closest('[data-ssave]')) { const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
         return done({ items: list.map(keyOf), widgets: turned, widgetOrder: wlist.map(w => w.handle) }); }
       if (e.target.closest('[data-mmreset]')) {
@@ -141,7 +139,7 @@
     });
     d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone (16 December 2026)
+  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
   // placed under @workspace with its maker as its first member.
   function newWorkspace() {
@@ -154,8 +152,8 @@
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
       + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newworkspace' });
   }
-  // A new user, written by the member who makes it, in a window of its own (every member, since 18 December 2026). Opened
-  // from a list of users it is placed there too.
+  // A new user, written by the member who makes it, in a window of its own. Opened from a list of users it is placed
+  // there too.
   function newUser(under, from) {
     if (!ME) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
@@ -163,7 +161,7 @@
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Tx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
-      // Duplicate (16 December 2026): the copy takes the original's links to other users with it
+      // Duplicate: the copy takes the original's links to other users with it
       + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every link @{} has to other sources, with its value: who follows it, whom it follows, the lists it is in and the sources under it. Not copied: its views, the notes that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
   }

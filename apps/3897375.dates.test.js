@@ -1,5 +1,5 @@
-// A line of Tasks. (Shervin, 9 December): a task with no due date shows a calendar with a star in the date's place, and the day a task
-// starts after stands before the day it is due, in a row and in a row's menu
+// A line of Tasks.: a task with no due date shows a calendar with a star in the date's place, and the day a task starts after
+// stands before the day it is due, in a row and in a row's menu
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0;
@@ -16,7 +16,6 @@ test('Start After comes before Due Date in a row and in its menu', () => {
   assert.ok(menu.indexOf('start') >= 0 && menu.indexOf('start') < menu.indexOf('due'), 'the start is not before the due date in the menu');
   assert.ok(page.includes("menuChoices('TaskMenu')"), 'the menu of a task is not drawn from the ledger');
 });
-// (Shervin, 22 December 2026, 2:13 pm)
 test('the check stands beside the title and the people under it, three at most', () => {
   const row = page.slice(page.indexOf('function taskRow('), page.indexOf("+ '</div></li>'")), at = s => row.indexOf(s);
   assert.ok(at('data-tsel=') > 0 && at('data-tsel=') < at('<span class="tt">') && at('<span class="tt">') < at('<span class="tp">') && at('<span class="tp">') < at('<div class="tinfo">'), 'the check, the title, the people, then the rest');

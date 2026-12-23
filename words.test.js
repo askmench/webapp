@@ -166,8 +166,8 @@ test('no refusal of the server is written bare, and none is read before it is sa
   }
 });
 
-// The words Mench uses (Shervin, 18 and 22 December 2026): a source, a note, a team, an AI model. What is let through is
-// another company's own word (Amazon's IAM user, a project in Google Cloud), a login's user name, and a name of the API, in `quotes` like these.
+// The words Mench uses: a source, a note, a team, an AI model. What is let through is another company's own word (Amazon's IAM
+// user, a project in Google Cloud), a login's user name, and a name of the API, in `quotes` like these.
 test('no text of the site, and nothing laid for the ledger, says user, post, project, workspace, task group or AI app', () => {
   const OLD = /(?<!`)\b(users?|posts?|posted|posting|projects?|workspaces?|task groups?|AI apps?)\b/i, THEIRS = /user name|fa-user|\bIAM\b|s3:|system user|takes POST|^Team User$|Cleaning Task Group|Google Cloud|as "user"/i, tray = require('./tray');
   const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, c.text])), ...tray.sources.map(s => ['tray.js', s.name + '. ' + (s.bio || '')]), ...[...tray.skills, ...tray.notes].map(n => ['tray.js', n.title + '. ' + (n.when || '') + ' ' + n.words])];

@@ -1,9 +1,8 @@
-  /* Send Preview (sendpreview.js; Shervin, 18 December 2026, picked from the context control list: "Before publishing a
-     post that asks an AI: see what each model will be told, the tokens and the estimated cost, with a switch per item for
-     that post"). A line under the words of the writing window, once the post references something or is a reply. Its
-     window says who would answer, what each would be sent with the size of each part, and what that is taken to cost
-     at list price. A post of the writer's own context has a switch: off, it is left out of this one post (draft.without,
-     sent with the post as it is published and written then, typing.js). Looking asks no AI and writes nothing. */
+  /* Send Preview (sendpreview.js). A line under the words of the writing window, once the post references something or is
+     a reply. Its window says who would answer, what each would be sent with the size of each part, and what that is taken
+     to cost at list price. A post of the writer's own context has a switch: off, it is left out of this one post
+     (draft.without, sent with the post as it is published and written then, typing.js). Looking asks no AI and writes
+     nothing. */
   const spv = { data: null, said: '', turn: 0, busy: false };
   function spvOut() { if (!Array.isArray(draft.without)) draft.without = []; return draft.without; }
   const spvName = () => W('SendPreview');

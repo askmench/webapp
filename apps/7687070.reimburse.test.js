@@ -1,7 +1,4 @@
-// Payroll's reimbursements (apps/7687070.reimburse.js; until 16 December 2026, 4:29 am the app Expenses). Shervin, 16 December
-// 2026, 12:28 am: "They would have to write an expense title and an expense receipt. They're both required, and then they
-// submit that. That creates a new post that logs the amount and maps the property ... the currency of that team, which is
-// already set." And 4:29 am: "Reimbursement, which should be the new name we give to expenses"
+// Payroll's reimbursements (apps/7687070.reimburse.js).
 const assert = require('assert');
 const make = require('./7687070.reimburse');
 const { codeOf, amountOf, breakdown } = require('./7687070');

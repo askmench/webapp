@@ -15,10 +15,9 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     return yes;
   }
   const sha = text => crypto.createHash('sha256').update(text).digest('hex');
-  // Pending codes and recent sends are kept in memory. A code asked of one server is taken by the next as well (Shervin, 22 December
-  // 2026, 1:27 pm: "can a deploy go unnoticed?"; until then a code asked for just before a deploy was called wrong just after it):
-  // whoever asks is handed a slip with it, signed with the site key over the address, the code and when it expires. It
-  // says nothing of the code, and is good with it and only with it.
+  // Pending codes and recent sends are kept in memory. A code asked of one server is taken by the next as well (until then a code
+  // asked for just before a deploy was called wrong just after it): whoever asks is handed a slip with it, signed with the site
+  // key over the address, the code and when it expires. It says nothing of the code, and is good with it and only with it.
   const codes = new Map(), sends = new Map();
   const slip = async (key, code, until) => until + '.' + await sign('code:' + key + ':' + code + ':' + until);
   async function slipHolds(text, key, code) {
@@ -160,7 +159,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, so the checks below stay true until the commit
-      // one account to an email, one to a phone number (Shervin, 13 December, 1:54 pm): said by what it is, with what to do
+      // one account to an email, one to a phone number: said by what it is, with what to do
       if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
       if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
       const handle = asked || await freeHandle(run, name);
@@ -170,15 +169,15 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
       await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
       if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
-      // a new Mench (a fork, 12 December): the first member to join a ledger that has no other member and no administrator is
-      // given the superpower of Ideation by the site, so it has its administrator. A ledger with members never does this.
+      // a new Mench: the first member to join a ledger that has no other member and no administrator is given the superpower
+      // of Ideation by the site, so it has its administrator. A ledger with members never does this.
       const power = await born.idOf(q, 'SuperpowerOfIdeation');
       if (power && !(await ledgerAdmins()).length && Number((await run(`SELECT count(*) AS n FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [ACTIVE, pub.INCLUDE]))[0].n) === 1) {
         await add(site.id, pub.INCLUDE, { user_in: power, user_out: id });
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }
-      // an invitation (Shervin, 8 December): whoever joins through a member's invite link is linked to them as @Invited, and
-      // the two follow each other from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
+      // an invitation: whoever joins through a member's invite link is linked to them as @Invited, and the two follow each other
+      // from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
       const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
       let invitedBy = '';
       if (invited) {

@@ -18,9 +18,9 @@ const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: 
 // A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and
 // served as sound.
 const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
-// The file of an import (apps/7663199.js; Shervin, 13 December 2026): what another AI service exported for its member, a .zip
-// or a .json. Taken only where the sender says that is what it is (takeData), kept only sealed, and never shown in a
-// post: nothing that takes a photo or a video takes one of these.
+// The file of an import (apps/7663199.js): what another AI service exported for its member, a .zip or a .json. Taken only
+// where the sender says that is what it is (takeData), kept only sealed, and never shown in a post: nothing that takes a
+// photo or a video takes one of these.
 const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/json'] };
 const kindOf = ext => KINDS[ext] || DATA[ext];
 // what such a file is, by its first bytes: a .zip opens with PK and a .json with a bracket or a brace
@@ -138,12 +138,12 @@ function orientedSideways(b) { const at = b.indexOf(Buffer.from('Exif\0\0', 'lat
 
 module.exports = ({ env = process.env, log = () => {}, store: given = null } = {}) => {
   const prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX, dir = env.MEDIA_DIR || '';
-  // Where files are kept (Shervin, 12 December 2026: the AWS key is a connection, not a setting): the bucket of the AWS
-  // connection the home site uses, which server.js reads from the ledger and hands in as `store`, a function answering
-  // { bucket, region, credentials: { accessKeyId, secretAccessKey }, via: the connection's handle } or null. Without one,
-  // nothing is kept: no key or bucket is read from the server's settings (Shervin, 13 December 2026). Asked each time,
-  // so a site set to use another connection keeps its files there from the next upload on. The files already kept
-  // stay in the bucket they are in: a connection should name the same bucket.
+  // Where files are kept (the AWS key is a connection, not a setting): the bucket of the AWS connection the home site
+  // uses, which server.js reads from the ledger and hands in as `store`, a function answering { bucket, region,
+  // credentials: { accessKeyId, secretAccessKey }, via: the connection's handle } or null. Without one, nothing is kept:
+  // no key or bucket is read from the server's settings. Asked each time, so a site set to use another connection keeps
+  // its files there from the next upload on. The files already kept stay in the bucket they are in: a connection should
+  // name the same bucket.
   const at = () => { if (dir) return null; const s = given ? given() : null; return s && s.bucket && s.region && s.credentials ? s : null; };
   const cloud = () => !!at(), isOn = () => !!dir || cloud();
   const idOf = s => s.bucket + '\n' + s.region + '\n' + s.credentials.accessKeyId;

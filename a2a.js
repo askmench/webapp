@@ -1,4 +1,4 @@
-// Mench as an agent other agents call, by the Agent2Agent (A2A) protocol (Shervin, 10 December 2026: "A2A agent cards").
+// Mench as an agent other agents call, by the Agent2Agent (A2A) protocol.
 //
 // Another agent finds this site's Agent Card at /.well-known/agent-card.json, sends a message to /a2a with an API key of a
 // member, and gets a task back. Nothing of that is kept anywhere but on the ledger:
@@ -24,7 +24,7 @@
 // message to a task (a task takes one message; the next one starts a new task in the same context).
 //
 // Read from the protocol's own repository (github.com/a2aproject/A2A: docs/specification.md and specification/a2a.proto,
-// releases 1.0.0 of 12 March 2026 and 1.0.1 of 26 May 2026), 10 December 2026. The JSON-RPC binding of version 1.0:
+// releases 1.0.0 of 12 March 2026 and 1.0.1 of 26 May 2026), December 2026. The JSON-RPC binding of version 1.0:
 //   every request   POST, application/json, with the header A2A-Version: 1.0 (or ?A2A-Version=1.0). A request without one
 //                   is version 0.3, which is not spoken here: VersionNotSupportedError
 //   SendMessage     { message: { messageId, role: ROLE_USER, parts: [{ text }], contextId?, taskId? },

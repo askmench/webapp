@@ -25,18 +25,16 @@
   }, true);
   window.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { passive: true });
   // Every reference to a user or a post, in a line already escaped, drawn as a link in the colour of references: in a
-  // post's words and in its title alike (Shervin, 12 December: "all user and post references within the post are
-  // highlighted in blue"). `real`: the references the ledger resolved; without it every name is drawn.
+  // post's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
   // at: the post these words are of. A plain reference to an app that opens on a post leads to that app with this post in
-  // it (Shervin, 14 December: "that reference in the preview should transform to a link to that app (where this post is
-  // loaded) ... it's kind of like a shortcut"): where each app opens with a post is the ledger's (appsOnPost in server.js).
-  // A pointer resting on it still shows the app's user.
+  // it: where each app opens with a post is the ledger's (appsOnPost in server.js). A pointer resting on it still shows the
+  // app's user.
   const appOnPost = (name, at) => { const to = at && (LEDGER.appsOnPost || {})[String(name).toLowerCase()]; return to ? to.replace('{post}', encodeURIComponent(at)) : ''; };
   const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
-    const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how (Shervin, 8 December)
+    const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how
     const app = sign === '@' && !prefix ? appOnPost(name, at) : '';
     if (app) return lead + '<a class="at ref appref" href="' + esc(app) + '" data-glance="@' + name + '">' + sign + name + '</a>' + tail;
     return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
@@ -44,9 +42,9 @@
   });
   // A post's title as it is shown: its references drawn as they are in its words
   const titleOf = p => { const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
-  // Where a long post is cut for its preview (Shervin, 12 December): never inside a reference to a user or a post, nor
-  // inside an address. The cut moves to just before the reference, or just after it when before would leave too little,
-  // and then back to the end of a line or a word where one is near. { text, cut }: the words shown and whether any were left out.
+  // Where a long post is cut for its preview: never inside a reference to a user or a post, nor inside an address. The cut moves
+  // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
+  // word where one is near. { text, cut }: the words shown and whether any were left out.
   function shortOf(text, most) {
     const t = String(text || '');
     if (t.length <= most) return { text: t, cut: false };
@@ -95,9 +93,8 @@
     e.preventDefault(); e.stopPropagation();
     const of = bodyAt(b); if (of) { of.whole = true; bodyAgain(b); }
   }, true);
-  /* The notes inside a note (Shervin, 14 December 2026: "if there are immediate hashtag references, their content should be
-     visible with an indentation, and the user should be able to toggle each hashtag reference's content open and closed").
-     Which of them show, and how open, comes with the note (inside.js on the server): p.opens is 'open', 'closed' or 'steps'.
+  /* The notes inside a note. Which of them show, and how open, comes with the note (inside.js on the server): p.opens is
+     'open', 'closed' or 'steps'.
        open      under the line that references it, indented: its title, its words, its photos, and what it leads on to
        closed    one line, its title. A press opens it where it stands, and reads it then; the notes inside it are lines in
                  turn, so a reader goes as deep as they like and never leaves the page
@@ -149,10 +146,8 @@
     const open = embStands(key, false);
     return '<div class="emb steps' + (open ? '' : ' shut') + '" data-emb="' + esc(key) + '"><div class="embh">' + embTurn(E.p.hashtag, !open, open ? Tx('SayHideItsSteps', "Hide its steps") : Tx('SayShowItsSteps', "Show its steps")) + '<p class="embl"><span class="embn">' + say + '</span></p></div>' + (open ? '<div class="embb">' + [...E.map.values()].map(e => embedBlock(e, '', { ...E, how: 'closed' })).join('') + '</div>' : '') + '</div>';
   }
-  /* Expand all and Minimize all (Shervin, 14 December: "add a button at the top to expand all and minimize all ... That expand
-     all/minimize all menu should pop up only when the user starts expanding or starts minimizing the first item ... in light
-     gray at the very top of the menu"): one light gray line above the first note inside a note that holds two or more, there
-     once its reader has opened or closed one of them. The one that would change nothing is dimmed. */
+  /* Expand all and Minimize all: one light gray line above the first note inside a note that holds two or more, there once its
+     reader has opened or closed one of them. The one that would change nothing is dimmed. */
   const embAllBar = (E, tags) => { if (E.trail.length > 1 || !embTouched.has(location.pathname + ' ' + E.at)) return '';      // (for the note itself: one inside it has none of its own)
     const open = [...tags].filter(t => embStands(embKey(E.at, t), E.how === 'open')).length, all = open === tags.size && !E.p.more;
     return '<div class="emball"><button type="button" data-emball="open"' + (all ? ' disabled' : '') + '>' + icon('chevron-down') + '<span>' + Hx('SayExpandAll', "Expand all") + '</span></button>'
@@ -196,7 +191,7 @@
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
       if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted post beneath the words, a poll's options as the poll
-      // a home page leaves out every line that is only references, with no words of its own around them (Shervin, 8 December)
+      // a home page leaves out every line that is only references, with no words of its own around them
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
@@ -225,18 +220,17 @@
   const dropOf = p => { const d = new Set(quoted(p).map(x => '#' + x.hashtag.toLowerCase()));
     if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
     return d.size ? d : null; };
-  // A quoted post, beneath the words that quote it (Shervin, 8 December)
+  // A quoted post, beneath the words that quote it
   const quotesOf = p => quoted(p).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
-  // A poll (Shervin, 8 December): its options, voted on where it is read. How many chose each is shown once the reader
-  // has voted, and to its author; a vote can be changed by pressing another option.
+  // A poll: its options, voted on where it is read. How many chose each is shown once the reader has voted, and to its
+  // author; a vote can be changed by pressing another option.
   const pollOf = p => { const P = p.poll; if (!P) return '';
     const own = !!ME && !!p.author && ME.id === p.author.id;
     return '<div class="poll' + (own ? ' shown' : '') + '" data-poll="' + esc(p.hashtag) + '" data-pid="' + p.id + '"' + (P.multi ? ' data-multi="1"' : '') + ' data-voters="' + (P.voters || 0) + '" data-was="[]">'
       + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? Hx('SayChooseAnyThatApply', "Choose any that apply") : Hx('SayChooseOne', "Choose one")) + '</span></p>'
       + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
       + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>' + Hx('SayVote', "Vote") + '</button>' : '') + '</div></div>'; };
-  // What an AI app proposed through one of the reader's connections, on the answer that carries it (acts.js; Shervin,
-  // 9 December): what would be done, the lines that would go and come, who proposed it through what, and where it stands.
+  // What an AI app proposed through one of the reader's connections, on the answer that carries it (acts.js): what would be done, the lines that would go and come, who proposed it through what, and where it stands.
   // Nothing of it has been done: the member who asked approves or declines it here, and an approved one is carried out at once.
   const askedState = s => s === 'done' ? Hx('SayCarriedOut', "Carried out") : s === 'refused' ? Hx('SayNotTaken', "Not taken") : s === 'declined' ? Hx('SayDeclined', "Declined") : Hx('SayWaitsForYou', "Waits for you");
   const askedWhat = w => w === 'new' ? Hx('SayNewFile1prq', "new file") : w === 'deleted' ? Hx('SayDeleted61l6', "deleted") : w === 'given' ? Hx('SayIsCalledWith4mrx', "is called with") : Hx('SayChanged31lo', "changed");
@@ -249,9 +243,8 @@
     + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + esc(a.said || '') + '</p>'
     + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
     + '</div>';
-  /* What stands at a note its writer asked an AI with (ai.js, standingAt; Shervin, 22 December 2026, 1:27 pm: "An answer cut off
-     by a deploy, or a key out of credit: what do I see, and what happens next?"): the answers on their way, and the AIs that
-     did not answer, each with why and a press that asks it once more. Its writer alone is shown it, on the note's own page. */
+  /* What stands at a note its writer asked an AI with (ai.js, standingAt): the answers on their way, and the AIs that did not
+     answer, each with why and a press that asks it once more. Its writer alone is shown it, on the note's own page. */
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
@@ -305,9 +298,9 @@
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
-  // A post on a site's home page (Shervin, 8 December): its title and its words, whole and larger, nothing above them (no
-  // author, handle, time or kind) and no row under them. The whole post is a link to it; a post that starts a walk
-  // opens the walk itself, in Focus.
+  // A post on a site's home page: its title and its words, whole and larger, nothing above them (no author, handle, time
+  // or kind) and no row under them. The whole post is a link to it; a post that starts a walk opens the walk itself, in
+  // Focus.
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
@@ -327,9 +320,9 @@
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
-  // A pack (brief.js; Shervin, 10 December): a post that mentions @AIPacks bundles the instructions, skills, memories and
-  // documents it leads to. Under it: how many of each, by the names the ledger gives the kinds, and one press that
-  // writes a copy of each as the reader's own. Saving the pack, with the button every post has, uses it as its maker keeps it.
+  // A pack (brief.js): a post that mentions @AIPacks bundles the instructions, skills, memories and documents it leads to.
+  // Under it: how many of each, by the names the ledger gives the kinds, and one press that writes a copy of each as the
+  // reader's own. Saving the pack, with the button every post has, uses it as its maker keeps it.
   const packKinds = items => { const by = new Map(); for (const x of items) by.set(x.name, (by.get(x.name) || 0) + 1); return [...by].map(([name, c]) => n(c) + ' ' + name).join(', '); };
   const packBar = p => !p.pack || !p.pack.items.length ? '' : '<div class="trn pkb">' + pic('AIPacks', 'box-open') + '<span>' + esc(W('AIPacks')) + ': ' + esc(packKinds(p.pack.items)) + '</span>'
     + (ME && !p.pack.mine ? '<button type="button" class="btn line small" data-packcopy="' + esc(p.hashtag) + '">' + Hx('SayCopyThisPack', "Copy this pack") + '</button>' : '') + '</div>';
@@ -345,12 +338,12 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     go('/' + r.hashtag); toast(Tx('SayCopiedNotesWrittenAsYours1pr1', "Copied: {} notes written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
   });
-  // A workflow (ai.js; Shervin, 10 December): under its post, how many steps it has, and for its writer what its latest run came to
+  // A workflow (ai.js): under its post, how many steps it has, and for its writer what its latest run came to
   const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 step") : Hx('SaySteps4j5b', "{} steps", n(p.flow.steps))) + '</span>'
     + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your reply.") + '</span>' : '') + '</div>';
-  // A ranking (rank.js on the server; Shervin, 11 December): the things a post asked several AI apps to rank, the place
-  // each answer gave each thing, and each thing's average place, best first. Every cell is the value of a line on the
-  // ledger: an answer's own "@thing 2". A reply that gives places in such lines is a column like any model's.
+  // A ranking (rank.js on the server): the things a post asked several AI apps to rank, the place each answer gave each
+  // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
+  // "@thing 2". A reply that gives places in such lines is a column like any model's.
   const rankBar = p => { const R = p.ranking; if (!R || !R.things || !R.things.length) return '';
     const n = R.things.filter(t => t.place !== null).length || R.things.length;
     const head = c => '<th scope="col"' + (c.here ? ' class="here"' : '') + '><a href="/' + esc(c.hashtag) + '" title="' + esc(c.name) + '">' + avatar(c, 's') + '<span>' + esc(c.name) + '</span></a></th>';
@@ -452,8 +445,8 @@
     });
   }
   const UNDO = { get follow() { return Tx('SayUnfollow', "Unfollow"); }, get subscribe() { return Tx('SayUnsubscribe', "Unsubscribe"); } };      // what stopping each is called
-  // Repost and quote (Shervin, 8 December): one button, two choices. Reposting shares the post with the people who follow
-  // the member; quoting opens a new post that references it on a line of its own, beneath the member's words.
+  // Repost and quote: one button, two choices. Reposting shares the post with the people who follow the member; quoting
+  // opens a new post that references it on a line of its own, beneath the member's words.
   let rpMenu = null;
   const rpClose = () => { if (rpMenu) { rpMenu.menu.remove(); rpMenu.btn.setAttribute('aria-expanded', 'false'); rpMenu = null; } };
   document.addEventListener('click', async e => {
@@ -509,7 +502,7 @@
     const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true;
     pollPaint(el);
   }, true);
-  // Following a #hashtag as one follows a person (Shervin, 8 December): the posts that reference it come into Following
+  // Following a #hashtag as one follows a person: the posts that reference it come into Following
   document.addEventListener('click', async e => {
     const f = e.target.closest('[data-fewer]'), u = e.target.closest('[data-unfewer]');
     if (!f && !u) return;
@@ -540,7 +533,7 @@
       if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       if (verb === 'followPost') { b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count); firstTick(); }
       else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
-      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // a follow keeps no key (Shervin, 10 December, 2:40 pm): a window offers a connection of its own, named, which unfollowing leaves be
+      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,

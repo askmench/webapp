@@ -1,10 +1,10 @@
 // @ts-check
-// Time ranges (Shervin, 9 December 2026): "over what time", as a list on the ledger.
+// Time ranges: "over what time", as a list on the ledger.
 //
 // AI Usage adds its numbers up over a range of time the member picks: today, yesterday, the last 7 days, the last 30
 // days (where it opens), all time, or any two dates. The choices are not written in the page: they are the users the
-// ledger places under @TimeRange, in its order, each named and pictured there, written once as @Shervin. What a choice
-// means is the value of the link that places it:
+// ledger places under @TimeRange, in its order, each named and pictured there. What a choice means is the value of the
+// link that places it:
 //
 //     today            since midnight
 //     yesterday        the day before today, whole

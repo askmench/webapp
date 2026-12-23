@@ -3,9 +3,8 @@ const skill = require('./skills').reads({ KeepAConversationInMemory: { needs: 'n
 // Thread Memory (@ThreadMemory): a long conversation keeps a running summary, so an answer deep in it is told more than it
 // is told of the conversation itself (conversation.js). What Mench is, in full: https://mench.com/about
 //
-// Shervin, 15 December 2026, 8:59 am: "Context management is a really big challenge". He chose Thread Memory from a list
-// the same morning ("A long chat keeps a running summary you can edit, plus posts you pin to it, so answers see more than
-// the last four posts") and greenlit building it on 16 December.
+// A long chat keeps a running summary its member can edit, and the notes they pin to it, so that answers see more than the
+// last few.
 //
 // It spends the member's tokens, so it is theirs to turn on: an AI Feature (apps/3895805.js), off until they tick it in
 // AI Settings, done by their Default AI unless they choose another model there. Each summary is asked with their own key
@@ -25,7 +24,7 @@ const skill = require('./skills').reads({ KeepAConversationInMemory: { needs: 'n
 // When a summary is written (ai.js): after an answer, once the next reply could not be told the whole conversation any more
 // (conversation.js, MOST.all: some twenty notes of the usual length) and four notes have come since the last summary. It is
 // asked for the summary so far and the notes since. So nothing falls out of sight, and a conversation that is told whole
-// costs no summary (22 December 2026; until then one was due from the sixth note, since an answer was told only four).
+// costs no summary.
 // What an answer is told: the summary where the conversation is not told whole, then the pinned notes, then the conversation.
 //
 // This file holds the rules that need no ledger. What the model is told is a skill on the ledger.

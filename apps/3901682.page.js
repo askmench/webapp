@@ -28,9 +28,9 @@
     }
   });
 
-  /* The API (Shervin, 8 December): a member's own keys, and every endpoint the API answers at. Every word here is the name
-     or the description of a user on the ledger: the endpoints, what a key may do, the use cases and the page's own
-     sentences (apps/3901682.js says what each is born as). {} in a sentence is where a value goes. */
+  /* The API: a member's own keys, and every endpoint the API answers at. Every word here is the name or the description of
+     a user on the ledger: the endpoints, what a key may do, the use cases and the page's own sentences (apps/3901682.js
+     says what each is born as). {} in a sentence is where a value goes. */
   views.api = async () => {
     document.title = W('API') + ' | ' + SITE.name;
     const [d, mine] = await Promise.all([get('/api/apidocs'), ME ? get('/api/keys') : null]);

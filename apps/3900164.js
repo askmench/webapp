@@ -1,8 +1,7 @@
-// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter), as it was named on 15 December 2026. Until then this file was pms.js.
-// PMS Importer (@PMSImporter): a member connects the property management systems they use, and what those hold is
-// brought onto the ledger (Shervin, 8 December 2026). This file is the ledger's side of it; how one PMS is asked is a
-// file of its own (apps/43017.js). Nothing here has a table of its own: a connection, its credentials and its token are
-// users and links like everything else.
+// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). PMS Importer (@PMSImporter): a member connects the
+// property management systems they use, and what those hold is brought onto the ledger. This file is the ledger's side of it; how
+// one PMS is asked is a file of its own (apps/43017.js). Nothing here has a table of its own: a connection, its credentials and
+// its token are users and links like everything else.
 //
 //   @PMSApps          the PMSs, in the ledger's order. Every one that lists what it asks for can be connected. One is
 //                     read from as well (previewed, imported, updated) when this code has an adapter for the handle
@@ -28,16 +27,15 @@
 //   what it brought   counted on the ledger each time it is shown, and each import's own report is kept on the connection
 //   its site          a connection belongs to the site it was made on (the domain of its own first chain), for good, and
 //                     is placed under that site's user, as a member who signs up there is. Its member sees and manages
-//                     it from every site they sign in on (Shervin, 8 December, 8:21 pm): wherever a preview, an import,
+//                     it from every site they sign in on: wherever a preview, an import,
 //                     an update, a schedule or a removal is asked for, it is written on the connection's own site, and
 //                     what an import creates is placed under that site's user (apps/3900164.pmsimport.js), so that site shares
 //                     authority over it. A preview counts those links with the rest
-//   its company       a connection imports for a company (Shervin, 8 December, 8:35 pm): a user found by its name and
+//   its company       a connection imports for a company: a user found by its name and
 //                     chosen when the connection is made, required before anything is previewed or brought in, and kept
 //                     once something was. The member must belong to it. The connection is placed under it, and which of
 //                     the users above it is its company is said by its link under @PMSCompanyOf, whose number is that
-//                     user's id. What an import creates is placed under the connection alone (Shervin, 9 December,
-//                     2:44 am): the connection is what sits under the site, the company and its member (apps/3900164.pmsimport.js)
+//                     user's id. What an import creates is placed under the connection alone: the connection is what sits under the site, the company and its member (apps/3900164.pmsimport.js)
 //   who belongs       a member belongs to a company when the company's side placed them under it: an Include link from
 //                     the company to the member written by an administrator or by whoever made the company's user. A
 //                     link a member wrote themself (signing up on a site writes one) does not count. Whoever made the
@@ -49,7 +47,7 @@
 //                     when the member placed the connection under an option of @PMSUpdateSchedule (every hour, every day).
 //                     A run with nothing changed writes nothing
 //
-//   a pricing tool    prices the listings of a PMS and has none of its own (PriceLabs, apps/3904545.js; Shervin, 9 December).
+//   a pricing tool    prices the listings of a PMS and has none of its own (PriceLabs, apps/3904545.js).
 //                     Its connection is made, previewed, imported and updated like any other, but it makes no user: each
 //                     listing it holds is written on the listing a PMS connection of the same company already brought
 //                     in, found by the PMS's own id for it. One that no such connection holds is left out, and named
@@ -59,8 +57,7 @@
 //                     read again and the ledger takes what it holds; and the administrator's approval is a link of their
 //                     own, from @PMSPriceChanges to the listing, whose value says what changed
 //
-//   a messaging app   holds phone numbers, and what is said through them (Twilio, apps/42935.js; WhatsApp, apps/20382.js; Shervin,
-//                     9 December). Its connection is made, previewed, imported and updated like any other: its numbers are
+//   a messaging app   holds phone numbers, and what is said through them (Twilio, apps/42935.js; WhatsApp, apps/20382.js). Its connection is made, previewed, imported and updated like any other: its numbers are
 //                     objects, and what was said is a thread for each person a number talked with. Sending, the calls its
 //                     service makes to Mench, and which numbers are answered here are apps/3541686.messaging.js, which writes through
 //                     `take` below: one record, written as a whole run would write it. Read and write, for such an app,
@@ -138,15 +135,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   const allowed = async (me, at) => !!me && (admins.has(me.id) || !(await gated(at.pmsimporter)));
 
-  // The groups of apps (Shervin, 9 December: PMS apps, email apps, hospitality finance apps, and more to come, each
-  // behind a dropdown of its own): the lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js).
-  // Before that list is written, and wherever it holds nothing, @PMSApps alone.
+  // The groups of apps (PMS apps, email apps, hospitality finance apps, and more to come, each behind a dropdown of its own): the
+  // lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js). Before that list is written, and
+  // wherever it holds nothing, @PMSApps alone.
   async function groups(at) {
     const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.connectorgroups, INCLUDE]) : [];
     return rows.length ? rows : at.pmsapps ? await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [at.pmsapps]) : [];
   }
   // Whether a user is one of the apps the groups list: its own page lists the member's connections to it (the profile
-  // says so, so the page asks for them there alone; Shervin, 18 December 2026, 5:28 am, pages that took seconds).
+  // says so, so the page asks for them there alone; pages that took seconds).
   async function isPms(id) {
     const at = await ids();
     if (!at.pmsapps) return false;
@@ -204,9 +201,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const rows = await q(`SELECT x.* FROM (${CONNS} AND c.creator <> $4) x WHERE EXISTS (SELECT 1 FROM unnest(x.companies) w(id) WHERE w.id <> x.creator AND w.id = ANY($6::bigint[])) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...opens]]);
     return rows.map(r => connOf(r, all));
   }
-  // The connections a member reads what was brought in of (Shervin, 9 December: every conversation in Messages, whatever
-  // source it came by): the ones they made, and the ones of the companies they belong to. Each with the earlier
-  // connections to the same account, removed since, whose posts it took up.
+  // The connections a member reads what was brought in of (every conversation in Messages, whatever source it came by):
+  // the ones they made, and the ones of the companies they belong to. Each with the earlier connections to the same
+  // account, removed since, whose posts it took up.
   async function readable(me) {
     const at = await ids();
     if (!me || !at.pmsconnections) return [];
@@ -215,9 +212,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, workspaces: c.workspaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: kin.get(c.id) || [] });
     return out;
   }
-  // Every connection a member may read, with what each is given, for the line an AI is told of them (acts.js, lineFor;
-  // Shervin, 18 December 2026, 5:14 am: "in maybe a one-liner overview, they know all the connections that I have and
-  // what they can do with it (given the permission settings that they have)"). Nothing of a credential, an account or an
+  // Every connection a member may read, with what each is given, for the line an AI is told of them (acts.js, lineFor). Nothing of a credential, an account or an
   // address is read here: the name the member gave it, the service, the teams it imports for, and the permission on each
   // kind. [{ id, handle, name, creator, own, teams, ready, adapter, kinds: Map(born → 'none' | 'read' | 'write'), names: Map(born → name) }]
   async function overview(me) {
@@ -309,8 +304,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     const came = me ? cameBack.get(me.id) : null; if (came && now() - came.at >= 30000) cameBack.delete(me.id);      // back from a sign-in at an app's maker: what came of it, for the half minute after
     return { ok: true, ready: true, allowed: may, signedIn: !!me, ...(came && now() - came.at < 30000 ? { came: { ok: came.ok, say: came.say, connection: came.connection, at: came.at } } : {}), gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
-      // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each
-      // (born: what the group was born as, by which the page knows @AIModels, whose models are the AI apps: Shervin, 10 December)
+      // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each (born:
+      // what the group was born as, by which the page knows @AIModels, whose models are the AI apps)
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, example: (p.adapter && p.adapter.example) || undefined,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
@@ -389,7 +384,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover }, placed: company.place || undefined };
   }
 
-  /* ---------- the teams a connection belongs to (Shervin, 11 December 2026, 6:57 pm) ---------- */
+  /* ---------- the teams a connection belongs to ---------- */
   // A link under @PMSCompanyOf for each, the first being the one it imports for. Whoever opens one of them reads the
   // connection (sharedWith, above; which teams a member opens is teams.js). Taken out of the last, it is its maker's own again.
   let changed = () => {};                                    // told when who reads which connections changed (portfolio.js forgets what it read)
@@ -398,11 +393,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // 'unshare', connection, workspace, confirmed }
   async function shareWith(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    // The teams of a connection, all at once, from its own line in Connectors (Shervin, 22 December 2026, 2:05 pm: "The choice
-    // comes back, on each connection's own line in Connectors"; until 18 December it was a table in Teams). `teams`: every
-    // team it is to belong to, by handle; none makes it its maker's alone. By who made it, into teams they belong to. A team it
-    // leaves is asked about first (`leaves`), with who that is for: how many can no longer read what it brings in (`lost`), by name
-    // where its maker sees them in a team they open (`names`), and whether every site uses it through the home site's team (`platform`)
+    // The teams of a connection, all at once, from its own line in Connectors. `teams`: every team it is to belong to, by handle;
+    // none makes it its maker's alone. By who made it, into teams they belong to. A team it leaves is asked about first
+    // (`leaves`), with who that is for: how many can no longer read what it brings in (`lost`), by name where its maker sees them
+    // in a team they open (`names`), and whether every site uses it through the home site's team (`platform`)
     if (body.do === 'place') {
       const { at, conn, own } = await mine(me, body.connection), p = await teams.now(), { opens, boss } = await teams.of(me), now$ = new Set(teamsOf(conn).map(N)), want = new Map();
       for (const h of new Set((Array.isArray(body.teams) ? body.teams : []).slice(0, 300).map(x => String(x || '').replace(/^@/, '').trim().toLowerCase()).filter(Boolean))) {
@@ -454,11 +448,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true };
   }
 
-  // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair as private values.
-  // A new connection goes to one or more projects, or to none (Shervin, 12 December 2026, 2:57 pm: "every time a new
-  // connection is being established, under the projects, the user gets to select one or more of the projects, or none
-  // of the projects (which is their personal)"). `projects` is the list ticked: the first is the one the connection
-  // imports for, and it is shared with each of the others as the Workspaces page would share it. Every one is asked
+  // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair as private
+  // values. A new connection goes to one or more projects, or to none. `projects` is the list ticked: the first is the one the
+  // connection imports for, and it is shared with each of the others as the Workspaces page would share it. Every one is asked
   // about before anything is tried or written. An empty list is the member's personal workspace.
   async function connect(site, me, body = {}) {
     if (!Array.isArray(body.projects)) return connectOne(site, me, body);
@@ -491,7 +483,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const a of pms.asks) { const v = String(typed[a.handle] ?? typed[a.handle.toLowerCase()] ?? '').trim(); if (!v) { if (a.optional) continue; throw new Say(Sx('SayEnterThe2oiu', "Enter the {}", a.name)); } if (v.length > (a.most || 400)) throw new Say(Sx('SayTheIsTooLong0gk4', "The {} is too long", a.name)); if (/[\u0000-\u001f\u007f]/.test(v)) throw new Say(Sx('SayTheHoldsSomethingThatCannotBeTypedPasteItAga9q2g', "The {} holds something that cannot be typed: paste it again", a.name)); creds[a.key] = v; }
     const company = await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     if (!pms.adapter) { const kept = await keep(site, me, at, pms, name, creds, company); return { ...kept, ...(await review(site, me, at, pms, kept, company, creds, body)) }; }
-    // what it may do with each kind its app holds (Shervin, 9 December): said with the rest, before anything is tried. A kind not named is none
+    // what it may do with each kind its app holds: said with the rest, before anything is tried. A kind not named is none
     const given = optionsOf(at).size === 3 ? await wanted(at, pms, body.permissions, true) : new Map();
     if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body, given);
     const wrong = pms.adapter.looksRight(creds);
@@ -514,7 +506,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
-      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it (Shervin, 9 December): two accounts, two follows
+      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it: two accounts, two follows
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, value: creds[a.key] });      // an answer that may be left empty is kept only where it was given
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
@@ -525,7 +517,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { id, handle };
     });
     log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (user ' + made.id + ') on site ' + site.id + ', for company ' + company.id + ': ' + ([...given].filter(([, v]) => v !== 'none').map(([k, v]) => k + ' ' + v).join(', ') || 'nothing to read yet'));
-    // connected is in step (Shervin, 9 December): what it was given to read is brought in at once, and kept up by itself from then on
+    // connected is in step: what it was given to read is brought in at once, and kept up by itself from then on
     let run = null;
     try { const conn = await connById(at, made.id), kinds = conn ? (await lastKinds(at, conn)).kinds : []; if (kinds.length) run = begin(site, me, at, conn, kinds, 0); }
     catch (e) { log('[pms] the first reading of connection ' + made.id + ' did not start: ' + String(e && e.message).slice(0, 160)); }
@@ -558,7 +550,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
-      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it (Shervin, 9 December): two accounts, two follows
+      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it: two accounts, two follows
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, num: a === first ? blind : null, value: creds[a.key] });
       if (more) await more(run, id);
@@ -568,21 +560,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: made.handle, name, pms: pms.handle, account: '', reads: false, site: site.handle, company: company.handle, ...(more ? { id: made.id } : {}) };
   }
 
-  // The first request for an app that is not built yet (Shervin, 11 December, 5:55 pm: "Once the first person initiates,
-  // we get a new task created for the admin of the platforms ... for that day, the same day, so that they can review that
-  // request and authorize the development of that new app or connector by Claude"). The task is the requester's own
-  // post, private to them and to the site's administrators, given to each administrator and due the day it was asked.
-  // It names the app, the connection and its company, and what the member said they need; never a key. The app is then
-  // placed under @ConnectorRequests with the task's hashtag, which is how the next request knows it is not the first.
+  // The first request for an app that is not built yet. The task is the requester's own post, private to them and to the
+  // site's administrators, given to each administrator and due the day it was asked. It names the app, the connection and
+  // its company, and what the member said they need; never a key. The app is then placed under @ConnectorRequests with
+  // the task's hashtag, which is how the next request knows it is not the first.
   // A task that could not be written leaves no mark, so the next request writes it.
   const reviewing = new Set();
   const dayFor = said => { const t = new Date(now()), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(said || '')), d = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
     return m && Math.abs(d - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) <= 86400000 ? m[0] : t.toISOString().slice(0, 10); };      // the member's own day, where the page said it and it is a day near the server's
-  // (12 December, 4:28 pm: "send me an instant email ... add it as a task, and assign it to me directly so I can go in my
-  // task, review your request, and then the two choices are: Yes, approve; No, decline ... It's a task that's also a form
-  // that has two choices, and it also gets emailed to me." The task carries the two choices, as a poll carries its
-  // options; each administrator is emailed as it is written (`tell.requested`, the server's); being given the task is
-  // their notification. What they choose is read by decide(), below.)
+  // (the task carries the two choices, as a poll carries its options; each administrator is emailed as it is written
+  // (`tell.requested`, the server's); being given the task is their notification. What they choose is read by decide(),
+  // below)
   const CHOICES = ['Yes, approve', 'No, decline'];
   async function review(site, me, at, pms, kept, company, creds, body) {
     if (!task || !at.connectorrequests || pms.asked || reviewing.has(pms.id)) return {};
@@ -662,14 +650,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  /* ---------- an app the member signs in to at its maker: a mailbox at Google (Shervin, 9 December) ---------- */
+  /* ---------- an app the member signs in to at its maker: a mailbox at Google ---------- */
   // Its client ID and secret are typed and kept as any app's answers are; then the member is sent to its maker to sign
   // in, and comes back with a code that is exchanged for a token to read with and one to renew it with. Nothing of the
   // account's own password is ever seen. A mailbox also asks how far back to go: a day, a week or a month.
   const BACK = () => Sx('SaySayHowFarBackToGo1Day1WeekOr1Month12dc', "Say how far back to go: 1 day, 1 week or 1 month");
-  // One return address for every site (Shervin, 10 December): an app's maker is given this server's own address,
-  // whichever site the member started on, so one application at the maker serves them all. The site they started on is
-  // carried in the signed state, and the server sends them on to it (server.js), where they are signed in.
+  // One return address for every site: an app's maker is given this server's own address, whichever site the member
+  // started on, so one application at the maker serves them all. The site they started on is carried in the signed
+  // state, and the server sends them on to it (server.js), where they are signed in.
   const returnTo = () => String(hookBase).replace(/\/+$/, '') + '/api/pms/oauth';
   const startedAt = async state => { const st = await stateOf(await ids(), state); return st && /^https?:\/\/[a-z0-9.:-]{1,80}$/.test(String(st.o || '')) ? String(st.o) : ''; };
   // what the member carries to the maker and back: which connection and who, signed, good for a quarter of an hour
@@ -767,10 +755,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
 
   // What a connection's listings say of licensing, read straight from its PMS and answered to the member who asks, an
-  // administrator signed in on the site (Shervin, 14 December 2026, 12:50 am: "check if the PMS Guesty offers any license data
-  // for each listing, and if it does, what exactly does it offer"). Every listing in full, every path whose name speaks of a
-  // license, a permit, a regulation, a registration or compliance, with its value, and how many listings hold each. Nothing is
-  // written or logged. A list of objects that name their channel (integrations: airbnb2, bookingCom...) is shown by it.
+  // administrator signed in on the site. Every listing in full, every path whose name speaks of a license, a permit, a
+  // regulation, a registration or compliance, with its value, and how many listings hold each. Nothing is written or logged. A
+  // list of objects that name their channel (integrations: airbnb2, bookingCom...) is shown by it.
   const LICENSE_WORDS = /licen[cs]|permit|regulat|registr|complian|legal/i;
   async function licenseFields(site, me, handle, most = 400) {
     if (!me || !me.admin || me.viaKey) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This app is open to administrators for now"));
@@ -859,7 +846,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const brief = r => r ? { what: r.what, how: r.how || undefined, state: r.state, started: r.started, finished: r.finished || null, done: r.kinds.filter(k => k.state !== 'waiting' && k.state !== 'reading').length, of: r.kinds.length, requests: r.requests, chains: r.chains || 0,
     stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
   const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The PMS kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The PMS did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The PMS no longer accepts this connection") };      // each read when it is said, so it follows the ledger
-  // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
+  // what an import creates is placed under its connection alone; the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
   const NEEDS = () => Sx('SayChooseTheTeamThisConnectionImportsForFirst', "Choose the team this connection imports for first");
   async function preview(site, me, body) {
@@ -875,7 +862,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // a kind can be imported when the adapter gives it a shape and the ledger holds the model it is written into
     const kinds = conn.pms.adapter.kinds.map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return { read: k.read, shape: k.shape, born: k.born, ...(u ? word(u) : { handle: k.born, name: k.born, cover: '', about: '' }), state: 'waiting', total: null, exact: true, sampled: 0, note: '', fields: [],
       can: !!(ready && k.shape && k.pull && M.KINDS[k.born]), have: 0, est: null, required: (M.KINDS[k.born] || {}).as === 'self' || undefined }; })
-      // the kinds the member chose before the preview (Shervin, 8 December, 11:06 pm); the account itself is always read. None given: every kind
+      // the kinds the member chose before the preview; the account itself is always read. None given: every kind
       .filter(k => !chosen || k.required || chosen.has(k.handle.toLowerCase()));
     if (chosen && !kinds.some(k => !k.required)) throw new Say(Sx('SayTickAtLeastOneThingToPreview', "Tick at least one thing to preview"));
     const run = { what: 'preview', state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, error: '', kinds };
@@ -943,8 +930,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
 
   /* ---------- the import ---------- */
-  // Always after a preview (Shervin, 8 December): what the preview read and the member left ticked is brought in, in full.
-  // body: { connection, kinds: [the handles left ticked] }
+  // Always after a preview: what the preview read and the member left ticked is brought in, in full. body: { connection,
+  // kinds: [the handles left ticked] }
   async function importNow(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its credentials are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
@@ -962,7 +949,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const run = begin(site, me, at, conn, picked.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), 0);
     return { ok: true, connection: conn.handle, run: brief(run) };
   }
-  /* ---------- what a connection takes part in, thing by thing (Shervin, 9 December, 3:35 pm) ----------
+  /* ---------- what a connection takes part in, thing by thing ----------
      Connecting is the one thing a member does: from then on the connection keeps itself in step ("in step by itself",
      below). What it takes part in is said for each kind of thing its app holds (listings, bookings, guests…), by
      placing the connection under one of the three options of @ConnectorPermissions, once for each kind. The number
@@ -1078,16 +1065,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (turned.length) log('[pms] connection ' + conn.id + ' was carried over to permissions for member ' + conn.creator + ': ' + turned.filter(t => t.perm !== 'none').map(t => t.born + ' ' + t.perm).join(', ') + (held.length ? '. Left at none until its member says, since they are still one post each: ' + held.join(', ') : ''));
     return turned.length;
   }
-  /* ---------- Map custom fields (Shervin, 14 December 2026) ----------
+  /* ---------- Map custom fields ----------
      "Through that connection, there should be an edit, a set, or a 'map custom field' ... two types of mapping: reservation
      custom field mapping, property or listing custom field mapping ... a corresponding @user handle that would be shown next
      to each custom field, indicating what it's mapped to." Each field as the PMS names it, the user it is mapped to, and the
      fields of the member's other connections mapped to the same user. A field is mapped to another by the connection's member,
      signed in on the site; what this connection's records hold in it moves with it. */
-  // One listing's custom fields, Guesty beside Mench (Shervin, 15 December 2026, 8:17 am: "I can audit and see that currently on
-  // the Guesty PMS ... in the imported data, there is no such data"). For each connection of the member's that keeps the listing:
-  // what the PMS answers now by each of its routes, what the ledger holds, and which of the two differ. Reads only; `fix` writes
-  // the listing again from what the PMS answered, as a call from the PMS about it would.
+  // One listing's custom fields, Guesty beside Mench. For each connection of the member's that keeps the listing: what the PMS
+  // answers now by each of its routes, what the ledger holds, and which of the two differ. Reads only; `fix` writes the listing
+  // again from what the PMS answered, as a call from the PMS about it would.
   async function auditCustom(site, me, handle, fix = false) {
     if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteToCompareAListingWithItsPMS3hyu', "Sign in on the site to compare a listing with its PMS"));
     const at = await ids(), all = await pmss(at), [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').trim().slice(0, 80)]);
@@ -1147,10 +1133,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return { ok: true, connection: conn.handle, name: conn.name, pms: conn.pms.name, mine: N(conn.creator) === N(me.id), running: !!(runs.get(conn.id) && runs.get(conn.id).state === 'running'), kinds: out };
   }
-  // Every custom field of every PMS connection the member made, in one list (Shervin, 14 December 2026, 4:49 pm: "a list of
-  // all the custom fields imported from each PMS so I can browse them in a modal and see the mapping users that are created").
-  // For each kind, one row a user: the user, and each connection's field mapped to it, with what the PMS calls it and how
-  // many records hold a value in it. A field is changed from its own connection's list.
+  // Every custom field of every PMS connection the member made, in one list. For each kind, one row a user: the user, and each
+  // connection's field mapped to it, with what the PMS calls it and how many records hold a value in it. A field is changed
+  // from its own connection's list.
   async function customFieldsAll(site, me) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
@@ -1203,7 +1188,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     log('[pms] member ' + me.id + ' mapped a ' + (spec.of === 'Reservations' ? 'booking' : 'listing') + ' field of connection ' + conn.id + ' from @' + (a ? a.handle : got.from) + ' to @' + (b ? b.handle : got.to) + ': ' + got.moved + ' values moved');
     return { ok: true, from: a ? a.handle : '', to: b ? { handle: b.handle, name: b.name || b.handle } : null, moved: got.moved };
   }
-  // Update (Shervin, 8 December): what changed in the PMS since the last import, for the same kinds, without a preview.
+  // Update: what changed in the PMS since the last import, for the same kinds, without a preview.
   async function update(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its credentials are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
@@ -1215,16 +1200,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something Read under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
     if (conn.pms.adapter.signin && !(await openOf(q, conn, at.pmsaccount))) throw new Say(Sx('SaySignInAtFirst2dq2', "Sign in at {} first", conn.pms.name));
     if (!within(starts, me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
-    // pressed Sync (Shervin, 14 December 2026: "allows the user to force a sync at any time on any connection"): every kind it reads, now.
-    // The clock then counts from here, so the same kinds are not read again a minute later
+    // pressed Sync: every kind it reads, now. The clock then counts from here, so the same kinds are not read again a minute
+    // later
     const at$ = now(); for (const k of kinds) if (conn.pms.adapter.kinds.some(x => x.born === k.born)) paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), at$));
     log('[pms] member ' + me.id + ' pressed Sync on connection ' + conn.id + ': ' + kinds.length + ' kinds');
     return { ok: true, connection: conn.handle, run: brief(begin(site, me, at, conn, kinds, 0, 'update')) };
   }
-  // A loop that names connections (server.js loopRun; Shervin, 9 December: what keeps a connection up to date is a loop post
-  // on the chain, and its runs are the loop's own log). Each connection among `users` that the loop's writer made is
-  // updated as the writer, for the kinds of its last import. Gives what is said of each at once: [{ handle, started, said }];
-  // `done(handle, said)` is called when a run that started has ended, with what it came to.
+  // A loop that names connections (server.js loopRun; what keeps a connection up to date is a loop post on the chain, and its
+  // runs are the loop's own log). Each connection among `users` that the loop's writer made is updated as the writer, for the
+  // kinds of its last import. Gives what is said of each at once: [{ handle, started, said }]; `done(handle, said)` is called
+  // when a run that started has ended, with what it came to.
   async function loop(site, me, users, done = null, from = null) {      // from: the loop post ({ id, hashtag })
     const at = await ids(), out = [];
     if (!me || !at.pmsimporter || !at.pmsconnections || !users.length || !(await allowed(me, at))) return out;
@@ -1285,7 +1270,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return n;
   }
-  /* ---------- in step by itself (Shervin, 9 December, 3:35 pm) ----------
+  /* ---------- in step by itself ----------
      A connection is not updated by its member, and how often is not theirs to choose. It is decided here, to stay as
      close to live as each app allows without wearing out the app's allowance for being asked, or this server:
        at once      where the app calls when something changes (Guesty: a booking, a message, a guest, a listing, a
@@ -1296,9 +1281,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
                     says how often, in minutes: reviews every hour; bookings, conversations and tasks every two; the
                     rest, which changes little or is long to read, every six. A pricing tool, read in two requests,
                     every hour (its adapter's own `pace`)
-     What that costs on the two accounts production holds (9 December: one whole reading of every kind took 959 and
-     1,280 requests): about 130 and 300 requests an hour, of the 5,000 an hour Guesty allows an account, and about
-     five minutes of reading in the hour.
+     What that costs on the two accounts production holds (one whole reading of every kind took 959 and 1,280
+     requests): about 130 and 300 requests an hour, of the 5,000 an hour Guesty allows an account, and about five
+     minutes of reading in the hour.
      The clock is the wall's, shifted for each connection by its id, so two connections do not come due in the same
      minute and nothing has to be kept: after a restart a kind is read at its next turn (at once, if its turn came in
      the ten minutes before). The kinds of one connection that are due together are read in one run. One such run at
@@ -1339,8 +1324,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           if (!adapter || !conn.company || !(await allowed(me, at))) continue;
           let perms = await permsOf(at, conn);
           if (!perms.size) { if (carried.has(conn.id)) continue; carried.add(conn.id); await settle(at, conn); perms = await permsOf(at, conn); }
-          // the fields an operator added to bookings are their own kind since 14 December 2026: a connection that read the fields of its
-          // listings reads them too, written once as its member (Shervin: "We have two types of custom fields. Both need to be imported and synced")
+          // the fields an operator added to bookings are their own kind: a connection that read the fields of its listings reads
+          // them too, written once as its member
           if (!perms.has('ReservationCustomFields') && reading((perms.get('ListingCustomFields') || {}).perm) && offers(adapter).some(k => k.born === 'ReservationCustomFields')) {
             const turned = await write(async run => setPerms(run, { id: conn.site }, conn.creator, at, conn.id, await permsOf(at, conn, run), new Map([['ReservationCustomFields', 'read']])));
             if (turned.length) { unread.add(conn.id + ':ReservationCustomFields'); perms = await permsOf(at, conn); log('[pms] connection ' + conn.id + ' reads the custom fields of its bookings, as it reads those of its listings'); }
@@ -1371,10 +1356,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     } finally { looking = false; }
     return n;
   }
-  // New mail (Shervin, 9 December: once a mailbox is connected, its new mail comes as it arrives). A mailbox that is live
-  // is asked once a minute which threads hold mail since the last look; each of those is read and written by itself, and
-  // only the emails the ledger lacks are written. After a restart it looks an hour back; what the ledger holds is never
-  // written twice. Before its first import has brought anything in, there is nothing to follow yet.
+  // New mail (once a mailbox is connected, its new mail comes as it arrives). A mailbox that is live is asked once a
+  // minute which threads hold mail since the last look; each of those is read and written by itself, and only the emails
+  // the ledger lacks are written. After a restart it looks an hour back; what the ledger holds is never written twice.
+  // Before its first import has brought anything in, there is nothing to follow yet.
   const polled = new Map(), polling = new Set(), mailSeen = new Map(), mailStat = new Map();      // (mailStat: how often a mailbox was asked while the server runs, when last, and how many threads that brought in)
   async function pollAll(at) {
     if (!at.pmswebhook) return;
@@ -1433,10 +1418,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const kept = { site: site.id, how, kinds: run.kinds.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), tries, started: run.started, had: await wroteSoFar(conn.id) };
         if (!quiet) await engine.mark(site.id, me.id, conn.id, { ...kept, done });
         const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
-        // What a record holds follows what the connection reads, not which of its kinds this run happens to read. A run of some kinds (the
-        // clock's, or a kind given to read later) has to write a record exactly as a run of all of them does: a choice among the other
-        // kinds (a booking's channel, a listing's tags) is otherwise taken for left out by its member, and every record that has one is
-        // written again each time the two kinds of run alternate (9 December: 110,000 chains in two turns of the clock, for nothing).
+        // What a record holds follows what the connection reads, not which of its kinds this run happens to read. A run of some
+        // kinds (the clock's, or a kind given to read later) has to write a record exactly as a run of all of them does: a choice
+        // among the other kinds (a booking's channel, a listing's tags) is otherwise taken for left out by its member, and every
+        // record that has one is written again each time the two kinds of run alternate (110,000 chains in two turns of the
+        // clock, for nothing).
         const wanted = new Set([...run.kinds.map(k => k.born), ...(await lastKinds(at, conn).then(l => l.kinds.map(k => k.born)).catch(() => []))]);
         { const hs = holdersOf(conn), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
         c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
@@ -1446,7 +1432,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
         // `resumed` is for a first import alone: there a listing the ledger holds was written by this same import before the restart, whole.
         // In a sync or an update every listing is held already, so taking one for read would leave all of them unread after a restart
-        // (15 December 2026: every push restarts the server, and a sync cut short went on without asking Guesty for one listing)
+        // (every push restarts the server, and a sync cut short went on without asking Guesty for one listing)
         const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
         for (const row of run.kinds) {
           const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
@@ -1559,7 +1545,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: conn.handle, site: await siteSaid(conn.site, site), kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got, sets: sets || undefined };
   }
 
-  /* ---------- how booked a pricing tool's listings are (Shervin, 9 December, 12:46 pm) ----------
+  /* ---------- how booked a pricing tool's listings are ----------
      "All the listings that have the tag Superhost Management and are actively being synced on PriceLabs, ordered by their
      occupancy over the next 30 days, low to high, across both connections, with their status as their Mench users say."
      Read from each of the member's pricing tool connections as it stands (apps/3904545.js, performance): one request an
@@ -1643,8 +1629,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
 
   /* ---------- a pricing tool's settings: asked for when they are needed, changed once an administrator approves ---------- */
-  // Shervin, 9 December: each night's price stays in the pricing tool. What it is steered by (a listing's base, minimum and
-  // maximum price, and whether it sends prices to the PMS) is read when it is needed and changed from here.
+  // Each night's price stays in the pricing tool. What it is steered by (a listing's base, minimum and maximum price, and
+  // whether it sends prices to the PMS) is read when it is needed and changed from here.
   //   body: { connection, listing }                     what the tool holds for this listing right now. Nothing is written
   //         { ..., set: { BasePrice, MinPrice, ... } }   the change, old beside new. Nothing is sent and nothing is written
   //         { ..., set, seen, confirmed: true }          sent, by an administrator who is signed in on the site, and only when
@@ -1774,7 +1760,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  /* ---------- both ways (Shervin, 9 December, 4:24 am) ----------
+  /* ---------- both ways ----------
      Mench to the PMS. A value changed here on something a connection keeps is written on the chain first, as its member's:
      a link from @PMSChanges to the thing, its number 1 (waiting), its value a private value: which
      connection, what is set, what was there. It is sent to the PMS in the same moment; the PMS is read again, and the
@@ -1871,7 +1857,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ...row, chains: c.chains };
   }
   const connById = async (at, id) => { const all = await pmss(at); const rows = await q(`SELECT x.* FROM (${CONNS}) x WHERE x.id = $4`, [at.pmsconnections, INCLUDE, all.map(p => p.id), N(id), at.pmscompanyof || 0]); return rows[0] ? connOf(rows[0], all) : null; };
-  /* ---------- what a messaging app is written and asked through (apps/3541686.messaging.js; Shervin, 9 December) ---------- */
+  /* ---------- what a messaging app is written and asked through (apps/3541686.messaging.js) ---------- */
   // A connection still on the list, by its id, with its app: for a call its service makes to Mench, and for an answer a
   // member of its company sends. Null when it is gone, has no adapter or no company, or its member may no longer use the app.
   async function reach(connId) {
@@ -1886,21 +1872,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const rows = await q(`${CONNS} AND $4::bigint IS NULL ORDER BY c.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), null, at.pmscompanyof || 0]);
     return rows.map(r => connOf(r, all));
   }
-  // The home site's project stands for the whole platform (Shervin, 12 December 2026, 2:47 pm: "The MENCH app is a special
-  // project in the sense that it represents the whole project. When I create the AWS and connect it to the MENCH
-  // project ... that AWS connection is going to be used universally"; 2:57 pm: "anything that's assigned to MENCH
-  // specifically would basically be the broadest application of connections, applicable to the entire website"). Which
-  // connection a site uses is apps/3900164.siteuses.js's to say, so this file only tells whoever listens (server.js) that an
-  // administrator assigned a connection to the home project, or took it out. Never in the way of the sharing itself. Told
-  // neither (`on` left out), it answers whether every site uses this one now.
+  // The home site's project stands for the whole platform. Which connection a site uses is apps/3900164.siteuses.js's to
+  // say, so this file only tells whoever listens (server.js) that an administrator assigned a connection to the home
+  // project, or took it out. Never in the way of the sharing itself. Told neither (`on` left out), it answers whether every
+  // site uses this one now.
   let assigned = async () => false;
   const onHome = fn => { assigned = fn; };
   const tellHome = async (me, conn, on) => { if (!N(home) || !me || !admins.has(me.id)) return; try { await assigned(me, conn, on); } catch (e) { log('[workspaces] connection ' + conn.id + ' was ' + (on ? 'assigned to' : 'taken out of') + ' the home project, and the home site was not told: ' + String(e && e.message).slice(0, 160)); } };
   // The projects that stand from the start, and who belongs to them (same message: "add MENCH as a project and
   // TalkToGenie as a project, along with Superhost Management ... I belong to all those three projects with on-chain
   // links"). Each is placed under @Workspaces where it is not yet, and each member is placed under each with a link
-  // that says `member`. Written as `by` (an administrator: what Shervin asks is written as @Shervin), once: a second
-  // start finds every link there and writes nothing.
+  // that says `member`. Written as `by` (an administrator), once: a second start finds every link there and writes
+  // nothing.
   async function stand(site, { projects = [], members = [], by = '' } = {}) {
     const at = await ids();
     if (!at.workspaces || !projects.length) return 0;
@@ -2077,8 +2060,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     log('[pms] member ' + me.id + ' switched live updates on for connection ' + conn.id + ': @' + conn.pms.handle + ' calls for ' + hk.events.length + ' kinds of change');
     return { ok: true, connection: conn.handle, live: true };
   }
-  // The calls a connection was switched on for, when the site has come to follow more of them since (Shervin, 22 December 2026, 2:05 pm:
-  // "Mench follows Guesty's delete calls"): the subscription it has at its PMS is given the ones asked for now, by itself, once.
+  // The calls a connection was switched on for, when the site has come to follow more of them since: the subscription it has at
+  // its PMS is given the ones asked for now, by itself, once.
   // Kept beside its key (`ev`), so it is not asked about again. Nothing is made where the PMS no longer holds the subscription.
   async function freshCalls() {
     const at = await ids(); let n = 0;
@@ -2148,15 +2131,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (id && line.items.size < 5000 && !line.items.has(born + ':' + id)) line.items.set(born + ':' + id, { born, id: String(id), hint, event, ...more });
     if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
   }
-  // A look at a connection's listings between syncs (Shervin, 15 December 2026, 9:05 am: "every other field that we've imported, such
-  // as activated on PMS, active, listed, or channel listed on PMS ... if those values change, we're getting the value change as
-  // well ... really synchronized nicely and tightly"). The PMS calls when a listing changes, but a call can be lost, and not every
+  // A look at a connection's listings between syncs. The PMS calls when a listing changes, but a call can be lost, and not every
   // change makes it call; a whole read of the listings comes every six hours. In between, every ten minutes, the PMS's own list
-  // of listings is read (a few requests) and each listing is compared, field by field, with what the ledger holds of it: one
-  // that differs, in a field of its own or in a custom field, or that the ledger does not hold yet, is read again on its own,
-  // in the same line a call's record is read in (since 22 December 2026 its tags, amenities, channels, types, owners and multi-unit
-  // are compared as well). Nothing is written by the look itself. A listing that still differs after it
-  // was read again for what the list shows is not read a second time for it: it is left to the next sync.
+  // of listings is read (a few requests) and each listing is compared, field by field, with what the ledger holds of it: one that
+  // differs, in a field of its own or in a custom field, or that the ledger does not hold yet, is read again on its own, in the
+  // same line a call's record is read in (its tags, amenities, channels, types, owners and multi-unit are compared as well).
+  // Nothing is written by the look itself. A listing that still differs after it was read again for what the list shows is not
+  // read a second time for it: it is left to the next sync.
   const LOOKED = 'a look at the listings', GLANCE = 600000, lastGlance = new Map(), glancing = new Set(), glanced = new Map(), lookSaid = new Set();
   async function glance(at, conn, me, kinds) {
     const adapter = conn.pms.adapter, look = adapter.glance && adapter.glance.Listings, kind = adapter.kinds.find(k => k.born === 'Listings');
@@ -2166,7 +2147,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds), E = await engine.ids();
     const fid = new Map(M.keysOf('Listings').filter(k => !M.partKeys('Listings').has(k)).map(k => [k, N(E.field.get(k))]).filter(x => x[1]));
     const marks = kinds.some(k => k.born === 'ListingCustomFields') ? await engine.customUsers(conn.id, 'ListingCustomFields') : new Map();
-    // its tags, amenities, channels and types, its owners and its multi-unit (22 December 2026, 2:05 pm: the look "compares everything")
+    // its tags, amenities, channels and types, its owners and its multi-unit
     const apart = await engine.placesOf(conn.id, 'Listings', kinds.map(k => k.born));
     const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1), which = [];
     let seen = 0;
@@ -2195,8 +2176,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (glanced.size > 20000) glanced.clear();
       glanced.set(key, sig);
       // What the list's copy of a custom field says is checked with the values the listing itself holds, one request: only one
-      // that differs there is a change. Until 22 December 2026 the copies of four rooms, which still showed values that neither
-      // they nor their multi-unit held, were found "different" again after every restart
+      // that differs there is a change. (else such copies would be found "different" again after every restart)
       if (ofList && adapter.glance.custom) {
         const held$ = new Map((await adapter.glance.custom(client, rec.id).catch(e => { if (e instanceof PmsError && e.kind !== 'pair' && e.kind !== 'busy') return []; throw e; })).map(x => [String(x.id), sayValue(x.value)]));
         if ([...marks].every(([id, u]) => { const text = held$.get(id) || '', own = mine(u); return text !== '' ? own.includes(text) : own.length === 0; })) continue;
@@ -2210,8 +2190,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return changed.length;
   }
   // A record read on its own that holds a value in a field its connection has not met (its operator added the field at the PMS
-  // since the fields were last read): the fields are read first, one request, so the value has a user to be written from. Until
-  // 15 December 2026 such a value was passed over, and the record's fingerprint said it had been written (apps/3900164.pmsimport.js, print).
+  // since the fields were last read): the fields are read first, one request, so the value has a user to be written from. Else such a value would be passed over, and the record's fingerprint would say it had been written (apps/3900164.pmsimport.js, print).
   // An id the PMS does not define for this kind (a booking's field that sits on a listing) is asked about once while the server runs.
   function again(connId, item, wait) {
     const line = hookLine.get(connId) || { items: new Map(), busy: false }; hookLine.set(connId, line);
@@ -2222,7 +2201,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // The calls that wait when the server is asked to stop (every push restarts it): those behind a run under way, the one being
   // read, and those to be asked for again. Kept on their connection, a private value under @PMSCallsWaiting, written as its
-  // member, and taken up by the server that follows, which takes the link back. Until 15 December 2026 they were lost.
+  // member, and taken up by the server that follows, which takes the link back.
   async function keepCalls() {
     hookStop.at = now();
     const at = await ids();
@@ -2292,7 +2271,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!kinds.some(k => k.born === item.born)) return;      // a kind its member left out of the import stays out
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds);
     // a call about a booking's money names the booking by its id alone, and the list that carries its money is asked by its code:
-    // the code is the one the ledger holds for it (15 December 2026: every such call had been left to the next update)
+    // the code is the one the ledger holds for it
     let hint = item.hint || {};
     if (item.born === 'Reservations' && item.id && !hint.code && !hint.createdAt) {
       const obj = await engine.objOf(connId, 'Reservations', item.id), f = obj ? N((await engine.ids()).field.get('ConfirmationCode')) : 0;
@@ -2318,8 +2297,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : item.event === LOOKED ? '[pms] one ' + item.born + ' of connection ' + connId + ' that a look found changed was read again from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains'
       + (res.made && hint.tried.length > 1 ? ', found by ' + hint.tried[hint.tried.length - 1] : '') + (about.length ? '; ' + about.join(', ') + ' it names read first' : ''));
   }
-  // What a record names and the ledger does not hold yet is read and written before it, so it is tied to it from the start (Shervin,
-  // 22 December 2026: a new guest's first question names a booking, and that booking a guest, that no call had told of yet). Two
+  // What a record names and the ledger does not hold yet is read and written before it, so it is tied to it from the start (a new guest's first question names a booking, and that booking a guest, that no call has told of yet). Two
   // steps deep and a few records at the most: what is left over is tied by the next whole read, as before.
   async function aboutFirst(at, conn, me, client, ctx, kinds, born, rec, deep = 0) {
     const adapter = conn.pms.adapter, out = [];
@@ -2405,7 +2383,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  /* ---------- licenses (Shervin, 14 December 2026, 2:29 am) ----------
+  /* ---------- licenses ----------
      "The only way you want to allow the user to set the license is if you can sync it back to the PMS." A listing's license is
      a part of the listing (PMSLicenses), with its own None, Read, or Read and write on each connection. Licenses shows it as
      the PMS holds it, and lets it be changed only through a connection given Read and write whose PMS takes such a change
@@ -2462,11 +2440,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return write(run => record(run, site, me, objId, list, LICENSES));
   }
   const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
-  /* Where each of these listings is at its PMS, for one part of it (Shervin, 15 December 2026, 8:56 am: "the dynamic URL of
-     that PMS ... that points to the custom fields of that listing on that PMS ... a dynamic PMS kind of URL format"): each
-     PMS's adapter says where a kind of record lives there (its pages, by the kind's born handle), and the listing's id at
-     that PMS is what the connection that brought it in wrote. `kind`: the part asked for (ListingCustomFields); where a PMS
-     has no page of its own for it, the listing's page. Through the member's connections, own and shared.
+  /* Where each of these listings is at its PMS, for one part of it: each PMS's adapter says where a kind of record lives
+     there (its pages, by the kind's born handle), and the listing's id at that PMS is what the connection that brought it
+     in wrote. `kind`: the part asked for (ListingCustomFields); where a PMS has no page of its own for it, the listing's
+     page. Through the member's connections, own and shared.
      Gives Map(listing → { url, pms, connection, own: true where the PMS has a page for that part }). */
   // `of`: the kind the objects are (a listing's page for a listing kind of page, as its custom fields; a booking's own page)
   async function listingPages(me, kind, objIds, of = 'Listings') {
@@ -2482,11 +2459,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  /* Records read again from their PMS, now, and written as a call from it would be (Unassign; Shervin, 16 December 2026,
-     1:48 am: "tries to find the reservations on Guesty that are unassigned"): `objs` [{ id: the user it is on Mench, code:
-     a booking's confirmation code, which Guesty's list is narrowed by }], each read through a connection of the member's
-     that keeps it. What its PMS no longer gives is `gone`. A connection whose import is running is passed over: it reads
-     them itself. { read, changed, gone: [ids], skipped } */
+  /* Records read again from their PMS, now, and written as a call from it would be (Unassign): `objs` [{ id: the user it
+     is on Mench, code: a booking's confirmation code, which Guesty's list is narrowed by }], each read through a
+     connection of the member's that keeps it. What its PMS no longer gives is `gone`. A connection whose import is running
+     is passed over: it reads them itself. { read, changed, gone: [ids], skipped } */
   async function reread(me, born, objs) {
     const at = await ids(), out = { read: 0, changed: 0, gone: [], skipped: 0 };
     if (!me || !objs.length || !at.pmsconnections) return out;

@@ -1,4 +1,4 @@
-// Names that follow a rename (refnames.js; Shervin, 14 December 2026, 1:44 am)
+// Names that follow a rename (refnames.js)
 const assert = require('assert');
 const refs = require('./refnames')({ q: async () => [], pool: null });
 let n = 0;

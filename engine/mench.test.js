@@ -67,7 +67,7 @@ ok('restart voids the path', R.nextStep(you, J).id === J.id && L.chains.length >
 ok('membership survives a restart', R.under(you, crew));
 ok('ledger verifies', L.verify().bad.length === 0);
 
-// once, or once per start (Shervin, 10 December): a post viewed from one start counts in another, unless it references @ViewPerStart
+// once, or once per start: a post viewed from one start counts in another, unless it references @ViewPerStart
 U('ViewPerStart', 'View Per Start', 'R', '');
 pub(ada, 'Your profile\nOnce is enough.', 'FillProfile');
 pub(ada, 'Wipe the counters\nEvery cleaning.\n@ViewPerStart', 'WipeCounters');

@@ -1,5 +1,4 @@
-// App 43758 on mench.com: PayPal Invoice (@PayPalInvoice), as it was named on 15 December 2026. Until then this file was invoices.js.
-// PayPal invoices made from a walk through a tree (Shervin, 12 December 2026).
+// App 43758 on mench.com: PayPal Invoice (@PayPalInvoice). PayPal invoices made from a walk through a tree.
 //
 // "For PayPal, that's also a connection that any project that's assigned to that connection can use in order to generate
 // PayPal invoices, for example, which used to be an app before that. I need that rebuilt based on a decision tree ...
@@ -61,7 +60,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const starts = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = ANY($3::bigint[]) AND post_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.post_in));
     if (!starts.length) return null;
     const rows = await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids]);
-    const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names users and posts by id: the names they go by now (Shervin, 14 December 2026)
+    const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names users and posts by id: the names they go by now
     const posts = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
     for (const e of await q(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [TYPE.next, ids])) {
       const a = posts.get(String(e.post_in)), b = String(e.post_out);

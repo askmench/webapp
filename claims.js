@@ -1,5 +1,5 @@
-// Claims (Shervin, 12 December 2026): "a loop runs only once even if the service ever runs on more than one server", and
-// "a loop cut off by a deployment ... can be rerun and detect that it's been cut off".
+// Claims: "a loop runs only once even if the service ever runs on more than one server", and "a loop cut off by a
+// deployment ... can be rerun and detect that it's been cut off".
 //
 // What one server is doing that no other may do meanwhile (a loop being run, a background job that is one server's at a
 // time) is claimed with an advisory lock in the database. Every claim of a server is held on ONE connection of its own,
@@ -29,8 +29,7 @@ module.exports = ({ open, log = () => {} } = {}) => {
     return opening;
   }
   // One question at a time on that connection, each sent when the one before it has been answered. Two jobs whose time
-  // comes in the same moment both reach for a claim; a connection takes one question at a time (seen on the live service,
-  // 12 December: the database's client said that sending a second meanwhile will stop working).
+  // comes in the same moment both reach for a claim; a connection takes one question at a time (the database's client says that sending a second meanwhile will stop working).
   let tail = Promise.resolve();
   const inTurn = work => { const next = tail.then(work, work); tail = next.catch(() => {}); return next; };
   // true: this server has it from now until it frees it. false: it is taken, by this server or by another.

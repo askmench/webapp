@@ -80,7 +80,7 @@ SELECT b.users = (SELECT md5(string_agg(u::text, '|' ORDER BY id)) FROM mench.us
 \set ON_ERROR_STOP off
 \echo '== each of these must be refused =='
 UPDATE mench.chains SET creator = 99 WHERE id = 14;
-UPDATE mench.chains SET value = E'#Edited\nIn place' WHERE id = 14;            -- a value is never rewritten (only a sealed one was written back, once)
+UPDATE mench.chains SET value = E'#Edited\nIn place' WHERE id = 14;            -- a value is never rewritten
 DELETE FROM mench.chains WHERE id = 14;
 SELECT mench.append(3, 12, 4, p_post_out => 14);                         -- one slot that is not a node
 SELECT mench.append(3, 12, 10);                                          -- no slots and nothing to void

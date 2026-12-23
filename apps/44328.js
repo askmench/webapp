@@ -1,5 +1,4 @@
-// App 44328 on mench.com: Discovery Tree (@tree), as it was named on 15 December 2026. Until then this file was discover.js.
-// Walking a tree of posts, one post at a time, and what the ledger keeps of it.
+// App 44328 on mench.com: Discovery Tree (@tree). Walking a tree of posts, one post at a time, and what the ledger keeps of it.
 //
 // A member who walks a tree leaves the links the ledger has always kept for it, written by the member:
 //
@@ -12,10 +11,10 @@
 // Going back and answering differently voids the old link and writes the new one: nothing is edited. The sheet of a post
 // reads these same links, which is how an author sees who went through and what each answered.
 //
-// Once or once per start (Shervin, 10 December). A post gone through in one tree counts as gone through in every other
-// tree that leads to it: a profile filled in once is not filled in again. A post that references @ViewPerStart counts
-// only in the tree it was gone through from, so every new start goes through it again (a cleaning's checklist is done
-// at every cleaning). The links are the same either way; only what is read back as done differs.
+// Once or once per start. A post gone through in one tree counts as gone through in every other tree that leads to it: a
+// profile filled in once is not filled in again. A post that references @ViewPerStart counts only in the tree it was gone
+// through from, so every new start goes through it again (a cleaning's checklist is done at every cleaning). The links are the
+// same either way; only what is read back as done differs.
 'use strict';
 const Sx = require('../say');
 const { pack, unpack } = require('../answers');                 // several answers to one post, kept as one value                                  // what the server says in its own words: each text a user on the ledger
@@ -24,11 +23,11 @@ const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022,
 // What a post asks of whoever walks through it: each is a user the post mentions, as the ledger lists them under @PostType.
 const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
 const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a payment on the spot, which is not connected; @Required: no passing without an answer
-// @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js; Shervin, 12 December 2026): it is gone
-// through like any post, and the invoice goes out once the member has finished that part
-// @TextUpload (Shervin, 13 December 2026, 1:33 pm): "Text Upload can be achieved by selecting both File Upload and Text Answer
-// together ... we can completely remove and delete Text Upload." It is off the list of forms; a post that still references it
-// asks for what those two ask for together.
+// @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js): it is gone through like any post, and the
+// invoice goes out once the member has finished that part
+// @TextUpload: "Text Upload can be achieved by selecting both File Upload and Text Answer together ... we can completely
+// remove and delete Text Upload." It is off the list of forms; a post that still references it asks for what those two ask for
+// together.
 const BOTH = { 42994: ['file', 'text'] };
 const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
 const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED];
@@ -41,8 +40,8 @@ async function marksOf(q, ids, sign = 0) {
   if (!ids.length) return out;
   for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
     const m = out.get(String(r.post_in)) || { input: null, inputs: [], required: false, pay: false, invoice: false }, u = N(r.user_in);
-    // every form the post references is asked, together (Shervin, 13 December, 1:28 pm), in the order the post names them;
-    // a post picks one or several, never both: the first of the two it names
+    // every form the post references is asked, together, in the order the post names them; a post picks one or several,
+    // never both: the first of the two it names
     const ask = k => { if (m.inputs.includes(k) || ((k === 'single' || k === 'multi') && m.inputs.some(x => x === 'single' || x === 'multi'))) return; m.inputs.push(k); };
     if (sign && u === N(sign)) { ask('sign'); m.required = true; }      // a signature is never passed
     else if (ASKS[u]) ask(ASKS[u]);

@@ -60,8 +60,8 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.ok(/leftMenu: \(await leftmenu\.list\(q\)/.test(server), 'the server sends the list with the ledger\'s words');
   });
 
-  // A site's Default Left Menu, checked in its profile (Shervin, 16 December 2026, 1:03 am): read from the site's follows and
-  // blocks, and saved as follows and blocks. A fake ledger: the list under @LeftMenu, the site's links, and what is written.
+  // A site's Default Left Menu, checked in its profile: read from the site's follows and blocks, and saved as follows and
+  // blocks. A fake ledger: the list under @LeftMenu, the site's links, and what is written.
   const FOLLOW = 30, BLOCK = 31, VOID = 44395, SITE = 500;
   // `own`: the site's own order and widgets (siteDefault), { id, rows: [{ id, user_out, num, value, born }] }, or none
   const ledger = (siteLinks, own = null) => {
@@ -113,8 +113,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.deepStrictEqual(three.wrote, []);
   });
 
-  // The site's own order and widgets (Shervin, 16 December 2026, 1:35 am: "sort the apps and the widgets (the ones that I
-  // selected) so that it can store that order properly for everyone to load by default")
+  // The site's own order and widgets
   const W = [{ id: 70, handle: 'AIChats', name: 'AI Chats', on: true }, { id: 71, handle: 'RecentlyCreated', name: 'Recently Created', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Posts', on: false }];
   await test('a site that put its menu in order: what it checked comes in that order, what it did not name after, as the menu draws it', async () => {
     const own = { id: 600, rows: [{ id: 201, user_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, user_out: 5, num: 2, value: null, born: 'search' }, { id: 203, user_out: 71, num: 1000, value: 'on', born: 'recentlycreated' }] };

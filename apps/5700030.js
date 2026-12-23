@@ -1,7 +1,6 @@
-// App 5700030 on mench.com: Render (@Render), as it was named on 15 December 2026. Until then this file was render.js.
-// Render, the first DevOps app Connectors speaks to (apps/3900164.js; Shervin, 9 December 2026, 11:03 pm). Like apps/43017.js, this
-// file knows how to ask one service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on
-// the connection.
+// App 5700030 on mench.com: Render (@Render).
+// Render, the first DevOps app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one service
+// and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     hosting. An account runs services: web services, static sites, private services, background workers
 //                  and cron jobs. Nothing here is a listing, a guest or a booking
@@ -176,9 +175,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
       const r = await call('GET', '/logs?' + p.toString());
       return { lines: (r && Array.isArray(r.logs) ? r.logs : []).map(line).filter(Boolean), more: !!(r && r.hasMore) };
     }
-    // The domains a service answers for (Shervin, 22 December 2026, 1:30 pm: "add the domain through my Render connection"; asked by
-    // apps/7763693.js, Domains). Adding a root domain also adds its www, which Render sends on to the root. Nothing here costs
-    // anything by itself; Render bills a domain past the ones its plan holds, so what asks this decides how many there may be.
+    // The domains a service answers for (asked by apps/7763693.js, Domains). Adding a root domain also adds its www, which Render
+    // sends on to the root. Nothing here costs anything by itself; Render bills a domain past the ones its plan holds, so what
+    // asks this decides how many there may be.
     const names = id => '/services/' + enc(id) + '/custom-domains';
     const domains = id => pages(names(id), {}, r => domain(r.customDomain), 1000);
     const addDomain = async (id, name) => { const r = await call('POST', names(id), { name: String(name) }); return (Array.isArray(r) ? r : [r]).map(x => domain(x && x.customDomain ? x.customDomain : x)).filter(Boolean); };

@@ -20,9 +20,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     searchServed.set(id, made);
     return { sid: id, ...made };
   }
-  // What the guide to searching says besides its own words (Shervin, 10 December, 4:18 pm: Search opens at once): the
-  // names of the marks that narrow a search, as the ledger names them, and a post of this site to try them on. Nothing
-  // is counted for it, so it is light: until then the guide read the stats and About, which count the whole ledger.
+  // What the guide to searching says besides its own words: the names of the marks that narrow a search, as the ledger
+  // names them, and a post of this site to try them on. Nothing is counted for it, so it is light.
   async function searchGuide(site) {
     const t = await pub.types(q), marks = {};
     for (const k of t.kinds) for (const x of k.types) { const m = x.prefix === null ? '' : x.prefix + x.sign; if (m) marks[m] = x.name; }
@@ -41,18 +40,17 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   //   @… or #…      at the very start: people only, or posts only
   //   :@name ;@name ,@name .@name    only what belongs to all of these users, to any of them, to none of them, not to all of them
   //   :#name ;#name ,#name .#name    the same, by posts
-  // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the
-  // Viewed ones for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the
-  // posts that reference it or were written by it or by the people under it. What belongs to a post: the posts joined to
-  // it (it leads to them, or they reply to it or reference it), and, for its author and administrators, the people who viewed it.
-  // from (the search page only): how many people and posts it shows already, to read the next ones (Shervin, 16 December 2026,
-  // 2:33 am: "auto-loads the results continuously ... until you hit the end of the results"). 'done' leaves that kind out.
+  // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the Viewed ones
+  // for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the posts that reference
+  // it or were written by it or by the people under it. What belongs to a post: the posts joined to it (it leads to them, or they
+  // reply to it or reference it), and, for its author and administrators, the people who viewed it. from (the search page only):
+  // how many people and posts it shows already, to read the next ones. 'done' leaves that kind out.
   async function search(site, text, me, full, from = {}) {
     const raw = String(text || '').trim().slice(0, 240);
     const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
     const uDone = !!full && from.u === 'done', pDone = !!full && from.p === 'done';
-    // how long each part took (Shervin, 16 December 2026, 12:10 pm: make search itself faster): a search slower than 1.2 seconds
-    // says in the log where its time went, so the slowest part is the one made faster
+    // how long each part took: a search slower than 1.2 seconds says in the log where its time went, so the slowest part is the
+    // one made faster
     const clock = { t0: Date.now(), at: Date.now(), parts: [] }, lap = what => { const t = Date.now(); clock.parts.push(what + ' ' + (t - clock.at)); clock.at = t; };
     const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
     const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
@@ -212,8 +210,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
     out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
       snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) || (c.matched ? (c.matched.field ? c.matched.field + ': ' : '') + c.matched.value : '') }));
-    // the apps whose name or handle holds every word (Shervin, 8 December): a third kind of result, which opens the app at
-    // its address (/handle). The same user is listed among the users too (@handle), for its profile.
+    // the apps whose name or handle holds every word: a third kind of result, which opens the app at its address
+    // (/handle). The same user is listed among the users too (@handle), for its profile.
     const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
     out.apps = [];
     // on the search page: where the next page starts, and whether there is one. A kind ends when it has no more ranked past
@@ -242,14 +240,10 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${pub.TITLE_INDEXED(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
   const DOC = text => `to_tsvector('simple', ${text})`;
   const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
-  // The values on links (Shervin, 11 December 2026, 11:30 pm: "it doesn't just search the main objects of the user and post,
-  // but it also searches all the link values of those users and posts"). Every word of three letters or more must be in one
-  // value, read through the index on the words inside values (chains_value_like; a link's id is the id of the chain that wrote
-  // it, so only live links answer). Which values a reader may find is said just below. A value finds the post it is on, or
-  // else the user it was written to (a listing by its nickname, say); a post is shown only to whoever may open it (search's own check).
-  // Who finds what by a value (Shervin, 13 December 2026, 12:19 pm: "As an administrator who is assigned to the superpower of
-  // ideation, I need to be able to search all emails, phone numbers, and any other data point on chain. For any other user,
-  // they should also be able to search for all the link values of all the users that they have access to as an admin."):
+  // The values on links. Every word of three letters or more must be in one value, read through the index on the words inside
+  // values (chains_value_like; a link's id is the id of the chain that wrote it, so only live links answer). Which values a
+  // reader may find is said just below. A value finds the post it is on, or else the user it was written to (a listing by its
+  // nickname, say); a post is shown only to whoever may open it (search's own check). Who finds what by a value:
   //   - a value any list shows: everyone, as before;
   //   - a member's email or phone (the two contact fields): an administrator, for every user; anyone else, for themselves
   //     and for the users they made, which is the authority over a user the rest of the code goes by;
@@ -279,8 +273,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const SHOWN = `l.user_in, l.user_out, l.post_in, l.post_out, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported, coalesce(l.user_in = ANY($6::bigint[]), false) AS contact`;
     // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
     // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
-    // does when a statement runs out of time. It used to fail whole, and with it whatever had asked: on 15 December 2026 a
-    // post asked of 44 models at once had 22 answers fail here, each one searching for what is around the post.
+    // does when a statement runs out of time. Else it would fail whole, and with it whatever asked: a post asked of 44
+    // models at once searches 44 times for what is around the post.
     let client = null;
     try { client = await (slowPool || pool).connect(); }
     catch (e) {
@@ -326,7 +320,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const objs = rows.filter(r => IMPORTED.test(r.handle));
     if (!objs.length || !me) return;
     await privateFields();
-    // an administrator signed in on the site reads every connection's (14 December 2026); anyone else, the connections they read
+    // an administrator signed in on the site reads every connection's; anyone else, the connections they read
     const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE user_out = ANY($1::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
     const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);

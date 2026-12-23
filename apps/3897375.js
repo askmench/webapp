@@ -1,9 +1,8 @@
-// App 3897375 on mench.com: Tasks (@tasks), as it was named on 15 December 2026. Until then this file was tasks.js.
-// The task manager (the app @tasks), asked for by Shervin on 7 December 2026.
+// App 3897375 on mench.com: Tasks (@tasks). The task manager (the app @tasks).
 //
 // A task is a post that references @todo. Nothing else makes it one, and nothing about it is kept off the ledger:
 //   its people      the members it names with _@ (Admin User): who it is given to, and nobody else. Whoever wrote it is
-//                   not on it unless it says so. A task that names none is unassigned (Shervin, 9 December):
+//                   not on it unless it says so. A task that names none is unassigned:
 //                     unassigned   anyone who has it in front of them (the people of its team, a member it names,
 //                                  its creator) assigns it to themselves, which adds their _@ line to the post and
 //                                  nothing else; its creator may give it to someone
@@ -14,9 +13,7 @@
 //                   The post itself (its words) is changed by its creator and by the members it names with _@, who
 //                   are its admins: so being given a task is being made an admin of it.
 //                   A task written before this rule keeps the people it named in any way, until one of them changes it.
-//   its team        a team it references (teams.js): a task is its people's, and of those of the teams above it. The teams
-//                   made here were a list of their own, under @workspace, until 22 December 2026
-//   when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31" or, with an hour,
+//   its team        a team it references (teams.js): a task is its people's, and of those of the teams above it. when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31" or, with an hour,
 //                   "@DueDate 2026-12-31 17:00". @StartAfter is written the same way: the task is not to be started before it
 //   its time        every stretch of time a member spent on it is a user of its own, placed under @TimeTracking: see
 //                   "time tracked" below
@@ -26,7 +23,7 @@
 //                   is one step of the task above it, with the one state it has as a task: so tasks that reference
 //                   tasks are a tree, and what such a step leads to are its own steps. A task is Finished after its
 //                   steps: while one of them is still Pending or Working, it cannot be.
-//                   A step that is a task and also references @ViewPerStart (Shervin, 10 December) is done again from
+//                   A step that is a task and also references @ViewPerStart is done again from
 //                   every start: it is a to-do, but its state is the one it has in the task it is met from (the start),
 //                   as a plain step's is, and the walk goes on into its own steps within that start. So the 9 areas and
 //                   54 items of a cleaning are to-dos, and every new cleaning, a new task that leads to them, does
@@ -35,7 +32,7 @@
 //                   the member who set it: from them, at the post (the task, or one of its steps), in the task. Setting
 //                   another voids the one before, so every change stays on the ledger, with who made it and when.
 //                   A task with no state yet is Pending. A member moves the steps that have nothing under them, and
-//                   the rest follow (Shervin, 10 December): once everything under a step is Finished or Cancelled, the
+//                   the rest follow: once everything under a step is Finished or Cancelled, the
 //                   step is Finished, then the step above it, up to the task itself and on to the tasks it is a step of.
 //                   Taking a check back reopens every Finished step and task above it. Each of these is written by the
 //                   member whose check moved it. A step or task with something open under it is not Finished by hand.
@@ -51,7 +48,7 @@ const ledgerOrder = require('../ledgerorder');      // the one order of a list o
 const sources = require('../sources');
 
 const teams = require('../teams');      // which teams there are, who is in each and what they open
-const given = require('../given');      // who the work of a note is given to: =@, and _@ as until 22 December 2026
+const given = require('../given');      // who the work of a note is given to: =@, and _@ on the older ones
 // The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
@@ -61,9 +58,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const N = Number;
   const INCLUDE = 4230, FOLLOW = 3453406, USER = 12274, VOID = 44395, NEXT = 4228, POST = 12273, REPLY = 31834;
   const CHOICE_MARKS = [6684, 7231], CHOOSE = 7712;         // @SingleChoice and @MultipleChoice: a post that asks to pick; and the link that says what a member picked
-  // What a step asks, answered in the task itself (Shervin, 14 December 2026, 3:15 pm: the guest review a cleaner writes first,
-  // with photos that are a must): the forms a post references, as apps/44328.js reads them, and @Required. A step that asks
-  // for files may say how many at least, with @MinFileCount and a number on its line.
+  // What a step asks, answered in the task itself (the guest review a cleaner writes first, with photos that are a must): the
+  // forms a post references, as apps/44328.js reads them, and @Required. A step that asks for files may say how many at least,
+  // with @MinFileCount and a number on its line.
   const ASK = { 6684: 'single', 7231: 'multi', 6683: 'text', 31794: 'number', 30350: 'date', 42915: 'url', 7637: 'file' }, REQUIRED = 28239, MENTION = 31835;
   const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
   // the references that put a member on a post: Mention, Includes Any, Includes All, Admin User, User Include, User Notify
@@ -111,9 +108,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
-    // done: the statuses placed under @CompletedTasks (DONE) on the ledger, Finished and Cancelled (Shervin, 13 December 2026,
-    // 7:00 pm: "map the done to those two statuses and use that user as your logical user to track status, progress, and
-    // completion"). Until the ledger lists them, those two.
+    // done: the statuses placed under @CompletedTasks (DONE) on the ledger, Finished and Cancelled. Until the ledger lists
+    // them, those two.
     const listed = got.completedtasks ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [got.completedtasks, INCLUDE, k.stateIds])).map(r => k.stateOf.get(N(r.user_out))) : [];
     DONE = new Set(listed.length ? listed : DONE_FIRST);
     k.done = DONE;
@@ -121,11 +117,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   });
   const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "Tasks are being prepared. Try again in a minute")); return k; };
 
-  // The terms of a task (Shervin, 10 December: what it pays, how long it should take): the users placed under @TaskTerms,
-  // in its order. A task or a step names one on a line of its own, with its value after
-  // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a private task reads too.
-  // `unit`: what the number counts, by the unit the term stands under (@NumberUnits): 'min' for minutes, else a currency's
-  // three letters, as the link that places the currency says them. Read from how its handle ended until 22 December 2026.
+  // The terms of a task (what it pays, how long it should take): the users placed under @TaskTerms, in its order. A task or
+  // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
+  // words as the reader is shown them, so a private task reads too. `unit`: what the number counts, by the unit the term
+  // stands under (@NumberUnits): 'min' for minutes, else a currency's three letters, as the link that places the currency
+  // says them.
   const termsList = () => made('the terms of a task', async () => {
     const list = ((await sources.tree(q, 'TaskTerms')) || {}).kids || [], units = ((await sources.tree(q, 'NumberUnits', 2)) || {}).kids || [], codes = new Map();
     for (const u of units) if (u.born === 'unitminutes') codes.set(u.id, 'min'); else for (const c of u.kids || []) codes.set(c.id, String(c.value || '').trim().toUpperCase());
@@ -171,14 +167,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // are its own steps, checked off in it. A to-do that references @ViewPerStart is not such a step: it is checked off in
   // the task it is met from, and the walk goes on into what it leads to.
   //   root id → { list: [step ids, level by level], tasks: the steps that are tasks, kids: post → the steps under it }
-  // `all`: a step that is a task counts even when this member may not open it (Shervin, 9 December: every task on a
-  // task's checklist is finished before the task is). Such a step is in `shut`, and nothing of it but its state is read.
+  // `all`: a step that is a task counts even when this member may not open it (every task on a task's checklist is
+  // finished before the task is). Such a step is in `shut`, and nothing of it but its state is read.
   async function stepsOf(run, roots, me, k, all = false) {
     const own = new Map(roots.map(r => [String(r), { list: [], tasks: new Set(), kids: new Map(), shut: new Set() }]));
     let front = new Map(roots.map(r => [String(r), [String(r)]]));
     // A task that is also a form (it references @SingleChoice or @MultipleChoice, as a poll does) leads to its choices:
-    // they are what is picked in it, not steps to check off (Shervin, 12 December: "a task that's also a form that has
-    // two choices"). What a choice leads to is not walked either.
+    // they are what is picked in it, not steps to check off. What a choice leads to is not walked either.
     const forms = new Set((await run(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, roots.map(r => String(r))])).map(r => String(r.post_in)));
     const opened = new Set(), isTask = new Map();
     for (let level = 0; level < DEPTH && front.size; level++) {
@@ -263,7 +258,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // The choices of the steps that ask to pick: step id → [{ id, hashtag, title, details, required }], in the author's order.
   // A choice that asks for words (@LongText) wants them written when it is picked, and must have them when it is @Required.
-  // One that is not open to whoever asks is left out: a note of somebody else's named as a choice said its first line (22 December 2026).
+  // One that is not open to whoever asks is left out: a note of somebody else's named as a choice said its first line.
   async function choicesOf(run, stepIds, me, k) {
     const out = new Map();
     if (!stepIds.length) return out;
@@ -348,10 +343,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const admins = by([GRANT]), has = by(given.TYPES()), old = !k.fresh || N(postId) < k.fresh;      // admins: those named _@, who may also change its words
     return { admins, who: has.length || !old ? has : [...new Set(named.map(x => N(x.user_in)).filter(id => folk.has(id)))] };
   };
-  // A member's own open tasks, in SQL: `col` is a task's id, `who` the member (Shervin, 22 December 2026, 1:22 pm: "Count only
-  // a member's own open tasks in the Calendar link"). The same rules as the list's: given to them (givenTo), its latest state
-  // not one of those that are done, and not put away. What asks this is the calendar, for its number and for what it shows.
-  // '' until the ledger holds what the app needs.
+  // A member's own open tasks, in SQL: `col` is a task's id, `who` the member. The same rules as the list's: given to them
+  // (givenTo), its latest state not one of those that are done, and not put away. What asks this is the calendar, for its
+  // number and for what it shows. '' until the ledger holds what the app needs.
   async function mineOpen(col, who) {
     const k = await ids(); if (!k) return '';
     const named = (a, types, w) => `EXISTS (SELECT 1 FROM mench.links ${a} WHERE ${a}.post_in = ${col} AND ${a}.type = ANY('{${types.map(N).join(',')}}'::bigint[]) AND ${a}.user_in ${w} AND ${a}.user_out IS NULL AND ${a}.post_out IS NULL)`;
@@ -366,16 +360,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //   set     change when it is due, when it starts, its team and its steps: the people it is given to, and its creator
   //   edit    change the post itself: its creator, and the members it names with _@ (its admins)
   //   give    change who it is given to: the people it is given to; while it is given to nobody, its creator and anyone
-  //           who has it in front of them (Shervin, 9 December, 10:39 pm: from the user-plus, to themselves or to someone else)
+  //           who has it in front of them (from the user-plus, to themselves or to someone else)
   //   pick    assign it to themselves: anyone who has it in front of them, while it is given to nobody
   // An administrator of the site changes a task that is not private as they change any post, and can give a task away
   // when the people it was given to cannot: that is the one way out of a task nobody can move.
   // A task a connection brought in (its creator is not a member) is kept where it came from: its words, its dates and its
   // team are not changed here, since the next import would write them again. It is taken, handed on and moved.
   // A super admin (a holder of the superpower of Ideation) changes who any task they read is given to, a private one included,
-  // choosing among the people of its task group (Shervin, 15 December 2026, 9:54 am: "As a super admin in the Tasks app, I
-  // @Shervin should be able to edit any and all users assigned to any tasks within the users that are within that task
-  // group"). Where that is the only reason they may (group), whoever they add must be one of the group's people.
+  // choosing among the people of its task group. Where that is the only reason they may (group), whoever they add must be one
+  // of the group's people.
   const rightsOf = (s, me, sup = false) => { const boss = !!me.admin && !s.priv, own = s.forMe || boss || (!s.who.length && (s.mine || s.circle));
     return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: own || !!sup, group: !own && !!sup, pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
   // How one member stands with one task, read inside whatever is being written
@@ -405,7 +398,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
     // archived: a live @ArchivedTasks link on the task, from whoever put it away (see archive below)
     // (and whether the reader is who put it away: Archived lists those too, whoever they are given to, so that what they
-    // archived can be brought back; Shervin, 20 December 2026, 2:16 pm)
+    // archived can be brought back)
     const shelf = k.archive ? await q(`SELECT post_out, bool_or(user_in = $3) AS mine FROM mench.links WHERE type = $1 AND post_out = ANY($2::bigint[]) AND post_in = post_out AND user_out IS NULL GROUP BY post_out`, [k.archive, ids, me ? me.id : 0]) : [];
     const shelved = new Set(shelf.map(r => String(r.post_out))), shelvedMine = new Set(shelf.filter(r => r.mine).map(r => String(r.post_out)));
     const out = [];
@@ -465,10 +458,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const child = tasks[at.get(String(e.post_out))], parent = tasks[at.get(String(e.post_in))];
       if (child && parent && child !== parent && !child.under) child.under = { hashtag: parent.hashtag, title: parent.title };
     }
-    // the teams to filter by, as the tree they are in Teams, level by level in the same order (Shervin, 22 December 2026, 5:50 pm:
-    // "I want the same hierarchical structure to show up in the left menu of tasks"): the member's own, and then every other one
-    // their tasks are in. `under`: the nearest team above it that is listed too, whose own list holds this one's tasks as well.
-    // Who is in each is offered when a task of it is given to someone
+    // the teams to filter by, as the tree they are in Teams, level by level in the same order: the member's own, and then every
+    // other one their tasks are in. `under`: the nearest team above it that is listed too, whose own list holds this one's tasks
+    // as well. Who is in each is offered when a task of it is given to someone
     const first = await teamOrder(me).catch(() => []), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase())), p = teams.held(), left = [], been = new Set();
     const walk = (id, up) => { const t = p.byId.get(id); if (!t || been.has(id)) return; been.add(id);
       const w = spaces.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
@@ -478,8 +470,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       workspaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
   }
 
-  // The tasks that name any of these users, newest first, as the list describes them, and only those the reader may read:
-  // the People app shows a person a PMS brought in with the tasks its own connection gave them (Shervin, 9 December, 9:35 pm)
+  // The tasks that name any of these users, newest first, as the list describes them, and only those the reader may read: the
+  // People app shows a person a PMS brought in with the tasks its own connection gave them
   async function naming(me, users, most = 60) {
     const k = await ids();
     if (!k || !me || !users.length) return [];
@@ -491,12 +483,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return describe(rows.filter(r => may(r, me)), me, k, spaces);
   }
 
-  /* Task Mapper (Shervin, 15 December 2026, 7:39 am; apps/7691979.js): the tasks that reference any of these users (the
-     reservations a checkout cleaning references), and the tasks due from `from` to `to` that reference any of `near` (the
-     task groups and listings a cleaning made by hand or imported names), read lightly: no steps, no time tracked. Each with
-     when it was written, its state with who set it and when, when it starts and is due, the day it was first due (a task
-     the checkout sync moved was due another day before), the members it is given to, and the users it references. Only
-     those the reader may read are described; the others are given as the users they reference alone, with no hashtag. */
+  /* Task Mapper (apps/7691979.js): the tasks that reference any of these users (the reservations a checkout cleaning
+     references), and the tasks due from `from` to `to` that reference any of `near` (the task groups and listings a
+     cleaning made by hand or imported names), read lightly: no steps, no time tracked. Each with when it was written, its
+     state with who set it and when, when it starts and is due, the day it was first due (a task the checkout sync moved was
+     due another day before), the members it is given to, and the users it references. Only those the reader may read are
+     described; the others are given as the users they reference alone, with no hashtag. */
   async function mapped(me, { refs = [], near = [], from = '', to = '' } = {}) {
     const k = await ids();
     if (!k || !me) return { tasks: [], hidden: [] };
@@ -565,8 +557,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined,
         due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined,
         terms: termsIn(terms, c.text),
-        // its own words, photos and videos, shown in the checklist itself (Shervin, 14 December 2026, 3:05 pm: "show the entire
-        // step right there without them having to go further down")
+        // its own words, photos and videos, shown in the checklist itself
         text: c.text || '', known: c.known, files: c.files && c.files.length ? c.files : undefined };
     }).filter(Boolean);
     // what a step asks, answered right here in the task (answer, below): its forms, its choices, and the answer given in
@@ -750,12 +741,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // open it: every task on the checklist is done before the task is. A step that is itself a task has the one state it has as a
   // task: setting it as a step sets the task it is, for whoever is on that task.
   //
-  // What is above a step follows it (Shervin, 10 December: the member works on the last level of the tree, and the rest
-  // completes by itself). Once everything under a step is Finished or Cancelled, the step is Finished in the same task,
-  // then the step above it, and once every step of the task is closed the task itself is Finished, and so on up through
-  // the tasks it is a step of. A check taken back takes every Finished step and task above it back to Pending. A task
-  // above is moved only for a member who may set its state; each move is a chain of its own, written by this member.
-  // The answer lists what moved by itself: `closed` and `opened`, by hashtag.
+  // What is above a step follows it (the member works on the last level of the tree, and the rest completes by itself). Once
+  // everything under a step is Finished or Cancelled, the step is Finished in the same task, then the step above it, and once
+  // every step of the task is closed the task itself is Finished, and so on up through the tasks it is a step of. A check taken
+  // back takes every Finished step and task above it back to Pending. A task above is moved only for a member who may set its
+  // state; each move is a chain of its own, written by this member. The answer lists what moved by itself: `closed` and
+  // `opened`, by hashtag.
   //
   // The clock follows the task's own state. A member who sets a task to Working starts a stretch of their time on it,
   // and nothing else starts one. A task that leaves Working, whoever moved it, ends every stretch running on it. A member
@@ -784,7 +775,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (!node || !own.list.includes(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this task"));
         if (own.tasks.has(String(node.id))) task = node;            // a step that is a task: its state is its own, wherever it is a step
         // a step that leads to steps of its own (an area of a cleaning and its items) is checked off after them, as a task is
-        // after its steps (Shervin, 10 December): its items first, then the area, then the task
+        // after its steps: its items first, then the area, then the task
         else if (want === 'Finished') {
           const under = own.kids.get(String(node.id)) || [];
           const all = under.length ? await statesOf(run, [String(task.id), ...under.filter(c => own.tasks.has(c))], k) : null;
@@ -970,12 +961,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
   }
 
-  // A step that asks something, answered in the task (Shervin, 14 December 2026, 3:15 pm: the cleaner's guest review,
-  // "photos are a must"): what the step's post asks is checked here against what is sent (at least as many photos as it
-  // says, one choice or several, the words each picked choice asks for, words or a number of its own), then the answer is
-  // one comment on the task: the step's title, what was picked with what was written for it, the photos and videos, and a
-  // reference to the step and to each choice, so the ledger keeps which answer is which. The step is then checked
-  // (Finished) as whoever answered, and what is above it follows as it always does.
+  // A step that asks something, answered in the task (the cleaner's guest review first): what the step's post asks is
+  // checked here against what is sent (at least as many photos as it says, one choice or several, the words each picked
+  // choice asks for, words or a number of its own), then the answer is one comment on the task: the step's title, what
+  // was picked with what was written for it, the photos and videos, and a reference to the step and to each choice, so
+  // the ledger keeps which answer is which. The step is then checked (Finished) as whoever answered, and what is above it
+  // follows as it always does.
   async function answer(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const k = await ready();
@@ -1128,7 +1119,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return { ok: true, hashtag: post.hashtag, chains };
   }
 
-  // Who a task is given to, changed (Shervin, 9 December). body: task, and one of
+  // Who a task is given to, changed. body: task, and one of
   //   take: true     assign it to me: for a task given to nobody, by anyone who has it in front of them
   //   leave: true    step off it: by someone it is given to. Given to nobody again, anyone can pick it up
   //   people: […]    every member it is to be given to, by handle: by the people it is given to, or, while it is given
@@ -1193,7 +1184,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The two things publishing asks of a task whenever a post is changed by anyone, from anywhere (pub.editWith):
   // who else may change the post, and what a change of it may not do.
-  //   A task's post is changed by its creator and by the members it names with _@, its admins (Shervin, 9 December).
+  //   A task's post is changed by its creator and by the members it names with _@, its admins.
   async function adminOf(run, me, post) {
     if (!me || !post) return false;
     const k = await ids();
@@ -1245,9 +1236,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  // Put away, and back (Shervin, 8 December): a task archived leaves TODO and DONE for a list of its own, Archived. It is
-  // a link of the type @ArchivedTasks, written as a state is (from the member, at the task, in the task); taken back, voided.
-  // The people it is given to archive it, and its creator.
+  // Put away, and back: a task archived leaves TODO and DONE for a list of its own, Archived. It is a link of the type
+  // @ArchivedTasks, written as a state is (from the member, at the task, in the task); taken back, voided. The people it is
+  // given to archive it, and its creator.
   async function archive(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));

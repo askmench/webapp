@@ -1,4 +1,4 @@
-// What Genie would have cost over past months (apps/5733853.js would; Shervin, 14 December 2026, 5:05 pm), on stand-in listings and stays
+// What Genie would have cost over past months (apps/5733853.js would), on stand-in listings and stays
 const assert = require('assert');
 const B = require('./5733853.billing');
 const props = [{ id: 1, h: 'A', title: 'Loft', via: ['GuestyCanada'], kind: 'pms', on: true, intervals: [[Date.parse('2026-12-10'), null]] },

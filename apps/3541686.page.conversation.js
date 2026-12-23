@@ -1,9 +1,9 @@
-  /* The menu over a conversation (Shervin, 14 December 2026, 5:40 pm): on its left, who it is assigned to (where two or more
-     team users Genie is on for could take it); on its right, compact: read, snooze, priority, star, done; and More, with a
-     summary and a translation made by the member's own AI app. Each is a user under @MessagesConversationMenu, drawn in
-     its followers' order with its own name. */
+  /* The menu over a conversation: on its left, who it is assigned to (where two or more team users Genie is on for could
+     take it); on its right, compact: read, snooze, priority, star, done; and More, with a summary and a translation made by
+     the member's own AI app. Each is a user under @MessagesConversationMenu, drawn in its followers' order with its own
+     name. */
   const IN_MENU = [['read', 'MessagesMarkRead'], ['snooze', 'MessagesSnooze'], ['priority', 'MessagesPriority'], ['star', 'MessagesStar'], ['done', 'MessagesMarkDone'], ['more', 'MessagesMore']];
-  // 46 hours, as Shervin asked on 14 December, not 48 (16 December 2026, 12:10 pm); the user keeps the handle it was born with
+  // 46 hours, not 48; the user keeps the handle it was born with
   const IN_SNOOZE = [['MessagesSnooze1Hour', 1], ['MessagesSnooze3Hours', 3], ['MessagesSnooze6Hours', 6], ['MessagesSnooze12Hours', 12], ['MessagesSnooze24Hours', 24], ['MessagesSnooze48Hours', 46], ['MessagesSnoozeCustom', 0]];
   const inTr = { key: '', to: null, map: {}, busy: false }, inLangs = { got: null };
   const whenSaid = iso => { const d = new Date(iso), today = new Date(); return d.toLocaleString(undefined, { weekday: d.toDateString() === today.toDateString() ? undefined : 'short', month: Math.abs(d - today) > 6 * 864e5 ? 'short' : undefined, day: Math.abs(d - today) > 6 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit' }); };
@@ -42,8 +42,8 @@
     const shown = inTr.to ? '<p class="inoffer on">' + icon('comment') + '<span>' + Hx('SayShownIn9e0l', "Shown in {}", '<b>' + esc(inTr.to.name) + '</b>') + '</span>'
         + (!r.primary || r.primary.handle !== inTr.to.handle ? '<button type="button" class="btn small line" data-inprimary="' + esc(inTr.to.handle) + '">' + Hx('SayMakeItMyPrimaryLanguage', "Make it my primary language") + '</button>' : '')
         + '<button type="button" class="btn small line" data-inuntr>' + Hx('SayHideTheTranslation', "Hide the translation") + '</button></p>' : '';
-    // What Genie AI made of the guest's newest message (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): its answer, to put
-    // in the reply box and send as a person's own, or that no skill fits. Once it answered by itself, that is said.
+    // What Genie AI made of the guest's newest message (apps/7704294.js): its answer, to put in the reply box and send as a
+    // person's own, or that no skill fits. Once it answered by itself, that is said.
     const g = r.genie; inGenieSaid = g && g.current && g.state === 'read' ? g.reply || '' : '';
     const genie = !g ? '' : g.state === 'auto' ? '<p class="inmarks"><span class="inmark">' + pic('GenieAI', 'robot') + '<span>' + Hx('SayGenieAIAnsweredTheGuestByItself1qho', "Genie AI answered the guest by itself") + (g.skill ? Hx('SayByTheSkill4ap9', ", by the skill {}", esc(g.skill.name)) : '') + '</span></span></p>'
       : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.skill ? '<small class="dim">' + esc(g.skill.name) + ' ' + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
@@ -143,12 +143,13 @@
     document.title = r.title + ' | ' + W('Messages');
     const key = 'in:' + r.tag;
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
-    // a thread of texts, calls or chat messages is answered from here, through the number it runs through (Shervin, 9 December)
-    // (11 December: a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen here)
+    // a thread of texts, calls or chat messages is answered from here, through the number it runs through
+    // (a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen
+    // here)
     const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' || r.kind === 'Conversations' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
     if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; inDraft.way = ''; }
     const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inDraft.way) ? inDraft.way : ways.length ? ways[0].key : '';
-    // opened: read (Shervin, 14 December 2026, 5:40 pm), said once, as soon as it shows
+    // opened: read, said once, as soon as it shows
     ready = () => { if (chatState.bottom) chatToEnd(); if (!r.read) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
     if (inTr.key !== key) Object.assign(inTr, { key, to: null, map: {}, busy: false });
     else if (inTr.to) { const again = await get('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null); if (again && again.ok) inTr.map = again.messages || {}; }
@@ -213,7 +214,7 @@
     }
   });
   // The window that calls somebody. The phone that rings first is the one the member called with last, else the one in their
-  // profile (keeps.js). One that this browser alone kept until 22 December 2026 comes before both, until they call with it
+  // profile (keeps.js). One that this browser alone still keeps comes before both, until they call with it
   const callRead = async (chat, whom) => {
     let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { /* a browser that keeps nothing */ }
     if (!mine) mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';

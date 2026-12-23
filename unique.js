@@ -1,10 +1,10 @@
 'use strict';
-// Unique per User (Shervin, 13 December 2026, 1:54 and 1:57 pm): "make sure that all the phone numbers and emails are
-// unique so that no user has the same email or phone number duplicated. If they try to do so, you have to give an error
-// and indicate that that phone number is already registered, and they should try to log in using their phone number or
-// email" ... "Create a new user 'Unique per User' and have both the phone number and email user follow this user to
-// indicate that the values of phone and emails need to be unique values per user, and they cannot be overlapping. Later
-// on, any other data field that follows 'unique per user' would also inherit the same characteristics."
+// Unique per User: "make sure that all the phone numbers and emails are unique so that no user has the same email or
+// phone number duplicated. If they try to do so, you have to give an error and indicate that that phone number is already
+// registered, and they should try to log in using their phone number or email" ... "Create a new user 'Unique per User'
+// and have both the phone number and email user follow this user to indicate that the values of phone and emails need to
+// be unique values per user, and they cannot be overlapping. Later on, any other data field that follows 'unique per
+// user' would also inherit the same characteristics."
 //
 // On the ledger: the user @UniquePerUser, and a Follow of it by each field whose values no two users may share
 // (@EmailAddress and @Phone to begin with). Nothing else: which fields are unique is read from those follows, so a field
@@ -13,15 +13,13 @@
 // A value is compared in one form: a phone number by its digits (a North American one with its 1, so 604 555 0123,
 // 1 604 555 0123 and +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces
 // aside. Values that overlap already are found for an administrator (overlaps) and gone through in Duplicate Contacts
-// (apps/7704966.js), where a group is merged only when he presses for it ("Before doing so, just give me a list of
-// those users that overlap in this way, so I can approve their merger into their most prominent user that has the most
-// links"). Until 16 December 2026 the hidden Duplicate Users page listed them as well, with a tick box a group.
+// (apps/7704966.js), where a group is merged only when he presses for it ("Before doing so, just give me a list of those
+// users that overlap in this way, so I can approve their merger into their most prominent user that has the most links").
 //
-// A user set apart (Shervin, 16 December 2026, 4:07 am, Duplicate Contacts: "I would review this group of 10, and one by
-// one, I would adjust"): one who shares an email or a phone number with somebody else and is a different person, such as
-// two guests booked through one office line. On the ledger it is a Block of @UniquePerUser by that user, written by the
-// administrator who said so: exclusion by blocking, as everywhere on Mench. A user set apart is left out of the overlaps,
-// so it is never offered for a merge again; take the block back and it is counted again.
+// A user set apart (Duplicate Contacts): one who shares an email or a phone number with somebody else and is a different
+// person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerUser by that user,
+// written by the administrator who said so: exclusion by blocking, as everywhere on Mench. A user set apart is left out
+// of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
 const Sx = require('./say');
 const { made } = require('./memory');
 

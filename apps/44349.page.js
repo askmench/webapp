@@ -6,15 +6,15 @@
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
-    // My Calendar and Multi Calendar (Shervin, 18 December 2026, 5:55 am): two tabs, for a member with a property Genie is on
-    // for. The tabs are the users under @CalendarKinds, in their followers' order, by their own names.
+    // My Calendar and Multi Calendar: two tabs, for a member with a property Genie is on for. The tabs are the users under
+    // @CalendarKinds, in their followers' order, by their own names.
     if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('MultiCalendar'));
-    // Upcoming, past or all (Shervin, 13 December, 2:34 pm), and since 14 December, 4:54 pm, every event is drawn whichever
-    // is chosen: what the choice leaves aside is light gray (or left out, as the member's settings say). The number on each
-    // choice is how many events it holds; Upcoming's is the number beside Calendar in the left menu.
+    // Upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
+    // left out, as the member's settings say). The number on each choice is how many events it holds; Upcoming's is the
+    // number beside Calendar in the left menu.
     const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
-    // only the member's tasks (Calendar at the foot of Tasks' list, @TaskCalendar; Shervin, 18 December 2026, 11:11 am): the
-    // choice stays as they move through the days, and Upcoming then says the number Tasks showed beside it
+    // only the member's tasks (Calendar at the foot of Tasks' list, @TaskCalendar): the choice stays as they move through
+    // the days, and Upcoming then says the number Tasks showed beside it
     const only = sp.get('only') === 'tasks' ? 'tasks' : '';
     // the member's settings come with the events; the first time, the view they open on is asked for first
     let set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
@@ -90,7 +90,7 @@
     const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
     const c = r.counts || { upcoming: 0, past: 0, all: 0 };
     const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
-    // Upcoming, Past, All: the users under @CalendarShow, in their followers' order, by their own names (16 December 2026)
+    // Upcoming, Past, All: the users under @CalendarShow, in their followers' order, by their own names
     const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow') || Tx('SayWhichEvents', "Which events")) + '">' + inOrder('CalendarShow', [['upcoming', 'CalendarUpcoming', () => Tx('SayUpcoming', "Upcoming")], ['past', 'CalendarPast', () => Tx('SayPast', "Past")], ['all', 'CalendarAll', () => Tx('SayAll', "All")]], x => x[1]).map(([k, h, said]) => choice(k, esc(W(h) || said()))).join('') + '</nav>';
     // Month, Week, Day: the users under @CalendarViews, in their followers' order, by their own names
     const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];

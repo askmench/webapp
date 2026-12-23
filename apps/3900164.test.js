@@ -32,9 +32,8 @@ assert.deepStrictEqual(coverage(null), []);
 assert.strictEqual(coverage([Object.fromEntries(Array.from({ length: 900 }, (_, i) => ['f' + i, 1]))]).length, 300);
 console.log('13 preview checks passed');
 
-/* The teams of a connection, chosen again from its row (Shervin, 22 December 2026, 1:28 pm: "let me change which teams an existing
-   connection belongs to, from the connection's own row. Taking it out of a team asks me to confirm"). fay runs Ops, cal is in it;
-   under it stands Canada, which eve runs, and under that Cleaning, with dee; fay and uma are in USA. The connection is in Canada and USA. */
+/* The teams of a connection, chosen again from its row. fay runs Ops, cal is in it; under it stands Canada, which eve runs, and
+   under that Cleaning, with dee; fay and uma are in USA. The connection is in Canada and USA. */
 const teams = require('../teams'), P = { fay: 51, eve: 52, uma: 54, cal: 55, dee: 56, boss: 99 }, T = { Ops: 1, Canada: 2, Cleaning: 3, USA: 5 };
 class Say extends Error {} class Refuse extends Error {}
 function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {

@@ -1,7 +1,7 @@
-  /* AI Edit (aiedit.js; Shervin, 18 December 2026, 3:26 am): "On a given post, as a user who has at least one AI connected, I
-     should be able to see an AI editing tool where I get a range of options, like 'Summarize this post' or 'Expand upon
-     this post,' or others. I can type and tell the AI in a model box ... Then the AI would go and generate an updated
-     version, where I get to review and decide that that becomes a reply to that ... It keeps that intact."
+  /* AI Edit (aiedit.js): "On a given post, as a user who has at least one AI connected, I should be able to see an AI editing
+     tool where I get a range of options, like 'Summarize this post' or 'Expand upon this post,' or others. I can type and
+     tell the AI in a model box ... Then the AI would go and generate an updated version, where I get to review and decide
+     that that becomes a reply to that ... It keeps that intact."
      From a post's dropdown, for a member who connected an AI app. The window asks what to do: one of the ledger's
      options (the users under @AIEdit), words of the member's own, or both, and which of their models writes. Nothing is
      asked of a model until they press. What came back is theirs to read and to change; Publish writes it as their reply

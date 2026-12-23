@@ -3,7 +3,7 @@
 'use strict';
 
 module.exports = ({ ai, api, q, social, trending }) => {
-  // First steps (Shervin, 8 December): what a new member has done so far, and what to offer for the rest.
+  // First steps: what a new member has done so far, and what to offer for the rest.
   async function firstSteps(site, me) {
     const [n] = await q(`SELECT (SELECT count(*) FROM mench.links WHERE type = $2 AND user_out = $1 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL) AS people,
       (SELECT count(*) FROM mench.links WHERE type = $2 AND user_in = $1 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL) AS tags,

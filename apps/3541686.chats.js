@@ -6,13 +6,12 @@ const Sx = require('../say');
 
 module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf, made, pathOf, pool, present, q,
   quiet, quietNow, sendEmail, social }) => {
-  // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
-  // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
-  // order they were written. The ;@ lines are the post's own, written on the ledger like any reference; the page does not
-  // show them inside a message. Like every post with a limit, a message is kept to its readers: only its author, the members it
-  // names and the site's administrators read its words (administrators since 10 December 2026, when nothing on the ledger
-  // was encrypted any more), and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
-  // so its answer is in the chat too.
+  // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author among
+  // them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the order they were
+  // written. The ;@ lines are the post's own, written on the ledger like any reference; the page does not show them inside a
+  // message. Like every post with a limit, a message is kept to its readers: only its author, the members it names and the site's
+  // administrators read its words, and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's
+  // limits, so its answer is in the chat too.
   // `among`: a question whose answers are the only posts asked about, so that not every message of a member is gathered to tell which of a few are one
   async function messageSql(me, among = '') {
     const versions = await aiVersionIds();
@@ -30,8 +29,8 @@ module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, 
     const m = await api.messageSql(me);
     const chats = await q(`${m.sql} SELECT s.who, max(s.id) AS last, count(*)::int AS n, bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
       FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(s.id) DESC LIMIT 200`, m.args);
-    // a request (Shervin, 8 December): a chat someone the member does not follow began, that the member has not answered
-    // and whose starter they have not accepted. It waits apart from the rest until they accept, answer, or follow.
+    // a request: a chat someone the member does not follow began, that the member has not answered and whose starter
+    // they have not accepted. It waits apart from the rest until they accept, answer, or follow.
     const welcome = await api.welcomeFrom(me);
     const asked = c => !c.wrote && Number(c.starter) !== me.id && !welcome.has(Number(c.starter));
     const people = await api.messageUsers([...new Set(chats.flatMap(c => c.who.map(Number)))]);
@@ -42,9 +41,9 @@ module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, 
       return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n, request: asked(c) || undefined,
         last: last ? { hashtag: last.hashtag, by: last.author.handle, time: last.time, text: messageText(last), files: (last.files || []).length } : null }; }) };
   }
-  // A member's conversation with an AI app (Shervin, 7 December): every post of theirs that asks it (references the app or
-  // one of its versions, or replies to a post it wrote) and every answer it wrote to a post of theirs, private or public,
-  // as one thread. A message that also names another person belongs to that chat instead. Translations are not talk.
+  // A member's conversation with an AI app: every post of theirs that asks it (references the app or one of its versions,
+  // or replies to a post it wrote) and every answer it wrote to a post of theirs, private or public, as one thread. A
+  // message that also names another person belongs to that chat instead. Translations are not talk.
   const aiSets = () => made('the AI models and their versions', async () => {
     const sets = [];
     for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.versions(a)).map(v => v.id)] });

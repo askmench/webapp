@@ -1,5 +1,5 @@
-/* My Data (Shervin, 13 December 2026): "import data from any other model company, such as Claude or ChatGPT, into
-   MENCH ... export all their MENCH data in that same format into another LLM company."
+/* My Data: "import data from any other model company, such as Claude or ChatGPT, into MENCH ... export all their MENCH data in
+   that same format into another LLM company."
 
    This file reads the files other AI services hand their members, and writes files those services take in. It runs in
    the member's own browser: a file is opened where it lies, one conversation at a time, so an export of hundreds of

@@ -1,20 +1,20 @@
-// App 7704966 on mench.com: Duplicate Contacts (@DuplicateContacts), as it was named on 16 December 2026.
+// App 7704966 on mench.com: Duplicate Contacts (@DuplicateContacts).
 'use strict';
-// Duplicate Contacts (Shervin, 16 December 2026, 4:07 am): "I previously asked you to help me clean up the database, so I
-// need you to create a new app called Duplicate Contacts. In this app, you're looking for all the users that share the
-// same email or phone number. Every time the app loads, it would load 10 duplicate users that are all grouped together,
-// either duplicated by phone number or email. It should mention that at the top of the group. It would then select the
-// single user that has the most interactions and activity, and it would choose that to merge everyone else into. I would
-// review this group of 10, and one by one, I would adjust. Then I would click Submit, and boom, it would submit that,
-// refresh, and go to the next batch of 10 ... Eventually, this app should show nothing, and then we just retire the app."
+// Duplicate Contacts: "I previously asked you to help me clean up the database, so I need you to create a new app called
+// Duplicate Contacts. In this app, you're looking for all the users that share the same email or phone number. Every time
+// the app loads, it would load 10 duplicate users that are all grouped together, either duplicated by phone number or
+// email. It should mention that at the top of the group. It would then select the single user that has the most
+// interactions and activity, and it would choose that to merge everyone else into. I would review this group of 10, and
+// one by one, I would adjust. Then I would click Submit, and boom, it would submit that, refresh, and go to the next
+// batch of 10 ... Eventually, this app should show nothing, and then we just retire the app."
 //
 // What it reads: the groups unique.js makes of the users that share a value no two users may share (an email address, a
 // phone number: the fields that follow @UniquePerUser). Ten groups a page: the smallest first and, among groups of one
 // size, the busiest first, so the pairs go by quickly and a line many people share comes last. For each user: how many
 // links name it or were written by it and how many posts it wrote (its activity), when it was written and by whom, its
 // own email addresses and phone numbers, and whether the rules of a merge (merge.js) let it be merged away, or anything
-// be merged into it. The values are shown: this page is for administrators, who may read a member's email and phone
-// (14 December 2026). In each group the user kept is the one with the most activity, unless one may not be merged away.
+// be merged into it. The values are shown: this page is for administrators, who may read a member's email and phone. In
+// each group the user kept is the one with the most activity, unless one may not be merged away.
 //
 // What it writes, as the administrator who pressed Merge, and only then:
 //   - a merge of each user left on "Merge" into the user kept (merge.js: one chain each, by its rules and its refusals);

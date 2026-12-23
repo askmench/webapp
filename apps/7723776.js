@@ -1,15 +1,7 @@
 // Context (@Context): any user's context in one place, what an AI is told of it, and Optimize Context.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-// Shervin, 18 December 2026, 4:04 am: "Create a new app called Context where I can go and see the context per project. I
-// would just select the projects, or the input could be any user. If I have projects, it would also suggest those. It would
-// input a user, and then that user offers a context. It has references to certain posts that are accessible and not limited
-// in terms of their privacy, and then other users as well ... so that this becomes a better context management tool. This
-// app, Context, loads up a user and allows anyone to see the context that gets passed to an AI ... And then we would have
-// functionality such as Optimize Context, where it would go through the entire post that it does have permission to edit.
-// It would optimize the context either based on summarizing it, enhancing it, or a custom command ... on a larger scale, on
-// an entire context of a user."
-// His choices the same night, in a form: a rewritten post becomes a new version of it after he reads it; only the posts the
+// A rewritten post becomes a new version of it after he reads it; only the posts the
 // member wrote are rewritten; a user's context is what AIs are told now, every open post that references it and the users
 // linked to it; and AIs are told all of it when a post names the user.
 //
@@ -27,13 +19,12 @@
 // context off for their own AIs here: a hidden link of the type @ContextUntold from them to the user. No model is asked
 // to decide any of it, and no token is spent but the words told.
 //
-// Optimize Context spends tokens, so (his rule of 10 December): only at its member's press, signed in on the site, never
-// through a key, an agent or a loop; with their own key, on the model they choose; within their budget and guardrails
-// (ai.aside); one question a post; and what it took is written on the draft that came of it, a post by that model limited
-// to the member, referencing @OptimizeContext and the post it rewrote. Only a post the member wrote. The lines of the post
-// that begin with a reference (the ledger's lines: limits, kinds, fields and their values) are never sent and never
-// changed. A new version is written only when the member presses Save after reading it, as a new version of the post
-// (pub.publish, edit): the one before stays on the ledger, voided.
+// Optimize Context spends tokens, so: only at its member's press, signed in on the site, never through a key, an agent or a loop;
+// with their own key, on the model they choose; within their budget and guardrails (ai.aside); one question a post; and what it
+// took is written on the draft that came of it, a post by that model limited to the member, referencing @OptimizeContext and the
+// post it rewrote. Only a post the member wrote. The lines of the post that begin with a reference (the ledger's lines: limits,
+// kinds, fields and their values) are never sent and never changed. A new version is written only when the member presses Save
+// after reading it, as a new version of the post (pub.publish, edit): the one before stays on the ledger, voided.
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, team' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
@@ -162,9 +153,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
     return cut('@' + u.handle + (u.name && u.name !== u.handle ? ' (' + inert(oneLine(u.name, 80)) + ')' : '') + (about ? ': ' + about : '') + (above.length ? ' ' + Sx('SayPlacedUnder0rn2', "Placed under {}.", above.join(', ')) : ''), MOST.told.card + 120);
   }
   // { text, list: [{ id, hashtag, title, text, sent }], users: [handles], kind: { id, handle, name } } or null when nothing applies
-  /* Shared entity pages (Shervin, 18 December 2026, picked from the context control list: "People add facts to a listing,
-     a place or a product, each with its source and its own audience; an AI is told the facts the asker may read when a
-     post references that entity").
+  /* Shared entity pages.
        a fact        nothing new on the ledger: a post that names the user and names @AIMemory on a line of its own, as a
                      memory Distill keeps or "Add to My Context" makes already is. Whoever writes one says who reads it,
                      as for any post, and where it is from: a web address, or the post it came from, on a line of its own
@@ -190,9 +179,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
     return rows.map(r => ({ ...r, limits: lim.get(N(r.id)) || '' })).filter(r => (N(r.creator) === N(me.id) || !away.has(N(r.creator))) && (!r.limits || alone || r.limits === String(limits || '')));
   }
   // The posts limited to one team and to nobody else, newest first, as this member reads them (those they may not open are
-  // left out). Told only to an answer whose own post is limited to that same team, so the same people read it (Shervin,
-  // 18 December 2026, choosing "Posts limited to the team": "if I choose a team and I reference that, then the context of
-  // that team would also be included").
+  // left out). Told only to an answer whose own post is limited to that same team, so the same people read it.
   async function teamPosts(team, me, not = []) {
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname
       FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users w ON w.id = p.creator

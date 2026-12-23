@@ -3,8 +3,8 @@
      post branches into the posts it leads to. One node is "here": the posts it leads to are named beside it, and a press on
      one steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press too.
      Everything named is a post on the ledger; nothing is drawn that is not there. */
-  // What a site's home states under its name (@HomeFacts; Shervin, 14 December 2026, 5:04 pm): each with its name and value
-  // as the ledger gives them, leading to the post that explains it, or to the user itself
+  // What a site's home states under its name (@HomeFacts): each with its name and value as the ledger gives them, leading
+  // to the post that explains it, or to the user itself
   const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.post ? '/' + f.post : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
   const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
   function groveHtml(forest) {

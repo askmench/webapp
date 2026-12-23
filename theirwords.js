@@ -2,10 +2,9 @@
 // What the words of other services mean here, as the ledger says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A booking system, an AI maker or somebody on WhatsApp says a thing in words of their own: "NOT_LISTED", "insufficient_quota",
-   "STOP". What each means here was a list typed beside the code that met it, until 22 December 2026 (Shervin, that day, 1:27 pm:
-   "Leave what an outside service sends as it is, matched once to our own sources"). Now one note has them all, the skill
-   #KnowWhatOtherServicesMean, a line for each meaning. A service that begins to say it otherwise is answered by adding its
-   word there, and with no such line nothing is taken to mean it. How a phrase is written is in phrases.js. */
+   "STOP". What each means here, one note says for all, the skill #KnowWhatOtherServicesMean, a line for each meaning. A service
+   that begins to say it otherwise is answered by adding its word there, and with no such line nothing is taken to mean it. How a
+   phrase is written is in phrases.js. */
 const phrases = require('./phrases');
 const KEY = 'KnowWhatOtherServicesMean';
 const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often' };

@@ -1,10 +1,7 @@
 // @ts-check
 // The tray: what the code needs and the ledger does not hold yet. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Shervin, 22 December 2026: "Every single note and source must be on-chain and not referenced in the codebase ... Everything,
-   at all times, is consistently referenced on-chain and controlled by the data that's on-chain."
-
-   So this repository names a source, a text or a skill by what it was born with and by nothing else, and what it is called,
+/* So this repository names a source, a text or a skill by what it was born with and by nothing else, and what it is called,
    what it says, how it looks and where it stands are the ledger's. A change that needs a new one lays it here, once. At its
    next start the server writes what the ledger never held, in the name given with it, and says so in its log; once mench.com holds it, it
    is taken out of here again, and from then on it is changed there. An empty tray is the usual state.
@@ -21,11 +18,11 @@
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @RequireMemberApps where it is
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
-  /** In whose name they are written: 'Shervin' once he has read them, '' for the site itself. */ by: '',
+  /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
   /** @type {any[][]} */ links: [
-    // the order a member gave the teams at the top of their list is said on their own page and on the team's, to them and to administrators
-    // (it stays under @HiddenTransaction; Shervin, 22 December 2026, 5:48 pm: "to see if ... those orders are recorded on-chain")
+    // the order a member gave the teams at the top of their list is said on their own page and on the team's, to them and to
+    // administrators (it stays under @HiddenTransaction)
     ['Followers', 'TeamOrder'], ['Followings', 'TeamOrder']
   ],
   /** @type {{ handle: string, was: string, now: string }[]} */ changes: [],

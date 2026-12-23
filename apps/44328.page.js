@@ -11,10 +11,10 @@
   const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', vals: {}, file: '', drawn: '', mode: 'type', agree: false });
   const fxChoice = p => !!p.options && p.options.length > 0;
   const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
-  /* A post of several forms (Shervin, 13 December 2026, 1:28 pm): "the same post can be a starting post ... but it could also
-     collect text, and it could collect a URL. If all of those options are selected, the user would only complete that form
-     when they submit all those answers together." Such a post says every form it asks in `inputs`; each is answered on
-     the one slide and they go to the ledger in one step, kept together in the value of that step (answers.js). */
+  /* A post of several forms: "the same post can be a starting post ... but it could also collect text, and it could collect a
+     URL. If all of those options are selected, the user would only complete that form when they submit all those answers
+     together." Such a post says every form it asks in `inputs`; each is answered on the one slide and they go to the ledger
+     in one step, kept together in the value of that step (answers.js). */
   const FX_WRITTEN = ['text', 'date', 'number', 'url'];
   const fxKinds = p => p.inputs && p.inputs.length ? p.inputs : p.input ? [p.input] : [];
   const fxMulti = p => fxKinds(p).length > 1;
@@ -55,10 +55,10 @@
   // An answer that was picked and has nothing more to it (no text, no file, no question, nothing it leads to) was read in
   // full when it was picked: landing on it would be the same thing twice, so the walk passes through it without stopping.
   const fxEcho = tag => { const p = fxPost(tag); return !!p && !p.text.trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length && fx.path.some(x => fxChoice(fxPost(x.tag)) && fxAns(x.tag).picks.includes(tag)); };
-  /* A signature (Shervin, 12 December 2026, 4:13 pm): a post that references @AgreementSign asks whoever walks through it to
-     sign. The full name is written and shown as a signature, or the signature is drawn by hand in the box; either way the
-     terms of signing are agreed to first. What is kept is the name and, for a drawn one, the strokes of the pen on a sheet
-     of 600 by 200 (apps/7660434.js): no picture is made of it. */
+  /* A signature: a post that references @AgreementSign asks whoever walks through it to sign. The full name is written and
+     shown as a signature, or the signature is drawn by hand in the box; either way the terms of signing are agreed to first.
+     What is kept is the name and, for a drawn one, the strokes of the pen on a sheet of 600 by 200 (apps/7660434.js): no
+     picture is made of it. */
   const SIG = { w: 600, h: 200, most: 4400, strokes: [], pen: null };
   const SIG_OK = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
   const sigParse = v => { const t = String(v || ''), at = t.indexOf('\n'), rest = at < 0 ? '' : t.slice(at + 1).trim(); return { name: (at < 0 ? t : t.slice(0, at)).trim(), drawn: SIG_OK.test(rest) ? rest : '' }; };
@@ -129,7 +129,7 @@
     else if (p.input === 'file') ask = !signed ? login : file();
     else if (p.input === 'sign') ask = !signed ? login : fxSign(p, a);
     else if (fxTyped(p)) ask = !signed ? login : typed(p.input);
-    // the post that starts the part of a tree an invoice is made from (Shervin, 12 December): said before anything is picked
+    // the post that starts the part of a tree an invoice is made from: said before anything is picked
     const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, PayPal emails you the invoice, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into a PayPal invoice. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
     const had = p.invoice && fx.had ? fx.had.find(v => v.post === p.hashtag) : null;
     const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';

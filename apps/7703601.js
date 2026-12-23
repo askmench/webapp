@@ -1,8 +1,8 @@
-// App 7703601 on mench.com: Supply Orders (@SupplyOrders), as it was named on 16 December 2026.
-/* Supply Orders (Shervin, 16 December 2026, 12:56 am): "a new @SupplyOrders app where it also maps to a post tree for Supply
-   Orders that starts off by collecting the property from the list of Genie active properties. Then it gives two options for
-   the order delivery: either today or upon the next checkout." With the form he gave: its Important Notes, Property
-   Nickname/Address, Target Delivery Date, the items to order a number of, and Custom Order.
+// App 7703601 on mench.com: Supply Orders (@SupplyOrders).
+/* Supply Orders: "a new @SupplyOrders app where it also maps to a post tree for Supply Orders that starts off by collecting
+   the property from the list of Genie active properties. Then it gives two options for the order delivery: either today or
+   upon the next checkout." With the form he gave: its Important Notes, Property Nickname/Address, Target Delivery Date, the
+   items to order a number of, and Custom Order.
 
    The form is a tree of notes on the ledger, #SupplyOrderForm, in his words, and read
    each time the app is opened: what a step asks is said by the users it references, so editing a step's post, adding an

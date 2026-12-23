@@ -47,10 +47,10 @@ function notice({ site, by, words, files, origin, messages }) {
   return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you a message on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
 }
 
-// The email a loop sends (Shervin, 12 December 2026): the answer its agent wrote, and under it the ledger's numbers as
-// Mench read them, drawn as bars. The chart is a table, so it shows in every mail reader with no picture to load, and the
-// plain text says the same in lines. rows: [{ name, now, before, growth }] (growth in percent, or null when there was nothing before).
-// why: the line that says why the reader got it and how to stop it.
+// The email a loop sends: the answer its agent wrote, and under it the ledger's numbers as Mench read them, drawn as bars. The
+// chart is a table, so it shows in every mail reader with no picture to load, and the plain text says the same in lines. rows: [{
+// name, now, before, growth }] (growth in percent, or null when there was nothing before). why: the line that says why the reader
+// got it and how to stop it.
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = n => Number(n || 0).toLocaleString('en-US');
 const pct = g => g === null || g === undefined || !Number.isFinite(Number(g)) ? 'n/a' : (g > 0 ? '+' : '') + (Math.abs(g) >= 10 ? Number(g).toFixed(0) : Number(g).toFixed(1)) + '%';

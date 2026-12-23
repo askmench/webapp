@@ -15,14 +15,14 @@ const Sx = require('./say');                                  // what the server
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
   reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270, seenApp: 14067 };      // @UserSeen "View User", @CreatorView "View Post" and @AppViewed "View App"
-// followPost: a member follows a #hashtag as they follow a person (Shervin, 8 December): a Follow link from the member at
-// the post, shaped as a like is. The posts that reference it then come into their Following.
+// followPost: a member follows a #hashtag as they follow a person: a Follow link from the member at the post, shaped as a
+// like is. The posts that reference it then come into their Following.
 const ON_POST = { like: TYPE.like, save: TYPE.save, followPost: TYPE.follow }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenUser, TYPE.seenApp];
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open a post may read
-const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower (Shervin, 13 December 2026): reports are limited to the users under it
+const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower: reports are limited to the users under it
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise = async () => null }) => {
@@ -53,7 +53,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   const add = async (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8, p_num => $9) AS id`,
     [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null, await noise(type), type === TYPE.follow && c.user_out ? await nextNum(run, c.user_in) : null]);
   // A list of who follows a user that has been sorted (its links numbered 1, 2, 3 ...) takes a newcomer at its end; one
-  // never sorted (every number 0 or none) takes it as 0, as it always did (Shervin, 8 December). Follow and Include alike.
+  // never sorted (every number 0 or none) takes it as 0, as it always did. Follow and Include alike.
   async function nextNum(run, userIn) {
     const [r] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [userIn, [TYPE.follow, pub.INCLUDE]]);
     return Number(r.n) > 0 ? Number(r.n) + 1 : 0;
@@ -89,11 +89,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     });
   }
 
-  // A member loaded an app (Shervin, 12 December 2026: "Every time any given page or app is loaded, a view must be logged
-  // for that user"): one View App link, the member placed under the app as View User places a viewer under the user seen,
-  // written by the member. Every load is written, so a page opened twice is two: the page says when it arrives, and
-  // drawing the same page again is not a load. What the member looked at there (a post, a profile) is View Post or View
-  // User, by the rule of a visit above; each of the three says, in the chain's own app, which app it was seen in.
+  // A member loaded an app: one View App link, the member placed under the app as View User places a viewer under the
+  // user seen, written by the member. Every load is written, so a page opened twice is two: the page says when it
+  // arrives, and drawing the same page again is not a load. What the member looked at there (a post, a profile) is View
+  // Post or View User, by the rule of a visit above; each of the three says, in the chain's own app, which app it was
+  // seen in.
   // Never refused: a load that cannot be written (not an app, too many in an hour) is simply not written.
   async function loaded(site, me, app) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -110,8 +110,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
 
   // Users were listed to a member as suggestions of who to follow: one "List User" link each, as the ledger shapes them
   // (the member placed under the user listed, written by the member). Listed again within a day is the same showing
-  // (Shervin, 7 December: once a day, not every few minutes), so the ledger holds one a day for each person suggested.
-  // The suggestions read these back: a user shown on two days and not followed gives way to another.
+  // (once a day, not every few minutes), so the ledger holds one a day for each person suggested. The suggestions read
+  // these back: a user shown on two days and not followed gives way to another.
   async function listed(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const handles = [...new Set((Array.isArray(body.users) ? body.users : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
@@ -158,8 +158,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
       if (turnOn && !has.length) {
         if ((verb === 'follow' || verb === 'subscribe') && (await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between} LIMIT 1`, [TYPE.block, me.id, u.id])).length)
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
-        // A superpower is held by being placed under it, which an administrator does. A member's own press must never
-        // give one: holding it opens what the site keeps for its holders (Shervin, 12 December: "everything depends on the superpowers")
+        // A superpower is held by being placed under it, which an administrator does. A member's own press must never give one:
+        // holding it opens what the site keeps for its holders
         if ((verb === 'follow' || verb === 'subscribe') && !me.admin && (await run(`SELECT 1 FROM mench.chains bc WHERE bc.id = $1 AND lower(split_part(bc.value, E'\\n', 1)) LIKE '@superpowerof%'`, [u.id])).length)
           throw new Refuse(Sx('SayIsASuperpowerAnAdministratorGivesItAndItCann7p73', "@{} is a superpower: an administrator gives it, and it cannot be followed", u.handle));
         await add(run, site, me, type, { user_in: u.id, user_out: me.id });
@@ -206,9 +206,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     return set;
   }
   /* Before a note is published: what it may name with a #. Not a note of somebody who blocked its writer, and not a note that is
-     not open to its writer. A reply is such a reference, and it would stand among the replies its readers see. Until 22 December
-     2026 a note could be named by its number whoever it was kept to: that said its hashtag, and its first line where it was a
-     choice of a task. `of`: the note the words are of already (one that is being changed, or copied): what that one names stays. */
+     not open to its writer. A reply is such a reference, and it would stand among the replies its readers see. Named by its number whoever it is kept to, a note would tell its hashtag, and its first line where it is a choice of a task. `of`: the note the words are of already (one that is being changed, or copied): what that one names stays. */
   async function guard(me, text, of = null) { const [no] = await shut(me, text, of); if (no) throw new Say(no.why); }
   /** The notes this text names and may not: [{ id, why }], one of somebody who blocked its writer first. Also what the preview of a note says before it is published. */
   async function shut(me, text, of = null) {

@@ -1,13 +1,13 @@
-// App 5705313 on mench.com: Fork (@fork), as it was named on 15 December 2026. Until then this file was fork.js.
-// The fork (the app @fork; Shervin, 10 December 2026): a basic Mench that anyone can start their own from, on their own
-// Postgres and their own copy of the code, as TalkToGenie.ai may.
+// App 5705313 on mench.com: Fork (@fork).
+// The fork (the app @fork): a basic Mench that anyone can start their own from, on their own Postgres and their own copy of the
+// code, as TalkToGenie.ai may.
 //
 // The code is open (github.com/askmench/webapp): a fork of it is GitHub's own. What this file makes is the other half,
 // the ledger to start it on: one SQL file that creates the schema in an empty database and writes the basic users into
 // it, with the ids, the birth handles and the versions they have here, since the code finds them by those.
 //
 //   in it        every user the code names (a handle it was born with, written in quotes anywhere in the code, or its
-//                id written as a number) that the founder wrote (whoever wrote the home site: @Shervin here), the site
+//                id written as a number) that the founder wrote (whoever wrote the home site), the site
 //                itself or another of these users; every link type under the four kinds; every version of each of these
 //                users as it was born and as it is now; and the live links between them. Of the posts, the skills the core
 //                engine works by and what they lead to (skills.js): the code holds none of their words, so a fork starts
@@ -210,7 +210,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     if (!memo.running) memo.running = make().then(m => { Object.assign(memo, { at: Date.now(), made: m }); return m; }).finally(() => { memo.running = null; });
     return memo.running;
   }
-  /* ---------- a fork inside this database (Shervin, 13 December 2026, 4:09 pm) ----------
+  /* ---------- a fork inside this database ----------
      "Update the fork app to allow for a new postfix to be added, which is going to be a required postfix ... recreate all
      four main tables of Mench for Genie: add an underline followed by that postfix ... create four tables ... in the same
      current database; populate those tables with the absolute core minimum clean variables of Mench ... asking for the

@@ -9,13 +9,10 @@
   const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.fixed ? ' disabled' : '');
     return f.input === 'text' ? '<textarea class="field dpta" rows="1"' + at + '>' + esc(v.value) + '</textarea>'      // words: one line that grows as more is written
       : '<input class="field" type="' + dpDate(f, v.value) + '"' + at + ' value="' + esc(v.value) + '"' + (f.input === 'number' ? ' step="any" inputmode="decimal"' : '') + '>'; };
-  /* A site's Default Left Menu (Shervin, 16 December 2026, 1:03 am, and 1:35 am: "When I'm selecting the left menu, apps
-     also allow me to select the widgets that may or may not load by default for each website. They then allow me to sort
-     the apps and the widgets (the ones that I selected) so that it can store that order properly for everyone to load by
-     default"). Two parts, the apps and the widgets, each in two lists side by side (one under the other on a phone): what
-     is in the menu, checked, in its order, dragged into place by its grip as in the Left Menu Editor (rowSorter); and
-     what can be added, A to Z. Checking one puts it at the foot of the first list, unchecking one takes it back to the
-     second. Saving writes the site's follows and blocks, and its order and widgets (leftmenu.js). */
+  /* A site's Default Left Menu. Two parts, the apps and the widgets, each in two lists side by side (one under the other
+     on a phone): what is in the menu, checked, in its order, dragged into place by its grip as in the Left Menu Editor
+     (rowSorter); and what can be added, A to Z. Checking one puts it at the foot of the first list, unchecking one takes
+     it back to the second. Saving writes the site's follows and blocks, and its order and widgets (leftmenu.js). */
   const dpMenuSaid = (a, ofA, w, ofW) => Hx('SayOfAppsAndOfWidgetsAreInThisSitesMenu0mcu', "{} of {} apps and {} of {} widgets are in this site's menu", a, ofA, w, ofW);
   const dpMenuGrip = name => '<button type="button" class="lmegrip" data-lmegrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(name)) + '"></button>';
   const dpMenuRow = (f, o, group, on) => '<li class="dpmi" data-dpmid="' + o.id + '"' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '>' + (on && !f.locked ? dpMenuGrip(o.name) : '')
@@ -29,9 +26,9 @@
   const dpField = f => {
     const mark = (f.required ? '<span class="dpm" title="' + esc(W('Required')) + '" aria-label="' + esc(W('Required')) + '">' + pic('Required', 'check') + '</span>' : '') + (f.locked ? '<span class="dpm">' + icon('lock') + '</span>' : '');
     const head = '<div class="dph"><span class="dpn" data-glance="@' + esc(f.handle) + '">' + coverIcon(f.cover) + '<b>' + esc(f.name) + '</b></span>' + mark + '</div>' + (f.about ? '<small>' + esc(f.about) + '</small>' : '');
-    /* A site's Default Left Menu (16 December 2026): every app its menu can show, one line each with a box to check, in
-       the order the menu draws them and the others after, A to Z. What is checked is in the menu of everyone on the site
-       who has no menu of their own; saving writes the site's follows and blocks (leftmenu.js checklist). */
+    /* A site's Default Left Menu: every app its menu can show, one line each with a box to check, in the order the menu
+       draws them and the others after, A to Z. What is checked is in the menu of everyone on the site who has no menu of
+       their own; saving writes the site's follows and blocks (leftmenu.js checklist). */
     const wl = f.widgets || [];
     const body = f.kind === 'menu' ? '<div class="dpmenu" role="group" aria-label="' + esc(f.name) + '"><p class="dim dpmc" data-dpmc>' + dpMenuSaid(f.options.filter(o => o.on).length, f.options.length, wl.filter(o => o.on).length, wl.length) + '</p>'
         + dpMenuGroup(f, 'apps', f.options, esc(menuSay('SiteMenuParts', 'apps')), esc(menuSay('SiteMenuParts', 'appsadd')))
@@ -45,7 +42,8 @@
   };
   const dpDone = f => f.kind === 'choice' || f.kind === 'menu' ? f.options.some(o => o.on) : !!f.on;
   const dpHtml = (p, want) => !p || !p.profiles.length ? '' : '<div class="dps">' + p.profiles.map(x => x.universal ? x.fields.map(dpField).join('')
-    // open: a profile pinned to the site being visited, and every profile of what a connection keeps (a listing, a booking, a person), whose profile is what it is (Shervin, 10 December)
+    // open: a profile pinned to the site being visited, and every profile of what a connection keeps (a listing, a booking, a
+    // person), whose profile is what it is
     : '<details class="dp"' + (x.here || p.kept || (want && String(x.handle).toLowerCase() === String(want).toLowerCase()) ? ' open' : '') + (want && String(x.handle).toLowerCase() === String(want).toLowerCase() ? ' data-dpwant' : '') + '><summary><span class="dpt" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover) + '<b>' + esc(x.name) + '</b></span>'
       + '<span class="dpv">' + x.via.map(v => '<span title="' + esc(v.name) + '">@' + esc(v.handle) + '</span>').join('') + '</span><i>' + x.fields.filter(dpDone).length + '/' + x.fields.length + '</i></summary>'
       + (x.about ? '<p class="dim">' + esc(x.about) + '</p>' : '') + x.fields.map(dpField).join('') + '</details>').join('') + '</div>';

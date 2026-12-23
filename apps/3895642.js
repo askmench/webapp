@@ -39,7 +39,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
     const botIds = new Set((await ai.apps()).map(a => a.id));
     const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
       .map((r, i) => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', followers: Number(r.followers), rate: (i < pool.length ? 1 - i / (pool.length + 1) : 0.05) + (near.get(Number(r.id)) || 0) / 10 }));
-    // a real photo as a profile picture counts heavily (Shervin, 8 December): an icon or an emoji in its place does not
+    // a real photo as a profile picture counts heavily: an icon or an emoji in its place does not
     const photo = c => /^https:\/\/\S+$/.test(String(c || '').trim()) || /^@[A-Za-z0-9]{1,55}$/.test(String(c || '').trim());
     for (const x of people) if (photo(x.cover)) x.rate = x.rate * 3 + 1;
     const lean = ({ id, rate, round, lot, ...x }) => x;

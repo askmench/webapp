@@ -6,10 +6,9 @@
 --   mench.posts    cache of #posts      6 columns   live posts only
 --   mench.links    cache of links       9 columns   live links only
 --
--- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js; until 12 December
--- 2026 it was a table here, mench.keyring, which a start drops once the setting holds the same key).
+-- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js).
 --
--- Every value is written as it reads: nothing is encrypted and nothing is hashed (Shervin, 10 December 2026). The
+-- Every value is written as it reads: nothing is encrypted and nothing is hashed. The
 -- database is private to whoever runs it; it is not published, so there is nothing to prove to anyone.
 --
 -- The database knows nothing about types. Kind, limits and settings are read
@@ -46,9 +45,7 @@ CREATE TABLE mench.chains (
   voids     bigint,                        -- chainvoid, written once on the NEW chain: the chain it replaces or cancels
   value     text,                          -- chainvalue, the only content column, as it reads
   app       bigint       NOT NULL DEFAULT 0,  -- chainapp: the app the chain was written through, a user under @apps: the page or the window
-                                           -- its writer was in, or the job that ran. 0: none, and every chain written before 12 December
-                                           -- 2026, when the column was added (Shervin). It stands last because a ledger that existed
-                                           -- then had it added at its end (db/app.js), and a new ledger is laid out the same
+                                           -- its writer was in, or the job that ran. 0: none, or a chain older than this column
 
   CONSTRAINT chains_shape CHECK (
        (num_nonnulls(user_in, user_out, post_in, post_out) = 0 AND voids IS NOT NULL)
@@ -80,19 +77,16 @@ CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE val
 CREATE INDEX chains_app      ON mench.chains (app, id) WHERE app <> 0;                                         -- the chains written through an app, in order: its views, and what was done in it
 CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of a user or a post was written under: an old handle or hashtag still leads to it
 
--- Append-only. Two edits are sanctioned, and both change the value alone: blanking it (mench.takedown), and writing back
--- as it reads a value that was sealed before 10 December 2026 (db/unseal.js).
+-- Append-only. One edit is sanctioned, and it changes the value alone: blanking it (mench.takedown).
 CREATE FUNCTION mench.chains_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'UPDATE' AND (to_jsonb(NEW) - 'value') = (to_jsonb(OLD) - 'value')
-     AND (NEW.value IS NULL OR OLD.value ~ '(^|\n)enc:1:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{22,}$') THEN RETURN NEW; END IF;
+     AND NEW.value IS NULL THEN RETURN NEW; END IF;
   RAISE EXCEPTION 'mench.chains is append-only';
 END $$;
 CREATE TRIGGER chains_guard BEFORE UPDATE OR DELETE ON mench.chains FOR EACH ROW EXECUTE FUNCTION mench.chains_guard();
 
--- A chain inserted with no word of its app has none. Only a writer older than the column says nothing: the server of a
--- build before 12 December 2026 puts its own mench.append() back when it starts, and that one never heard of an app.
--- With this it goes on writing, should such a build ever be run again.
+-- A chain inserted with no word of its app has none
 CREATE FUNCTION mench.chains_app() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   NEW.app := 0;
@@ -209,7 +203,7 @@ BEGIN
       END IF;
     ELSIF slots = 0 AND t.user_in IS NOT NULL THEN DELETE FROM mench.users WHERE id = t.user_in AND version = t.id;
     ELSIF slots = 0 AND t.post_in IS NOT NULL THEN DELETE FROM mench.posts WHERE id = t.post_in AND version = t.id;
-    -- A user merged into another (Shervin, 14 December 2026): a link from the user to another user, and nothing else, that
+    -- A user merged into another: a link from the user to another user, and nothing else, that
     -- voids the user's own version. The user ends there, and the other one is what it was: every user, post and link it
     -- wrote reads as written by the other, and every link that named it names the other. The chains keep what they said;
     -- the caches say who it is now, and mench.rebuild() comes to the same by reading this chain in its place.
@@ -372,8 +366,7 @@ CREATE VIEW mench.ledger AS
 -- ---------------------------------------------------------------------------
 -- What the three caches hold when they are made of nothing but the chains: three temporary tables, now_users, now_posts and
 -- now_links. It comes to what mench.project() comes to chain by chain, but reads the ledger all at once. So a handle that
--- two users held for a while, as the earlier platform allowed, is no trouble: only who holds it at the end counts. (Until
--- 22 December 2026 the chains were projected one by one, and the first such pair stopped it.)
+-- two users held for a while, as the earlier platform allowed, is no trouble: only who holds it at the end counts.
 CREATE FUNCTION mench.replay() RETURNS void LANGUAGE plpgsql SET work_mem = '256MB' AS $$
 BEGIN
   DROP TABLE IF EXISTS now_merges, now_nodes, now_links, now_users, now_posts;

@@ -21,7 +21,7 @@
     : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
     : does === 'loginAs' ? !!c.user && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another user (the server asks again)
     : does === 'linkValues' ? !!c.user && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the user's page (it may change the user and a post that references it)
-    : does === 'mergeUsers' ? !!c.user && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another user's page (the server asks again; Shervin, 18 December 2026)
+    : does === 'mergeUsers' ? !!c.user && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another user's page (the server asks again)
     : does === 'addContext' ? !!c.post && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on a post they can open (the server asks again)
     : does === 'aiSources' ? !!c.post && !!c.told && !ME.viaKey                        // Sources: on an answer an AI wrote for this reader (the server says which, and asks again)
     : does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any post they can open (the server asks again)
@@ -84,8 +84,8 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
       d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
-      // A window with something to fill in (a new user, the user editor) is closed by its own buttons, not by a press
-      // beside it, and asks first when something in it was changed (Shervin, 9 December). A window that only shows closes as before.
+      // A window with something to fill in (a new user, the user editor) is closed by its own buttons, not by a press beside it,
+      // and asks first when something in it was changed. A window that only shows closes as before.
       const fills = () => !!d.querySelector('input:not([type=hidden]):not([type=checkbox][data-close]), textarea, select');
       const leave = async () => { if (d.dataset.dirty === '1' && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.dataset.dirty = ''; d.close(); };
       d.addEventListener('input', e => { if (e.isTrusted) d.dataset.dirty = '1'; });
@@ -111,4 +111,4 @@
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
-  // Proving a website (Shervin, 8 December): name the domain, get the record to add, press Check
+  // Proving a website: name the domain, get the record to add, press Check

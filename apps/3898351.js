@@ -1,13 +1,12 @@
 // @ts-check
-// App 3898351 on mench.com: Notifications (@Notifications), as it was named on 15 December 2026. Until then this file was notify.js.
-// Notifications (Shervin, 7 December): what others did that concerns a member, read from the ledger as it stands. Nothing
-// is written to make a notification. The ledger already holds each of them as a link:
+// App 3898351 on mench.com: Notifications (@Notifications). Notifications: what others did that concerns a member, read from the
+// ledger as it stands. Nothing is written to make a notification. The ledger already holds each of them as a link:
 //   a task given to the member           a post that references @todo and gives them its work (_@ or =@, given.js), by someone else: whoever
 //                                        wrote that line gave it to them (a task written before _@ was how a task
 //                                        is given names them in any way)
 //   a task nobody has taken              a post that references @todo, names no member with _@, is in a team the member is
 //                                        placed in (teams.js) or follows, was written by someone else, and is neither done
-//                                        nor put away: one line a team, with how many wait there (Shervin, 9 December).
+//                                        nor put away: one line a team, with how many wait there.
 //                                        Taken, it is gone. Whoever is in a team above opens those tasks, and is not told
 //                                        of each: a company's owner would hear of every one of them
 //   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
@@ -135,7 +134,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of a note's references), and a merge writes every link of the one it takes in: both told
-  // whoever was named a second time, as if it were new (22 December 2026).
+  // whoever was named a second time, as if it were new.
   async function firsts(list, since) {
     // (a date that moved and a place in a team are told by the chain that says them now: each says something the one before it did not)
     const as = r => !['available', 'moved', 'placed'].includes(r.kind), own = list.filter(as).map(r => N(r.id)); if (!own.length) return list;
@@ -145,8 +144,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     return list.map(r => (as(r) && at.has(N(r.id)) ? { ...r, id: at.get(N(r.id)) } : r)).filter(r => r.kind === 'available' || N(r.id) > since).sort((a, b) => N(b.id) - N(a.id));
   }
   // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
-  // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
-  // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
+  // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list. What
+  // is read is the same either way: what is older than a full list is not on it.
   async function newest(me, seen, lines) {
     const [tip] = await q(`SELECT max(id) AS id FROM mench.links`);
     for (const far of NEAR) {
@@ -200,7 +199,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const client = await pool.connect();
     try {
       await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      // asked again once the ledger is held: the page open in two windows says "opened" twice in one moment, and the second must find nothing new (12 December: two such views were written in one second)
+      // asked again once the ledger is held: the page open in two windows says "opened" twice in one moment, and the second must
+      // find nothing new
       if (!(await count(me)).unread) { await client.query('ROLLBACK'); return { ok: true, chains: 0 }; }
       await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_value => $5)`, [site.id, me.id, social.TYPE.seenUser, id, await noise(social.TYPE.seenUser)]);
       await client.query('COMMIT');

@@ -1,10 +1,10 @@
 // @ts-check
 // What the server says in its own words, as users on the ledger (see words.js).
 //
-// The rule (Shervin, 3 and 8 December): the site invents no names. A text the server writes itself, a refusal, a note
-// under a report, a line of an email, is a user on the ledger like every text of the page: born with that text as its
-// name, written by the site, listed under @Words by the part of the site that says it. Rename it there and the server
-// says the new words, with no deploy.
+// The rule: the site invents no names. A text the server writes itself, a refusal, a note under a report, a line of
+// an email, is a user on the ledger like every text of the page: born with that text as its name, written by the
+// site, listed under @Words by the part of the site that says it. Rename it there and the server says the new words,
+// with no deploy.
 //
 //     throw new Say(Sx('SayEnterAName', "Enter a name"));
 //     throw new Say(Sx('SayIsTakenChooseAnotherHandle2qkz', "@{} is taken. Choose another handle", handle));

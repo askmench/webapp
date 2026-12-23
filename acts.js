@@ -1,6 +1,6 @@
-// AI actions (Shervin, 9 December 2026, 11:03 pm): an AI app a member asks in a post acts through the apps that member
-// connected. apps/5700030.js and apps/3303.js know how each service is asked and what may be done there; apps/3900164.js keeps the
-// connection; ai.js asks the model; this file is everything in between, and has no table of its own.
+// AI actions: an AI app a member asks in a post acts through the apps that member connected. apps/5700030.js and apps/3303.js
+// know how each service is asked and what may be done there; apps/3900164.js keeps the connection; ai.js asks the model; this
+// file is everything in between, and has no table of its own.
 //
 //   who            the member who made the connection, and nobody else: a post acts through a connection only when
 //                  its writer is that member. The post names the connection (or something it keeps) and an AI app the
@@ -121,10 +121,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     }
     return out;
   }
-  /* The connections line (Shervin, 18 December 2026, 5:14 am: "Every time I send an AI a message ... in maybe a one-liner
-     overview, they know all the connections that I have and what they can do with it (given the permission settings that
-     they have)"). One line for each connection: the name its member gave it, the service, and what an AI may do through
-     it, read from the permission on each kind its actions are of. Never a credential, an account or an address.
+  /* The connections line. One line for each connection: the name its member gave it, the service, and what an AI may do
+     through it, read from the permission on each kind its actions are of. Never a credential, an account or an address.
        teams      the teams the post names: a connection that imports for one is marked as that team's and stands first,
                   and one somebody else made is listed only then (nobody acts through a connection that is not theirs)
        readOnly   its member's AI Settings say an AI proposes no change (@AIActions)
@@ -175,9 +173,9 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
   // One answer's dealings with the connections its post names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
   async function acting(me, post, { model = '', signs = '', readOnly = false, open = null } = {}) {      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
-    // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the post does
-    // not name: { reads } says whether this post is its writer's alone to read. Only then: an answer others read is never
-    // built on what a model chose to read through a connection its writer did not name (Shervin, 18 December 2026: "Act without naming it")
+    // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the post does not
+    // name: { reads } says whether this post is its writer's alone to read. Only then: an answer others read is never built on
+    // what a model chose to read through a connection its writer did not name
     const conns = await named(me, post.id);
     const others = open && open.reads ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : [];
     if (!conns.length && !others.length) return null;

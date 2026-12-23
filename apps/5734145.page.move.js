@@ -1,5 +1,4 @@
-  /* Teams: put where they go by hand (Shervin, 22 December 2026, 1:28 pm: "Drop a team onto another to put it under it, up to five
-     levels deep ... Sorting teams among themselves, not only nesting them ... Moving several teams at once, and undoing a move").
+  /* Teams: put where they go by hand.
 
      Carried with a mouse from anywhere on its line, with a finger by its grip, so the list still scrolls under a finger anywhere else.
      Let go on a team, it goes under it; between two, it stands there; on the strip at the foot, at the top. A folded team opens

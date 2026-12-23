@@ -1,6 +1,6 @@
-// Unassign (apps/7703989.js; Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of
-// multi-units ... put them in the unassigned, mapping them to unassigned ... create a new task ... assigned to the
-// administrator of that team to deal with that unassigned."
+// Unassign (apps/7703989.js): "reservations that are explicitly assigned to the parent of multi-units ... put them in the
+// unassigned, mapping them to unassigned ... create a new task ... assigned to the administrator of that team to deal with
+// that unassigned."
 const assert = require('assert');
 const make = require('./7703989');
 let passed = 0; const waiting = [];
@@ -40,7 +40,7 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its project
   assert.match(w.made[0].text, /Give it a unit in Guesty/);
   assert.ok(lines.includes('https://app.guesty.com/reservations/g101/summary'));
   // (the task is due on the check-in, or today once the check-in has passed: said as the app says it, so this holds on any day it is run.
-  //  Until 21 December 2026 the day was typed here as the check-in, and the test failed from the day after it)
+  //  )
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()), due = '2026-12-20' > today ? '2026-12-20' : today;
   for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate ' + due, '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
   // and a stay that begins later is due on the day it begins

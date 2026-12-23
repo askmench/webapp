@@ -1,10 +1,6 @@
 // Send Preview (@SendPreview): before a post that asks an AI is published, its writer sees who would answer, what each
 // would be sent and what that is taken to cost, and may leave a post of their context out of that one post.
 //
-// Shervin, 18 December 2026, picked from the context control list: "Before
-// publishing a post that asks an AI: see what each model will be told, the tokens and the estimated cost, with a switch
-// per item for that post".
-//
 // On the ledger:
 //
 //   @SendPreview        the feature: its name is the button's and the window's. A feature of context management, under

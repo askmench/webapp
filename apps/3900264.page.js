@@ -1,11 +1,11 @@
   /* Reservations */
-  /* Reservations (Shervin, 11 December, 12:39 pm): three lines. The search with the two views; then the filters; then
-     what fits, with its order. The filters' line starts with the quick ones (today's check-ins, which the app opens on,
-     tomorrow's, today's check-outs, who is staying today, every date), then each filter that was added, as its name and
-     what it is set to, then the menu that adds one. Choosing a filter there opens its window: a date is on a day, between
-     two, before one or after one, with the usual spans one press away; a status, a channel or a listing is picked from
-     its list; nights, guests and the price are exactly, at least, at most or between. A filter is changed by pressing it
-     and removed by its ×. The calendar has its own days, so the filters by date are for the list. */
+  /* Reservations: three lines. The search with the two views; then the filters; then what fits, with its order. The
+     filters' line starts with the quick ones (today's check-ins, which the app opens on, tomorrow's, today's check-outs,
+     who is staying today, every date), then each filter that was added, as its name and what it is set to, then the menu
+     that adds one. Choosing a filter there opens its window: a date is on a day, between two, before one or after one,
+     with the usual spans one press away; a status, a channel or a listing is picked from its list; nights, guests and the
+     price are exactly, at least, at most or between. A filter is changed by pressing it and removed by its ×. The
+     calendar has its own days, so the filters by date are for the list. */
   const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
   const PFR_DATES = ['in', 'out', 'stay'];
   const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // the ledger's (@ReservationsFilters, menus.js), in the order of its followers
@@ -38,7 +38,7 @@
   views.reservations = async () => {
     document.title = W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    // it opens on the list of today's check-ins (Shervin, 10 December); a listing's window that asks for its bookings keeps its own filter
+    // it opens on the list of today's check-ins; a listing's window that asks for its bookings keeps its own filter
     if (pf.r.keep) pf.r.keep = false;
     else Object.assign(pf.r, { view: 'list', q: '', sort: '', f: { in: { mode: 'on', a: pfToday() } } });
     // the list, unless the address asks for Multi Calendar (the toggle writes it there, so the view holds when the page is drawn again)
@@ -62,12 +62,11 @@
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
     return '<div class="pfrow"><div class="tfind pffind"' + (multi ? ' hidden' : '') + '>' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
       + '<div class="pfchips" role="group" aria-label="' + esc(W('ReservationsViews')) + '">'
-      // Multi Calendar is a view of Reservations (Shervin, 18 December 2026, 5:55 am: "by default, load the list view, but also show
-      // me the multi-calendar view under Reservations (so I can toggle between them there)"): the same calendar, drawn here
+      // Multi Calendar is a view of Reservations: the same calendar, drawn here
       + menuChoices('ReservationsViews').filter(e => e.key !== 'multi' || (r && r.activated)).map(e => '<button type="button" class="pfchip" data-pfrview="' + e.key + '" aria-pressed="' + (s.view === e.key) + '">' + coverIcon(e.cover, 'list-ul') + esc(e.name) + '</button>').join('') + '</div>'
       + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New reservation") + '</span></button></div>'
-      // One line (Shervin, 11 December, 6:27 pm): a plus first, which opens the filters there are to add; then the filters
-      // that are set, each added here as it is chosen; then the quick dates; and what clears them. No line of its own for adding.
+      // One line: a plus first, which opens the filters there are to add; then the filters that are set, each added here as it is
+      // chosen; then the quick dates; and what clears them. No line of its own for adding.
       + (multi ? '' : '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + '<label class="fpill fadd plus" title="' + Hx('SayAddAFilter', "Add a filter") + '">' + icon('plus') + '<select data-pfradd aria-label="' + Hx('SayAddAFilter', "Add a filter") + '"><option value="">' + Hx('SayAddAFilter', "Add a filter") + '</option>' + Object.keys(names).filter(mine).map(k => '<option value="' + k + '">' + names[k] + '</option>').join('') + '</select></label>'
       + shown.map(chip).join('')
@@ -156,8 +155,8 @@
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : '<div class="empty"><b>' + Hx('SayNoBookingFitsTheseFilters', "No booking fits these filters") + '</b></div>');
   }
-  // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out
-  // (Multi Calendar draws the same calendar with its own state `st` and its own buttons, `k` 'mc': Shervin, 13 December, 7:23 pm)
+  // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out (Multi
+  // Calendar draws the same calendar with its own state `st` and its own buttons, `k` 'mc')
   function pfCal(r, st = pf.r, k = 'pfr') {
     const days = r.days, from = r.from, today = pfToday(), cols = [];
     for (let i = 0; i < days; i++) cols.push(pfShift(from, i));
@@ -225,7 +224,7 @@
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
     dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '" data-pfone="' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
-      // its guest's chat, its property and its guest, at hand (Shervin, 13 December, 7:23 pm)
+      // its guest's chat, its property and its guest, at hand
       + '<p class="pfbtns">' + ((r.chats || [])[0] ? '<a class="btn small" href="' + esc(chatHref('in:' + r.chats[0].tag)) + '">' + pic('Messages', 'comments') + '<span>' + Hx('SayOpenTheGuestsChat0tm3', "Open the guest's chat") + '</span></a>' : '<span class="btn small line" aria-disabled="true">' + pic('Messages', 'comments') + '<span>' + Hx('SayNoChatBroughtInForItYet', "No chat brought in for it yet") + '</span></span>')
       + (b.listing ? '<button type="button" class="btn small line" data-pfone="' + esc(b.listing.h) + '">' + pic('Listings', 'house') + '<span>' + Hx('SayOpenTheProperty', "Open the property") + '</span></button>' : '')
       + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '') + pfEditBtn(b.h)

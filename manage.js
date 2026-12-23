@@ -148,9 +148,8 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // A new user, written by the member who makes it: a name, and a handle, cover and description if they are given. With no
   // handle one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
   // Who may: every signed-in member, while the ledger keeps New User (@NewSource) under no superpower (`makesUsers`, read
-  // by the server; Shervin, 18 December 2026, 2:29 am: "All the users should be able to upload files when they're
-  // posting, which means they should be able to add users"), as an upload already makes a user of its file. Placed back
-  // under the superpower, it is its holders' again, as from 12 December.
+  // by the server), as an upload already makes a user of its file. Placed back under the superpower, it is its holders'
+  // again.
   async function createUser(site, me, body) {
     if (!me || !(me.ideation || me.makesUsers)) admin(me);
     const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
@@ -175,21 +174,18 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     return made;
   }
 
-  // Duplicate, for a user (Shervin, 16 December 2026, 4:04 am): "When I copy the user, it did not copy the links that
-  // connect that user to other users, like following and followers. All of those links need to be copied as well, along
-  // with their values. The only links that do not get copied are views or discoveries and references, because if it's a
-  // new user, it's not going to have it."
+  // Duplicate, for a user: "When I copy the user, it did not copy the links that connect that user to other users, like
+  // following and followers. All of those links need to be copied as well, along with their values. The only links that
+  // do not get copied are views or discoveries and references, because if it's a new user, it's not going to have it."
   //
   // Every link between the user and another user is written again for the copy, in the order it was written: the same
-  // type, number and value, at the same other user, and written by the administrator who duplicates. At first each was
-  // written by whoever wrote the original; Shervin chose on 16 December 2026, 12 pm, that every copied link is written
-  // by the one who duplicates ("Record copied links as you"). A follow is found by its two ends, so a member can still
-  // take back a follow of the copy that the administrator wrote; a value a connection wrote is the administrator's on
-  // the copy, and the copy is not read as coming from that connection. Not copied:
-  // views (kind 'views', moments of a person), what links it to a post (references, discoveries: a link with a post at
-  // either end), a member's email or phone (each belongs to one user: unique.js), and a value kept private (credentials,
-  // keys, drafts), and a link whose other end or type is no longer a user. Said back: how many were copied, and how many
-  // were not, and why.
+  // type, number and value, at the same other user, and written by the administrator who duplicates. Every copied link
+  // is written by the one who duplicates, whoever wrote the original. A follow is found by its two ends, so a member can
+  // still take back a follow of the copy that the administrator wrote; a value a connection wrote is the administrator's
+  // on the copy, and the copy is not read as coming from that connection. Not copied: views (kind 'views', moments of a
+  // person), what links it to a post (references, discoveries: a link with a post at either end), a member's email or
+  // phone (each belongs to one user: unique.js), and a value kept private (credentials, keys, drafts), and a link whose
+  // other end or type is no longer a user. Said back: how many were copied, and how many were not, and why.
   async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
     const links = await run(`SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_in = $1 AND post_in IS NULL AND post_out IS NULL AND user_out IS NOT NULL
       UNION SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_out = $1 AND post_in IS NULL AND post_out IS NULL AND user_in IS NOT NULL ORDER BY id`, [from]);
@@ -482,7 +478,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
             const pv = await pub.preview(q, next, me, pid), fresh = pv.refs.filter(x => x.state === 'new').length;
             if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, Sx('SayItsTextAndItsLinksDifferOpenItInTheNoteEdito85e1', "Its text and its links differ. Open it in the Note Editor")); continue; }
             r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
-            // an AI model added to many notes at once answers each of them, as one added to a note by editing it does (22 December 2026)
+            // an AI model added to many notes at once answers each of them, as one added to a note by editing it does
             if (asks && r.added && r.added.users.length) await asks(site, me, r).catch(() => {});
           }
         }

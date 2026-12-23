@@ -1,6 +1,6 @@
-// The store of what connections brought in reads its small part first (portfolio.js, FIRST; Shervin, 13 December 2026,
-// 4:26 pm: "when I click on the listings app, it takes so long to load"). A stand-in ledger that takes its time: the
-// people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000 and 600 objects).
+// The store of what connections brought in reads its small part first (portfolio.js, FIRST). A stand-in ledger that
+// takes its time: the people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000
+// and 600 objects).
 const assert = require('assert'), teams = require('./teams');
 teams.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
 // what the ledger says where a booking stands, how a listing is built and what a booking site means by its words (bookings.js, theirwords.js)
@@ -56,7 +56,7 @@ function make() {
     assert.deepStrictEqual(await may(1), [11, 12], 'runs the team, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the team reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
-  // Genie AI (Shervin, 16 December 2026, 1:44 am): what it is told of a property and a stay, by who the guest is
+  // Genie AI: what it is told of a property and a stay, by who the guest is
   const G = require('./portfolio').genie, TODAY = '2026-12-16';
   const LF = { Title: 'Suite 201', City: 'Vancouver', CheckInTime: '16:00', CheckOutTime: '11:00', HouseRules: 'No smoking.', CheckInInstructions: 'The lockbox is by the side door.', ListingNotes: 'Owner is away until March', CleaningInstructions: 'Two sets of linen', BasePrice: '210' };
   const LO = { PropertyType: ['Apartment'], RoomType: ['Entire home'], Amenities: ['Wifi', 'Washer'], ListingTags: ['VIP owner'] };

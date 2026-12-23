@@ -1,5 +1,4 @@
-// App 5707023 on mench.com: MCP Server (@MCPServer), as it was named on 15 December 2026. Until then this file was mcpserver.js.
-// MCP servers, the first AI tool app Connectors speaks to (apps/3900164.js; Shervin, 10 December 2026: "Connect any MCP server").
+// App 5707023 on mench.com: MCP Server (@MCPServer). MCP servers, the first AI tool app Connectors speaks to (apps/3900164.js).
 // Like apps/5700030.js, this file knows how to ask one kind of service and nothing about the ledger: the address and the token
 // are handed in, and apps/3900164.js keeps both as private values on the connection.
 //
@@ -26,7 +25,7 @@
 //   The token      sent as "Authorization: Bearer <token>" on every request, when the member gave one
 //
 // Read from the protocol's own pages (modelcontextprotocol.io/specification/2026-07-28: basic, basic/versioning,
-// basic/transports/streamable-http, server/discover, server/tools), 10 December 2026. Two forms are spoken:
+// basic/transports/streamable-http, server/discover, server/tools), December 2026. Two forms are spoken:
 //   from 2026-07-28  a request stands alone. POST, Accept: application/json, text/event-stream. Headers
 //                    MCP-Protocol-Version, Mcp-Method, and Mcp-Name for tools/call (the tool's name). The same
 //                    version, the client's name and its capabilities ride in params._meta. A property of a tool's

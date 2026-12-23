@@ -1,5 +1,5 @@
-// manage.js, a new user: who may make one (every member, 18 December 2026), and Duplicate for a user (Shervin, 16 December 2026, 4:04 am): the copy takes the original's links to other users
-// with their values, written by the administrator who duplicates (Shervin's choice, 16 December 2026); not its views, its email and phone, private values, or links to a
+// manage.js, a new user: who may make one, and Duplicate for a user: the copy takes the original's links to other users with
+// their values, written by the administrator who duplicates; not its views, its email and phone, private values, or links to a
 // user that is gone. The ledger is stood in for: every query and every chain written is seen here.
 'use strict';
 const assert = require('assert');
@@ -64,8 +64,8 @@ const waits = [(async () => {
   assert.deepStrictEqual([plain.copied, wrote.filter(w => w.type).length], [undefined, 0]);
   n++;
 
-  // who makes a user (Shervin, 18 December 2026, 2:29 am): any member while the ledger keeps New User under no superpower
-  // (the server says so as `makesUsers`), written as that member; otherwise only the holders of Ideation, as before
+  // who makes a user: any member while the ledger keeps New User under no superpower (the server says so as
+  // `makesUsers`), written as that member; otherwise only the holders of Ideation, as before
   wrote.length = 0;
   // a member's source that asks for a place in a list is refused before anything is written (it was made, and its place refused)
   const before = wrote.length;

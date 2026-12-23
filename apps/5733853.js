@@ -1,7 +1,6 @@
-// App 5733853 on mench.com: Genie Billing (@GenieBilling), as it was named on 15 December 2026. Until then this file was geniebilling.js.
-// Genie Billing (Shervin, 11 December 2026, 7:02 pm): what each company Genie works for owes, the cards it is charged
-// to, its invoices and what was paid. The arithmetic is apps/5733853.billing.js; the properties and their stays are portfolio.js
-// (billingOf); Stripe is apps/20326.js, reached through the Stripe connection an administrator made in Connectors.
+// App 5733853 on mench.com: Genie Billing (@GenieBilling). Genie Billing: what each company Genie works for owes, the cards it is
+// charged to, its invoices and what was paid. The arithmetic is apps/5733853.billing.js; the properties and their stays are
+// portfolio.js (billingOf); Stripe is apps/20326.js, reached through the Stripe connection an administrator made in Connectors.
 //
 //   who is billed      a company: the user a connection imports for (apps/3900164.js), which becomes a workspace. Its members (those
 //                      who read its connections) see its billing and may add, order and remove its cards and pay it
@@ -31,9 +30,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     [site, by, type, slots.user_in || null, slots.user_out || null, slots.post_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
   const write = async work => { const c = await pool.connect(), run = async (sql, a) => (await c.query(sql, a)).rows; try { await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await c.query('COMMIT'); moved(); return out; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); } };
 
-  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI (Shervin,
-  // 14 December 2026, 5:04 pm: "a Genie commission rate user ... set that to Genie with a value of 2.5% ... apply that
-  // commission on the top-line revenue"), the same for every property; and the switch, by the number of its link under @GenieBilling
+  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property; and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
     const rows = K.GenieBilling ? await q(`SELECT user_out, num FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieAutoCharge]]) : [];
     const num = id => { const r = rows.filter(x => N(x.user_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
@@ -283,12 +280,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     let n = 0; for (const co of cos) n += (await invoicesOf(K, co)).filter(i => i.state !== 'paid').length;
     return n;
   }
-  // What Genie would have cost over past months, had it been on all along for each property it is on for now (Shervin, 14
-  // December 2026, 5:05 pm: "how much each listing would have paid on average in the last 10 months ... start from February
-  // all the way to November ... as a sample user myself with all my Genie-activated listings, how much would I have paid at
-  // the current rate of 2.5%"). Each property's top-line revenue month by month, the commission on it, and the average a
-  // month; every company the member reads; each currency on its own. Nothing is written or charged.
-  // query: { from, to } as YYYY-MM (by default the ten months before this one)
+  // What Genie would have cost over past months, had it been on all along for each property it is on for now. Each
+  // property's top-line revenue month by month, the commission on it, and the average a month; every company the member
+  // reads; each currency on its own. Nothing is written or charged. query: { from, to } as YYYY-MM (by default the ten
+  // months before this one)
   async function would(site, me, query = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const ok = ym => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''));

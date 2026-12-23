@@ -1,12 +1,10 @@
 'use strict';
 /* The menus of the site, read from the ledger. What Mench is, in full: https://mench.com/about
 
-   Shervin, 21 December 2026, 11:06 am: "All the main menus, or any type of menu which represents a form of a decision tree,
-   should be mapped on Mench ... all of that is stored on-chain, and there's only code that reads the chain". A menu (a bar, a
-   row of tabs, the choices of a filter, the columns of a table, the states a thing can be in) is a source, and what stands
-   under it are its entries: the name of each is what it says, its cover the icon it wears, the first line of its
-   description what it says when it is pointed at, and its place among the followers where it stands. Rename one, sort them,
-   take one out or place another, and the menu follows. All of them stand under @Menus, in a group for each app.
+   A menu (a bar, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in) is a source,
+   and what stands under it are its entries: the name of each is what it says, its cover the icon it wears, the first line of
+   its description what it says when it is pointed at, and its place among the followers where it stands. Rename one, sort
+   them, take one out or place another, and the menu follows. All of them stand under @Menus, in a group for each app.
 
    The code holds what it calls each choice, and nothing else of a menu: { the handle the menu was born with: { key: the
    handle that choice was born with } }. The page decides by the key and says the name (menuChoices, page/start.js). A

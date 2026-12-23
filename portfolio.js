@@ -1,6 +1,5 @@
 'use strict';
-/* Portfolio (Shervin, 9 December 2026, 9:35 pm and 10:28 pm): what a member's PMS connections brought in, read for four
-   apps, each a user of the ledger with a page of its own:
+/* Portfolio: what a member's PMS connections brought in, read for four apps, each a user of the ledger with a page of its own:
 
      @Listings      "all the listings that have been imported from all the PMS sources", each turned on or off for Genie:
                     @GenieActivated placed over it. "Filter by tags and mass-activate or deactivate based on filters"
@@ -16,10 +15,10 @@
    connection that wrote them keeps, private values, read here for that member's page alone; nothing read is
    written anywhere or logged.
 
-   Genie on a listing: a link from @GenieActivated to it, written by a member who reads the listing. A link written by
-   anyone else counts for nothing. Turning Genie off voids every link that turned it on, and is confirmed in a second step.
-   Who switches it: whoever made the connection, and whoever runs a team it is shared with (sets). Until 22 December 2026 every
-   member of the team could, and Genie is what the team is billed by. The same holds for people and for what a channel counts.
+   Genie on a listing: a link from @GenieActivated to it, written by a member who reads the listing. A link written by anyone
+   else counts for nothing. Turning Genie off voids every link that turned it on, and is confirmed in a second step. Who
+   switches it: whoever made the connection, and whoever runs a team it is shared with (sets). Genie is what the team is billed
+   by. The same holds for people and for what a channel counts.
 
    The store: one for each set of connections read, filled when an app first asks for it, a part at a time so the site
    keeps answering (the listings, the people, the bookings: each opened only when an app needs it). Then it is kept up
@@ -50,15 +49,15 @@ const words = s => low(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/\s+/)
 const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 // what each app reads of each kind, by the keys the model gives its fields and choices (apps/3900164.pmsmodel.js)
 const SECTIONS = {
-  listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing, 13 December 2026)
+  listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
-      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'DeletedAt'] },      // licensing (14 December 2026); and when its PMS was found to have deleted it (22 December)
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'DeletedAt'] },      // licensing; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
     fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source', 'DeletedAt'] }
 };
-// What a PMS's word for a listing's connection to a booking site says (Shervin, 13 December 2026, 7:25 pm): live, not live,
-// or a state between (waiting, in review) that needs a look. No word at all is live: the PMS says nothing against it.
+// What a PMS's word for a listing's connection to a booking site says: live, not live, or a state between (waiting, in
+// review) that needs a look. No word at all is live: the PMS says nothing against it.
 const pmsSays = word => { const w = String(word || '').trim(); return !w || means('live', w, true) ? 'live' : means('off', w) ? 'off' : 'attention'; };
 // today in Vancouver, where the business is, for a count asked without the member's own day
 const vancouverDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -68,9 +67,8 @@ const totalOf = f => {
   return sub !== null ? sub + tax : fare !== null ? fare + clean + tax : num(f.TotalPaid);
 };
 
-/* Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am: "Genie AI would be giving information on the properties and
-   the reservations to the guest and assisting them with their reservation"): what Genie is told about a property and a
-   stay, to answer a guest by. Three tiers, by who the guest is:
+/* Genie AI (apps/7704294.js): what Genie is told about a property and a stay, to answer a guest by. Three tiers, by who the guest
+   is:
      anyone            what a listing says of itself to whoever finds it: its type, its size, its times, its rules, what it offers
      a confirmed guest their own booking (its dates, its guests, what they paid and owe) and, until the stay is over, the address
      near the stay     what lets someone in (the check-in instructions, a key code): only for a confirmed stay, from three
@@ -133,9 +131,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   /* ---------- who reads what ---------- */
   const readers = new Map();                                 // a member → the connections they read, for half a minute
   // The connections a member reads: what these apps show. (There was a project a member was in, which narrowed it to that
-  // project's connections; Shervin, 14 December 2026, 1:37 am: "we set a default project, which is not really needed.
-  // Remove that functionality entirely". A connection belongs to the projects it is shared with, and apps read them all.)
-  // `every` is kept for the callers that asked for all of them, which is now the same
+  // project's connections; A connection belongs to the projects it is shared with, and apps read them all.) `every` is
+  // kept for the callers that asked for all of them, which is now the same
   async function readerOf(me, every = false) {
     const key = me.id + (every ? '*' : ''), had = readers.get(key);
     if (had && Date.now() - had.at < 30000) return had.r;
@@ -158,11 +155,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return st;
   }
   const serial = (st, work) => { const p = st.chain.then(work, work); st.chain = p.catch(() => {}); return p; };      // one read of the ledger at a time on a store
-  // Why Listings was slow to open (Shervin, 13 December 2026, 4:26 pm: "Aren't all those listings mapped on Mench chain and
-  // easily indexed ... What takes so long?"). They are, and the 602 of them are read in a tenth of a second. But a store
-  // reads one part at a time, and the parts stood in the order they were asked for: the left menu's numbers ask for the
-  // people (25,000) and the bookings (27,000) at the same moment a page opens, so the listings waited seconds behind them
-  // while the page said it was opening. Three things, then:
+  // Why Listings was slow to open. They are, and the 602 of them are read in a tenth of a second. But a store reads one
+  // part at a time, and the parts stood in the order they were asked for: the left menu's numbers ask for the people
+  // (25,000) and the bookings (27,000) at the same moment a page opens, so the listings waited seconds behind them while
+  // the page said it was opening. Three things, then:
   // - the small part is read first: of the parts waiting, listings before people before bookings (FIRST);
   // - a store is kept for hours, not twenty minutes (KEPT): what a connection writes meanwhile is caught up as before;
   // - warm(): the server reads an administrator's store soon after it starts, before anyone opens the app, since every
@@ -238,9 +234,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         o.f[key] = text; from.set(at, by);
         if (++work % 1500 === 0) await breathe();
       }
-      // What its PMS has deleted (Shervin, 22 December 2026, 2:05 pm: "marks those records as gone") stays on the ledger with all it
-      // held. A booking is then in no list, calendar or count; a listing or a person keeps its name for what is told of them, and
-      // is in no list of what there is now (`gone`; Listings shows its deleted ones when asked for them)
+      // What its PMS has deleted stays on the ledger with all it held. A booking is then in no list, calendar or count; a listing
+      // or a person keeps its name for what is told of them, and is in no list of what there is now (`gone`; Listings shows its
+      // deleted ones when asked for them)
       for (const o of recs.values()) { o.gone = !!o.f.DeletedAt; if (o.gone && o.kind === 'Reservations') st.objs.delete(o.id); else st.objs.set(o.id, o); }
       if (progress) progress.done += part.length;
       await breathe();
@@ -296,11 +292,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return out;
   }
-  /* Genie for people (Shervin, 13 December 2026, 7:38 pm): "allow team users, homeowners, vendors to be set as active or
-     inactive on Genie. This indicates which of these stakeholders are going to be enrolled and using Genie ... All the
-     guests would be enrolled automatically since they are a stakeholder. Others need to be selected one by one or through
-     a mass selector." A person is on when a link from @GenieUserActivated is placed over them by a member who reads them,
-     the same rule as a listing's; a guest of a Genie listing is on without one. Turning it off is confirmed in a second step. */
+  /* Genie for people: "allow team users, homeowners, vendors to be set as active or inactive on Genie. This indicates which of
+     these stakeholders are going to be enrolled and using Genie ... All the guests would be enrolled automatically since they
+     are a stakeholder. Others need to be selected one by one or through a mass selector." A person is on when a link from
+     @GenieUserActivated is placed over them by a member who reads them, the same rule as a listing's; a guest of a Genie listing
+     is on without one. Turning it off is confirmed in a second step. */
   const ENROLLED = ['TeamUsers', 'HomeOwners', 'Vendors'];
   const userGenieId = async () => N(await born.idOf(q, 'GenieUserActivated').catch(() => 0));
   async function peopleOn(st) {
@@ -331,13 +327,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return ls;
   }
   const tagsOf = (st, lists) => { const t = new Map(); for (const id of lists) for (const g of (st.objs.get(id) || { o: {} }).o.ListingTags || []) t.set(low(g), g); return [...t.values()].sort((a, b) => a.localeCompare(b)); };
-  // Genie first (Shervin, 11 December, 11:21 am): "the first step is for Genie to activate listings. Then, for those
-  // related listings, you would generate all these other statistics." Ratings, Reservations and People count and show
-  // only what belongs to a listing Genie is on for: itself, or the multi-unit it is a unit of.
+  // Genie first: "the first step is for Genie to activate listings. Then, for those related listings, you would
+  // generate all these other statistics." Ratings, Reservations and People count and show only what belongs to a
+  // listing Genie is on for: itself, or the multi-unit it is a unit of.
   const liveOf = (st, on) => id => { if ((st.objs.get(id) || {}).gone) return false; if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
   // Every listing Genie is on for, by id, a unit of an activated multi-unit included: the properties Messages lists
-  // conversations about (Shervin, 14 December 2026, 10:53 am: "only be pulling the messages from the properties that are
-  // Genie-activated"). null while the listings are still being read. Kept fifteen seconds for a store: Messages asks often.
+  // conversations about. null while the listings are still being read. Kept fifteen seconds for a store: Messages asks
+  // often.
   const liveKept = new WeakMap();
   async function genieLive(me, wait = 8000) {
     const { st } = await begin(me);
@@ -349,13 +345,12 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     liveKept.set(st, { at: Date.now(), ids });
     return ids;
   }
-  /* What a checkout cleaning needs, read from what a member's connections brought in (Shervin, 14 December 2026, 10:42 pm:
-     "run that loop yourself, read that task and pass on the data, create and synchronize all the tasks for the next 2
-     weeks"; checkout.js): every listing whose PMS custom field Cleaning Task Template holds a value, with that value, its
-     Cleaning Task Group and its Instructions Checkin and Instructions Cleaner; and the reservations of those listings that
-     touch the days asked for (from the day before `from`, so an extension across `from` is seen, to `to`), cancelled ones
-     included, each with its guest, its days, its status and the time the guest said they will leave. Values read are those
-     the connections that keep the listing wrote. null while the store is still being read. */
+  /* What a checkout cleaning needs, read from what a member's connections brought in (checkout.js): every listing whose
+     PMS custom field Cleaning Task Template holds a value, with that value, its Cleaning Task Group and its Instructions
+     Checkin and Instructions Cleaner; and the reservations of those listings that touch the days asked for (from the day
+     before `from`, so an extension across `from` is seen, to `to`), cancelled ones included, each with its guest, its
+     days, its status and the time the guest said they will leave. Values read are those the connections that keep the
+     listing wrote. null while the store is still being read. */
   const CLEAN_FIELDS = { template: 'CustomFieldCleaningTaskTemplate', group: 'CustomFieldCleaningTaskGroup', checkin: 'CustomFieldInstructionsCheckin', cleaner: 'CustomFieldInstructionsCleaner' };
   // the cleaning fields of every listing of a store, by listing id: what the connections that keep it wrote
   async function cleanValues(st) {
@@ -370,12 +365,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return values;
   }
-  // a listing's cleaning fields, a unit taking what its multi-unit says where it says nothing itself (Shervin set the
-  // template on a multi-unit for all its rooms)
+  // a listing's cleaning fields, a unit taking what its multi-unit says where it says nothing itself (a template set
+  // on a multi-unit is for all its rooms)
   const cleanOf = (st, values, o) => { const own = values.get(o.id) || {}, p = parentOf(st, o), up = p ? values.get(p.id) || {} : {};
     const v = {}; for (const k of Object.keys(CLEAN_FIELDS)) v[k] = own[k] || up[k] || ''; v.from = own.template ? 'own' : up.template ? 'multi-unit' : ''; return v; };
-  // Every listing Genie is on for, with its cleaning fields (Shervin, 14 December 2026, 11:04 pm: "how many of the properties
-  // have a cleaning task template set across all the properties that are Genie activated? give me a list"). null while read
+  // Every listing Genie is on for, with its cleaning fields. null while read
   async function cleaningSetup(me, wait = 60000) {
     const { st } = await begin(me);
     if (!st) return { listings: [] };
@@ -419,14 +413,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { listings, bookings: stays };
   }
-  /* Custom Fields (Shervin, 15 December 2026, 8:04 am: "map all the custom fields of all the properties of all the PMS
-     connections that have been loaded onto the system that are Genie-activated properties. We want to see the latest value
-     of the custom field data that we have on chain on Mench ... a table showing the listings tightly per row and then the
-     corresponding custom fields in the columns"). The columns: every user the member's connections mark as one of their
-     fields under @ListingCustomFields, each with what each connection's PMS calls it. The rows: every listing Genie is on
-     for, a multi-unit before its rooms. A cell: the newest value the ledger holds for that field on that listing, written by
-     a connection that keeps it, with when it was written; where a room holds none and its multi-unit does, the multi-unit's,
-     marked as its (the checkout sync reads a room's cleaning fields so). null while the listings are still being read. */
+  /* Custom Fields. The columns: every user the member's connections mark as one of their fields under @ListingCustomFields,
+     each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
+     cell: the newest value the ledger holds for that field on that listing, written by a connection that keeps it, with when
+     it was written; where a room holds none and its multi-unit does, the multi-unit's, marked as its (the checkout sync
+     reads a room's cleaning fields so). null while the listings are still being read. */
   async function customGrid(me) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true, fields: [], rows: [] };
@@ -456,8 +447,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const cells = cols.map(f => { const own = got.get(o.id + ':' + f.id); if (own) return own; const up = p ? got.get(p.id + ':' + f.id) : null; return up ? { v: up.v, at: up.at, up: 1 } : null; });
       return { id: o.id, h: o.handle, t: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o), cells };
     });
-    // each listing's custom fields at its PMS, a press away (Shervin, 15 December 2026, 8:56 am: "a vertical title for PMS URL
-    // ... the dynamic URL of that PMS ... that points to the custom fields of that listing on that PMS")
+    // each listing's custom fields at its PMS, a press away
     const at = listingPages ? await listingPages(me, 'ListingCustomFields', rows.map(x => x.id)).catch(() => new Map()) : new Map();
     for (const x of rows) { const pg = at.get(x.id); if (pg) x.pms = { url: pg.url, name: pg.pms, own: pg.own || undefined }; delete x.id; }
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -468,13 +458,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { ok: true, fields: order.map(i => ({ h: cols[i].h, name: cols[i].name, as: cols[i].as, n: filled[i] })), rows: rows.map(x => ({ ...x, cells: order.map(i => x.cells[i]) })),
       connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
   }
-  /* Expenses and Supply Orders (Shervin, 16 December 2026, 12:28 am: "select one of the properties that are Genie-activated
-     from the dropdown ... search for their property with the nickname and address"; 12:56 am: "two options for the order
-     delivery: either today or upon the next checkout"): every listing Genie is on for that the member reads, a multi-unit
-     before its rooms, each with what it is found by. `conns`, the connections of the project it is for (ids, their kin
-     included): only the listings one of them keeps; none, all. null while the listings are being read. With `next`, each
-     also says the day its next guest checks out (a booked stay that ends today or later, of it or of one of its rooms), once
-     the reservations are read: `checkouts` says whether they were. */
+  /* Expenses and Supply Orders: every listing Genie is on for that the member reads, a multi-unit before its rooms, each
+     with what it is found by. `conns`, the connections of the project it is for (ids, their kin included): only the listings
+     one of them keeps; none, all. null while the listings are being read. With `next`, each also says the day its next guest
+     checks out (a booked stay that ends today or later, of it or of one of its rooms), once the reservations are read:
+     `checkouts` says whether they were. */
   // a listing's address once: a PMS whose address already says the city and the province (Guesty's full address) is not
   // followed by them again
   const placeOf = f => [f.Address, f.City, f.State].map(x => String(x || '').trim()).filter(Boolean)
@@ -540,8 +528,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const b = found && (!l || !named.length || named.includes(l) || named.includes(parentOf(st, l))) ? found : null;
     const at = b ? genieStands((b.o.ReservationStatus || [])[0], b.f.CheckInDate, b.f.CheckOutDate, today) : { booked: false, phase: '' }, need = genieReads(at);
     // A unit of a multi-unit says little of itself: a PMS keeps the description, the rules and how to get in on the multi-unit
-    // (Guesty: 85 of the 126 properties Genie is on for are such units, 16 December 2026). What the unit does not say, its
-    // multi-unit says for it; what the unit says stands.
+    // (at Guesty, two in three of the properties Genie is on for are such units). What the unit does not say, its multi-unit
+    // says for it; what the unit says stands.
     const p = l ? parentOf(st, l) : null;
     const may = (tells || []).filter(x => x && N(x.id) && GENIE_TIERS.includes(x.tier) && genieMay(x.tier, at)), ofPlace = may.filter(x => x.of === 'Listings'), ofStay = may.filter(x => x.of === 'Reservations');
     const [more, over, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options, ofPlace.map(x => x.id)) : null, p ? moreOf(st, p, need.place, need.options, ofPlace.map(x => x.id)) : null,
@@ -571,14 +559,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return out.sort((a, b) => String(a.in).localeCompare(String(b.in))).slice(0, 40);
   }
-  /* Unassign (Shervin, 16 December 2026, 1:48 am: "reservations that are explicitly assigned to the parent of multi-units,
-     which reservations should never be assigned to because they only should be assigned to the child units. If they are
-     assigned to the parent unit, that means they're parked there, waiting for them to be assigned to the child unit"):
-     every booking of the member's connections, still to come or under way (checking out today or later) and booked, that
-     names a multi-unit and none of its units. A booking given a unit names the unit too (the import ties a unit's booking
-     to its multi-unit as well), so naming the multi-unit alone is what parked means. `also`: bookings asked about by id,
-     each said as it stands now: parked, assigned (with its unit), cancelled, ended, or gone (no longer read). null while the
-     bookings are being read. */
+  /* Unassign: every booking of the member's connections, still to come or under way (checking out today or later) and
+     booked, that names a multi-unit and none of its units. A booking given a unit names the unit too (the import ties a
+     unit's booking to its multi-unit as well), so naming the multi-unit alone is what parked means. `also`: bookings asked
+     about by id, each said as it stands now: parked, assigned (with its unit), cancelled, ended, or gone (no longer read).
+     null while the bookings are being read. */
   async function parked(me, { wait = 8000, also = [] } = {}) {
     const { st } = await begin(me);
     if (!st) return { rows: [], also: new Map() };
@@ -602,10 +587,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const id of also.map(N)) { const o = st.objs.get(id); told.set(id, o && o.kind === 'Reservations' ? stand(o) : { id, state: 'gone' }); }
     return { rows, also: told };
   }
-  /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
-     that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
-     with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
-     it shows under elsewhere (a room of a multi-unit before the multi-unit). null while the store is still being read. */
+  /* Task Mapper (apps/7691979.js): every listing Genie is on for, with its cleaning fields, and every reservation of those
+     listings, whatever its status or days, each under the listing it shows under elsewhere (a room of a multi-unit before the
+     multi-unit). null while the store is still being read. */
   async function checkoutBook(me, wait = 8000) {
     const { st } = await begin(me);
     if (!st) return { none: true, listings: [], bookings: [], activated: 0 };
@@ -629,9 +613,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { listings: [...listings.values()], bookings, activated: on.size };
   }
   // The team users a member's connections brought in, each with whether Genie is on for them, the connections that keep
-  // them and the projects those connections are shared with: who a project's team is, by default (Shervin, 14 December
-  // 2026, 4:37 pm: "The user should be assigned to the projects of the account that they're being synced towards, and if
-  // that changes, then the user projects should change"). null while the people are still being read.
+  // them and the projects those connections are shared with: who a project's team is, by default. null while the people
+  // are still being read.
   async function teamUsers(me, wait = 8000) {
     const { r, st } = await begin(me);
     if (!st) return [];
@@ -836,7 +819,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       stays = [...st.objs.values()].filter(x => x.kind === 'Reservations' && x.rel.includes(o.id)).map(x => bookingRow(st, x)).sort((a, b) => String(b.in).localeCompare(String(a.in)));
       owns = [...st.objs.values()].filter(x => x.kind === 'Listings' && x.rel.includes(o.id)).map(x => ({ h: x.handle, t: titleOf(x), where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') }));
     }
-    // every listing they are tied to (they own it, or stayed there) and those listings' tags (13 December, 7:38 pm)
+    // every listing they are tied to (they own it, or stayed there) and those listings' tags
     const tie = ready ? (personTies(st).get(o.id) || new Map()) : new Map(), listings = [...tie].map(([id, how]) => { const x = st.objs.get(id); return x ? { h: x.handle, t: titleOf(x), how, where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') } : null; }).filter(Boolean);
     const on = await peopleOn(st), g = on.get(o.id), who = g ? await peopleById([g.by]) : new Map();
     const given = tasks ? await tasks.naming(me, [o.id], 60).catch(() => []) : [];
@@ -920,10 +903,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const { st } = await begin(me), o = [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want);
     return { ok: true, listing: row, fields: o ? await opened(st, o) : [], activated: o ? await activatedOn(st, await readerOf(me), o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
   }
-  // Where a listing is activated (Shervin, 11 December, 11:21 am), read from the ledger: for each connection that holds
-  // listings, what its last sync wrote on this one. A PMS writes whether the listing is active and listed; a pricing tool
-  // (PriceLabs) is on a listing once it has written its values on it, and writes whether it is sending prices. A
-  // connection that wrote nothing on this listing does not have it. Each is a link by that connection, with its time.
+  // Where a listing is activated, read from the ledger: for each connection that holds listings, what its last sync wrote
+  // on this one. A PMS writes whether the listing is active and listed; a pricing tool (PriceLabs) is on a listing once
+  // it has written its values on it, and writes whether it is sending prices. A connection that wrote nothing on this
+  // listing does not have it. Each is a link by that connection, with its time.
   async function activatedOn(st, r, o) {
     const E = await engine.ids(), F = k => N(E.field.get(k)), kind = N(E.kind.get('Listings')), ids = [kind, F('Active'), F('Listed'), F('PriceSync')].filter(Boolean);
     if (!st.listers || Date.now() - st.listers.at > 300000) st.listers = { at: Date.now(), ids: new Set((await q(`SELECT DISTINCT l.creator FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [[kind, F('PriceSync')].filter(Boolean), st.keepers, INCLUDE])).map(x => N(x.creator))) };
@@ -949,9 +932,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
   }
 
-  /* Ratings, the app born @Channels (Shervin, 11 December, 10:45 am). Its main number is the rolling average: the mean of
-     the last 100 ratings received, whatever the channel, out of 10 (every rating is kept from 1 to 10 whatever its booking
-     site: five stars are doubled when a review is brought in). Four tabs:
+  /* Ratings, the app born @Channels. Its main number is the rolling average: the mean of the last 100 ratings received, whatever
+     the channel, out of 10 (every rating is kept from 1 to 10 whatever its booking site: five stars are doubled when a review is
+     brought in). Four tabs:
        ratings      every rating received, the latest first, a batch at a time, narrowed by channel, connection or property
        connections  each connection read: how many ratings it brought in, and their average
        channels     each channel in use: how many active listings are on it, its ratings and their average
@@ -1071,7 +1054,6 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
-    // (Shervin, 13 December 2026, 11:16 pm: the tab that was Properties is Listings, and the word is listing everywhere)
     const tab = query.tab === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns'].includes(query.tab) ? query.tab : 'ratings';
     if (query.property && !query.listing) query = { ...query, listing: query.property };
     // a rating's reservation and its guest are read with Reservations and People: the list does not wait long for them
@@ -1079,9 +1061,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
     // On Listings the window is each listing's own latest ratings, 10 unless another is chosen; the headline keeps the latest 100 of all
     const size = tab === 'listings' ? RT.WINDOW : RT.windowOf(query.window), each = tab === 'listings' ? (RT.WINDOWS.includes(N(query.window)) ? N(query.window) : RT.WINDOWS[0]) : 0;
-    // perfect and imperfect (Shervin, 11 December, 6:44 pm): a 10 out of 10, and everything else, among the latest that count
+    // perfect and imperfect: a 10 out of 10, and everything else, among the latest that count
     const mixOf = list => { const last = list.slice(0, size), perfect = last.filter(x => x.value >= 10).length; return { perfect, imperfect: last.length - perfect }; };
-    // the spread of the latest that count over the ratings 1 to 10 (Shervin, 11 December, 7:04 pm): a 7.5 is a 7, as the one-rating filter reads it
+    // the spread of the latest that count over the ratings 1 to 10: a 7.5 is a 7, as the one-rating filter reads it
     const spreadOf = list => { const n = Array(10).fill(0); for (const x of list.slice(0, size)) n[Math.min(10, Math.max(1, Math.floor(x.value))) - 1]++; return n; };
     const head = { ok: true, tab, rolling: RT.rolling(rows, size), mix: mixOf(rows), spread: spreadOf(rows), window: size, windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(rows, w) })), genie: on.size, unread: rows.filter(x => !isRead(x)).length };
     const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
@@ -1120,9 +1102,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // and the tasks suggested for it: still open, made, and done.
     if (tab === 'patterns') {
       const sum = new Map(K.patterns.map(p => [p.id, { lacking: 0, counting: 0, praised: 0, sum: 0, open: 0, made: 0, done: 0, last: 0, at: new Map(), fix: new Map() }]));
-      // Across the board (Shervin, 13 December 2026, 11:16 pm: "aggregate those patterns into what could be the potential
-      // solution across the board"): for each pattern, the listings it was found lacking at most, and what was suggested for
-      // it most often, the same words counted together however they were written
+      // Across the board: for each pattern, the listings it was found lacking at most, and what was suggested for it most
+      // often, the same words counted together however they were written
       const said = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       rows.forEach((x, i) => {
         for (const z of x.reasons) { const t = sum.get(z.p); if (!t) continue; if (z.feel > 0) t.praised++; else { t.lacking++; t.sum += x.value; if (i < size) t.counting++; if (x.at > t.last) t.last = x.at; const o = propOf(x); if (o) t.at.set(o.id, (t.at.get(o.id) || 0) + 1); } }
@@ -1151,11 +1132,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { ...head, rows: names.map(c => { const t = by.get(c) || { n: 0, sum: 0, last: 0 }; return { name: c, listings: on.get(c) || 0, ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last) }; })
         .sort((a, b) => b.ratings - a.ratings || b.listings - a.listings || a.name.localeCompare(b.name)) };
     }
-    // Listings (Shervin, 13 December 2026, 11:16 pm): "every listing only occupies a single line ... all the channels are
-    // reflected in each column ... the aggregate of their reviews, considering each property's last 10 reviews ... across
-    // different channels". Each listing: the average of its latest `each` ratings from every channel, and on each channel the
-    // average of its latest `each` ratings there, with how many made it. The rows are in the order of the listings' latest
-    // ratings; the columns are the channels ratings came from, the most rated first.
+    // Listings: "every listing only occupies a single line ... all the channels are reflected in each column ... the
+    // aggregate of their reviews, considering each property's last 10 reviews ... across different channels". Each listing:
+    // the average of its latest `each` ratings from every channel, and on each channel the average of its latest `each`
+    // ratings there, with how many made it. The rows are in the order of the listings' latest ratings; the columns are the
+    // channels ratings came from, the most rated first.
     const by = new Map();                                    // listing id → { all: [values, latest first], per: channel → [values], last }
     for (const x of rows) { const o = propOf(x); if (!o) continue; let t = by.get(o.id); if (!t) by.set(o.id, t = { all: [], per: new Map(), last: 0 });
       if (t.all.length < each) t.all.push(x.value); const c = t.per.get(x.site || '') || []; if (c.length < each) c.push(x.value); t.per.set(x.site || '', c); if (x.at > t.last) t.last = x.at; }
@@ -1184,10 +1165,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { items, total: rows.length, K };
   }
-  // For Genie Billing (apps/5733853.js; Shervin, 11 December, 7:02 pm): every property this member reads whose listing
-  // Genie was ever on for, with each stretch it was on (a link from @GenieActivated, until a chain voided it), the company
-  // of the connection that keeps it, and whether a PMS keeps it or only a booking site connected straight; and the stays
-  // booked at each, before taxes. A unit of a multi-unit Genie was on for earns for the multi-unit.
+  // For Genie Billing (apps/5733853.js): every property this member reads whose listing Genie was ever on for, with each
+  // stretch it was on (a link from @GenieActivated, until a chain voided it), the company of the connection that keeps it,
+  // and whether a PMS keeps it or only a booking site connected straight; and the stays booked at each, before taxes. A
+  // unit of a multi-unit Genie was on for earns for the multi-unit.
   async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever workspace the member is in
     const { r, st } = await begin(me, every);
     if (!st) return { props: [], stays: [], companies: [] };
@@ -1232,9 +1213,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const x of (await ratingRows(st)).filter(x => x.listing && live(x.listing))) { const t = x.tasks.find(k => low(k.tag) === want); if (t) return { rating: x, task: t, K: await ratingIds() }; }
     return null;
   }
-  /* Channels (the app born @ListingChannels; Shervin, 11 December, 1:06 pm): the booking sites each listing Genie is on for
-     is connected to, and whether each is live there and taking reservations. The more channels are live, the more the
-     listings are seen, so the app's number is their total.
+  /* Channels (the app born @ListingChannels): the booking sites each listing Genie is on for is connected to, and whether each
+     is live there and taking reservations. The more channels are live, the more the listings are seen, so the app's number is
+     their total.
 
      A property is a listing Genie is on for that is not a unit of one it is on for too; a channel a unit is connected to
      counts for its property, and a channel counts once for a property however many connections lead to it. What is known
@@ -1245,7 +1226,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      with its page there, its rating (the average of that property's ratings from that channel, out of 10), when it last
      brought a reservation and how many confirmed stays are still ahead. `missing`: the channels other properties are
      on and this one is not. */
-  // (Shervin, 13 December 2026, 11:05 pm: "live, no reservation in 90 days" a red ring, and "live, no reservation in 30 days" an orange one)
+  // (a red ring, and "live, no reservation in 30 days" an orange one)
   const QUIET_DAYS = 90, SOON_DAYS = 30;
   // (by which site it is: the ledger may call it otherwise than the import wrote it)
   const pageOn = (o, c, plan = null) => { const id = plan && plan.byName.get(c), set = id ? plan.seen.page.get(o.id + '|' + id) : null; if (set) return { url: set.url, set: true }; const k = siteKey(c), v = k === 'airbnb' ? o.f.AirbnbLink : k === 'bookingcom' ? o.f.BookingLink : k === 'vrbo' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
@@ -1263,9 +1244,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // by which site it is, whatever it is called on the ledger today (bookings.js): "VRBO" and "Vrbo" are one
   const siteKey = standing.siteOf;
   const statesOf = x => new Map(String(x.f.ChannelStatus || '').split('\n').map(l => { const i = l.indexOf(':'); return i > 0 ? [siteKey(l.slice(0, i)), l.slice(i + 1).trim()] : null; }).filter(Boolean));
-  // How a property stands on one channel (Shervin, 13 December 2026, 7:25 pm): as its PMS says. Live where the PMS says that
-  // connection is live and the listing that holds it is active and listed; not live where the listing that holds it is
-  // inactive or unlisted, or the PMS says the connection is not live; needing attention where the PMS's word is neither.
+  // How a property stands on one channel: as its PMS says. Live where the PMS says that connection is live and the listing that
+  // holds it is active and listed; not live where the listing that holds it is inactive or unlisted, or the PMS says the
+  // connection is not live; needing attention where the PMS's word is neither.
   // Where the PMS says nothing of the connection (another PMS, or before Guesty was read again), it is live while its listing is.
   // { state: 'live' | 'attention' | 'off', why, pms: the PMS's own word }
   const RESET_BELOW = 75;                                    // percent of a perfect live rating under which a listing needs a reset on that channel
@@ -1275,29 +1256,26 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // two connections to one site ("NOT_STARTED, COMPLETED"): the best of them is how the site stands
     const said = word ? word.split(',').map(w => pmsSays(w)).sort((a, b) => ['live', 'attention', 'off'].indexOf(a) - ['live', 'attention', 'off'].indexOf(b))[0] : 'live';
     if (said !== 'live') return { state: said, why: 'pms', pms: word };
-    // Live as the PMS says, and what its live page says (Shervin, 13 December 2026, 11:34 pm): "If the website URL is not
-    // there, you should flag that listing channel connection as needs attention ... You cannot verify the liveliness of
-    // the channel". So does a page the last reading found gone or closed.
+    // Live as the PMS says, and what its live page says: "If the website URL is not there, you should flag that listing
+    // channel connection as needs attention ... You cannot verify the liveliness of the channel". So does a page the last
+    // reading found gone or closed.
     if (plan) { const c = plan.byName.get(name), gone = c ? plan.seen.gone.get(holder.id + '|' + c) : null;
       if (gone) return { state: 'attention', why: 'gone', pms: word || undefined, gone: gone.said };
       const page = pageOn(holder, name, plan); if (!(page && page.url) && !(c && plan.pageless.has(c))) return { state: 'attention', why: 'nopage', pms: word || undefined };
-      // a live rating under RESET_BELOW percent (Shervin, 14 December 2026, 1:02 am: "If a listing rating on a given channel in the
-      // Channels app is below 75%, flag that listing ... as a listing that needs to be reset"): still live, and it needs a reset
+      // a live rating under RESET_BELOW percent: still live, and it needs a reset
       const s = c ? plan.seen.live.get(holder.id + '|' + c) : null, pct = s && s.n && s.rating !== null && s.of ? s.rating / s.of * 100 : null;
       // (never on a channel placed under @ChannelsWithoutReset: Airbnb, "very strict in listing resetting")
       if (pct !== null && pct < RESET_BELOW && !plan.resetless.has(c)) return { state: 'live', pms: word || undefined, reset: Math.round(pct) }; }
     return { state: 'live', pms: word || undefined };
   }
-  // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
-  // rest are tucked away under the grid: shown when asked for, with no expectation on them, and counted nowhere.
+  // A property counts when Genie is on for it and its PMS has it active and listed. The rest are tucked away under the grid:
+  // shown when asked for, with no expectation on them, and counted nowhere.
   const counts_ = o => yes(o.f.Active) === true && yes(o.f.Listed) === true;
-  /* What each channel is expected of (Shervin, 13 December 2026, 10:37 pm): "a checkbox underneath each channel ... when I
-     activate a channel, it's expecting all the listings that qualify for that channel to be connected to that channel",
-     and per cell "a customized override of whether that particular cell is not applicable, which means it would not count
-     towards the overall channel data ... If it's a dash, it means that it's missing, so that missing is going to count
-     towards the stats, but the N/A would not ... automatically, the listing should apply N/A to, for example, VRBO
-     listings that are not entire homes". And at 10:59 pm: "initially you would assume all the channels are activated. The
-     user then has the option to unselect the ones that they don't want to be counted." Three hidden types and one rule,
+  /* What each channel is expected of: "a checkbox underneath each channel ... when I activate a channel, it's expecting all the
+     listings that qualify for that channel to be connected to that channel", and per cell "a customized override of whether
+     that particular cell is not applicable, which means it would not count towards the overall channel data ... If it's a dash,
+     it means that it's missing, so that missing is going to count towards the stats, but the N/A would not ... automatically,
+     the listing should apply N/A to, for example, VRBO listings that are not entire homes". Three hidden types and one rule,
      each a user on the ledger (registry.js):
        @ChannelDeactivated    a link from the project the member is in (their own user for their personal one) to a
                               channel it does not count, written by a member who reads that project's connections. Every
@@ -1308,15 +1286,15 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
                               its units') is none of them is N/A there by itself. Vrbo takes Entire Home/Apt.
      A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
      project's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
-     it counts against the score. (From 10:37 pm to 11:05 pm a channel counted only once ticked, @ChannelActivated, retired.) */
+     it counts against the score. */
   async function chanIds() {
     const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
     return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo) };
   }
   async function planOf(st, r, me, props, units) {
-    // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more
-    // (14 December, 1:37 am), it reads what was set for any project the member's connections are shared with, and their own,
-    // and writes for the one most of those connections are in (else the member's own)
+    // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more,
+    // it reads what was set for any project the member's connections are shared with, and their own, and writes for the one
+    // most of those connections are in (else the member's own)
     const counts = new Map(); for (const c of r.conns) for (const w of (c.workspaces || [])) if (N(w) && N(w) !== me.id) counts.set(N(w), (counts.get(N(w)) || 0) + 1);
     const projects = [...[...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w), me.id], project = projects[0];
     const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E);
@@ -1355,7 +1333,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), links, said: v, at });
       else if (/^https:\/\/\S+$/.test(v)) seen.page.set(k, { link: N(l.id), url: v, at });
     }
-    // the channels that give no page address (Hopper; Shervin, 14 December 2026, 12:53 am): live there with none
+    // the channels that give no page address (Hopper): live there with none
     const resetless = new Set(K.noreset ? (await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.noreset, INCLUDE])).map(x => N(x.user_out)) : []);
     const pageless = new Set(K.nopage ? (await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.nopage, INCLUDE])).map(x => N(x.user_out)) : []);
     const takes = new Map();                                 // channel id → the room types it takes
@@ -1372,11 +1350,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const offNames = new Set([...off.keys()].map(c => name.get(c)));
     return { K, project, projects, byName, name, first, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
   }
-  /* Tasks from what needs attention (Shervin, 13 December 2026, 11:03 pm). Each task Channels makes is a post that references
-     @todo, @ChannelTask, its property and its channel, written by the member and given to them (_@), in their Channels
-     project in Tasks (a user under @workspace, listed under @ChannelTaskProjects), private to that project. A task is open
-     until its state is one @CompletedTasks lists (Finished, Cancelled); while one is open for a property and a channel, no
-     other is made for them. */
+  /* Tasks from what needs attention. Each task Channels makes is a post that references @todo, @ChannelTask, its property and
+     its channel, written by the member and given to them (_@), in their Channels project in Tasks (a user under @workspace,
+     listed under @ChannelTaskProjects), private to that project. A task is open until its state is one @CompletedTasks lists
+     (Finished, Cancelled); while one is open for a property and a channel, no other is made for them. */
   // this member's open Channels tasks, by property id|channel id → hashtag
   async function chanTasks(me, K, props, chans) {
     const out = new Map(); if (!K.task || !props.length || !chans.length) return out;
@@ -1393,10 +1370,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   // what needs attention on a cell that counts: missing, not live, or a state the PMS does not call live; null when it is live
   const needOn = (o, units, name, plan = null) => { const holder = channelsOf(o, units.get(o.id) || []).get(name); if (!holder) return { kind: 'missing' }; const at = chanOf(holder, name, plan); return at.reset ? { kind: 'reset', reset: at.reset } : at.state === 'live' ? null : { kind: at.state, why: at.why, pms: at.pms, gone: at.gone }; };
-  // Two changes Shervin said yes to (16 December 2026, 12:10 pm):
-  //   (c) a channel with confirmed reservations still ahead counts as live, whatever the PMS's word (Guesty says NOT_STARTED on
+  // Two rules beyond its word: a channel with confirmed reservations still ahead counts as live, whatever the PMS's word (Guesty says NOT_STARTED on
   //       an Airbnb listing that is taking bookings)
-  //   (a) a site Guesty calls DISCONNECTED and nothing else is one never set up (Google, on nearly every listing): not
+  //   a site Guesty calls DISCONNECTED and nothing else is one never set up (Google, on nearly every listing): not
   //       applicable, counted nowhere, unless reservations are ahead on it
   // ahead: property id|channel (lower case) → how many confirmed stays end after today
   function aheadOf(st, mine, today) {
@@ -1449,8 +1425,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       anyBooking = true;
       const t = came.get(key(p.id, c)) || { last: '', ahead: 0, n: 0, list: [] }, at = day(o.f.BookedAt) || day(o.f.CheckInDate), out = day(o.f.CheckOutDate);
       t.n++; if (at && at > t.last && at <= today) t.last = at; if (standing.sure(status) && out && out > today) t.ahead++;
-      // for a quick look from the cell (Shervin, 13 December 2026, 10:38 pm): "the last three reservations of that channel and
-      // the listing, with simply the dates, the guest name, and the total of the reservation"; the latest booked first
+      // for a quick look from the cell: "the last three reservations of that channel and the listing, with simply the dates,
+      // the guest name, and the total of the reservation"; the latest booked first
       t.list.push({ h: o.handle, at, in: day(o.f.CheckInDate), out, guest: o.f.GuestName || '', total: totalOf(o.f), cur: o.f.Currency || '', status: (o.o.ReservationStatus || [])[0] || '' });
       came.set(key(p.id, c), t);
     }
@@ -1495,11 +1471,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
           takes: takes.length ? takes : undefined, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
       tucked, rows };
   }
-  // A channel ticked or unticked for the project a member is in, and the override of many cells at once, by a member signed
-  // in on the site (server.js): { do: 'activate', channel: id, on, confirmed } or { do: 'cells', cells: [{ listing: handle,
-  // channel: id }], set: 'auto' | 'na' | 'counts', confirmed } (Shervin, 13 December 2026, 10:59 pm: "they can keep clicking
-  // on multiple cells ... Through a dropdown, I can change all their statuses"). What takes something back (a channel
-  // unticked, an override taken away) is confirmed in a second step; an override is taken back by voiding every link that set it.
+  // A channel ticked or unticked for the project a member is in, and the override of many cells at once, by a member signed in on
+  // the site (server.js): { do: 'activate', channel: id, on, confirmed } or { do: 'cells', cells: [{ listing: handle, channel: id
+  // }], set: 'auto' | 'na' | 'counts', confirmed }. What takes something back (a channel unticked, an override taken away) is
+  // confirmed in a second step; an override is taken back by voiding every link that set it.
   const MOST_CELLS = 2000;
   // What a loop that references @LiveRatings opens (server.js, liveRatingsRun): for every listing Genie is on for, every
   // channel it is connected to with a page address, the listing that holds the connection and the address. And what it found,
@@ -1508,7 +1483,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const { r, st } = await begin(me);
     if (!st || !(await ensure(st, ['listings'], 120000))) return null;
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), out = [];
-    // and each listing's license numbers, to look for on its live pages (Licenses, 14 December 2026)
+    // and each listing's license numbers, to look for on its live pages (Licenses)
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
     const lics = await licSeenOf(st, props, readsOf), src = await licSources(me, props);
     let nopage = 0;
@@ -1552,10 +1527,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, license numbers shown on ' + shown + ' and not on ' + missing + ', in ' + rows.length + ' chains');
     return { changed, gone, back, shown, missing };
   }
-  /* Licenses (Shervin, 14 December 2026, 12:30 am; what it shows, 2:29 am). The listings that count, as in Channels (Genie on,
-     active and listed in the PMS), each with its license as its PMS holds it (PMSLicenses, a part of each listing, read through
-     a connection given Read or Read and write for it): its local and its provincial or federal number, when it expires, who
-     holds it (by the name the PMS gives, found among the team users and home owners), and the holder's email and phone.
+  /* Licenses. The listings that count, as in Channels (Genie on, active and listed in the PMS), each with its license as its PMS
+     holds it (PMSLicenses, a part of each listing, read through a connection given Read or Read and write for it): its local and
+     its provincial or federal number, when it expires, who holds it (by the name the PMS gives, found among the team users and
+     home owners), and the holder's email and phone.
      "The only way you want to allow the user to set the license is if you can sync it back to the PMS": a license is changed
      here only through a connection given Read and write whose PMS takes the change (apps/3900164.js licensing); everywhere else it
      is read only, and changed at the PMS, then synchronized. Against the three channels that show a listing's registration:
@@ -1639,8 +1614,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       sources: src.conns.filter(c => [...src.of.values()].includes(c)).map(c => ({ conn: c.handle, name: c.name, pms: c.pms, perm: c.perm, writes: c.writes, can: c.can, own: c.own, running: c.running })),
       syncing: src.conns.some(c => c.running && c.perm !== 'none') || undefined, rows };
   }
-  // Who can hold a license (Shervin: "one of the team members or homeowners ... the two lists that we auto-search"): the team
-  // users and home owners the member's connections brought in, the listing's own owners first, each with their email and phone
+  // Who can hold a license: the team users and home owners the member's connections brought in, the listing's own owners
+  // first, each with their email and phone
   async function licenseHolders(me, query = {}) {
     const { st } = await begin(me);
     if (!st) return { ok: true, rows: [] };
@@ -1680,8 +1655,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (!licensing) throw new Say(Sx('SayLicensesCannotBeSynchronizedOnThisServer', "Licenses cannot be synchronized on this server"));
     return { ok: true, ...(await licensing.sync(site, me)) };
   }
-  // The resets asked for, made into tasks by themselves (Shervin, 14 December 2026, 1:02 am: "A task would be created for that
-  // listing to be reset, so the counter starts fresh"): every cell that counts and needs a reset, with no task open for it,
+  // The resets asked for, made into tasks by themselves: every cell that counts and needs a reset, with no task open for it,
   // given to the member in their Channels project as the Needs attention window makes them. Run after the live pages are read.
   async function resetTasks(site, me) {
     const { r, st } = await begin(me);
@@ -1735,8 +1709,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       }
       said = { set: to, cells: seen.size, changedCells: todo.length };
     } else if (body.do === 'tasks') return chanTasksMake(site, me, plan, props, units, body);
-    // A page address given by hand (Shervin, 13 December 2026, 11:34 pm: "make sure that you have the listing URL for all the
-    // listings across all the channels"): where the PMS gives none, so the live rating can be read. An empty one takes it back.
+    // A page address given by hand: where the PMS gives none, so the live rating can be read. An empty one takes it back.
     else if (body.do === 'page') {
       const o = props.find(p => low(p.handle) === low(String(body.listing || '').replace(/^@/, ''))), cid = N(body.channel), url = String(body.url || '').trim();
       if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
@@ -1818,12 +1791,12 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
     if (!st) return 0;
-    if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing (15 December 2026)
-    if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license (14 December 2026)
+    if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing
+    if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license
     if (what === 'reservations') {
-      // Confirmed reservations that will check out in the future (Shervin, 10 December, 2:14 pm): every guest staying now
-      // and every guest still to arrive, of the listings Genie is on for (11 December). A guest checking out today has left by the count's
-      // reckoning, as a night count has it; a stay checked in is still a confirmed one.
+      // Confirmed reservations that will check out in the future: every guest staying now and every guest still to arrive, of the
+      // listings Genie is on for. A guest checking out today has left by the count's reckoning, as a night count has it; a stay
+      // checked in is still a confirmed one.
       if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null;
       const today = day(opts.day) || vancouverDay(), live = liveOf(st, await genieOf(st));
       let n = 0;
@@ -1834,10 +1807,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       }
       return n;
     }
-    // Multi Calendar (Shervin, 13 December, 7:23 pm): the guests staying now, checked in on or before today and leaving after it,
-    // in a confirmed reservation of a listing Genie is on for
-    // the listings Genie is on for, among those this member reads: with one, Calendar and Reservations offer Multi Calendar
-    // (Shervin, 18 December 2026, 5:55 am). null while the listings are still being read
+    // Multi Calendar: the guests staying now, checked in on or before today and leaving after it, in a confirmed reservation of a
+    // listing Genie is on for the listings Genie is on for, among those this member reads: with one, Calendar and Reservations
+    // offer Multi Calendar. null while the listings are still being read
     if (what === 'genie') { if (!(await ensure(st, ['listings'], 2500))) return null; return (await genieOf(st)).size; }
     if (what === 'staying') {
       if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null;
@@ -1852,21 +1824,20 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     // Ratings: the rolling average, the last hundred ratings received out of 10, to one decimal; no number before the first rating
     if (what === 'ratings') { if (!(await ensure(st, ['listings'], 3000))) return null; const live = liveOf(st, await genieOf(st)), v = rollingOf((await ratingRows(st)).filter(x => x.listing && live(x.listing))).rating; return v === null ? null : Math.round(v * 10) / 10; }
-    // Listings: the ones Genie is on for (Shervin, 11 December, 10:47 am), a unit of an activated multi-unit included, as the page's own "Genie on" counts
+    // Listings: the ones Genie is on for, a unit of an activated multi-unit included, as the page's own "Genie on" counts
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }
       return n; }
     // Channels: the share of the channels of the properties that count (Genie on, active and listed in the PMS) that are live
-    // and working as their PMS says, out of 100 (Shervin, 13 December 2026, 7:25 pm; until then every live channel added up)
-    // (13 December 2026, 10:37 pm: of the cells that count, as the page reckons it: an N/A one never does, and once a channel is
-    // activated, a property that qualifies and is missing from it counts against the score: grade())
+    // and working as their PMS says, out of 100 (of the cells that count, as the page reckons it: an N/A one never does, and
+    // once a channel is activated, a property that qualifies and is missing from it counts against the score: grade())
     if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units, mine } = propertiesOf(st, await genieOf(st)), g = grade(st, await planOf(st, (await begin(me)).r, me, props, units), props, units, aheadOf(st, mine, vancouverDay()));
       return g.of ? Math.round(g.total / g.of * 100) : null; }
     return null;
   }
 
   // for the health page and the log: how much is kept, never what
-  /* ---------- what making a booking needs (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm) ---------- */
+  /* ---------- what making a booking needs (apps/3900264.reserve.js) ---------- */
   // Of what a member's connections brought in, in the project they are in: every listing with the connections that keep it
   // and the owners it names; one booking opened, to make another like it; one person; and the bookings the ledger holds on
   // a listing over some nights. { none } with nothing to read, { loading } while it is still being read after `wait`.

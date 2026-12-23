@@ -1,7 +1,7 @@
 /* Mench protocol engine: the grammar, the ledger and the reader, with no DOM.
    The four tables follow db/schema.sql exactly. Runs in a browser and in Node.
-   A chain's kind is never stored: it follows from its type. No chain carries a hash (Shervin, 10 December 2026): a
-   chain, once written, is never changed (here it is frozen; in the database a guard refuses the change). */
+   A chain's kind is never stored: it follows from its type. No chain carries a hash: a chain, once written, is
+   never changed (here it is frozen; in the database a guard refuses the change). */
 const Mench = (() => {
   'use strict';
 
@@ -345,7 +345,7 @@ const Mench = (() => {
         else if (h === 'InputNumber') s.input = 'number';
         else if (h === 'InputDate') s.input = 'date';
         else if (h === 'required') s.required = true;
-        else if (h === 'ViewPerStart') s.perStart = true;           // done again from every start (Shervin, 10 December)
+        else if (h === 'ViewPerStart') s.perStart = true;           // done again from every start
         else if (h === 'MinSelection') s.min = parseInt(m.value, 10) || null;
         else if (h === 'MaxSelection') s.max = parseInt(m.value, 10) || null;
       }

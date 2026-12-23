@@ -1,8 +1,4 @@
-// Names that follow a rename (Shervin, 14 December 2026, 1:44 am: "every time a handle or a hashtag is changed ... update
-// ... to reflect the new handle or hashtag ... On chain, all the user and post references would use hashtag ID and @ ID
-// ... Changing the handle text or the hashtag text would not change the ID ... This process needs to happen every time an
-// edit happens across the board ... Go through all the posts right now and make sure all the user and handle, user and
-// post references are reflecting live handles.")
+// Names that follow a rename
 //
 // How a reference is kept. A post written through the engine (publish.js) stores each reference as an id, @123 or #456,
 // in its body on the chain and in mench.posts, and the name is put back whenever the post is shown: a rename needs nothing

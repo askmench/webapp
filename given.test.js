@@ -1,4 +1,4 @@
-// Who wrote a note, who runs it, who does it (given.js; Shervin, 22 December 2026, 1:30 pm: "Stop naming me as admin of my own tasks")
+// Who wrote a note, who runs it, who does it (given.js)
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const given = require('./given');

@@ -1,7 +1,7 @@
-// Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): "When I go on a certain user and that user is referenced in many
-// posts, as long as I'm the admin of that user and also the admin of the posts, I should be given an option to mass edit
-// ... that would open up a modal of that user and all the posts that that user has been explicitly referenced in. A text
-// field with their value showing would allow me to quickly edit those values in one go and then save them all."
+// Mass Edit Links: "When I go on a certain user and that user is referenced in many posts, as long as I'm the admin of that
+// user and also the admin of the posts, I should be given an option to mass edit ... that would open up a modal of that
+// user and all the posts that that user has been explicitly referenced in. A text field with their value showing would
+// allow me to quickly edit those values in one go and then save them all."
 //
 // A link from a post to a user carries a value only when the post names the user at the start of a line: the rest of that
 // line is the value ("@FixedPayoutCAD 90"). A value is changed where it is written, in the post's words, so saving here is

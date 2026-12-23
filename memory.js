@@ -2,10 +2,7 @@
 // Memory: what the server has read of the ledger's sources and of the lists they stand in, kept, so that a page asks the
 // database nothing for them. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Shervin, 22 December 2026, 10:36 am: "for these sources and notes that are used in the codebase, they must be cached and
-   updated once every 5 or 10 minutes or so (and not constantly read from the database to slow the codebase down)".
-
-     kept(sql, args)     answers a question about sources and the links between two sources (what one is called, what stands
+/* kept(sql, args)     answers a question about sources and the links between two sources (what one is called, what stands
                          under it) from memory: the first who asks waits for the database, everybody after is answered at once
      kept.made(key, f)   the same for something made of such answers (the menus, the words of the site): f is run once, and
                          again only when one of the answers it read has changed

@@ -1,7 +1,6 @@
-/* Checkout cleaning tasks, kept in step with the reservations (Shervin, 14 December 2026, 10:42 pm: "run that loop
-   yourself, read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks"). What his
-   loop #SyncCheckoutCleaningTasksRelated asks, done by Mench itself, with no AI asked: an agent a loop asks is given the
-   loop's words and nothing the connections brought in, so it never saw a reservation.
+/* Checkout cleaning tasks, kept in step with the reservations. What his loop #SyncCheckoutCleaningTasksRelated asks, done by
+   Mench itself, with no AI asked: an agent a loop asks is given the loop's words and nothing the connections brought in, so it
+   never saw a reservation.
 
    Every run, as the member it runs for (a loop's writer, or the member who presses it):
      the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
@@ -15,8 +14,7 @@
                     it), and answers the loop that made it
      the cleaners   the members placed under the task group who are not its managers: a manager is the group's maker,
                     an administrator of the site, or someone placed under every task group these listings name that holds
-                    more than one person besides its maker and the administrators (Shervin, 10:52 pm: only the cleaners, since a fixed payout is shared among
-                    everyone a task is given to; 15 December, 9:06 am: a group of one, as @NadineTasks, does not count)
+                    more than one person besides its maker and the administrators (only the cleaners, since a fixed payout is shared among everyone a task is given to; a group of one does not count)
      no cleaning    a reservation cancelled (or declined, expired, an inquiry), or extended: the same guest checks in again
                     at the same listing on the day they check out. Its task, while still open, is Cancelled, and the
                     people it is given to are told why in a comment on it
@@ -27,7 +25,7 @@
 const Sx = require('./say');
 const skill = require('./skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
-const MENTION = 31835, INCLUDE = 4230, VOID = 44395, ADMIN_MARK = '_@';
+const MENTION = 31835, INCLUDE = 4230, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
@@ -44,17 +42,16 @@ const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.m
 // words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-// A cleaning task's title (Shervin, 15 December 2026, 10:00 am: "{guest_name} Checkout Clean {property_nickname}" ... "add this
-// note to the loop that creates them"). The loop that runs the sync references @CheckoutTaskTitle followed by the title; without
-// it, this. Each {name} is filled in; one it does not know is left as written. A loop written before that source was says it
-// as it did then, on a line of its words, Task title: "…" (no word of a note written since decides anything).
+// A cleaning task's title. The loop that runs the sync references @CheckoutTaskTitle followed by the title; without it, this.
+// Each {name} is filled in; one it does not know is left as written. A loop written before that source was says it as it did
+// then, on a line of its words, Task title: "…" (no word of a note written since decides anything).
 const TITLE = '{guest_name} Checkout Clean {property_nickname}';
 const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || TITLE : TITLE; };
 const nameFor = (k, x) => ({ guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname, listing_title: x.title,
   checkout_date: x.day ? dayName(x.day) : '', confirmation_code: x.code })[k.toLowerCase()];
 const fillTitle = (format, x) => String(format || TITLE).replace(/\{\s*([a-z_]+)\s*\}/gi, (all, k) => { const v = nameFor(k, x); return v === undefined ? all : String(v || ''); }).replace(/\s+/g, ' ').trim();
 // The same names in the check-in and cleaner instructions a PMS keeps for a listing, which the PMS fills in when it sends them:
-// 75 of 77 cleanings told their cleaner to open "…?p={listing_nickname}" (found 22 December 2026). In a web address the name is
+// 75 of 77 cleanings told their cleaner to open "…?p={listing_nickname}". In a web address the name is
 // written as an address takes it. One with nothing to say, or that is not known here, is left as it stands.
 const fillNames = (text, x) => String(text || '').replace(/https?:\/\/\S+|\{+\s*[a-z_]+\s*\}+/gi, part => part.replace(/\{+\s*([a-z_]+)\s*\}+/gi, (all, k) => {
   const v = nameFor(k, x); return v === undefined || !String(v || '').trim() ? all : /^https?:/i.test(part) ? encodeURIComponent(String(v).trim()) : plain(v); }));
@@ -64,10 +61,9 @@ function times(b) {
   return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== START ? start : '' };
 }
 // The managers among the people of these task groups: whoever is placed under every one of them that has more than one
-// person in it (Shervin, 15 December 2026, 9:06 am: Amir Omidvar and Jack Byrne are under every group but @NadineTasks,
-// which holds Nadine alone; they are managers, and a group of one says nothing about who manages). The people given are
-// each group's own apart from its maker and the site's administrators (@NadineTasks holds Shervin too). With fewer than
-// two such groups, nobody is told apart this way. (exported for the tests)
+// person in it (managers are under every group, and a group of one says nothing about who manages). The people given
+// are each group's own apart from its maker and the site's administrators. With fewer than two such groups, nobody is
+// told apart this way. (exported for the tests)
 function managersOf(groups) {
   const shared = groups.filter(g => g.people.length > 1);
   return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
@@ -197,9 +193,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
           try { if (!dry) await tasks.edit(site, me, { task: task.hashtag, title: want }); report.retitled.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out }); }
           catch (e) { report.notes.push('#' + task.hashtag + ': its title was not changed (' + String(e.message || e).slice(0, 80) + ')'); }
         }
-        // every step of its template (Shervin, 15 December 2026, 9:58 am: "Those tasks have no checklists ... assign those
-        // specific checklists, originally based on the task templates"): a step its template has that it lacks is added
-        // and the names its instructions leave open ({listing_nickname}, {confirmation_code}), in one made before they were filled in
+        // every step of its template: a step its template has that it lacks is added and the names its instructions leave open
+        // ({listing_nickname}, {confirmation_code}), in one made before they were filled in
         const steps = t ? fromTemplate(t, dueH, startH).steps : [], src = await sourceOf(site, me, task.hashtag);
         if (src !== null) { const filled = fillNames(src, namesOf(x, l)), had = new Set(src.split('\n').map(handleIn).filter(Boolean)), add = steps.filter(st => !had.has(handleIn(st)));
           const next = add.length ? filled.replace(/\s+$/, '') + '\n' + add.join('\n') : filled;
@@ -214,8 +209,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         continue;
       }
       // a new task: a copy of the template. None for a cleaning whose time has passed (a checkout earlier today), and none
-      // where a task for this room on this day is already in its task group, made by hand or imported (from Monday.com, 8
-      // December): that one is left as it is, and named in the report
+      // where a task for this room on this day is already in its task group, made by hand or imported: that one is left as
+      // it is, and named in the report
       if (x.due <= nowAt) { report.past++; continue; }
       if (dayTask.has(x.b.listing + ' ' + x.b.out)) { report.already.push({ hashtag: dayTask.get(x.b.listing + ' ' + x.b.out), listing: l.title, day: x.b.out }); continue; }
       if (g) { const there = await madeBefore(g, l, x.b.out); if (there) {
@@ -255,13 +250,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       ORDER BY p.id DESC LIMIT 1`, [N(k.todo), g.id, N(k.duedate), l.title, day]);
     return r ? r.hashtag : '';
   }
-  /* A cleaning made by hand or imported (from Monday.com, 8 December) for that room on that day, taken over by the sync
-     (Shervin, 15 December 2026, 9:58 am: "Those tasks have no checklists ... go back and assign those specific checklists,
-     originally based on the task templates"): written again as the sync writes one, with the listing's template (its words,
-     its steps, its payout and minutes) and instructions, its title as the loop says, when it starts and is due by the sync's
-     rule, and the listing and the reservation it is for, so every run after keeps it in step. What it was called stays in
-     its words; the people it was given to, its group and its other references stay as they were. Only an open task the
-     member the sync runs for wrote; its people are told in a comment. Gives what was done, or null. */
+  /* A cleaning made by hand or imported for that room on that day, taken over by the sync: written again as the sync writes
+     one, with the listing's template (its words, its steps, its payout and minutes) and instructions, its title as the loop
+     says, when it starts and is due by the sync's rule, and the listing and the reservation it is for, so every run after
+     keeps it in step. What it was called stays in its words; the people it was given to, its group and its other references
+     stay as they were. Only an open task the member the sync runs for wrote; its people are told in a comment. Gives what
+     was done, or null. */
   async function adopt(site, me, tag, l, x, t, title, { dueH, startH, loop, dry, tell }) {
     const one = await tasks.one(site, me, tag).catch(() => null);
     if (!one || one.locked || !one.hashtag || ['Finished', 'Cancelled'].includes(one.state || 'Pending')) return null;

@@ -1,12 +1,12 @@
-// App 7703989 on mench.com: Unassign (@Unassign), as it was named on 16 December 2026.
-/* Unassign (Shervin, 16 December 2026, 1:48 am): "Create a new loop that runs every 1 hour. It looks for all the reservations
-   that I have connected and tries to find the reservations on Guesty that are unassigned, which could only happen to the
-   parent of multi-units ... reservations should never be assigned to [the parent] because they only should be assigned to
-   the child units. If they are assigned to the parent unit, that means they're parked there, waiting for them to be
-   assigned to the child unit. We want to have a new app called Unassign ... show all the unassigned reservations currently.
-   The loop every hour is also going to search explicitly to see if there are any reservations, and it's going to put them
-   in the unassigned, mapping them to unassigned ... If it's detecting anything, it's going to create a new task, and that
-   new task should be assigned to the administrator of that project to deal with that unassigned."
+// App 7703989 on mench.com: Unassign (@Unassign).
+/* Unassign: "Create a new loop that runs every 1 hour. It looks for all the reservations that I have connected and tries to
+   find the reservations on Guesty that are unassigned, which could only happen to the parent of multi-units ... reservations
+   should never be assigned to [the parent] because they only should be assigned to the child units. If they are assigned to
+   the parent unit, that means they're parked there, waiting for them to be assigned to the child unit. We want to have a new
+   app called Unassign ... show all the unassigned reservations currently. The loop every hour is also going to search
+   explicitly to see if there are any reservations, and it's going to put them in the unassigned, mapping them to unassigned
+   ... If it's detecting anything, it's going to create a new task, and that new task should be assigned to the administrator
+   of that project to deal with that unassigned."
 
    On the ledger:
      @Unassigned      the list: each booking parked on a multi-unit is placed under it (an include link, written as whoever
@@ -44,7 +44,6 @@ function closing(x) {
 module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
   const Say = pub.Say;
   async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
-  const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
 
   // the bookings on the list now: booking id → the link that places it
   async function listed(k) {

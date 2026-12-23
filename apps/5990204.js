@@ -1,10 +1,10 @@
-// App 5990204 on mench.com: Drive (@Drive), as it was named on 15 December 2026. Until then this file was drive.js.
+// App 5990204 on mench.com: Drive (@Drive).
 'use strict';
-// Drive (Shervin, 12 December 2026, 4:08 and 4:09 pm): "a collection of a few other apps and files that are uploaded to any
-// of the Mench domains and live on-chain. ... once I get to my drive, I'll see all of my files, along with all the sheets,
-// documents, and presentations that I have", and "every time a post is viewed or tried to be opened by a sheet, doc, or
-// presentation, that automatically creates that link and remembers that for the future. Whoever accesses that post now, that
-// link should more prominently show right below the post".
+// Drive: "a collection of a few other apps and files that are uploaded to any of the Mench domains and live on-chain. ...
+// once I get to my drive, I'll see all of my files, along with all the sheets, documents, and presentations that I have", and
+// "every time a post is viewed or tried to be opened by a sheet, doc, or presentation, that automatically creates that link
+// and remembers that for the future. Whoever accesses that post now, that link should more prominently show right below the
+// post".
 //
 // On the ledger, and nowhere else:
 //   @Drive            the app. The apps it collects are the users placed under it, in the order of those links: @sheet, @doc
@@ -28,24 +28,23 @@ const { idsOf } = require('../born');
 const INCLUDE = 4230, VOID = 44395;
 const BORN = { app: 'Drive', type: 'DriveShortcut' };
 const OPENS = ['forms', 'sheet', 'doc', 'presentation'];      // the apps this code can open on a post, by the handles they were born with
-// Forms (Shervin, 12 December, 5:08 pm): "a new type in Drive called forms, which are all the posts that reference start.
-// They start a form ... it's where the form begins", and "a whole new app called Forms ... similar to Sheets, Documents,
-// and Presentation. Those 4 apps load a tree of posts that they represent, and they dynamically manage that tree." A form
-// is a post that references @Start: the tree it leads to is the form, each post a step, what a step asks said by the
-// post itself, and which step comes next decided by what is picked. @Forms opens it; it is the first of Drive's apps.
-// The apps Drive keeps without their being opened (Shervin, 12 December, 5:09 pm): an agreement is kept once it is whole,
-// signed and gone through to its end, and apps/7660434.js writes that shortcut (keep) and takes it back (unkeep).
+// Forms: "a new type in Drive called forms, which are all the posts that reference start. They start a form ... it's
+// where the form begins", and "a whole new app called Forms ... similar to Sheets, Documents, and Presentation. Those 4
+// apps load a tree of posts that they represent, and they dynamically manage that tree." A form is a post that references
+// @Start: the tree it leads to is the form, each post a step, what a step asks said by the post itself, and which step
+// comes next decided by what is picked. @Forms opens it; it is the first of Drive's apps. The apps Drive keeps without
+// their being opened: an agreement is kept once it is whole, signed and gone through to its end, and apps/7660434.js
+// writes that shortcut (keep) and takes it back (unkeep).
 const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => String(h).toLowerCase();
-// Drive's folders are the followers of @Drive on the ledger, in their order, each drawn with its own name and picture
-// (Shervin, 13 December 2026, 7:33 pm: "those 8 files are not reflective in the user @Drive which only has 5 followers ...
-// add those three missing followers, and then make sure to use the icons of the followers exactly"). Besides the apps,
-// three: the users a member made (@users), the posts they wrote (@posts), and their files (@Uploads, born @media), My Data's kept files
-// among them. A follower this code has no folder for is left out. [the handle a follower was born with, its folder]
-const FOLDERS = [['users', 'users'], ['posts', 'posts'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // 7:41 pm: the member's credentials too
+// Drive's folders are the followers of @Drive on the ledger, in their order, each drawn with its own name and picture. Besides
+// the apps, three: the users a member made (@users), the posts they wrote (@posts), and their files (@Uploads, born @media), My
+// Data's kept files among them. A follower this code has no folder for is left out. [the handle a follower was born with, its
+// folder]
+const FOLDERS = [['users', 'users'], ['posts', 'posts'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // the member's credentials too
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
-  const { Say, Refuse } = pub;
+  const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
@@ -105,10 +104,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     return out.length ? out : null;
   }
 
-  // A member's Drive: all they have on the chain, newest first. Seven folders (Shervin, 12 December, 4:43 and 5:08 pm): the
-  // users they made, the posts they wrote (most were never opened with one of Drive's apps), the files they sent, the
-  // forms they wrote or opened, and the posts they opened as a sheet, a document or a presentation. `tab` is users, posts, files, one of Drive's apps (by the handle it
-  // was born with), or nothing for everything. Ids on the ledger grow with time, so a page ends at an id.
+  // A member's Drive: all they have on the chain, newest first. Seven folders: the users they made, the posts they wrote (most
+  // were never opened with one of Drive's apps), the files they sent, the forms they wrote or opened, and the posts they opened
+  // as a sheet, a document or a presentation. `tab` is users, posts, files, one of Drive's apps (by the handle it was born with),
+  // or nothing for everything. Ids on the ledger grow with time, so a page ends at an id.
   async function mine(me, { tab = '', before = '', n = 30 } = {}) {
     const k = await known(), most = Math.min(Math.max(N(n) || 30, 1), 60), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0;
     const kinds = Object.values(FILE_KIND), asked = String(tab || '').toLowerCase(), want = asked === 'data' ? 'files' : asked, one = k.byKey.get(want);      // My Data's files are in Files now (an old address still opens it)
@@ -123,14 +122,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const formsApp = k.byKey.get('forms'), onForms = !!one && one.key === 'forms'; let ownForms = 0;
     const MYFORMS = formsApp && START ? `FROM mench.posts p WHERE ${FORM('p')} AND (p.creator = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL))` : '';
     if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); set('forms', c.n); ownForms = c.own; }
-    // The Agreements folder (22 December 2026): every agreement of theirs, signed or not (apps/7660434.js, folder). One they
-    // wrote is a note of theirs too, so it is counted once in the total, as a form is.
+    // The Agreements folder: every agreement of theirs, signed or not (apps/7660434.js, folder). One they wrote is a note of
+    // theirs too, so it is counted once in the total, as a form is.
     const agrees = k.byKey.get('agreements'), onAgrees = !!one && one.key === 'agreements', signs = agrees ? await agreements(me, { from: onAgrees ? from : 0, most: onAgrees ? most + 1 : 0 }).catch(() => null) : null;
     if (signs) set('agreements', signs.n);
     const FILES = `FROM mench.links f JOIN mench.users u ON u.id = f.user_out WHERE f.user_in = ANY($2) AND f.type = ${INCLUDE} AND f.post_in IS NULL AND f.post_out IS NULL AND u.creator = $1`;
     const sent = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
-    // The files of what the member brought in from other AI services (apps/7663199.js; Shervin, 13 December): each import whose
-    // file is kept, sealed. They are in Files with the rest (7:33 pm). An import is a user of theirs too, so it is counted once in the total.
+    // The files of what the member brought in from other AI services (apps/7663199.js): each import whose file is kept, sealed.
+    // They are in Files with the rest. An import is a user of theirs too, so it is counted once in the total.
     const kept = await data(me, onFiles ? from : 0, most + 1).catch(() => ({ n: 0, rows: [] }));
     set('files', sent + (N(kept.n) || 0));
     set('credentials', N(await credentials(me).catch(() => 0)) || 0);      // the vault's own list is what the folder shows (the page reads it from /api/vault)

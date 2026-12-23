@@ -1,7 +1,6 @@
 // App 7694841 on mench.com: Context Server (@ContextServer).
 'use strict';
-// Context Server (Shervin chose it on 15 December 2026, the eighteenth of the twenty context ideas, and greenlit it on
-// 16 December): "Claude, ChatGPT and other AI apps connect to Mench and are given the same context Mench would tell:
+// Context Server: "Claude, ChatGPT and other AI apps connect to Mench and are given the same context Mench would tell:
 // instructions, skills, memory and knowledge. They send back memories and results as posts."
 //
 // An app outside Mench reaches it as before: through /mcp or the API, signed in once or with a key its member made
@@ -29,9 +28,9 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const N = Number, VOID = 44395;
 const BORN = { app: 'ContextServer', type: 'ContextServed' };
 const KINDS = ['instructions', 'skills', 'memory', 'knowledge'], LEVELS = ['off', 'open', 'all'];
-// The connections line (acts.js; Shervin, 18 December 2026, choosing "Same line for outside apps"): what its member connected
-// on Mench and what an AI there may do through each, given to an app outside Mench as a fifth thing it may be given. On
-// or off, and off until its member turns it on: the user it is kept at is the field of AI Settings that switches the line.
+// The connections line (acts.js): what its member connected on Mench and what an AI there may do through each, given to an
+// app outside Mench as a fifth thing it may be given. On or off, and off until its member turns it on: the user it is kept at
+// is the field of AI Settings that switches the line.
 const LINE = 'connections', LINE_BORN = 'aiconnectionsline', LINE_LEVELS = ['off', 'open'];
 const MOST = { ask: 8000, each: 6000, memory: 600, file: 60000 };
 

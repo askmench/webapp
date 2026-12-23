@@ -1,8 +1,8 @@
-  /* Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; apps/7722704.js, extension/). The app's page hands out the
-     extension, says how to install it, lists the browsers a member connected (each disconnected, asked first), and is where
-     a browser is connected: the extension opens it with a word of its own (?pair=), the member presses Connect, and the key
-     made for that browser is handed to the extension through the page itself (window.postMessage, answered by the
-     extension's script on this site), never put in an address. */
+  /* Mench for Chrome (apps/7722704.js, extension/). The app's page hands out the extension, says how to install it, lists
+     the browsers a member connected (each disconnected, asked first), and is where a browser is connected: the extension
+     opens it with a word of its own (?pair=), the member presses Connect, and the key made for that browser is handed to
+     the extension through the page itself (window.postMessage, answered by the extension's script on this site), never put
+     in an address. */
   const MFC_OS = [[/Mac OS X/, 'mac'], [/Windows/, 'windows'], [/CrOS/, 'chromeos'], [/Android/, 'android'], [/Linux/, 'linux']], MFC_BROWSER = [[/Edg\//, 'edge'], [/Brave/, 'brave'], [/OPR\//, 'opera'], [/./, 'chrome']];
   const mfcName = () => { const ua = navigator.userAgent, pick = list => (list.find(x => x[0].test(ua)) || [null, ''])[1], os = menuSay('BrowserSystems', pick(MFC_OS)), b = menuSay('Browsers', navigator.brave ? 'brave' : pick(MFC_BROWSER)); return os ? b + ' · ' + os : b; };      // what a browser is called until its member names it: its maker and its system
   // whether version a is newer than version b (1.0.10 is newer than 1.0.9)

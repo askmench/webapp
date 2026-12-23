@@ -1,11 +1,11 @@
-  /* Duplicate Contacts (Shervin, 16 December 2026, 4:07 am; apps/7704966.js): the users that share an email address or a
-     phone number, ten groups a page. Each group says what it shares at its top. The user with the most activity is kept and
-     the others are merged into it; an administrator changes who is kept, or what happens to a user (merged, set apart as not
-     a duplicate, or left for later), then presses Merge. That is written, and the next ten are read. Nothing is written
-     before the press, and Enter never presses it. */
+  /* Duplicate Contacts (apps/7704966.js): the users that share an email address or a phone number, ten groups a page. Each
+     group says what it shares at its top. The user with the most activity is kept and the others are merged into it; an
+     administrator changes who is kept, or what happens to a user (merged, set apart as not a duplicate, or left for later),
+     then presses Merge. That is written, and the next ten are read. Nothing is written before the press, and Enter never
+     presses it. */
   const dc = { data: null, keep: [], does: {}, later: new Set(), busy: false, said: null };
   const DC_LATER = 300;                                      // the most users left for later that the page names when it reads
-  const DC_MANY = 4;                                         // from this many users on, a group is more often one line many people use than one person: its users start on Later (as the first list of them did, 15 December 2026)
+  const DC_MANY = 4;                                         // from this many users on, a group is more often one line many people use than one person: its users start on Later
   // what happens to a user of a group before anything is chosen: merged into the user kept; set apart where it may not be merged away; left for later in a group of many, or with nobody to keep
   const dcStart = (g, u, keep) => (!keep || g.users.length >= DC_MANY ? 'later' : u.away ? 'apart' : 'merge');
   const dcDay = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };

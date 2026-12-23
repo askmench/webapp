@@ -1,9 +1,9 @@
-// A member's own left menu on a site (Shervin, 11 December 2026, 12:32 pm).
+// A member's own left menu on a site.
 //
 // The cog at the foot of the open menu lets a member shape the left menu of the site they are on: which apps are in it,
-// and in which order. Their menu is a user of its own on the ledger, named "<member> <domain> Left Menu" ("Shervin
-// talktogenie.ai Left Menu"), written by the member the first time they save one. It is the parent of the menu: each
-// app in it is placed under it by a link whose number is the app's place, 1, 2, 3 ... as under @LeftMenu itself.
+// and in which order. Their menu is a user of its own on the ledger, named "<member> <domain> Left Menu", written by
+// the member the first time they save one. It is the parent of the menu: each app in it is placed under it by a link
+// whose number is the app's place, 1, 2, 3 ... as under @LeftMenu itself.
 //
 //     @PersonalLeftMenus  ->  the member's menu for one site   (what it is)
 //     the site's user     ->  the member's menu                (where it is used)
@@ -53,9 +53,8 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     if (!me || me.viaKey || !site) return new Map();
     return new Map((await held(site, me)).rows.filter(isState).map(r => [N(r.user_out), String(r.value) === 'on']));
   }
-  // Where a member put each widget on this site (Shervin, 13 December 2026, 2:49 pm: "widgets that I can activate and
-  // sort as needed"): the number of its link under their menu. A widget they never touched stands where the list of
-  // everyone's widgets has it. `rows` in that list's order come back in the member's.
+  // Where a member put each widget on this site: the number of its link under their menu. A widget they never touched
+  // stands where the list of everyone's widgets has it. `rows` in that list's order come back in the member's.
   const WIDGETS_FROM = 1000;
   async function placed(site, me) {
     if (!me || me.viaKey || !site) return new Map();
@@ -87,12 +86,12 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       widgets: inOrder(await widgets(site), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
   }
 
-  // Save: body.items, everything in the menu in the order wanted (13 December, 2:17 pm): "@handle" for an app or a pinned
-  // user, "#hashtag" for a pinned post, with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as
-  // before; or body.reset, to have the site's menu again. A place in the order is one number over apps and pins alike.
-  // body.widgetOrder, the handles of the widgets in the order wanted: each is then written under the menu with its place
-  // where that differs from what the member has, or from what everyone has. A reset takes the member's widgets back too
-  // (which are on, and their order), so the default menu is whole again; their pinned users and posts stay.
+  // Save: body.items, everything in the menu in the order wanted: "@handle" for an app or a pinned user, "#hashtag" for a
+  // pinned post, with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as before; or body.reset,
+  // to have the site's menu again. A place in the order is one number over apps and pins alike. body.widgetOrder, the
+  // handles of the widgets in the order wanted: each is then written under the menu with its place where that differs from
+  // what the member has, or from what everyone has. A reset takes the member's widgets back too (which are on, and their
+  // order), so the default menu is whole again; their pinned users and posts stay.
   // The menu's user is written the first time, by the member. An entry that keeps its place is left as it is; one that
   // moves is written again with its new number over the old link; one that is gone has its link voided.
   async function save(site, me, body = {}) {

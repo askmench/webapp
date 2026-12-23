@@ -1,7 +1,6 @@
 // App 7694820 on mench.com: Knowledge Sources (@KnowledgeSources).
 'use strict';
-// Knowledge Sources (Shervin chose it on 15 December 2026, the fourth of the twenty context ideas, and greenlit it on
-// 16 December): "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
+// Knowledge Sources: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
 //
 // On the ledger, and nowhere else. Nothing new is written there for this app but its place among the apps:
 //   a document     is what it was before this app (brief.js): a post that references @AIKnowledge, and every post it

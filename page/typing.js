@@ -35,8 +35,8 @@
     // a reply to a limited note whose limits were taken out of its words by hand: public only once its writer says so (composer.js, replyOpen)
     if (draft.reply && draft.keep && !draft.pub && !lockSync(f.text.value) && !(await replyOpen())) { draft.kept = false; whoDue(); return lockSync(f.text.value); }
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
-    // an edit whose words changed is read for the users it names, as a new post is (Shervin, 13 December, 11:36 pm: creating
-    // and editing work the same); where the reading finds something, it is shown and the next press saves
+    // an edit whose words changed is read for the users it names, as a new post is; where the reading finds something, it is
+    // shown and the next press saves
     if (draft.edit && f.dataset.named !== '1' && String(f.text.value).trim() !== String(draft.was || '').trim() && await readEdit(f)) return;
     btn.disabled = true;
     try {
@@ -53,7 +53,8 @@
       const notAsked = x => (x.held || []).slice(0, 3).map(h => Tx('SayWasNotAsked712c', ". @{} was not asked: {}", String(h.handle || ''), String(h.why || ''))).join('');
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
-        // a reply an AI answers, written on the page of a note: its own page opens, with the conversation above it and the answer coming in under it (22 December 2026)
+        // a reply an AI answers, written on the page of a note: its own page opens, with the conversation above it and the answer
+        // coming in under it
         if (opens) go(opens + r.hashtag); else if (replied && (r.asks || []).length && route()[0] === 'post') go('/' + r.hashtag); else render(); toast((saved ? Tx('SaySaved', "Saved") : (replied ? replyWord(r.limited) : Tx('SayPublished', "Published")) + (r.kept ? Tx('SayForOnly89fh', ", for {} only", r.kept.join(', ')) : '')) + (() => { const later = r.batched || [], now = (r.asks || []).filter(a => !later.includes(a));      // an answer through a maker's batch service comes when the batch does (@Batch)
           return (now.length ? Tx('SayAnswering7aht', ". {} answering", '' + (now.map(a => '@' + a).join(' and ')) + (now.length > 1 ? ' ' + Tx('SayAre90sa', "are") : ' ' + Tx('SayIs3rzp', "is"))) : '')
             + (r.stopped ? Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field) : '')
@@ -84,11 +85,11 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) { tick(); lgTick(); bgTick(); } sync(); });
   window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } render(); });
 
-  // The page is drawn once it knows who is reading (Shervin, 9 December). Drawn before, a member-only page showed the
-  // sign-in screen for a moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  /* A post started somewhere else (Mench for Chrome's Snap, 14 December 2026): /#compose= and its words open the writing
-     window with them, to read, change and publish; nothing is published by the address itself. Signed out, the words wait
-     in this tab while the member signs in. The words travel after the #, which is never sent to the server. */
+  // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
+  // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
+  /* A post started somewhere else (Mench for Chrome's Snap): /#compose= and its words open the writing window with them,
+     to read, change and publish; nothing is published by the address itself. Signed out, the words wait in this tab while
+     the member signs in. The words travel after the #, which is never sent to the server. */
   function composeWaiting() {
     let text = ''; try { text = sessionStorage.getItem('menchCompose') || ''; } catch (e) { return; }
     if (!text || !ME) return; try { sessionStorage.removeItem('menchCompose'); } catch (e) { /* kept, and offered again */ }
@@ -102,10 +103,10 @@
     try { sessionStorage.setItem('menchCompose', text.slice(0, 12000)); } catch (e) { if (ME) composer({ text: text.slice(0, 12000) }); return; }
     if (ME) composeWaiting(); else go(loginFor());
   }
-  /* Save from the browser (Shervin, 18 December 2026; Mench for Chrome's "Save to my context"): /#keep= carries the page's
-     address, its title, what was selected and what the page says of itself. The server writes the post that would keep it
-     (a memory, or a document for a long selection, limited to its writer) and the writing window opens with it, to read,
-     change and publish: nothing is saved by the address itself. Signed out, it waits in this tab while the member signs in. */
+  /* Save from the browser (Mench for Chrome's Snap): /#keep= carries the page's address, its title, what was selected and what
+     the page says of itself. The server writes the post that would keep it (a memory, or a document for a long selection,
+     limited to its writer) and the writing window opens with it, to read, change and publish: nothing is saved by the address
+     itself. Signed out, it waits in this tab while the member signs in. */
   function keepWaiting() {
     let raw = ''; try { raw = sessionStorage.getItem('menchKeep') || ''; } catch (e) { return; }
     if (!raw || !ME) return; try { sessionStorage.removeItem('menchKeep'); } catch (e) { /* kept, and offered again */ }

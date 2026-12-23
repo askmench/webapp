@@ -1,11 +1,9 @@
 // App 5734145 on mench.com: Teams (@Teams, born @Workspaces). Its page is apps/5734145.page.js.
 'use strict';
-/* Teams (Shervin, 11 December 2026, 6:57 pm; as a tree since 18 December): the teams a member opens, as the page draws them, and
-   everything that is changed about one. Who is in a team, what that opens and who runs it is teams.js, and nothing here works it
-   out again.
+/* Teams: the teams a member opens, as the page draws them, and everything that is changed about one. Who is in a team, what that
+   opens and who runs it is teams.js, and nothing here works it out again.
 
-   Who changes what (22 December 2026, 1:28 pm: "a team's administrator can reorganize and rename it. Someone who is only a member
-   can see the teams and change nothing. Each person's screen shows only what they can do, and the server refuses the rest"):
+   Who changes what:
 
      a member            sees the team, its people and the teams under it; leaves it; sorts the teams at the top of their own list
      an administrator    renames it, adds people, takes them out, lets in who asks, makes administrators, adds teams under it and
@@ -129,8 +127,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: set.get(N(at.projectcurrency) + ':' + t.id) || null, language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       connections: conns.filter(c => (c.workspaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
-  /* One team as whoever opens it sees it (Shervin, 22 December 2026, 6:21 pm: "show me who is able to access that team because they
-     already have access to the parent team. Also, show me who doesn't have access to that team that belongs to a child team"):
+  /* One team as whoever opens it sees it:
        members   placed in it, each with their role. `also`: a team above it they are in too; `places`: how many teams under it
        above     who opens it from a team above it (`via`), for whoever runs it
        below     who is only in teams under it, and so does not open it: `via` the first of them, and `places` how many */
@@ -326,11 +323,10 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     /* Its people. add { member, role, below }, role { member, role }, letin { member, below }, decline { member, confirmed }, remove { member, confirmed }, and
        leave, which is remove of oneself. Every link is written by who does it; the newest word on somebody replaces the ones before.
 
-       Whoever is added opens every team under this one from here, so a place of theirs in one of those opens nothing more. Whoever
-       adds them says whether these places go: `below` is 'out' or 'keep', and without it nothing is written and the answer is the
-       places, to be asked about (Shervin, 22 December 2026, 6:21 pm: "explicitly ask me if I want to remove that person from all the
-       child ... If yes then you need to recursively go through that entire team tree ... count the total number of child
-       references"). A team closed to the ones above it is not opened from here, so a place there always stays */
+       Whoever is added opens every team under this one from here, so a place of theirs in one of those opens nothing more.
+       Whoever adds them says whether these places go: `below` is 'out' or 'keep', and without it nothing is written and the
+       answer is the places, to be asked about. A team closed to the ones above it is not opened from here, so a place there
+       always stays */
     if (['add', 'role', 'letin', 'decline', 'remove', 'leave'].includes(what)) {
       const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No member has that handle"));

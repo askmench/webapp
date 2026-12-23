@@ -1,5 +1,5 @@
-// Signing an AI agent in to Mench (Shervin, 8 December: bring Mench into each agent, so a member talks to the agent where it
-// knows them and the agent reads and writes Mench as that member).
+// Signing an AI agent in to Mench (bring Mench into each agent, so a member talks to the agent where it knows them and the
+// agent reads and writes Mench as that member).
 //
 // An agent reaches Mench at /mcp, by the Model Context Protocol (mcp.js). This file is the sign-in that protocol asks
 // for, in its revision of 2026-07-28: OAuth 2.1 with a code and PKCE, the address of the server as the resource the

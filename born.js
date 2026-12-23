@@ -3,9 +3,7 @@
 // for a user the code wrote itself or knows by name, by the handle it was born with, the first line of the chain that
 // created it. That chain never changes, whatever the user is called later, so renaming any user breaks nothing.
 //
-// A user merged into another (merge.js) is that other one from then on (Shervin, 18 December 2026, 5:32 am: "it's okay for
-// it to be renamed as an app as long as all the other things change as well ... It just merges everything into that new
-// user, and things should still function as expected"). So:
+// A user merged into another (merge.js) is that other one from then on. So:
 //   - a handle the merged user was born with leads to the user it was merged into, followed to the one that is live
 //     (idsOf), and the registry, which reads births from the chains, never writes it again;
 //   - the user it was merged into answers to the birth the code knows it by (BORN), where its own birth is none the code
@@ -23,7 +21,7 @@ const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b])
 
 // "The user `alias` was born with this handle", for finding one: the same question as `BORN(alias) = is`, answered from the
 // index of the names chains were written under (chains_old_name). BORN reads the birth of every user on the ledger to compare
-// it: a start asked that some nine hundred times and took two to three minutes with 80,000 users (22 December 2026).
+// it: a start asked that some nine hundred times and took two to three minutes with 80,000 users.
 // `is` is SQL for one handle in lower case, or, with `many`, for an array of them.
 const LINE = "lower(left(split_part(bc.value, E'\\n', 1), 130))";
 const IS = (alias, is, many = false) => {

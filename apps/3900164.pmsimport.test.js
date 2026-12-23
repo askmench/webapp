@@ -104,7 +104,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const cf = kindOf(g, 'ListingCustomFields').shape;
     assert.deepStrictEqual([cf({ fieldId: 'f1', key: 'Door Code', displayName: 'door_code', type: 'text' }), cf({ fieldId: 'f2', key: 'Parking stalls', type: 'number' }), cf({ _id: 'f3', displayName: 'Since', type: 'date' })],
       [{ id: 'f1', name: 'Door Code', object: 'listing', type: 'text' }, { id: 'f2', name: 'Parking stalls', object: 'listing', type: 'decimal' }, { id: 'f3', name: 'Since', object: 'listing', type: 'date' }]);
-    // two kinds of them (14 December 2026): Guesty says in `object` whether a field is a listing's or a booking's, and each kind reads its own
+    // two kinds of them: Guesty says in `object` whether a field is a listing's or a booking's, and each kind reads its own
     assert.deepStrictEqual(cf({ fieldId: 'f4', key: 'Guest birthday', object: 'reservation', type: 'date' }), { id: 'f4', name: 'Guest birthday', object: 'reservation', type: 'date' });
     const both = [{ fieldId: 'a', key: 'Door code', object: 'listing' }, { fieldId: 'b', key: 'Guest birthday', object: 'reservation' }, { fieldId: 'c', key: 'Old one' }];
     const asked = async born => { const out = []; for await (const page of kindOf(g, born).pull({ get: async () => both }, { account: { id: 'acc' } })) out.push(...page.map(cf)); return out.map(x => x.id); };
@@ -181,8 +181,9 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(long.map(p => p.length), [6, PART, PART, 5 + 2 + 5]);
     // what a post weighs: no user; a post for each part; a line for its site, company, connection, member, kind and print, and for what it names and carries
     assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { users: 0, posts: 1, links: 4, held: 0 });
-    // a thread (Shervin, 9 December): a post a message. Its first post names its connection, its kind, its message and its print, with what it is about; each later one its
-    // connection, its message and the post it answers; one from our side also who it is for; and the thread's latest is a link of its own
+    // a thread: a post a message. Its first post names its connection, its kind, its message and its print, with what it is
+    // about; each later one its connection, its message and the post it answers; one from our side also who it is for; and the
+    // thread's latest is a link of its own
     assert.ok(M.KINDS.Conversations.thread && M.KINDS.GuestReviews.thread && !M.KINDS.SavedReplies.thread && M.keysOf('Conversations').includes('MessageAt'));
     const said = [{ id: 'a', side: 'in', text: 'hello' }, { id: 'b', side: 'out', text: 'welcome' }, { id: 'c', side: 'out', text: 'one more' }, { id: 'd', side: 'note', text: 'for the team' }, { id: 'e', side: 'in', text: '   ' }];
     assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: said, fields: {}, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 4, links: 5 + 1 + 2 + 3 * 3 + 2, held: 0 });
@@ -286,7 +287,6 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.strictEqual(shape({ id: 1, mustFinishBefore: '2026-12-12T22:00:00.000Z' }, {}).due, '2026-12-12 22:00');
   });
 
-  // (from 22 December 2026, 3:22 pm, no task came in for two hours: the team was asked for by its new birth name and read by the old one)
   await test('what the import reads of the task engine is what it asked the ledger for', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.workspace, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
     assert.deepStrictEqual([...new Set([...src.matchAll(/\bat\.extra\.(\w+)/g)].map(m => m[1]))].filter(k => !asked.includes(k)), []);

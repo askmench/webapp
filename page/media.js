@@ -50,9 +50,8 @@
     say(failed, true);
   }
   // Under the text: every photo, video and voice note the post references, as it will be shown, in the order the words
-  // reference them (the server names the references in that order). None has a button to take it out (Shervin, 18 December
-  // 2026, 2:17 am: "if someone references a user that has an image, then the image has no X on that"; it had one until
-  // then): it is there for as long as its reference is in the words, and leaves when the reference is deleted.
+  // reference them (the server names the references in that order). None has a button to take it out: it is there for as
+  // long as its reference is in the words, and leaves when the reference is deleted.
   function upPreview(refs) {
     const box = $('uppre');
     if (!box) return;

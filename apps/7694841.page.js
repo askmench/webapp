@@ -1,7 +1,7 @@
-  /* Context Server (apps/7694841.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): the AI apps a
-     member connected from outside Mench (through /mcp or the API) are given the context Mench would tell, of the kinds the
-     member turns on here, and can send back a memory. It is off until they turn it on, kind by kind. "Try it" shows what
-     such an app would be given for some words, and a file of their own instructions and skills can be taken away. */
+  /* Context Server (apps/7694841.js): the AI apps a member connected from outside Mench (through /mcp or the API) are
+     given the context Mench would tell, of the kinds the member turns on here, and can send back a memory. It is off until
+     they turn it on, kind by kind. "Try it" shows what such an app would be given for some words, and a file of their own
+     instructions and skills can be taken away. */
   const cv = { data: null, tried: null, ask: '' };
   const cvLineOn = () => Tx('SayGivenWhatYouConnectedAndWhatAnAIOnMenchMayDo8de5', "Given: what you connected, and what an AI on Mench may do there");
   const cvLevel = l => l === 'all' ? Tx('SayEverythingOfYours', "Everything of yours") : l === 'open' ? Tx('SayOpenNotesOnly', "Open notes only") : Tx('SayOff', "Off");

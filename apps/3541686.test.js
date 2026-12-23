@@ -34,7 +34,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(await inbox.list({ id: 1 }, null, {}), null);
   });
 
-  // Multi Calendar's reservation window (Shervin, 13 December 2026, 7:23 pm): the guest's chat for a reservation
+  // Multi Calendar's reservation window: the guest's chat for a reservation
   await test('the conversations that name a reservation or its guest: only ones the member reads, the reservation\'s first, newest first', async () => {
     const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
     const q = async (sql, args) => {
@@ -51,7 +51,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(await inbox.about(null, [21]), []);
   });
 
-  // Messages' filters and groups (Shervin, 14 December 2026, 3:27 am): by status, date, connection, property and kind
+  // Messages' filters and groups: by status, date, connection, property and kind
   await test('the inbox filtered by status, date, property and kind, grouped, counted, and every match listed for picking', async () => {
     const DAY = 86400, NOW = Date.UTC(2026, 11, 14, 18, 0) / 1000;      // 14 December 2026, 10 am in Vancouver (UTC-8 by its clock here: tz 480)
     const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
@@ -110,7 +110,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(await inbox.pending(null), null);
   });
 
-  // Only what is about a property Genie is on for (Shervin, 14 December 2026, 10:53 am)
+  // Only what is about a property Genie is on for
   await test('a guest conversation or review is listed only when its property is one Genie is on for', async () => {
     const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
     const rows = [

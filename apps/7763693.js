@@ -1,11 +1,7 @@
 'use strict';
 // App 7763693 on mench.com: Domains (@Domains). What Mench is, in full: https://mench.com/about
 //
-// A member's own website on Mench, under their own domain (Shervin, 22 December 2026, 1:30 pm: "Take Connect Your Domain from
-// a list of questions to a live website, with nobody in between ... the fewest questions that still make a good site, a default
-// for each, and a preview of the site as they answer. When they finish, do the rest: make the site from their answers, add the
-// domain through my Render connection, keep checking their DNS, say in plain words what's still wrong, and tell them the
-// moment it's live").
+// A member's own website on Mench, under their own domain.
 //
 //   asked       the domain, and nothing else that has no default: the site's name (made from the domain), its line, its
 //               picture, what it is for, and its first note, which its owner reads before it is published as theirs
@@ -295,9 +291,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
       WHERE lower(u.handle) = lower($1) AND u.creator <> u.id AND (u.creator = $4 OR $5)`, [handle, k.teams, INCLUDE, me.id, isAdmin(me)]) : [];
     return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], team: u.team } : null;
   }
-  // The task for the administrators, the same day, with the answers (Shervin, 22 December 2026, 1:30 pm: "A task for me when
-  // someone finishes Connect Your Domain"). It is the member's own note, private to them and the administrators, as the first
-  // request for a connector is; the page says so before they press.
+  // The task for the administrators, the same day, with the answers. It is the member's own note, private to them and the
+  // administrators, as the first request for a connector is; the page says so before they press.
   async function askAdmins(site, me, c, a, day) {
     const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');

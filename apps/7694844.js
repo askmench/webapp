@@ -1,7 +1,6 @@
 // App 7694844 on mench.com: Share Results (@ShareResults).
 'use strict';
-// Share Results (Shervin chose it on 15 December 2026, the nineteenth of the twenty context ideas, and greenlit it on
-// 16 December): "Share a chat, an answer or a whole run with only you, a project, named people or everyone, with or
+// Share Results: "Share a chat, an answer or a whole run with only you, a project, named people or everyone, with or
 // without the context behind it. A shared copy never carries private context."
 //
 // Sharing here never changes who may read what exists: it writes a copy, a post of the member's own, and the audience
@@ -25,7 +24,7 @@
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
-const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
+const { inert, oneLine } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
 const { wordsOf } = require('./7694832');                      // an answer's own words, without the lines at its foot that only reference
 
 const N = Number, NEXT = 4228, REPLIES = [31834, 42337, 1734047];

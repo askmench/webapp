@@ -1,7 +1,7 @@
-  /* Genie Billing (Shervin, 11 December, 7:02 pm; apps/5733853.js). For the company chosen: last month, this month and
-     next, each as what Genie charges and on what income; the rate; each property with its share of this month; the cards
-     it is charged to, kept at Stripe, the default first and the backups after it; and its invoices, a row each with what
-     came of it. Adding a card opens Stripe's own page: no card number is ever typed on Mench. */
+  /* Genie Billing (apps/5733853.js). For the company chosen: last month, this month and next, each as what Genie charges
+     and on what income; the rate; each property with its share of this month; the cards it is charged to, kept at
+     Stripe, the default first and the backups after it; and its invoices, a row each with what came of it. Adding a card
+     opens Stripe's own page: no card number is ever typed on Mench. */
   const gb = { company: '', busy: false };
   const gbMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: String(cur || 'USD').toUpperCase() }).format(Number(v) || 0); } catch (e) { return (Number(v) || 0).toFixed(2) + ' ' + cur; } };
   const gbSums = t => { const cs = Object.keys(t || {}); return cs.length ? cs : ['']; };

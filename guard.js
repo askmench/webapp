@@ -1,7 +1,7 @@
-// Guardrails (Shervin, 10 December 2026): what the harness checks before a post is sent to an AI, and before an answer
-// is written. Kept wholly in the Mench protocol: every rule is a field of a dynamic profile, @AIGuardrails, which each
-// member fills in the editor like any other profile. A choice is the link that places the member under an option; a
-// list of words is the value of their link under a field.
+// Guardrails: what the harness checks before a post is sent to an AI, and before an answer is written. Kept wholly in the
+// Mench protocol: every rule is a field of a dynamic profile, @AIGuardrails, which each member fills in the editor like
+// any other profile. A choice is the link that places the member under an option; a list of words is the value of their
+// link under a field.
 //
 //   @AIMask            a choice of several: what is replaced by a stand-in before a model sees it
 //     @MaskKeys          keys, tokens and what follows a word such as "password:"

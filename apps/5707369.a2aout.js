@@ -1,8 +1,7 @@
-// App 5707369 on mench.com: A2A Agent (@A2AAgent), as it was named on 15 December 2026. Until then this file was a2aout.js.
-// Asking an agent (Shervin, 10 December 2026: "A2A agent cards"). A post its writer wrote, signed in on the site, that
-// names an A2A agent they connected is sent to that agent, and what the agent answers is published under the post in the
-// connection's own name. apps/5707369.js knows how an agent is asked; apps/3900164.js keeps the connection; ai.js hands this file
-// what every answer on this site goes through; this file is everything in between, and has no table of its own.
+// App 5707369 on mench.com: A2A Agent (@A2AAgent). Asking an agent. A post its writer wrote, signed in on the site, that names an
+// A2A agent they connected is sent to that agent, and what the agent answers is published under the post in the connection's own
+// name. apps/5707369.js knows how an agent is asked; apps/3900164.js keeps the connection; ai.js hands this file what every
+// answer on this site goes through; this file is everything in between, and has no table of its own.
 //
 //   who            the member who made the connection, and nobody else, signed in on the site: never through an API
 //                  key, an agent or a loop. The connection has to be allowed Read and write for its skills, which is

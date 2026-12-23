@@ -1,12 +1,12 @@
   /* ---------- Notifications (@Notifications) ----------
      What others did that concerns the member, as the ledger holds it: tasks that name them, messages, mentions, replies to
      their posts, new followers. Opening the page marks them seen (a View User of @Notifications); the bell counts the rest. */
-  /* ---------- the number beside each entry of the left menu (menucount.js; Shervin, 9 December) ----------
-     The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew, at
-     most every twenty seconds, and draws each number at the entry's right edge (on the icon's corner when the menu is
-     folded; in a phone's bar only what is new). Every number is the same gray, and zero shows as 0 (Shervin, 10 December,
-     12:25 pm), except on an icon's corner (the folded menu, a phone's bar), where a 0 would only crowd the icon. A number
-     that could not be read shows nothing. A large number is shortened, whole where the pointer rests.
+  /* ---------- the number beside each entry of the left menu (menucount.js) ----------
+     The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew, at most
+     every twenty seconds, and draws each number at the entry's right edge (on the icon's corner when the menu is folded; in a
+     phone's bar only what is new). Every number is the same gray, and zero shows as 0, except on an icon's corner (the folded
+     menu, a phone's bar), where a 0 would only crowd the icon. A number that could not be read shows nothing. A large number is
+     shortened, whole where the pointer rests.
      Messages: every pending conversation a connection brought in, and each chat where others wrote since the member last wrote there or saw it, on any device (server.js, messages). */
   let menuNumsGot = { counts: {}, kinds: {}, means: {}, chats: null }, menuNumsAt = 0, menuNumsWho = 0;
   const chatSeen = {};                                       // the chats opened on this page: their number goes at once, before the server has counted the views of their messages
@@ -17,7 +17,7 @@
   const shortNum = v => v >= 1e6 ? (Math.round(v / 1e5) / 10 + 'M').replace('.0M', 'M') : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (Math.round(v / 100) / 10 + 'K').replace('.0K', 'K') : String(v);
   function menuPaint() {
     const g = menuNumsGot;
-    // Messages: every pending conversation a connection brought in, and each chat with something unread (Shervin, 14 December 2026, 3:27 am)
+    // Messages: every pending conversation a connection brought in, and each chat with something unread
     const unread = () => g.chats ? g.chats.filter(ch => ch.ids.some(id => Number(id) > (chatSeen[ch.key] || 0))).length : null;
     const val = k => k === 'messages' ? (Number.isFinite(g.counts.messages) || g.chats ? (Number(g.counts.messages) || 0) + (unread() || 0) : null) : g.counts[k];
     document.querySelectorAll('[data-mkey]').forEach(a => {
@@ -25,8 +25,8 @@
       const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 && (inBar || k !== 'messages') ? '99+' : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' || k === 'licenses' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81% (Shervin, 13 December, 4:24 pm)
-      // where the pointer rests: what the number is, in words (Shervin, 10 December, 4:21 pm), and the whole number
+      b.textContent = isNew && v > 99 && (inBar || k !== 'messages') ? '99+' : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' || k === 'licenses' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81%
+      // where the pointer rests: what the number is, in words, and the whole number
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
     });

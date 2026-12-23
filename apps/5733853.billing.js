@@ -1,6 +1,5 @@
 // @ts-check
-// App 5733853 on mench.com: Genie Billing (@GenieBilling), as it was named on 15 December 2026. Until then this file was billing.js.
-// Genie Billing: what a company owes for the listings Genie works on (Shervin, 11 December 2026, 7:02 pm).
+// App 5733853 on mench.com: Genie Billing (@GenieBilling). Genie Billing: what a company owes for the listings Genie works on.
 //
 // "They pay us a certain percentage of their total properties' monthly gross income to incentivize Genie to maximize
 // that income for each property ... charged based on the number of active properties they have ... we calculate what
@@ -15,10 +14,8 @@
 //                   in: a stay of 28 November to 3 December earns three nights in November and two in December
 //   its share       of the month, the part Genie was on for it: on from the 11th of a 30-day month is 20 of 30 days.
 //                   For this month and the next, Genie is taken to stay on to the month's end
-//   its rate        the Genie Commission Rate, the same for every property, with a PMS or without (14 December 2026,
-//                   5:04 pm: "use that universal commission rate ... apply that commission on the top-line revenue"):
-//                   the value of @GenieCommissionRate's link under @TalkToGenieAI, 2.5%. Until then 1.5% with a PMS and
-//                   4.5% without (@GenieBaseRate, @GenieNoPMSRate, no longer read)
+//   its rate        the Genie Commission Rate, the same for every property, with a PMS or without:
+//                   the value of @GenieCommissionRate's link under @TalkToGenieAI, 2.5%.
 //   its income      is its top-line revenue: what guests paid for their stays before taxes (the nightly rate, cleaning
 //                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in

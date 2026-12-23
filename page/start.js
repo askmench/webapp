@@ -9,18 +9,18 @@
                            over a hashtag of the same name.
    No page has an address of its own making: APP_VIEWS says which user of the ledger each page of this code stands for,
    and the address is that user's handle, read from the ledger each time.
-   Every page is an app (Shervin, 12 December 2026), the three above too: the home page is @Home, a user's page is
-   @Profile and a post's page is @Post, and so are the windows that write a post or a user (@NewIdea, @IdeaEditor,
-   @NewSource, @SourceEditor). The page tells the server which app is in front with everything it asks (appNow), so each
-   chain written says the app it came through, and every arrival at a page or a window is written as a view of its app. */
+   Every page is an app, the three above too: the home page is @Home, a user's page is @Profile and a post's page is @Post,
+   and so are the windows that write a post or a user (@NewIdea, @IdeaEditor, @NewSource, @SourceEditor). The page tells the
+   server which app is in front with everything it asks (appNow), so each chain written says the app it came through, and
+   every arrival at a page or a window is written as a view of its app. */
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
   let ME = null;                                           // the signed-in member, or null
-  /* The back arrow at the top of a page (Shervin, 14 December 2026, 5:19 pm): "It should basically do the same as the
-     browser's back." Every entry this page writes in the tab's history says how many of the site's own pages lie behind
-     it (mDepth), whoever writes it, so the arrow knows whether going back stays on the site. It used to ask how the visit
-     began (document.referrer), which never changes inside the site: after a visit that began from a bookmark, a typed
-     address or another site, the arrow led home from every page instead of back. */
+  /* The back arrow at the top of a page: "It should basically do the same as the browser's back." Every entry this page
+     writes in the tab's history says how many of the site's own pages lie behind it (mDepth), whoever writes it, so the
+     arrow knows whether going back stays on the site. It used to ask how the visit began (document.referrer), which never
+     changes inside the site: after a visit that began from a bookmark, a typed address or another site, the arrow led
+     home from every page instead of back. */
   const DEPTH = 'mDepth', depthNow = () => { const s = history.state; return s && typeof s === 'object' ? Number(s[DEPTH]) || 0 : 0; };
   { const push = history.pushState.bind(history), swap = history.replaceState.bind(history), keep = st => st && typeof st === 'object' ? st : {};
     history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, u);      // one page further in
@@ -33,15 +33,15 @@
   const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
   // A menu made of the users of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
   // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
-  // menu (Shervin, 13 December 2026, 6:30 pm). What the list does not hold comes after what it holds, as this code has it.
+  // menu. What the list does not hold comes after what it holds, as this code has it.
   const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEDGER.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
     return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
-  // A menu of several levels is a tree of users on the ledger (menus.js; Shervin, 21 December 2026, 11:06 am: "there's only
-  // code that reads the chain"). LEDGER.tree holds each tree whole, as the ledger has it now. menuKids(key) is what stands
-  // under one of its entries, in the order of that entry's followers: [{ k, id, handle, name, cover, about, kids }], where
-  // `k` is the handle the entry was born with, in lower case, for an entry this code knows (so the code says what a press
-  // on it does, whatever it is called today), and '' for a user somebody placed there on the ledger since. Nothing of a
-  // menu is typed here: its names, its icons, its order and what it holds are the ledger's.
+  // A menu of several levels is a tree of users on the ledger (menus.js). LEDGER.tree holds each tree whole, as the ledger
+  // has it now. menuKids(key) is what stands under one of its entries, in the order of that entry's followers: [{ k, id,
+  // handle, name, cover, about, kids }], where `k` is the handle the entry was born with, in lower case, for an entry this
+  // code knows (so the code says what a press on it does, whatever it is called today), and '' for a user somebody placed
+  // there on the ledger since. Nothing of a menu is typed here: its names, its icons, its order and what it holds are the
+  // ledger's.
   let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
   // (a menu of one level comes in as few words as say it, menus.js wire: { h, n, c, s: [[key, name, { c, a, h, s }]], o }; opened here into the same shape)
   const menuOpen = (k, t) => { if (t.kids) return t;
@@ -97,7 +97,7 @@
   const PAGES = ['context', 'chromeext', 'loginas', 'contexthub', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextstore', 'contextserver', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'supplyorders', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields'];      // the apps this page draws itself; the server answers for the rest (logout, json)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
+  /* The app in front.
      A page is an app: the three whose address is not their app's handle are named here, the rest in APP_VIEWS, each by the
      handle its user was born with. A window that writes a post or a user is an app too, and while one is open it is the
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
@@ -109,11 +109,11 @@
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) })).json();
-  // What a person types to look for something is in no address (Shervin, 22 December 2026, 2:05 pm: "Searches are sent in a way
-  // the log doesn't keep"): the host writes every address down with all that follows its ?, a phone number or an email as well.
-  // A question that carries typed words (q=, find=, name=, look=) sends all of that in a header instead, which no log keeps; the
-  // server puts it back before anything reads the address (server.js, x-asked). The pages of Search and of the Ledger keep the
-  // words looked for after a #, which no browser sends (typedTo writes them there, typedAt reads them).
+  // What a person types to look for something is in no address: the host writes every address down with all that follows its ?,
+  // a phone number or an email as well. A question that carries typed words (q=, find=, name=, look=) sends all of that in a
+  // header instead, which no log keeps; the server puts it back before anything reads the address (server.js, x-asked). The
+  // pages of Search and of the Ledger keep the words looked for after a #, which no browser sends (typedTo writes them there,
+  // typedAt reads them).
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
   const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + encodeURIComponent(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
@@ -130,10 +130,9 @@
   };
   // The address a profile is read at, from the page's own address (views.user) or from a link's.
   const userPath = (handle, sp) => '/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '');
-  // A profile asked early (Shervin, 18 December 2026, 5:28 am: "it takes a few seconds for the page to load ... try to
-  // speed it up as much as you can"): as the pointer comes to rest on a link to one, or a finger touches it, so the page
-  // that opens a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very
-  // address; otherwise the page asks as ever. Never on a connection that asks to save data.
+  // A profile asked early: as the pointer comes to rest on a link to one, or a finger touches it, so the page that opens
+  // a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very address;
+  // otherwise the page asks as ever. Never on a connection that asks to save data.
   const early = new Map();
   const earlyAsk = path => {
     if (early.has(path) || (navigator.connection && navigator.connection.saveData)) return;

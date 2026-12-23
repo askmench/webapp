@@ -1,12 +1,11 @@
 // @ts-check
 'use strict';
-// The answers to a post that asks several things at once, kept as one value (Shervin, 13 December 2026, 1:28 pm): "We
-// would allow the same post to be of multiple form types at the same time ... the same post can be a starting post ... but
-// it could also collect text, and it could collect a URL. If all of those options are selected, the user would only
-// complete that form when they submit all those answers together. All those answers required by that form, combined,
-// would be stored in the value message of the view that discovers that post, so that all data is stored for that user, no
-// matter how many data inputs we're trying to collect from them. It's later accessible by them and by the admins of the
-// post."
+// The answers to a post that asks several things at once, kept as one value: "We would allow the same post to be of multiple
+// form types at the same time ... the same post can be a starting post ... but it could also collect text, and it could
+// collect a URL. If all of those options are selected, the user would only complete that form when they submit all those
+// answers together. All those answers required by that form, combined, would be stored in the value message of the view that
+// discovers that post, so that all data is stored for that user, no matter how many data inputs we're trying to collect from
+// them. It's later accessible by them and by the admins of the post."
 //
 // A post that asks for one written thing keeps its answer as it always did: the words themselves. A post that asks for
 // more than one keeps them together in the value of the member's link at the post (the link the walk writes, apps/44328.js):

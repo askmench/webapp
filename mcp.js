@@ -1,5 +1,5 @@
 // @ts-check
-// Mench as a connector inside an AI agent (Shervin, 8 December): what /mcp answers, by the Model Context Protocol.
+// Mench as a connector inside an AI agent: what /mcp answers, by the Model Context Protocol.
 //
 // A member adds this site's /mcp address to their agent (Claude, ChatGPT, Grok, Gemini, an editor, a script), signs in
 // once (oauth.js), and from then on the agent has Mench among its tools: it searches, reads posts and whole sequences,

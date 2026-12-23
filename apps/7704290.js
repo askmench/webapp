@@ -1,16 +1,16 @@
-// App 7704290 on mench.com: Skills (@Skill), as it was named on 16 December 2026.
-/* Skills (Shervin, 16 December 2026, 1:44 am): "For Genie-activated properties, we want to create a new app called Skills.
-   The idea here is that every skill is basically a post that's referencing a skill ... When we identify a certain post as
-   a skill, essentially it means it's a foundational truth for the scope of that skill, depending on how it's been
-   constrained. Regardless of that, that skill would be used in the core logic of Genie AI as the personal assistant ...
-   we're going to constantly be adding skills to grow our skills database, which is basically this flat database. It could
-   be hierarchical as well, but all the posts that reference the user skill are going to be a skill."
+// App 7704290 on mench.com: Skills (@Skill).
+/* Skills: "For Genie-activated properties, we want to create a new app called Skills. The idea here is that every skill is
+   basically a post that's referencing a skill ... When we identify a certain post as a skill, essentially it means it's a
+   foundational truth for the scope of that skill, depending on how it's been constrained. Regardless of that, that skill would
+   be used in the core logic of Genie AI as the personal assistant ... we're going to constantly be adding skills to grow our
+   skills database, which is basically this flat database. It could be hierarchical as well, but all the posts that reference the
+   user skill are going to be a skill."
 
    Nothing here has a table of its own. A skill is a post, and what makes it one is the user it references:
 
        @Skill            the app's own user: a post that references it on a line of its own is a skill
        @Skills           (with an s) a field of the Burner Profile since long before. The saved replies a PMS connection
-                         brought in were written referencing it (apps/3900164.pmsimport.js, 9 December), and are read as
+                         brought in were written referencing it (apps/3900164.pmsimport.js), and are read as
                          skills as they were written; what an import writes from now on references @Skill
 
    What a skill says is its post's words: its first line the name, the lines up to the first empty line when it applies,
@@ -31,17 +31,14 @@
 
    Who reads the list: the member, for the projects they belong to. Who adds a skill here: whoever runs the project.
 
-   Tags (Shervin, 18 December 2026, 5:26 am: "When someone opens up the skills, let them group the skills by different tags,
-   such as Loops or any other tags that they may have ... Not all the skills are Loops, and not necessarily all the Loops are
-   skills, but most of them could be"). A skill's tags are the users it references that say what it is about: not the
-   kind, the projects, the properties, the users it is limited to, or a field a connection writes a value in. A saved reply's
-   folder is a tag too. The page groups and narrows the skills by them.
+   Tags. A skill's tags are the users it references that say what it is about: not the kind, the projects, the properties, the
+   users it is limited to, or a field a connection writes a value in. A saved reply's folder is a tag too. The page groups and
+   narrows the skills by them.
 
-   The core engine works by skills as well (skills.js; Shervin, 22 December 2026, 11:06 am: "When I earlier told you to reference
-   all these as 'System notes' I now realize I was referencing @skills which is system notes. Merge those ideas together"): what
-   Mench tells an AI, and the rules it is built by, are skills of the team @MENCH, the platform itself. Everyone reads them here,
-   last in the list of teams; an administrator changes them, as any note. They name a team that runs no property, so Genie
-   answers no guest by them, and they are not counted beside the app's name.
+   The core engine works by skills as well (skills.js): what Mench tells an AI, and the rules it is built by, are skills of the
+   team @MENCH, the platform itself. Everyone reads them here, last in the list of teams; an administrator changes them, as any
+   note. They name a team that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
+   name.
 
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a project, and a loop is work the
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
@@ -50,7 +47,6 @@
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const teams = require('../teams');                    // who ran a team when a skill was written
-const M = require('./3900164.pmsmodel');                       // the one shape every PMS is brought into: what a listing's user is called
 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the users a skill references, by the handles they were born with: the app's own first

@@ -1,6 +1,6 @@
-  /* My Data (Shervin, 13 December 2026, 4:29 pm): "import data from any other model company, such as Claude or ChatGPT,
-     into MENCH ... It would look at my current connections and see which agents I've already connected ... step-by-step
-     instructions in each, and once I do that, I can easily upload the files there."
+  /* My Data: "import data from any other model company, such as Claude or ChatGPT, into MENCH ... It would look at my current
+     connections and see which agents I've already connected ... step-by-step instructions in each, and once I do that, I can
+     easily upload the files there."
      The services stand in a list, the ones the member has connected first. Each opens on its own steps, then takes the
      file. The file is read here, in the member's own browser (apps/7663199.browser.js): what is in it is said before anything is
      written, and what is on the ledger already is passed over. Then it is sent a few conversations at a time, and the
@@ -17,8 +17,8 @@
   const mdProv = key => ((md.data && md.data.providers) || []).find(p => p.key === key) || null;
   const mdName = p => p && p.app ? p.app.name : Tx('SayAnotherAIService7c3v', "Another AI service");
   const MD_KEEP = 300 * 1048576;                            // the largest file that is kept (media.js)
-  // What each service hands over, and where to ask for it: the steps as its own help pages give them (read 13 December 2026).
-  // (each service's steps are a list on the ledger, in the order of its followers: menus.js)
+  // What each service hands over, and where to ask for it: the steps as its own help pages give them. (each service's steps
+  // are a list on the ledger, in the order of its followers: menus.js)
   const mdSteps = key => { const list = { chatgpt: 'MyDataFromChatGPT', claude: 'MyDataFromClaude', gemini: 'MyDataFromGemini', grok: 'MyDataFromGrok', muse: 'MyDataFromMetaAI' }[key]; return list ? menuChoices(list).map(e => menuRich(e.name)) : []; };
   const mdNotes = key => key === 'chatgpt' ? Hx('SayABusinessOrEnterpriseTeamCannotExportThisWay0ke1', "A Business or Enterprise team cannot export this way: its owner can.")
     : key === 'claude' ? Hx('SayTheExportHoldsYourConversationsAndYourTeamsD2e0h', "The export holds your conversations and your teams' documents. The files you attached to a chat are not in it.")

@@ -1,8 +1,7 @@
   /* ---------- messages ---------- */
-  // The list of conversations, and how it is shown (Shervin, 14 December 2026, 3:26 and 3:27 am): it stays where it is while
-  // a conversation opens beside it, grows as it is scrolled, and can be filtered by status, date, connection, property and
-  // kind, grouped, and picked from many at a time. Arriving at Messages from anywhere else starts it afresh: pending, every
-  // source, newest first.
+  // The list of conversations, and how it is shown: it stays where it is while a conversation opens beside it, grows as it
+  // is scrolled, and can be filtered by status, date, connection, property and kind, grouped, and picked from many at a
+  // time. Arriving at Messages from anywhere else starts it afresh: pending, every source, newest first.
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], reply: null, requests: false,
     source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
   const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
@@ -40,9 +39,9 @@
   const threadOf = key => /^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key);
   const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh43aw', "A message is a note limited with {} to the people in its chat: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
-  // everything the member asked it and everything it answered them, private or public (Shervin, 7 December).
-  // What a connection brought in sits in the same list (Shervin, 9 December): a conversation with a guest, an email thread,
-  // a review. Each is a row with its source, its newest message, the property it is about and a button that says it is done.
+  // everything the member asked it and everything it answered them, private or public.
+  // What a connection brought in sits in the same list: a conversation with a guest, an email thread, a review. Each is a
+  // row with its source, its newest message, the property it is about and a button that says it is done.
   const inRow = (t, at, src) => { const href = chatHref('in:' + t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag);
     // what it is marked with: unread in bold with a dot, a flag for a priority, a star, when a snooze ends, who it is assigned to
     const marks = (t.priority ? '<i class="inm pri" title="' + esc(W('MessagesPriority')) + '">' + icon('flag') + '</i>' : '') + (t.starred ? '<i class="inm star" title="' + esc(W('MessagesStar')) + '">' + icon('star') + '</i>' : '')
@@ -86,7 +85,7 @@
   function sideRows(at) {
     const box = msgSide.box, r = msgSide.list, sources = (box && box.sources) || [], inbox = sources.length > 0, src = !inbox ? 'dm' : chatState.source === 'dm' || sources.some(x => x.handle === chatState.source) ? chatState.source : '', srcOf = new Map(sources.map(x => [x.handle, x]));
     const when = x => Date.parse(x.time) || 0, [from, to] = inRange(), lo = from ? new Date(from + 'T00:00').getTime() : -Infinity, hi = to ? new Date(to + 'T00:00').getTime() + 86400000 : Infinity, inDays = x => when(x) >= lo && when(x) < hi;
-    // requests wait apart (Shervin, 8 December): chats begun by people the member does not follow, until accepted or answered
+    // requests wait apart: chats begun by people the member does not follow, until accepted or answered
     const asks = msgSide.own.filter(x => x.c && x.c.request), showAsks = chatState.requests && asks.length > 0 && (src === 'dm' || src === '');
     const own = msgSide.own.filter(x => !(x.c && x.c.request)), theirs = src === 'dm' ? [] : [...msgSide.rows.values()].map(t => ({ t, time: t.time || '' }));
     // the member's own chats stand among the rest by time, down to where the pages read so far end, while the list is every
@@ -132,7 +131,7 @@
     const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
     const status = src === 'dm' ? '' : '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + inOrder('MessagesStatus', MSG_STATUS, x => x[1]).map(([v, h]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '">' + esc(W(h)) + ' <b>' + n(count[v]) + '</b></button>').join('') + '</span>';
     const tools = src === 'dm' ? '' : '<div class="intools"><button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f ? '<b class="inbadge">' + f + '</b>' : '') + '</button>'
-      // only unread, priority, starred or assigned (Shervin, 14 December 2026, 5:40 pm)
+      // only unread, priority, starred or assigned
       + '<label class="ingroupby inshow">' + pic('MessagesShow', 'eye') + '<select class="field" data-inshow aria-label="' + esc(W('MessagesShow')) + '">' + inOrder('MessagesShow', MSG_SHOW, x => x[1]).map(([v, h]) => opt(v, chatState.mark, esc(W(h)) + (v && mk[v] !== undefined ? ' (' + n(mk[v]) + ')' : ''))).join('') + '</select></label>'
       + '<label class="ingroupby">' + pic('MessagesGroupBy', 'list-ul') + '<select class="field" data-ingroup aria-label="' + esc(W('MessagesGroupBy')) + '">' + inOrder('MessagesGroupBy', MSG_GROUPS, x => x[1]).map(([v, h]) => opt(v, chatState.group, esc(W(h)))).join('') + '</select></label>'
       + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '">' + icon('square-check') + '<span>' + Hx('SaySelect', "Select") + '</span></button></div>';
@@ -153,7 +152,7 @@
           : '<button type="button" class="btn small' + (e.key === 'done' ? '' : ' line') + '" ' + (e.key === 'done' ? 'data-inmark="1"' : e.key === 'pending' ? 'data-inmark="0"' : 'data-inmany="' + e.key + '"') + '>' + coverIcon(e.cover, 'check') + '<span>' + esc(e.name) + '</span></button>').join('')
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
     return '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the conversations of") + '">' + opt('', src, esc(menuSay('MessagesEvery', 'source')))
-      // only the sources that brought in a conversation of this status, each with how many (Shervin, 14 December 2026, 3:37 am); the one chosen stays
+      // only the sources that brought in a conversation of this status, each with how many; the one chosen stays
       + sources.map(x => [x, chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct messages")) + '</select>' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their conversations show here once it is read.") + '</p>' : '')
@@ -209,7 +208,7 @@
     // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
     const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
     if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every source, newest first
-    // what the member's connections brought in is asked for too (Shervin, 9 December): one inbox for every source
+    // what the member's connections brought in is asked for too: one inbox for every source
     const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
     msgSide.at = at; msgSide.main = main || msgNone();
     ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);

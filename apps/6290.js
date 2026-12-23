@@ -1,8 +1,6 @@
-// App 6290 on mench.com: PayPal (@Paypal), as it was named on 15 December 2026. Until then this file was paypal.js.
-// PayPal, the second payment app Connectors speaks to (apps/3900164.js; Shervin, 12 December 2026: "including the PayPal
-// connector as well"). Until then its client ID and secret were settings on the server that nothing read. Like apps/20326.js,
-// this file knows how to ask one service and nothing about the ledger: the pair is handed in, and apps/3900164.js keeps it as
-// private values on the connection.
+// App 6290 on mench.com: PayPal (@Paypal).
+// PayPal, the second payment app Connectors speaks to (apps/3900164.js). Like apps/20326.js, this file knows how to ask one service and nothing about the ledger: the pair is
+// handed in, and apps/3900164.js keeps it as private values on the connection.
 //
 //   What it is     a REST app made in the PayPal Developer Dashboard, for the business account it belongs to: its
 //                  Client ID and Secret, from the Live tab (or the Sandbox tab, for testing: which of the two a pair
@@ -19,8 +17,7 @@
 //                                                      → { access_token, token_type: "Bearer", app_id, expires_in }; 401 for a pair it does not know
 //   GET  /v1/identity/oauth2/userinfo?schema=paypalv1.1  Authorization: Bearer <token> → { user_id, name, payer_id, emails: [{ value, primary }] }
 //                                                      (answered only for an app allowed to read its own account: where it is not, the app's id stands for the account)
-// Invoices (Shervin, 12 December 2026, 3:52 pm: "this invoice app would send them an invoice via the PayPal API"), read
-// from PayPal's Invoicing API reference (developer.paypal.com/invoicing/reference, 12 December 2026):
+// Invoices, read from PayPal's Invoicing API reference (developer.paypal.com/invoicing/reference):
 //   POST /v2/invoicing/invoices                        a draft: { detail, invoicer?, primary_recipients, items, configuration?, amount? }
 //                                                      → 201 with a link to it ({ rel: "self", href: ".../invoices/INV2-…" }), or the invoice itself
 //   POST /v2/invoicing/invoices/{id}/send              { send_to_recipient, send_to_invoicer } → 200 (sent now) or 202 (scheduled): PayPal emails it

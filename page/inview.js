@@ -3,7 +3,7 @@
      its videos start, muted, and a member's View Post is written to the ledger (the server keeps it to one per half hour
      per post). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
      wait for a press, and the view is still written. A message from someone else counts the same way, while the page is in
-     front: that view is the read receipt its sender sees (Shervin, 7 December). The reader's own messages write none. */
+     front: that view is the read receipt its sender sees. The reader's own messages write none. */
   const inView = (() => {
     const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, told = new Map();
     const keyOf = el => el.dataset.view || (el.matches('article.post[data-go]') ? el.dataset.go.slice(1) : el.matches('li.msg:not(.own)') && !document.hidden ? el.dataset.mid : '');
@@ -30,14 +30,12 @@
     return { watch };
   })();
   // drawnPage: the page on screen, by its app and what it opens on (its tab or filters aside). Opening another one empties the
-  // page at once, with a mark that it is coming, so a press is answered before the server is (Shervin, 10 December, 3:11 pm)
+  // page at once, with a mark that it is coming, so a press is answered before the server is
   let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
-  /* The loops that work on the app in front (Shervin, 13 December 2026, 11:38 pm: "If we load the app, that app indicates
-     the loop, so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency"):
-     a loop works on an app when its post references the app's user, or a user that does the app's work in a loop
-     (@NewModels, for All Models). A bar under the app's head names each, how often it runs and when next, and leads to
-     it in Loops. Asked again once a minute at the most. */
+  /* The loops that work on the app in front: a loop works on an app when its post references the app's user, or a user that
+     does the app's work in a loop (@NewModels, for All Models). A bar under the app's head names each, how often it runs
+     and when next, and leads to it in Loops. Asked again once a minute at the most. */
   const loopsOn = new Map();                                // app → { at, loops }
   async function loopBar(app, mine) {
     if (!ME || !app || app === 'Loops' || PAGE_APPS.home === app) return;
@@ -78,9 +76,9 @@
     if (msgSide.main !== msgSide.shown) { cols.querySelector('.mmain').innerHTML = msgSide.shown = msgSide.main; }
     return true;
   }
-  // The bar at the very top while a page is read (Shervin, 18 December 2026, 5:28 am: "there's no loading bar
-  // indicator"): when the reader goes somewhere, a page or a tab of one. It shows after a tenth of a second, so a page that
-  // comes at once shows none, and fills and fades when the page is drawn. A page drawn again as the ledger moves shows none.
+  // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a
+  // tenth of a second, so a page that comes at once shows none, and fills and fades when the page is drawn. A page drawn
+  // again as the ledger moves shows none.
   let barAt = 0;
   function pageBar(on) {
     let b = document.getElementById('pagebar');
@@ -99,9 +97,9 @@
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
     asBar();                                                 // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
-    // Every page is an app, and arriving at one is a view of it (Shervin, 12 December): written to the ledger once per
-    // arrival, with the user or the post the page opened on. Drawing the same page again (the ledger moved, a tab of it
-    // was chosen) is not another arrival. The app is set before anything is asked, so every answer below is asked as it.
+    // Every page is an app, and arriving at one is a view of it: written to the ledger once per arrival, with the user
+    // or the post the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
+    // another arrival. The app is set before anything is asked, so every answer below is asked as it.
     appPage = appOf(name);
     { const on = String(arg || '').split(/[?#]/)[0], at = name + ':' + on.toLowerCase();
       if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'user' && on ? { user: on } : (name === 'post' || ON_A_POST.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { post: on } : null); } }
@@ -111,7 +109,7 @@
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
     const page = name + '/' + String(arg || '').split(/[?#]/)[0].toLowerCase();
-    // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is (Shervin, 14 December 2026, 3:26 am)
+    // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is
     if (name === 'messages' && drawnPage && page !== drawnPage && drawnPage.startsWith('messages/') && document.querySelector('#main .mcols .mside')) { heard = null; return msgOpen(arg, mine, page); }
     if (drawnPage && page !== drawnPage && $('main')) $('main').innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it

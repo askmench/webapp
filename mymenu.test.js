@@ -69,7 +69,6 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     const again = await m.save(SITE, ME, { apps: ['tasks'] });
     assert.strictEqual(again.made, undefined); assert.strictEqual(L.state.users.length, 1);
   });
-  // Shervin, 13 December 2026, 2:49 pm: "widgets that I can activate and sort as needed"; "Once I click Save Menu, all my defaults should be saved"
   await test('widgets stand as the ledger lists them until a member sorts them; a saved order and what is on are read back', async () => {
     const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search'] });
     assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-')), ['AIChats+', 'WhoToFollow+', 'TrendingPosts-', 'saved-']);

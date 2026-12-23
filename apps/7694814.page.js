@@ -1,14 +1,13 @@
-  /* Context Hub, with Context Costs (apps/7694814.js; Shervin, 15 December 2026, greenlit 16 December): everything a member's
-     AIs are told beyond the post they answer, layer by layer: what the site sets, what is theirs, what they saved from
-     others and what the packs they use lead to. Each item says its kind, its size, who may read an answer that was told
-     it, how often it was told in the last thirty days and what that cost, and when it was last told. A switch turns one
-     of their own off: it is then told to no AI that answers them, at once, and on again with the same press. The names of
-     the app, of the part that counts and of each kind are the ledger's. Sizes in tokens are the characters divided by four. */
+  /* Context Hub, with Context Costs (apps/7694814.js): everything a member's AIs are told beyond the post they answer, layer
+     by layer: what the site sets, what is theirs, what they saved from others and what the packs they use lead to. Each item
+     says its kind, its size, who may read an answer that was told it, how often it was told in the last thirty days and what
+     that cost, and when it was last told. A switch turns one of their own off: it is then told to no AI that answers them, at
+     once, and on again with the same press. The names of the app, of the part that counts and of each kind are the ledger's.
+     Sizes in tokens are the characters divided by four. */
   const cx = { data: null, show: 'all', busy: new Set() };
-  /* Add any post to your context (Shervin, 18 December 2026: "One press on any post: keep as memory, as knowledge, or pin
-     to this conversation"). From a post's dropdown. A post of the reader's own opens to change with the line that makes it
-     a memory or a document; somebody else's opens as a new post of the reader's own, to read first. Either way nothing is
-     written until they press Publish. A pin is written at the press, and taken off in a second step. */
+  /* Add any post to your context. From a post's dropdown. A post of the reader's own opens to change with the line that
+     makes it a memory or a document; somebody else's opens as a new post of the reader's own, to read first. Either way
+     nothing is written until they press Publish. A pin is written at the press, and taken off in a second step. */
   const ax = { tag: '', entry: null, data: null, busy: false, said: '' };
   const axTitle = () => (ax.entry && ax.entry.name) || W('AddToContext') || Tx('SayAddToMyContext41o9', "Add to My Context");
   function axDraw() {
@@ -54,10 +53,9 @@
     if (on) return go();
     if (await sure(Tx('SayTakeThisNoteOffTheConversationItIsPinnedTo2nwp', "Take this note off the conversation it is pinned to?"), Tx('SayUnpin', "Unpin"))) return go();      // taking back is asked once more
   });
-  /* Sources on an answer (Shervin, 18 December 2026: "Each answer links the context items it was told, with 'don't use this
-     again' in one press"). From the dropdown of an answer an AI wrote for the reader: the posts that answer was told beyond
-     the post it answered, each by its kind and name, with how much of it was told and what that cost. A post of theirs
-     has the Hub's own switch: off, it is told to no answer again. Only the member who asked is shown any of it. */
+  /* Sources on an answer. From the dropdown of an answer an AI wrote for the reader: the posts that answer was told beyond
+     the post it answered, each by its kind and name, with how much of it was told and what that cost. A post of theirs has
+     the Hub's own switch: off, it is told to no answer again. Only the member who asked is shown any of it. */
   const asx = { tag: '', entry: null, data: null, busy: new Set(), said: '' };
   const asxTitle = () => (asx.entry && asx.entry.name) || W('AISources') || Tx('SaySources', "Sources");
   function asxDraw() {
@@ -103,9 +101,9 @@
   const cxReads = r => { const e = menuEntry('ContextReaders', r.reads === 'me' || r.reads === 'some' ? r.reads : 'all') || { name: '', about: '' }; return [r.reads === 'me' || r.reads === 'some' ? icon('lock') : '', e.name, e.about]; };
   const cxFlag = (f, r, d) => { const k = ['cut', 'repeated', 'lapsed', 'review'].includes(f) ? f : 'unused', e = menuEntry('ContextFlags', k) || { name: '', about: '' }; return [e.name, menuFill(e.about || '', k === 'cut' ? [n(r.each)] : k === 'unused' ? [d.days] : [])]; };
   const cxShown = (r, show) => show === 'all' || (show === 'look' ? r.flags.length > 0 : show === 'off' ? !r.on : r.kind === show);
-  // Project Context (Shervin, 15 December 2026): an item of the member's own is shared with a project they run by naming the
-  // project in it. The press opens the post to change, with the project on a line of its own at its end; nothing is written
-  // until they press Publish. A project's context is set by those who run it, so only those projects are offered.
+  // Project Context: an item of the member's own is shared with a project they run by naming the project in it. The press
+  // opens the post to change, with the project on a line of its own at its end; nothing is written until they press Publish.
+  // A project's context is set by those who run it, so only those projects are offered.
   const cxCanShare = (r, d) => r.from !== 'own' ? [] : (d.projects || []).filter(p => p.runs && !(r.shared || []).some(x => x.handle === p.handle));
   function cxShare(row) {
     const d = cx.data, can = cxCanShare(row, d); if (!can.length) return;
@@ -117,9 +115,8 @@
     dl.addEventListener('click', e => { const to = e.target.closest('[data-cxto]'); if (e.target === dl || e.target.closest('[data-no]')) return dl.close(); if (!to) return; dl.close(); composer({ edit: row.post, addLine: '@' + to.dataset.cxto }); });
     document.body.appendChild(dl); dl.showModal();
   }
-  /* Expiry and review dates (Shervin, 18 December 2026: "A memory or document expires or asks 'still true?' after a set
-     time, and switches off when it lapses"). A date on a row of the member's own: it expires then (told to no answer from
-     that day on), or it is due a look (the Hub asks, and it is told as before). The day ends where the member is. */
+  /* Expiry and review dates. A date on a row of the member's own: it expires then (told to no answer from that day on),
+     or it is due a look (the Hub asks, and it is told as before). The day ends where the member is. */
   const cxDay = at => new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   const cxUntilSays = u => (u.kind === 'expires' ? (u.past ? Tx('SayLapsed', "Lapsed") + ' ' : Tx('SayExpires', "Expires") + ' ') : (u.past ? Tx('SayDueALookSince', "Due a look since") + ' ' : Tx('SayReview', "Review") + ' ')) + esc(cxDay(u.at));
   const cxDayEnd = ymd => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999) : null; };

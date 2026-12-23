@@ -1,10 +1,7 @@
 'use strict';
-/* Teams: who is in one, and what that opens. The one rule, which every screen and every check goes by (Shervin, 22 December
-   2026, 1:28 pm: "Rework how belonging to a team works, as one rule that all of Mench follows ... Put the rule in one place,
-   and make every screen and permission check use it").
+/* Teams: who is in one, and what that opens. The one rule, which every screen and every check goes by.
 
-     a team        a source placed under @Workspaces (Teams), or under @workspace (the teams Tasks made for itself, teams like
-                   the others since that day), or that a connection imports for. One can stand under another, five levels deep:
+     a team        a source placed under @Workspaces (Teams), or under @workspace (the teams Tasks made for itself, teams like the others), or that a connection imports for. One can stand under another, five levels deep:
                    a link of the type @SubTeam from the team above to the one under it
      in a team     placed under it by somebody who runs it. Asking to join is a link too, its value `join`: it opens nothing. On
                    a team that is also a site, thousands are placed by signing up there: in the team is who is said to be, by
@@ -24,8 +21,7 @@
 
    The shape of the teams (which there are, which stands under which, who is in each) is held in memory and read again whenever
    the ledger has moved, once a second at the most (pulse.js, the first pulse: it says who may read what). Where a reader is
-   placed is read from the ledger in the question itself, once for a question, however many notes it goes through: from 18 to
-   22 December 2026 the tree was walked for every note, and one count of a much named member's notes ran for up to an hour.
+   placed is read from the ledger in the question itself, once for a question, however many notes it goes through: walked for every note, one count of a much named member's notes would run for up to an hour.
 
    What Mench is, in full: https://mench.com/about */
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown

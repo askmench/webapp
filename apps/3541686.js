@@ -1,5 +1,4 @@
-// App 3541686 on mench.com: Messages (@Messages), as it was named on 15 December 2026. Until then this file was inbox.js.
-// The inbox (Shervin, 9 December 2026): every conversation a connection brought in, read in Messages.
+// App 3541686 on mench.com: Messages (@Messages). The inbox: every conversation a connection brought in, read in Messages.
 //
 // A conversation with a guest, an email thread and a guest's review are each a thread of posts on the ledger
 // (apps/3900164.pmsimport.js): the first post starts it and stands for the whole, every later one answers the one before, and each is
@@ -15,7 +14,7 @@
 //   pending or done   a thread is pending until its first post references @PMSConversationDone, and pending again when that
 //                     reference is taken away. Only a person signed in on the site sets it or takes it away: this file
 //                     refuses an API key, nothing that runs by itself calls it, and no AI is given a way to
-//   read, priority,   (Shervin, 14 December 2026, 5:40 pm) links on a thread's first post, of hidden types, each written by a
+//   read, priority, links on a thread's first post, of hidden types, each written by a
 //   star, snooze,     person who reads its connection, the newest of each kind standing: @ConversationRead (the second it was
 //   assigned          read, or 0: unread; a newer message, or a snooze that ran out, makes it unread again), @ConversationPriority
 //                     (1 or 0), @ConversationSnoozed (the moment it comes back, or nothing: a snoozed thread counts as done until
@@ -53,7 +52,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
   // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
-  // about a property Genie is on for are listed, and the rest are left out altogether (Shervin, 14 December 2026, 10:53 am)
+  // about a property Genie is on for are listed, and the rest are left out altogether
   const aboutListing = new Set(threadKinds.filter(k => M.KINDS[k].rel && M.KINDS[k].rel.Listings));
   // the words of a post
   const open = async p => String(p.body || '');
@@ -91,7 +90,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       const r = by.get(N(l.post_in)); if (r) r.starred = String(l.value) === '1';
     }
     const t = now();
-    // a conversation its app no longer has (22 December 2026, apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
+    // a conversation its app no longer has (apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
     const goneType = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
     if (goneType) for (const l of await q(`SELECT l.post_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out = l.post_in AND l.user_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.id`, [posts, goneType, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))]])) { const r = by.get(N(l.post_in)); if (r) r.gone = String(l.value || '').slice(0, 10) || '-'; }
     for (const r of rows) {
@@ -156,8 +155,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     }
     for (const r of old) out.old.set(r.source, (out.old.get(r.source) || 0) + 1);
     await marksOf(me, sources, out.rows);
-    // the property each thread is about (Shervin, 14 December 2026, 3:27 am: messages filtered and grouped "even by property"):
-    // the listing its first post names, read from the links alone, with its title as the connection that holds it wrote it
+    // the property each thread is about: the listing its first post names, read from the links alone, with its title as the
+    // connection that holds it wrote it
     out.listings = new Map(); out.kinds = new Map();
     if (out.rows.length) {
       const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
@@ -177,8 +176,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   // A page of the inbox. `source`: a connection's handle, or nothing for all of them; `state`: 'done', 'all' or pending;
   // `before`: where the page above ended ("last.post", or "@n", the n-th of a grouped list). Fifty at a time, each with its
   // title, its newest message as it reads, and the property it is about.
-  // Filters and groups (Shervin, 14 December 2026, 3:27 am: "filter those messages based on date, status, etc., and even
-  // property or connection ... grouped in different ways"):
+  // Filters and groups:
   //   from, to   days in the reader's own clock (YYYY-MM-DD; `tz`, their getTimezoneOffset in minutes), by a thread's newest message
   //   kind       the kind of thread a connection brought in (Conversations, GuestReviews, PMSEmails...)
   //   listing    the handle of the property a thread is about, or 'none' for those about none
@@ -197,7 +195,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     if (t >= today - 29 * DAY) return 'month';
     const d = new Date(t - tz * 60000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   }
-  //   mark       'unread', 'priority', 'starred' or 'assigned': only those (Shervin, 14 December 2026, 5:40 pm); `marks` counts each
+  //   mark       'unread', 'priority', 'starred' or 'assigned': only those; `marks` counts each
   //   assignee   the handle of the team user they are given to
   // A snoozed thread is listed with the done ones, and under Snoozed (state 'snoozed'), until its time comes.
   const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']);

@@ -31,7 +31,7 @@
       if (!p) return;
       // What things are called and the menus and lists made of them (LEDGER) carry a mark; the pulse repeats the mark of the
       // server's reading. They are read again only when the two differ: a post, a reply or a view moves the pulse and leaves
-      // the mark as it is, so a page asks for its menus again when one of them changed and at no other time (21 December 2026).
+      // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
       const named = !!p.l && p.l !== LEDGER.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
       else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; bell(); }

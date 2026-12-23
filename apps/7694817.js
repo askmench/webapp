@@ -1,13 +1,12 @@
 // App 7694817 on mench.com: Distill (@Distill).
 'use strict';
-// Distill (Shervin chose it on 15 December 2026, the second of the twenty context ideas, and greenlit it on 16 December):
-// "Point it at a conversation, a document, a web page or an import. One of your models breaks it into ... facts,
+// Distill: "Point it at a conversation, a document, a web page or an import. One of your models breaks it into ... facts,
 // decisions, tasks, open questions. You tick what to keep; each kept piece links back to its source."
 //
-// It spends tokens, so (his rule of 10 December): only at its member's own press, signed in on the site, never through a
-// key, an agent or a loop; with their own key, on the model they choose (their Default AI unless they say another); within
-// their budget and their guardrails (ai.js, aside); and what it took is written on the post that came of it, as for any answer.
-// What will be read, and about how many tokens that is, is said before anything is asked.
+// It spends tokens, so: only at its member's own press, signed in on the site, never through a key, an agent or a loop; with
+// their own key, on the model they choose (their Default AI unless they say another); within their budget and their guardrails
+// (ai.js, aside); and what it took is written on the post that came of it, as for any answer. What will be read, and about how
+// many tokens that is, is said before anything is asked.
 //
 // On the ledger, and nowhere else:
 //   a distillation   the post the model wrote (ai.js, kept): its pieces, one a line, numbered. Written by the exact version

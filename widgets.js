@@ -1,18 +1,8 @@
 'use strict';
-// The widgets of the left menu, and the window that edits the menu (Shervin, 13 December 2026).
+// The widgets of the left menu, and the window that edits the menu.
 //
-// 1:44 pm: "rename this model to the left menu editor, and create the users and all the relations that are needed on the
-// Mench chain to have it properly mapped."
-// 2:02 pm: "AI Chats, Recently Created, and Who to Follow are three widgets that belong to the left menu. We can create a
-// new user called Left Menu Widgets and add those three to that user ... In that menu, you're going to show all the
-// available widgets and a toggle on/off button for each widget, indicating which one is on or off for that user and for
-// that domain. Whatever widget they choose to turn on or off, you would also store it at the bottom of their left menu.
-// Widgets are always loaded after the main left menu items".
-// 2:03 pm: "Add a fourth widget called Trending Posts ... off by default for everyone unless they want to select that
-// widget." The five he then chose from a list (2:13 pm), off by default too: My Tasks Due, Recently Viewed, Saved Posts,
-// Upcoming Events, AI Spend.
-// 2:17 pm: "for the user and pin selector ... add those to the main menu items that are apps, so that they can all be
-// controlled in the same section and sorted in the same section among the apps" (mymenu.js, and pins in server.js).
+// The five he then chose from a list, off by default too: My Tasks Due, Recently Viewed, Saved Posts, Upcoming Events, AI
+// Spend. (mymenu.js, and pins in server.js).
 //
 // On the ledger:
 //

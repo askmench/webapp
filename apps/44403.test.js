@@ -34,7 +34,6 @@ test('who read the last new note is one link of the member\'s, whose kind is whe
   assert.strictEqual(at.links.length, 0);
 });
 
-// Shervin, 22 December 2026, 1:28 pm: "Whether I can choose two teams, or a team without its subteams. Today it's one team, with everything under it"
 test('several teams are a link each, and a note that goes no further than them is said by one more', async () => {
   const at = ledger([], { teams: { canada: 12, usa: 13 } }), said = [];
   for (const to of ['@Canada @USA', '@Canada @USA !', '@USA !', '@USA', '+@Canada', '@Canada @canada', 'me']) { await at.choose(site, me, to); said.push([await at.who(me), at.links.length]); }

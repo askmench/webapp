@@ -4,7 +4,8 @@
 //
 // A test is a file whose name ends in .test.js, wherever it lies (beside the code it tests: the root, apps/, page/,
 // engine/, db/, tools/). Each runs in a process of its own, as `node <file>` would run it, and passes when it ends with
-// no error. Nothing is listed by hand: a new test file is run from the day it is written. None of them needs a database.
+// no error. Nothing is listed by hand: a new test file is run from the day it is written. None of them needs a database; a few
+// write on one too where MENCH_TEST_PG names a scratch database (it is emptied).
 //
 //   node tools/test.js              every test
 //   node tools/test.js apps/        only the tests whose path holds these words

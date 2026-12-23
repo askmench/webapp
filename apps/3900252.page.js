@@ -1,20 +1,18 @@
   /* Channels */
-  /* Ratings, the app born @Channels (Shervin, 11 December, 10:45 am). Its main number is the rolling average: the last 100
-     ratings received, whatever the channel, out of 10. Four tabs: every rating, the latest first (more are read as the
-     list is scrolled; narrowed by channel, connection or property from three short menus), then the same ratings added
-     up by connection, by channel and by property. A tab or a filter is part of the address, so it can be kept or sent. */
-  // Ranked by when they were received, and read for what lies behind them (Shervin, 11 December, 6:09 pm). The latest
-  // rating is number 1. The rating is the average of the latest 100, or of the latest 10 or 1,000 where that is chosen; a
-  // line in the list says where those end, and the ratings under it no longer count. A rating, a pattern or "with a
-  // suggested task" narrows what is shown, and each rating keeps its number. A rating opens on what it is tied to (its
-  // property, reservation and guest), why it was given, and the tasks suggested from it.
+  /* Ratings, the app born @Channels. Its main number is the rolling average: the last 100 ratings received, whatever the
+     channel, out of 10. Four tabs: every rating, the latest first (more are read as the list is scrolled; narrowed by
+     channel, connection or property from three short menus), then the same ratings added up by connection, by channel and
+     by property. A tab or a filter is part of the address, so it can be kept or sent. */
+  // Ranked by when they were received, and read for what lies behind them. The latest rating is number 1. The rating is
+  // the average of the latest 100, or of the latest 10 or 1,000 where that is chosen; a line in the list says where those
+  // end, and the ratings under it no longer count. A rating, a pattern or "with a suggested task" narrows what is shown,
+  // and each rating keeps its number. A rating opens on what it is tied to (its property, reservation and guest), why it
+  // was given, and the tasks suggested from it.
   const RT_KEYS = ['tab', 'channel', 'connection', 'listing', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'];
   const rt = { q: { tab: 'ratings', channel: '', connection: '', listing: '', window: '', min: '', max: '', below: '', pattern: '', feel: '', todo: '' }, eye: null, turn: 0, lined: false, size: 100, poll: 0 };
   const rtTen = v => v === null || v === undefined ? '–' : (Math.round(v * 10) / 10).toFixed(1);
-  // The app's main number as a share of a perfect 10 (Shervin, 13 December 2026, 4:24 pm: "Instead of 8.1, for example,
-  // show it as 81% ... change the very top review score to a percentage as well, but leave everything else below that
-  // top line the same"): at the top of the page and beside the app's entry in the menu. Under that top line every
-  // rating and every average stays out of 10.
+  // The app's main number as a share of a perfect 10: at the top of the page and beside the app's entry in the menu.
+  // Under that top line every rating and every average stays out of 10.
   const rtPct = v => v === null || v === undefined ? '–' : Math.round(v * 10) + '%';
   const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
@@ -66,23 +64,23 @@
       + (pats.length ? '<label class="rttodo"><input type="checkbox" name="todo" value="1"' + (q.todo ? ' checked' : '') + '><span>' + Hx('SayWithASuggestedTask', "With a suggested task") + '</span></label>' : '')
       + (set ? '<button type="button" class="btn small line" data-rtclear>' + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div></form>';
   }
-  // The three windows: how many of the latest ratings are averaged, each with what it comes to. They stand under the tabs
-  // (Shervin, 13 December 2026, 11:16 pm), and on Listings they are how many of each listing's own latest ratings count.
+  // The three windows: how many of the latest ratings are averaged, each with what it comes to. They stand under the
+  // tabs, and on Listings they are how many of each listing's own latest ratings count.
   function rtWindows(r) {
     if (r.tab === 'listings') return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfEachListingsLatestRatingsAreAverage6a1z', "How many of each listing's latest ratings are averaged") + '">' + (r.eaches || []).map(k => '<a data-keep href="' + urlOf('channels') + rtQuery({ tab: 'listings', window: String(k), skip: '' }) + '"' + (k === r.each ? ' aria-current="true"' : '') + '><span>' + Hx('SayLastPerListing66xv', "Last {} per listing", n(k)) + '</span></a>').join('') + '</div>';
     return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfTheLatestRatingsMakeUpTheRating', "How many of the latest ratings make up the rating") + '">' + (r.windows || []).map(w => '<a data-keep href="' + urlOf('channels') + rtQuery({ window: String(w.size), skip: '' }) + '"' + (w.size === r.window ? ' aria-current="true"' : '') + '><span>' + Hx('SayLast31pm', "Last {}", n(w.size)) + '</span><b>' + rtTen(w.rating) + '</b>'
       + (w.of < w.size ? '<small>' + Hx('SaySoFar8eco', "{} so far", n(w.of)) + '</small>' : '') + '</a>').join('') + '</div>';
   }
-  // Perfect and imperfect (Shervin, 11 December, 6:44 pm): how many of the latest that count are a 10 out of 10, and how
-  // many are anything else. The goal is always a 10, so the two stand at the top; a press on one shows those ratings.
+  // Perfect and imperfect: how many of the latest that count are a 10 out of 10, and how many are anything else. The
+  // goal is always a 10, so the two stand at the top; a press on one shows those ratings.
   function rtMix(r) {
     const m = r.mix; if (!m || !(m.perfect + m.imperfect)) return '';
     const now = rtScoreNow(rt.q), to = v => urlOf('channels') + rtQuery({ tab: 'ratings', ...rtScoreSet(now === v ? '' : v), skip: '' });
     return '<div class="rtmix" role="group" aria-label="' + Hx('SayPerfectAndImperfectAmongTheLatest2fjw', "Perfect and imperfect among the latest {}", n(m.perfect + m.imperfect)) + '"><a data-keep class="perfect" href="' + to('eq10') + '"' + (now === 'eq10' ? ' aria-current="true"' : '') + '><b>' + n(m.perfect) + '</b><span>' + Hx('SayPerfect6ww4', "perfect") + '</span></a>'
       + '<a data-keep class="imperfect" href="' + to('lt10') + '"' + (now === 'lt10' ? ' aria-current="true"' : '') + '><b>' + n(m.imperfect) + '</b><span>' + Hx('SayImperfect4yto', "imperfect") + '</span></a><small>' + Hx('SayOfTheLatestAPerfectRatingIsA10OutOf107bjn', "of the latest {}. A perfect rating is a 10 out of 10.", n(m.perfect + m.imperfect)) + '</small></div>';
   }
-  // The spread of the latest that count over 1 to 10 (Shervin, 11 December, 7:04 pm): a bar a rating, its height how many
-  // got it. The pointer says how many; a press opens those ratings in a window, without leaving the page.
+  // The spread of the latest that count over 1 to 10: a bar a rating, its height how many got it. The pointer says how
+  // many; a press opens those ratings in a window, without leaving the page.
   function rtSpread(r) {
     const s = r.spread; if (!s || !s.some(Boolean)) return '';
     const most = Math.max(...s), of = s.reduce((t, v) => t + v, 0);
@@ -177,9 +175,8 @@
       + r.rows.map(x => '<tr>' + menuCells('RatingsChannelColumns', { channel: '<th scope="row">' + to('channel', x.name || '-', x.name || Tx('SayNoChannelNamed', "No channel named")) + '</th>', listings: cell(n(x.listings)), ratings: cell(num$(x)), average: cell(rtScore(x.rating)), latest: cell(last(x)) }) + '</tr>').join('') + '</tbody></table></div>';
     return rtGrid(r);
   }
-  // Listings (Shervin, 13 December 2026, 11:16 pm): one line a listing, a column a channel with its name standing upright,
-  // and in each cell the average of that listing's latest ratings there; the first number is of its latest from every
-  // channel. A cell leads to those ratings.
+  // Listings: one line a listing, a column a channel with its name standing upright, and in each cell the average of that
+  // listing's latest ratings there; the first number is of its latest from every channel. A cell leads to those ratings.
   function rtGrid(r) {
     const cols = r.columns || [], each = r.each || 10, none = '<span class="dim">–</span>';
     const to = (x, ch) => urlOf('channels') + '?' + new URLSearchParams({ listing: x.h, ...(ch === undefined ? {} : { channel: ch || '-' }) });
@@ -223,8 +220,7 @@
     const r = await get('/api/channels' + rtQuery());
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
-    // (Shervin, 13 December 2026, 11:16 pm: "1. Ratings 2. Listings 3. Patterns")
-    // (the tabs are the ledger's since 21 December 2026: the entries of @RatingsTabs, in the order of its followers, each under its own name; menus.js)
+    // (the tabs are the entries of @RatingsTabs, in the order of its followers, each under its own name: menus.js)
     const roll = r.rolling || {}, tabs = menuChoices('RatingsTabs').map(e => [e.key, esc(e.name)]);
     const headline = '<div class="rthead">' + rtScore(roll.rating, 'big', rtPct) + '<p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} ratings there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))

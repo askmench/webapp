@@ -1,7 +1,7 @@
 // @ts-check
-// What an AI is told beyond the post it answers (Shervin, 10 December 2026): the harness's context, kept wholly in the
-// Mench protocol. Nothing here is a table or a setting: each thing an AI is told is a post, and what kind of thing it is
-// is the user the post mentions.
+// What an AI is told beyond the post it answers: the harness's context, kept wholly in the Mench protocol. Nothing here
+// is a table or a setting: each thing an AI is told is a post, and what kind of thing it is is the user the post
+// mentions.
 //
 //   @AIInstructions   a post that mentions it is told to every AI that answers its writer. One that also mentions a
 //                     team, written by somebody who ran the team then, is told to every AI that answers a post naming the
@@ -168,9 +168,9 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
           JOIN mench.links km ON km.post_in = pk.id AND km.user_in = $3 AND km.user_out IS NULL AND km.post_out IS NULL AND coalesce(km.value, '') = ''
         WHERE n.post_out = p.id AND n.type = $4 AND n.user_in IS NULL AND n.user_out IS NULL
           AND (pk.creator = $2 OR EXISTS (SELECT 1 FROM mench.links s WHERE s.type = $5 AND s.user_in = $2 AND s.post_in = pk.id AND s.user_out IS NULL))) ORDER BY p.id DESC LIMIT ${most}`, [kind.id, me.id, pack.id, NEXT, SAVE]), 'pack');
-    // Project Context (Shervin, 15 December 2026): what a team sets for its people. A post of the kind that names the team,
-    // written by somebody who ran it then, is told to the AI of whoever opens the team for a post of theirs that names it.
-    // What a member wrote themselves is theirs already (own)
+    // Project Context: what a team sets for its people. A post of the kind that names the team, written by somebody who ran
+    // it then, is told to the AI of whoever opens the team for a post of theirs that names it. What a member wrote
+    // themselves is theirs already (own)
     if (inProjects.length) { const by = new Map(inProjects.map(t => [N(t.id), t])), wrote = new Map();
       for (const r of await q(`SELECT DISTINCT p.id, p.version, p.hashtag, p.body, p.creator, u.handle, w.user_in AS team FROM mench.links k JOIN mench.posts p ON p.id = k.post_in JOIN mench.users u ON u.id = p.creator
           JOIN mench.links w ON w.post_in = p.id AND w.user_in = ANY($2::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL WHERE ${MENTIONS} AND p.creator <> $3 ORDER BY p.id DESC LIMIT ${most}`, [kind.id, [...by.keys()], me.id])) {
@@ -185,7 +185,8 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   async function offFor(me) {
     const type = (await idsOf(q, [OFF]))[OFF]; if (!type || !me) return new Set();
     const out = new Set((await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [type, me.id])).map(r => N(r.post_out)));
-    // a post whose expiry has passed is off as one switched off is (apps/7694814.js; Shervin, 18 December 2026): read from its date, nothing is written when the day comes
+    // a post whose expiry has passed is off as one switched off is (apps/7694814.js): read from its date, nothing is written when
+    // the day comes
     for (const [id, u] of await untilFor(me).catch(() => new Map())) if (u.kind === 'expires' && hubRules.untilPast(u)) out.add(id);
     return out;
   }
@@ -195,9 +196,9 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     for (const r of await q(`SELECT post_out, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id])) { const u = hubRules.untilRead(r.value); if (u) out.set(N(r.post_out), u); else out.delete(N(r.post_out)); }
     return out;
   }
-  // The posts of context a member left out for one post of theirs (sendpreview.js; Shervin, 18 December 2026): a link of
-  // the hidden type @AIContextLeftOut from them at the post of context, its number the post it is left out for. Written as
-  // that post is published, from what they switched off in Send Preview. It holds for the answers to that one post.
+  // The posts of context a member left out for one post of theirs (sendpreview.js): a link of the hidden type
+  // @AIContextLeftOut from them at the post of context, its number the post it is left out for. Written as that post is
+  // published, from what they switched off in Send Preview. It holds for the answers to that one post.
   async function leftOutFor(me, postId) {
     const type = (await idsOf(q, [OUT]))[OUT]; if (!type || !me || !N(postId)) return new Set();
     return new Set((await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND num = $3 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [type, me.id, N(postId)])).map(r => N(r.post_out)));
@@ -281,15 +282,14 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
       for (const x of list) x.sent = cut(x.text, MOST.knowledge.each).length;
       if (list.length) { used.knowledge = list; say.documents = list.map(x => ({ note: x.hashtag, 'part of': x.root && x.root.id !== x.id ? saidName(x.root.title) : '', words: cut(x.text, MOST.knowledge.each) })); }
     }
-    // 5. the users the post names (Context, apps/7723776.js; Shervin, 18 December 2026, 4:04 am, choosing "Also tell AIs all
-    // of it"): each one's card, and its open posts that share words with this post, capped. Only posts anyone may read, so
+    // 5. the users the post names (Context, apps/7723776.js): each one's card, and its open posts that share words with this post, capped. Only posts anyone may read, so
     // they fit any asker; never off the record; never a user the member switched off in Context
     if (Object.keys(say).length) parts.push(skill('TellAnAIWhatYouKeep', { member: me.handle, ...say }));
     let toldKinds = K;
     { const already = Object.values(used).flatMap(list => list.map(x => x.id));
       const got = await named({ me, p, text, skip, bare, already, drafted: draft ? (draft.users || []).map(N) : null, limits: ask.limits, alone: ask.alone }).catch(e => { log('[context] what #' + (p.hashtag || p.id) + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
       if (got && got.text) { parts.push(got.text); toldKinds = { ...K, context: got.kind }; if (got.list.length) used.context = got.list; } }
-    // 6. the connections line (Shervin, 18 December 2026, 5:14 am): what its member has connected and what an AI may do
+    // 6. the connections line: what its member has connected and what an AI may do
     // through each, a line a connection; the connections of a team the post names first. Not off the record
     let told6 = null;
     if (line && !bare) { const got = await connections({ me, teams: said.map(x => ({ id: N(x.id), handle: x.handle, name: x.name })), alone: ask.alone }).catch(e => { log('[connections] the line for #' + (p.hashtag || p.id) + ' could not be made: ' + String(e && e.message).slice(0, 160)); return null; });

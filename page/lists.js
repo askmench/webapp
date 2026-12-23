@@ -31,11 +31,10 @@
     document.querySelectorAll('#main .more').forEach(el => moreEye.observe(el));
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (b) loadMore(b); });
-  /* No Show more button anywhere (Shervin, 14 December 2026, 5:06 pm: "replace the "Show More" button at the bottom of the
-     list with auto infinite loading that would load as the user keeps scrolling down and gets to the bottom ... across the
-     board"). The lists drawn with [data-more] loaded themselves already (watchMore), as Channels and Messages do; every other
-     list's button is pressed by itself when the end of its list comes near the screen, and again while it stays near, and it
-     reads "Loading more…" in place of a button. Pressed by hand it still works, should the browser not say what is in view. */
+  /* No Show more button anywhere. The lists drawn with [data-more] loaded themselves already (watchMore), as Channels and
+     Messages do; every other list's button is pressed by itself when the end of its list comes near the screen, and again
+     while it stays near, and it reads "Loading more…" in place of a button. Pressed by hand it still works, should the browser
+     not say what is in view. */
   const AUTO_MORE = '[data-drvmore],[data-agrmore],[data-aimore],[data-recentmore],[data-lvmore],[data-pfpmore],[data-pfrmore],[data-pmsmore],[data-lmemore],[data-xmore]';
   const autoNear = b => { const r = b.getBoundingClientRect(); return r.width + r.height > 0 && r.top < window.innerHeight + Math.max(600, window.innerHeight); };
   async function autoPump(b) {
@@ -62,13 +61,14 @@
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (busy()) return;
     const bare = !typing && !e.metaKey && !e.ctrlKey && !e.altKey;
-    // Cmd-K: search (S is below); "/": the apps (Shervin, 8 December)
+    // Cmd-K: search (S is below); "/": the apps
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
     } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
-    // N: a new post, for anyone signed in. U: a new user, where the New User button is shown (every member since 18 December 2026). Each does what its button in the menu does (Shervin, 9 December)
+    // N: a new post, for anyone signed in. U: a new user, where the New User button is shown. Each does what its button in the
+    // menu does
     else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
     else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && $('userbtn') && !$('userbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
   });

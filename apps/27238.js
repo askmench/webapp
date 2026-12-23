@@ -6,7 +6,7 @@ const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
 module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quiet, sessionCookie, sign, social }) => {
-  // ---- Login As (Shervin, 13 December 2026, 11:08 pm) ----
+  // ---- Login As ----
   // "allows the super admins who have the superpower of ideation to log in on behalf of any other user (to be able to test
   // the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
   // going to be logged in as that particular user." Only a member who holds @SuperpowerOfIdeation, signed in on the site
@@ -44,8 +44,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     await loginAsRecord(site, me.id, id, 'in');
     return { ok: true, handle: u.handle, cookie: await sessionCookie(id), back: await backCookie(me.id, id) };
   }
-  // Back to me, a banner, and a record of each takeover (Shervin, 16 December 2026, 12:10 pm, saying yes to "a banner while
-  // you're signed in as someone else, a back to me button, and a record of each takeover on the ledger"):
+  // Back to me, a banner, and a record of each takeover:
   //   mench_back      a second cookie set with the other member's session: who took it over, as whom, until when, signed with
   //                   the site key under a word of its own, so it is never a session. While it names the member signed in, the
   //                   page shows a banner, and Back to me signs the first member in again, if they still hold the superpower.

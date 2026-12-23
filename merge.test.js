@@ -81,8 +81,7 @@ async function whole(url) {
     class Say extends Error {} class Refuse extends Say {}
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
     const born = require('./born');
-    let ready = true;
-    const m = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, ready: () => ready });
+    const m = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, superAdmin: async m => !!m.admin });
     const site = { id: 3 }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
 
     // what the window shows
@@ -97,7 +96,6 @@ async function whole(url) {
     assert.match((await m.preview(site, other, 'anna', 'boss')).refused, /superpower of Ideation/);
     assert.match((await m.preview(site, other, 'boss', 'ana')).refused, /superpower of Ideation/);
     assert.match((await m.preview(site, other, 'Follow', 'ana')).refused, /type of link/);
-    ready = false; assert.match((await m.preview(site, other, 'anna', 'ana')).refused, /not ready/); ready = true;
     await assert.rejects(m.merge(site, other, 'anna', { into: 'ana', confirmed: false }), e => e instanceof Say);
 
     // the merge, keeping @anna's picture
@@ -131,7 +129,7 @@ async function whole(url) {
     const EMAIL = await user('EmailAddress'), dee = await user('dee'), dee2 = await add(3, 1, { v: '@dee2\n\nDee\nthe same Dee' });
     await add(3, EMAIL, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, EMAIL, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });
-    const mg = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, ready: () => true, uniqueFields: async () => new Set([EMAIL]) });
+    const mg = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, superAdmin: async m => !!m.admin, uniqueFields: async () => new Set([EMAIL]) });
     await assert.rejects(mg.into(site, { ...other, admin: false }, 'dee2', 'dee'), e => e instanceof Refuse, 'only an administrator');
     const r = await mg.into(site, other, 'dee2', 'dee');
     assert.strictEqual(r.into, 'dee');

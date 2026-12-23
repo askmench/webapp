@@ -1,8 +1,7 @@
-// App 19997 on mench.com: Amazon Web Services (@AWS), as it was named on 15 December 2026. Until then this file was aws.js.
-// Amazon Web Services, the account a site sends its own email through and keeps its files in (apps/3900164.js; Shervin, 12 December
-// 2026: "AWS ... should be a connection"). Until then the access key was two settings on the server. Like apps/20326.js, this
-// file knows how to ask one service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as private
-// values on the connection.
+// App 19997 on mench.com: Amazon Web Services (@AWS). Amazon Web Services, the account a site sends its own email through and
+// keeps its files in (apps/3900164.js). Like apps/20326.js, this file
+// knows how to ask one service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as private values
+// on the connection.
 //
 //   What it is     an access key of an IAM user: its Access Key ID and Secret Access Key, the region it works in, and,
 //                  where files are kept, their S3 bucket

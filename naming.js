@@ -1,12 +1,12 @@
 // @ts-check
 // The hashtag of a note, made from its own title by fixed rules: no AI, no tokens. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Shervin, 10 December 2026: "use simple logic to detect the hashtag from the title text". One way of naming for every note
-   (the first press of Publish, a note published with no hashtag, an AI's answer), so the same intent comes out under the same
-   name: the title's own words in its own order, each with a capital, up to 40 characters of whole words.
+/* One way of naming for every note (the first press of Publish, a note published with no hashtag, an AI's answer), so the same
+   intent comes out under the same name: the title's own words in its own order, each with a capital, up to 40 characters of
+   whole words.
 
    Which words count for nothing is no list of this file: the skill #NameANoteFromItsTitle says them, a line for each kind, and
-   whoever may change that note changes every name made from then on (22 December 2026).
+   whoever may change that note changes every name made from then on.
      leave out     the small words that only hold a sentence together
      pass over     what a title opens with before it says what it wants: "Can you give me a timeline" is Timeline…
      stop before   where a title goes on to a second thought: "…in the world, and which ones do you think" ends at World

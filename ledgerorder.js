@@ -1,9 +1,6 @@
 // @ts-check
 'use strict';
-// The order of a list on the ledger, written once for every reader (Shervin, 13 December 2026, 6:30 pm: "like anything else
-// on Mench, the source of the truth and the ordering must be on-chain, meaning that the user must have the correct followers
-// in the correct order. And that should be reflected everywhere else ... if I were to ever want to re-sort any menu, I
-// should be able to do that directly on Mench by simply re-sorting the followers of that given user").
+// The order of a list on the ledger, written once for every reader.
 //
 // Until this file, the same list was read in three orders: the page of a user's followers took a number of 0 as "never
 // sorted" and the newest first, the dropdowns took a 0 as coming before 1, and the left menu took the oldest first among

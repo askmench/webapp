@@ -12,15 +12,14 @@
     const mine = m => ME && m.handle === ME.handle, roles = menuPairs('TeamRoles').filter(([k]) => k === 'admin' || k === 'member');
     const role = m => can ? '<select data-wsrole="' + esc(m.handle) + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '">' + roles.map(([k, name]) => '<option value="' + k + '"' + (m.role === k ? ' selected' : '') + '>' + name + '</option>').join('') + '</select>' : '<span class="wsrole">' + esc(menuSay('TeamRoles', m.role === 'admin' ? 'admin' : 'member')) + '</span>';
     const row = (u, about, acts) => '<li>' + face(u) + (about ? '<small class="dim">' + about + '</small>' : '') + '<span class="wsgrow"></span>' + acts + '</li>', below = p.below || [];
-    // One list (Shervin, 15 December 2026, 8:25 am: "a simple list where I get to see the current ones, remove them, or add new
-    // ones"): the members placed in the team, the staff its connections brought in, and the people of the teams under it, each
-    // of those with the team they are in, where they are added and taken out
+    // One list: the members placed in the team, the staff its connections brought in, and the people of the teams under it,
+    // each of those with the team they are in, where they are added and taken out
     const inTeam = v => teamsBy(v.id) && !teamsBy(v.id).shut ? '<button type="button" class="linkbtn" data-wsgoto="' + v.id + '">' + Hx('SayIn2tg4', "in {}", esc(v.name)) + '</button>' : Hx('SayIn2tg4', "in {}", esc(v.name));
     const twice = m => !can ? '' : (m.also ? ', ' + Hx('SayAlso2w7a', "also {}", inTeam(m.also)) : '') + (m.places ? ', <button type="button" class="linkbtn" data-wsonly="' + esc(m.handle) + '" data-name="' + esc(m.name) + '" data-role="' + esc(m.role) + '">' + (m.places === 1 ? Hx('SayAlsoIn1TeamUnderIt017f', "also in 1 team under it") : Hx('SayAlsoInTeamsUnderIt85yi', "also in {} teams under it", n(m.places))) + '</button>' : '');
     const people = p.members.map(m => row(m, '@' + esc(m.handle) + twice(m), role(m) + (mine(m) ? out('data-wsleave', m, Hx('SayLeave', "Leave")) : can ? out('data-wsremove', m, Hx('SayTakeOut', "Take out")) : ''))).join('')
       + p.team.map(t => row(t, esc([t.job, t.how !== 'added' && t.via.length ? Tx('SayFrom372w', "from {}", t.via.map(v => '@' + v).join(', ')) : ''].filter(Boolean).join(' · ')), can ? out('data-wsteam', t, Hx('SayTakeOut', "Take out")) : '')).join('')
-    /* Then who else there is to know of (Shervin, 22 December 2026, 6:21 pm): who opens it from a team above, and who is only in teams
-       under it and so does not, each a press away from being added */
+    /* Then who else there is to know of: who opens it from a team above, and who is only in teams under it and so does not, each
+       a press away from being added */
     const more = (title, about, list) => list.length ? '<h3>' + title + ' <small class="dim">' + n(list.length) + '</small></h3><p class="hint wsabout">' + about + '</p><ul class="wspeople">' + list.join('') + '</ul>' : '';
     const others = more(Hx('SayAccessFromATeamAbove', "Access from a team above"), Hx('SayTheyAreInATeamAboveThisOneSoTheyHaveAccessHe5b6x', "They are in a team above this one, so they have access here too."), (p.above || []).map(m => row(m, inTeam(m.via), m.role === 'admin' ? '<span class="wsrole">' + esc(menuSay('TeamRoles', 'admin')) + '</span>' : '')))
       + more(Hx('SayNoAccessHereYet', "No access here yet"), Hx('SayTheyAreOnlyInTeamsUnderThisOneAddedHereTheyH337q', "They are only in teams under this one. Added here, they have access to it and to every team under it."), below.map(m => row(m, m.places > 1 ? Hx('SayInTeamsUnderIt582f', "in {} teams under it", n(m.places)) : inTeam(m.via), can ? '<button type="button" class="btn small line" data-wsadd="' + esc(m.handle) + '" data-name="' + esc(m.name) + '">' + Hx('SayAdd', "Add") + '</button>' : '')));
@@ -55,10 +54,9 @@
   }
   const teamIn = (w, name) => r => toast(!r.out ? Tx('SayIsIn2g9e', "{} is in {}", name, w.name) : r.out === 1 ? Tx('SayIsInAndNoLongerIn1TeamUnderIt1fr0', "{} is in {}, and no longer in 1 team under it", name, w.name) : Tx('SayIsInAndNoLongerInTeamsUnderIt1a7z', "{} is in {}, and no longer in {} teams under it", name, w.name, n(r.out)));
   function teamAdd(w, o) { return teamSave(w, () => o.k === 'staff' ? { do: 'team', workspace: w.handle, person: o.handle, on: true } : { do: 'add', workspace: w.handle, member: o.handle, role: o.role || 'member' }, teamIn(w, o.name), r => teamPlaces(w, o, r)); }
-  /* Whoever is added opens every team under this one from here. Where they are placed in some of those already, the server says which
-     (apps/5734145.js, `add`), and whether these places go is asked, with how many there are, each to be read, and what goes with them
-     (Shervin, 22 December 2026, 6:21 pm: "count the total number of child references that the user is in ... so that they can see
-     what they are about to remove or not"). Answers what is sent with it: { below: 'out' or 'keep' }, or nothing */
+  /* Whoever is added opens every team under this one from here. Where they are placed in some of those already, the server says
+     which (apps/5734145.js, `add`), and whether these places go is asked, with how many there are, each to be read, and what goes
+     with them. Answers what is sent with it: { below: 'out' or 'keep' }, or nothing */
   function teamPlaces(w, o, r) {
     return new Promise(done => {
       const d = document.createElement('dialog'), who = '<b>' + esc(o.name) + '</b>', here = '<b>' + esc(w.name) + '</b>', go = r.places.filter(x => !x.shut), stay = r.places.filter(x => x.shut), k = go.length, runs = go.filter(x => x.role === 'admin'), pays = go.filter(x => x.pays);

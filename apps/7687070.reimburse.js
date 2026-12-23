@@ -1,15 +1,11 @@
-// Payroll's reimbursements (app 7687070 on mench.com, @Payroll). Until 16 December 2026, 4:29 am, this was Expenses, an app of
-// its own (@Expenses, 7703504, apps/7703504.js); Shervin then: "Merge the expenses app into the payroll app ... Reimbursement,
-// which should be the new name we give to expenses because, essentially, we're trying to reimburse in the payroll.
-// Reimbursements has a plus sign where you can add reimbursements." @Expenses is a hidden app now, and /expenses opens Payroll.
-/* Expenses, as it was asked for (Shervin, 16 December 2026, 12:28 am): "an app that allows our team members to log their expenses. Essentially,
-   it would be like a form that would collect a dollar input. It already knows who they are, and it allows them to select
-   one of the properties that are Genie-activated from the dropdown ... as they type in that field, they should also be able
-   to search for their property with the nickname and address ... an expense title and an expense receipt. They're both
-   required, and then they submit that. That creates a new post that logs the amount and maps the property. The amount
-   could be either in Canadian dollars or U.S. dollars ... the team that that user belongs to and the currency of that team,
-   which is already set ... Later on, it's going to show up in the payroll for them to be reimbursed as an expense, so it
-   should all be tied together."
+// Payroll's reimbursements (app 7687070 on mench.com, @Payroll). @Expenses is a hidden app now, and /expenses opens Payroll.
+/* Expenses, as it was asked for: "an app that allows our team members to log their expenses. Essentially, it would be like a form
+   that would collect a dollar input. It already knows who they are, and it allows them to select one of the properties that are
+   Genie-activated from the dropdown ... as they type in that field, they should also be able to search for their property with
+   the nickname and address ... an expense title and an expense receipt. They're both required, and then they submit that. That
+   creates a new post that logs the amount and maps the property. The amount could be either in Canadian dollars or U.S. dollars
+   ... the team that that user belongs to and the currency of that team, which is already set ... Later on, it's going to show up
+   in the payroll for them to be reimbursed as an expense, so it should all be tied together."
 
    Who: a member signed in on the site, for a team they are placed in whose currency is set (Teams, @ProjectCurrency): the
    teams whose payroll pays them.

@@ -1,9 +1,9 @@
-  /* Supply Orders (Shervin, 16 December 2026, 12:56 am; apps/7703601.js): the form #SupplyOrderForm, as the ledger holds it,
-     drawn as one page. Its first post's words at the top; then each step in the tree's order, drawn by what it asks: the
-     property (found by typing its nickname, title or address among the listings Genie is on for), the delivery (one of its
-     answers; the one that waits for the next checkout says the day, read from the property's reservations), a number for
-     each item, the custom order written in, and the words of any other post as a heading on the way. Sent, it is one post
-     as the member. Under it, the member's own orders and, for whoever runs the project, every order placed in it. */
+  /* Supply Orders (apps/7703601.js): the form #SupplyOrderForm, as the ledger holds it, drawn as one page. Its first post's
+     words at the top; then each step in the tree's order, drawn by what it asks: the property (found by typing its nickname,
+     title or address among the listings Genie is on for), the delivery (one of its answers; the one that waits for the next
+     checkout says the day, read from the property's reservations), a number for each item, the custom order written in, and
+     the words of any other post as a heading on the way. Sent, it is one post as the member. Under it, the member's own
+     orders and, for whoever runs the project, every order placed in it. */
   const spo = { project: '', listing: null, delivery: '', qty: {}, custom: '', busy: false, data: null, hot: -1 };
   views.supplyorders = async () => {
     document.title = W('SupplyOrders') + ' | ' + SITE.name;

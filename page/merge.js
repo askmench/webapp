@@ -1,6 +1,6 @@
-  /* Merge (Shervin, 14 December 2026, 6:27 pm): from a user's dropdown, into another user that is typed in. Picking it shows
-     both, what moves and what is taken back, and which of the two names, handles, pictures and descriptions the merged user
-     keeps; Merge writes it (merge.js) and opens the merged user. */
+  /* Merge: from a user's dropdown, into another user that is typed in. Picking it shows both, what moves and what is taken
+     back, and which of the two names, handles, pictures and descriptions the merged user keeps; Merge writes it (merge.js)
+     and opens the merged user. */
   const mgCard = (u, said) => '<div class="mgcard">' + avatar({ handle: u.handle, name: u.name, cover: u.cover }) + '<div class="mgwho"><b>' + esc(u.name || u.handle) + '</b><span class="dim">@' + esc(u.handle) + '</span>'
     + (said ? '<span class="dim small">' + said + '</span>' : '') + '</div></div>';
   const mgCounts = u => Hx('SayLinksNotes70ob', "{} links, {} notes", n(u.links), n(u.posts));
@@ -41,7 +41,7 @@
     html += '<p class="say">' + Hx('SayMovesTo619g', "Moves to @{}: {}.", esc(b.handle), parts.join(', '))
       + (r.twice === 1 ? ' ' + Hx('SayOneLinkAlreadyHasIsNotDoubled70n7', "One link @{} already has is not doubled.", esc(b.handle)) : r.twice ? ' ' + Hx('SayLinksAlreadyHasAreNotDoubled0u29', "{} links @{} already has are not doubled.", n(r.twice), esc(b.handle)) : '')
       + (r.between === 1 ? ' ' + Hx('SayTheLinkBetweenTheTwoIsTakenOff595m', "The link between the two is taken off.") : r.between ? ' ' + Hx('SayLinksBetweenTheTwoAreTakenOff5lga', "{} links between the two are taken off.", n(r.between)) : '') + '</p>';
-    // an app, or a user the site's code looks for by name (Shervin, 18 December 2026, 5:32 am): merged like any other, and what follows said
+    // an app, or a user the site's code looks for by name: merged like any other, and what follows said
     if (r.app) html += '<p class="mgwarn">' + Hx('SayIsAnAppItsAddressItsPlaceInTheMenusAndEveryt29gd', "@{} is an app. Its address, its place in the menus and everything the site's code does with it follow it to @{}.", esc(a.handle), esc(b.handle))
       + (r.files ? ' ' + Hx('SayItsFilesAreNamedByItsIdTheyAreRenamedToSIdAf1abc', "Its files are named by its id, {}: they are renamed to @{}'s id after the merge, and the site says so until they are.", String(r.files), esc(b.handle)) : '') + '</p>';
     else if (r.code) html += '<p class="mgwarn">' + Hx('SayTheSitesCodeLooksForByTheHandleItWasBornWith7hha', "The site's code looks for @{} by the handle it was born with. From the merge on, that handle leads to @{}.", esc(a.handle), esc(b.handle)) + '</p>';

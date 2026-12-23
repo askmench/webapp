@@ -1,8 +1,7 @@
 'use strict';
 // App 44403 on mench.com: New Note (@NewPost), the window a note, a reply and a change to a note are written in.
-/* Who read the last new note, kept for the next one (Shervin, 18 December 2026, 5:20 am: "whatever they choose from this
-   list, you should remember for the future post"; 22 December, 1:27 pm: "Remember who can read on every device"). Until
-   that day one browser kept it, so on another device every note started Public.
+/* Who read the last new note, kept for the next one. Until that day one browser kept it, so on another device every note
+   started Public.
 
    On the ledger it is one hidden link from the member, whose kind is the entry of the menu it was chosen in:
      @NewNoteWho          to themselves: Just me. To a team: the note is kept to it; to several, a link each. And to

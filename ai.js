@@ -28,8 +28,8 @@ const { BORN, idsOf } = require('./born');                      // users this fi
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when a post asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
-// born with (skills.js; Shervin, 22 December 2026). What is said here is what each has to hold: the values this file fills
-// in, and the names it reads the reply by.
+// born with (skills.js). What is said here is what each has to hold: the values this file fills in, and the names it reads
+// the reply by.
 const skill = require('./skills').reads({
   AnswerANoteInIdeas: { needs: 'ai, model, member, mention, reply, opposing, next', may: 'most ideas, most references, pictures, videos, least seconds, most seconds, usual seconds', holds: ['"language"', '"title"', '"summary"', '"ideas"', '"text"', '"pictures"', '"videos"', '"prompt"', '"caption"', '"idea"', '"seconds"'] },
   ShowAnAIAllANoteAsks: { needs: 'role, review, note, member, words, memory, thread, tree, together, loop, files, sources, notes, context', may: 'tree shows' },
@@ -51,16 +51,16 @@ const skill = require('./skills').reads({
   DoOneStepOfAWorkflow: { needs: 'words', may: 'workflow, title, member, total, n, step', lists: { done: 'n?, step?, title?, by?, answer, words' } },
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true },
 });
-const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies'), commands = require('./commands'), talks = require('./conversation');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
+const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies'), commands = require('./commands'), talks = require('./conversation');      // the harness: @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
-// Shared keys (Shervin, 10 December). When the key of a connection shared with a workspace paid, the asker's line says
-// so, a second line names the member whose key it is, and the cost is theirs: every sum of what a member's answers
-// cost counts the posts that name them with either of PAYS. A third kind of line names who an answer is for (a
-// workspace, a listing, an owner): what AI Usage splits costs by.
+// Shared keys. When the key of a connection shared with a workspace paid, the asker's line says so, a second line
+// names the member whose key it is, and the cost is theirs: every sum of what a member's answers cost counts the posts
+// that name them with either of PAYS. A third kind of line names who an answer is for (a workspace, a listing, an
+// owner): what AI Usage splits costs by.
 const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
 const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED];
-const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering (Shervin, 9 December), by the handles they were born with
+const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
 const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
@@ -73,9 +73,8 @@ const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id
 
 // A question that only reads (a key's list of models, how far a video has come) is asked once more when the line fails
 // before anything comes back: a connection the service closed while it stood idle fails on its next use, at once, and
-// that says nothing about the key (Shervin's Grok key, 9 December: a list that did not arrive was read as "no model
-// that makes pictures", two minutes after the same key had made a video). Nothing that writes is ever sent twice, and
-// a service that took too long is not asked again.
+// that says nothing about the key (a list that did not arrive was once read as "no model that makes pictures").
+// Nothing that writes is ever sent twice, and a service that took too long is not asked again.
 async function call(url, { method = 'GET', headers = {}, body, ms = 15000 } = {}) {      // (call0 below is this same function, for a service that is given a caller of its own)
   for (let turn = 0; ; turn++) {
     const stop = new AbortController(); let late = false;
@@ -93,19 +92,17 @@ const call0 = call;
 // "gemini-4-carbon-001", "-latest"), which the service takes by the plain name too. A longer name is another model:
 // "claude-opus-5" is not offered by "claude-opus-5-5".
 const has = (offered, model) => offered.some(id => id === model || (id.startsWith(model + '-') && /^(\d{8}|\d{4}-\d{2}-\d{2}|\d{3}|latest)$/.test(id.slice(model.length + 1))));
-// A name that is a shortcut, not a model (Shervin, 13 December 2026, 11:56 pm: "Gemini Pro Latest ... is not a specific
-// model, but rather it's like a shortcut ... Let's not map those generic models from any provider"): "gemini-pro-latest",
-// "chatgpt-4o-latest", "gemini-flash-latest" point at whatever model their maker puts behind them that day. Mench routes
-// by its own lists, so such a name is never a version of an app here: not read as one, not written as one, not answered as.
+// A name that is a shortcut, not a model: "gemini-pro-latest", "chatgpt-4o-latest", "gemini-flash-latest" point at whatever
+// model their maker puts behind them that day. Mench routes by its own lists, so such a name is never a version of an app
+// here: not read as one, not written as one, not answered as.
 const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || ''));
-// Models their maker shut down, by the day it did (Shervin, 16 December 2026, 12:10 pm, greenlighting "Remove gpt-3.5-turbo
-// from All Models. OpenAI shut it down on 23 October"): taken off every app's lists at a start as shortcuts are, and never
-// added again by the daily look for new models. The user stays where it wrote answers.
+// Models their maker shut down, by the day it did: taken off every app's lists at a start as shortcuts are, and never added
+// again by the daily look for new models. The user stays where it wrote answers.
 const RETIRED = { 'gpt-3.5-turbo': '2026-10-23' };
 const OFF = model => GENERIC(model) || Object.prototype.hasOwnProperty.call(RETIRED, String(model || '').toLowerCase());
 // the tokens an answer took, as the service counted them: null when it did not say
-// How far an answer may go on the web (Shervin, 10 December): searches and pages read in one request, the words one page may
-// take, and how often a long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
+// How far an answer may go on the web: searches and pages read in one request, the words one page may take, and how often a
+// long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
 const WEB = { searches: 5, reads: 5, pageTokens: 20000, turns: 4 };
 // A ranking (rank.js): what the model that goes first, each model that ranks, and the one that sums up are told beyond the rules of every answer
 const sized = () => ({ 'most things': ranking.MOST.things, 'name length': ranking.MOST.name, 'facts length': ranking.MOST.facts });
@@ -132,9 +129,9 @@ const plusUsed = (a, b) => {
   if (a.cost !== undefined || b.cost !== undefined) out.cost = (a.cost || 0) + (b.cost || 0);
   return out;
 };
-// What kind of trouble a service's refusal is (Shervin, 10 December, 4:02 pm: Grok said his key was not accepted when the
-// xAI credits behind it had run out, and the key was fine). Read from the status and from the words of the service's own
-// error (theirwords.js), which are never repeated, since they may quote the key:
+// What kind of trouble a service's refusal is (Grok said his key was not accepted when the xAI credits behind it had run out, and
+// the key was fine). Read from the status and from the words of the service's own error (theirwords.js), which are never
+// repeated, since they may quote the key:
 //   'credit'  no credit left, or a spending limit reached: xAI answers 403, OpenAI 429 (credit_balance_exhausted,
 //             insufficient_quota, a spend limit), Anthropic 400 (its credit balance too low), Google 429 or 403 (billing), Meta 402
 //   'busy'    more requests than the key may make for now (429, or a limit per minute)
@@ -245,8 +242,8 @@ const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s)
 const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transcription)([-_.]|$)/i;
 const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
 // Google's picture models were first named after the Gemini they are made from ("gemini-3.1-flash-image" is Nano Banana 2) and
-// carry their own number since ("gemini-nano-banana-3", 8 December 2026). A picture model is told by either name, and the older
-// ids are read as the line they belong to, so a new one is known as newer than the one listed and takes its place.
+// carry their own number since ("gemini-nano-banana-3"). A picture model is told by either name, and the older ids are read as
+// the line they belong to, so a new one is known as newer than the one listed and takes its place.
 const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|audio)/.test(id);
 const BANANA = { 'gemini-2.5-flash-image': 'gemini-nano-banana-1', 'gemini-3.1-flash-image': 'gemini-nano-banana-2', 'gemini-3.1-flash-lite-image': 'gemini-nano-banana-2-lite', 'gemini-3-pro-image': 'gemini-nano-banana-pro' };
 // What a picture costs where its maker's price list is known when the model is first met (US dollars, at 1K, as Mench asks):
@@ -266,8 +263,8 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
   },
   /* one picture: { bytes, model, used } (used: the tokens, from a model priced by the token) or { error }. `of`: one there is, to
      change: { kind, bytes, type, change }. Each maker takes it in its own way (`edits`: OpenAI a list of addresses, xAI one
-     address, Meta the file; read in their guides on 22 December 2026). One that is not taken (a model that changes none, a kind
-     of file it does not read) costs nothing, and a new one is made from the whole description, as before */
+     address, Meta the file; read in their guides). One that is not taken (a model that changes none, a kind of file it does not
+     read) costs nothing, and a new one is made from the whole description, as before */
   async draw(key, prompt, model, of = null) {
     if (!draws) return { error: Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", who) };
     if (!model) return { error: Sx('SayYourKeyOffersNoModelThatMakesPictures3tf0', "Your {} key offers no model that makes pictures", who) };
@@ -424,8 +421,8 @@ const SERVICES = {
     code: true,                                              // and run code in Anthropic's own sandbox (its code execution tool)
     async ask(key, model, system, parts, opts = {}) {
       const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
-      // its own tools, run by Anthropic and not here: the web, and (Shervin, 10 December) code in Anthropic's sandbox. The tool's
-      // name and version are as Anthropic's page gave them on 10 December 2026; no beta header is asked for.
+      // its own tools, run by Anthropic and not here: the web, and code in Anthropic's sandbox. The tool's name and version are
+      // as Anthropic's page gave them in December 2026; no beta header is asked for.
       const tools = [...(opts.web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: WEB.reads, max_content_tokens: WEB.pageTokens }] : []),
         ...(opts.code ? [{ type: 'code_execution_20250825', name: 'code_execution' }] : [])];
       // Where the same question is sent again within minutes (an answer that acts through a connection, round after
@@ -465,11 +462,11 @@ const SERVICES = {
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
   muse: { ...openaiLike('Meta', 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/], null, { edits: 'file' }),
     where: 'dev.meta.ai, under API keys', starts: '' },
-  // @OpenRouter (Shervin, 10 December: "any model, one key"): the models of every maker through one key, by OpenRouter,
-  // which speaks OpenAI's Chat Completions. Its list of models is the same for every key and names each model's prices,
-  // so a key is tried where OpenRouter says whose it is (GET /key), and what an answer cost is what OpenRouter says it
-  // charged for it (usage.cost). `open`: the ledger does not mirror its list. A member chooses the model their
-  // connection answers with, and a model becomes a version on the ledger, with its prices, the first time it answers.
+  // @OpenRouter: the models of every maker through one key, by OpenRouter, which speaks OpenAI's Chat Completions. Its
+  // list of models is the same for every key and names each model's prices, so a key is tried where OpenRouter says
+  // whose it is (GET /key), and what an answer cost is what OpenRouter says it charged for it (usage.cost). `open`: the
+  // ledger does not mirror its list. A member chooses the model their connection answers with, and a model becomes a
+  // version on the ledger, with its prices, the first time it answers.
   openrouter: (() => {
     const root = () => base('AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1'), auth = key => ({ authorization: 'Bearer ' + key });
     const svc = openaiLike('OpenRouter', 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', () => true, [/^openrouter\/auto$/], 'max_tokens', null, null, { exact: true });
@@ -579,11 +576,11 @@ const SERVICES = {
     code: true,                                              // it can run code in Google's own sandbox (the Gemini API's code execution tool)
     async ask(key, model, system, parts, opts = {}) {
       const content = parts.map(p => p.text !== undefined ? { text: p.text } : p.uri ? { fileData: { mimeType: p.type, fileUri: p.uri } } : { inlineData: { mimeType: p.type, data: p.b64 } });
-      // With code execution (Shervin, 10 December) Google runs the code the model writes and hands it the result, inside the one
-      // request: the parts then hold the code and what it printed between the words. A JSON-only reply is not asked for
-      // beside a tool, so the protocol's JSON is read out of the words, as for every service that has no such setting.
-      // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
-      // think (thinkingConfig.thinkingLevel). A model that takes no such choice refuses the request: it is asked again without it
+      // With code execution Google runs the code the model writes and hands it the result, inside the one request: the parts then
+      // hold the code and what it printed between the words. A JSON-only reply is not asked for beside a tool, so the protocol's
+      // JSON is read out of the words, as for every service that has no such setting. what its member chose (harness.asking): the
+      // room for the answer, how long it is waited for, and how hard it is asked to think (thinkingConfig.thinkingLevel). A model
+      // that takes no such choice refuses the request: it is asked again without it
       const send = effort => call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: opts.ms || 240000, headers: { 'x-goog-api-key': key },
         body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code ? { tools: [{ codeExecution: {} }] } : {}),
           generationConfig: { maxOutputTokens: Math.max(8000, opts.most || 0), ...(opts.code ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
@@ -627,14 +624,12 @@ function planOf(raw) {
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
 // A Follow link that keeps keys. Its value is {"c": [the member's connections to the app, in order]}, each
-// {"i": its id, "k": the key, "m": the model, "n": the name its member gave it, "t": when it was made} (Shervin,
-// 10 December, 2:16 pm: "one or more connections to each AI model"). Written before then as {"k": the key, "m": the
-// model}, one connection, which reads as the first.
+// {"i": its id, "k": the key, "m": the model, "n": the name its member gave it, "t": when it was made}. The oldest are written as {"k": the key, "m": the model}, one connection, which reads as the first.
 const connsOf = v => { let j = null; try { j = JSON.parse(v); } catch (e) { return []; }
   if (!j) return [];
   if (Array.isArray(j.c)) return j.c.filter(c => c && c.k).map((c, n) => ({ i: String(c.i || n + 1), k: String(c.k), m: String(c.m || ''), n: String(c.n || ''), t: Number(c.t) || 0 }));
   return j.k ? [{ i: '1', k: String(j.k), m: String(j.m || ''), n: '', t: 0 }] : []; };
-/* ---------- an AI app the ledger gives an address (Shervin, 10 December) ----------
+/* ---------- an AI app the ledger gives an address ----------
    Any service that speaks OpenAI's Chat Completions is an AI app once the ledger says where it is: a user under @AIApps
    whose link under @AIEndpoint holds its address (a field of the profile every AI app takes, typed by an administrator in
    that app's editor). Nothing here names such a service: adding one is adding a user. Where the app is placed under
@@ -668,9 +663,8 @@ function ownAddress(who) {
   return svc;
 }
 
-/* An answer a restart cut off (Shervin, 16 December 2026, 12:16 pm: "6. Ask again after deploy. An AI answer cut off by a
-   restart is asked once more by the next server"). What the server that stops leaves at the post of an answer still with
-   its maker is the last word of a @FailedAnswer link's value, as every kind of trouble is:
+/* An answer a restart cut off. What the server that stops leaves at the post of an answer still with its maker is the last word
+   of a @FailedAnswer link's value, as every kind of trouble is:
      `again`      it is asked once more by the server that follows (cutRuns, askAgain, in the module below);
      `againloop`  the same, for an answer a loop's run asked for: it is asked again as that loop asks it (server.js, answersDue);
      `restart`    it is not asked again.
@@ -705,9 +699,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const { Say, Refuse } = pub;
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
   const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: me => teams.told(me), agents: me => agents.mine(me), named: o => usersContext(o), connections: o => connectionsLine(o) });
-  // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
-  // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
-  // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off
+  // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each a user under @AIFeatures and a
+  // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff Context Hub (apps/7694814.js): what an
+  // answer was told is noted at each of those posts, and a member switches a post of context off
   const previewRules = require('./sendpreview'), previewWrites = previewRules({ q, idsOf, brief, log: line => log('[sendpreview] ' + line) });      // Send Preview: what a draft would be answered with, and what its writer leaves out for it
   const threads = require('./threadmemory');                   // Thread Memory: the rules that need no ledger
   const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line), readAs: (row, me) => readAs(row, me),
@@ -765,8 +759,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const missed = type ? await q(`SELECT l.value FROM mench.links l WHERE l.id >= $1 AND l.type = $2`, [from.id, type]) : [];
     return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: String(r.value || '').split(' ').pop() })).filter(m => !RULES.has(m.kind)) };
   }
-  // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
-  // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
+  // Guardrails (guard.js): what a member set in their @AIGuardrails profile, and the masks of one answer. Read before
+  // anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
   // (a team keeps to what the teams above it set, as with their instructions: brief.js)
   const guardOf = async (me, spaces = []) => { const set = await guard.of(me, [...new Set(spaces.flatMap(w => [w.id, ...teams.above(teams.held(), w.id)]))]); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
@@ -778,13 +772,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
   const picking = new Map();                                 // answers picked as the best, or let go, an hour for one member
   const within = (map, id, most) => { const now = Date.now(), log = (map.get(id) || []).filter(t => now - t < 3600000); if (log.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...log, now]); return true; };
-  // A post is one question, however many models it is asked of (Shervin, 15 December 2026, 11:54 am: "even though I
-  // reference all model versions in the post #GoThroughAttachedOptionsCountertop2 I still do not see all models responding,
-  // and I only got all model versions of ChatGPT replying to me, but not the rest"). The limit is 60 questions an hour for
-  // one member, and it was counted once for every model asked: a post that named every version (44) took 44 of the 60,
-  // the next one had 7 left, and a ranking asked the first 7 in the ledger's order and passed over the other 37 without
-  // a word. Now everything one post sets off (each model, each part of a team, each step of a workflow, each order of a
-  // ranking) asks through one turn, counted once. What it costs is held by the member's budgets, as it always was.
+  // A post is one question, however many models it is asked of. The limit is 60 questions an hour for one member, and
+  // counted once for every model asked, a post that names every version (44) would take 44 of the 60. So everything one
+  // post sets off (each model, each part of a team, each step of a workflow, each order of a ranking) asks through one
+  // turn, counted once. What it costs is held by the member's budgets, as it always was.
   const turnOf = me => harness.turn(() => within(asked, me.id, 60));
   const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
@@ -810,15 +801,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     return by;
   });
-  // The code sandbox (Shervin, 10 December): the apps placed under @CodeSandbox on the ledger whose service here knows how to
-  // ask for its maker's sandbox.
+  // The code sandbox: the apps placed under @CodeSandbox on the ledger whose service here knows how to ask for its maker's
+  // sandbox.
   const sandboxOf = () => made('the code sandboxes', async () => {
     const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox], by = new Set();
     if (id) for (const r of await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL`, [id, PLACED])) by.add(N(r.user_out));
     return by;
   });
-  // The list of AI commands (harness.js; Shervin, 13 December 2026): the user @AIApps holds that was born @AICommands. The
-  // users under it are what a post references beside its AI apps to change how they answer. Found by its birth.
+  // The list of AI commands (harness.js): the user @AIApps holds that was born @AICommands. The users under it are what a
+  // post references beside its AI apps to change how they answer. Found by its birth.
   const commandsId = async () => N((await idsOf(q, [harness.BORN.commands]))[harness.BORN.commands]) || 0;
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each. After them, the AI
   // commands in their own order (`command`): a command is no app, and what each does is known by the handle it was born
@@ -928,12 +919,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const v = can ? vs.find(x => has(can, x.model)) : vs[0];
     return v ? v.model : GENERIC(h.model) && vs[0] ? vs[0].model : h.model;      // a shortcut the member once chose is routed to the app's first version
   }
-  /* A member's connection to an AI app (Shervin, 10 December, 2:40 pm: "create a new user for that connection, so all
-     the connections are consistent"). A user of its own that its member names, made as every connection in Connectors
+  /* A member's connection to an AI app. A user of its own that its member names, made as every connection in Connectors
      is: placed under @PMSConnections (Connections), under the AI app and under the site it was made on. Its key is the
      value of its link under @AIAPIKey, a private value; the model it answers with, the value of its link under the app.
-     One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be.
-     Until 10 December the key was the value of the member's Follow of the app; moveKeys() makes those into connections. */
+     One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be. */
   const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
   const at = async () => idsOf(q, ['PMSConnections', 'AIAPIKey']);
   const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
@@ -957,7 +946,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const c = (await connections(run, me)).find(x => x.app === N(appId));
     return c ? { key: c.key, model: c.model, conn: c.id, handle: c.handle, name: c.name } : null;
   }
-  /* ---------- shared keys, and who an answer is billed to (Shervin, 10 December) ----------
+  /* ---------- shared keys, and who an answer is billed to ----------
      A member shares a connection of theirs with a team by placing the team under the connection: a link only the
      connection's own maker writes, so nobody shares a key that is not theirs. A post that names that team, written by
      somebody who opens it (teams.js: placed in it, or in a team above it), is then answered with the shared key where its
@@ -1058,12 +1047,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (l && !l.ok && l.trouble && out.connected) again(me, app, out.model).catch(() => {});
     return out;
   }
-  // A connection that was refused for its credit, its key or too many requests (Shervin, 10 December, 4:02 pm: "correct it
-  // when it gets corrected itself"): while its member's pages ask how it is, it is tried again, at most once in ten minutes,
-  // and the refusal is cleared the moment it answers. A key refusal is tried with the key's list of models, which costs
-  // nothing. A credit or busy refusal needs a real question, since a list of models arrives without credit: one short
-  // question on the member's own key, a few tokens, asked only while the refusal stands. What comes back as another
-  // refusal replaces the words shown, so they always say what is wrong now.
+  // A connection that was refused for its credit, its key or too many requests: while its member's pages ask how it is, it
+  // is tried again, at most once in ten minutes, and the refusal is cleared the moment it answers. A key refusal is tried
+  // with the key's list of models, which costs nothing. A credit or busy refusal needs a real question, since a list of
+  // models arrives without credit: one short question on the member's own key, a few tokens, asked only while the refusal
+  // stands. What comes back as another refusal replaces the words shown, so they always say what is wrong now.
   const tryIt = (app, key, model) => { const s = skill.both('TryWhetherAModelAnswers', {}); return app.service.ask(key, model, s.system, [{ text: s.text }]); };
   async function again(me, app, model) {
     const k = me.id + ':' + app.id, l = last.get(k);
@@ -1145,7 +1133,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
       features: firstEver ? await features.offered().catch(() => []) : undefined,
-      // every new connection says who the member's default AI is, so they can switch to this one (Shervin, 13 December 2026)
+      // every new connection says who the member's default AI is, so they can switch to this one
       default: had ? undefined : await defaultSays(me, app) };
   }
   // The models the member's key can use, for choosing another.
@@ -1197,12 +1185,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const t = twinAmong(theirs, model);
     return t ? { id: t.id, handle: t.handle, name: t.name } : null;
   }
-  /* One model, several services (Shervin, 13 December 2026, 1:13 and 1:14 pm): "The same model can be offered from
-     different providers. In that case, we should have the single user for the model ... and have the same model followed
-     by different providers", and "Since OpenRouter offers many different models, you can make it follow those models that
-     it offers ... If OpenRouter has a specific identification for that model, when you create the following link between
-     OpenRouter and that model, you can store that unique data in the link message value (so that you can later use that
-     as needed)."
+  /* One model, several services: "The same model can be offered from different providers. In that case, we should have the
+     single user for the model ... and have the same model followed by different providers", and "Since OpenRouter offers
+     many different models, you can make it follow those models that it offers ... If OpenRouter has a specific
+     identification for that model, when you create the following link between OpenRouter and that model, you can store
+     that unique data in the link message value (so that you can later use that as needed)."
      So a service that is a route to other makers' models follows each maker's model it answers with:
        Follow   user_in = the model's user, user_out = the route (@OpenRouter), value = the id the route knows the model by
      ("meta/muse-ember-1.1:free"; where it knows it by more than one, each on a line of its own). Written by the route,
@@ -1235,15 +1222,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     return out;
   }
-  // The models a route made a user for that their maker's own app lists too (written before 13 December, when a route
-  // wrote a user for every model the first time it answered there): two users, one model. The route's own user is taken
-  // off the route's list, as `me`, and the route follows the maker's user instead, under the id it knew the model by.
+  // The models a route made a user for that their maker's own app lists too: two users, one model. The route's own user is
+  // taken off the route's list, as `me`, and the route follows the maker's user instead, under the id it knew the model by.
   // The user taken off stays on the ledger with the answers it wrote; nothing lists it any more. Returns what was done.
-  // A model wears the icon of its AI app (Shervin, 13 December 2026, 4:16 pm: "Change the user icons for all the models to
-  // inherit the icon of the AI company itself ... Gemini Omni 1.2 Flash ... should inherit the Gemini icon, or, if not, the
-  // Google icon. Either way, if it has a Gemini agent icon, that's the one"). The app's own picture or icon where it has
-  // one; else that of the company the app is placed under (a user under one of the kinds @OrganizationType lists); else
-  // the robot every model had.
+  // A model wears the icon of its AI app. The app's own picture or icon where it has one; else that of the company the app
+  // is placed under (a user under one of the kinds @OrganizationType lists); else the robot every model had.
   const PLAIN = new Set(['', 'far fa-robot', 'far fa-circle', 'far fa-at', 'far fa-image', 'far fa-film']);      // what a model was given when nobody chose: the robot, a circle, the earlier platform's @, a picture, a film
   async function iconOf(app, run = q) {
     const own = String(app.cover || '').trim();
@@ -1289,8 +1272,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return out;
   }
   // The models among these users: each listed under an AI app's list of versions (@ClaudeOpus55 under Claude's). A post, a
-  // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it (Shervin,
-  // 14 December 2026, 2:18 am: "the agent that's referenced in the loop")
+  // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it
   async function modelsAmong(ids) {
     const want = [...new Set((ids || []).map(N).filter(Boolean))];
     if (!want.length) return [];
@@ -1313,9 +1295,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const listHandle = app.handle + 'Versions';
     const [found] = await q(`SELECT v.id FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [app.id, INCLUDE]);
     const listId = found ? N(found.id) : 0;
-    // One model, one user (Shervin, 13 December 2026): a model its maker lists is that user, by whatever service it was
-    // reached. Asked through a route (@OpenRouter's "meta/muse-ember-1.1:free"), it answers as @MuseEmber11, and no
-    // second user is written for it.
+    // One model, one user: a model its maker lists is that user, by whatever service it was reached. Asked through a
+    // route (@OpenRouter's "meta/muse-ember-1.1:free"), it answers as @MuseEmber11, and no second user is written for
+    // it.
     const twin = await twinOf(app, model);
     if (twin) { await routeFollows(site, app, twin.id, model).catch(e => log('[ai] @' + app.handle + ' could not follow @' + twin.handle + ': ' + e.message)); return twin; }      // and the route follows it, under its own id for it
     return write(async run => {
@@ -1348,7 +1330,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
   }
 
-  /* ---------- New Models (Shervin, 9 December, 10:07 pm) ----------
+  /* ---------- New Models ----------
      "We need to update the new models from all the AI companies on a daily basis: every day check the new model releases
      and use my AI tokens to add any new model that may have become available." Each AI app the member has connected is
      asked, with the member's own key, which models that key can use: the list each service keeps (it costs no tokens). A
@@ -1394,7 +1376,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
-      if (onLedger(m) || OFF(id)) return false;                                     // a shortcut, not a model (13 December, 11:56 pm)
+      if (onLedger(m) || OFF(id)) return false;                                     // a shortcut, not a model
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
       return true;
@@ -1440,11 +1422,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const held = new Set(rows.flatMap(r => [r.model.toLowerCase(), snapOf(r.model)]));
       const todo = fresh.filter(m => !held.has(String(m.id).toLowerCase()) && !held.has(snapOf(m.id)));      // looked at again under the lock: another run may have written it meanwhile
       const maker = (app.service && app.service.who) || app.name, made = [], dup = [], icon = await iconOf(app, run);      // a model wears the icon of its app
-      // One model, one user (Shervin, 13 December 2026: "do not have duplicate models entered any longer"). A model
-      // that is on this list already under another id but the same name is not written again. One that a route made a
-      // user for the first time it answered there (@OpenRouter) is not written again either: that user is taken up as
-      // this maker's version, with its id, its handle and its posts, listed here under the maker's own model id, and
-      // taken off the route's list.
+      // One model, one user. A model that is on this list already under another id but the same name is not written
+      // again. One that a route made a user for the first time it answered there (@OpenRouter) is not written again
+      // either: that user is taken up as this maker's version, with its id, its handle and its posts, listed here
+      // under the maker's own model id, and taken off the route's list.
       const routes = kind === 'chat' && routeApps.length ? (await run(`SELECT u.id, u.handle, u.name, u.version, lu.id AS link, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
           JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
         WHERE lv.user_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [routeApps, INCLUDE])).map(r => ({ ...r, id: N(r.id) })) : [];
@@ -1537,17 +1518,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return out;
   }
 
-  // Once: the first run of New Models (10 December 2026, 05:18 UTC) went by dates alone. It put Gemini 4 Neon first for @GeminiAI
-  // (above Gemini 4 Carbon), Muse Ember first for @Muse (Meta's smallest model, above Muse Wonder), and listed two models that
-  // do not write: GPT-Live 1.1, OpenAI's voice model, first for @ChatGPT, and Gemini 3.5 Transcribe. While one of them is still
-  // first, its list is set as a run places them now; until 13 December only, so an order Shervin gives the list later stays.
-  const FIRST_RUN = ['Gemini4Neon', 'Gemini37Flash', 'Gemini35Flash', 'MuseEmber11', 'MuseEmber10'];
 
-  // Once (10 December 2026): until that day a new picture or video model was put at the end of its list, so GPT Image 2.6 stood
-  // below 2.5 and pictures were still made with the older one, and a Google picture model was only known by "image" in its id,
-  // so Nano Banana 3 (gemini-nano-banana-3) was never seen. The 2.6 models are placed again as a run places them now, and where
-  // @GeminiAI lists no model of the new naming yet the services are asked once more. Until 13 December only.
-  const LAST_PLACED = ['GPTImage26Sunburst', 'GPTImage26Flare'];
 
 
   // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
@@ -1560,8 +1531,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // where ffmpeg is here), or by their address; a video as it is for a service that watches video, and otherwise as
   // frames of it. Whatever cannot be shown is said in words, so the AI knows it is there.
   // A file is read once for every model that is shown it at the same moment, and made smaller once: a post asked of every
-  // version of every app used to fetch its photo once for each of them (44 times, 15 December 2026). What was read is
-  // kept a minute, unless it is large (a video), which is let go as soon as those waiting for it have it.
+  // version of every app used to fetch its photo once for each of them. What was read is kept a minute, unless it is
+  // large (a video), which is let go as soon as those waiting for it have it.
   const fileMemo = new Map();                                // 'read:<address>:<most>' or 'small:<address>' → { at, got }
   const fileOnce = (key, work) => {
     const now = Date.now();
@@ -1623,7 +1594,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const posts = new Map((tags.length ? await q(`SELECT p.id, p.hashtag, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [tags, LIMITS]) : []).map(r => [r.hashtag.toLowerCase(), r]));
     return String(text).replace(TOKEN, (all, lead, prefix, sign, name) => {
       const mark = prefix + sign, low = name.toLowerCase(), hit = sign === '@' ? users.get(low) : posts.get(low);
-      // the reply to the post it answers is the lead's alone, written by this code: an idea that replies to it too would be a second answer in its replies (#LearnMenchPlatform, 10 December)
+      // the reply to the post it answers is the lead's alone, written by this code: an idea that replies to it too would be a
+      // second answer in its replies (#LearnMenchPlatform)
       const again = sign === '#' && hit && ok.answered && N(hit.id) === ok.answered && mark === ok.reply;
       const fine = !/^\d+$/.test(name) && hit && !again && ok.marks.has(mark) && (sign === '@' ? !ok.settings.has(N(hit.id)) : (hit.open || ok.posts.has(N(hit.id)))) && budget.left-- > 0;
       return fine ? lead + mark + (sign === '@' ? hit.handle : hit.hashtag) : lead + prefix + sign + '​' + name;
@@ -1644,10 +1616,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const stop = keep.length ? await teams.stops(q, postId) : ''; if (stop) keep.push(stop);      // a task of a team answered: the answer goes no further than the task
     return keep;
   }
-  // The note as it stands when an answer to it is written, which can be minutes after it was asked (22 December 2026). Its
-  // limits: one limited meanwhile was answered in the open, since they were read before the model was asked. And its hashtag:
-  // a reply to a name nobody has any more makes a new, empty note of that name, so a note removed or renamed while a model was
-  // answering came back as one. A note that is gone is answered to whoever asked alone: they paid for it, and it is counted.
+  // The note as it stands when an answer to it is written, which can be minutes after it was asked. Its limits: one limited
+  // meanwhile was answered in the open, since they were read before the model was asked. And its hashtag: a reply to a name
+  // nobody has any more makes a new, empty note of that name, so a note removed or renamed while a model was answering came
+  // back as one. A note that is gone is answered to whoever asked alone: they paid for it, and it is counted.
   async function standsNow(p, me, m) {
     const [row] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [p.id]), alone = [m.mark(27984) + me.handle], keep = row ? await keepOf(p.id, m) : alone;
     return { hashtag: row ? row.hashtag : '', keep: keep === null ? alone : keep };
@@ -1665,7 +1637,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return '';
   }
 
-  /* ---------- a team (Shervin, 10 December): @AITeam ----------
+  /* ---------- a team: @AITeam ----------
      A post that references @AITeam and leads to other posts is worked on by a team. Each post it leads to is a part,
      answered in a reply by the model the rules choose for that part (apps/5705432.js, by the member's own choice of routing and
      their budget for one answer): a light part goes to a low cost model, a heavy one to a strong one. Then the post
@@ -1733,7 +1705,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the post itself, for member ' + me.id);
   }
 
-  /* ---------- a workflow (Shervin, 10 December): @AIWorkflow ----------
+  /* ---------- a workflow: @AIWorkflow ----------
      A post that references @AIWorkflow and leads to other posts is a workflow: the posts it leads to are its steps.
      A run does them in order. Each step is answered in a reply to the post that set the run off (the workflow itself,
      or a reply its writer wrote to it: on the site, or through the API, which is how something outside Mench calls
@@ -1819,19 +1791,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { steps: Math.min(N(is.steps), TEAM_MOST), mine, runs };
   }
 
-  // A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a post that names an agent its writer connected is sent to that agent,
-  // and what the agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
+  // A2A agents (apps/5707369.a2aout.js): a post that names an agent its writer connected is sent to that agent, and what the
+  // agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
   const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), standsNow: (...a) => standsNow(...a), marks: () => marks(),
     guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => within(asked, me.id, 60), openBody }) : null;
-  /* ---------- a ranking (Shervin, 11 December): @AIRanking ----------
+  /* ---------- a ranking: @AIRanking ----------
      "Because all these different models are trying to rank the same eight products, one of them would first go and
      create these eight products on the Mench chain as users... What we don't want to happen is that they each go and,
      at the same time, create different users for the same vacuum."
-     A post that references @AIRanking is answered in order (rank.js says what each post holds). Since 13 December 2026
-     that reference is the one thing that asks for a ranking: until then the words rank and compare in a post asked
-     for one too, a fixed test of this code. "This arbitrary assignment of logic is frowned upon within the Mench
-     protocol because everything needs to be defined by either a Mench user or a post ... every time that special
-     user is referenced, the user can expect the results to be ranked in a certain way." (Shervin, 3:35 pm)
+     A post that references @AIRanking is answered in order (rank.js says what each post holds). That reference is the one
+     thing that asks for a ranking. "This arbitrary assignment of logic is frowned upon within the Mench protocol because
+     everything needs to be defined by either a Mench user or a post ... every time that special user is referenced, the
+     user can expect the results to be ranked in a certain way."
        1. one model goes first and lists the things. Each becomes a user, made once, or is found again;
        2. every model asked ranks those same users, at once: its answer ends with a line for each, the user and its place;
        3. the model that went first answers the post itself with every order in view, the places by average under it.
@@ -2018,21 +1989,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   async function wakeApps(site, me, post, opts = {}) {      // opts.again: [{ app, model }], the answers a restart cut off (askAgain), or with `hand` the ones that did not come, asked once more by their member (askOnceMore): only they are asked
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
-    // An edited post (Shervin, 13 December 2026, 11:36 pm) asks only what the edit added: `post.added`, the users and posts it
-    // did not reference before (publish.js). A new post has no `added` and asks everything it references, as before.
+    // An edited post asks only what the edit added: `post.added`, the users and posts it did not reference before
+    // (publish.js). A new post has no `added` and asks everything it references, as before.
     const only = post && post.added ? { users: (post.added.users || []).map(N), posts: (post.added.posts || []).map(N) } : null;
     const every = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in)), refs = every.filter(id => !only || only.users.includes(id));
     // a note that is itself what an AI is told (a skill, an instruction, a memory) names a command because it is about it: it asks nobody by it
     if (refs.some(id => all.some(a => a.command && a.id === id)) && await tellsAI(every)) for (const a of all) if (a.command) { const i = refs.indexOf(a.id); if (i >= 0) refs.splice(i, 1); }
-    // A reply to a post an AI wrote is asked of that AI as if it were referenced (Shervin, 7 December): the version that
-    // wrote it, or the app. As with any reference, only when the member who replies has that AI connected with their own key.
-    // `replied`: the writers the post does not reference itself, so that every one of them that is an AI's user is asked
-    // (replies.js; Shervin, 13 December: "every time I reply to a post created by an AI, the AI is triggered").
+    // A reply to a post an AI wrote is asked of that AI as if it were referenced: the version that wrote it, or the app. As
+    // with any reference, only when the member who replies has that AI connected with their own key. `replied`: the writers
+    // the post does not reference itself, so that every one of them that is an AI's user is asked (replies.js).
     const replied = [];
     for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL AND ($3::bigint[] IS NULL OR l.post_out = ANY($3::bigint[]))`, [post.id, [31834, 42337, 1734047], only ? only.posts : null]))
       if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
-    // @AIFollowUps (harness.js, 18 December): where the member chose so, or the reply says so itself, it asks only what it
-    // references, as any post does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it was.)
+    // @AIFollowUps (harness.js): where the member chose so, or the reply says so itself, it asks only what it references, as any
+    // post does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it
+    // was.)
     let followUps = true;
     if (replied.length && !opts.again) { const c = await harnessOf(me, post.id).catch(() => null);
       if (c && !c.followUps) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; } }
@@ -2061,8 +2032,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (each) add(a.id, EACH);
     }
     for (const v of named) add(N(v.app), String(v.name));
-    // @DefaultAI (apps/3895805.js; Shervin, 13 December 2026): the member's default answers, as if the post had referenced
-    // it by its own name: the AI app (with the model it answers with today) or the one version they chose
+    // @DefaultAI (apps/3895805.js): the member's default answers, as if the post had referenced it by its own name: the AI
+    // app (with the model it answers with today) or the one version they chose
     { const dfltApp = all.find(a => a.dflt && refs.includes(a.id));
       if (dfltApp) { const d = await features.defaultOf(me).catch(() => null);
         if (d) { add(d.app.id, d.model || LATEST); last.set(me.id + ':' + dfltApp.id, { ok: true, at: Date.now(), post: p.hashtag }); }
@@ -2086,9 +2057,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         if (!refs.includes(ag.id) || replied.length) { for (const v of named) if (replied.includes(N(v.id))) { const set = want.get(N(v.app)); if (set) { set.delete(String(v.name)); if (!set.size) want.delete(N(v.app)); } } replied.length = 0; }
         if (d) { add(d.app.id, d.model || LATEST); agentAsked = { agent: ag, app: d.app.id, model: d.model || '' }; last.set(me.id + ':' + ag.id, { ok: true, at: Date.now(), post: p.hashtag }); }
         else last.set(me.id + ':' + ag.id, { ok: false, at: Date.now(), error: Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no model to answer with: connect an AI model with your own key first", ag.handle) }); } }
-    // A command with no AI beside it (Shervin, 22 December 2026, 1:27 pm: "Let an AI command alone get an answer"): the
-    // writer's Default AI answers, as if the note had named it. By everything the note references and answers: one that names
-    // or answers an AI, or an agent, is theirs, and a command an edit adds to such a note asks nobody a second time
+    // A command with no AI beside it: the writer's Default AI answers, as if the note had named it. By everything the note
+    // references and answers: one that names or answers an AI, or an agent, is theirs, and a command an edit adds to such a
+    // note asks nobody a second time
     if (!want.size && !agentNamed && !above && commands.alone(all, every) && refs.some(id => all.some(a => a.command && a.id === id))) {
       const others = [...every, ...replied].filter(id => !all.some(a => a.id === id));
       const theirs = (await writersOf(others, all)).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false) || (!!only && !!(await agents.asked(me, post.id, every, await wholesOf([post.id])).catch(() => null)));
@@ -2100,9 +2071,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // The writers of the posts this one replies to (replies.js). A version its app lists today is asked already, as
     // `named` has it; its model is kept here so that where the member's key can no longer use it the app still answers.
     // A version its app lists no more is answered by its app, and so is a model that only makes pictures or video: the app reads
-    // the reply first, with what was made in front of it, and makes another only where the reply asks for one (Shervin, 22
-    // December 2026; until then "Thanks" under a video made a new video). And where the member has not connected that AI's
-    // app, they are told so as the post is published (`held`), never left with nothing.
+    // the reply first, with what was made in front of it, and makes another only where the reply asks for one (else "Thanks"
+    // under a video makes a new video). And where the member has not connected that AI's app, they are told so as the post is
+    // published (`held`), never left with nothing.
     const unasked = [], again = new Map(), answered = new Set();
     {
       // (should the ledger not be read here, the reply is asked as it was before this: whoever `named` has is asked)
@@ -2172,11 +2143,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         const out = []; out.batched = []; out.stopped = { field: g.field('never'), word };
         return out;
       } }
-    /* The harness (Shervin, 10 December). The member's budgets come first: once one is spent nothing is asked, or, where
-       they chose so, the lowest cost model answers alone. Then @Auto: the rules choose one model among every version the
-       member's keys can use. What is decided here is handed to the answer, which says it on its own post. */
+    /* The harness. The member's budgets come first: once one is spent nothing is asked, or, where they chose so, the
+       lowest cost model answers alone. Then @Auto: the rules choose one model among every version the member's keys can
+       use. What is decided here is handed to the answer, which says it on its own post. */
     const set = await harnessOf(me, p.id), f = await fields(), b = await budgetOf(me, f, set);      // (what the note says of a setting itself holds over their own)
-    // What the member chose for every post of theirs (harness.js, 18 December)
+    // What the member chose for every post of theirs (harness.js)
     if (!opts.again) {
       // a value a command of the note cannot be read by ("@MaxCost ten cents"): nobody is asked, rather than asked without it
       { const unread = (await askedBy(p.id)).unread; if (unread.length) { for (const u of unread) unasked.push({ handle: u.handle, why: commands.unreadSays(u) });
@@ -2271,21 +2242,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       }
     }
     if (!ready.length && !makers.length) return out0([]);
-    // @Batch (Shervin, 10 December): a post that can wait is sent to the batch service of each maker that has one, for less,
-    // and answered when the batch comes back (batchLook). An app whose maker has none is asked now, as always.
-    // @AIPreferBatch (18 December): where the member chose so, what a loop of theirs asks at each run goes through a batch as
-    // if the loop referenced @Batch. Not a loop that emails its answer (@EmailAnswer): its email is sent as the run ends.
+    // @Batch: a post that can wait is sent to the batch service of each maker that has one, for less, and answered when the
+    // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIPreferBatch: where the member
+    // chose so, what a loop of theirs asks at each run goes through a batch as if the loop referenced @Batch. Not a loop that
+    // emails its answer (@EmailAnswer): its email is sent as the run ends.
     const batchLoop = !!(set.batchLoops && me.viaLoop && !opts.again) && !refs.includes((await idsOf(q, ['emailanswer']).catch(() => ({}))).emailanswer || -1);
     const batchApp = all.find(a => a.batch && refs.includes(a.id)) || (batchLoop ? all.find(a => a.batch) : undefined), shares = batchApp ? await batchOf() : new Map(), batched = [];
-    // @AIRanking (rank.js; Shervin, 11 December): a post that references it is answered in order: one model lists the
-    // things as users, every model ranks those same users, and the one that listed sums up (rankRun). The reference is
-    // what asks, and nothing else does: no word of the post is read for it (13 December). Not a limited post, one written
-    // through a key or a loop, one that waits in a batch, or once a budget is spent: each of those is answered as any post is.
+    // @AIRanking (rank.js): a post that references it is answered in order: one model lists the things as users, every model
+    // ranks those same users, and the one that listed sums up (rankRun). The reference is what asks, and nothing else does: no
+    // word of the post is read for it. Not a limited post, one written through a key or a loop, one that waits in a batch, or
+    // once a budget is spent: each of those is answered as any post is.
     const ranked = ranksNamed && ready.length > 0 && !keep.length && !me.viaKey && !me.viaLoop && !batchApp && b.state !== 'spent';
     if (batchApp) for (const r of ready) if (shares.has(r.app.id) && r.app.service.batch && !(r.via && r.via.over)) { r.via = { ...(r.via || {}), batch: shares.get(r.app.id) }; r.direct = false; batched.push(r.app.handle); }
-    // @CodeSandbox (Shervin, 10 December): the post asks for the sandbox. Each app that answers it, the one that stands in
-    // for another included, may run code where its maker has a sandbox (answerNow); one whose maker has none answers as
-    // always, and its answer says so.
+    // @CodeSandbox: the post asks for the sandbox. Each app that answers it, the one that stands in for another included,
+    // may run code where its maker has a sandbox (answerNow); one whose maker has none answers as always, and its answer
+    // says so.
     if (boxApp) for (const r of ready) r.via = { ...(r.via || {}), code: true };
     // the model that answers as a custom agent is told so (answerNow): one of those asked, the agent's own
     if (agentAsked) { const r = ready.find(x => x.app.id === agentAsked.app && (!agentAsked.model || x.h.model === agentAsked.model)) || ready.find(x => x.app.id === agentAsked.app); if (r) r.via = { ...(r.via || {}), agent: agentAsked.agent }; }
@@ -2458,7 +2429,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       months: [...months.entries()].map(([month, m]) => ({ month, ...m })), days: [...days.entries()].slice(0, 370).map(([day, d]) => ({ day, ...d })) };
   }
 
-  /* ---------- traces, and the answer its asker picks (Shervin, 10 December) ----------
+  /* ---------- traces, and the answer its asker picks ----------
      A run is already posts and links: the answer, by the model that wrote it, with what it took, why it was chosen and
      what it was told on its own lines; an app that did not answer, a link of the hidden type @FailedAnswer at the post.
      These read them back for the member whose keys paid: each answer in a stretch of time, and how each model did. */
@@ -2596,7 +2567,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
   }
 
-  /* ---------- the harness (harness.js, apps/5705432.js; Shervin, 10 December) ----------
+  /* ---------- the harness (harness.js, apps/5705432.js) ----------
      Which model answers, what answers may cost, and who answers when an app cannot: each a choice its member makes under
      @AIHarness, read here from the links that place them under its options and fields, and each thing decided for them
      said on the answer it was decided for. Nothing below asks an AI anything. */
@@ -2648,18 +2619,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return out;
   }
   const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks };
-  const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings (15 December), by the name the ledger gives it
+  const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings, by the name the ledger gives it
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
   async function budgetOf(me, f, set, always = false, kinds = PAYS) {
-    const caps = { day: set.day, week: set.week || null, month: set.month };      // the week since 15 December (@AIBudgetWeekly)
+    const caps = { day: set.day, week: set.week || null, month: set.month };      // the week (@AIBudgetWeekly)
     if (!caps.day && !caps.week && !caps.month && !always) return { caps, spent: { day: 0, week: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
     const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, week: (had.week || 0) + air, month: had.month + air };
     if (!caps.day && !caps.week && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
     const [which, share] = ['day', 'week', 'month'].filter(k => caps[k]).map(k => [k, spent[k] / caps[k]]).sort((a, b) => b[1] - a[1])[0];
     return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= 0.8 ? 'near' : 'ok' };
   }
-  /* ---------- the limits on one AI app and on one model (AI Settings; Shervin, 13 December 2026, 2:35 pm, written 15 December) ----------
+  /* ---------- the limits on one AI app and on one model (AI Settings) ----------
      A member's limit on an app or a model is a link of the type @AIAppBudget or @AIModelBudget from them to it, the most
      its answers may cost in any 30 days its value, in US dollars (harness.js LIMITS). The newest stands. What each app and
      each model cost is read back from the answers in US dollars, as paidBy reads the whole: by the version or model that
@@ -2828,8 +2799,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
   // `extra`: the characters of what the post is told beyond itself (brief.js). They are part of what is sent, so they count
   // toward what the answer is taken to cost; how heavy the post is, is the post's own.
-  // `asks`: what the post asks of the model that answers it, said by the AI commands it references (askedBy). Until 13
-  // December 2026 words of the post said it (analyze, translate, draw, latest ...): no word is read for it any more.
+  // `asks`: what the post asks of the model that answers it, said by the AI commands it references (askedBy). No word of
+  // the post is read for it.
   function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false, extra = 0, asks = {} }) {
     const videos = files.filter(x => x.kind === 'video').length, chars = String(text).length + (tree ? tree.text.length : 0);
     const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.posts : 0, thread, acts: through, deep: !!asks.deep, quick: !!asks.quick });
@@ -2875,8 +2846,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function contextKinds() { const K = await brief.kinds().catch(() => ({})), pack = await brief.packUser().catch(() => null), at = await idsOf(q, ['skill']);
     return [...new Set([...Object.values(K).map(k => N(k.id)), pack ? N(pack.id) : 0, N(at.skill) || 0].filter(Boolean))]; }
   const tellsAI = async refs => { const kinds = await contextKinds(); return (refs || []).some(id => kinds.includes(N(id))); };
-  // Off the Record (@OffTheRecord; harness.js, 18 December 2026): which of these posts reference the command. A post that
-  // asks this way does, and so does each answer to it (it says so on itself), so both are found by the one link.
+  // Off the Record (@OffTheRecord; harness.js): which of these posts reference the command. A post that asks this way
+  // does, and so does each answer to it (it says so on itself), so both are found by the one link.
   async function offRecordAmong(ids) {
     const list = [...new Set((ids || []).map(N).filter(Boolean))], cmd = list.length ? (await apps()).find(a => a.asks === 'offrecord') : null;
     return new Set(cmd ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [list, cmd.id])).map(r => N(r.post_in)) : []);
@@ -2903,13 +2874,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       pictures: app.service.draws ? MOST_PICTURES : '', videos: app.service.films ? MOST_VIDEOS : '', 'least seconds': seconds || SECONDS.least, 'most seconds': seconds || SECONDS.most, 'usual seconds': seconds || SECONDS.usual });
   }
 
-  // The whole tree a post starts (Shervin, 9 December). An AI that is asked is shown not the post alone but every post it
-  // leads on to, and every post those lead on to, however deep: a tree of posts is a decision tree, and what its writer
-  // means is in the whole of it. The tree is read level by level, each post once; a post met again on another branch is
-  // named there and shown where it first stands. Each post comes with its words as written (its references to users and
-  // posts in them, with their marks) and with the photos and videos it shows. What the AI is shown, its answer may tell:
-  // so a limited post in the tree is shown only when the post that asks is limited too and the asker may open it;
-  // otherwise it is named by its hashtag alone. The words are trimmed only where a tree is larger than an AI can be sent.
+  // The whole tree a post starts. An AI that is asked is shown not the post alone but every post it leads on to, and
+  // every post those lead on to, however deep: a tree of posts is a decision tree, and what its writer means is in the
+  // whole of it. The tree is read level by level, each post once; a post met again on another branch is named there and
+  // shown where it first stands. Each post comes with its words as written (its references to users and posts in them,
+  // with their marks) and with the photos and videos it shows. What the AI is shown, its answer may tell: so a limited
+  // post in the tree is shown only when the post that asks is limited too and the asker may open it; otherwise it is
+  // named by its hashtag alone. The words are trimmed only where a tree is larger than an AI can be sent.
   const TREE_MOST = 600, TREE_CHARS = 120000, TREE_EACH = 4000, TREE_FILES = 18;
   async function treeOf(me, p, limited) {
     const kids = new Map(), rows = new Map(), seen = new Set([N(p.id)]);
@@ -2969,9 +2940,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // What an answer is taken to cost counts against its member's budgets while it is being written.
   // What on Mench bears on a post (`context`: the users and posts it names, and those a search on its words finds) is the
   // same for every model that answers it for its member, so it is read once and kept two minutes. A post asked of every
-  // version of every app was searched once for each of them, six searches a time, all at once: on 15 December 2026 that
-  // is how 22 of 44 answers to one post failed. Each answer is handed lists of its own, since it takes out of them what
-  // its member's rules bar.
+  // version of every app would be searched once for each of them, six searches a time, all at once, and half of the answers
+  // failed. Each answer is handed lists of its own, since it takes out of them what its member's rules bar.
   const aroundMemo = new Map();                              // site:member:post:what it says → { at, read }
   const nearOf = around => ({ sources: around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n'), notes: around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') });      // as an AI is shown them
   const aroundOf = (site, me, text, postId) => {
@@ -2989,11 +2959,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // server while some may still be with their makers: the server waits for them (server.js, SIGTERM), and one that is
   // still not back when it must go is noted at its post (cutShort), so its writer sees which of those asked is missing.
   const underWay = new Set();
-  // Answers take turns (Shervin, 16 December 2026, 12:16 pm; harness.turns). A post asked of every version has some forty
-  // answers at once. Six of them at a time read what they are told (the post's tree, their member's context, the files),
-  // and the posts they write are written two at a time, through connections kept for that (server.js), so the pages keep
-  // theirs. Nothing is held while a model answers: the turn to read is given back before it is asked. An answer in line
-  // is under way like any other, so a server asked to stop waits for it or notes it (cutShort).
+  // Answers take turns (harness.turns). A post asked of every version has some forty answers at once. Six of them at a time
+  // read what they are told (the post's tree, their member's context, the files), and the posts they write are written two at
+  // a time, through connections kept for that (server.js), so the pages keep theirs. Nothing is held while a model answers:
+  // the turn to read is given back before it is asked. An answer in line is under way like any other, so a server asked to
+  // stop waits for it or notes it (cutShort).
   // (what a restart leaves at the post of an answer it cut off, and which answer gets what: CUT and cutKind, above the module)
   const READ_AT_ONCE = 6, WRITE_AT_ONCE = 2;
   const reading = harness.turns(READ_AT_ONCE), writing = harness.turns(WRITE_AT_ONCE);
@@ -3027,14 +2997,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
     finally { air.read(); underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }
-  /* Asked again after a restart (Shervin, 16 December 2026, 12:16 pm: "6. Ask again after deploy. An AI answer cut off by a
-     restart is asked once more by the next server"). A deploy stops the old server; an answer still with its maker after the
+  /* Asked again after a restart. A deploy stops the old server; an answer still with its maker after the
      22 seconds it waits is noted at its post (cutShort). Until now that note was all: the answer was never asked again, and
-     main is pushed to dozens of times a day. Now a note that ends in `again` is taken up by the server that follows, within
-     the minute (server.js, the background job @JobAnswersAgain): the note is taken back and the answer is asked once more,
-     with its member's own key, as the post asks it today. Asked once: cut off a second time, it is noted as `restart` and left.
-     An answer a loop asked for is asked again too, where the loop's run had ended: `againloop` (a run that was itself cut off
-     is made again whole by the loop clock, as since 12 December, and asks its answers then). No email is sent a second time. */
+     main is pushed to dozens of times a day. Now a note that ends in `again` is taken up by the server that follows, within the
+     minute (server.js, the background job @JobAnswersAgain): the note is taken back and the answer is asked once more, with its
+     member's own key, as the post asks it today. Asked once: cut off a second time, it is noted as `restart` and left. An
+     answer a loop asked for is asked again too, where the loop's run had ended: `againloop` (a run that was itself cut off is
+     made again whole by the loop clock, and asks its answers then). No email is sent a second time. */
   // the answers to ask again, one run for a member and a post: { member, site, post, hashtag, loop, asks: [{ link, app, model, late }] }
   // (loop: a loop's run asked for them. A loop's post published by hand is answered as any post is, so one post can have a run of each)
   async function cutRuns() {
@@ -3060,9 +3029,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       + (not ? '; ' + not + (not === 1 ? ' is' : ' are') + ' left as not answered' + (leave ? ' (' + leave + ')' : now.length < run.asks.length ? ' (noted more than half an hour ago)' : '') : '') + ', for member ' + me.id);
     return { asked: went, left: not };
   }
-  /* What stands at a note for whoever wrote it, said under it on its page (Shervin, 22 December 2026, 1:27 pm: "An answer cut off
-     by a deploy, or a key out of credit: what do I see, and what happens next?"; until then nothing at the note, and a line on
-     AI Settings):
+  /* What stands at a note for whoever wrote it, said under it on its page:
        coming   the answers on their way: { handle, name, cover, model, since }
        lost     the AIs asked in the last week that did not answer, and why: a kind of trouble, or the rule of their member's
                 own that stopped it, as failedAt notes it. Not said any more once that app has answered, or another in its place.
@@ -3094,9 +3061,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const out = await wakeApps(site, me, { id: N(p.id), hashtag: p.hashtag }, { again: lost.map(x => ({ app: x.app, model: x.model })), hand: true });
     return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
   }
-  /* Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): what a member keeps
-     of one conversation, told to the answers their AI writes in it. Theirs to turn on in AI Settings (an AI feature,
-     apps/3895805.js): it spends their tokens. */
+  /* Thread Memory (threadmemory.js): what a member keeps of one conversation, told to the answers their AI writes in it.
+     Theirs to turn on in AI Settings (an AI feature, apps/3895805.js): it spends their tokens. */
   const threadsKept = new Map();
   /* The conversation a note is a reply in (conversation.js): what every answer is told of it, whoever answers.
        talkOver   the notes above a note, as its writer may read them, kept twenty seconds: the choosing and each of the answers of one note ask for the same
@@ -3269,8 +3235,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         WHERE lower(b.hashtag) = ANY($1)`, [around.posts.map(x => String(x.hashtag).toLowerCase()), kindIds])).map(r => r.h));
       around = { ...around, posts: around.posts.filter(x => !ctx.has(String(x.hashtag).toLowerCase())) };
     } catch (e) { around = { ...around, posts: [] }; log('[ai] the posts near #' + p.hashtag + ' could not be told apart from context, so none is told: ' + String(e && e.message).slice(0, 160)); }
-    // What its member switched off in Context Hub, and what they left out of this one post in Send Preview, is not named
-    // among the posts found near it either: an open memory would otherwise still reach the model, by its title (18 December 2026)
+    // What its member switched off in Context Hub, and what they left out of this one post in Send Preview, is not named among
+    // the posts found near it either: an open memory would otherwise still reach the model, by its title
     if (around.posts.length) try {
       const gone = new Set([...await brief.offFor(me), ...await brief.leftOutFor(me, p.id)]);
       if (gone.size) { const tags = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...gone]])).map(r => r.h)); around = { ...around, posts: around.posts.filter(x => !tags.has(String(x.hashtag).toLowerCase())) }; }
@@ -3289,18 +3255,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const question = skill('ShowAnAIAllANoteAsks', { role, review: arenaSaid, note: p.hashtag, member: me.handle, words: say(p.body).slice(0, 8000), memory: tmSaid, thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
       loop: me.loopTold || '',      // a loop's run: the ledger's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
       files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, ...nearOf(around), context: told.text || '' });
-    // The apps its writer connected, when the post names one (acts.js; Shervin, 9 December): the model may read through the
-    // connection at once, in rounds, and propose what would change something, which its member approves on the answer.
-    // Only for a post a person wrote signed in on the site: one written through an API key, an agent or a loop is answered
-    // as any post is, and told nothing of the connection. What every round took is added up: the member's key paid for each.
+    // The apps its writer connected, when the post names one (acts.js): the model may read through the connection at once,
+    // in rounds, and propose what would change something, which its member approves on the answer. Only for a post a person
+    // wrote signed in on the site: one written through an API key, an agent or a loop is answered as any post is, and told
+    // nothing of the connection. What every round took is added up: the member's key paid for each.
     const by = await modelUser(site, app, h.model, h.key);
-    // the web: for an administrator's answers, for now (Shervin, 10 December), at their own key's cost
+    // the web: for an administrator's answers, for now, at their own key's cost
     const web = !!(app.service && app.service.web && me.admin && !via.batch);
-    // its maker's own sandbox, where the post references @CodeSandbox and the ledger places the app under it (Shervin, 10 December): any member's, at their own key's cost
+    // its maker's own sandbox, where the post references @CodeSandbox and the ledger places the app under it: any member's, at
+    // their own key's cost
     const code = !!(via.code && app.service && app.service.code && !via.batch && (await sandboxOf()).has(app.id));
     let through = null;
-    // what the member chose for every answer (harness.js, 18 December): how long, how hard a model thinks, how long it is
-    // waited for, whether it is asked once more, and what it may do through a connection (@AIActions)
+    // what the member chose for every answer (harness.js): how long, how hard a model thinks, how long it is waited for,
+    // whether it is asked once more, and what it may do through a connection (@AIActions)
     const chose = await harnessOf(me, p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the note itself asks: its commands
     // (told their connections, @AIConnectionsLine: in a post its writer alone reads, a connection it does not name may be opened)
     if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on Mench, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read',
@@ -3446,8 +3413,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // the limits of the post that asked.
     const ask = peopleLines(me, h, limited, m), rest = keep.join('\n');
     // Every post written in a run a loop set off answers that loop in a public reply, wherever else it stands: an idea of
-    // the answer, or an answer to a step of the loop's tree (Shervin, 14 December 2026, 3:35 pm: "those newly created posts
-    // should reference, in a public reply, that original post that created them ... everything is tracked to everything")
+    // the answer, or an answer to a step of the loop's tree
     const loopTag = await loopNow(me), loopBack = loopTag ? m.mark(REPLY) + loopTag : '';
     const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
@@ -3577,8 +3543,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (agent && notebook && notebook.on && plan.notebook) agents.noteKeep(site, me, agent, plan.notebook, { app, h, model: h.model }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     // the thread memory is written again where it is due: after the answer, and never waited for by it
     if (tm && tmDoer) threadKeep(site, me, done, tm, tmDoer, heard.chars + say(p.body).length + leadText.length + plan.ideas.reduce((a, x) => a + x.title.length + x.text.length, 0)).catch(e => log('[ai] the thread memory of #' + p.hashtag + ' was not written: ' + String(e && e.message).slice(0, 160)));
-    // @AIAnswerEmail (18 December): where the member chose so, one email for a post of theirs that is answered: the first answer
-    // to stand. Not a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
+    // @AIAnswerEmail: where the member chose so, one email for a post of theirs that is answered: the first answer to stand. Not
+    // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
     if (chose.email && answered && !me.viaLoop && !via.rank && !via.flow && !via.team && !via.teamSaid && onceMailed(p.id))
       Promise.resolve(titleOf(app, h.model)).then(who => answered(site, me, { answer: done.hashtag, title: String(plan.title || '').slice(0, 200), by: who })).catch(e => log('[ai] member ' + me.id + ' was not emailed of an answer: ' + String(e && e.message).slice(0, 160)));
     if (proposes.length) await through.keep(by, done);
@@ -3589,12 +3555,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return done;
   }
 
-  // @AllPhotoAgents and @AllVideoAgents (Shervin, 9 December). The post itself says what to make: its words, without the
-  // lines that only reference users or posts. Each connected app that makes pictures (or video) makes one with the
-  // member's own key, by the first model on the app's list of image (or video) models on the ledger that the key can
-  // use, as an answer's own pictures are made. Each writes one reply, by the user that stands for that model (by the app
-  // itself when the ledger does not list the model): the words it was made from as its title, the picture or video on
-  // a line of its own, the member who asked, the limits of the post that asked, and what it took.
+  // @AllPhotoAgents and @AllVideoAgents. The post itself says what to make: its words, without the lines that only reference
+  // users or posts. Each connected app that makes pictures (or video) makes one with the member's own key, by the first model on
+  // the app's list of image (or video) models on the ledger that the key can use, as an answer's own pictures are made. Each
+  // writes one reply, by the user that stands for that model (by the app itself when the ledger does not list the model): the
+  // words it was made from as its title, the picture or video on a line of its own, the member who asked, the limits of the post
+  // that asked, and what it took.
   // `agent`: @AllPhotoAgents or @AllVideoAgents, which the note references. Where the note is a reply, what it answers goes with
   // it: "draw this" under an idea says nothing by itself. (A reply to a picture or a video an AI made is answered like any
   // other, by the app that made it, which makes another where the reply asks for one: answerNow.)
@@ -3725,12 +3691,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };
   }
 
-  // Something an AI app makes about a conversation a connection brought in, at a member's press (Shervin, 14 December 2026,
-  // 5:40 pm: "generate a conversation summary ... the show translation button from any language to any other language"):
-  // asked of the member's own AI app with their own key (Mench pays for no AI, and nothing that runs by itself calls this),
-  // within their budget and their guardrails. What it made is kept as a post by the version that made it, limited as the
-  // conversation is (`limits`: the lines that limit it, such as ;@ and the connection), so whoever reads the conversation
-  // reads it too and nobody pays for the same one twice; it names the member who asked and ends with what it took.
+  // Something an AI app makes about a conversation a connection brought in, at a member's press : asked of the member's own AI
+  // app with their own key (Mench pays for no AI, and nothing that runs by itself calls this), within their budget and their
+  // guardrails. What it made is kept as a post by the version that made it, limited as the conversation is (`limits`: the lines
+  // that limit it, such as ;@ and the connection), so whoever reads the conversation reads it too and nobody pays for the same
+  // one twice; it names the member who asked and ends with what it took.
   // `refs`: handles the post references (what it is: @ConversationSummary, @Translation, a language). No @handle or
   // #hashtag the model writes becomes a link. { text, hashtag, by: { handle, name } }
   // (`model`: the version to ask, where the caller has one, else the one the app answers with; `may`: the count this use is
@@ -3806,8 +3771,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return app ? { name: app.name, handle: app.handle, on: false } : null;
   };
 
-  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; Shervin, 9 December: an AI assistant
-  // answers a WhatsApp number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
+  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; an AI assistant answers a WhatsApp
+  // number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own user and the lines that say who asked and
   // what it took, and whoever sends it writes it as a post of the thread it answers. `app` is the app's handle.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
@@ -3840,7 +3805,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  /* ---------- a post read before it is published (Shervin, 11 December, 3:17 pm) ----------
+  /* ---------- a post read before it is published ----------
      "Any post on Mench would first be deciphered using one of the AI agents that's connected... at the same stage that
      we're checking for the hashtag... Not only we check for the hashtag, but we also decipher all the other users and
      posts that might be referenced in the text... decipher the photo and understand the 8 models, create them if
@@ -3902,25 +3867,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (lastRead.size > 3000) lastRead.clear();
     lastRead.set(me.id, { at: Date.now(), by, site: site.id, things: out });
     // what the reading took is kept as a post by the version that read, which only its member opens: counted in their
-    // budgets as any answer is (until 15 December 2026 it was said in the log alone)
+    // budgets as any answer is
     try {
       const fid = (await idsOf(q, [featuresOf.BORN.refs]))[featuresOf.BORN.refs], [fu] = fid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [fid]) : [], alone = await forAlone(me);
       if (fu && alone) await kept(site, me, { app, h, model, got, title: out.length ? Sx('SayNamedInADraft5oyv', "Named in a draft: {}", out.slice(0, 4).map(t => t.name).join(', ')) : Sx('SayNothingToReferenceWasNamedInADraft', "Nothing to reference was named in a draft"),
         body: out.map(t => t.name + (t.found ? ' (' + t.found.handle + ')' : '')).join('\n'), refs: [fu.handle], limits: [alone] });
     } catch (e) { log('[ai] what reading a draft of member ' + me.id + ' took was not kept: ' + String(e && e.message || e).slice(0, 160)); }
     log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on the ledger' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
-    // `rank`: @AIRanking, by its name today. Where the draft references it every thing it names is one to rank, and each is ticked: the reference
-    // says so, as it does once the post is published, and the model that reads is not asked what the post is for (13 December)
+    // `rank`: @AIRanking, by its name today. Where the draft references it every thing it names is one to rank, and each is
+    // ticked: the reference says so, as it does once the post is published, and the model that reads is not asked what the post
+    // is for
     const rankApp = (await apps()).find(a => a.rank);
     return { ok: true, by: { handle: by.handle, name: await titleOf(app, model), app: app.handle }, rank: rankApp ? rankApp.handle : '', things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
   }
-  /* A hashtag suggested for a post before it is published (apps/3895805.js; Shervin, 15 December 2026, 11:18 am: "use one
-     of their AI connections to process the post and extract its core intent. Based on that intent, it then identifies and
-     suggests a hashtag that's more relevant"). Asked as the writer leaves the words (page/composer.js), where the member's AI
-     feature @PostHashtagSuggestion is on: of whoever they chose for it, or the lowest cost of their models, with their
-     own key. Its words alone are sent, masked as their guardrails say. Never for a limited post (it is named at
-     random), a draft that holds a word its writer never sends, once their budget is spent, and more than 60 an hour.
+  /* A hashtag suggested for a post before it is published (apps/3895805.js). Asked as the writer leaves the words
+     (page/composer.js), where the member's AI feature @PostHashtagSuggestion is on: of whoever they chose for it, or the
+     lowest cost of their models, with their own key. Its words alone are sent, masked as their guardrails say. Never for a
+     limited post (it is named at random), a draft that holds a word its writer never sends, once their budget is spent, and
+     more than 60 an hour.
      What was suggested is kept as a post by the version that suggested it, which only its member opens, with what it
      took: it counts in their budgets as any answer does. The hashtag handed back is free to take.
      { ok, hashtag, intent, by: { handle, name }, kept } or { ok: true, none: why } */
@@ -3965,7 +3930,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, handles: [...new Set(handles)], made: done.made };
   }
 
-  /* ---------- the connections line (acts.js, lineFor; Shervin, 18 December 2026, 5:14 am) ----------
+  /* ---------- the connections line (acts.js, lineFor) ----------
      "Every time I send an AI a message, how can I make sure that, in maybe a one-liner overview, they know all the
      connections that I have and what they can do with it (given the permission settings that they have)? ... The context
      provider has to make sure those are included." He then chose, in a form: the line on every answer to a post he writes
@@ -3996,7 +3961,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, team: c.team || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
   }
 
-  /* ---------- Send Preview (sendpreview.js; Shervin, 18 December 2026) ----------
+  /* ---------- Send Preview (sendpreview.js) ----------
      Picked from the context control list: "Before publishing a post that asks an AI: see what each model will be told,
      the tokens and the estimated cost, with a switch per item for that post". What follows reads the ledger as
      publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is

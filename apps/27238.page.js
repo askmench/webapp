@@ -1,7 +1,7 @@
-  /* Login As (Shervin, 13 December 2026, 11:08 pm): a member who holds the superpower of Ideation signs out of their own
-     account and in as another member, to try the site as they see it and act on their behalf. From the dropdown of a
-     member's profile, or from this app's page, which finds the members one may sign in as. Confirmed first; then the page
-     opens again, signed in as them. To come back: Back to me, in the bar at the top of every page while it lasts (16 December). */
+  /* Login As: a member who holds the superpower of Ideation signs out of their own account and in as another member, to try the
+     site as they see it and act on their behalf. From the dropdown of a member's profile, or from this app's page, which finds
+     the members one may sign in as. Confirmed first; then the page opens again, signed in as them. To come back: Back to me, in
+     the bar at the top of every page while it lasts. */
   async function loginAsAsk(handle) {
     if (!handle) return;
     if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "Login As"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI1p6b', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me in the bar at the top of the page.", handle)))) return;
@@ -29,8 +29,7 @@
     laWait = setTimeout(async () => { const r = await get('/api/loginas?q=' + encodeURIComponent(v)).catch(() => null); if (mine !== laTurn || !r || !r.ok || !$('laout')) return; $('laout').innerHTML = laList(r); }, 160);
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-loginas]'); if (b) loginAsAsk(b.dataset.loginas); });
-  // While a member is signed in as someone else through Login As (Shervin, 16 December 2026, 12:10 pm, saying yes to "a banner
-  // while you're signed in as someone else, a back to me button"): a bar at the top of every page says so, with Back to me,
+  // While a member is signed in as someone else through Login As: a bar at the top of every page says so, with Back to me,
   // which signs the member who did it in again as themselves. The server says who that is (/api/me, loginAs) only to the
   // browser that took the other member's session over.
   function asBar() {

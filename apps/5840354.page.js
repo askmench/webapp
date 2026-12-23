@@ -1,7 +1,7 @@
-  /* Credentials (Shervin, 11 and 12 December): the member's vault. The list shows every credential by its name, its user
-     name and its site; a password is never on the page until it is asked for, one at a time: Copy puts it on the clipboard
-     without showing it, Show writes it out and hides it again after half a minute. Add one by hand, or bring in an export
-     or pasted cells: the server says what it found before anything is kept. Removing one is asked once more. */
+  /* Credentials: the member's vault. The list shows every credential by its name, its user name and its site; a password
+     is never on the page until it is asked for, one at a time: Copy puts it on the clipboard without showing it, Show
+     writes it out and hides it again after half a minute. Add one by hand, or bring in an export or pasted cells: the
+     server says what it found before anything is kept. Removing one is asked once more. */
   let vaultRows = [];
   const vHost = u => String(u || '').replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
   const vRow = x => '<li data-vid="' + esc(x.id) + '" data-vsay="' + esc((x.title + ' ' + x.username + ' ' + x.url).toLowerCase()) + '"><span class="vmain"><b>' + esc(x.title) + '</b><span class="dim">' + esc([x.username, vHost(x.url)].filter(Boolean).join(' · ')) + '</span><code class="vsecret" hidden></code></span>'
@@ -69,8 +69,7 @@
   });
   document.addEventListener('input', e => { if (!e.target.matches('[data-vfind]')) return; const w = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     for (const li of document.querySelectorAll('#vlist li[data-vid]')) li.hidden = !w.every(x => li.dataset.vsay.includes(x)); });
-  // The vault, as its own app and as Drive's Credentials folder (Shervin, 13 December 2026, 7:41 pm: "add credentials to the
-  // drive types ... they should be able to import them" from either): the same list, search, Add and Bring in
+  // The vault, as its own app and as Drive's Credentials folder: the same list, search, Add and Bring in
   const vaultBody = r => '<p class="sample">' + Hx('SayEachCredentialIsLockedOnTheLedgerAndOpenedOn56qa', "Each credential is locked on the ledger and opened only for you. A password is fetched when you copy or show it, one at a time.") + '</p>'
       + '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" autocomplete="off"></div>'
       + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'

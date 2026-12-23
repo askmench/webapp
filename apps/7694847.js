@@ -1,7 +1,6 @@
 // App 7694847 on mench.com: Context Store (@ContextStore).
 'use strict';
-// Context Store (Shervin chose it on 15 December 2026, the twentieth of the twenty context ideas, and greenlit it on
-// 16 December): "A public shelf of packs, agents and skills. Following one keeps you on its maker's latest version;
+// Context Store: "A public shelf of packs, agents and skills. Following one keeps you on its maker's latest version;
 // copying makes it your own. Each shows what it holds, its size and how many use it."
 //
 // The store keeps nothing of its own: it is a page over what the ledger holds already (brief.js).

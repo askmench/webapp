@@ -1,6 +1,6 @@
-// Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): "Every time an inbound message comes, we want to scan that
-// to see what the intent is and if we can match it to one of the skills ... go through the responding process if we have
-// high confidence. If we don't, then we leave it as pending for a human to review." Run: node apps/7704294.test.js
+// Genie AI (apps/7704294.js): "Every time an inbound message comes, we want to scan that to see what the intent is and if we
+// can match it to one of the skills ... go through the responding process if we have high confidence. If we don't, then we
+// leave it as pending for a human to review." Run: node apps/7704294.test.js
 const assert = require('assert');
 const make = require('./7704294');
 const { catalogue, factsText, askFor, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;

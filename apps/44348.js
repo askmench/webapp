@@ -1,11 +1,7 @@
 // @ts-check
 // Documents: a note and every note it leads to, read as one document. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Shervin, 22 December 2026, 3:52 pm: "The Documents app is essentially an app that you give the top of a note tree, and it
-   loads the entire note tree in the form of a document, which essentially is what about should be all about, because the
-   about should be a decision tree ... It should reference source groups, as you do right now. It should reference other notes.
-   The whole tree should be navigable through a note tree as his primary method of navigation". Until then About was a page of
-   its own, its words typed in the code. It is the note #about now, and the notes it leads to.
+/* About is the note #about, and the notes it leads to.
 
    What a document holds
      - the note it is given, and every note it leads to by a #hashtag on a line of its own, in the order their writers gave

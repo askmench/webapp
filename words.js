@@ -1,8 +1,8 @@
 // What the site says in its own words, as users on the ledger.
 //
-// The rule (Shervin, 3 and 8 December): the site invents no names. A text the page writes itself (a label, a heading, a
-// sentence, a message) is therefore also a user on the ledger, born with that text as its name, written by the site and
-// listed under @Words. The page shows the name the ledger gives that user today: rename it there and the page follows.
+// The rule: the site invents no names. A text the page writes itself (a label, a heading, a sentence, a message) is
+// therefore also a user on the ledger, born with that text as its name, written by the site and listed under @Words. The
+// page shows the name the ledger gives that user today: rename it there and the page follows.
 //
 // In the source such a text is written through one of a few small functions, always in the same shape:
 //

@@ -1,6 +1,6 @@
-// Supply Orders (apps/7703601.js; Shervin, 16 December 2026, 12:56 am): "a new @SupplyOrders app where it also maps to a post
-// tree for Supply Orders that starts off by collecting the property from the list of Genie active properties. Then it gives
-// two options for the order delivery: either today or upon the next checkout."
+// Supply Orders (apps/7703601.js): "a new @SupplyOrders app where it also maps to a post tree for Supply Orders that starts
+// off by collecting the property from the list of Genie active properties. Then it gives two options for the order delivery:
+// either today or upon the next checkout."
 const assert = require('assert');
 const make = require('./7703601');
 const { ROOT, shapeOf, inert } = make;

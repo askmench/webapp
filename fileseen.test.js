@@ -1,5 +1,4 @@
-// Who may see a photo (found 22 December 2026: every photo sent in a private task or a limited note was listed under @Image and
-// found by a search, signed in or not). A photo is a source of its own, read by whoever may open a note that shows it.
+// Who may see a photo. A photo is a source of its own, read by whoever may open a note that shows it.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0;

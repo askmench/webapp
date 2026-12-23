@@ -1,10 +1,8 @@
 'use strict';
-/* How a site shows itself outside its own pages (Shervin, 22 December 2026, 1:22 pm: "Show a picture when a Mench link is
-   shared", "Let people install Mench on a phone").
+/* How a site shows itself outside its own pages.
 
      link(site, path, origin) what a link says where it is pasted, in a message or on another network: a title, a line of
-                              words and a picture, for the one address it leads to. Until then every link said the site's
-                              name and tagline, whatever it led to, and showed no picture.
+                              words and a picture, for the one address it leads to.
      head(link, site, esc)    the lines of a page's head that say it
      manifest(site)           what a phone or a computer needs to keep a site as an app of its own: its name, its icon, the
                               address it opens on, and the apps offered when its icon is held down

@@ -6,8 +6,8 @@
     if (r && r.loading) return pfLoading('Listings', 'listings', r);
     if (!r || r.none || !r.listings.length) return pfNone('Listings');
     pf.l.data = r;
-    // The first time the app is opened (Shervin, 11 December, 6:25 pm): the listings Genie is on for, where there is one;
-    // only when it is on for none, the ones it is off for. What the member chooses after that stays as they chose it.
+    // The first time the app is opened: the listings Genie is on for, where there is one; only when it is on for none,
+    // the ones it is off for. What the member chooses after that stays as they chose it.
     if (!pf.l.opened) { pf.l.opened = true; pf.l.genie = r.listings.some(x => x.genie) ? 'on' : 'off'; }
     ready = () => { pfListDraw(); const i = $('pflq'); if (i) i.value = pf.l.q; };
     return appHead('Listings', '<span class="pfsum" id="pflsum"></span>') + '<div class="pf"><div class="pfbarq">' + '<div class="tfind pffind">' + icon('search') + '<input type="search" id="pflq" class="field" placeholder="' + Hx('SaySearchByNameCityOrTag1u1v', "Search by name, city or tag") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>'
@@ -21,18 +21,18 @@
     if (s.genie === 'on' && !x.genie) return false;
     if (s.genie === 'off' && x.genie) return false;
     if (s.src && !x.src.includes(s.src)) return false;
-    // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing (Shervin, 9 December, 11:49 pm). One the PMS did not say counts as off
-    // one filter for both (Shervin, 13 December 2026, 7:39 pm): "active-listed", "active-unlisted", "inactive-listed" or "inactive-unlisted"
-    // what its PMS has deleted is shown only where it is asked for (22 December 2026)
+    // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing. One the PMS did not say counts as
+    // off one filter for both: "active-listed", "active-unlisted", "inactive-listed" or "inactive-unlisted" what its PMS has
+    // deleted is shown only where it is asked for
     if (s.pms ? s.pms !== pfPms(x) : !!x.gone) return false;
     if (s.tag && !pfListHas(x, s.tag)) return false;
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
     return true;
   }
-  /* One line of filters (Shervin, 11 December, 12:36 pm): each is its name with a menu that drops down from it, one choice
-     at a time, and it shows what it is set to. Where they do not all fit the line is moved left and right. A filter that
-     narrows anything stands out. `options`: [value, words, how many]; `base`: the value that narrows nothing. */
+  /* One line of filters: each is its name with a menu that drops down from it, one choice at a time, and it shows what it
+     is set to. Where they do not all fit the line is moved left and right. A filter that narrows anything stands out.
+     `options`: [value, words, how many]; `base`: the value that narrows nothing. */
   // where a listing stands with its PMS's two switches, active and listed: one of four. One the PMS did not say counts as off
   const pfPms = x => x.gone ? 'deleted' : (x.active === true ? 'active' : 'inactive') + '-' + (x.listed === true ? 'listed' : 'unlisted');
   function pfListChips() {
@@ -43,8 +43,8 @@
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
     const set = s.tag || s.genie || s.type !== 'main' || s.src || s.pms;
-    // five filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it
-    // came from, and where it stands with its PMS's two switches, active and listed, in one box of their four (13 December, 7:39 pm)
+    // five filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it came
+    // from, and where it stands with its PMS's two switches, active and listed, in one box of their four
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + (list.length ? pfPill('data-pflsel="tag"', menuSay('ListingsFilters', 'tag'), [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])], s.tag) : '')
       + pfPill('data-pflsel="genie"', esc(menuSay('ListingsFilters', 'genie')), menuPairs('ListingsGenieStatus', { on: by(x => !!x.genie), off: by(x => !x.genie) }), s.genie)

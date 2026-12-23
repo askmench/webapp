@@ -3,10 +3,8 @@
 // PMS has for them. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A PMS says how a booking stands in a word of its own, and each such status is a source under @PMSReservationStatus, made as it
-   is met. What it decides (are the nights taken, is the stay confirmed, what may a guest be told) was read from its name, by
-   four lists of words in three files, until 22 December 2026. Shervin, that day, 1:27 pm: "No word decides anything ...
-   Convert the safe ones, so renaming or moving a source changes what the site does." Now a status stands under one of the
-   stages of @BookingStages, and the stage decides:
+   is met. What it decides (are the nights taken, is the stay confirmed, what may a guest be told) is never read from its name: a
+   status stands under one of the stages of @BookingStages, and the stage decides:
      asked   somebody asked: no night is held          sure   confirmed
      held    its nights are held, not confirmed        in     the guest is there
      off     it does not go ahead: no night is held    over   the guest has left

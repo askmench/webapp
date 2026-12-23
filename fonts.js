@@ -1,4 +1,4 @@
-// Fonts (Shervin, 9 December 2026): the header font, the body font and the size of the text, as the ledger says.
+// Fonts: the header font, the body font and the size of the text, as the ledger says.
 //
 // A member chooses the three in their dynamic profile (@DiscoveryDesign), a site in its own (@WebsiteSettings). Each is
 // a field that offers the users placed under it, and a choice is the member (or the site) being placed under the
@@ -12,8 +12,7 @@
 //                                      "'DM Serif Display', serif"
 //   @FontSize                          the sizes offered
 //   @CSSFontSize                       the value of the link that lists a size here is how large it draws the text of
-//                                      the page, as a multiple of its usual size: "1.15". This list is written by this
-//                                      code once, as @Shervin: the earlier platform kept its three sizes in a stylesheet
+//                                      the page, as a multiple of its usual size: "1.15". 
 //
 // Whose choice a page wears: the signed-in member's, on every site; where the member chose none, the site's own; where
 // neither did, the stylesheet's. Each of the three is decided by itself. Nothing here names a font or a size: another

@@ -208,7 +208,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     await refused(() => gone.decide(me, { post: 961, n: 1, approve: true }), /That proposal is not there/);
   });
 
-  // The connections line (Shervin, 18 December 2026, 5:14 am)
+  // The connections line
   const seen = (c, more = {}) => ({ id: c.id, handle: c.handle, name: more.name || c.handle, creator: c.creator, own: c.creator === 1, teams: more.teams || [], ready: more.ready !== false, service: c.adapter.who, adapter: more.bare ? { who: c.adapter.who, born: c.adapter.born } : c.adapter,
     kinds: new Map(more.kinds || [['Things', 'write'], ['PMSTools', 'write']]), names: new Map([['Things', 'Things'], ['PMSTools', 'Tools']]) });
   await test('one connection in a line: what may be read and proposed through it, and nothing else of it', () => {

@@ -351,7 +351,7 @@ file in: add the line, run `npm run types`, and note what it asks for. A line th
 
 ```bash
 npm install
-npm test                 # every *.test.js in the repository, about 15 seconds, no database needed
+npm test                 # every *.test.js in the repository, half a minute; MENCH_TEST_PG names a scratch database for the ones that write
 node tools/words.js      # no text is written bare
 npm run types            # the files that begin with // @ts-check
 ```
@@ -369,7 +369,8 @@ live database.
 - **Several people and agents push to `main` every day.** Fetch and rebase on `origin/main` right before pushing, and
   run the tests again after the rebase.
 - Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote
-  names the model in a `Co-Authored-By` line.
+  names the model in a `Co-Authored-By` line. A comment says what the code does and why, and never who asked or on which day
+  (`layout.test.js`).
 - After the deploy, read the start of the server's log for errors, and open what you changed.
 
 ## Never

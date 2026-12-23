@@ -1,8 +1,8 @@
-  /* Forms (Shervin, 12 December 2026, 5:08 pm): a post that references @Start is a form, and the tree it leads to is the
-     form. This page is the form as it stands now, read from the ledger each time: its steps in the order the tree is read,
-     what each asks (a choice, several, words, or nothing but reading), which are required, and how far this member has
-     come. The button fills it in, step by step; which step comes next follows what is picked, so the form changes with
-     its tree. The answers are the form's sheet. */
+  /* Forms: a post that references @Start is a form, and the tree it leads to is the form. This page is the form as it
+     stands now, read from the ledger each time: its steps in the order the tree is read, what each asks (a choice,
+     several, words, or nothing but reading), which are required, and how far this member has come. The button fills it in,
+     step by step; which step comes next follows what is picked, so the form changes with its tree. The answers are the
+     form's sheet. */
   const formView = async tag => {
     const d = tag ? await get('/api/discover/' + encodeURIComponent(tag)).catch(() => null) : null;
     if (!tag) return head(W('Forms'), true) + empty(W('Forms'), Tx('SayAFormIsANoteThatReferencesStartOpenOneAtThis1dvr', "A form is a note that references @Start. Open one at this address followed by its hashtag, or find yours in Drive.")) + '<p class="acgo"><a class="btn" href="' + urlOf('drive') + '?tab=forms">' + esc(W('Drive')) + '</a></p>';

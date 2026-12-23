@@ -2,8 +2,7 @@
 // Sources: what the ledger says of a source the code names by the handle it was born with, and of the lists that stand
 // under it. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The code holds no name, no picture, no description and no order of anything the site shows (Shervin, 22 December 2026:
-   "every single note and source must be on-chain and not referenced in the codebase"). It knows a source by the handle it
+/* The code holds no name, no picture, no description and no order of anything the site shows. It knows a source by the handle it
    was born with, which never changes, and reads the rest here. `q` asks the database, or the memory (memory.js).
 
      named(q, handles)     { "taskstatus": source } by the handle each was born with, in lower case

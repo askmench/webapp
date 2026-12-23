@@ -1,7 +1,7 @@
-  /* Test Cases (Shervin, 9 December): everything that has to hold for the site and its chain to work, checked as the page
-     opens. The groups and the cases are users on the ledger, each shown under its own name and picture: the cases of
-     Pages, The API and Sites are the ledger's own apps, endpoints and sites. Who reads the cases is the ledger's to say
-     (the app sits under a superpower); everyone else is told how many pass. */
+  /* Test Cases: everything that has to hold for the site and its chain to work, checked as the page opens. The groups and
+     the cases are users on the ledger, each shown under its own name and picture: the cases of Pages, The API and Sites
+     are the ledger's own apps, endpoints and sites. Who reads the cases is the ledger's to say (the app sits under a
+     superpower); everyone else is told how many pass. */
   // The last fourteen days, each a square: green where nothing failed, amber where something did, red where ten cases or more did. turns: [[when, how
   // many failed]], one for each time that changed. What stood is taken to have stood until the next; a few minutes are a deploy, and count for nothing
   function tcDays(turns) {
@@ -24,8 +24,8 @@
     if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when an administrator opens this page.") + '</p></div>';
     tcKept = r;
     const whole = !r.failed, folk = (r.groups.find(g => (g.cases || []).some(c => c.figure)) || {}).cases || [];
-    // Ten seconds (Shervin, 22 December 2026, 1:27 pm: "Show me one page that says in ten seconds whether Mench is healthy"): one line that says it, what people do
-    // here with one figure each, and the last two weeks. Everything else is below, folded where it passes
+    // Ten seconds: one line that says it, what people do here with one figure each, and the last two weeks. Everything else is
+    // below, folded where it passes
     const sum = '<section class="tcsum' + (whole ? '' : ' fails') + '"><div class="tcs1"><span class="tcs0">' + icon(whole ? 'circle-check' : 'circle-xmark') + '</span><div><b>' + (whole ? Hx('SayIsHealthy0b7b', "{} is healthy", esc(SITE.name)) : Hx('SayIsNotWell2n82', "{} is not well", esc(SITE.name))) + '</b>'
       + '<span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
       + (r.told ? ' ' + Hx('SayAdministratorsWereToldByEmailItBegan6zf4', "Administrators were told by email. It began {}.", '' + pmsAgo(r.told.since)) : '') + '</span>'

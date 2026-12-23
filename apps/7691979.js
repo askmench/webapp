@@ -1,11 +1,10 @@
-// App 7691979 on mench.com: Task Mapper (@TaskMapper), as it was named on 15 December 2026. Until then this file was taskmapper.js.
-/* Task Mapper (Shervin, 15 December 2026, 7:39 am): "map all the tasks of the checkout cleaning jobs of all the reservations
-   that have been imported by PMS connections that have Genie activated ... For all the active checkouts, we're going to show
-   them at the top of the page with their corresponding tasks, so we can see the reservation. We can click on that. We can see
-   the corresponding task on MENCH, and we can click on that. At the bottom, we will see the corresponding tasks that have been
-   created and cancelled, perhaps for reservations that were either extended or cancelled ... In this view, we would audit ...
-   and make sure everything is as expected, along with the dates that those tasks were created on MENCH for the corresponding
-   checkouts."
+// App 7691979 on mench.com: Task Mapper (@TaskMapper).
+/* Task Mapper: "map all the tasks of the checkout cleaning jobs of all the reservations that have been imported by PMS
+   connections that have Genie activated ... For all the active checkouts, we're going to show them at the top of the page with
+   their corresponding tasks, so we can see the reservation. We can click on that. We can see the corresponding task on MENCH, and
+   we can click on that. At the bottom, we will see the corresponding tasks that have been created and cancelled, perhaps for
+   reservations that were either extended or cancelled ... In this view, we would audit ... and make sure everything is as
+   expected, along with the dates that those tasks were created on MENCH for the corresponding checkouts."
 
    What it reads, for the member who opens it, and nothing it writes:
      the checkouts   every reservation of a listing Genie is on for (portfolio.js checkoutBook) that is booked and checks out

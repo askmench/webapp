@@ -4,10 +4,10 @@
 const Sx = require('../say');
 
 module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendEmail }) => {
-  // New Models (Shervin, 9 December, 10:07 pm): "Every day, at the end of the day, if you did find a new model in that loop,
-  // also send me an email notification giving me a report that new models have been added. If the loop runs and there are
-  // no new models detected, there's no email." The run asks each AI app its writer connected (ai.js, discover); what it
-  // added is said on the loop, and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
+  // New Models: "Every day, at the end of the day, if you did find a new model in that loop, also send me an email
+  // notification giving me a report that new models have been added. If the loop runs and there are no new models detected,
+  // there's no email." The run asks each AI app its writer connected (ai.js, discover); what it added is said on the loop,
+  // and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
   async function newModelsRun(site, me, loop) {
     const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
     const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (apps/3895802.js)

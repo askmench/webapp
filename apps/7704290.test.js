@@ -1,6 +1,6 @@
-// Skills (apps/7704290.js; Shervin, 16 December 2026, 1:44 am): "every skill is basically a post that's referencing a skill
-// ... a foundational truth for the scope of that skill, depending on how it's been constrained ... all the posts that
-// reference the user skill are going to be a skill." Run: node apps/7704290.test.js
+// Skills (apps/7704290.js): "every skill is basically a post that's referencing a skill ... a foundational truth for the
+// scope of that skill, depending on how it's been constrained ... all the posts that reference the user skill are going to
+// be a skill." Run: node apps/7704290.test.js
 const assert = require('assert');
 const make = require('./7704290');
 const { parse, compose, inert, inForce, scopeOf, appliesTo, REF_LINE, MOST } = make;
@@ -87,7 +87,7 @@ function ledger({ loop = false } = {}) {
   add(108, 'NoteToAnn', 1, 'A note\n\nFor Ann.\n@Skill\n;@Ann', [[MENTION, SKILL], [ONLY, 42]]);
   // a post that references the old user with words after it is no skill
   add(109, 'Mention', 1, 'About skills\n@Skills are great', [[MENTION, OLD, 'are great']]);
-  // a loop that is a skill as well (Shervin, 18 December 2026): it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
+  // a loop that is a skill as well: it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
   if (loop) add(110, 'NextPayroll', 1, 'Add the next payroll period\n@Loops 7 8 * * *\n@Payroll\n;@Shervin\n@Skill', [[MENTION, LOOPS, '7 8 * * *'], [MENTION, PAYROLL], [ONLY, 1], [MENTION, SKILL]]);
   const users = new Map([[LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   const q = async (sql, args) => {

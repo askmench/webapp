@@ -2,9 +2,6 @@
 // answer, in one place, with what each item is, how large, who an answer that was told it may be read by, how often it
 // was told, what that cost, and a switch.
 //
-// Shervin, 15 December 2026, 8:59 am: "Mench becomes an ultimate middle app that can coordinate and manage context in the
-// best possible way". He chose both from a list the same morning, and greenlit building them on 16 December.
-//
 // Kept wholly on the ledger:
 //
 //   @ContextHub       the app (written with the rest of context management). Placed under @apps here
@@ -24,12 +21,11 @@ const Sx = require('../say');                                 // what the server
 const N = Number;
 
 const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources', add: 'addtocontext', pin: 'threadpin', until: 'aicontextuntil' };
-// what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
-// that counts are users already: they are placed where an app belongs.)
-// Sources on every answer (Shervin, 18 December 2026, picked from the context control list: "Each answer links the context
-// items it was told, with 'don't use this again' in one press"). An entry of a post's dropdown (11047), shown on an answer
-// an AI wrote for the reader. It reads the @AITold links above, which are the asker's own and hidden, so nobody else is
-// shown them; the switch is @AIContextOff, the one Context Hub has. Nothing is written for an answer but those links.
+// what the ledger is asked to hold, in the shape registry.model() takes. (The app and the part that counts are users
+// already: they are placed where an app belongs.)
+// Sources on every answer. An entry of a post's dropdown (11047), shown on an answer an AI wrote for the reader. It reads
+// the @AITold links above, which are the asker's own and hidden, so nobody else is shown them; the switch is
+// @AIContextOff, the one Context Hub has. Nothing is written for an answer but those links.
 const POST_DROPDOWN = 11047;
 const PINS_MOST = require('../threadmemory').MOST.pins;      // as many posts as one conversation holds pinned
 const { wordsOf } = require('./7694832');      // a post's own words, without the lines at its foot that reference what it answers, who asked and what it took
@@ -47,10 +43,9 @@ const untilRead = value => { const m = /^([er]):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\
 const untilValue = (kind, at, now = new Date()) => { const d = new Date(String(at ?? '')), k = kind === 'expires' ? 'e' : kind === 'review' ? 'r' : '';
   return k && /^\d{4}-\d{2}-\d{2}T/.test(String(at ?? '')) && !Number.isNaN(d.getTime()) && d > now && d - now <= UNTIL_FAR * 86400000 ? k + ':' + d.toISOString() : ''; };
 const untilPast = (u, now = new Date()) => !!u && u.at <= now;      // its date has come
-// Save from the browser (Shervin, 18 December 2026, picked from the context control list: "'Save to my context' on any web
-// page or selection, building on Mench for Chrome"). The extension opens the site at /#keep= with the page's address, its
-// title, what was selected and its description; the page asks here for the post that would keep it, and opens the writing
-// window with that post. Nothing is written, and nothing is read from the address: what is kept is what the browser showed.
+// Save from the browser (Mench for Chrome's Snap). The extension opens the site at /#keep= with the page's address, its title,
+// what was selected and its description; the page asks here for the post that would keep it, and opens the writing window with
+// that post. Nothing is written, and nothing is read from the address: what is kept is what the browser showed.
 //   a selection as long as one memory is told, or none (the page's title and what it says of itself)   a memory
 //   a longer selection                                                                                   a document, under the page's title
 // The page's address stands on a line of its own, as where it is from (a fact's source: apps/7723776.js), and the post is
@@ -230,8 +225,8 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     if (!p || !type) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer"));
     const told = await q(`SELECT l.post_out AS post, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id`, [type, me.id, N(p.id)]);
     const out = { ok: true, post: p.hashtag, hub: hub ? { handle: hub.handle, name: hub.name } : null, sources: [], more: 0 };
-    // told its member's connections, in a line for each (acts.js; Shervin, 18 December 2026): the answer says how many on
-    // itself, as a reference to the field of AI Settings that switches the line
+    // told its member's connections, in a line for each (acts.js): the answer says how many on itself, as a reference to
+    // the field of AI Settings that switches the line
     { const lf = (await idsOf(q, ['aiconnectionsline'])).aiconnectionsline, [l] = lf ? await q(`SELECT l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
         WHERE l.post_in = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [N(p.id), lf]) : [];
       if (l && N(String(l.value || '').trim()) > 0) out.line = { n: N(String(l.value).trim()), name: l.name, handle: l.handle }; }

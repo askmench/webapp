@@ -1,7 +1,7 @@
-// Merge two users (Shervin, 14 December 2026, 6:27 pm): "Give me functionality to merge two users that are duplicates. When
-// I click on the extended menu of a user, you should give me a merge option that ... allows me to merge it into another
-// user. Then, when I type in that other user's profile, it confirms, and then it goes ahead and merges all the links and
-// details, so they both become a new single user."
+// Merge two users: "Give me functionality to merge two users that are duplicates. When I click on the extended menu of a
+// user, you should give me a merge option that ... allows me to merge it into another user. Then, when I type in that other
+// user's profile, it confirms, and then it goes ahead and merges all the links and details, so they both become a new
+// single user."
 //
 // On the ledger a merge is one chain: a link from the user merged away to the user it is merged into, of type
 // @MergedInto, that voids the first user's own version. mench.project (db/schema.sql) reads that shape: the first user
@@ -13,15 +13,13 @@
 // link between the two (it would be a user linked to itself). Views are events and are never taken back. After it, the
 // kept user takes the details chosen in the window: each of name, handle, picture and description from either user.
 //
-// Who: a member who holds the superpower of Ideation, signed in on the site (Shervin, 18 December 2026, 5:32 am: "only add
-// super admins like me who can do this merger, including with apps or anything else, for that matter. It just merges
-// everything into that new user, and things should still function as expected with just new names and new references as
-// needed"). An app, and a user the site's code knows by the handle it was born with, are merged like any other: born.js
-// leads that handle to the user it was merged into, and an app merged into a user that is no app makes that user the app
-// (born.settle). Its files are named by its id; tools/appid.js renames them to the id it has now, and the server says so
-// at its start until it is done. Never merged away: the member doing it, a member who holds the superpower of Ideation,
-// a type of link (every link of that type names it as its type, which a merge does not change), or a site (every chain
-// written on it names it as its domain). Nothing is merged into another member who holds the superpower.
+// Who: a member who holds the superpower of Ideation, signed in on the site. An app, and a user the site's code knows by
+// the handle it was born with, are merged like any other: born.js leads that handle to the user it was merged into, and an
+// app merged into a user that is no app makes that user the app (born.settle). Its files are named by its id;
+// tools/appid.js renames them to the id it has now, and the server says so at its start until it is done. Never merged
+// away: the member doing it, a member who holds the superpower of Ideation, a type of link (every link of that type names
+// it as its type, which a merge does not change), or a site (every chain written on it names it as its domain). Nothing is
+// merged into another member who holds the superpower.
 'use strict';
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
@@ -206,8 +204,8 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
       chains++;
       const [gone] = await run(`SELECT 1 FROM mench.users WHERE id = $1`, [N(a.id)]);
       if (gone) throw new Error('the ledger did not take the merge: its write path is not the merging one');
-      // one of each value no two users may share (Shervin, 15 December 2026: "make sure they're unified and unique"): an email
-      // or phone number both had, now held twice by the kept user, is kept once, the first written
+      // one of each value no two users may share: an email or phone number both had, now held twice by the kept user, is kept
+      // once, the first written
       let same = 0;
       if (unique.length) {
         const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.user_in, ${KEY('l.user_in', 'l.value')} ORDER BY l.id) AS k FROM mench.links l

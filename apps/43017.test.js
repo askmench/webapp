@@ -172,7 +172,7 @@ function stub(c, routes) {
       { _id: 'i4', platform: 'bookingCom', bookingCom: { status: { nested: 'no' } } },        // a status that is no word is left out
       { _id: 'i5', platform: 'hopper', hopper: { status: 'INACTIVE' } }, { _id: 'i6', platform: 'airbnb', airbnb: { status: 'COMPLETED' } }] };      // two connections to one site: each word is kept, once
     const f = shape(l).fields;
-    // Airbnb's approval is kept beside its status (16 December 2026): Channels reads the best of the two
+    // Airbnb's approval is kept beside its status: Channels reads the best of the two
     assert.strictEqual(f.ChannelStatus, 'hopper: ACTIVE, INACTIVE\nAirbnb: COMPLETED, APPROVED\nVRBO: pending review');
     assert.strictEqual(f.Active, true);
     assert.strictEqual(shape({ _id: 'l8', integrations: [] }).fields.ChannelStatus, undefined);      // a listing on no site says nothing
@@ -210,7 +210,7 @@ function stub(c, routes) {
     assert.deepStrictEqual([owner.length, owner.why], [0, 'owner']);
     assert.deepStrictEqual(g.hooks.route({ event: 'listing.updated', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1' }, { born: 'PMSLicenses', id: 'l1' }]);      // and its license, read by itself
     assert.deepStrictEqual(g.hooks.route({ event: 'guest-folio.updated', data: { reservationId: 'r3' } }).map(x => x.born + ':' + x.id), ['Reservations:r3']);
-    // what was deleted there: said as gone, and never as a record to read (22 December 2026)
+    // what was deleted there: said as gone, and never as a record to read
     assert.deepStrictEqual(g.hooks.route({ event: 'listing.removed', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1', gone: true }]);
     assert.deepStrictEqual(g.hooks.route({ event: 'guest.deleted', guest: { _id: 'g1' }, by: {} }), [{ born: 'Guests', id: 'g1', gone: true }]);
     assert.deepStrictEqual(g.hooks.route({ event: 'task.deleted', task: { _id: 't1' } }), [{ born: 'PMSTasks', id: 't1', gone: true }]);
@@ -355,14 +355,14 @@ function stub(c, routes) {
     const ex = shape({ _id: 'l4', integrations: [{ platform: 'bookingCom', bookingCom: { license: { information: { contentData: [{ name: 'exempt_reg', value: 'Time share properties' }] } } } }] }).fields;
     assert.deepStrictEqual([ex.BookingLicenseExempt, ex.BookingLicenseNumber], ['Time share properties', undefined]);
     assert.strictEqual(shape({ _id: 'l5', integrations: [] }).fields.LicenseNumber, undefined);
-    // a part of the listings, read by itself (14 December 2026, 2:29 am): the listing itself no longer carries it, and Guesty takes no change of it
+    // a part of the listings, read by itself: the listing itself no longer carries it, and Guesty takes no change of it
     assert.strictEqual(shape(bc).id, 'l1');
     const listed = g.kinds.find(k => k.born === 'Listings').shape(bc).fields;
     assert.ok(!['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'AirbnbRegistration'].some(k => k in listed));
     assert.ok(!(g.writes && g.writes.PMSLicenses));
     assert.strictEqual(g.pages.Listings('64f0 3f'), 'https://app.guesty.com/properties/64f0%203f');
     assert.strictEqual(g.pages.PMSLicenses('659d56b5980cf70013aaeba3'), 'https://app.guesty.com/properties/659d56b5980cf70013aaeba3/owners-and-license');      // where its license is edited
-    assert.strictEqual(g.pages.ListingCustomFields('659d56b5980cf70013aaeba3'), 'https://app.guesty.com/properties/659d56b5980cf70013aaeba3/custom-fields');      // where its custom fields are (15 December 2026)
+    assert.strictEqual(g.pages.ListingCustomFields('659d56b5980cf70013aaeba3'), 'https://app.guesty.com/properties/659d56b5980cf70013aaeba3/custom-fields');      // where its custom fields are
   });
 
   await test('licenses are read in a few light requests, every listing once, active or not', async () => {

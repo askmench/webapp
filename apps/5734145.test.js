@@ -39,7 +39,6 @@ function app(more = {}) {
 }
 
 test('who may do what: every action, for each kind of person, and nothing is written for who may not', async () => {
-  // Shervin, 22 December 2026, 1:28 pm: "Show me the result as a table: each role, each action, and whether it applies to subteams. Then build it."
   const may = [
     ['new', { name: 'New one', under: 'Canada' }, 'boss eve fay'], ['add', { workspace: 'Canada', member: 'lou' }, 'boss eve fay'], ['role', { workspace: 'Cleaning', member: 'dee', role: 'admin' }, 'boss eve fay'],
     ['add', { workspace: 'Ops', member: 'dee', below: 'out' }, 'boss fay'], ['add', { workspace: 'Canada', member: 'dee', below: 'keep' }, 'boss eve fay'], ['letin', { workspace: 'Cleaning', member: 'lou' }, 'boss eve fay'], ['decline', { workspace: 'Cleaning', member: 'lou', confirmed: true }, 'boss eve fay'], ['remove', { workspace: 'Cleaning', member: 'dee', confirmed: true }, 'boss dee eve fay'],
@@ -71,8 +70,6 @@ test('nobody in a team above does anything in a closed team, and somebody always
   assert.match(await says('dee', { do: 'leave', workspace: 'Cleaning' }), /Confirm first/);
   assert.match(await says('fay', { do: 'move', workspace: 'Cleaning', under: '' }), /Give Cleaning an administrator first/, 'at the top nobody would run it');
 });
-// Shervin, 22 December 2026, 6:21 pm: "you need to open up a modal and explicitly ask me if I want to remove that person from all the child [teams] ... recursively go
-// through that entire team tree and remove that person ... If no, then you keep the child link relations as is ... count the total number of child references"
 test('whoever is added to a team and is placed in teams under it is asked about first: how many, which, and what goes with them', async () => {
   const spread = () => teams.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin' } }, { id: 2, handle: 'Canada', up: 1, hung: { id: 201, num: 1000 }, people: { 52: 'admin', 56: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, creator: 56, people: { 56: 'member' } },
     { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin', 56: 'member' } }, { id: 5, handle: 'USA', up: 1, hung: { id: 204, num: 3000 }, people: { 54: 'admin' } }], { admins: [99] });
@@ -127,7 +124,6 @@ test('what the page is sent: a tree in its order, a closed team with nothing but
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
-// Shervin, 22 December 2026, 1:28 pm: "What the number counts. It has to be the people who can open the note"
 test('a team says who a note kept to it reaches: everyone who can open the note, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
   assert.deepStrictEqual(got, [['Canada', { n: 5, in: 1, under: 1, above: 2, signed: 0, site: 1 }, 0], ['Cleaning', { n: 5, in: 1, under: 0, above: 3, signed: 0, site: 1 }, 0]]);
@@ -148,8 +144,6 @@ test('the page moves a team only where the server would, and keeps its own tree'
   t.teamsPut(t.teamsBy(5), null, t.teamsBy(1)); t.teamsPut(t.teamsBy(3), null, t.teamsBy(4)); assert.strictEqual(says(), '5:0:0:1:1:1 2:5:1:2:0:0 1:0:0:1:0:0 3:0:0:1:0:0 4:0:0:1:1:1 6:4:1:2:0:0');
   assert.strictEqual(t.teamsNext(t.teamsBy(5)).id, 1); assert.strictEqual(t.teamsNext(t.teamsBy(6)), null);
 });
-// Shervin, 22 December 2026, 6:22 pm: "having two icons for a member and a team icon at the very top, and then below those icons, you just put a number that reflects it ... If they
-// hover on that number, they see what that reflects, and if they hover on that icon, they see what it is"; 6:21 pm: "make that toggle's open and close more clear"
 test('a line ends in two numbers under their two pictures, each saying what it counts, and its title says whether it is open', () => {
   const seen = [[1, 0, 0, 6, 1, 3], [2, 1, 1, 3, 2], [3, 2, 2, 1, 1], [4, 1, 1, 1, 1, 0, true], [5, 0, 0, 2]].map(([id, under, depth, members, direct, staff, archived]) => ({ id, under, depth, members, direct, staff, archived, handle: 'T' + id, name: 'T' + id })), fill = (h, t, ...v) => t.replace(/\{\}/g, () => v.shift());
   const nums = new Function('teamsList', 'teamsBy', 'esc', 'n', 'Tx', page.slice(page.indexOf('  const teamsAbove = '), page.indexOf('  function teamsCount()')) + page.slice(page.indexOf('  const teamsAway = '), page.indexOf('  // One line a team:')) + 'return teamsNums;')(() => seen, id => seen.find(w => w.id === id) || null, String, String, fill);
@@ -163,7 +157,6 @@ test('whoever adds somebody on the page is asked in a window about their places 
   assert.ok(add.includes('r => teamPlaces(w, o, r)') && add.includes('data-below="out"') && add.includes('data-below="keep"') && add.includes('data-no') && add.includes('r.places.filter(x => !x.shut)')); assert.ok(page.includes("typeof words === 'function' ? await words(r)"), 'what the server asks first is asked by the page in its own window'); assert.ok(page.includes("{ do: 'letin', workspace: w.handle, member: d.wsletin }), () => toast(Tx('SayLetIn', \"Let in\")), r => teamPlaces("), 'letting somebody in asks the same');
 });
 test('what is pressed in Teams shows before the server has answered, and what is refused is read again', () => {
-  // Shervin, 22 December 2026, 1:28 pm: "Every press waits for the server to send the whole list again ... It should respond at once and save in the background"
   for (const f of ['teamsGo', 'teamsMake', 'teamsShelve', 'teamsDrop']) { const at = page.search(new RegExp('function ' + f + '\\(')), body = page.slice(at, page.indexOf('\n  }\n', at)), draws = body.indexOf('teamsDraw()'), sends = body.indexOf('teamsSave('); assert.ok(at > 0 && draws > 0 && sends > draws, f + ' sends before it shows'); }
   const save = page.slice(page.indexOf('function teamsSave('), page.indexOf("window.addEventListener('beforeunload'")); assert.ok(save.includes('if (k <= ws.drop) return null;') && save.includes("await ask('/api/teams')") && save.includes('list: true'));
   assert.ok(!/render\(\)/.test(page), 'a press draws the whole page again');

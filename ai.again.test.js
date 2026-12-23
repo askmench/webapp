@@ -1,7 +1,7 @@
-// An AI answer a restart cut off is asked once more by the server that follows (Shervin, 16 December 2026, 12:16 pm:
-// "6. Ask again after deploy"). The two rules that need no ledger are tried here: which note an answer under way gets
-// when its server stops (cutKind), and how the notes become runs to take up (cutGroups). The rest is read from the code:
-// that each piece is where the others expect it. Run: node ai.again.test.js
+// An AI answer a restart cut off is asked once more by the server that follows. The two rules that need no ledger are
+// tried here: which note an answer under way gets when its server stops (cutKind), and how the notes become runs to take
+// up (cutGroups). The rest is read from the code: that each piece is where the others expect it. Run: node
+// ai.again.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');

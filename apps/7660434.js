@@ -1,12 +1,11 @@
-// App 7660434 on mench.com: Agreements (@Agreements), as it was named on 15 December 2026. Until then this file was agreements.js.
+// App 7660434 on mench.com: Agreements (@Agreements).
 'use strict';
-// Agreements (Shervin, 12 December 2026, 4:13 pm): "a new app called Agreements, where every time a post that's of a type
-// "agreement sign" which is a new form type that we need to add, which indicates that it's a signature, that way, when that
-// post wants to be discovered, similar to the other form inputs, this one would offer a signature box where the full name
-// of the user is written in an appropriate font that represents a signature, or they can draw manually, and they must
-// agree to our terms of signing. ... that signature of that post would be accessible in the Agreements app for that user
-// (who's the creator or the administrator of that post), so they can view their agreements and manage all the signatures
-// they collected."
+// Agreements: "a new app called Agreements, where every time a post that's of a type "agreement sign" which is a new form type
+// that we need to add, which indicates that it's a signature, that way, when that post wants to be discovered, similar to the
+// other form inputs, this one would offer a signature box where the full name of the user is written in an appropriate font
+// that represents a signature, or they can draw manually, and they must agree to our terms of signing. ... that signature of
+// that post would be accessible in the Agreements app for that user (who's the creator or the administrator of that post), so
+// they can view their agreements and manage all the signatures they collected."
 //
 // On the ledger, and nowhere else:
 //   @AgreementSign   a form, listed with the others under @PostType: a post that references it asks whoever walks through
@@ -17,7 +16,7 @@
 //                    600 by 200 sheet. Its time is when they signed. Nothing is kept beside it: no picture, no file.
 //   taken back       a signature the post's author or an administrator takes back is voided, like any link, and the member
 //                    can sign again. A member who signs again voids their own earlier one the same way.
-//   the agreement    is the whole tree after the post that asks for the signature (Shervin, 12 December, 5:09 pm): "the entire
+//   the agreement    is the whole tree after the post that asks for the signature: "the entire
 //                    tree after that would be part of that agreement. And once that whole agreement is discovered, that
 //                    agreement essentially would be ready and complete and finalized". A member's agreement is complete
 //                    once they have signed and gone through every post their way through the tree leads to, to its end
@@ -33,7 +32,7 @@ const Sx = require('../say');                                  // what the serve
 const { idsOf } = require('../born');
 const answers = require('../answers');                         // a post that asks for a signature and for other things keeps them in one value
 
-const INCLUDE = 4230, MENTION = 31835, VOID = 44395, WENT = 4559, GRANT = 3453361;
+const MENTION = 31835, VOID = 44395, WENT = 4559, GRANT = 3453361;
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
 const N = Number;
 
@@ -87,9 +86,9 @@ function wayOf(walk) {
 }
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
-  // A title names a user or a post by its id, as the ledger keeps it: the name it goes by now is put back (Shervin, 14 December 2026)
+  // A title names a user or a post by its id, as the ledger keeps it: the name it goes by now is put back
   const nameTitles = async rows => { if (!pub || !pub.lookup || !rows.length) return rows; const names = await pub.lookup(q, rows.map(r => r.title || '')); for (const r of rows) if (r.title) r.title = pub.named(r.title, names); return rows; };
-  const { Say, Refuse } = pub;
+  const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
@@ -171,11 +170,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   }
   const total = async (site, me) => { const d = await mine(site, me, { n: 1 }); return d.tabs[0].n; };
 
-  // Drive's Agreements folder (Shervin, 22 December 2026, 1:22 pm: "Count agreements not signed yet, in Drive ... holds only
-  // the finished ones today. Yes, do it"): every agreement the member wrote, every one they signed, and every one that names
-  // them and still waits for their signature, each with how it stands for them. An agreement they wrote waits until somebody
-  // signed it; one of somebody else's, until they did. → { n, own, rows }: `own` of them are notes of theirs, which Drive
-  // counts among their notes too.
+  // Drive's Agreements folder: every agreement the member wrote, every one they signed, and every one that names them and
+  // still waits for their signature, each with how it stands for them. An agreement they wrote waits until somebody signed
+  // it; one of somebody else's, until they did. → { n, own, rows }: `own` of them are notes of theirs, which Drive counts
+  // among their notes too.
   async function folder(me, { from = 0, most = 0 } = {}) {
     const k = await known(); if (!k.form || !me) return { n: 0, own: 0, rows: [] };
     const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $1 AND ${SIGNED})`;

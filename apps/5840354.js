@@ -1,11 +1,11 @@
 // @ts-check
-// App 5840354 on mench.com: Credentials (@Credentials), as it was named on 15 December 2026. Until then this file was vault.js.
+// App 5840354 on mench.com: Credentials (@Credentials).
 'use strict';
-// The credentials vault (Shervin, 11 and 12 December 2026): what a member keeps to sign in elsewhere. Each credential is
-// one link on the ledger whose value is locked: AES-256-GCM under a key made from the site key for this purpose alone, so
-// what the ledger, its history, a search, an export or a fork holds of it cannot be read. It is opened only for its owner,
-// signed in on the site, one credential at a time. The site key is a setting of the server (MENCH_SITE_KEY, since
-// 12 December 2026) and is not in the database: a credential is kept from everyone who reads the ledger and from
+// The credentials vault: what a member keeps to sign in elsewhere. Each credential is one link on the ledger whose value
+// is locked: AES-256-GCM under a key made from the site key for this purpose alone, so what the ledger, its history, a
+// search, an export or a fork holds of it cannot be read. It is opened only for its owner, signed in on the site, one
+// credential at a time. The site key is a setting of the server (MENCH_SITE_KEY) and is not in the database: a credential is
+// kept from everyone who reads the ledger and from
 // someone who holds the database alone, and not from someone who holds the site key as well.
 const crypto = require('crypto');
 const FIELDS = ['title', 'url', 'username', 'password', 'notes'], MOST = { title: 200, url: 2000, username: 500, password: 2000, notes: 8000 };
@@ -21,13 +21,15 @@ function open(root, owner, value) {
   const raw = Buffer.from(s.slice(3), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', keyOf(root), raw.subarray(0, 12)); d.setAAD(aad(owner)); d.setAuthTag(raw.subarray(12, 28));
   return JSON.parse(Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8'));
 }
-// one credential as it is kept: every field a trimmed string within its length; null when it has neither a name nor anything to sign in with
+// one credential as it is kept: every field a trimmed string within its length; null when it has neither a name nor anything
+// to sign in with
 function clean(e) {
   const out = {}; for (const f of FIELDS) out[f] = String((e && e[f]) ?? '').replace(/\u0000/g, '').slice(0, MOST[f]); for (const f of ['title', 'url', 'username']) out[f] = out[f].trim();
   if (!out.title) out.title = out.url.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '') || out.username;
   return out.title && (out.username || out.password || out.notes || out.url) ? out : null;
 }
-// A pasted table (cells apart by tabs, as copied from a spreadsheet, or by commas or semicolons, as a password manager exports) to rows of cells
+// A pasted table (cells apart by tabs, as copied from a spreadsheet, or by commas or semicolons, as a password manager
+// exports) to rows of cells
 function table(text) {
   const s = String(text || '').replace(/^﻿/, ''), first = s.split(/\r?\n/, 1)[0] || '', sep = first.includes('\t') ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
   const rows = []; let row = [], cell = '', quoted = false;
@@ -41,7 +43,8 @@ function table(text) {
   return rows;
 }
 // Which column is which, by its heading: the names LastPass, Apple Passwords, Chrome, Bitwarden, 1Password, Dashlane and a
-// hand-made sheet use. { title, url, username, password, notes } each a column number or -1; `headed` false when the first row is no heading.
+// hand-made sheet use. { title, url, username, password, notes } each a column number or -1; `headed` false when the first
+// row is no heading.
 const HEADS = { title: /^(name|title|account|site ?name|service|entry|item|label)$/, url: /^(url|uri|website|web ?site|site|login_?uri|address|link|web ?address|domain|location)$/,
   username: /^(user ?name|user|login|login_?name|login_?username|e-?mail|email ?address|user ?id|account ?name|id)$/, password: /^(password|pass|pwd|login_?password|pass ?word|secret|passcode)$/, notes: /^(notes?|extra|comments?|description|memo|remarks?)$/ };
 function columns(rows) {

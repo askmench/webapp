@@ -1,4 +1,4 @@
-// The number beside each entry of the left menu (Shervin, 9 December, rebuilt 10 December: the first build was never pushed).
+// The number beside each entry of the left menu.
 //
 // Every entry says how many of its own thing there are. What an entry counts is said here once, by the handle its app was
 // born with, so a renamed app keeps its number; every page of its own has a line here, its number or null for none, and
@@ -6,7 +6,7 @@
 //
 //   'new'   what waits for the member: the only kind shown in a phone's bottom bar
 //   'total' how many there are
-//   Every number is drawn the same quiet gray, and none is a number shown as 0 (Shervin, 10 December, 12:25 pm): an
+//   Every number is drawn the same quiet gray, and none is a number shown as 0: an
 //   entry with nothing new reads 0, as an empty list does. Only an entry whose number could not be read shows nothing.
 //   null    the entry has no number
 //
@@ -23,53 +23,53 @@ const KINDS = {
   allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
   myprofile: 'total',       // their own posts: what their profile opens on
   pmsimporter: 'total',     // Connectors: every connection the member has, of every kind (AI ones and agents that bring Mench in included)
-  listings: 'total',        // the listings Genie is on for, of those their connections brought in (Shervin, 11 December)
+  listings: 'total',        // the listings Genie is on for, of those their connections brought in
   people: 'total',          // the people their connections brought in
-  reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
+  reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive
   credentials: 'total',      // Credentials: the credentials in the member's vault
-  chromeextension: 'total',      // Mench for Chrome: the browsers the member connected (14 December 2026)
-  loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as (Shervin, 13 December, 11:08 pm)
-  agreements: 'total',      // Agreements: the posts that ask for a signature which the member wrote or administers (Shervin, 12 December, 4:13 pm)
-  drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened (Shervin, 12 December, 4:08 pm)
-  calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on (Shervin, 13 December, 2:34 pm)
-  mydata: 'total',       // My Data: the conversations the member brought in from other AI services (Shervin, 13 December, 4:29 pm)
-  aichats: 'total',      // AI Chats: the conversations the member started with AI agents (Shervin, 12 December, 4:44 pm)
-  recentlycreated: 'total',      // Recently Created: every user and post the member made (Shervin, 12 December, 2:14 pm)
-  workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
-  geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
-  listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100 (Shervin, 13 December, 7:25 pm)
-  customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
-  taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
-  licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
-  contextserver: 'total', // Context Server: the kinds of context turned on for connected apps (Shervin, 16 December 2026)
-  contextstore: 'total', // Context Store: the open packs and skills on the shelf (Shervin, 16 December 2026)
-  shareresults: 'total', // Share Results: the copies the member shared (Shervin, 16 December 2026)
-  modelarena: 'total', // Model Arena: the posts several models answered for the member (Shervin, 16 December 2026)
-  distill: 'total', // Distill: the distillations on the member's list (Shervin, 16 December 2026)
-  knowledgesources: 'total', // Knowledge Sources: the documents the member keeps as knowledge (Shervin, 16 December 2026)
-  customagents: 'total', // Custom Agents: the agents the member made (Shervin, 16 December 2026)
-  contexthub: 'total',   // Context Hub: the posts the member's AIs are told beyond each post, that are switched on (Shervin, 16 December 2026)
-  duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over (Shervin, 16 December 2026, 4:07 am)
-  domains: 'total',         // Domains: the member's own domains, live or on their way (Shervin, 22 December 2026, 1:30 pm)
-  supplyorders: 'total',    // Supply Orders: the orders the member placed (Shervin, 16 December 2026, 12:56 am)
-  genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside (Shervin, 16 December 2026, 1:44 am)
-  skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
-  unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads (Shervin, 16 December 2026, 1:48 am)
-  payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
-  multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for (Shervin, 13 December, 7:23 pm)
-  channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December); the page shows it as a share of a perfect 10, 8.1 as 81% (13 December)
+  chromeextension: 'total',      // Mench for Chrome: the browsers the member connected
+  loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as
+  agreements: 'total',      // Agreements: the posts that ask for a signature which the member wrote or administers
+  drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened
+  calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on
+  mydata: 'total',       // My Data: the conversations the member brought in from other AI services
+  aichats: 'total',      // AI Chats: the conversations the member started with AI agents
+  recentlycreated: 'total',      // Recently Created: every user and post the member made
+  workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included
+  geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid
+  listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100
+  customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for
+  taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look
+  licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent
+  contextserver: 'total', // Context Server: the kinds of context turned on for connected apps
+  contextstore: 'total', // Context Store: the open packs and skills on the shelf
+  shareresults: 'total', // Share Results: the copies the member shared
+  modelarena: 'total', // Model Arena: the posts several models answered for the member
+  distill: 'total', // Distill: the distillations on the member's list
+  knowledgesources: 'total', // Knowledge Sources: the documents the member keeps as knowledge
+  customagents: 'total', // Custom Agents: the agents the member made
+  contexthub: 'total',   // Context Hub: the posts the member's AIs are told beyond each post, that are switched on
+  duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over
+  domains: 'total',         // Domains: the member's own domains, live or on their way
+  supplyorders: 'total',    // Supply Orders: the orders the member placed
+  genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
+  skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by
+  unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads
+  payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved
+  multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for
+  channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal; the page shows it as a share of a perfect 10, 8.1 as 81%
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
   testcases: 'new',         // the cases failing at the last run: an alert
-  backgroundview: 'total',  // the background jobs the server runs (Shervin, 12 December, 4:47 pm). One that is late, stuck or failing fails a test case, and is an alert there
+  backgroundview: 'total',  // the background jobs the server runs. One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, feed: null, about: null, aiusage: null,
   firststeps: null, fork: null,
-  context: null,          // Context: any user's context, so no one number of the member's own (Shervin, 18 December 2026)
+  context: null,          // Context: any user's context, so no one number of the member's own
   sourceduplicates: null, login: null, logout: null,
 };
 
-// What each number is, in words a member understands, shown where the pointer rests on it (Shervin, 10 December, 4:21 pm:
-// "not just the count, but what that count represents"). Texts of the ledger, read when they are said.
+// What each number is, in words a member understands, shown where the pointer rests on it. Texts of the ledger, read when
+// they are said.
 const Sx = require('./say');
 const MEANS = {
   search: () => Sx('SayActiveSourcesAndNotesOnMench1awg', "Active sources and notes on Mench"),

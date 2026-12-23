@@ -1,7 +1,7 @@
 // @ts-check
-// App 3901682 on mench.com: API (@API), as it was named on 15 December 2026. Until then this file was apiv1.js.
-// The Mench API, version 1 (Shervin, 8 December: an API center where members make their own keys and read and write the
-// ledger, documented in full, with a plain-text file that introduces the protocol to every bot and AI).
+// App 3901682 on mench.com: API (@API).
+// The Mench API, version 1 (an API center where members make their own keys and read and write the ledger, documented in full,
+// with a plain-text file that introduces the protocol to every bot and AI).
 //
 // This file is one table: every endpoint, what it takes, and how it is carried out. Four things read it, so they cannot
 // drift apart: the gateway in server.js answers /api/v1 from it, the API app's page lists it, /api.md says it in plain
@@ -308,7 +308,7 @@ function markdown(d) {
       ('- ' + Sx('SayTheMemberChoosesWhetherTheAgentMayReadOrRead89jn', "The member chooses whether the agent may read, or read and write. A connection is never an administrator, opens `{}/mcp` and nothing else, and is ended by its member at {}{}, where every agent is listed with the steps to connect it.", where, where, d.agents || '')),
       ('- ' + Sx('SayAKeyMadeByHandOpensMcpTooSentAsAuthorization1mp7', "A key made by hand opens `{}/mcp` too, sent as `Authorization: Bearer <key>`, for a tool that takes a fixed header and no sign-in.", where)),
       ('- ' + Sx('SayRemovingSomethingIsAskedTwiceThereAsHereTheF5gwa', "Removing something is asked twice there as here: the first call answers with what would go, the second, with `confirm` set to the name, removes it.")), ''] : []),
-    // the same site as an agent other agents call (a2a.js; Shervin, 10 December)
+    // the same site as an agent other agents call (a2a.js)
     ('## ' + Sx('SayThisSiteAsAnAgentTheA2AProtocol925f', "This site as an agent: the A2A protocol")), '',
     (Sx('SayWellKnownAgentCardJsonIsThisSitesAgentCardAn01bf', "`{}/.well-known/agent-card.json` is this site's Agent Card, and `{}/a2a` speaks the Agent2Agent (A2A) protocol, version 1.0, in its JSON-RPC binding. Send the header `A2A-Version: 1.0` and a key made by hand as `Authorization: Bearer <key>`.", where, where)), '',
     ('- ' + Sx('SaySendMessagePublishesTheMessageAsANoteWritten7i56', "`SendMessage` publishes the message as a note written by the key's member. The AI models it names with @ answer it with that member's own AI keys; a message that names none is answered by @Auto. The task it answers with is that note: its id is the note's id, and each answer is one of its artifacts.")),

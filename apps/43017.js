@@ -1,4 +1,4 @@
-// App 43017 on mench.com: Guesty (@Guesty), as it was named on 15 December 2026. Until then this file was guesty.js.
+// App 43017 on mench.com: Guesty (@Guesty).
 // Guesty, the first PMS the PMS Importer speaks to (apps/3900164.js). This file knows how to ask Guesty, and how not to ask too
 // often. It never touches the ledger and keeps nothing: the pair, and the token Guesty gives for it, are handed in and
 // handed back, and apps/3900164.js keeps them on the connection as private values.
@@ -224,8 +224,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // A listing's page on each booking site, from its connections to them. Airbnb's and Vrbo's are made from the listing's id
   // there when Guesty keeps no address; Booking.com's cannot be, so its id stands in.
   // What Guesty says of a listing's connection to a booking site, by the names of its fields alone, never a value: told
-  // once for each shape met, so the state a channel is in there can be read once it is known which field says it
-  // (the Channels app; Shervin, 11 December, 1:06 pm). A name that is not plain letters and digits is left out.
+  // once for each shape met, so the state a channel is in there can be read once it is known which field says it (the
+  // Channels app). A name that is not plain letters and digits is left out.
   const shapes = new Set(), fieldNames = o => Object.keys(o).filter(k => /^[A-Za-z0-9_]{1,40}$/.test(k)).sort().slice(0, 40);
   function shapeSeen(ig) {
     if (shapes.size >= 12) return;
@@ -261,8 +261,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const ok = v => typeof v === 'string' && /^[A-Za-z0-9 _.-]{1,40}$/.test(v.trim());
       const word = [own.status, ig.status, own.approvalStatus].find(ok);
       if (!name || !word) continue;
-      // Airbnb's approval as well as its status (Shervin, 16 December 2026, 12:10 pm, saying yes to "use Airbnb's approval status,
-      // since Guesty says not started on a listing that has Airbnb bookings"): both words are kept, and Channels reads the best of them
+      // Airbnb's approval as well as its status: both words are kept, and Channels reads the best of them
       const words = [word.trim(), ...(/airbnb/i.test(String(ig.platform || '')) && ok(own.approvalStatus) && own.approvalStatus.trim() !== word.trim() ? [own.approvalStatus.trim()] : [])];
       for (const w of words) {
         const pair = name + ': ' + w;
@@ -273,7 +272,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
     return [...by].map(([name, words]) => name + ': ' + words.join(', ')).join('\n');
   }
-  // A listing's licensing, as Guesty keeps it (Shervin, 14 December 2026, 1:33 am; read from both accounts that night):
+  // A listing's licensing, as Guesty keeps it:
   //   propertyLicenseNumber, license.licenseNumber    the License number of its Owner & license page
   //   integrations[bookingCom].bookingCom.license      what Booking.com was given: information.contentData [{ name, value }], the
   //                                                    names its region's own (BC: Number, reg_num, F_Name, L_Name, Unit_Num ...;
@@ -309,7 +308,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
-  // A listing's license as its fields (PMSLicenses: a part of Listings, read by itself; Shervin, 14 December 2026, 2:29 am)
+  // A listing's license as its fields (PMSLicenses: a part of Listings, read by itself)
   function licenseRec(l) {
     if (!l || !l._id) return null;
     const lic = licenseOf(l);
@@ -369,8 +368,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // A review reads its own way on each booking site. Airbnb: overall_rating out of 5, public_review, private_feedback and
   // category_ratings. Booking.com: scoring out of 10 and content (headline, positive, negative). Vrbo and Expedia:
   // starRatingOverall out of 5, starRatings, title and body. One with neither a rating nor a word is not brought in.
-  // Every rating is brought to one scale, 1 to 10, whatever the site (Shervin, 9 December): five stars are doubled, a
-  // rating out of 10 stays as it is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
+  // Every rating is brought to one scale, 1 to 10, whatever the site: five stars are doubled, a rating out of 10 stays as it
+  // is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
   const RATED = [[/clean/, 'RatingCleanliness'], [/accura/, 'RatingAccuracy'], [/check.?in/, 'RatingCheckIn'], [/communic/, 'RatingCommunication'], [/location/, 'RatingLocation'], [/value/, 'RatingValue'], [/comfort/, 'RatingComfort'], [/facilit/, 'RatingFacilities'], [/staff|service/, 'RatingStaff']];
   function review(v) {
     const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
@@ -388,7 +387,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const outOf = sc || [overall, ...marks.map(k => fields[k])].some(n => n > 5) ? 10 : 5, ten = n => n === undefined ? undefined : Math.round(Math.min(10, Math.max(0, n * 10 / outOf)) * 10) / 10;
     for (const k of marks) fields[k] = ten(fields[k]);
     const rating = ten(overall), at = when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), guest = first(v.guestId, idOf(v.guest));
-    // A review is a thread (Shervin, 9 December): what the guest wrote, in the guest's name, and then the host's answer, each a post of its own.
+    // A review is a thread: what the guest wrote, in the guest's name, and then the host's answer, each a post of its own.
     const said$ = who => '[' + [String(at || '').slice(0, 16).replace('T', ' ') + (at ? ' UTC' : ''), who, ch ? ch + ' review' : 'Review'].filter(Boolean).join(' · ') + ']';
     const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$('Guest') + '\n' + (lines.join('\n\n') || (rating !== undefined ? rating + ' out of 10' : '(no words)')) },
       ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$('Host') + '\n' + plain(answer) }] : [])];
@@ -402,9 +401,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
   const VIA = { airbnb2: 'Airbnb', airbnb: 'Airbnb', bookingcom: 'Booking.com', homeaway2: 'Vrbo', homeaway: 'Vrbo', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', note: 'Note', log: 'Log' };
-  // A conversation is a thread (Shervin, 9 December): each message a post of its own, in the name of whoever sent it. A
-  // message from the guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by
-  // itself (a scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
+  // A conversation is a thread: each message a post of its own, in the name of whoever sent it. A message from the
+  // guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by itself (a
+  // scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
   function conversation(cv) {
     if (cv.unchanged) return { id: cv._id, unchanged: true };
     const g = pick(cv, 'meta', 'guest') || {}, rs = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object'), guest = first(g._id, cv.guestId);
@@ -424,7 +423,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (apps/3900164.pmsimport.js, settle)
       links: { Guests: ids(guest), Reservations: ids(...rs.map(r => first(r._id, r.id))), Listings: ids(...rs.flatMap(r => [r.listing, r.listingId, r.unitId]), pick(cv, 'meta', 'listing'), cv.listingId) } };
   }
-  /* ---------- answering a conversation from Messages (Shervin, 11 December 2026) ---------- */
+  /* ---------- answering a conversation from Messages ---------- */
   // "If I respond via the messages app, it should be sent via the Guesty API to the guest." Guesty sends a message into a
   // conversation by the way it is told: POST /communication/conversations/{id}/send-message { module: { type }, body },
   // where type is the booking channel (airbnb2 for Airbnb, platform for any other), email, sms or whatsapp. It answers
@@ -500,8 +499,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
   const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), object: objectOf(f), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
-  // The account's custom fields are of two kinds (Shervin, 14 December 2026): Guesty says which in `object`, listing or
-  // reservation (read from its reference on 14 December). One it does not say is a listing's, as all were taken before.
+  // The account's custom fields are of two kinds: Guesty says which in `object`, listing or reservation (read from its
+  // reference). One it does not say is a listing's, as all were taken before.
   const objectOf = f => /^reserv/i.test(String((f && (f.object || f.objectType)) || '')) ? 'reservation' : 'listing';
   const fieldsOf = object => r => arr(r).filter(f => f && typeof f === 'object' && objectOf(f) === object);
 
@@ -562,11 +561,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
   // A look at every listing between syncs (apps/3900164.js, glance): the same list, a few requests, with each listing's own copy of its custom values
   const glance = { Listings: (c, ctx) => allListings(c, { ...ctx, custom: false, resumed: false }),
-    // The values a listing holds of its own, whole. That copy in the list can lag behind them: four rooms kept showing values that
-    // neither they nor their multi-unit still held (22 December 2026), and each look took it for a change
+    // The values a listing holds of its own, whole. That copy in the list can lag behind them: four rooms kept showing values
+    // that neither they nor their multi-unit still held, and each look took it for a change
     custom: async (c, id) => customValues(arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(id)))) };
 
-  /* ---------- both ways (Shervin, 9 December): what Mench changes at Guesty, and what Guesty tells Mench ---------- */
+  /* ---------- both ways: what Mench changes at Guesty, and what Guesty tells Mench ---------- */
   // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
   // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay) and the rest
   // of its public description, which Guesty's API lists. [where it sits in Guesty's listing, what it is, whether it must hold something]
@@ -595,10 +594,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const one = {
     Listings: oneListing,
     PMSLicenses: async (c, ctx, id) => { const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LICENSE_FIELDS }); return l && l._id ? l : null; },
-    // The list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking was
-    // made. A call about an inquiry says neither (Guesty calls for a new booking only once it is requested or booked; an inquiry is
-    // told by its first message and its folio): it is looked for among the newest bookings, and then asked for by its id, which
-    // gives its code. Until 22 December 2026 such a call was given up on, and a new guest's question waited for the next whole read.
+    // The list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking
+    // was made. A call about an inquiry says neither (Guesty calls for a new booking only once it is requested or booked; an
+    // inquiry is told by its first message and its folio): it is looked for among the newest bookings, and then asked for by its
+    // id, which gives its code. (else a new guest's question would wait for the next whole read)
     Reservations: async (c, ctx, id, hint = {}) => {
       const from = async query => { const r = await c.get('/reservations-reports/reservations/search', { ...query, limit: 100 }); return arr(r && r.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id)); };
       const tried = hint.tried = [];
@@ -632,9 +631,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     },
     PMSTasks: async (c, ctx, id) => { const t = await c.get('/tasks-open-api/tasks/' + encodeURIComponent(id), { columns: TASK_COLUMNS }), x = t && t.data && !t._id && !t.id ? t.data : t; return x && first(x._id, x.id) ? x : null; }
   };
-  // Does Guesty still hold this record? (Shervin, 22 December 2026, 2:05 pm: "Mench follows Guesty's delete calls and marks those
-  // records as gone.") Asked by its id: false only where Guesty itself says it has none, true where it gives it, and undefined where
-  // the answer says neither. A list that leaves a record out is never taken for an answer.
+  // Does Guesty still hold this record? Asked by its id: false only where Guesty itself says it has none, true where it gives it,
+  // and undefined where the answer says neither. A list that leaves a record out is never taken for an answer.
   const askedById = path => async (c, id) => { try { const r = await c.get(path[0] + encodeURIComponent(id), path[1] || {}), d = r && r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? r.data : r; return d && first(d._id, d.id) ? String(first(d._id, d.id)) === String(id) || undefined : undefined; }
     catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } };
   const there = { Listings: askedById(['/listings/', { fields: '_id' }]), Guests: askedById(['/guests-crud/', { columns: 'id fullName' }]), Conversations: askedById(['/communication/conversations/']), PhoneBook: askedById(['/contacts/', { fields: '_id' }]), PMSTasks: askedById(['/tasks-open-api/tasks/', { columns: 'id taskTitle' }]),
@@ -644,10 +642,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (r.results.some(x => x && String(first(x.reservationId, x._id, x.id)) === String(id))) return true;
       const again = await c.get('/reservations-v3', { reservationIds: id }); return Array.isArray(again) ? again.some(x => x && String(first(x._id, x.reservationId, x.id)) === String(id)) : undefined;
     } };
-  /* ---------- making a booking (Shervin, 12 December 2026, 3:55 pm) ---------- */
+  /* ---------- making a booking ---------- */
   // "See if there is an option to create a reservation, basically giving it read and write power ... This would be useful
   // for duplicating reservations or creating homeowner reservations." Guesty makes one in a single request (read from
-  // open-api-docs.guesty.com on 12 December 2026):
+  // open-api-docs.guesty.com):
   //   POST /reservations-v3                    a guest's booking without a quote: listingId, the two days as the property
   //                                            counts them, status (inquiry, awaiting_payment, reserved or confirmed),
   //                                            guestsCount and source; a guest Guesty holds (guestId) or a new one
@@ -694,8 +692,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     },
   };
   // What Guesty holds in one listing's custom fields at this moment, by each of its two routes, and the fields its account
-  // defines (Shervin, 15 December 2026, 8:17 am: a value set in Guesty did not reach Mench; the audit reads Guesty as an
-  // import does and says where each value is). A route that does not answer is named with why, never passed over.
+  // defines (a value set in Guesty did not reach Mench; the audit reads Guesty as an import does and says where each value
+  // is). A route that does not answer is named with why, never passed over.
   const audit = { Listings: async (c, ctx, id) => {
     const tried = async f => { try { return { got: await f() }; } catch (e) { if (!(e instanceof PmsError)) throw e; return { error: [e.kind, e.status].filter(Boolean).join(' ') || 'error' }; } };
     const item = x => ({ id: String(first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id) || ''), name: text(first(x.displayName, x.key)) || '', value: val(first(x.fullText, x.value)) });
@@ -745,7 +743,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more);
       if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
       else if (/^reservation\.message(Received|Sent)$/.test(e)) {
-        // the owners' inbox calls by the same name as the guests' (Guesty's guide, read on 22 December 2026): what is said with an owner is not brought in
+        // the owners' inbox calls by the same name as the guests' (Guesty's guide): what is said with an owner is not brought in
         const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object' && first(r._id, r.id)), guest = text(first(cv.guestId, idOf(pick(cv, 'meta', 'guest'))));
         if (/owner/i.test(String(cv.conversationWith || ''))) { out.why = 'owner'; return out; }
         const res = first(b && b.reservationId, d.reservationId, rv._id, rv.id, pick(b, 'message', 'reservationId'), booked[0] && first(booked[0]._id, booked[0].id));
@@ -819,9 +817,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   ];
 
   // where a member changes a record at Guesty: a listing's page (its ID is what follows /properties/ in Guesty's own address
-  // bar), and its Owner & license page, where its license is edited (Shervin, 14 December 2026, 3:32 am)
-  // Where a record is at Guesty, for a member to open it there: a listing; its license (14 December 2026, 3:32 am, Shervin's
-  // own address); its custom fields, under Details & Layout (15 December 2026, 8:56 am: "points to the custom fields of that listing")
+  // bar), and its Owner & license page, where its license is edited
+  // Where a record is at Guesty, for a member to open it there: a listing; its license; its custom fields, under Details & Layout
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };

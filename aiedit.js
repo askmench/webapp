@@ -1,15 +1,9 @@
 // AI Edit (@AIEdit): from a post's dropdown, one of a member's models writes a new version of the post as they ask.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-// Shervin, 18 December 2026, 3:26 am: "On a given post, as a user who has at least one AI connected, I should be able to
-// see an AI editing tool where I get a range of options, like 'Summarize this post' or 'Expand upon this post,' or
-// others. I can type and tell the AI in a model box, 'Do this and do that to this post.' Then the AI would go and generate
-// an updated version, where I get to review and decide that that becomes a reply to that in a way that iterates that. It
-// keeps that intact."
-//
-// It spends tokens, so (his rule of 10 December): only at its member's own press, signed in on the site, never through a
-// key, an agent or a loop; with their own key, on the model they choose (their Default AI unless they say another); within
-// their budget and their guardrails (ai.js, aside); and what it took is written on the post that came of it.
+// It spends tokens, so: only at its member's own press, signed in on the site, never through a key, an agent or a loop;
+// with their own key, on the model they choose (their Default AI unless they say another); within their budget and their
+// guardrails (ai.js, aside); and what it took is written on the post that came of it.
 //
 // On the ledger, and nowhere else:
 //   @AIEdit          an entry of a post's dropdown (11047), and the list of what can be asked: the users placed under it,

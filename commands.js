@@ -1,10 +1,7 @@
-// AI commands: what a note references beside its AI to say how it is to be answered. What Mench is, in full: https://mench.com/about
+// AI commands: what a note references beside its AI to say how it is to be answered. What Mench is, in full:
+// https://mench.com/about
 'use strict';
-/* Shervin, 13 December 2026, 3:35 pm: "create a new reference list under the AI agents ... so that when users want to
-   reference their AI agent, they can also do these additional references to customize their response or limit their budget".
-   22 December 2026, 1:27 pm: "Design it as a system ... A command that only changes what a model is told should need no
-   code: a source, and a note on the ledger that says what to tell the model. I add one by writing it ... Give me one way to
-   write all of them ... One rule I can say in a sentence".
+/* A command that only changes what a model is told needs no code: a source, and a note on the ledger that says what to tell the model.
 
    A command is a source placed under @AICommands. There are three kinds, and only the last needs code:
      told      what the model that answers is told changes, and nothing else. What it is told is the skill that references
@@ -58,7 +55,8 @@ const alone = (all, refs) => { const on = new Set((refs || []).map(N)), mine = (
 // what a member is told of a value that cannot be read, before a note is published and as it is answered
 const unreadSays = u => Sx('SayTakesAValueAfterItOnTheSameLine2ehj', "@{} takes a value after it, on the same line: {}", u.handle, u.needs);
 
-// The references of a draft (publish.js, preview) that name a command which takes a value, and have none, or one that cannot be read. `list`: the commands as the window has them ({ k, handle, kind })
+// The references of a draft (publish.js, preview) that name a command which takes a value, and have none, or one that cannot
+// be read. `list`: the commands as the window has them ({ k, handle, kind })
 const missing = (refs, list) => { const out = [], at = new Map();
   for (const r of refs || []) if (r && r.sign === '@' && !r.creates) { const c = (list || []).find(x => x.kind && x.handle.toLowerCase() === String(r.name).toLowerCase()); if (c) at.set(c, at.get(c) || r.value || ''); }
   for (const [c, value] of at) if (!value || (VALUES[c.k] && harness.amountOf(c.k, value) === null)) out.push(unreadSays({ handle: c.handle, needs: VALUES[c.k] ? VALUES[c.k]() : c.kind.sample || c.kind.name }));

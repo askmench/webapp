@@ -5,7 +5,7 @@ const { isAgent } = require('./3467947');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-// ai.apps() as it lists them since 13 December 2026: the apps, the collections of them, then the AI commands
+// ai.apps() as it lists them: the apps, the collections of them, then the AI commands
 const apps = [
   { handle: 'ChatGPT', service: {} }, { handle: 'Claude', service: {} }, { handle: 'OpenAICompatible', service: {} }, { handle: 'NewMaker' },
   { handle: 'AllAgents', all: true }, { handle: 'AllModelsOfAllAgents', every: true }, { handle: 'Auto', auto: true }, { handle: 'AllPhotoAgents', makes: 'image' }, { handle: 'AllVideoAgents', makes: 'video' },

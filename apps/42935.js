@@ -1,7 +1,6 @@
-// App 42935 on mench.com: Twilio (@twilio), as it was named on 15 December 2026. Until then this file was twilio.js.
-// Twilio, the first messaging app Connectors speaks to (apps/3900164.js; Shervin, 9 December 2026, 3:30 pm). Like apps/43017.js,
-// this file knows how to ask one service and nothing about the ledger: the pair is handed in, and apps/3900164.js keeps it as a private value
-// on the connection.
+// App 42935 on mench.com: Twilio (@twilio).
+// Twilio, the first messaging app Connectors speaks to (apps/3900164.js). Like apps/43017.js, this file knows how to ask one
+// service and nothing about the ledger: the pair is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     a phone service. An account holds phone numbers; a text or a call leaves from one of them and
 //                  arrives at one of them. Nothing here is a listing, a guest or a booking

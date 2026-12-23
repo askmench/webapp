@@ -14,7 +14,7 @@
     const next = p.nexts[0];
     document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
     // a walk starts at a post that references @start, and goes on from a post that a walk led to; any other post is read as it is
-    // (Shervin, 9 December: a post that neither references @start nor leads anywhere is not a tree, and is never walked.)
+    // (a post that neither references @start nor leads anywhere is not a tree, and is never walked.)
     views.nextHref = null; views.focusTag = p.agreement || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (a post that asks for a signature always opens its walk: that is where it is signed)
     const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
     const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';

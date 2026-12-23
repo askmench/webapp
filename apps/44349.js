@@ -1,6 +1,5 @@
-// App 44349 on mench.com: Calendar (@calendar), as it was named on 15 December 2026. Until then this file was calendar.js.
-// The calendar (@calendar, /calendar): every date on the ledger that bears on a member, as one browser of dates
-// (Shervin, 7 December). Nothing is written to make it; it reads what is there:
+// App 44349 on mench.com: Calendar (@calendar). The calendar (@calendar, /calendar): every date on the ledger that bears on
+// a member, as one browser of dates. Nothing is written to make it; it reads what is there:
 //   a date on a link            the value of any link from a post the member wrote, or that names them, or a task they are
 //                               on, when that value is a date (YYYY-MM-DD, with a time if it has one): a task's due date,
 //                               when it may start, any date a form asked for. The label is the user the link is to.
@@ -8,17 +7,13 @@
 // The values of a limited post are read only by whoever may open it. Later, one calendar for a group (@AtlasCamp and its
 // members) reads the same way from the group's posts; today each member sees their own.
 //
-// An event (Shervin, 13 December, 2:34 pm) is a post that bears on the member and carries at least one date. It runs from
-// its first date to its last and is upcoming until its last day is over, so a stay that began last week and ends next
-// week, or a task due tomorrow that could start yesterday, still counts. The number beside Calendar in the left menu is
-// the member's upcoming events; the page opens on them alone, with Past and All beside, and says the same number.
+// An event is a post that bears on the member and carries at least one date. It runs from its first date to its last and is
+// upcoming until its last day is over, so a stay that began last week and ends next week, or a task due tomorrow that could
+// start yesterday, still counts. The number beside Calendar in the left menu is the member's upcoming events; the page
+// opens on them alone, with Past and All beside, and says the same number.
 //
-// Shervin, 14 December 2026, 4:54 pm: "when you show the upcoming events by default, show all the past events as well. Just
-// make them light gray ... If the user clicks on the past, then make the past clearly visible and make the future gray. If
-// they select all, then you're going to show all clearly visible." A range asked for with `mark` holds every event, each
-// saying whether it is over; the page grays what the choice leaves aside. And at 4:55 pm: "give the different views:
-// daily, weekly, or monthly view. And allow each user to click on the customized calendar settings to get a range of 5 to
-// 8 standard settings". Each setting is a user under @CalendarSettings and its choices the users under it (registry.js);
+// A range asked for with `mark` holds every event, each saying whether it is over; the page grays what the choice leaves
+// aside. Each setting is a user under @CalendarSettings and its choices the users under it (registry.js);
 // a member's choice is a link from the choice to them, written by them, the newest standing. With none, the first choice.
 const SETTINGS = [
   ['CalendarWeekStarts', 'weekStart', [['CalendarWeekStartsSunday', 0], ['CalendarWeekStartsMonday', 1], ['CalendarWeekStartsSaturday', 6]]],
@@ -43,13 +38,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
   const BEARS = () => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))`;
   // (in the words of the index links_dated, which holds the links whose value is a date, by their day)
   const DATED = `l.user_out IS NULL AND l.post_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;
-  // Only tasks (Shervin, 18 December 2026, 11:11 am: "In the Tasks app, at the end of the list ... add another link for
-  // Calendar. That basically takes them to their Calendar view with all their future tasks that have been mapped on
-  // Calendar, showing in the counter"): `only` 'tasks' keeps the events that are tasks, the posts that reference @todo, as
-  // the calendar already marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
-  // And only the member's own open ones (22 December 2026, 1:22 pm: "Count only a member's own open tasks in the Calendar
-  // link ... Yes, do it"): given to them, not done, not put away, as Tasks itself says it (apps/3897375.js, mineOpen). The
-  // number and what opens behind it are one question.
+  // Only tasks: `only` 'tasks' keeps the events that are tasks, the posts that reference @todo, as the calendar already
+  // marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
+  // And only the member's own open ones: given to them, not done, not put away, as Tasks itself says it (apps/3897375.js,
+  // mineOpen). The number and what opens behind it are one question.
   const ONLY = ['tasks'];
   const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${col} AND t.user_in = ${at} AND t.user_out IS NULL AND t.post_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
@@ -66,7 +58,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
   }
 
-  // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }
+  // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: {
+  // setting: choice } }
   const INCLUDE = 4230, VOID = 44395, ALL = SETTINGS.flatMap(([h, , cs]) => [h, ...cs.map(c => c[0])]);
   async function settings(me) {
     const at = await born.idsOf(q, ALL).catch(() => ({})), id = h => N(at[h.toLowerCase()]) || 0;
@@ -108,7 +101,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Error('A calendar reads at most four months at a time');
     const todo = await born.idOf(q, 'todo'), own = only === 'tasks' ? await mineOpen('p.id', '$1') : '';
     const plain = await q(`SELECT l.id, l.post_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users u ON u.id = l.user_in
-      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only === 'tasks' ? ' AND ' + taskOf('l.post_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
+      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only === 'tasks' ? ' AND ' +
+      taskOf('l.post_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
       [me.id, MARKS(), LIMITS, from, to, ...(only === 'tasks' ? [todo || 0] : [])]);
     // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over
     const lastOf = new Map((plain.length ? await q(`SELECT l.post_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1::bigint[]) AND ${DATED} GROUP BY l.post_in`, [[...new Set(plain.map(r => N(r.post_in)))]]) : []).map(r => [N(r.post_in), r.last]));

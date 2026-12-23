@@ -24,7 +24,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
   const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
-  // when each key was last used, while this server runs: what Connectors says of an agent's connection (Shervin, 10 December)
+  // when each key was last used, while this server runs: what Connectors says of an agent's connection
   const keyUsed = new Map();
   async function keyOwner(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;

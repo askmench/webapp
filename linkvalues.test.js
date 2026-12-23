@@ -1,5 +1,5 @@
 // linkvalues.js: Mass Edit Links. Which lines of a post give a user a value, how a new value is written into them and
-// nothing else, and who may list and save (Shervin, 14 December 2026, 4:20 pm).
+// nothing else, and who may list and save.
 'use strict';
 const assert = require('assert');
 const make = require('./linkvalues');

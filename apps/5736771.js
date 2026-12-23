@@ -9,9 +9,9 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
   // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async function post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
-    // A post's id in place of its hashtag (/7687579): it leads to the post's own address (Shervin, 15 December 2026,
-    // 11:46 am). A hashtag always holds a letter, so a number is never one. A post the reader may not open is not named:
-    // its hashtag could say what it is about, and ids are easy to count through.
+    // A post's id in place of its hashtag (/7687579): it leads to the post's own address. A hashtag always holds a
+    // letter, so a number is never one. A post the reader may not open is not named: its hashtag could say what it is
+    // about, and ids are easy to count through.
     if (/^\d{1,18}$/.test(String(tag))) {
       const [byId] = await q(`SELECT p.hashtag, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = $1`, [tag, LIMITS]);
       if (!byId) return null;
@@ -122,7 +122,7 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under a post: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
     const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
-    // who follows this hashtag, and whether this reader does (Shervin, 8 December: follow a #topic as a person)
+    // who follows this hashtag, and whether this reader does (follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(user_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, p.id, mine]);
     return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at a note was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,

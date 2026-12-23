@@ -1,8 +1,5 @@
-// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter), as it was named on 15 December 2026. Until then this file was siteuses.js.
-// The connection a site uses (Shervin, 12 December 2026: "we want to move them to either the connectors section (such as
-// AWS, for example, which should be a connection) or ... on-chain information"). Until then a site's own texts, its own
-// email and its files went through keys kept as settings of the server. Now each goes through a connection an
-// administrator made in Connectors, and the ledger says which:
+// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The connection a site uses. A site's own texts, its
+// own email and its files each go through a connection an administrator made in Connectors, and the ledger says which:
 //
 //   a site uses a connection by following it     a Follow link from the site's own user to the connection (user_in the
 //                                                connection, user_out the site), written by an administrator: the same

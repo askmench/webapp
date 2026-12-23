@@ -20,7 +20,7 @@
     if (check) sayIn(f, r.error || Tx('SayNotFoundYet', "Not found yet"));
   });
   document.addEventListener('click', e => { const c = e.target.closest('.wscode[data-copy]'); if (c) copyText(c.dataset.copy); });
-  // Copy a handle with its @, or a hashtag with its #, to the clipboard (Shervin, 8 December)
+  // Copy a handle with its @, or a hashtag with its #, to the clipboard
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); }
     catch (e) {                                              // an older browser, or a page without clipboard access: the old way

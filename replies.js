@@ -1,15 +1,10 @@
 // @ts-check
 // Who answers a reply to a note an AI wrote. What it is told is conversation.js. What Mench is, in full: https://mench.com/about
 //
-// Shervin, 7 December 2026: a reply to a post an AI wrote is asked of that AI as if it were referenced. 13 December,
-// 5:29 pm: "How come when I replied to a post by Gemini AI I never got a response? ... make sure that every time I reply
-// to a post created by an AI, the AI is triggered and replies back to me without even having to mention that AI or
-// anything (because it's a reply to their post)." His reply was to a video, written by the video model that made it:
-// until then only a version an app lists among its chat versions was asked again, so a picture or video model, and a
-// version its app has since taken off its list, were asked nothing and said nothing.
+// A reply to a post an AI wrote is asked of that AI as if it were referenced. A picture or video model, and a version its app
+// has since taken off its list, are asked too.
 //
-// 22 December, 1:27 pm: "'Thanks' under a video makes a new video today, at about 40 cents ... look at letting a chat model
-// read my reply first and decide whether anything needs making." A reply to a picture or a video is answered by the app that
+// A reply to a picture or a video is answered by the app that
 // made it, with the picture or the video in front of it: it makes another, or changes that one, only where the reply asks.
 //
 // Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger says of the writers of the

@@ -3,10 +3,10 @@
   /* The guide to searching: what the box understands, each line an example to press. It shows while the box is empty,
      and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
      the names the ledger gives them; the examples use this site and a sequence on it. */
-  // The guide is drawn at once and never waits for the server (Shervin, 10 December, 4:18 pm: Search has nothing to load, so
-  // it opens instantly). The names beside its marks and the post its examples use are kept in this browser from the last
-  // visit, read again in the background once a visit (a light answer: nothing is counted for it), and the guide on screen
-  // is drawn again only if they changed. Until 10 December it waited for the stats and About, which count the whole ledger.
+  // The guide is drawn at once and never waits for the server (Search has nothing to load, so it opens instantly). The names
+  // beside its marks and the post its examples use are kept in this browser from the last visit, read again in the
+  // background once a visit (a light answer: nothing is counted for it), and the guide on screen is drawn again only if they
+  // changed.
   const guideNames = (() => { try { const v = JSON.parse(localStorage.getItem('mench.guide') || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
   let guideRead = null;
   function guideFresh() {
@@ -35,16 +35,14 @@
         ...(post ? { post: [':#' + post, ':#'], posts: ['how ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
       + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1md1', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a note you may not open.", esc(site)) + '</p></section>';
   }
-  // The address of a search keeps its words after a # (22 December 2026: page/start.js, question, says why). One that still
-  // carries them after a ? (a bookmark, a link made before) is read as ever, and changed.
+  // The address of a search keeps its words after a # (page/start.js, question, says why). One that still carries them
+  // after a ? (a bookmark, a link made before) is read as ever, and changed.
   const searchAt = text => urlOf('explore') + typedTo(String(text || '').trim());
   const searchWords = () => { const old = new URLSearchParams(location.search).get('q'); if (old !== null) history.replaceState(history.state, '', searchAt(old)); return old !== null ? old : typedAt(); };
   // too little to look for yet: the box shows its guide
   const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };
-  // While a search is read (Shervin, 16 December 2026, 2:33 am: "As soon as I start typing, an indicator should load up instead
-  // of that instructions page, indicating that it's trying to fetch, and it could take some time before it shows results"):
-  // in place of the guide, or of a search that found nothing, a block that says what is looked for; above what the last search
-  // found, a line saying the same while those results wait, dimmed, for the new ones.
+  // While a search is read: in place of the guide, or of a search that found nothing, a block that says what is looked for;
+  // above what the last search found, a line saying the same while those results wait, dimmed, for the new ones.
   const xWaiting = t => '<div class="xwait" role="status"><span class="pagespin" aria-hidden="true"></span><div><b>' + Hx('SaySearchingFor5e36', "Searching for “{}”…", esc(t)) + '</b><small class="dim">' + Hx('SayItCanTakeAFewSecondsBeforeResultsShow3tl0', "It can take a few seconds before results show.") + '</small></div></div>';
   function xState(t) { const st = $('xstate'); if (!st) return; st.hidden = !t; st.innerHTML = t ? '<span class="pagespin" aria-hidden="true"></span><span>' + Hx('SaySearchingFor5e36', "Searching for “{}”…", esc(t)) + '</span>' : ''; }
   function xTyping(text) {
@@ -70,10 +68,9 @@
     if (k === 'listing') pfListingOpen(h); else if (k === 'booking') pfBookOpen(h); else pfPersonOpen(h);
   }, true);
   let xkept = { text: null, html: '' };                     // the last search drawn, so the same one opened again shows at once
-  // What a search finds comes in pages, each read when the end of the last one comes near (Shervin, 16 December 2026, 2:33 am:
-  // "auto-loads the results continuously ... until you hit the end of the results, in which case you indicate that the number
-  // of results shown is the total matches"). xPage draws one page's people and posts; xTail is what follows them: the next
-  // page, pressed by itself (AUTO_MORE), or, at the end, how many were found in all.
+  // What a search finds comes in pages, each read when the end of the last one comes near. xPage draws one page's people and
+  // posts; xTail is what follows them: the next page, pressed by itself (AUTO_MORE), or, at the end, how many were found in
+  // all.
   const xFound = r => (r.apps || []).length + r.users.length + r.posts.length;
   const xTail = (t, r, shown) => r.more && (r.more.u || r.more.p)
     ? '<button type="button" class="pmsmorebtn xmore" data-xmore data-q="' + esc(t) + '" data-uf="' + esc(String(r.next.u)) + '" data-pf="' + esc(String(r.next.p)) + '" data-sid="' + esc(String(r.next.sid || '')) + '" data-n="' + shown + '">' + Hx('SayLoadingMore4lxg', "Loading more…") + '</button>'
@@ -109,7 +106,7 @@
     const lost = tm.marks.find(x => !x.found || !x.type);
     return (chips ? '<div class="sread" aria-label="' + Hx('SayHowThisSearchWasRead', "How this search was read") + '">' + chips + '</div>' : '')
       + (r.fuzzy ? '<div class="sample">' + Hx('SayNothingByThatExactNameTheseAreClose95h0', "Nothing by that exact name. These are close.") + '</div>' : '')
-      // apps first, each at its address with a slash; the same user follows among the users, with its @ (Shervin, 8 December)
+      // apps first, each at its address with a slash; the same user follows among the users, with its @
       + (r.apps || []).map(x => '<a class="post sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
       + xPage(r, words)
@@ -119,9 +116,9 @@
     const text = searchWords();
     ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
     document.title = W('Search') + ' | ' + SITE.name;
-    // Search has nothing of its own to load, so it never waits (Shervin, 10 December, 4:18 pm): its box is there at once,
-    // with the guide under it. An address that carries a search shows the box at once too, and what it finds is filled in
-    // when it is read (the same search opened again shows what it found last time meanwhile).
+    // Search has nothing of its own to load, so it never waits: its box is there at once, with the guide under it. An
+    // address that carries a search shows the box at once too, and what it finds is filled in when it is read (the same
+    // search opened again shows what it found last time meanwhile).
     const idle = searchIdle(text), again = !idle && xkept.text === text;
     if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) xShow(html); }).catch(err => { const box = $('xq'); if (mine === xs && box && box.value === text) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); }); }; }
     return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'

@@ -149,7 +149,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.deepStrictEqual(pricelabs().settings.fields.map(f => [f.key, f.as, f.is]), [['BasePrice', 'base', 'price'], ['MinPrice', 'min', 'price'], ['MaxPrice', 'max', 'price'], ['PriceSync', 'push_enabled', 'flag']]);
   });
 
-  // Occupancy (Shervin, 9 December, 12:46 pm): read from the same list, never written
+  // Occupancy: read from the same list, never written
   await test('how booked a listing is: its share of the next 30 nights beside its market, its tags, and whether it is syncing', async () => {
     const [r] = pricelabs.performance([{ ...ONE, tags: ['Superhost Management', ' Downtown ', 'superhost management'], occupancy_next_30: '23 %', market_occupancy_next_30: '61 %', occupancy_next_7: '0 %', market_occupancy_next_7: '48%',
       mpi_next_30: 0.38, last_booked_date: '2026-11-28', booking_pickup_unique_past_7: 0, booking_pickup_unique_past_30: '3', no_of_bedrooms: 2 }]);

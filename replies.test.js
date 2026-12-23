@@ -4,8 +4,8 @@ const assert = require('assert');
 const { plans } = require('./replies');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
-// the ledger of 13 December, as it stood for the reply that was not answered: @GeminiOmni12Flash is a video model of
-// Gemini AI (3455007), @Gemini4Carbon one of its chat versions, @GrokImagineVideo15 a video model of Grok
+// a ledger as it stood for a reply that was not answered: @GeminiOmni12Flash is a video model of Gemini AI
+// (3455007), @Gemini4Carbon one of its chat versions, @GrokImagineVideo15 a video model of Grok
 const GEMINI = 3455007, GROK = 3467910, CHATGPT = 42858, OPENROUTER = 6000300;
 const omni = { id: 6100, handle: 'GeminiOmni12Flash', name: 'Gemini Omni 1.2 Flash', app: GEMINI, kind: 'video', model: 'gemini-omni-1.2-flash', listed: true };
 const carbon = { id: 6101, handle: 'Gemini4Carbon', name: 'Gemini 4 Carbon', app: GEMINI, kind: 'chat', model: 'gemini-4-carbon', listed: true };
@@ -18,7 +18,7 @@ test('a reply to a person asks nobody: the ledger lists its writer under no AI a
   assert.deepStrictEqual(plans(null, null), []);
 });
 test('a reply to a video an AI made is asked of the app that made it, with the model that made it', () => {
-  // Shervin, 13 December, 4:15 pm: #ExtendVideoNotZoomConsistentlySameWhen replied to a video by @GeminiOmni12Flash and nobody answered
+  // #ExtendVideoNotZoomConsistentlySameWhen replies to a video by @GeminiOmni12Flash: somebody answers
   assert.deepStrictEqual(plans([6100], [omni, carbon, imagine]), [{ id: 6100, handle: 'GeminiOmni12Flash', name: 'Gemini Omni 1.2 Flash', app: GEMINI, kind: 'video', model: 'gemini-omni-1.2-flash', listed: true, how: 'make' }]);
   assert.deepStrictEqual(plans([6102], [omni, carbon, imagine]).map(p => [p.app, p.kind, p.how]), [[GROK, 'video', 'make']], 'only the app whose model wrote the post replied to');
 });
@@ -51,7 +51,6 @@ test('each writer is planned for once, in the order replied to, and a row with n
 });
 
 test('a reply under a video asks a model that reads it, and never the model that makes video', () => {
-  // Shervin, 22 December 2026, 1:27 pm: "'Thanks' under a video makes a new video today, at about 40 cents"
   const ai = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8');
   assert.ok(/else if \(w\.how !== 'make' \|\| !all\.some\(a => a\.makes && refs\.includes\(a\.id\)\)\) add\(app\.id, LATEST\);/.test(ai), 'the app that made it reads the reply first');
   assert.ok(!/makers\.push\(\{[^}]*reply/.test(ai), 'nothing is made from a reply that no model has read');

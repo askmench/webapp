@@ -1,7 +1,6 @@
 // Who can read a new note, as the writing window has it (page/composer.js, page/writing.js): what a choice writes in the note,
-// what the note's words say was chosen, the number on the button, and the line that says who that is. Shervin, 22 December 2026,
-// 1:28 pm: "Rework how I choose who can read a new note, now that teams sit under teams". Run: node page/whoreads.test.js
-// What Mench is, in full: https://mench.com/about
+// what the note's words say was chosen, the number on the button, and the line that says who that is. Run: node
+// page/whoreads.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const composer = fs.readFileSync(path.join(__dirname, 'composer.js'), 'utf8'), writing = fs.readFileSync(path.join(__dirname, 'writing.js'), 'utf8');

@@ -82,7 +82,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.posts WHERE lower(hashtag) = lower($1)`, [s]);
       return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
     };
-    // the app a chain was written through (Shervin, 12 December): by its handle, or 0 for the chains that name none (every chain before then)
+    // the app a chain was written through: by its handle, or 0 for the chains that name none (every chain before then)
     const appField = await born.idOf(q, 'ChainApp').catch(() => 0);
     if (/^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
     for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.user_in = ${x}`], ['down', '@', x => `c.user_out = ${x}`],

@@ -34,7 +34,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await mc.read(site, me, 'saved', '2026-12-10'); assert.strictEqual(calls, 1, 'read again within the minute');
     assert.deepStrictEqual((await mc.read(site, null, 'saved')).counts, {});
   });
-  // Shervin, 10 December, 4:21 pm: where the pointer rests, a number says what it is
+  // where the pointer rests, a number says what it is
   await test('every number says in words what it counts, and the page shows it where the pointer rests', async () => {
     for (const k of Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k])) { const m = menucount.MEANS[k]; assert.ok(m && String(m()).trim().length > 5, 'no words for ' + k); }
     assert.ok(/Upcoming confirmed reservations/.test(menucount.MEANS.reservations()) && /Active sources and notes/.test(menucount.MEANS.search()));

@@ -1,14 +1,13 @@
 // @ts-check
-// App 3900252 on mench.com: Reviews (@Reviews, born @Channels), as it was named on 15 December 2026. Until then this file was livepages.js.
-// Live channel pages (Shervin, 13 December 2026, 11:34 pm): "a new loop that updates the live ratings of all the listings
-// across all the channels ... take a look at the live website of those channels, the ones that it has the website URL for
-// ... the average review ... and the total number of reviews that have contributed to that average rating. That's the data
-// that we need to get pulled."
+// App 3900252 on mench.com: Reviews (@Reviews, born @Channels). Live channel pages: "a new loop that updates the live ratings of
+// all the listings across all the channels ... take a look at the live website of those channels, the ones that it has the
+// website URL for ... the average review ... and the total number of reviews that have contributed to that average rating. That's
+// the data that we need to get pulled."
 //
-// One page at a time, as anyone opening it would: a plain request that says who it is from (Mench), and the page as it
-// comes. A page that asks to prove a person is there, or that the site refuses, is not read and is not answered: the run
-// says so. What a page says is read from what the site writes for search engines (schema.org's aggregateRating), else from
-// what Booking.com and Vrbo write into their pages (seen on 13 December 2026):
+// One page at a time, as anyone opening it would: a plain request that says who it is from (Mench), and the page as it comes. A
+// page that asks to prove a person is there, or that the site refuses, is not read and is not answered: the run says so. What a
+// page says is read from what the site writes for search engines (schema.org's aggregateRating), else from what Booking.com and
+// Vrbo write into their pages:
 //   Airbnb       schema.org VacationRental, aggregateRating { ratingValue 4.66, ratingCount "61" }, out of 5; a listing
 //                taken down answers 410
 //   Booking.com  "totalScore": { "score": 0, "reviewsCount": 0, "scoreOutOf10": 0 }, out of 10; a property it closed is
@@ -47,9 +46,9 @@ function parse(html, url) {
   return null;
 }
 
-// Whether a page shows each of these numbers (a license's, Shervin, 14 December 2026): its letters and digits alone, in any
-// case, anywhere on the page, as Airbnb writes "Vancouver – STR business licence number<br />25-194311". A number shorter than
-// five letters and digits is not looked for: it could be anywhere. [] for none looked for.
+// Whether a page shows each of these numbers (a license's): its letters and digits alone, in any case, anywhere on the page,
+// as Airbnb writes "Vancouver – STR business licence number<br />25-194311". A number shorter than five letters and digits is
+// not looked for: it could be anywhere. [] for none looked for.
 const bare = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 function shows(page, find = []) { const all = bare(page); return find.map(x => { const b = bare(x); return b.length >= 5 && all.includes(b); }); }
 

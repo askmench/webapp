@@ -52,7 +52,6 @@
   });
   document.addEventListener('mouseout', e => { const a = glRef(e.target); if (a) { clearTimeout(gl.wait); if (gl.for === a) glLater(); } });
   // On a phone nothing can rest on a reference: holding it opens the same card, and letting go does not follow the link
-  // (Shervin, 22 December 2026, 1:27 pm: what a reference shows "besides its card when I rest on it")
   const hold = { wait: 0, x: 0, y: 0, on: null, box: null }, holdOff = () => { clearTimeout(hold.wait); hold.wait = 0; };
   document.addEventListener('pointerdown', e => { holdOff(); hold.on = null; const a = e.pointerType === 'touch' && e.isPrimary ? glRef(e.target) : null; if (!a) return;
     hold.x = e.clientX; hold.y = e.clientY; hold.wait = setTimeout(() => { hold.wait = 0; if (document.contains(a)) { hold.on = a; glOpen(a); hold.box = gl.box; } }, 420); });

@@ -1,9 +1,8 @@
-  /* Knowledge Sources (apps/7694820.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): a file or a
-     web page as a knowledge document in parts. A file is read here, in the member's own browser (apps/7694820.browser.js,
-     sent by itself as /knowledge.js, with My Data's reader beside it): only its words are sent. A web address is read by
-     the server. Either way what was read is shown first, with its name to change and who may read it to choose, and
-     nothing is written until its member says so. Everything the page shows is drawn from `ks`, since the page is
-     drawn again each time the ledger moves. */
+  /* Knowledge Sources (apps/7694820.js): a file or a web page as a knowledge document in parts. A file is read here, in
+     the member's own browser (apps/7694820.browser.js, sent by itself as /knowledge.js, with My Data's reader beside it):
+     only its words are sent. A web address is read by the server. Either way what was read is shown first, with its name
+     to change and who may read it to choose, and nothing is written until its member says so. Everything the page shows
+     is drawn from `ks`, since the page is drawn again each time the ledger moves. */
   const ks = { data: null, pre: null, busy: '', said: '' };
   let ksWait = null;
   const ksLib = () => window.MenchKnowledge ? Promise.resolve(window.MenchKnowledge) : ksWait || (ksWait = new Promise(done => {

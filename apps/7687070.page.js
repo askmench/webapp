@@ -1,10 +1,8 @@
-  /* Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; apps/7687070.js). It opens on the member's own payroll (16 December
-     2026, 4:29 am: "the payroll history. It would basically be the first thing they see ... the last 5 payrolls ... they would
-     see the total payroll payout, and then they can click to expand upon that and see the breakdown of that payout"): their
-     payroll history, five payrolls a page, each opening to what made it up, and under it their Reimbursements, with the plus
-     that adds one (apps/7687070.page.reimburse.js). Whoever runs the project also has its payroll, period by period (each
-     added by hand, or by a loop that references @PayrollNextPeriod), its team members (their rate and rent), and the tasks it
-     is made of, totalled by person or by task group. */
+  /* Payroll (apps/7687070.js). It opens on the member's own payroll: their payroll history, five payrolls a page, each opening
+     to what made it up, and under it their Reimbursements, with the plus that adds one (apps/7687070.page.reimburse.js).
+     Whoever runs the project also has its payroll, period by period (each added by hand, or by a loop that references
+     @PayrollNextPeriod), its team members (their rate and rent), and the tasks it is made of, totalled by person or by task
+     group. */
   const pr = { tab: 'mine', by: 'person' };
   const prDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
   const prSpan = p => { const [a, b] = [prDay(p.start), prDay(p.end)]; return a.replace(/,? \d{4}$/, '') + ' – ' + b; };

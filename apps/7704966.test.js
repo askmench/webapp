@@ -1,8 +1,8 @@
-// Duplicate Contacts (apps/7704966.js; Shervin, 16 December 2026, 4:07 am): "it would load 10 duplicate users that are all
-// grouped together, either duplicated by phone number or email ... select the single user that has the most interactions
-// and activity ... to merge everyone else into. I would review this group of 10, and one by one, I would adjust. Then I
-// would click Submit". Which groups a page shows and in which order, who is kept, what a press may ask, and (with a
-// scratch PostgreSQL database named in MENCH_TEST_PG) a page and a press through the real merge.
+// Duplicate Contacts (apps/7704966.js): "it would load 10 duplicate users that are all grouped together, either duplicated
+// by phone number or email ... select the single user that has the most interactions and activity ... to merge everyone
+// else into. I would review this group of 10, and one by one, I would adjust. Then I would click Submit". Which groups a
+// page shows and in which order, who is kept, what a press may ask, and (with a scratch PostgreSQL database named in
+// MENCH_TEST_PG) a page and a press through the real merge.
 'use strict';
 const assert = require('assert');
 const make = require('./7704966');
@@ -222,7 +222,7 @@ async function whole(url) {
     await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 2, { v: '#DeeNote\nHello' });
     await add(sam2, FOLLOW, { ui: sam, uo: sam2 });
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), USER: 1, VOID, isAdmin: async id => id === boss || id === me, ready: () => true, uniqueFields: async () => new Set([FIELD]) });
+    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), USER: 1, VOID, isAdmin: async id => id === boss || id === me, superAdmin: async m => !!m.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
     const read = async () => {                                 // what unique.js reads, on a ledger whose fields have other numbers
       const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.user_out) AS ids FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.user_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.user_out) > 1`, [FIELD, [...apart]]);

@@ -5,14 +5,14 @@
   function emoRead() {
     if (EMO.read || !ME) return; EMO.read = true;
     EMO.recent = (ME.kept && ME.kept.emoji) || [];
-    try { const was = JSON.parse(localStorage.getItem('mench.emoji') || 'null'); localStorage.removeItem('mench.emoji'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* a browser that keeps nothing */ }      // kept by this browser alone until 22 December 2026: carried over once
+    try { const was = JSON.parse(localStorage.getItem('mench.emoji') || 'null'); localStorage.removeItem('mench.emoji'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
   }
   async function emojiOpen(btn) {
     const box = $('emo'); if (!box) return;
     if (!box.hidden) { box.hidden = true; return; }
     box.hidden = false; emoRead();
     if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
-    // (it is opened from the plus menu of the writing window since 17 December 2026, which closes as it does: so it carries its own way to close)
+    // (it is opened from the plus menu of the writing window, which closes as it does: so it carries its own way to close)
     box.innerHTML = '<div class="emohead"><input class="field" id="emoq" type="search" placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off">'
       + '<button type="button" class="ins" data-emojix aria-label="' + Hx('SayClose', "Close") + '" title="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="emotabs" id="emotabs" role="tablist" aria-label="' + Hx('SayGroups', "Groups") + '"></div>'
@@ -20,8 +20,8 @@
     emojiList(''); emoTabs(EMO.recent.length ? 'r' : '0'); $('emoq').focus(); box.scrollIntoView({ block: 'nearest' });
     $('emolist').addEventListener('scroll', emoFollow, { passive: true });
   }
-  // The groups are named by icons, not by an emoji, so a group is never taken for an emoji to insert (Shervin, 8 December):
-  // the one in view is drawn solid and dark, the others thin and grey.
+  // The groups are named by icons, not by an emoji, so a group is never taken for an emoji to insert: the one in view is
+  // drawn solid and dark, the others thin and grey.
   const emoGroup = g => menuEntry('EmojiGroups', g) || { name: g, cover: '' };      // their names and their icons are the ledger's (@EmojiGroups, menus.js)
   function emoTabs(on) {
     const bar = $('emotabs'); if (!bar || !EMO.data) return;

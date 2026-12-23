@@ -1,29 +1,23 @@
 // AI Settings (@AISettings, born @AIUsage): the AI Features a member's connected AI does for them by itself.
 //
-// Shervin, 15 December 2026, 11:18 am: "In the AI settings, we should have a new section called AI Features. In that, we
-// should have a list of features that, by default, are maybe checked, and then the user gets to turn them off after
-// making a connection if they don't want that feature to be used ... They get to choose which AI model they want to do
-// that if they have multiple connected, or they can just have this feature disabled. If they have one connected, it
-// should load to that default in the AI settings, and then later on they can get to disable this function."
-//
 // Kept wholly on the ledger, as every setting is:
 //
 //   @AIFeatures               the list AI Settings shows: its name is the section's title, its description the line under
 //                             it, and the users placed under it are the features, in its order
 //   @PostHashtagSuggestion    a feature: at Publish, the member's AI reads the draft for what it is for and suggests a hashtag
 //   @PostReferenceSuggestion  a feature: at Publish, the member's AI names the things in the draft, each a user to reference
-//                             (the reading there has been since 11 December: ai.js, readDraft)
+//                             (ai.js, readDraft)
 //   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
-//                             the project and answered in a draft (apps/7704294.js, since 16 December)
+//                             the project and answered in a draft (apps/7704294.js)
 //   @AIFeatureOff             what a member's link for a feature points to once they turned that feature off
 //   @DefaultAI                the member's default AI (below)
 //
-// Default AI (Shervin, 13 December 2026, 2:21 pm; built 16 December): "Auto is something that automatically routes to
-// certain models based on logic. Default is something that, when it's referenced, it's going to basically trigger the
-// default AI agent. It has to be set before it shows up in the list of AI agents ... the first time a user makes an AI
-// connection, that's going to be their default AI. Every time they make a new connection, we're going to notify them of
-// who the current default AI is, and they would have the chance to switch ... background kind of work, we would basically
-// refer to that default AI ... toggled both in the AI settings and also in the connector list under the AI section."
+// Default AI: "Auto is something that automatically routes to certain models based on logic. Default is something that, when it's
+// referenced, it's going to basically trigger the default AI agent. It has to be set before it shows up in the list of AI agents
+// ... the first time a user makes an AI connection, that's going to be their default AI. Every time they make a new connection,
+// we're going to notify them of who the current default AI is, and they would have the chance to switch ... background kind of
+// work, we would basically refer to that default AI ... toggled both in the AI settings and also in the connector list under the
+// AI section."
 //
 // @DefaultAI is a user under @AIApps, as @Auto is, and a hidden type of link, as a feature is: a member's link of that
 // type points to the AI app, or the one version of it, that is their default. With no such link their default is the AI
@@ -39,11 +33,10 @@
 //   an AI app         whichever model it answers with; or one version of an app
 //   @AIFeatureOff     turned off by hand
 //
-// The one rule for what is on (Shervin, 22 December 2026, 1:27 pm: "One rule for what's on after a first connection", and "Start AI
-// Features off"): nothing runs by itself until its member turns it on. Until that day the hashtag and the sources of a draft were
-// on from the first connection, done by the newest and dearest model connected: a hashtag cost half a cent and came three to
-// four seconds after the note was out, so of the ten it did for him in a week none was ever used. Now a small model does them,
-// asked as the writer leaves the words, so that what it says is there when Publish is pressed (page/composer.js).
+// The one rule for what is on: nothing runs by itself until its member turns it on. Until that day the hashtag and the sources of
+// a draft were on from the first connection, done by the newest and dearest model connected: a hashtag cost half a cent and came
+// three to four seconds after the note was out, so of the ten it did for him in a week none was ever used. Now a small model does
+// them, asked as the writer leaves the words, so that what it says is there when Publish is pressed (page/composer.js).
 //
 // With no AI app connected a feature does nothing: Mench pays for no AI. Each use is asked with the member's own key, kept as a
 // note by the version that did it which only that member reads, with what it took on its own lines, so it counts in their

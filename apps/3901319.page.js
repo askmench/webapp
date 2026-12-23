@@ -1,5 +1,5 @@
-  // First steps (Shervin, 8 December): what a new member can do first, each ticked once it is done, read from the ledger
-  // First steps: the words of each step, and its ticks redrawn in place after a press so the lists under them never jump
+  // First steps: what a new member can do first, each ticked once it is done, read from the ledger First steps: the
+  // words of each step, and its ticks redrawn in place after a press so the lists under them never jump
   function firstSay(d) {
     const done = { people: d.people >= 3, tags: d.tags >= 1, ai: d.ai >= 1, photo: !!d.photo, posts: d.posts >= 1 }, list = menuChoices('FirstStepsList').filter(e => e.key in done);
     const all = list.map(e => done[e.key]), left = all.filter(x => !x).length;      // the steps are the ledger's (@FirstStepsList, menus.js), in the order of its followers

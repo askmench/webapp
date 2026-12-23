@@ -1,9 +1,8 @@
-  /* Putting rows in order by dragging them (the Left Menu Editor, Shervin, 13 December 2026, 3:50 pm: "Maybe you just want
-     to show some indicator upon hover that's sortable"; and a site's Default Left Menu, 16 December 2026, 1:35 am: "allow
-     me to sort the apps and the widgets"). A row is moved among the rows of its own list: with a mouse from anywhere on
-     the row, with a finger by its grip (so the list still scrolls under a finger anywhere else), and from the keyboard with
-     the up and down arrows on the grip. The row that is held is never taken out of the page: the rows it passes are put on
-     its other side, so the pointer and the keyboard keep hold of it. A press that moved a row is not also a click.
+  /* Putting rows in order by dragging them (the Left Menu Editor, and a site's Default Left Menu). A row is moved among the
+     rows of its own list: with a mouse from anywhere on the row, with a finger by its grip (so the list still scrolls under
+     a finger anywhere else), and from the keyboard with the up and down arrows on the grip. The row that is held is never
+     taken out of the page: the rows it passes are put on its other side, so the pointer and the keyboard keep hold of it. A
+     press that moved a row is not also a click.
        root:   what the pointer and the keys are listened to on
        rows:   a selector for a row that can be moved (`ol > li[...]`)
        box:    the box that scrolls while a row is held near its top or foot (default: the list, if it scrolls)

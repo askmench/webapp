@@ -1,15 +1,12 @@
 // App 3904955 on mench.com: Test Cases (@TestCases). Who is told when one starts failing.
-// Shervin, 22 December 2026, 1:27 pm: "Email administrators when a test case starts failing", and "One email when something
-// starts failing and one when it's well again, never one for a short hold-up."
 //
-// Between 18 and 22 December the test cases said for 41 hours that ten or more of them failed, in the log, on the ledger and in the
-// menu's number, and nobody was told. What is told, and when:
+// A failure that stands in the log, on the ledger and in the menu's number alone is a failure nobody is told of. What is told, and when:
 //
 //   sure         a case that fails is looked at again five minutes later. One that fails both times is no hold-up
 //   one email    names everything that fails for sure at that moment. While something is still failing nothing more is sent, but
 //                for one thing: once, when it has grown to ten cases or more and to three times what was told
 //   well again   one email, once nothing at all has failed for an hour. What comes and goes within the hour is one trouble, not
-//                twelve: told as it was from 12 to 22 December it would have made 35 emails, and every change of it 147
+//                twelve: ten days of deploys are 35 emails so, and would be 147 told at every change
 //   silence      a server too busy to look says nothing, which is how a bad day looks from outside. No look for forty minutes is
 //                told as well, with the address and the sender the last good look left in memory: no question to the database is needed
 //   on the ledger  what was told is a hidden link of the type @TestCasesTold at @TestCases (its value the cases, its num 1, or 2 once

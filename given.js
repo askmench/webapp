@@ -2,19 +2,17 @@
 'use strict';
 /* Who the work of a note is given to, in one place.
 
-   A note says three things of its people, and each has one way to be said (Shervin, 22 December 2026, 1:30 pm: "Separate three
-   things Mench mixes up: who wrote a note, who runs it, and who the work is given to"):
+   A note says three things of its people, and each has one way to be said:
 
      who wrote it   nothing is written for that: the note's first chain says it, and its writer may always do everything with it
-     who runs it    _@Name  (Admin User): may change it as its writer may. Its writer is never named so (14 December 2026: "the
-                    creator is always the admin ... never do that again")
+     who runs it    _@Name  (Admin User): may change it as its writer may. Its writer is never named so
      who does it    =@Name  (Given To): sets its status, checks its steps, tracks time on it, hands it on or steps off it, and
                     reads it whatever its limits. Does not rewrite it.
 
    Until that day _@ said the second and the third at once on a task, so a member who gave a task to themselves was named the
    admin of their own note. What a member gives themselves is written =@ now, however the note is written (own, below, is read
    by the one function every note is written through). A task given to somebody else is still written _@ and still makes them
-   its admin, as before: that part waits for Shervin, who asked to see the whole design first. Both are read everywhere.
+   its admin, until the whole design is decided. Both are read everywhere.
 
    What Mench is, in full: https://mench.com/about */
 const RUNS = 3453361;                                          // Admin User

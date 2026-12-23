@@ -1,9 +1,9 @@
-// The harness (Shervin, 10 December 2026): what makes Mench a place to run any AI well, kept wholly in the Mench protocol.
-// "Follow the Mench protocol strictly by only adding users and posts to the Mench chain and linking between these users
-// and posts... make sure that everything is translated to dynamic profiles and properly kept on-chain."
+// The harness: what makes Mench a place to run any AI well, kept wholly in the Mench protocol. "Follow the Mench protocol
+// strictly by only adding users and posts to the Mench chain and linking between these users and posts... make sure that
+// everything is translated to dynamic profiles and properly kept on-chain."
 //
-// So nothing here is a table or a setting of the server. Everything below is a user on the ledger, written once as
-// @Shervin (registry.model), found again by the handle it was born with, and his to rename, reorder or take away:
+// So nothing here is a table or a setting of the server. Everything below is a user on the ledger, found by the handle it
+// was born with, and an administrator may rename, reorder or take it away:
 //
 //   @Auto                   a user under @AIApps. A post that references it is answered by one model, chosen by fixed
 //                           rules among the AI apps its writer connected (apps/5705432.js). Choosing spends no tokens
@@ -49,7 +49,7 @@
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
 //
-// Guardrails (guard.js; 10 December). A second profile, @AIGuardrails, for every member:
+// Guardrails (guard.js). A second profile, @AIGuardrails, for every member:
 //   @AIMask                 a field, a choice of several: @MaskKeys, @MaskCards, @MaskEmails, @MaskPhones. What is
 //                           replaced by a stand-in before a model sees it, and put back in what comes back
 //   @AIMaskWords            a field, text: words of the member's own, masked the same way
@@ -65,24 +65,22 @@ const Sx = require('./say');                                  // what the server
 const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as the ledger has it
 
 
-// The limits on one AI app and on one model (Shervin, 13 December 2026, 2:35 pm: "per-model monthly limit, per-AI-app
-// limit", written 15 December). A member may set one for any app or model, so neither is a field of the profile: each is a
-// type of link from the member to the app or the model, the most its answers may cost in any 30 days its value, in US
+// The limits on one AI app and on one model. A member may set one for any app or model, so neither is a field of the profile:
+// each is a type of link from the member to the app or the model, the most its answers may cost in any 30 days its value, in US
 // dollars at list price. A new one voids the one before; voided, there is no limit. Hidden, as a draft is.
-// Six more (Shervin, 13 December 2026, 4:11 pm): "Every time you have done this assignment of a logic to a keyword or a
-// phrase without indicating it as a Mench user ... create new users to identify that logic, to synchronize the backend
-// code and logic with the frontend chain through Mench users". Each stands where a test on the words of a post stood
-// until that day. The tests are gone (apps/5705432.js, server.js loopBrief): the reference asks, and nothing else does.
+// Six more: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as a Mench user
+// ... create new users to identify that logic, to synchronize the backend code and logic with the frontend chain through Mench
+// users". Each stands where a test on the words of a post stood until that day. The tests are gone (apps/5705432.js, server.js
+// loopBrief): the reference asks, and nothing else does.
 //   @DeepThinking, @QuickAnswer            how heavy @Auto takes a post to be. Words such as analyze or translate decided it
 //   @WebSearch, @MakePicture, @MakeVideo   what the model @Auto chooses must be able to do. Words such as latest or draw decided it
 //   @EmailAnswer                           a loop's answer is emailed. The word email in the loop's own words decided it
 const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' };      // what ai.js is told a note asks, by the handle each command was born with
-// Off the Record (Shervin, 18 December 2026, picked from the context control list: "A command referenced in a post:
-// answered with none of the member's stored context, and nothing of it goes into thread memory or a distillation").
-// One more command, after the ones above and the two the arena brought (apps/7694832.js). What it leaves out is what is
-// the member's own to switch: their instructions, skills, memories and documents, what they saved from others, their
-// packs, an agent's own context and notebook, and what they keep of the conversation. What a site, a workspace or a
-// project sets for every answer is not theirs to switch off (Context Hub says so), and is told as always.
+// Off the Record. One more command, after the ones above and the two the arena brought (apps/7694832.js). What it
+// leaves out is what is the member's own to switch: their instructions, skills, memories and documents, what they saved
+// from others, their packs, an agent's own context and notebook, and what they keep of the conversation. What a site, a
+// workspace or a project sets for every answer is not theirs to switch off (Context Hub says so), and is told as
+// always.
 const offRecordSays = () => Sx('SayAnsweredOffTheRecordToldNoneOfYourStoredCont6w1r', "Answered off the record: told none of your stored context, and left out of thread memory and of what Distill reads.");
 // every handle above, as it was born: what ai.js looks up
 const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
@@ -92,18 +90,17 @@ const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lo
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
   actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
-// One question's turn among its member's questions of the hour (ai.js; Shervin, 15 December 2026). `take` counts a
-// question against the hour and says whether there was room. It is called the first time the turn is asked for, and what
-// it said then is what every later asking is told. So a post asked of forty-four models, done in ten steps or ranked by
-// every version is counted once, and either all of what it sets off may be asked or none of it.
+// One question's turn among its member's questions of the hour (ai.js). `take` counts a question against the hour and
+// says whether there was room. It is called the first time the turn is asked for, and what it said then is what every
+// later asking is told. So a post asked of forty-four models, done in ten steps or ranked by every version is counted
+// once, and either all of what it sets off may be asked or none of it.
 const turn = take => { let got = null; return () => (got === null ? (got = !!take()) : got); };
-// Turns (Shervin, 16 December 2026, 12:16 pm: "Answers take turns"). A post asked of every model version has some forty
-// answers read the ledger at one moment and, as they come back, write a hundred posts and more at another. All of it went
-// through the eight connections the pages read through, so for about a minute pages waited (on 16 December Test Cases
-// timed out on 13 and then 24 of 125 addresses while one loop's answers were written). What many answers do to the
-// ledger at once is done by a few at a time, in the order they came. `most` hold a turn; the rest wait in line.
-// take() resolves with what gives the turn back (giving twice counts once); run(work) takes a turn for one piece of work
-// and gives it back however the work ends. Waiting for a model holds no turn: only reading and writing do (ai.js).
+// Turns. A post asked of every model version has some forty answers read the ledger at one moment and, as they come back,
+// write a hundred posts and more at another. All of it went through the eight connections the pages read through, so for
+// about a minute pages waited. What many answers do to the ledger at once is done by a few at a time, in the order they
+// came. `most` hold a turn; the rest wait in line. take() resolves with what gives the turn back (giving twice counts
+// once); run(work) takes a turn for one piece of work and gives it back however the work ends. Waiting for a model holds
+// no turn: only reading and writing do (ai.js).
 const turns = most => {
   let busy = 0, longest = 0; const line = [];
   const next = () => { while (busy < most && line.length) { busy++; line.shift()(); } };
@@ -192,7 +189,7 @@ const batchSays = (who, share, ms) => Sx('SayAnsweredThroughTheBatchServiceOfAtO
 const sentSays = who => Sx('SaySentToTheBatchServiceOfTheAnswerIsWrittenWhe8kgo', "Sent to the batch service of {}. The answer is written when the batch comes back: most often within the hour, always within a day", who);
 const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeBackWithinADaySoItWa81tp', "The batch sent to {} did not come back within a day, so it was let go. Ask again", who) : why === 'gone' ? Sx('SayTheConnectionThatSentABatchToIsNoLongerThere6pb7', "The connection that sent a batch to {} is no longer there, so its answer was not fetched", who) : Sx('SayTheBatchSentToCameBackWithoutAnAnswerAskAgai29ki', "The batch sent to {} came back without an answer. Ask again", who);
 // what a member is told when nothing is asked. `profile`: what the ledger calls @AIHarness at this moment
-// (`profile`: since 15 December, what the ledger calls AI Settings, where the budget is raised)
+// (`profile`: what the ledger calls AI Settings, where the budget is raised)
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1g3o', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget on {}", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || 'AI Settings');
 // one app or one model past the limit its member set on it (AI Settings): it is not asked. `what`: its name; `field`: the limit's name on the ledger
 const limitSays = (what, spent, cap, field) => Sx('SayNotAskedOfItHasCostInTheLast30DaysPastTheLim031l', "Not asked of {}: it has cost {} in the last 30 days, past the limit of {} you set on it ({}).", plainName(what), money(spent), money(cap), plainName(field)).slice(0, 300);
@@ -202,7 +199,7 @@ const alertLine = r => Sx('SayOfInPast73m6', "{}: {} of {} in {}, past {}.", pla
 const alertFoot = (app, at) => Sx('SayYouGetThisEmailBecauseYouChoseAISpendAlertsO54rn', "You get this email because you chose AI Spend Alerts on {}: {}. Choose none there and nothing more is sent.", plainName(app), at);
 const noneSays = handle => Sx('SayConnectAnAIModelWithYourOwnKeyFirstChoosesAm6tyq', "Connect an AI model with your own key first: @{} chooses among the models you have connected", handle);
 
-// ---- the settings of 18 December: the fixed rules behind them (ai.js reads a member's choices and asks these) ----
+// ---- the fixed rules behind the settings (ai.js reads a member's choices and asks these) ----
 // Quiet hours, as their member wrote them: "22:00-07:00 America/Vancouver". Two times of the day and, after them, the
 // name of a time zone (UTC where there is none, or where it names none this server knows). `now` says whether the moment
 // asked about is inside them: from the first time up to the second, over midnight where the second is the earlier.
@@ -219,7 +216,7 @@ function quietOf(value, at = new Date()) {
   const two = n => String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   return { from, until, zone, now: from < until ? minute >= from && minute < until : minute >= from || minute < until, says: two(from) + '\u2013' + two(until) + ' ' + zone };
 }
-/* ---- a member's settings, and what one note says over them (22 December 2026) ----
+/* ---- a member's settings, and what one note says over them ----
    A setting is its member's link to a source and holds for every note. A note that references the same source says it for
    that note alone, and what the note says holds over the setting: of two choices of one field it references, the one it
    says last. A budget for a day, a week or a month, what happens when one is spent, who may ask, the quiet hours and the
@@ -249,14 +246,14 @@ function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
   const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m ? Math.min(m, n) : n; };
   const B = BORN, words = h => { const r = last(h); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }, models = most(B.maxModels);
   return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: own(B.day), week: own(B.week), month: own(B.month),
-    alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts; 15 December)
+    alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts)
     over: on(B.cheapest) ? 'cheapest' : 'stop', answer: most(B.answerCap), loopEvery: own(B.loopEvery), lead,
-    delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0,      // seconds between a post and its answer (@AIResponseDelay; 13 December)
+    delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0,      // seconds between a post and its answer (@AIResponseDelay)
     length: on(B.lengthShort) ? 'short' : on(B.lengthLong) ? 'long' : 'standard', effort: on(B.effortHigh) ? 'high' : on(B.effortMedium) ? 'medium' : on(B.effortLow) ? 'low' : '',
     timeout: on(B.timeout30) ? 30 : on(B.timeout1) ? 60 : on(B.timeout2) ? 120 : 0, retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
     askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
     actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
-    line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine; 18 December 2026): told where nothing is chosen
+    line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine): told where nothing is chosen
     inNote: { answer: amounts.get(B.answerCap) || null, maxModels: amounts.get(B.maxModels) || null } };      // what the note itself says, for the words that say why
 }
 // a number as a member writes one: "2.50", "$2.50", "US$ 1,200", "3 models". Null where it does not begin with one

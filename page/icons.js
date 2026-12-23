@@ -30,7 +30,7 @@
   let tries = 0, started = false;                           // started: the reader is known and the page has been drawn for them
   const probe = setInterval(() => {
     // the kit's icons are drawn in place of the small set's; before the page's first drawing there is nothing to draw again,
-    // and drawing then would be for a visitor: a member saw the sign-in screen for a moment (Shervin, 9 December)
+    // and drawing then would be for a visitor: a member saw the sign-in screen for a moment
     if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); if (started) render(); } else if (++tries > 20) clearInterval(probe);
   }, 300);
 

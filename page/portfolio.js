@@ -1,4 +1,4 @@
-  /* ---------- Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm) ----------
+  /* ---------- Listings, People, Reservations and Channels ----------
      What a member's PMS connections brought in, opened for them by the server (portfolio.js). Listings come whole and
      are filtered here, so a filter answers at once and a mass change takes exactly what it shows; people and bookings
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first

@@ -1,5 +1,5 @@
-// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter), as it was named on 15 December 2026. Until then this file was pmsimport.js.
-// What a PMS import writes on the ledger (Shervin, 8 December 2026). apps/3900164.js knows a member's connections and asks the
+// App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What a PMS import writes on the ledger. apps/3900164.js
+// knows a member's connections and asks the
 // PMS; an adapter (apps/43017.js) turns each answer into a record of the one shape (apps/3900164.pmsmodel.js); this file writes those
 // records as users and links, and reads them back for the member they belong to. Nothing here has a table of its own.
 //
@@ -20,11 +20,11 @@
 //                    brought in: the same objects, now also under the new connection, with its own values. Nothing twice
 //   a second run     a record whose fingerprint has not changed writes nothing. One that changed writes only the
 //                    values that changed: the new link, and a void of the old one
-//   who holds it     (Shervin, 9 December, 2:44 am: this replaces the three holders below.) Every user an import makes is
+//   who holds it Every user an import makes is
 //                    placed under its connection, and under nothing else: one link. The connection itself is placed
 //                    under its site, its company and the member who made it. So whose a thing is reads through its
 //                    connection, and a post names its connection alone.
-//   (before)         every run had three holders (Shervin, 8 December): the site its connection was made on, which is a
+//   (before)         every run had three holders: the site its connection was made on, which is a
 //                    user (@TalkToGenieAI for talktogenie.ai); the company the connection imports for; and the member the
 //                    run is made for. Each chain of the run carries the site as its domain, and every user the import
 //                    makes (an object, an option, a field) is placed under each of the three, the way a member who signs
@@ -32,7 +32,7 @@
 //                    that one of them does not hold yet is placed under it, even when nothing else changed. Where the
 //                    company is the site's own user there are two holders, and nothing is placed twice
 //   reading          only the member who made the connection, through apps/3900164.js. A value opens with its writer's key
-//   a post           what is conversational and takes space is a post, not a user (Shervin, 8 December): a conversation
+//   a post           what is conversational and takes space is a post, not a user: a conversation
 //                    with its messages, a guest's review, a saved reply. It is written by the connection through the site's
 //                    own way of publishing (publish.js), so it is a post like any other: its words, then a line for each
 //                    thing it names. It names its site and its company with a plain @; it is limited to the connection's
@@ -49,7 +49,7 @@
 //                    post shows in a list; neither says anything about the record. Words that came from a PMS are made
 //                    inert first: an @ or a # in what a guest wrote names nobody and makes no post. A saved reply too
 //                    long for one post goes on in parts, each answering the first
-//   a thread         (Shervin, 9 December.) A conversation is not one post but a thread of them: each message is a post of
+//   a thread A conversation is not one post but a thread of them: each message is a post of
 //                    its own, written in the name of whoever sent it, and each answers the one before it. The first message
 //                    starts the thread and stands for the whole: it names what the thread is about. A review is a thread
 //                    too: the guest's words, then the host's answer.
@@ -162,10 +162,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const ids = () => made('the model of the connections', idsRead);
   // @Loops, found by the handle it was born with: a post that references it is a loop
   const loopsId = async () => N((await idsOf(q, ['Loops'])).loops) || 0;
-  // Brought in by a loop's run (Shervin, 16 December 2026, 12:10 pm, greenlighting "Should posts your Guesty sync loop brings in
-  // reply to the loop?"): a new record's first post answers the loop with a +# line, so it is traced to the loop that brought it,
-  // as every post a loop's agent writes is. Written again later (`post`, the post it was), it keeps the loops it answered, as it
-  // keeps who has a task. Like those lines, they are no part of its print: the PMS's record is the same with them or without them.
+  // Brought in by a loop's run: a new record's first post answers the loop with a +# line, so it is traced to the loop that
+  // brought it, as every post a loop's agent writes is. Written again later (`post`, the post it was), it keeps the loops it
+  // answered, as it keeps who has a task. Like those lines, they are no part of its print: the PMS's record is the same with them
+  // or without them.
   async function loopLines(run, c, post) {
     if (!post) return c.loop && c.loop.hashtag ? ['+#' + c.loop.hashtag] : [];
     const rows = await run(`SELECT DISTINCT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
@@ -216,8 +216,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys();
     const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values(), ...at.choice.values()].filter(Boolean)])).map(r => [N(r.id), r.cover]));
-    // what this run brings in is placed under its connection, and under nothing else (Shervin, 9 December): the connection
-    // is what sits under its site, its company and its member
+    // what this run brings in is placed under its connection, and under nothing else: the connection is what sits under
+    // its site, its company and its member
     const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [N(conn.id)];
     if (N(me && me.id) && !(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [N(me.id), conn.id, INCLUDE])).length)
       await write(run => addMany(run, site.id, N(me.id), [link(N(me.id), conn.id)]));      // a connection made before this was so: placed under its member, by the member
@@ -274,10 +274,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- a connection that makes nothing of its own ---------- */
-  // A pricing tool prices the listings of a PMS (Shervin, 9 December): what it holds is written on the listing a PMS
-  // connection of the same company already brought in, and never as a new one. A record of it says which PMS its listing is
-  // of and the id that PMS gave it (`rec.at`); the listing is found by the blind index the PMS connection wrote for it.
-  // What each of these connections holds of a kind: { connection → { blind → the object } }.
+  // A pricing tool prices the listings of a PMS: what it holds is written on the listing a PMS connection of the same
+  // company already brought in, and never as a new one. A record of it says which PMS its listing is of and the id that PMS
+  // gave it (`rec.at`); the listing is found by the blind index the PMS connection wrote for it. What each of these
+  // connections holds of a kind: { connection → { blind → the object } }.
   async function heldBy(kindId, conns) {
     const by = new Map(conns.map(id => [N(id), new Map()]));
     if (by.size && kindId) for (const r of await q(`SELECT l.user_out, l.num, l.creator FROM mench.links l WHERE l.user_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, [...by.keys()], INCLUDE]))
@@ -360,11 +360,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- fields an operator added in their PMS ---------- */
-  // Two kinds of them (Shervin, 14 December 2026): on a listing (ListingCustomFields) and on a booking
-  // (ReservationCustomFields). A field is a user under its kind's list; a connection marks the fields it has with a link
-  // from the list to the field, written by the connection, its value the field's id at the PMS on the first line and the
-  // name the PMS gives it on the second. That mark is the field's mapping: the user it is marked on is the user its values
-  // are written from. The same name in another connection is the same user, until a member maps it to another.
+  // Two kinds of them: on a listing (ListingCustomFields) and on a booking (ReservationCustomFields). A field is a user
+  // under its kind's list; a connection marks the fields it has with a link from the list to the field, written by the
+  // connection, its value the field's id at the PMS on the first line and the name the PMS gives it on the second. That
+  // mark is the field's mapping: the user it is marked on is the user its values are written from. The same name in
+  // another connection is the same user, until a member maps it to another.
   const markOf = v => { const [id = '', name = ''] = String(v || '').split('\n'); return { id: id.trim(), name: name.trim() }; };
   // { the field's id at the PMS → its user }, for this connection and this kind: read from the links that mark each one as its own.
   async function customOf(c, born = 'ListingCustomFields') {
@@ -386,8 +386,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // defs: [{ id, name, type: text | decimal | date }]
   async function ensureCustom(c, defs, born = 'ListingCustomFields') {
     const cf = await customOf(c, born), spec = M.KINDS[born], out = { made: 0, marked: 0, same: 0, moved: 0 };
-    // a field this connection marked under the other kind before the two were told apart (all were a listing's until 14 December):
-    // its mark is moved here, on the same user, so the values it holds stay where they are
+    // a field this connection marked under the other kind before the two were told apart: its mark is moved here, on the same
+    // user, so the values it holds stay where they are
     const others = await Promise.all(Object.keys(M.KINDS).filter(b => b !== born && M.KINDS[b].as === 'field' && c.at.kind.get(b)).map(b => customOf(c, b)));
     const todo = defs.map(d => ({ id: String(d.id), name: whole(String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim(), type: M.TYPE[d.type] || M.TYPE.text })).filter(d => d.id && d.name);
     for (let i = 0; i < todo.length; i += 10) await write(async run => {
@@ -423,7 +423,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return out;
   }
 
-  /* ---------- mapping a connection's custom fields (Shervin, 14 December 2026) ----------
+  /* ---------- mapping a connection's custom fields ----------
      "The custom field mapping is essentially giving the user a clear view of what corresponding users have been created in
      the Mench protocol to represent those custom fields." For one connection and one kind of field: each field as the PMS
      calls it, the user it is mapped to, its type, how many of the connection's records hold a value in it, and the fields of
@@ -473,9 +473,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return out;
   }
   // And what each of those records is placed under: its tags, amenities, channels and types, and the owners and the multi-unit it
-  // belongs to (Shervin, 22 December 2026, 2:05 pm: the look at the listings "compares everything"). `apart(rec, obj)` gives '' where
-  // the record as the app gives it is placed as the ledger has it, else the name of the choice, or of the kind, that differs.
-  // `kinds`: the kinds the connection reads: a choice its member left out of the import is not compared.
+  // belongs to. `apart(rec, obj)` gives '' where the record as the app gives it is placed as the ledger has it, else the name of
+  // the choice, or of the kind, that differs. `kinds`: the kinds the connection reads: a choice its member left out of the import
+  // is not compared.
   async function placesOf(connId, born, kinds) {
     const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born], under = new Map(), choices = [], kin = [];
     if (!kindId || !spec || spec.as !== 'object') return () => '';
@@ -579,9 +579,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       for (const id of new Set((list || []).filter(Boolean).map(String))) { const h = held.map.get(blindOf(c, c.at.kind.get(target), id)); if (h) found.push(h.id); else if (target === born) waits = true; }
       rel[target] = [...new Set(found)].sort((a, b) => a - b);
     }
-    // Tied together, not only brought in (Shervin, 9 December). What names a booking belongs to that booking's listings and
-    // guest as well, and what names a unit of a multi-unit belongs to the multi-unit too, whether the PMS repeated them
-    // on this record or not: a conversation is found from its booking, from the listing itself and from the guest.
+    // Tied together, not only brought in. What names a booking belongs to that booking's listings and guest as well, and
+    // what names a unit of a multi-unit belongs to the multi-unit too, whether the PMS repeated them on this record or not:
+    // a conversation is found from its booking, from the listing itself and from the guest.
     const takes = t => !!(spec.rel && spec.rel[t] && !spec.rel[t].over);
     if (born !== 'Reservations' && (rel.Reservations || []).length && (takes('Listings') || takes('Guests'))) {
       const booked = await bookedOf(c, rel.Reservations);
@@ -620,10 +620,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const customs = (c, born, rec) => { const k = M.CUSTOM[born]; return !k || c.left.has(k) || !c.at.kind.get(k) ? [] : (rec.custom || []); };
   // A record's fingerprint: what is written of it, and nothing else. A value in a field the connection has not mapped (one its
   // operator added at the PMS since the fields were last read, or a booking's field that sits on a listing) is not written, so it
-  // is not counted either. It was, until 15 December 2026: a listing read in that gap kept a fingerprint that held the value
-  // while the ledger did not, every later read found it "the same", and the value never arrived (Shervin, 8:17 am: the Cleaning
-  // Task Template of 688ABOT-2903 and of some thirty other listings, set in Guesty an hour before its new fields were first read).
-  // `cf`: the connection's fields of this kind (customOf), or null where they are not read.
+  // is not counted either. Counted, it would leave a listing read in that gap with a fingerprint that holds the value while the
+  // ledger does not: every later read would find it "the same", and the value would never arrive. `cf`: the connection's fields
+  // of this kind (customOf), or null where they are not read.
   const print = (c, born, rec, s, cf = null) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(),
     customs(c, born, rec).filter(x => cf && cf.byId.has(String(x.id))).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
 
@@ -668,10 +667,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch);
     const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
-    // the values the ledger holds, by this connection, in the mapped fields of the records of one page: { object → { field user → [text] } }
-    // (a listing is checked in every field it holds, since 15 December 2026, 9:05 am: "every other field that we've imported, such as
-    // activated on PMS, active, listed ... if those values change, we're getting the value change as well". There are few listings
-    // and they are what Genie acts on; the other kinds are checked in their custom fields, as before)
+    // the values the ledger holds, by this connection, in the mapped fields of the records of one page: { object → { field user →
+    // [text] } } (a listing is checked in every field it holds: there are few, and they are what Genie acts on. The other kinds
+    // are checked in their custom fields)
     const whole = born === 'Listings', checked = [...new Set([...(cf ? cf.byId.values() : []), ...(whole ? fieldIds : [])])];
     const heldCustom = async recs => {
       const out = new Map();
@@ -1020,10 +1018,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const had = held.get(part.blind), text = postLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
                 if (had && had.print === print) { if (part.k === 1) { head = had.post; if (t.mark) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
-                // written the way a member's post is: read, limited, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
-                // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
-                // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
-                // its end where they were, so who has it stays as it was. They are no part of its print.
+                // written the way a member's post is: read, limited, and wired by the site's own publishing. One brought in by an
+                // earlier connection to this account is changed in place A task someone took: being given a task is a _@ line on
+                // its post, added by the member, not by the connection. When the PMS changes the task and it is written again,
+                // those lines are written with it, at its end where they were, so who has it stays as it was. They are no part of
+                // its print.
                 const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in, l.type FROM mench.links l WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('l')}`, [had.post, givenTo.TYPES(), [c.by, ...c.kin]])).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.type.mark || givenTo.MARK) + N(r.user_in)) : [];
                 // the loop whose run brought it in, answered by its first post (loopLines)
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.post);
@@ -1067,11 +1066,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- a record its app has deleted ---------- */
-  // Shervin, 22 December 2026, 2:05 pm: "Mench follows Guesty's delete calls and marks those records as gone." Nothing is taken off
-  // the ledger: the record keeps all it held, and is marked with when it was found gone, under @PMSDeletedAt. What was active or
-  // listed is neither from then on, and a task is cancelled. One its app gives again is written as it is then, and the mark goes.
-  // A mark is only ever set on what the app itself says it no longer has (apps/3900164.js, goneNow): never on a list's silence.
-  // The marks on these posts, by this connection: Map(post → the link that marks it). An object's mark is a value of its own.
+  // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, under
+  // @PMSDeletedAt. What was active or listed is neither from then on, and a task is cancelled. One its app gives again is written
+  // as it is then, and the mark goes. A mark is only ever set on what the app itself says it no longer has (apps/3900164.js,
+  // goneNow): never on a list's silence. The marks on these posts, by this connection: Map(post → the link that marks it). An
+  // object's mark is a value of its own.
   async function goneMarks(c, list) {
     const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))];
     if (!f || !want.length) return new Map();
@@ -1156,10 +1155,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const b = blindOf(c, kindId, String(ref.id)), h = (await identOf(c, ref.kind)).map.get(b);
     return h ? h.id : (await elderOf(c, ref.kind)).get(b) || 0;
   }
-  // Whoever an email names, by their address (Shervin, 9 December: an email has no booking to go by, so its sender is looked
-  // for on the ledger). Someone one of the member's connections already holds under that address is that same user: a
-  // guest a PMS connection brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone
-  // the ledger does not hold yet becomes a contact of this connection's own, with the address kept as a guest's is.
+  // Whoever an email names, by their address (an email has no booking to go by, so its sender is looked for on the ledger).
+  // Someone one of the member's connections already holds under that address is that same user: a guest a PMS connection
+  // brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone the ledger does not hold
+  // yet becomes a contact of this connection's own, with the address kept as a guest's is.
   async function mailed(c, ref) {
     const email = sitekey.email(ref.email);
     if (!email) return 0;
@@ -1176,11 +1175,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     c.mailed.set(email, r ? N(r.id) : 0);
     return r ? N(r.id) : 0;
   }
-  // Whoever a text, a call or a chat message names, by their number (Shervin, 9 December: Twilio and WhatsApp). As with an
-  // email: someone one of the member's connections already holds under that number (a guest a PMS brought in, a contact)
-  // is that same user, and nobody is made twice. Someone the ledger does not hold becomes a contact of this connection's
-  // own, the number kept as a guest's is. Where WhatsApp does not share a person's number, the contact is kept by the
-  // id WhatsApp gives that person for this business (`wa`), so their chat stays one person's.
+  // Whoever a text, a call or a chat message names, by their number (Twilio and WhatsApp). As with an email: someone one of the
+  // member's connections already holds under that number (a guest a PMS brought in, a contact) is that same user, and nobody is
+  // made twice. Someone the ledger does not hold becomes a contact of this connection's own, the number kept as a guest's is.
+  // Where WhatsApp does not share a person's number, the contact is kept by the id WhatsApp gives that person for this business
+  // (`wa`), so their chat stays one person's.
   // A number is never matched to a member of Mench here: who signs in with a number is not something an import may learn
   // from writing to it. Whether whoever wrote in is a member is looked up when it is asked (apps/3541686.messaging.js), and kept nowhere.
   async function phoned(c, ref) {
@@ -1438,8 +1437,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]))];
     const users = new Map((others.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [others]) : []).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
-    // who holds what these connections bring in: the connections themselves (Shervin, 9 December), and for what was brought in before that, their sites. An object's
-    // place under one is said apart: it is not a choice of the object
+    // who holds what these connections bring in: the connections themselves, and for what was brought in before that, their
+    // sites. An object's place under one is said apart: it is not a choice of the object
     const sites = new Set([...mine.map(N).filter(Boolean), ...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = users.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it

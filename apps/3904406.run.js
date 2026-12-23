@@ -39,11 +39,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     return out;
   }
   // ---- what a loop's agent may read, and whom a loop may email: both by the authority of the loop's writer ----
-  // (Shervin, 12 December 2026, 1:46 pm: "Real ledger numbers for the agent would be available only if the user initiating
-  // the loop (who is the creator of the post) has the authority, the superpower of ideation ... The email function should
-  // be available to anyone as long as that user can reference the users and posts, and they have authority over them by
-  // either following them, or creating them, or belonging to them." At 3:53 pm he narrowed whom a loop may email to the
-  // lists its writer made or administers: see loopAudience.)
+  // (whom a loop may email is narrower: see loopAudience)
   // The ledger's totals now and seven days ago. "Before" counts what is here today and was already here then.
   async function ledgerWeek() {
     const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE time <= now() - interval '7 days') AS chains0,
@@ -54,13 +50,9 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {
-    // Whether its answer is emailed is said by the AI command the post references, @EmailAnswer (harness.js). Until 13
-    // December 2026, 4:27 pm, the word "email" among the post's own words said so, a test of this code that sent mail to
-    // its members: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as
-    // a Mench user ... create new users to identify that logic" (Shervin). No word of a loop written since is read for it.
-    // A loop written before @EmailAnswer was could not reference it, and is read as it was written (apps/3904406.js, emails):
-    // without that the loops that emailed stopped the moment the command was made, and #MondayChainReport's first run,
-    // that evening at 5:01 pm, sent nothing. Its words are read only where the reference is not there.
+    // Whether its answer is emailed is said by the AI command the post references, @EmailAnswer (harness.js). No word of a
+    // loop written since is read for it. A loop written before @EmailAnswer was could not reference it, and is read as it was
+    // written (apps/3904406.js, emails): its words are read only where the reference is not there.
     const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
     const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
     const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
@@ -75,11 +67,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
   // a team they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
   // which. A limit of another kind is not followed yet: the writer alone is written to.
-  // (Shervin, 12 December 2026, 3:53 pm: "as long as the parent list of those users is controlled, created, and admined by
-  // the user who is initiating the email to be sent, that's okay ... Otherwise, they don't have the authority to send that
-  // email to that group of users. Depending on who creates what domain, what user, and what collection of users, they
-  // would have authority to send newsletters, communication, email, and text to their own users." Until then following a
-  // user, or being placed under it, was authority too (1:46 pm); any member can follow most users, so that is taken back.)
+  // (following a source is no authority: any member can follow most sources)
   const LOOP_EMAIL_MOST = 200;
   async function loopAudience(me, post) {
     const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
@@ -161,13 +149,12 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
     } else try {
       if (!byHand) marker = await write(loops.STARTED);
-      // What the agent is told, by its writer's authority (Shervin, 12 December, 1:46 pm): the ledger's numbers only where the
-      // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
+      // What the agent is told, by its writer's authority: the ledger's numbers only where the writer holds the superpower of
+      // Ideation, since an agent may read no more than the member it answers for.
       const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
       const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`), briefed = brief.told;
       // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
-      // itself (checkout.js), before any agent it names is asked, and tells that agent what it did (Shervin, 14 December 2026,
-      // 10:42 pm: "read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks")
+      // itself (checkout.js), before any agent it names is asked, and tells that agent what it did
       try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
         if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }
@@ -186,16 +173,19 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const ended = new Map(); let settle = () => {};
     if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.post, hashtag: loop.hashtag }); }
       catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
-    // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
+    // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new
+    // ones
     if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
-    // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
+    // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs
+    // (apps/7687070.js)
     if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
       catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }
-    // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js; Shervin, 16 December 2026, 1:48 am)
+    // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS,
+    // with a task for each (apps/7703989.js)
     if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.post)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
       catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the unassigned reservations were not checked: it did not work this time'] }]; }
-    // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating (Shervin, 13 December 2026, 11:34 pm)
+    // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating
     if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
       catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the live pages were not read: it did not work this time'] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
@@ -211,10 +201,10 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     await settle();                                              // all of them may have ended while the view was being written
     return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
   }
-  // Live ratings (Shervin, 13 December 2026, 11:34 pm; apps/3900252.livepages.js): the live page of every listing Genie is on for, on every
-  // channel it has a page address for, opened one at a time for each site (two seconds between two pages of one site, the
-  // sites side by side), and what each says written as the loop's writer (portfolio.setLive). A listing live on a channel
-  // with no page address needs attention in Channels, which says so by itself; the run counts them.
+  // Live ratings (apps/3900252.livepages.js): the live page of every listing Genie is on for, on every channel it has a page
+  // address for, opened one at a time for each site (two seconds between two pages of one site, the sites side by side), and what
+  // each says written as the loop's writer (portfolio.setLive). A listing live on a channel with no page address needs attention
+  // in Channels, which says so by itself; the run counts them.
   async function liveRatingsRun(site, me) {
     const got = await portfolio.liveTargets(me);
     if (!got) return { found: [], trouble: ['the live pages were not read: the listings are still being read'] };
@@ -229,19 +219,19 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     if (read.length) found.push('read ' + read.length + ' of ' + many(out.length, 'live page', 'live pages') + (wrote.changed ? ': ' + many(wrote.changed, 'rating', 'ratings') + ' new or changed' : ': no rating changed') + (wrote.back ? ', ' + many(wrote.back, 'page', 'pages') + ' back' : ''));
     if (lost.length) found.push(many(lost.length, 'page is', 'pages are') + ' gone or closed' + (wrote.gone ? ' (' + wrote.gone + ' newly)' : ''));
     if (got.nopage) found.push(many(got.nopage, 'listing has', 'listings have') + ' no page address on a channel');
-    // a listing whose live rating fell below the line for a reset gets its task, by itself (Shervin, 14 December 2026, 1:02 am)
+    // a listing whose live rating fell below the line for a reset gets its task, by itself
     const resets = await portfolio.resetTasks(site, me).catch(e => { console.error('[channels] the reset tasks were not made: ' + quiet(e)); return { made: 0 }; });
     if (resets.made) found.push(many(resets.made, 'reset task', 'reset tasks') + ' made');
-    if (wrote.shown || wrote.missing) found.push('license numbers shown on ' + many(wrote.shown, 'live page', 'live pages') + (wrote.missing ? ', not on ' + wrote.missing : ''));      // Licenses (14 December 2026)
+    if (wrote.shown || wrote.missing) found.push('license numbers shown on ' + many(wrote.shown, 'live page', 'live pages') + (wrote.missing ? ', not on ' + wrote.missing : ''));      // Licenses
     for (const [k, n] of refused) trouble.push(k.replace(/ \(/, ': ' + many(n, 'page', 'pages') + ' not read (') );
     if (!out.length && !got.nopage) found.push('no listing has a page address on any channel');
     console.log('[channels] live pages for member ' + me.id + ': ' + out.length + ' opened, ' + read.length + ' read, ' + lost.length + ' gone, ' + [...refused].map(([k, n]) => k + ' ' + n).join(', ') + (got.nopage ? ', ' + got.nopage + ' with no page address' : ''));
     return { found, trouble };
   }
-  // The loops that reference an app (Shervin, 13 December 2026, 11:38 pm): "If we load the app, that app indicates the loop,
-  // so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency." The
-  // member's own loops (every loop, for an administrator) whose post references the app's user, by the handle it was born
-  // with, or a user that does the app's work inside a loop (loops.about: @NewModels, for All Models).
+  // The loops that reference an app: "If we load the app, that app indicates the loop, so they can click on it, go to the
+  // loop, and see the loop to understand what's happening at what frequency." The member's own loops (every loop, for an
+  // administrator) whose post references the app's user, by the handle it was born with, or a user that does the app's work
+  // inside a loop (loops.about: @NewModels, for All Models).
   async function loopsOfApp(me, app) {
     const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
     if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
@@ -267,14 +257,15 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG6myd', "Choose it under AI Orchestrator in your profile and {} goes first when a note asks several AI models to rank the same things, where it is one of those asked: it lists the things, each a source on Mench, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
     if (made.users) { beat.at = 0; console.log('[ai] ' + made.users + ' choices of who goes first written'); }
   }
-  // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again (Shervin, 12 December
-  // 2026). Which loops are owed a run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the
-  // ledger, and the run itself (loopRun).
+  // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again. Which loops are owed a
+  // run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the ledger, and the run
+  // itself (loopRun).
   const loopClockOf = require('./3904406.loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
   // how a run stands, by the source its view names (apps/3904406.js, STATES): { of: a state → its source, at: a source → its state }
   const runStates = () => made('the states of a run', async () => { const got = await born.idsOf(q, Object.values(loops.STATES)), of = {}, at = new Map();
     for (const [state, h] of Object.entries(loops.STATES)) { const id = Number(got[h.toLowerCase()]) || 0; if (id) { of[state] = id; at.set(id, state); } } return { of, at }; });
-  // a view that says a run was cut off, and is made again, is no word on how a run ended: by the source it names, or by the words it began with until 22 December 2026
+  // a view that says a run was cut off, and is made again, is no word on how a run ended: by the source it names, or by the words
+  // an older one begins with
   const NOT_CUT = (id, words, l = 'l.') => `${l}user_out IS DISTINCT FROM ${id} AND NOT (${l}user_out IS NULL AND coalesce(${l}value, '') LIKE ${words})`;
   // the newest view of each of these loops that says how a run stands or ended: { post → { id, num, value, state } }
   async function loopLast(posts) {
@@ -331,11 +322,12 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     if (before) args.push(before);
     const states = await runStates(), rows = await q(`SELECT l.id, l.value, l.user_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
       WHERE l.post_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND (coalesce(l.value, '') <> '' OR l.user_out IS NOT NULL)" : ''} ORDER BY l.id DESC LIMIT $3`, args);
-    // until 11 December every run was written as the loop's writer: one by hand said so in its words. Since then who wrote it is who started it
+    // the oldest runs were all written as the loop's writer: one by hand said so in its words. Since then who wrote it is who
+    // started it
     const [since] = app ? await q(`SELECT min(id) AS id FROM mench.links WHERE type = $1 AND creator = $2`, [type, app]) : [], from = since && since.id ? Number(since.id) : Infinity;
     const all = rows.map(r => { const v = loopRead(r, states), hand = v.hand || (Number(r.creator) !== app && Number(r.id) > from);
       return { id: String(r.id), at: r.time, said: v.said, state: v.state, cut: v.cut, hand, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
-    const fit = only === 'said' ? all.filter(v => v.state !== 'none') : only ? all.filter(v => v.state === only) : all;      // said: every view with something to say (Shervin, 12 December: the ones a history opens on)
+    const fit = only === 'said' ? all.filter(v => v.state !== 'none') : only ? all.filter(v => v.state === only) : all;      // said: every view with something to say (the ones a history opens on)
     return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
   }
   // how many views a loop has, and how many of each kind
@@ -357,11 +349,11 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       const refs = await loopRefs(loop.post), conns = await connsOf(refs);
       const seen = await loopViews(loop.post, { limit: 6 }), count = await loopCount(loop.post), stop = paused.get(loop.post);
       const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
-      const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full (14 December)
+      const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
         cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
-        // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI apps,
-        // the connections, and New Models (Shervin, 14 December 2026, 2:18 am)
+        // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI
+        // apps, the connections, and New Models
         asks: [...(await ai.modelsAmong(refs).catch(() => [])), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
     }
     const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];

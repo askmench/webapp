@@ -1,8 +1,8 @@
-  /* Model Arena (apps/7694832.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): the posts several
-     models answered for a member, each opened side by side: the answer, its tokens, its cost and its seconds, and the star
-     that picks the best (@BestAnswer, as on AI Usage). The names can be hidden until the best is picked: that is the
-     member's own choice, kept for them on the ledger (keeps.js). A review or a consensus is asked by a post
-     the member publishes: the buttons only open the writing window with the reference in place. */
+  /* Model Arena (apps/7694832.js): the posts several models answered for a member, each opened side by side: the answer,
+     its tokens, its cost and its seconds, and the star that picks the best (@BestAnswer, as on AI Usage). The names can be
+     hidden until the best is picked: that is the member's own choice, kept for them on the ledger (keeps.js). A review or
+     a consensus is asked by a post the member publishes: the buttons only open the writing window with the reference in
+     place. */
   const ma = { data: null, one: null, get blind() { return !!(ME && ME.kept && ME.kept.blind); } };
   const maCost = c => Object.values(c || {}).map(v => cash(v)).join(', ');      // what it cost, as AI Usage writes an amount
   const maLetter = i => String.fromCharCode(65 + (i % 26));

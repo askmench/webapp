@@ -1,8 +1,7 @@
-  /* Payroll's reimbursements (apps/7687070.reimburse.js). Until 16 December 2026, 4:29 am, the app Expenses; Shervin then:
-     "Reimbursement, which should be the new name we give to expenses ... Reimbursements has a plus sign where you can add
-     reimbursements." The form the plus opens: the amount, in the project's currency; the property, found by typing its
-     nickname, title or address among the listings Genie is on for; a title; and a photo of the receipt, sent first and kept
-     sealed. All four are needed. Sent, it is a post that Payroll pays back in the period it was written in. */
+  /* Payroll's reimbursements (apps/7687070.reimburse.js). The form the plus opens: the amount, in the project's currency;
+     the property, found by typing its nickname, title or address among the listings Genie is on for; a title; and a photo
+     of the receipt, sent first and kept sealed. All four are needed. Sent, it is a post that Payroll pays back in the
+     period it was written in. */
   const ex = { project: '', listing: null, receipt: null, busy: false, data: null, hot: -1, open: false };
   // /expenses, where Expenses was: Payroll, with the form open
   views.expenses = async () => { document.title = W('Expenses') + ' | ' + SITE.name; ex.open = true; history.replaceState(null, '', urlOf('payroll') + '?add=1'); return views.payroll(); };

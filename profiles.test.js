@@ -11,8 +11,8 @@ for (const [t, v] of good) assert.strictEqual(fits(t, v, 'It'), '', v + ' should
 for (const [t, v] of bad) assert.ok(/^It is /.test(fits(t, v, 'It')), v + ' should not fit');
 console.log((good.length + bad.length) + ' profile checks passed');
 
-// A site's Default Left Menu (16 December 2026): a field whose data type is @DataMenuApps is answered by checking apps.
-// A fake ledger answers the questions the profile asks; the menu's apps and their saving are the server's (leftmenu.js).
+// A site's Default Left Menu: a field whose data type is @DataMenuApps is answered by checking apps. A fake ledger
+// answers the questions the profile asks; the menu's apps and their saving are the server's (leftmenu.js).
 (async () => {
   const INCLUDE = 4230, SITE_KIND = 14870, PROFILE = 42775, FIELD = 900, MENU_TYPE = 901;
   const run = async (sql) => {
@@ -48,7 +48,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   await assert.rejects(P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['77'] } } }), e => e instanceof Say && /needs at least one app/.test(e.message)); n++;
   assert.strictEqual(await P.save(run, site, member, u, { fields: { [FIELD]: { options: ['5'] } } }), 0); n++;
   assert.strictEqual(saved.length, 0); n++;
-  // the widgets (16 December, 1:35 am): sent to the page with the apps; the order of both is what the page sends
+  // the widgets: sent to the page with the apps; the order of both is what the page sends
   const sw = P.shown(p).profiles[0].fields[0].widgets;
   assert.deepStrictEqual(sw.map(w => [w.name, !!w.on]), [['AI Chats', true], ['Trending Posts', false]]); n++;
   await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['9', '5'], widgets: ['72', '70'] } } });
@@ -60,7 +60,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   console.log(n + ' Default Left Menu checks passed');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });
 
-// The start-up survey counts a Default Left Menu as shown, not as a field with an unknown data type (16 December 2026)
+// The start-up survey counts a Default Left Menu as shown, not as a field with an unknown data type
 (async () => {
   const q = async (sql) => /SELECT l\.user_out AS id FROM mench\.links l WHERE l\.user_in = ANY/.test(sql) ? [{ id: 901 }]
     : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'chaindomain', id: 14870, dynamic: true, field: false, types: null },

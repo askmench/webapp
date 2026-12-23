@@ -1,4 +1,4 @@
-  /* ---------- Map custom fields (Shervin, 14 December 2026) ----------
+  /* ---------- Map custom fields ----------
      A connection whose PMS has custom fields says how many it has of each kind, bookings' and listings', and opens a window
      that maps them: each field as the PMS names it, the user on Mench it is mapped to, how many records hold a value in it,
      and which fields of the member's other connections are mapped to the same user. Its member maps a field to another. */
@@ -6,8 +6,7 @@
   const pmsCfLine = c => !c.custom || !c.custom.length ? '' : '<p class="pmsev">' + coverIcon('🧩', 'puzzle-piece') + '<span>' + Hx('SayCustomFields7o5k', "Custom fields:")
     + ' ' + c.custom.map(k => Hx('SayOn2yf6', "{} on {}", n(k.n), pmsCfKind(k.born)) + (k.perm === 'none' ? ' <span class="dim">(' + Hx('SayNotSynced', "Not synced") + ')</span>' : '')).join(', ') + '</span>'
     + '<button type="button" class="btn small line" data-pmscf="' + esc(c.handle) + '">' + Hx('SayMapCustomFields', "Map custom fields") + '</button></p>';
-  // the button over Live Connections (Shervin, 14 December 2026, 4:49 pm: "a list of all the custom fields imported from each PMS
-  // so I can browse them in a modal and see the mapping users that are created"): there when a connection of the member's has any
+  // the button over Live Connections: there when a connection of the member's has any
   const pmsCfAllBtn = mine => { const t = (mine || []).reduce((s, c) => s + (c.custom || []).reduce((a, k) => a + (Number(k.n) || 0), 0), 0);
     return t ? '<button type="button" class="btn small line cnxcf" data-pmscf="">' + coverIcon('🧩', 'puzzle-piece') + '<span>' + Hx('SayCustomFields7p3s', "Custom Fields") + '</span><b>' + n(t) + '</b></button>' : ''; };
   const pmscf = { data: null, tab: '', q: '', edit: '', conns: [] };
@@ -140,7 +139,7 @@
     toast(sel.value === 'none' ? Tx('SayIsNoLongerSyncedWhatWasBroughtInStays8oes', "{} is no longer synced. What was brought in stays", sel.getAttribute('aria-label')) : sel.value === 'write' ? Tx('SayReadAndWhatYouChangeHereIsSent7dij', "{}: read, and what you change here is sent", sel.getAttribute('aria-label')) : Tx('SayReadAndKeptInStep1dc3', "{}: read, and kept in step", sel.getAttribute('aria-label')));
     if (pmsHere()) render();
   });
-  // On the page of a PMS (Shervin, 9 December): the member's connections to it, each managed there as in the app, and a way to add one.
+  // On the page of a PMS: the member's connections to it, each managed there as in the app, and a way to add one.
   async function pmsOf(handle) {
     const r = await get('/api/pms').catch(() => null);
     if (!r || !r.ready) return '';

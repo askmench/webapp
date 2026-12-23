@@ -1,8 +1,8 @@
-  /* Background View (Shervin, 12 December 2026): everything the server does by itself, in one place. Each background job
-     is a user on the ledger, listed as @BackgroundJobs orders them, one line a job as a loop has one: how it stands, how
-     often it runs, when next and when last. Its line opens on what it is, what its last turns came to since this server
-     started, and the turns kept on the ledger (a failure, the turn that works again, a run by hand). Above the jobs, how
-     the server itself stands. The page reads again every fifteen seconds, and keeps open what was opened. */
+  /* Background View: everything the server does by itself, in one place. Each background job is a user on the ledger,
+     listed as @BackgroundJobs orders them, one line a job as a loop has one: how it stands, how often it runs, when next
+     and when last. Its line opens on what it is, what its last turns came to since this server started, and the turns
+     kept on the ledger (a failure, the turn that works again, a run by hand). Above the jobs, how the server itself
+     stands. The page reads again every fifteen seconds, and keeps open what was opened. */
   const bgWide = new Set();                                    // the jobs whose line stands open, by key, while the page is open
   const BG_BAD = new Set(['late', 'stuck', 'failing']);
   const BG_DOT = { ok: 'found', running: 'open', late: 'trouble', stuck: 'trouble', failing: 'trouble', waiting: 'never', paused: '' };
@@ -120,8 +120,8 @@
       : e2.state === 'did' ? e2.said : Tx('SayItRanAndHadNothingToDo', "It ran and had nothing to do"));
     if (route()[0] === 'backgroundview') bgTick();
   });
-  /* Background View (Shervin, 12 December 2026): what the server does by itself, for administrators: every background
-     job with how it stands, and the server's own state above them. See bgHTML. */
+  /* Background View: what the server does by itself, for administrators: every background job with how it stands, and
+     the server's own state above them. See bgHTML. */
   views.backgroundview = async () => {
     document.title = W('BackgroundView') + ' | ' + SITE.name;
     if (!ME) return signInFirst();

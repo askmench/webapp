@@ -1,6 +1,6 @@
-// App 6172865 on mench.com: Background View (@BackgroundView), as it was named on 15 December 2026. Until then this file was jobs.js.
-// Background jobs (Shervin, 12 December 2026, 4:47 pm): "Enable logs for background jobs and perhaps create another app
-// called Background View that allows visibility into background jobs for centralized monitoring and management."
+// App 6172865 on mench.com: Background View (@BackgroundView). Background jobs: "Enable logs for background jobs and perhaps
+// create another app called Background View that allows visibility into background jobs for centralized monitoring and
+// management."
 //
 // What the server does by itself, with no page behind it, was a handful of timers set where each was first needed: loops
 // looked at every twenty seconds, AI batches and agents' tasks every minute, Genie's invoices every hour. Each said

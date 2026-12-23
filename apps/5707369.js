@@ -1,7 +1,6 @@
-// App 5707369 on mench.com: A2A Agent (@A2AAgent), as it was named on 15 December 2026. Until then this file was a2aagent.js.
-// A2A agents, the second AI tool app Connectors speaks to (apps/3900164.js; Shervin, 10 December 2026: "A2A agent cards").
-// Like apps/5707023.js, this file knows how to ask one kind of service and nothing about the ledger: the address and the
-// token are handed in, and apps/3900164.js keeps both as private values on the connection.
+// App 5707369 on mench.com: A2A Agent (@A2AAgent). A2A agents, the second AI tool app Connectors speaks to (apps/3900164.js).
+// Like apps/5707023.js, this file knows how to ask one kind of service and nothing about the ledger: the address and the token
+// are handed in, and apps/3900164.js keeps both as private values on the connection.
 //
 //   What it is     an agent that speaks the Agent2Agent (A2A) protocol: it says who it is and what it can do in an
 //                  Agent Card, takes a message, and answers with a message or with a task it goes on working at. A
@@ -23,9 +22,9 @@
 //   The token      sent as the card says: "Authorization: Bearer <token>", or in the header its API key scheme names.
 //                  Where the card says nothing, as a Bearer token. A key the card wants in the address is not sent
 //
-// Read from the protocol's own repository (github.com/a2aproject/A2A: docs/specification.md and specification/a2a.proto,
-// releases 1.0.0 of 12 March 2026 and 1.0.1 of 26 May 2026) and from its reference SDK for Python (a2a-sdk 1.4.1, whose
-// compat/v0_3 holds the shapes of version 0.3), 10 December 2026. Two versions are spoken, in the JSON-RPC binding:
+// Read from the protocol's own repository (github.com/a2aproject/A2A: docs/specification.md and specification/a2a.proto, releases
+// 1.0.0 of 12 March 2026 and 1.0.1 of 26 May 2026) and from its reference SDK for Python (a2a-sdk 1.4.1, whose compat/v0_3 holds
+// the shapes of version 0.3), December 2026. Two versions are spoken, in the JSON-RPC binding:
 //   1.0   card: supportedInterfaces [{ url, protocolBinding: JSONRPC, protocolVersion: 1.0, tenant? }], securitySchemes
 //         { name: { httpAuthSecurityScheme: { scheme } | apiKeySecurityScheme: { location, name } | … } },
 //         securityRequirements [{ schemes: { name: { list } } }], skills [{ id, name, description, tags, examples }]

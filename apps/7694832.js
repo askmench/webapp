@@ -1,7 +1,6 @@
 // App 7694832 on mench.com: Model Arena (@ModelArena).
 'use strict';
-// Model Arena (Shervin chose it on 15 December 2026, the thirteenth of the twenty context ideas, and greenlit it on
-// 16 December): "A post answered by several models opens side by side: answer, tokens, cost and seconds for each, with
+// Model Arena: "A post answered by several models opens side by side: answer, tokens, cost and seconds for each, with
 // names hidden until you pick if you choose. Two commands: AI Review (one model checks another's answer) and AI Consensus
 // (one answer says where they agree and differ)."
 //
@@ -31,7 +30,8 @@ const MOST = { answers: 8, each: 6000, shown: 6000, list: 40, read: 400, title: 
 // What a model is told when a note asks for a review or a consensus
 const reviewText = a => skill('ReviewAnAnswer', { answer: a.hashtag, by: a.by });
 const consensusText = (question, answers) => skill('FindWhereAnswersAgree', { question, count: answers.length, answers: answers.map(a => ({ answer: a.hashtag, by: a.by, words: String(a.text || '').slice(0, MOST.each) })) });
-// An answer's own words: without the lines at its foot that only reference (what it answers, who asked, what it took, what it was told).
+// An answer's own words: without the lines at its foot that only reference (what it answers, who asked, what it took, what it
+// was told).
 // A post is referenced there alone on its line; a user may carry a value
 function wordsOf(text) {
   const lines = String(text || '').replace(/\r/g, '').split('\n'); let end = lines.length;
@@ -72,7 +72,8 @@ module.exports = ({ q, pub, ai, log = () => {} }) => {
       if (!a) throw new Say(Sx('SayThatIsNotANoteSeveralModelsAnsweredForYou', "That is not a note several models answered for you"));
       const names = await titleOf(me, [a.question, ...a.answers.map(x => x.post)]), head = names.get(a.question) || { id: 0, title: '', text: '' };
       const order = blindOrder(a.answers.map(x => x.post), head.id), picked = a.answers.some(x => x.best);
-      return { ...base, one: { question: a.question, title: head.title, text: head.text.slice(0, 1200), picked, cost: costOf(a.answers),
+      return { ...base, one: { question: a.question, title: head.title, text: head.text.slice(0, 1200), picked, cost:
+      costOf(a.answers),
         answers: order.map(tagOf => a.answers.find(x => x.post === tagOf)).map(x => { const n = names.get(x.post) || { text: '' };
           return { post: x.post, version: x.version, app: x.app, best: !!x.best, input: N(x.input) || 0, output: N(x.output) || 0, seconds: N(x.seconds) || 0, cost: x.cost || {}, text: n.text.slice(0, MOST.shown), more: n.text.length > MOST.shown }; }) } };
     }

@@ -5,14 +5,14 @@ const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
 module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
-  // Drafts and scheduling (Shervin, 8 December). A draft is a link of the hidden type @Draft at its writer: the words (and
-  // the poll with them) as its value, read by its writer alone (@Draft is under @PrivateValues, so no list shows it), and
-  // a draft that is to be published later carries its time as the link's number, in seconds. Nothing of a draft is a post
-  // until it is published.
-  const DRAFT_MOST = 50, DRAFT_AHEAD = 366 * 86400000;
+  // Drafts and scheduling. A draft is a link of the hidden type @Draft at its writer: the words (and the poll with them)
+  // as its value, read by its writer alone (@Draft is under @PrivateValues, so no list shows it), and a draft that is to
+  // be published later carries its time as the link's number, in seconds. Nothing of a draft is a post until it is
+  // published.
+  const DRAFT_MOST = 50;
   const draftKey = async (id, json) => JSON.stringify(json);
-  // (A draft kept on 8 December could hold the further posts of a thread. Threads were retired the next day: those posts are
-  // read as the rest of the draft's words, so nothing a member wrote is lost.)
+  // (a draft kept early on could hold the further notes of a thread: they are read as the rest of its words, so nothing a
+  // member wrote is lost)
   const draftRead = async (id, value) => { try { const j = value ? JSON.parse(value) : null; if (j && Array.isArray(j.thread)) { j.text = [j.text, ...j.thread].filter(x => String(x || '').trim()).join('\n\n'); delete j.thread; } return j; } catch (e) { return null; } };
   const DRAFT_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
   async function drafts(me) {
@@ -31,7 +31,6 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
       const text = lines(body.text);
       const options = (Array.isArray(body.options) ? body.options : []).slice(0, 12).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
       if (!text.trim()) throw new pub.Say(Sx('SayWriteSomethingFirst', "Write something first"));
-      // (Scheduling a draft was taken out on 9 December, at Shervin's word: a draft is kept, and published by its writer.)
       const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
       kept = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
     }

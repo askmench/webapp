@@ -1,6 +1,5 @@
-// Payroll's periods and amounts (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm): "We pay out our payroll for all the work
-// done from the 1st to the 15th. We pay out on the 22nd. All the work done from the 16th to the end of the month, we pay
-// out on the 7th of the following month."
+// Payroll's periods and amounts (apps/7687070.js): "We pay out our payroll for all the work done from the 1st to the 15th. We
+// pay out on the 22nd. All the work done from the 16th to the end of the month, we pay out on the 7th of the following month."
 const assert = require('assert');
 const { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf } = require('./7687070');
 let passed = 0;

@@ -1,9 +1,8 @@
 'use strict';
 /* Who reads a reply: whoever may read the note it answers, until its writer says otherwise.
 
-   A reply is a note of its own, and a note that names no readers is public. So a reply to a note kept to a team stood open
-   to everyone, and nothing said so (Shervin, 22 December 2026, 1:27 pm: "Start a reply with the readers of the note it
-   answers"). Since that day a reply carries them, written in it like any limit:
+   A reply is a note of its own, and a note that names no readers is public. So a reply to a note kept to a team carries that
+   note's readers, written in it like any limit:
 
      the limits of the note        each as it stands there: ;@Team, :@Group, :#Note, with its value
      whom its work is given to     (=@ and _@, given.js) read the note whatever its limits. The reply names them ;@, to read
@@ -19,12 +18,12 @@
 
    Three things read this: the one door a member's note is written through (server.js, /api/posts), so a reply from the site,
    from the API and from an agent all keep it; the window of a reply, which says who will read it before it is published; and
-   the comments of a task (apps/3897375.js), which have kept their task's readers since 9 December.
+   the comments of a task (apps/3897375.js), which keep their task's readers.
 
    The same holds for what is written inside a note (within; publish.js): the choices of a question, and the note a #hashtag
-   nobody had starts. Until 22 December 2026 both were open to everyone, whoever could read the note, with the first words of
-   the question in the hashtag of each choice. And a program that changes a note sends its words whole: where they leave out
-   who reads it, the note stays with the readers it has (still), unless the program says it is public.
+   nobody had starts. Open to everyone, they would say the first words of the question in the hashtag of each choice. And a
+   program that changes a note sends its words whole: where they leave out who reads it, the note stays with the readers it
+   has (still), unless the program says it is public.
 
    What Mench is, in full: https://mench.com/about */
 const given = require('./given');

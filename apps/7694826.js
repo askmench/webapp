@@ -1,10 +1,8 @@
 // App 7694826 on mench.com: Custom Agents (@CustomAgents), with Agent Notebooks (@AgentNotebooks).
 // What Mench is, in full: https://mench.com/about
 //
-// Shervin, 15 December 2026, 8:59 am: "context across different models that can be chosen by the user instantly, swapped,
-// and changed". He chose both from a list the same morning ("An agent is a user you create: a model, its instructions,
-// skills, knowledge ... Reference it anywhere" and "Each agent ... keeps notes between runs and starts the next run from
-// them. You can read, edit or clear them") and greenlit building them on 16 December.
+// An agent is a source its member makes: a model, its instructions, skills and knowledge, referenced anywhere. Each keeps
+// notes between runs and starts the next run from them; its member can read, edit or clear them.
 //
 // Kept wholly on the ledger:
 //

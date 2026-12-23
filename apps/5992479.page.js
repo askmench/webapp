@@ -1,8 +1,7 @@
-  /* AI Chats (Shervin, 12 December 2026, 4:44 pm): the conversations the member started with AI agents. Its latest stand at
-     the foot of the left menu, above Recently Created, one line each with how many answers it has; the plus opens the
-     writing window with the reference to all the member's agents already in it, so they type the rest. The title leads to
-     the page: every chat, and under it the agents themselves, each with the talk kept with it. Left out and put back as
-     Recently Created is. */
+  /* AI Chats: the conversations the member started with AI agents. Its latest stand at the foot of the left menu, above
+     Recently Created, one line each with how many answers it has; the plus opens the writing window with the reference to
+     all the member's agents already in it, so they type the rest. The title leads to the page: every chat, and under it the
+     agents themselves, each with the talk kept with it. Left out and put back as Recently Created is. */
   const ac = { at: '', rows: null, total: 0 };
   const acNew = () => composer({ text: '@' + H('AllAIAgents') + ' ' });
   const acAgents = x => (x.agents || []).map(a => '<span class="acav" title="' + esc(a.name) + '">' + avatar(a, 's') + '</span>').join('') + (x.more ? '<small class="dim">+' + n(x.more) + '</small>' : '');

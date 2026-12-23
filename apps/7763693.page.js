@@ -1,8 +1,7 @@
-  /* Domains (Shervin, 22 December 2026, 1:30 pm: "the fewest questions that still make a good site, a default for each, and a
-     preview of the site as they answer"; apps/7763693.js). The domain is the one thing asked: the name is made from it, and the
-     line, the picture, what the site is for and its first note each start as something good enough. The preview beside them is
-     the site as it will open. Pressed, the site is made and its domain is on its way: four steps, the records it needs with
-     what each says today in plain words, looked at again every fifteen seconds while the page is open. */
+  /* Domains (apps/7763693.js). The domain is the one thing asked: the name is made from it, and the line, the picture, what the
+     site is for and its first note each start as something good enough. The preview beside them is the site as it will open.
+     Pressed, the site is made and its domain is on its way: four steps, the records it needs with what each says today in plain
+     words, looked at again every fifteen seconds while the page is open. */
   const dm = { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', note: '', kind: 'community', cover: '', pic: '', own: {}, busy: false, seq: 0, sites: null, at: {}, timer: null };
   const dmNote = (kind, name) => (kind === 'personal' ? Tx('SayHelloThisIs5sfj', "Hello, this is {}", name) : Tx('SayWelcomeTo49ks', "Welcome to {}", name)) + '\n\n'
     + (kind === 'manager' ? Tx('SayStayingWithUsOrThinkingAboutItWriteHereAndWe5di6', "Staying with us, or thinking about it? Write here and we will help.") : kind === 'personal' ? Tx('SayWhatIWriteAndWhatIAmWorkingOnGoesHere1qlk', "What I write and what I am working on goes here.") : Tx('SayThisIsWhereWeWriteAskAndPlanTogetherSayHello9vsq', "This is where we write, ask and plan together. Say hello in a reply."));

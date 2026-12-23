@@ -1,9 +1,9 @@
-// App 3895802 on mench.com: All Models (@AllModels), as it was named on 15 December 2026. Until then this file was models.js.
+// App 3895802 on mench.com: All Models (@AllModels).
 'use strict';
-/* All Models (@AllModels), the index (Shervin, 9 December 2026, 11:09 pm): "collect different metadata about the models,
-   including their price for input and output tokens and their release date; a free period or a promotion in a section
-   of its own; a leaderboard of all the models that are supported, ranked by total score; their latency and cost per task
-   from Artificial Analysis, with its Intelligence Index, and their Arena score. Publicly available and indexable."
+/* All Models (@AllModels), the index: "collect different metadata about the models, including their price for input and output
+   tokens and their release date; a free period or a promotion in a section of its own; a leaderboard of all the models that are
+   supported, ranked by total score; their latency and cost per task from Artificial Analysis, with its Intelligence Index, and
+   their Arena score. Publicly available and indexable."
 
    Every version of every AI app on the ledger is a row. What is known of it is kept on the ledger as links to the
    version's user, the way its prices already are (@InputPrice, @OutputPrice), each from a user that names the measure:
@@ -16,8 +16,8 @@
      @ModelPromo          a free period or a promotion, in words: written by hand on the ledger, or "Free" where a
                           source lists both its prices at nothing
    A price is written only where the version has none yet (from Artificial Analysis's list price); one set by hand stays.
-   Read once a day by the loop that adds new models (server.js, as Shervin), and once at the start when nothing was
-   ever read. Artificial Analysis is asked with the key of the member the loop runs as, kept as a private value on their link to
+   Read once a day by the loop that adds new models (server.js, as the owner), and once at the start when nothing was ever read.
+   Artificial Analysis is asked with the key of the member the loop runs as, kept as a private value on their link to
    @ArtificialAnalysis; Arena's leaderboard is a public dataset (Hugging Face, lmarena-ai/leaderboard-dataset).
    Both are credited on the page, as Artificial Analysis asks of its free API.
 
@@ -33,9 +33,6 @@ const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/la
   // the endpoint of a paid (Pro) key, which adds time per task: asked first, and the free one when the key is not Pro
   AA_PRO = process.env.MODELS_AA_PRO_URL || (process.env.MODELS_AA_URL ? '' : 'https://artificialanalysis.ai/api/v2/language/models'),
   ARENA = process.env.MODELS_ARENA_URL || 'https://datasets-server.huggingface.co/rows?dataset=lmarena-ai%2Fleaderboard-dataset&config=text_style_control&split=latest';
-// Free periods and promotions looked up by hand: each written once as @ModelPromo's link to the version, while it has none.
-// A free period says "Free until YYYY-MM-DD": the index then shows the version at $0 with an asterisk until that day.
-const INTRO = 'Introductory price through 2026-12-31; $1.50 / $7.50 per 1M tokens from 2027-01-01';
 // A free period, read from a promotion's words: { until } while it lasts ("Free until 2026-12-15": the day itself counted, in
 // Vancouver), { until: null } for one with no end ("Free: ..."), null when the words say no free period or it is over
 function freeOf(promo, today) {
@@ -137,7 +134,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (!app.service) continue;
       for (const [i, v] of (await ai.versions(app)).entries()) if (!out.some(x => x.id === v.id)) out.push({ app: { handle: app.handle, name: app.name, who: app.service.who || '' }, place: i + 1, ...v });
     }
-    // who offers each (Shervin, 13 December, 1:13 pm): its maker's own app, and every service that follows it (@OpenRouter; ai.js, routeFollows)
+    // who offers each: its maker's own app, and every service that follows it (@OpenRouter; ai.js, routeFollows)
     const routes = ai.offeredBy ? await ai.offeredBy(out.map(v => v.id)).catch(() => new Map()) : new Map();
     for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
     const users = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
@@ -189,15 +186,14 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const { at, versions } = await rows();
     const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h)), today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' });
     const best = { index: Math.max(0, ...versions.map(v => n(v, 'IntelligenceIndex') || 0)), arena: Math.max(0, ...versions.map(v => n(v, 'ArenaScore') || 0)) };
-    // (Shervin, 13 December: the Intelligence Index, Best Answer, cost per task, latency and output speed are no longer listed,
-    // "as none of those columns are generated for any of the models". An index a source gives still counts in the total score.)
+    // (an index a source gives still counts in the total score)
     const list = versions.map(v => {
       const index = n(v, 'IntelligenceIndex'), arena = n(v, 'ArenaScore'), parts = [];
       if (index !== null && best.index) parts.push(index / best.index * 100);
       if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
       return { h: v.handle, name: v.name, model: v.model, app: v.app, offered: v.offered.length > 1 ? v.offered : undefined, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), arena,
         input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), free: freeOf(f(v, 'ModelPromo'), today) || undefined,
-        // Artificial Analysis's three (Shervin, 14 December 2026, 12:07 am): its Intelligence Index, the time one of its tasks took, and what it cost
+        // Artificial Analysis's three: its Intelligence Index, the time one of its tasks took, and what it cost
         iq: n(v, 'IntelligenceIndex'), tpt: n(v, 'TimePerTask'), cpt: n(v, 'CostPerTask'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });

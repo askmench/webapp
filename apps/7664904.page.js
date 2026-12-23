@@ -1,16 +1,15 @@
-  /* Multi Calendar (Shervin, 13 December 2026, 7:23 pm): "multiple calendars of all the properties that are Genie-activated
-     on the calendar, so that we can see all their existing reservations: the ones that are currently staying, and the ones
-     that would be future check-in ... highlighted in a different color ... per each reservation, start to end. When I click,
-     it would open up a modal of the reservation data with quick link shortcuts": its guest's chat, its property, its guest.
-     The calendar Reservations drew, moved here: a row for each property Genie is on for (a multi-unit at the head of its
-     units), a column for each day, each confirmed reservation a bar from its check-in to its check-out. Green: staying now.
-     Blue: still to come. Gray: checked out. It opens three days back, so a stay begun lately shows where it began. */
+  /* Multi Calendar: "multiple calendars of all the properties that are Genie-activated on the calendar, so that we can see
+     all their existing reservations: the ones that are currently staying, and the ones that would be future check-in ...
+     highlighted in a different color ... per each reservation, start to end. When I click, it would open up a modal of the
+     reservation data with quick link shortcuts": its guest's chat, its property, its guest. The calendar Reservations drew,
+     moved here: a row for each property Genie is on for (a multi-unit at the head of its units), a column for each day, each
+     confirmed reservation a bar from its check-in to its check-out. Green: staying now. Blue: still to come. Gray: checked
+     out. It opens three days back, so a stay begun lately shows where it began. */
   const mc = { from: '', days: 30, shut: new Set(), last: null, seq: 0 };
   const mcFrom = () => mc.from || pfShift(pfToday(), -3), mcQuery = () => 'from=' + encodeURIComponent(mcFrom()) + '&days=' + mc.days;
   const mcKey = () => '<p class="mckey" aria-label="' + Hx('SayWhatTheColorsSay', "What the colors say") + '"><span class="pfbar2 now"><span>' + Hx('SayStayingNow', "Staying now") + '</span></span><span class="pfbar2 ahead"><span>' + Hx('SayStillToCome', "Still to come") + '</span></span><span class="pfbar2 past"><span>' + Hx('SayCheckedOut', "Checked out") + '</span></span></p>';
   views.multicalendar = async () => { document.title = W('MultiCalendar') + ' | ' + SITE.name; return mcView('MultiCalendar', 'multicalendar', ''); };
-  // The same calendar wherever it is shown (Shervin, 18 December 2026, 5:55 am: "The same Multi Calendar app can load in the
-  // Calendar app, also in the Reservations app"): under its own name, under Calendar's as a tab, and in Reservations as a view.
+  // The same calendar wherever it is shown: under its own name, under Calendar's as a tab, and in Reservations as a view.
   // `handle` and `view` are the app it is shown in; `tabs` is what that app puts between its name and the calendar.
   const mcBox = inner => '<div class="pf mcal">' + mcKey() + '<div id="mcout">' + inner + '</div></div>';
   async function mcView(handle, view, tabs) {

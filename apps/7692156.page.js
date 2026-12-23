@@ -1,9 +1,9 @@
-  /* Custom Fields (Shervin, 15 December 2026, 8:04 am; portfolio.js customGrid): "a table showing the listings tightly per
-     row and then the corresponding custom fields in the columns". A line a listing Genie is on for, a multi-unit before its
-     rooms; a column a custom field, the fullest first; in each cell the newest value the ledger holds, on one line, the whole
-     of it where the pointer rests and in a window when pressed, with when it was written. A room with no value of its own
-     shows its multi-unit's, in gray. The fields no Genie listing holds a value in are left out until asked for. A column's
-     head puts the lines in the order of its values; the listings' head puts them back. The search narrows the lines. */
+  /* Custom Fields (portfolio.js customGrid): "a table showing the listings tightly per row and then the corresponding custom
+     fields in the columns". A line a listing Genie is on for, a multi-unit before its rooms; a column a custom field, the
+     fullest first; in each cell the newest value the ledger holds, on one line, the whole of it where the pointer rests and
+     in a window when pressed, with when it was written. A room with no value of its own shows its multi-unit's, in gray. The
+     fields no Genie listing holds a value in are left out until asked for. A column's head puts the lines in the order of its
+     values; the listings' head puts them back. The search narrows the lines. */
   const cf = { q: '', empty: false, sort: -1, dir: 1, data: null };
   views.customfields = async () => {
     document.title = W('CustomFields') + ' | ' + SITE.name;
@@ -34,22 +34,21 @@
       rows = rows.slice().sort((a, b) => (val(a) === null) - (val(b) === null) || cf.dir * String(val(a) || '').localeCompare(String(val(b) || ''), undefined, { numeric: true, sensitivity: 'base' })); }
     const mark = i => cf.sort === i ? '<i class="cford">' + (cf.dir > 0 ? '↑' : '↓') + '</i>' : '';
     const head = '<thead><tr><th scope="col" class="cfl" data-cfsort="-1" title="' + esc(Tx('SayBackToTheListingsOrder0km7', "Back to the listings' order")) + '">' + esc(W('Listings')) + ' <small>' + n(rows.length) + '</small></th>'
-      // the listing's custom fields at its PMS, a press away (Shervin, 15 December 2026, 8:56 am: "a vertical title for PMS URL")
+      // the listing's custom fields at its PMS, a press away
       + '<th scope="col" class="cfh cfuh" title="' + esc(Tx('SayEachListingsCustomFieldsAtItsPMSOpenedInANew5eee', "Each listing's custom fields at its PMS, opened in a new tab")) + '"><span class="cfv">' + esc(Tx('SayPMSURL6veg', "PMS URL")) + '</span></th>'
       + cols.map(i => { const f = r.fields[i]; return '<th scope="col" class="cfh" data-cfsort="' + i + '" title="' + esc([f.name, Tx('SayListings8f6b', "{} listings", n(f.n)), '@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfv">' + esc(f.name) + ' <small>' + n(f.n) + '</small>' + mark(i) + '</span></th>'; }).join('') + '</tr></thead>';
     const cell = (x, i) => { const c = x.cells[i];
       if (!c) return '<td class="cfc none"></td>';
-      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><span class="cfpv">' + esc([...(cfLine(c.v)[0] || c.v)].slice(0, 6).join('')) + '</span></td>'; };      // the first few characters, in a very small type (Shervin, 15 December 2026, 8:35 am: "at least the first two or three characters of it")
+      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><span class="cfpv">' + esc([...(cfLine(c.v)[0] || c.v)].slice(0, 6).join('')) + '</span></td>'; };      // the first few characters, in a very small type
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
         + (x.pms ? '<td class="cfc cfu"><a href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(x.pms.own ? Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name) : Tx('SayOpenIn0bbd', "Open {} in {}", x.t, x.pms.name)) + '" aria-label="' + esc(Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name)) + '">' + icon('arrow-up-right-from-square') + '</a></td>' : '<td class="cfc none"></td>')
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
   }
   const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? box.scrollLeft : 0; out.innerHTML = cfGrid(cf.data); cfFit(); const nb = out.querySelector('.cfbox'); if (nb) nb.scrollLeft = at; } };
-  // One scroll, the page's (Shervin, 15 December 2026, 8:43 am: "Can it just be one scroll on the main browser ... a table
-  // that's 100% height"): the table is as tall as its lines, and its head stays in sight under the page's own title bar as
-  // the page scrolls. Only a table wider than the page (the empty fields shown, or a phone) scrolls sideways in its box,
-  // and there its head scrolls away with the page.
+  // One scroll, the page's: the table is as tall as its lines, and its head stays in sight under the page's own title bar
+  // as the page scrolls. Only a table wider than the page (the empty fields shown, or a phone) scrolls sideways in its
+  // box, and there its head scrolls away with the page.
   function cfFit() {
     const box = document.querySelector('.pf.cfg .cfbox'); if (!box) return;
     const h = document.querySelector('#main .head'), t = box.querySelector('table');

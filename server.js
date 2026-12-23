@@ -22,23 +22,23 @@ if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
   // PostgreSQL compiles a question it takes for a costly one before it runs it (jit). The site's questions are long and their
-  // answers short: gathering a member's notifications took 0.3 seconds and compiling the question 3.9 (22 December 2026).
+  // answers short: gathering a member's notifications took 0.3 seconds and compiling the question 3.9.
   const options = '-c jit=off';
-  // No question runs without a limit (Shervin, 22 December 2026, 1:27 pm: "Give every question to the database a limit"). What
-  // is written, and what works by itself, has five minutes: the longest there was took ten seconds. And a change that was begun
-  // and is left open for two lets go of what it holds, the ledger's one writer first. What needs longer says so itself
-  // (making an index, db/keep.js; reading the whole ledger, apps/3445693.js; a fork, apps/5705313.js). server.test.js holds this.
+  // No question runs without a limit. What is written, and what works by itself, has five minutes: the longest there was took ten
+  // seconds. And a change that was begun and is left open for two lets go of what it holds, the ledger's one writer first. What
+  // needs longer says so itself (making an index, db/keep.js; reading the whole ledger, apps/3445693.js; a fork,
+  // apps/5705313.js). server.test.js holds this.
   const open = { idle_in_transaction_session_timeout: 120000 };
-  // (Nor does anybody wait for a connection for ever: on 22 December sixteen calls of a booking system had waited up to 33 minutes for one.)
+  // (Nor does anybody wait for a connection for ever.)
   pool = new Pool({ connectionString: url, max: 8, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 });
   pool.on('error', e => console.error('database', e.message));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
   applayer.track(pool, () => kept.wrote());
   // What a page reads goes through six connections of its own, and the database stops a question there after thirty seconds.
-  // Between 18 and 22 December 2026 one count of a member's notes ran for hours; eight of those held every connection there
-  // was, and mench.com answered nobody for nearly eight hours in all. What is written, and what works by itself, never waits
-  // for a page's question now, and no page waits longer than that for another's.
+  // Else a few counts that run for hours could hold every connection there is, and the site would answer nobody. What is
+  // written, and what works by itself, never waits for a page's question now, and no page waits longer than that for
+  // another's.
   pagePool = new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
   pagePool.on('error', e => console.error('database', e.message));
   applayer.track(pagePool, () => kept.wrote());
@@ -49,21 +49,19 @@ if (process.env.DATABASE_URL) {
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
   slowPool = new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
   slowPool.on('error', e => console.error('database', e.message));
-  // The posts AI answers write go through three connections of their own (Shervin, 16 December 2026, 12:16 pm: "Answers
-  // take turns"). A post asked of every model version writes a hundred posts and more within a minute, and every one
-  // waits for the ledger's writer lock holding a connection. Through the pages' own eight they left none to read with:
-  // on 16 December, while one loop's 42 answers were written, 24 of 125 addresses did not answer Test Cases within five
-  // seconds. Two are written at a time (ai.js, writing), and each chain still says its app.
+  // The posts AI answers write go through three connections of their own. A post asked of every model version writes a
+  // hundred posts and more within a minute, and every one waits for the ledger's writer lock holding a connection.
+  // Through the pages' own they would leave none to read with, while a loop writes forty answers. Two are written at a
+  // time (ai.js, writing), and each chain still says its app.
   answerPool = new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 300000 });
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
 const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
   try { return (await via.query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
-// A count on a page (Shervin, 22 December 2026, 2:05 pm: "A count that takes too long is stopped, and the page opens without
-// it"). Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes: each has four
-// seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that same count is
-// then not tried again for ten minutes, so the next reader does not wait for it either.
+// A count on a page. Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes:
+// each has four seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that
+// same count is then not tried again for ten minutes, so the next reader does not wait for it either.
 const tooLong = new Map();
 async function counted(sql, args = []) {
   const key = crypto.createHash('sha256').update(sql + '\n' + JSON.stringify(args)).digest('hex');
@@ -100,8 +98,6 @@ const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: as
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on the ledger, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
-const answersOf = require('./answers');                       // several answers to one post, kept as one value (13 December)
-const conversation = require('./conversation');      // the notes above a note, up to the one it began with: what its page shows and an AI is told
 const registry = require('./registry'), tray = require('./tray');      // what the code needs and the ledger does not hold yet, and the one writer of it
 const sources = require('./sources');                      // what the ledger says of a source and of what stands under it
 const born = require('./born'); born.keep.lacks = true;                              // a user the code knows by name is found by the handle it was born with: every handle can change
@@ -110,18 +106,16 @@ const Sx = require('./say');                                  // ...and the serv
 const apiv1 = require('./apps/3901682');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
-const a2aOf = require('./a2a');                             // /a2a and its Agent Card: this site as an agent other agents call (Shervin, 10 December)
+const a2aOf = require('./a2a');                             // /a2a and its Agent Card: this site as an agent other agents call
 const leftmenu = require('./leftmenu');                    // the left menu: the users the ledger places under @LeftMenu, in its order
 const fontsOf = require('./fonts');                          // the header font, the body font and the size of the text, as the ledger says
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./apps/3467947');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
-// Administrators, as the ledger says (Shervin, 12 December 2026: "ADMINS should be removed, and instead, we should consider
-// whoever is following this superpower of ideation as the admin ... only the ones who are also following active humans").
-// An administrator is a member who holds @SuperpowerOfIdeation (placed under it or following it) and is an active human:
-// placed under @ActiveUsers, or under another list @ActiveSubscriber ("Active Humans") holds. There is no setting for it.
-// This one set, shared by every module, is filled from the ledger before sign-in opens and read again every minute, and a
-// member is checked afresh as they sign in or join, so their session is given what the chain says they are (readAdmins,
-// checkAdmin below).
+// Administrators, as the ledger says. An administrator is a member who holds @SuperpowerOfIdeation (placed under it or
+// following it) and is an active human: placed under @ActiveUsers, or under another list @ActiveSubscriber ("Active
+// Humans") holds. There is no setting for it. This one set, shared by every module, is filled from the ledger before
+// sign-in opens and read again every minute, and a member is checked afresh as they sign in or join, so their session is
+// given what the chain says they are (readAdmins, checkAdmin below).
 const ADMINS = new Set();
 // An administrator signed in on the site, or acting through an API key that was made as Administrator. A key made for less
 // carries none of its member's administrator rights, whatever it asks for (apps/3901682.js).
@@ -153,10 +147,10 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] ==
     (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${teams.READS('gr.user_in', alias, w)})
     OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND NOT ${teams.READS('ga.user_in', alias, w)}))))`; };
 
-// Who may see a file. A photo, a video or a voice note is a source of its own, and until 22 December 2026 every one of them
-// stood open to everyone: a photo sent in a private task or a message was listed under @Image and found by a search, signed in
-// or not. A file is read by whoever may open a note that shows it, by who sent it, and by an administrator. One that no note
-// shows is its sender's alone. SQL over a source named `a`; `mine` is the reader's id, 0 for a visitor.
+// Who may see a file. A photo, a video or a voice note is a source of its own, and open to everyone it would be listed under
+// @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open a note
+// that shows it, by who sent it, and by an administrator. One that no note shows is its sender's alone. SQL over a source
+// named `a`; `mine` is the reader's id, 0 for a visitor.
 const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
   return `(coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
     OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.posts p ON p.id = fs.post_in WHERE fs.user_in = ${a}.id AND fs.user_out IS NULL AND fs.post_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''})))`; };
@@ -212,16 +206,14 @@ const under = async id => (await kept(`SELECT u.id, u.handle, u.name, u.cover, u
 // source or note on its other end, and administrators. A ledger that cannot say it keeps the types it starts with hidden.
 const HIDDEN_START = [44176, 14067, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734, 1734047];
 const hiddenTypes = async () => { const h = await born.idOf(q, 'HiddenTransaction'); return new Set(h ? (await under(h)).map(x => x.id) : HIDDEN_START); };
-// Until 10 December 2026 a hidden link was written with a random value of its own, so that its hash could not be matched
-// against a guess ("this member just viewed that post"). No chain carries a hash any more, so a hidden link is written
-// without one. The values written before stay where they are, and are kept off every page (NOISE).
+// The values written before stay where they are, and are kept off every page (NOISE).
 const NOISE = /^\u2063[0-9a-f]{32}$/;
 const noise = async () => null;
 const forestMemo = new Map();                                // the tree a home page opens on, until what it shows changes
 // What a home page shows changes only when the ledger's content does: a chain of a type that is not hidden (a view, a
 // listing, a walk's step are hidden, and come by the hundred). The newest such chain is the "content pulse": the home
 // pages (their posts and the tree they open on) are kept until it moves, then made again, by a warmer that runs every
-// few seconds for the sites read lately, so a visitor nearly never waits for them (Shervin, 8 December).
+// few seconds for the sites read lately, so a visitor nearly never waits for them.
 const cpMemo = { at: 0, v: '', busy: null };
 async function contentPulse() {
   if (!pool) return '';
@@ -262,17 +254,16 @@ async function warmHomes() {
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
   const l = await ledgerList(3467924);
-  // what each is, for the menu that marks and sorts out what a post references (13 December, 1:19 pm): an app that answers
-  // (agent), @AllAIAgents (all), or the one that asks every model of every app (every); the others add to how a post is answered
+  // what each is, for the menu that marks and sorts out what a post references: an app that answers (agent), @AllAIAgents (all),
+  // or the one that asks every model of every app (every); the others add to how a post is answered
   const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.dflt ? 'default' : a.service ? 'agent' : ''])) : new Map();
-  // The AI commands (harness.js; Shervin, 13 December, 3:35 pm: "create a new reference list under the AI agents of the new
-  // post ... This allows the user to see these special AI references"). The list @AIApps holds is no entry to reference:
-  // it is given apart, by its own name, with the commands under it in its own order, and the writing window lists them
-  // under the AI apps. What a post references to change how its AIs answer is one of those users, and nothing else.
+  // The AI commands (harness.js). The list @AIApps holds is no entry to reference: it is given apart, by its own name, with
+  // the commands under it in its own order, and the writing window lists them under the AI apps. What a post references to
+  // change how its AIs answer is one of those users, and nothing else.
   const cid = l ? await ai.commandsId().catch(() => 0) : 0;
   if (cid && l.items.some(u => Number(u.id) === cid)) { l.items = l.items.filter(u => Number(u.id) !== cid); l.commands = await ledgerList(cid); }
   if (l) for (const u of l.items) { u.role = kinds.get(Number(u.id)) || undefined; const vs = await ai.versions(u); if (!vs.length) continue;
-    // each with the day it came out, the most recently released first (Shervin, 13 December); one with no day keeps its place after them
+    // each with the day it came out, the most recently released first; one with no day keeps its place after them
     const out = await models.released(vs.map(v => v.id)).catch(() => new Map());
     u.versions = vs.map((v, i) => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, released: out.get(v.id) || undefined, i }))
       .sort((a, b) => String(b.released || '').localeCompare(String(a.released || '')) || a.i - b.i).map(({ i, ...v }) => v); }
@@ -286,12 +277,10 @@ const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
 // How many posts a post leads to, itself included: each post is visited once, however many paths lead to it, so posts
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
 const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.post_out IS NOT NULL) SELECT count(*) AS n FROM t`;
-// Everything the writing window's menus hold that the legend does not, in one light read (Shervin, 14 December 2026, 2:20
-// am: "when creating a new post, all of the post menu, its submenu items, and the information icons need to be preloaded,
-// cached, saved, and instantly available because that menu is so broadly used"): the marks of the @ and # menus (read
-// from the type tree, where /api/stats counted the whole ledger to give them), every form's settings, and what each entry
-// of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the marks
-// and the settings. Read again when the ledger moves; the page keeps it, and reads it at its start.
+// Everything the writing window's menus hold that the legend does not, in one light read: the marks of the @ and # menus
+// (read from the type tree, where /api/stats counted the whole ledger to give them), every form's settings, and what each
+// entry of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the
+// marks and the settings. Read again when the ledger moves; the page keeps it, and reads it at its start.
 const tipOf = bio => { const b = String(bio || '').trim(); return b.length > 280 ? b.slice(0, 279).trimEnd() + '…' : b; };      // as a glance says it
 const writeMenu = () => made('the menus of the writing window', async () => {
   const t = await pub.types(q), fs = await formSettings(), L = (await legend()).lists || {};
@@ -305,23 +294,16 @@ const writeMenu = () => made('the menus of the writing window', async () => {
   if (handles.size) for (const u of await q(`SELECT handle, name, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [[...handles]])) tips[u.handle.toLowerCase()] = [u.name || u.handle, tipOf(u.bio)];
   return { at: Date.now(), kinds, fs, tips };
 });
-// The apps a visitor is sent to sign in for: the ones the ledger lists under @RequireMemberApps that have a page of their own
-// here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
-// The left menu, as a site or a member shapes it (Shervin, 7 December): the menu's own apps show unless the site or the
-// member blocks them; an app the member follows is added. A site follows or blocks as any user does: its own user.
-// An app a site follows is in the menu of everyone there who can open it (Shervin, 8 December: PMS Importer on Talk To
-// Genie): `members` says it asks for a sign-in, `gated` that it sits under a superpower, so is for administrators for now.
-// A member holds a superpower when they are placed under it or follow it (Shervin, 12 December 2026: "the superpower of
-// ideation, which basically means they follow that"). @SuperpowerOfIdeation is who may make new users: the New User
-// button under the left menu is theirs, and only theirs.
+// A member holds a superpower when they are placed under it or follow it. @SuperpowerOfIdeation is who may make new
+// users: the New User button under the left menu is theirs, and only theirs.
 async function holds(uid, power) {
   if (!uid) return false;
   const id = await born.idOf(q, power).catch(() => 0);
   if (!id) return false;
   return (await kept(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [id, uid, [pub.INCLUDE, social.TYPE.follow]])).length > 0;
 }
-// A post's words cut short for a glance, never inside a reference to a user or a post, nor an address (Shervin, 12 December):
-// the cut moves to just before it, or just after when before would leave too little, then to the end of a word near it
+// A post's words cut short for a glance, never inside a reference to a user or a post, nor an address: the cut moves to just
+// before it, or just after when before would leave too little, then to the end of a word near it
 function cleanCut(text, most) {
   const t = String(text || '');
   if (t.length <= most) return t;
@@ -348,11 +330,11 @@ const menuOf = async uid => !uid ? { hide: [], add: [] } : made('the menu of ' +
     add: rows.filter(r => Number(r.type) === social.TYPE.follow && page(r)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase(), members: !!r.members, gated: !!r.gated })) };
   return data;
 });
-// Putting in order who follows a user (Shervin, 8 December; 55 since 10 December). A list of 55 or fewer can be sorted by hand by the
-// user itself, whoever made it, or an administrator: each link gets the num of its place, 1, 2, 3 ... (a link is changed by
-// writing it again with the new num, voiding the old one, oldest first). Reset writes every num back to 0, the order of a
-// list never sorted, in which the newest come first. A list whose links carry private values (an AI key) is not sorted,
-// since writing them again would copy a member's private value into a chain someone else wrote.
+// Putting in order who follows a user. A list of 55 or fewer can be sorted by hand by the user itself, whoever made it, or an
+// administrator: each link gets the num of its place, 1, 2, 3 ... (a link is changed by writing it again with the new num,
+// voiding the old one, oldest first). Reset writes every num back to 0, the order of a list never sorted, in which the newest
+// come first. A list whose links carry private values (an AI key) is not sorted, since writing them again would copy a member's
+// private value into a chain someone else wrote.
 const ORDER_MOST = 55;
 async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
@@ -396,27 +378,20 @@ async function orderSave(site, me, body) {
   console.log('[order] @' + u.handle + ': ' + (body.reset ? 'order reset' : 'put in order') + ' by @' + me.handle + ', ' + want.length + ' links written again');
   return { ok: true, chains: want.length };
 }
-// The member's Appearance (a field of their profile): 'light', 'dark', or '' for as the device is set
-// A verified website (Shervin, 8 December). A member names a domain; the site gives them a token made from who they are
-// and the domain; they put it in a TXT record of the domain, or in a file at /.well-known/mench-verify.txt; the site looks
-// for it and, finding it, places the member under @VerifiedWebsite with the domain as the link's value, written by the
-// site itself, so nobody can write their own. The file is fetched only from a public address, over https, with no redirect
-// followed and a few kilobytes read, so the check cannot be turned on the server's own network.
-const dns = require('dns').promises, https = require('https'), net = require('net');
-// Loops (Shervin, 9 December). A loop is a post that references @Loops on a line of its own, followed by when to run as
-// the five fields of a cron expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of
-// the line is the value of the link, as for any @ that opens a line. Twice a minute the server looks at every such link,
-// and for each whose time has come it does what publishing the post did: the AI apps the post references answer it
-// afresh, shown the whole tree it starts, on the writer's own keys.
+// Loops. A loop is a post that references @Loops on a line of its own, followed by when to run as the five fields of a cron
+// expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of the line is the value of the
+// link, as for any @ that opens a line. Twice a minute the server looks at every such link, and for each whose time has come
+// it does what publishing the post did: the AI apps the post references answer it afresh, shown the whole tree it starts, on
+// the writer's own keys.
 //
-// Every run is a view (Shervin, 11 December, 5:00 pm; apps/3904406.js): a link of the hidden type @LoopRun, one of the @Views,
-// at the post, with the minute as its number. Who wrote it is who started that run: the Loops app when its time came,
-// the member who ran it by hand. A run that found nothing to add or change is a blank view; one that added or changed
-// something carries what, as its value; one that could not do its work says why ("Not done: …"). A loop its member
-// paused (a link of the hidden type @LoopPaused at the post, voided to resume) is passed over when its time comes.
-const cron = require('./apps/3904406.cron'), loops = require('./apps/3904406');
+// Every run is a view (apps/3904406.js): a link of the hidden type @LoopRun, one of the @Views, at the post, with the minute
+// as its number. Who wrote it is who started that run: the Loops app when its time came, the member who ran it by hand. A run
+// that found nothing to add or change is a blank view; one that added or changed something carries what, as its value; one
+// that could not do its work says why ("Not done: …"). A loop its member paused (a link of the hidden type @LoopPaused at the
+// post, voided to resume) is passed over when its time comes.
+const loops = require('./apps/3904406');
 const { vaultList, vaultDo, vaultEntries } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q });      // Credentials: kept, opened, changed
-// ---- pins in the left menu (Shervin, 12 December 2026, 1:31 and 3:48 pm) ----
+// ---- pins in the left menu ----
 // A member pins any user, or any post they can read, in their own left menu. A user is shown by its name with the number
 // of posts it wrote; a post by its hashtag alone, with the number of posts in the tree it leads to (itself counted). A pin
 // is a link of the type @MenuPin: user_in the user and user_out the member, or user_in the member at post_in.
@@ -426,7 +401,7 @@ async function pinsOf(me) {
   const type = await pinType(); if (!type || !me) return { ok: true, pins: [], most: PINS_MOST };
   const users = await q(`SELECT l.id, l.num, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS n
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [type, me.id]);
-  // a post has no picture of its own: a hashtag, or the picture of the AI app it references (Shervin, 13 December, 2:17 pm)
+  // a post has no picture of its own: a hashtag, or the picture of the AI app it references
   const posts = await q(`SELECT l.id, l.num, p.id AS post, p.hashtag, (SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links ai ON ai.user_in = $4 AND ai.user_out = m.user_in AND ai.type = $5 AND ai.post_in IS NULL AND ai.post_out IS NULL
         JOIN mench.users a ON a.id = m.user_in WHERE m.type = $6 AND m.post_in = p.id AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id LIMIT 1) AS cover
     FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL
@@ -437,8 +412,7 @@ async function pinsOf(me) {
   return { ok: true, most: PINS_MOST, pins: [...users.map(u => ({ id: Number(u.id), num: placed(u), kind: 'user', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
     ...posts.map(p => ({ id: Number(p.id), num: placed(p), kind: 'post', hashtag: p.hashtag, cover: p.cover || '', count: p.n }))].sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9) || a.id - b.id).map(({ id, ...x }) => x) };
 }
-// Every pin of a member's menu written in one go, each with its place in the one order of apps, users and posts (Shervin,
-// 13 December 2026, 2:17 pm: "The post and user pins are going to be sorted in between the apps that are pinned as well").
+// Every pin of a member's menu written in one go, each with its place in the one order of apps, users and posts.
 // `wanted`: [{ kind: 'user' | 'post', name, num }]. A pin that keeps its place is left as it is; one that moves is written
 // again with its new number over the old link; one that is no longer wanted is voided. Inside the menu's own write.
 async function pinsPlace(run, site, me, wanted) {
@@ -485,15 +459,10 @@ async function pinSet(site, me, body = {}) {
 }
 // the words a post's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
-// The loop itself, written once as Shervin at his word (13 December 2026, 11:34 pm: "Go ahead and create the loops ... It
-// should run once every day, and it could be any time throughout the day"; and at 11:38 pm: "In that loop, we should also
-// reference @Channels"). Every day at 11:17 UTC, in the small hours in Vancouver. It is his, private to him, and his to
-// change or remove: once the ledger has held a post of his that references @LiveRatings, this writes none again.
-// Genie's commission on talktogenie.ai's home (Shervin, 14 December 2026, 5:04 pm: "use that universal commission rate to
-// both present on the TalkToGenie.ai website homepage and in a new message that explains the commission rate and how it's
-// calculated"). The notes that say it are his, on the ledger, in his words. Each says the rates its figures were worked out
-// with on lines of their own (@GenieCommissionRate 2.5%), and once a rate on the ledger is another one, the figures of the
-// note are worked out again with it (apps/5733853.billing.js, restated) and nothing else in it changes.
+// Genie's commission on talktogenie.ai's home. The notes that say it are his, on the ledger, in his words. Each says the
+// rates its figures were worked out with on lines of their own (@GenieCommissionRate 2.5%), and once a rate on the ledger
+// is another one, the figures of the note are worked out again with it (apps/5733853.billing.js, restated) and nothing else
+// in it changes.
 async function genieCommission() {
   const [sh, rate, typical] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee'].map(h => born.idOf(q, h).catch(() => 0)));
   if (!sh || !rate || !typical) return;
@@ -511,10 +480,7 @@ async function genieCommission() {
     beat.at = 0; console.log('[genie] #' + p.hashtag + ' says the rates on the ledger: ' + r + '% and ' + t + '%');
   }
 }
-// Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
-// The index as search engines and anyone without the page's code read it: its own title and description, the ranked
-// table in the page itself, and the list as structured data. Kept five minutes; the page draws its own over it.
-// The number beside each entry of the left menu (menucount.js; Shervin, 9 December): where each one is read
+// The number beside each entry of the left menu (menucount.js): where each one is read
 const menuCount = require('./menucount')({
   search: async () => { const l = await api.ledger(); return Number(l.users || 0) + Number(l.posts || 0); },
   saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
@@ -525,19 +491,19 @@ const menuCount = require('./menucount')({
   apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
-  // Connectors: every connection the member has, of every kind, as its page lists them (Shervin, 10 December, 2:40 pm)
+  // Connectors: every connection the member has, of every kind, as its page lists them
   pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
     return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
-  listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for (Shervin, 11 December, 10:47 am)
+  listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
+  reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today
   geniebilling: async (site, me) => genieBilling.unpaid(me),
   credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,
   chromeextension: async (site, me) => (await browserExt.list(me)).total,      // Mench for Chrome: the browsers the member connected
   loginas: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,      // Login As: the members one may sign in as      // Credentials: how many the member keeps
   agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
-  calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day (Shervin, 13 December, 2:34 pm)
+  calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
   contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the kinds of context the member turned on for connected apps (apps/7694841.js)
   contextstore: async (site, me) => storeApp.count(me),   // Context Store: the open packs and skills on the shelf (apps/7694847.js)
   shareresults: async (site, me) => shareApp.count(me),   // Share Results: the copies the member shared (apps/7694844.js)
@@ -550,19 +516,19 @@ const menuCount = require('./menucount')({
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => teamsApp.count(me),      // Teams: the teams they open, without those put away
-  duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of users that share an email or a phone number, still to look over (Shervin, 16 December 2026, 4:07 am)
+  duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of users that share an email or a phone number, still to look over
   domains: async (site, me) => domains.count(me),
   supplyorders: async (site, me) => supplyOrders.count(me),
-  genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member (Shervin, 16 December 2026, 1:44 am). No number rather than a menu that waits, while the properties are still being read after a start
-  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects (Shervin, 16 December 2026, 1:44 am)
-  unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads (Shervin, 16 December 2026, 1:48 am)                         // Supply Orders: the orders the member placed (Shervin, 16 December 2026, 12:56 am)
-  payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs (Shervin, 14 December 2026, 4:37 pm)
-  multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now (Shervin, 13 December, 7:23 pm)
-  licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license (Shervin, 14 December 2026, 12:30 am)
-  customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
-  taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
-  listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up (Shervin, 11 December, 1:06 pm)
-  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10 (Shervin, 11 December)
+  genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
+  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects
+  unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
+  payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
+  multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
+  licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license
+  customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for
+  taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look
+  listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up
+  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10
   loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
   testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
@@ -582,22 +548,20 @@ const menuCount = require('./menucount')({
     const upTo = c => Math.max(Number(c.mine) || 0, ...(c.others || []).map(Number).filter(id => saw.has(id)));
     return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
       ids: (c.others || []).map(String).filter(id => Number(id) > upTo(c)) })).filter(c => c.key && c.ids.length),
-      // and every conversation a connection brought in that is still pending (Shervin, 14 December 2026, 3:27 am: "the main number
-      // in the fixed left menu for the messages app should be the total number of pending messages")
+      // and every conversation a connection brought in that is still pending
       pending: await inbox.pending(me).catch(() => null) };
   },
 });
-// The fork (apps/5705313.js; Shervin, 10 December): one file with the schema and the basic users, for anyone to start a Mench of
-// their own from. Made from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
+// The fork (apps/5705313.js): one file with the schema and the basic users, for anyone to start a Mench of their own from. Made
+// from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
-// Names that follow a rename (refnames.js; Shervin, 14 December 2026, 1:44 am: "every time a handle or a hashtag is
-// changed ... update ... to reflect the new handle or hashtag"). A reference written through the engine is an id and
-// follows by itself; a name kept as text, in a post written by other code or a user's description, is written again.
-// At each start every post and description is looked through once, as Shervin; then every 15 seconds the renames written
-// since are followed, as whoever renamed.
+// Names that follow a rename (refnames.js). A reference written through the engine is an id and follows by itself; a
+// name kept as text, in a post written by other code or a user's description, is written again. At each start every post
+// and description is looked through once, as the owner; then every 15 seconds the renames written since are followed, as
+// whoever renamed.
 const refs = require('./refnames')({ q, pool, log: line => console.log(line) });
 const renamed = { last: 0, busy: false };
 async function namesFollow() {
@@ -618,8 +582,8 @@ async function namesTick() {
     if (list.length) { const w = await refs.follow(list); if (w.posts || w.bios) beat.at = 0; }
   } finally { renamed.busy = false; }
 }
-// A model wears the icon of its AI app (ai.js, icons; Shervin, 13 December 2026, 4:16 pm): set right at each start and
-// when an administrator saves an AI app, as Shervin. Nothing is written when every model has it.
+// A model wears the icon of its AI app (ai.js, icons): set right at each start and when an administrator saves an AI
+// app, as the owner. Nothing is written when every model has it.
 async function modelIcons() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return 0;
   const done = await ai.icons(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models were not given the icon of their AI app: ' + quiet(e)); return []; });
@@ -636,7 +600,7 @@ process.on('SIGTERM', () => {
   if (stopping.at) return; stopping.at = Date.now();
   const under = () => loopClock.runs().filter(r => r.began);
   // (the AI answers under way are waited for too, twenty-two seconds at the most: ai.js, underWay. One still not back by
-  // then is noted at its post as not answered, so nothing asked goes missing without a word: 15 December 2026)
+  // then is noted at its note as not answered, so nothing asked goes missing without a word)
   const answers = () => { try { return ai.underWay(); } catch (e) { return 0; } };
   console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running')
     + (answers() ? '; ' + answers() + ' AI answers under way are given twenty-two seconds to come' : ''));
@@ -665,17 +629,16 @@ async function memberAs(id) {
   return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
 }
 /* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
-   would have them, and whatever it reads meanwhile it reads as them (readFor). Until 22 December 2026 nobody was reading while a
-   loop ran, so a note kept to a team read as closed to the loop of the very member who wrote it: every six hours the sync of
-   the cleanings found 49 tasks without a title, and said it had named them again. Gives what `work` gives, or null for no such member. */
+   would have them, and whatever it reads meanwhile it reads as them (readFor). Else a note kept to a team would read as closed to
+   the loop of the very member who wrote it. Gives what `work` gives, or null for no such member. */
 async function inNameOf(member, siteId, work) {
   const me = await memberAs(member); if (!me) return null;
   const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(siteId)), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
   return reader.run({ me }, () => work(site, me));
 }
-// @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
-// post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
-// batch has come back (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
+// @Batch (ai.js): a post that can wait is with its maker's batch service, and a hidden link at the post says so. Once a
+// minute every such link is looked at: the maker is asked, with its member's own key, whether the batch has come back
+// (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
 const batchState = { busy: false };
 async function batchesDue() {
   if (!state.ready || batchState.busy) return '';
@@ -688,10 +651,10 @@ async function batchesDue() {
   } finally { batchState.busy = false; }
   return n ? (n === 1 ? '1 batch came back and was answered' : n + ' batches came back and were answered') : '';
 }
-// An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain; Shervin, 16 December 2026, 12:16 pm:
-// "6. Ask again after deploy"). The server that stops notes each answer still with its maker at its post. Twice a minute
-// the server that follows looks for those notes and asks each answer again, with its member's own key. One server does
-// it (the job is one server's at a time), and each note is taken back before its answer is asked, so none is asked twice.
+// An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain). The server that stops notes each
+// answer still with its maker at its post. Twice a minute the server that follows looks for those notes and asks each answer
+// again, with its member's own key. One server does it (the job is one server's at a time), and each note is taken back
+// before its answer is asked, so none is asked twice.
 // A loop's answers too, where the loop's run had ended; a run that was itself cut off is made again whole (loopClock).
 const againState = { busy: false };
 async function answersDue() {
@@ -717,9 +680,9 @@ async function answersDue() {
   } finally { againState.busy = false; }
   return asked || left ? [asked ? (asked === 1 ? '1 answer a restart cut off was asked again' : asked + ' answers a restart cut off were asked again') : '', left ? (left === 1 ? '1 was left as not answered' : left + ' were left as not answered') : ''].filter(Boolean).join('; ') : '';
 }
-// A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
-// asked. Once a minute every such link is looked at: the agent is asked where its task stands (no tokens), and when it
-// has ended its answer is written. So a task that takes an hour, or outlives a deploy, is still answered.
+// A2A agents (apps/5707369.a2aout.js): a task an agent is still working at is a hidden link at the post that asked. Once a minute
+// every such link is looked at: the agent is asked where its task stands (no tokens), and when it has ended its answer is
+// written. So a task that takes an hour, or outlives a deploy, is still answered.
 const agentState = { busy: false };
 async function agentsDue() {
   if (!state.ready || agentState.busy) return '';
@@ -732,8 +695,8 @@ async function agentsDue() {
   } finally { agentState.busy = false; }
   return n ? (n === 1 ? '1 task of an agent ended and was answered' : n + ' tasks of agents ended and were answered') : '';
 }
-// New accounts (Shervin, 8 December): for its first three days an account posts, messages and names people less in an
-// hour than it may later, so a new account cannot be used to flood the site. Administrators are not held to it.
+// New accounts: for its first three days an account posts, messages and names people less in an hour than it may
+// later, so a new account cannot be used to flood the site. Administrators are not held to it.
 const joinedAt = new Map(), freshLog = new Map(), FRESH_DAYS = 3;
 async function isFresh(me) {
   if (!me || isAdmin(me)) return false;
@@ -789,11 +752,9 @@ const formSettings = () => made('the settings of forms', async () => {
     list.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', says: r.says ? String(r.says).slice(0, 200) : undefined,
       kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined });
   }
-  // The options of an AI reply (Shervin, 17 December 2026, 1:51 pm: "The AI commands need to be reformatted so it becomes in
-  // the form of a dynamic profile, and it gets suggested after a user selects an AI app ... in the same way that the form
-  // settings become available if they select that form"). They are the users the ledger places under @AICommands, in its
-  // order, each read as a form's setting is: one placed under a data type takes a value of that type, one under none is a
-  // switch, on when it is referenced. The writing window offers them once a post asks an AI app.
+  // The options of an AI reply. They are the users the ledger places under @AICommands, in its order, each read as a form's
+  // setting is: one placed under a data type takes a value of that type, one under none is a switch, on when it is
+  // referenced. The writing window offers them once a post asks an AI app.
   const cid = await ai.commandsId().catch(() => 0);
   const cmds = cid ? await q(`SELECT s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about,
       (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
@@ -849,8 +810,8 @@ async function seedWords() {
   SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
   SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
   SAYS.want = want; kept.forget('the texts renamed');
-  // a text the site says no more leaves the ledger, and so does a list left with none (Shervin, 22 December 2026, 1:07 am, asked whether to take
-  // such texts off: "Yes"); but only when every text it does say was found. Said again one day, it is written again (`again`, above)
+  // a text the site says no more leaves the ledger, and so does a list left with none; but only when every text it does say was
+  // found. Said again one day, it is written again (`again`, above)
   if (SAYS.ids.size && SAYS.ids.size === want.words.length) await pub.types(q).then(t => registry.leave(pool, { domain: HOME.id, creator: HOME.id, named: '^(Say|Words)[A-Z0-9]', root, keep: [...SAYS.under, ...SAYS.ids.values()],
     views: t.kinds.find(k => k.key === 'views').types.map(x => x.id) })).then(n => { if (n) { console.log('[words] ' + n + ' texts the site no longer says left the ledger'); beat.at = 0; } }, e => console.error('[words] no text left the ledger: ' + e.message));
   const said = await saidNow();
@@ -920,11 +881,11 @@ async function legendRead() {
     lists: { forms: await ledgerList(4737), ai: await aiList(), projects: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnPost: await appsOnPost().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the post (appsOnPost)
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
-    // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)
+    // of a list's users in this order and in no order of its own
     under: await listsInOrder(keyById),
     // every menu, each a tree of users on the ledger read whole: the page draws a menu from its tree and types nothing of it
-    // (menus.js; Shervin, 21 December 2026, 11:06 am), and finds a menu's own name there too. Where the ledger cannot be read, as
-    // menus.js has them. A menu of one level is sent in as few words as say it (wire)
+    // (menus.js), and finds a menu's own name there too. Where the ledger cannot be read, as menus.js has them. A menu of one
+    // level is sent in as few words as say it (wire)
     tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE })),
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   // its mark: what it holds, in twelve characters. The same reading has the same mark, so a page that holds it is not sent it again
@@ -937,8 +898,7 @@ async function legendRead() {
 
 /* ---------- sites: one per domain ---------- */
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own user, its links
-// under @Domains and @Background. Until 12 December 2026 a setting, SITES, could say otherwise for a host; what it still
-// held was moved onto the ledger that day, as @Shervin, and the setting is deleted: nothing reads it.
+// under @Domains and @Background.
 const hostsOf = s => require('./apps/7763693').hostsIn(s.hosts);      // the hosts a site holds, each whole: brand.com is no part of mybrand.com
 const HOME = { id: 2738, handle: 'MENCH', name: 'Mench', tagline: '', cover: '', background: '' };
 const loadSites = async () => pool ? made('the sites', async () => {
@@ -949,10 +909,9 @@ const loadSites = async () => pool ? made('the sites', async () => {
     FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE, (await born.idOf(q, 'HomeTree')) || 0]);
   return rows;
 }) : [];
-// Every site the ledger gives a domain is a team, and @Shervin belongs to each (Shervin, 12 December 2026, 3:41 pm: "All the
-// active domains of Mench should be in my projects list"): each is placed under @Workspaces and he is placed under each, as
-// him (pms.stand). Looked at when the server starts and every minute, and written only for a domain that is new. A domain
-// taken away leaves its team standing: taking one back is a person's to do.
+// Every site the ledger gives a domain is a team, and the owner belongs to each: each is placed under @Workspaces and he is
+// placed under each, as him (pms.stand). Looked at when the server starts and every minute, and written only for a domain
+// that is new. A domain taken away leaves its team standing: taking one back is a person's to do.
 let stood = '';                                              // the sites the teams were last stood for
 async function standProjects() {
   const ids = (await loadSites()).map(s => Number(s.id)).sort((a, b) => a - b), now = ids.join(',');
@@ -960,10 +919,9 @@ async function standProjects() {
   await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
   stood = now;
 }
-// What a site's home states under its name (Shervin, 14 December 2026, 5:04 pm: "present on the TalkToGenie.ai website
-// homepage"): each user placed under @HomeFacts that the site holds with a value (placed under the site's own user, the
-// value on that link), its newest value, in @HomeFacts' order, leading to the first post pinned on the site that
-// references it. Read again a minute later at most.
+// What a site's home states under its name: each user placed under @HomeFacts that the site holds with a value (placed
+// under the site's own user, the value on that link), its newest value, in @HomeFacts' order, leading to the first post
+// pinned on the site that references it. Read again a minute later at most.
 const factsMemo = new Map();
 async function factsOf(siteId) {
   const had = factsMemo.get(siteId); if (had && Date.now() - had.at < 60000) return had.facts;
@@ -1014,10 +972,10 @@ function tabIcon(site) {
     : '<circle cx="50" cy="50" r="50"/><text x="50" y="70" font-size="58" font-weight="700" font-family="Georgia,serif" text-anchor="middle" fill="#fff">' + letter + '</text>') + '</svg>');
 }
 
-// Which of these users are real people, and which of them the reader follows already (Shervin, 9 December: a list of users
-// offers Follow beside each real person the reader does not follow yet). A real person is a member of the group the
-// ledger calls @ActiveSubscriber ("Active Humans"): placed under one of the lists it holds (@ActiveUsers,
-// @EmailOnlyNoSMS). The lists themselves are not people. On a ledger without that group, a user placed under @ActiveUsers.
+// Which of these users are real people, and which of them the reader follows already (a list of users offers Follow beside
+// each real person the reader does not follow yet). A real person is a member of the group the ledger calls
+// @ActiveSubscriber ("Active Humans"): placed under one of the lists it holds (@ActiveUsers, @EmailOnlyNoSMS). The lists
+// themselves are not people. On a ledger without that group, a user placed under @ActiveUsers.
 async function realPeople(ids, reader) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
   if (!list.length) return out;
@@ -1092,7 +1050,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const marked = await inside.marks(rows.map(r => r.id)), { starts } = marked;
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
-  // reposts and quotes (Shervin, 8 December): a quote is a post by someone else that references this one, not as a reply
+  // reposts and quotes: a quote is a post by someone else that references this one, not as a reply
   const ids = rows.map(r => r.id), REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
   const quoted = new Map(ids.length ? (await q(`SELECT l.post_out, count(*) AS n FROM mench.links l JOIN mench.posts x ON x.id = l.post_in JOIN mench.posts o ON o.id = l.post_out
       WHERE l.post_out = ANY($1) AND l.post_in <> l.post_out AND l.type <> ALL($2) AND x.creator <> o.creator GROUP BY 1`, [ids, REPLY_TYPES])).map(r => [String(r.post_out), Number(r.n)]) : []);
@@ -1100,7 +1058,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   // what an AI app proposed through a connection, on the answer that carries it (acts.js): shown to the member who made that
   // connection, signed in on the site, and to nobody else. Connectors is open to administrators for now, so nobody else is asked about
   const asker = readerNow(), asks = asker && !asker.viaKey && isAdmin(asker) && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
-  // which of these are answers an AI wrote for the reader: such a post's dropdown offers its sources (apps/7694814.js; Shervin, 18 December 2026)
+  // which of these are answers an AI wrote for the reader: such a post's dropdown offers its sources (apps/7694814.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // the posts by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
   const quoting = new Map();
@@ -1132,13 +1090,9 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   });
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
-// Trending (Shervin, 8 December): what moved on a site in the last day. Every link written there in 24 hours that is a
-// response to a post (a reply, a like, a save, a repost, a view, a step of a walk) counts for it, a reply and a repost the
-// most; and the hashtags most referenced by new posts are shown above them. A site with little of its own counts every
-// site's. Read again when two minutes old.
-// The polls among these posts (Shervin, 8 December): a post that references @Poll. Its options are the posts it leads on to,
-// in order; a vote is a Choose link from the voter at the poll to the option, as an answer in a walk is, and stays hidden.
-// Only how many chose each option is given, and how many voted.
+// The polls among these posts: a post that references @Poll. Its options are the posts it leads on to, in order; a vote is a
+// Choose link from the voter at the poll to the option, as an answer in a walk is, and stays hidden. Only how many chose
+// each option is given, and how many voted.
 async function pollsOf(ids) {
   const pid = await born.idOf(q, 'Poll');
   if (!pid || !ids.length) return new Map();
@@ -1196,11 +1150,11 @@ const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersSt
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
-/* The kinds of link a source's page lists above it and under it: what the ledger lists under @Followings and @Followers, and every
-   other kind of link between two sources (@Follows) that it does not hide, so that none is on the chain with no page that says so
-   (Shervin, 22 December 2026, 5:48 pm, who had put his teams under each other: "I went on-chain to see if those relationships are
-   made ... I didn't see them there". They were, as @SubTeam, a kind four days old that stood in neither list). An impression is no
-   place under anybody: View Source and List Source stay out. */
+/* The kinds of link a source's page lists above it and under it: what the ledger lists under @Followings and @Followers, and
+   every other kind of link between two sources (@Follows) that it does not hide, so that none is on the chain with no page that
+   says so (who had put his teams under each other: "I went on-chain to see if those relationships are made ... I didn't see them
+   there". They were, as @SubTeam, a kind four days old that stood in neither list). An impression is no place under anybody: View
+   Source and List Source stay out. */
 const sideTypes = async id => {
   const [own, tree, hide] = await Promise.all([under(id), pub.types(q), hiddenTypes()]);
   return [...new Set([...own.map(x => x.id), ...tree.kinds.find(k => k.key === 'follows').types.map(t => t.id).filter(t => !hide.has(t))])].filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser); };
@@ -1253,7 +1207,7 @@ async function shapes(roots) {
   return new Map(roots.map(id => [String(id), shapeMemo.get(String(id))]));
 }
 const { measure } = require('./shape');
-const REPORT_KINDS = new Set(['sourceduplicates']);      // Duplicate Posts, Icon Search and Tree Lister left the ledger with their pages (Shervin, 13 December 2026)
+const REPORT_KINDS = new Set(['sourceduplicates']);      // Duplicate Posts, Icon Search and Tree Lister left the ledger with their pages
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -1316,11 +1270,8 @@ const api = {
     return { users: [...users.values()], posts: [...posts.values()] };
   },
   // Before a new post is published: a hashtag that says what the post is for, free to take. It is made from the title with
-  // simple rules and no AI (pub.titleTag; Shervin, 10 December: no tokens are spent naming a post). Until 15 December 2026
-  // the posts already on the ledger that may say the same were looked up here too, by the words the post keeps coming back
-  // to; Shervin, that day, 11:18 am: "we no longer want to search for similar posts, as I don't find that functionality
-  // useful. Instead, we just need to go ahead and finalize the hashtag." A smarter hashtag is the member's own AI's to
-  // suggest, where their AI feature @PostHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
+  // simple rules and no AI (pub.titleTag; no tokens are spent naming a post). A smarter hashtag is the member's own AI's
+  // to suggest, where their AI feature @PostHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
     if (!text.trim()) return { hashtag: '' };
@@ -1388,7 +1339,7 @@ const api = {
         const cards = (await present(rows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
         return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
       }
-      // who reposted it, and the posts that quote it (Shervin, 8 December): both public, as sharing is
+      // who reposted it, and the posts that quote it: both public, as sharing is
       if (what === 'reposts' && social.TYPE.repost) {
         const rt = social.TYPE.repost, REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
         const who = users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.users u ON u.id = l.user_in
@@ -1433,16 +1384,13 @@ const api = {
     return null;
   },
   mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL`,
-  // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
-  // A post the reader may not open is named but not shown, and nothing beyond it is followed.
-  // The apps of the old platform that read what the ledger already holds, built on 7 December as one kind of page: a
-  // table read live from the ledger, with the app's own name and description. Posts behind a limit are never listed.
-  // { app, cols, rows: [[cell, ...]], note, input } where a cell is words, or { t, h } (words that lead to an address).
+  // The apps of the old platform that read what the ledger already holds, built as one kind of page: a table read live
+  // from the ledger, with the app's own name and description. Posts behind a limit are never listed. { app, cols, rows:
+  // [[cell, ...]], note, input } where a cell is words, or { t, h } (words that lead to an address).
   async report(site, kind, { post, q: words } = {}, me) {
     const key = String(kind || '').toLowerCase(), at = h => ({ t: '@' + h, h: '/@' + h });
-    // Authority (Shervin, 12 December, 1:46 and 3:48 pm): a report reads the whole ledger, so it is for an administrator or a
-    // member who holds @SuperpowerOfIdeation, asked on the site. Until then the address answered anyone, signed in or not,
-    // though the App Store listed these apps under a superpower. Nobody else is told a row, and an API key is not enough.
+    // Authority: a report reads the whole ledger, so it is for an administrator or a member who holds @SuperpowerOfIdeation,
+    // asked on the site. Nobody else is told a row, and an API key is not enough.
     if (REPORT_KINDS.has(key) && !(isAdmin(me) || (!!me && !me.viaKey && !me.viaLoop && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))))
       return { cols: [], rows: [], locked: true, note: Sx('SayThisReportReadsTheWholeLedgerItIsForMembersW02nf', "This report reads the whole ledger: it is for members who hold the superpower of Ideation") };
     const memo = report.memo.get(key + ':' + (post || '') + ':' + (words || ''));
@@ -1462,8 +1410,8 @@ const api = {
     const types = [social.TYPE.follow, ...(social.TYPE.acceptMessages ? [social.TYPE.acceptMessages] : [])];
     return new Set((await q(`SELECT user_in FROM mench.links WHERE type = ANY($1::bigint[]) AND user_out = $2 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [types, me.id])).map(r => Number(r.user_in)));
   },
-  // A reaction in a chat (Shervin, 8 December): one emoji from a member on a message they can read. The same emoji again
-  // takes it back; another replaces it. Its value is the emoji, then the random part a hidden link carries.
+  // A reaction in a chat: one emoji from a member on a message they can read. The same emoji again takes it back;
+  // another replaces it. Its value is the emoji, then the random part a hidden link carries.
   async react(site, me, body) {
     const type = social.TYPE.reaction; if (!type) throw new pub.Say(Sx('SayReactionsAreNotSetUpOnThisLedgerYet', "Reactions are not set up on this ledger yet"));
     const emoji = String(body.emoji || '').trim();
@@ -1492,7 +1440,9 @@ const api = {
     }
     return out;
   },
-  // own: only the notes led to by a #hashtag on a line of its own, as a document has them (apps/44348.js); one named inside a sentence is not followed
+  // A note and everything it leads to, each note once, in reading order. One the reader may not open is named but not shown, and
+  // nothing beyond it is followed. own: only the notes led to by a #hashtag on a line of its own, as a document has them
+  // (apps/44348.js); one named inside a sentence is not followed
   async tree(site, tag, me, { own = false } = {}) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     const [root] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
@@ -1555,7 +1505,7 @@ const api = {
     }
     const done = {};
     for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
-    const [st] = await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [tree.posts[0].id, T.mention, T.startUser]);      // a post that references @Start is where a form begins (Shervin, 12 December, 5:08 pm)
+    const [st] = await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [tree.posts[0].id, T.mention, T.startUser]);      // a post that references @Start is where a form begins
     return { root: tree.root, count: open.length, more: tree.more, signed: !!me, started: mine.started, form: !!st, done, posts };
   },
   // The home page of a site listed under @HomeTree: the posts its home opens on, and what each of those leads to, as a
@@ -1584,15 +1534,15 @@ const api = {
 };
 
 /* ---------- documents: a note and all it leads to, as one page and as plain text ---------- */
-// The app @Documents (apps/44348.js; Shervin, 22 December 2026, 3:52 pm). About is one of them: the note born #about, which an
-// entry of the left menu opens (leftmenu.js), which /llms.txt is the index of, and which every file of the code points to
+// The app @Documents (apps/44348.js). About is one of them: the note born #about, which an entry of the left menu opens
+// (leftmenu.js), which /llms.txt is the index of, and which every file of the code points to
 const documents = require('./apps/44348')({ q, tree: (site, tag, me, o) => api.tree(site, tag, me, o), idsOf: born.idsOf, apps: async (site, me) => (await api.apps(site, me)).apps, include: pub.INCLUDE, order: ledgerOrder.UNDER('l'), leads: T.next, line: ON_A_LINE, seen: FILE_SEEN, pulse: contentPulse,
   cards: async (ids, me) => present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS])) });
 const explained = async () => { const id = (await born.notesOf(q, ['about'])).get('about'), [p] = id ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [id]) : []; return p ? p.hashtag : ''; };
 
-// A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
-// user or the post is still on the ledger under the name it had then. The newest chain written under an old name says
-// whose it was; the answer is the name that user or post goes by today, or nothing if it is gone or nobody had it.
+// A handle or a hashtag that changed keeps leading to its user or post: every chain that wrote the user or the post is
+// still on the ledger under the name it had then. The newest chain written under an old name says whose it was; the
+// answer is the name that user or post goes by today, or nothing if it is gone or nobody had it.
 async function formerly(sign, name) {
   const key = (sign + String(name || '')).toLowerCase().slice(0, 130);
   if (!/^[@#][a-z0-9]{1,119}$/.test(key)) return null;
@@ -1605,11 +1555,10 @@ async function formerly(sign, name) {
   return now && now.name.toLowerCase() !== key.slice(1) ? now.name : null;
 }
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
-// Each goes through the connection the site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): an AWS connection for email, a
-// Twilio connection for texts, made in Connectors by an administrator and followed by the site. A site that follows none
-// uses the home site's. No setting of the server is read for either (Shervin, 13 December 2026: the AWS_* and TWILIO_*
-// settings, kept one day as a way back in, are not read at all): where no connection serves a site, or one fails,
-// nothing goes out and the reason is said. The ways back in are in the README, under "The connection a site uses".
+// Each goes through the connection the site uses (apps/3900164.siteuses.js): an AWS connection for email, a Twilio connection for
+// texts, made in Connectors by an administrator and followed by the site. A site that follows none uses the home site's. No
+// setting of the server is read for either: where no connection serves a site, or one fails, nothing goes out and the reason is
+// said. The ways back in are in the README, under "The connection a site uses".
 // An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
 // happens when Amazon SES has not verified that address).
 const mail = require('./mail');
@@ -1677,8 +1626,8 @@ async function sendText(to, body, site) {
   return sent && sent.sid;
 }
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
-// Nothing on the ledger is encrypted (Shervin, 10 December 2026): a member's email and phone are written as they read, under
-// @EmailAddress and @Phone, and the database is private to whoever runs it. The site key signs sessions and codes.
+// Nothing on the ledger is encrypted: a member's email and phone are written as they read, under @EmailAddress and @Phone,
+// and the database is private to whoever runs it. The site key signs sessions and codes.
 const crypto = require('crypto');
 const siteKey = require('./sitekey');
 const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
@@ -1686,9 +1635,8 @@ let keyring = null;
 // (a key is made only for a ledger with no member on it, a new Mench: where anyone has an email or a phone, a missing key
 // is a lost one and is never replaced by a new one, see sitekey.js. MENCH_NEW_SITE_KEY=yes is for whoever means to.)
 const newKeyAllowed = async () => process.env.MENCH_NEW_SITE_KEY === 'yes' || !(await q(`SELECT 1 FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [[EMAIL, PHONE]])).length;
-// The site key lives in the setting MENCH_SITE_KEY (sitekey.js; Shervin, 12 December): until it is set, in mench.keyring,
-// and the first start that has both drops the table once they match.
-async function keys() { return keyring || (keyring = await siteKey.open(q, { given: process.env.MENCH_SITE_KEY, mayMake: newKeyAllowed, temporary: process.env.MENCH_DEV === '1' && !process.env.RENDER, log: line => console.log('[keys] ' + line) })); }
+// The site key lives in the setting MENCH_SITE_KEY (sitekey.js)
+async function keys() { return keyring || (keyring = await siteKey.open({ given: process.env.MENCH_SITE_KEY, mayMake: newKeyAllowed, temporary: process.env.MENCH_DEV === '1' && !process.env.RENDER, log: line => console.log('[keys] ' + line) })); }
 
 /* ---------- limited posts: read only by who may read them ---------- */
 // A post that carries any of the limits (publish.js) is read by its author and the members it names, with ;@ (Includes
@@ -1725,11 +1673,10 @@ const bodyFor = async (row, me) => (await bodiesFor([row], me)).get(String(row.i
 pub.limitWith({ limits: LIMITS });
 
 /* ---------- values no list shows ---------- */
-// A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a
-// member keeps on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger
-// (a credential, a key, a draft: every field whose values were encrypted until 10 December), and every field
-// and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code that needs such a value reads it
-// where it is; no list, page or download shows it.
+// A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a member keeps
+// on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger (a credential, a key,
+// a draft), and every field and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code
+// that needs such a value reads it where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
 const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map() };      // listed: what is placed under @PrivateValues itself (credentials, keys, drafts): never searched by anyone
 const privateFields = async () => Object.assign(privateValues, await made('the values no list shows', async () => {
@@ -1738,8 +1685,8 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   try { const E = await pms.engine.ids(); fields = [...E.field.values()].map(Number).filter(Boolean); kinds = new Map([...E.kind].map(([k, i]) => [Number(i), k]).filter(([i]) => i)); model = [...fields, ...kinds.keys()]; } catch (e) { model = []; }
   const listed = id ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [id, pub.INCLUDE])).map(r => Number(r.user_out)) : [];
   // the fields an operator added in a PMS (the users a connection marks under @ListingCustomFields or @ReservationCustomFields):
-  // what a connection brought in, as every other field of the model, though the unsealing of 10 December placed most of them
-  // under @PrivateValues with the secrets (Shervin, 14 December 2026, 4:50 pm: their values should show to him, and be found)
+  // what a connection brought in, as every other field of the model, though most of them stand under @PrivateValues with the
+  // secrets
   let custom = [];
   // a listing's license (its numbers, the holder's email and phone), kept under @PrivateValues too: data about a listing, read
   // as what a connection brought in is, never a secret
@@ -1747,21 +1694,20 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   try { const E = await pms.engine.ids(), lists = ['ListingCustomFields', 'ReservationCustomFields'].map(k => Number(E.kind.get(k))).filter(Boolean);
     if (lists.length) custom.push(...(await q(`SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [lists, pub.INCLUDE])).map(r => Number(r.user_out))); } catch (e) { /* the model is not on the ledger yet */ }
   // what a connection brought in (its data fields): private, but read by the members of the workspaces it is shared with, so
-  // search finds it for them (Shervin, 11 December, 11:30 pm). Never a value listed under @PrivateValues, nor a contact or a
-  // secret field, nor an object's identity (a blind key)
+  // search finds it for them. Never a value listed under @PrivateValues, nor a contact or a secret field, nor an object's
+  // identity (a blind key)
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request)
 const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.user_in)) || privateValues.fields.has(Number(r.user_in)));
 
-// Who signs in with this email or phone number, and where a member can be reached.
-// A member's email or phone, by its one plain form under its field: the one who had it first, when several do.
-// One phone number, however it is typed or kept (Shervin, 13 December 2026, 1:53 pm): "The +1 or 1 country code should not
-// be required, and the + sign ... should not be required. And those should map to the same phone numbers." A number is
-// looked up in its plain form first (+ and its digits), then as it may have been kept before that form was the rule:
-// without the +, and a North American one without its 1; last, by its digits alone, for one kept with spaces or dashes.
+// One phone number, however it is typed or kept: "The +1 or 1 country code should not be required, and the + sign ...
+// should not be required. And those should map to the same phone numbers." A number is looked up in its plain form first
+// (+ and its digits), then as it may have been kept before that form was the rule: without the +, and a North American one
+// without its 1; last, by its digits alone, for one kept with spaces or dashes.
 const phoneForms = text => { const d = String(text || '').replace(/\D/g, ''); return !d ? [] : [...new Set(['+' + d, d, ...(d.length === 11 && d[0] === '1' ? [d.slice(1), '+' + d.slice(1)] : [])])]; };
+// A member's email or phone, by its one plain form under its field: the one who had it first, when several do
 async function memberBy(run, field, text) {
   if (![EMAIL, PHONE].includes(Number(field)) || !text) return null;
   const phone = Number(field) === PHONE, forms = phone ? phoneForms(text) : [String(text)];
@@ -1860,15 +1806,16 @@ async function freeHandle(run, wanted) {                   // made from the name
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
-// Unique per User (13 December): the fields that follow @UniquePerUser hold values no two users share (unique.js)
+// Unique per User: the fields that follow @UniquePerUser hold values no two users share (unique.js)
 const uniq = require('./unique')({ pool, q, born, log: m => console.log('[unique] ' + m) });
 const uniqueOr = (run, field, user, value) => uniq.refuse(run, field, user, value);
 const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
-  // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js checklist; Shervin, 16 December 2026, 1:03 am)
+  // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js
+  // checklist)
   menu: { type: async () => born.idOf(q, leftmenu.MENU_TYPE),
-    // the apps, and the widgets as this site has them (16 December, 1:35 am: "select the widgets that may or may not load by default for each website")
+    // the apps, and the widgets as this site has them
     options: async (run, me, u, site) => ({ apps: await leftmenu.checklist(run, Number(u.id), await menuOffer(site, { ...me, admin: true }), { follow: social.TYPE.follow, block: social.TYPE.block }),
       widgets: leftmenu.siteWidgets(await widgetsApp.list(), (await leftmenu.siteDefault(run, Number(u.id))).widgets) }),
     save: async (run, site, me, u, options, want, { order = null, widgets = [], widgetsOn = [] } = {}) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), siteName: u.name || u.handle, options, want, order, widgets, widgetsOn,
@@ -1894,13 +1841,12 @@ const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKe
 const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: pub.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
-// A request for a connector that is not built yet, told to who decides and to who asked (Shervin, 12 December 2026, 4:28
-// pm: "you need to send me an instant email to the admin, which is me ... so that I can approve that connection for you
-// to develop it. The notification/communication step is critical ... it also gets emailed to me because I need to decide
-// on it"). The task that carries the two choices is their notification (apps/3898351.js: a task given to a member); this is the
-// email, sent as the task is written, to every administrator who keeps an address. It goes out whatever an
-// administrator's own notification level is: a decision is waited for, and this is how they hear of it. No key or
-// other answer is in it, only the names of the questions that were answered.
+// A request for a connector that is not built yet, told to who decides and to who asked (the task carries the two choices, as a
+// poll carries its options; each administrator is emailed as it is written (`tell.requested`, the server's); being given the
+// task is their notification. What they choose is read by decide(), below). The task that carries the two choices is their
+// notification (apps/3898351.js: a task given to a member); this is the email, sent as the task is written, to every
+// administrator who keeps an address. It goes out whatever an administrator's own notification level is: a decision is waited
+// for, and this is how they hear of it. No key or other answer is in it, only the names of the questions that were answered.
 const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : 'mench.com');
 const connectorTell = {
   async requested(site, r) {
@@ -1946,46 +1892,48 @@ const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
-    // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js; Shervin, 9 December)
-    // a mailbox of a company's own Google Workspace: read as threads, a post an email (apps/3904529.js; Shervin, 9 December)
+    // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
+    // company's own Google Workspace: read as threads, a post an email (apps/3904529.js)
     require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     require('./apps/3904545')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
-    // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp (apps/42935.js, apps/20382.js; Shervin, 9 December)
+    // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp
+    // (apps/42935.js, apps/20382.js)
     require('./apps/42935')({ base: standIn('PMS_BASE_TWILIO') }), require('./apps/20382')({ base: standIn('PMS_BASE_WHATSAPP') }),
-    // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (apps/5700030.js, apps/3303.js; Shervin, 9 December, 11:03 pm)
-    // a payment account: what Genie Billing charges its clients through (apps/20326.js, apps/5733853.js; Shervin, 11 December, 7:02 pm)
+    // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a
+    // member asks reads and proposes changes through (apps/5700030.js, apps/3303.js) a payment account: what Genie Billing
+    // charges its clients through (apps/20326.js, apps/5733853.js)
     require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
-    // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js; Shervin, 12 December 2026: they were settings of the server)
+    // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
     require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL') }),
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
-    // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (apps/5707023.js; Shervin, 10 December)
+    // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
+    // connection (apps/5707023.js)
     require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
-    // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (apps/5707369.js, apps/5707369.a2aout.js; Shervin, 10 December)
+    // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a
+    // post (apps/5707369.js, apps/5707369.a2aout.js)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
 // Teams (apps/5734145.js): the teams a member opens, and everything that is changed about one
 const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
-// The connection a site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
-// connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,
-// sendText) and the file store (readFileStore).
+// The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
+// administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail, sendText) and the file
+// store (readFileStore).
 const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, log: m => console.log(m) });
-// Assigning a connection to the home project is how Shervin says the whole platform uses it (12 December 2026, 2:47 and
-// 2:57 pm: "anything that's assigned to MENCH ... applicable to the entire website"). So when an administrator assigns a
-// Twilio, Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule
-// above; taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its
-// texts go out from. Assigning to any other project changes nothing here.
-// Invoices from a walk (apps/43758.js; Shervin, 12 December 2026, 3:52 and 4:28 pm). The PayPal account a site's invoices go
-// out through: a PayPal connection an administrator made and assigned to the site's own project ("any project that's
-// assigned to that connection can use" it), the newest of them; failing that, the one the site uses by the rule above,
-// which is the home site's where the site follows none.
+// Assigning a connection to the home team says that the whole platform uses it. So when an administrator assigns a Twilio,
+// Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule above;
+// taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its texts go out
+// from. Assigning to any other project changes nothing here.
+// Invoices from a walk (apps/43758.js). The PayPal account a site's invoices go out through: a PayPal connection an
+// administrator made and assigned to the site's own project ("any project that's assigned to that connection can use" it), the
+// newest of them; failing that, the one the site uses by the rule above, which is the home site's where the site follows none.
 async function paypalFor(site) {
   const all = (await pms.ofApp('Paypal').catch(() => [])).filter(c => c.company && ADMINS.has(Number(c.creator)));
   const own = all.filter(c => (c.workspaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
-  // A domain's PayPal is its own (Shervin, 13 December 2026, 1:37 pm): "the PayPal connection must be explicitly set to a
-  // website, and it does not work like other connectors that, when applied to Mench, apply globally. Because every domain
-  // has its own PayPal connection that they need to set up ... make sure that that connection is set to that specific
-  // project, which would be the domain." So there is no falling back to the home site's connection: a domain with none of
-  // its own has none, its PayPal forms are not offered, and an invoice part walked there is held back and says so.
+  // A domain's PayPal is its own: "the PayPal connection must be explicitly set to a website, and it does not work like
+  // other connectors that, when applied to Mench, apply globally. Because every domain has its own PayPal connection that
+  // they need to set up ... make sure that that connection is set to that specific project, which would be the domain."
+  // So there is no falling back to the home site's connection: a domain with none of its own has none, its PayPal forms
+  // are not offered, and an invoice part walked there is held back and says so.
   if (own) return own;
   // (a site that was itself set to use a PayPal connection has that one: set for the site, never the home site's by default)
   const via = await uses.of('Paypal', site.id).catch(() => null);
@@ -2039,18 +1987,19 @@ async function usesSaid(site, me) {
   }
   return out;
 }
-// AI actions (Shervin, 9 December, 11:03 pm): an AI app a member asks in a post acts through the connections that post names. It reads
-// at once, and what would change something waits on the answer for that member to approve it, signed in on the site (acts.js).
+// AI actions: an AI app a member asks in a post acts through the connections that post names. It reads at once, and what would
+// change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
-// This site as an agent other agents call, by the A2A protocol: a message is a post written as the member whose key came with it, and its task is that post (a2a.js; Shervin, 10 December).
+// This site as an agent other agents call, by the A2A protocol: a message is a post written as the member whose key came with it,
+// and its task is that post (a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
-// The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
+// The inbox: every conversation a connection brought in, read in Messages, pending until a person says it is done.
 const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, team: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
 pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone').catch(() => 0); return !!id && Number(user) === Number(id); });
-// Test Cases (apps/3904955.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
-// time the app is opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for
-// a page asks this same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
+// Test Cases (apps/3904955.js): everything that has to hold for the site and its chain to work, checked each time the app is
+// opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for a page asks this
+// same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
 const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Set(), askedOutside = new Map();
 // What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
@@ -2118,8 +2067,8 @@ async function testCases(me, fresh) {
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
 const healthOf = require('./apps/3904955'), health = healthOf({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
-  // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
-  keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
+  // where the site key is read from: the setting, or made for this run alone
+  keyKept: () => process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
   room: () => ({ total: pagePool.totalCount, idle: pagePool.idleCount, waiting: pagePool.waitingCount, most: pagePool.options.max }),
   // the table that kept the keys values were once encrypted with: gone since nothing is encrypted
   sealedLeft: async () => ((await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 1 : 0),
@@ -2191,7 +2140,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   tree: (handle, deep) => sources.tree(kept, handle, deep)
 });
 const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
-  // a spend alert (AI Settings, @AISpendAlerts; Shervin, 15 December 2026): emailed to the member, from the site they asked on
+  // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] a spend alert for member ' + me.id + ' was not sent: no email address');
@@ -2201,8 +2150,8 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHa
     if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
     await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
   },
-  // an answer, emailed to the member who asked (AI Settings, @AIAnswerEmail; Shervin chose it 13 December 2026, written 18 December):
-  // who answered, the answer's title and its address. Not to a member whose notifications are snoozed. The log says who, never the words
+  // an answer, emailed to the member who asked (AI Settings, @AIAnswerEmail): who answered, the answer's title and its address.
+  // Not to a member whose notifications are snoozed. The log says who, never the words
   answered: async (site, me, x) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] an answer was not emailed to member ' + me.id + ': no email address');
@@ -2226,14 +2175,14 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHa
   context: (site, me, text, postId) => aiContext(site, me, text, postId),
   // each version's score, as All Models adds it up from what the ledger holds (apps/3895802.js): what @Auto's rules read
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
-  settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words, 12 December)
+  settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
 const { appsOnPost, APP_STATE, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
 Object.assign(api, require('./apps/3541686.chats')({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf,
   made, pathOf, pool, present, q, quiet, quietNow, sendEmail, social }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
-// Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
-// numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
+// Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
+// here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
 for (const id of [...Object.values(social.TYPE), 10939]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
@@ -2273,9 +2222,11 @@ function mayUpload(id, now = Date.now()) {
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
 const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
-// Agreements (apps/7660434.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
+// Agreements (apps/7660434.js): the form that asks for a signature, and the signatures a post collected, for who wrote it or
+// administers it
 const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
-// My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
+// My Data (apps/7663199.js): what a member brings in from other AI services, written as posts only they open, and its file kept
+// sealed
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
@@ -2285,7 +2236,7 @@ const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: re
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), offRecordAmong: (...a) => ai.offRecordAmong(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, LIMITS, log: line => console.log('[distill] ' + line) });
 // AI Edit (aiedit.js): from a post's dropdown, one of a member's models writes a new version of the post, which the member publishes as their reply
 const aiEdit = require('./aiedit')({ q, pub, under: id => under(id), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
-// Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context (Shervin, 18 December 2026, 4:04 am)
+// Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context
 const contextApp = require('./apps/7723776')({ pool, q, pub, under: id => under(id), LIMITS, site: () => HOME, projects: async me => (await teams.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
   ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
@@ -2302,15 +2253,15 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
   if (kept) { if (dataKept.size > 5000) dataKept.clear(); dataKept.set(id, [...log, now]); return true; }
   return log.length < 5;
 }
-// Drive (apps/5990204.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
+// Drive (apps/5990204.js): a member's files and the sheets, documents and presentations they opened of a post
 const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
-// the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (apps/3897375.js)
-// AI Usage over a stretch of time (Shervin, 9 December): a member's own numbers, added up over the range the page asks
-// for by their own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so
-// it writes none of them itself. Asked with nothing, as the window of an AI app asks: everything, without the choices.
+// the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus
+// (apps/3897375.js) AI Usage over a stretch of time: a member's own numbers, added up over the range the page asks for by their
+// own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so it writes none of them
+// itself. Asked with nothing, as the window of an AI app asks: everything, without the choices.
 async function usageOf(me, asked) {
   try {
     if (!asked.range && !asked.from && !asked.to && !asked.tz) return await ai.spent(me);
@@ -2333,15 +2284,15 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
 const tasks = tasksWith({});
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow }));      // Sheet
-// Mass Edit Links (linkvalues.js; Shervin, 14 December 2026, 4:20 pm): on a user's page, the value of every line that gives
-// it one in the posts that reference it, changed in one window and saved as an edit of each post, by whoever may change both
+// Mass Edit Links (linkvalues.js): on a user's page, the value of every line that gives it one in the posts that reference
+// it, changed in one window and saved as an edit of each post, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: (me, u) => teamsApp.runsTeam(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, USER: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
   uniqueFields: () => uniq.fields(),
-  // who merges: a holder of the superpower of Ideation (Shervin, 18 December 2026, 5:32 am), apps and the users the code knows by name included
+  // who merges: a holder of the superpower of Ideation, apps and the users the code knows by name included
   superAdmin: me => holds(Number(me.id), 'SuperpowerOfIdeation'),
   // after a merge the site reads again which user each birth it knows is now, and every list and word it keeps
   after: async () => { await settleBirths(); kept.forget(); beat.at = 0; },
@@ -2353,13 +2304,13 @@ async function settleBirths() {
   const heirs = await born.settle(q, { keys, apps: Object.keys(APP_STATE) });
   if (heirs.size) console.log('[merge] ' + [...heirs].map(([id, b]) => 'user ' + id + ' answers to @' + b).join(', '));
 }
-// Duplicate Contacts (apps/7704966.js; Shervin, 16 December 2026, 4:07 am): the users that share an email address or a phone
-// number, ten groups a page; an administrator looks each group over and presses Merge (merge.js, unique.js)
+// Duplicate Contacts (apps/7704966.js): the users that share an email address or a phone number, ten groups a page; an
+// administrator looks each group over and presses Merge (merge.js, unique.js)
 const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: pub.Refuse, log: line => console.log('[duplicate contacts] ' + line) });
-// Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
-// A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
-// that are pages of their own, then every app of @apps the member can open at an address of its own. An entry had by
-// following that sits under a superpower is an administrator's alone, as in the menu itself.
+// Listings, People, Reservations and Channels: what a member's PMS connections brought in, opened for them A member's own left
+// menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu that are pages of their own,
+// then every app of @apps the member can open at an address of its own. An entry had by following that sits under a superpower is
+// an administrator's alone, as in the menu itself.
 async function menuOffer(site, me) {
   const out = new Map(), page = b => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && st[1] === 'self'; };
   for (const e of await leftmenu.list(q).catch(() => [])) {
@@ -2371,10 +2322,8 @@ async function menuOffer(site, me) {
   for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', href: a.href, featured: a.featured || 0 });
   return [...out.values()];
 }
-const widgetsApp = require('./widgets')({ q });      // the widgets of the left menu, and its editor (13 December)
-/* A site's own order and widgets, from its Default Left Menu (leftmenu.js siteDefault; Shervin, 16 December 2026, 1:35 am:
-   "sort the apps and the widgets (the ones that I selected) so that it can store that order properly for everyone to load
-   by default"), read once a beat for each site */
+const widgetsApp = require('./widgets')({ q });      // the widgets of the left menu, and its editor
+/* A site's own order and widgets, from its Default Left Menu (leftmenu.js siteDefault), read once a beat for each site */
 const siteDefaultOf = async siteId => !siteId || !pool ? { apps: [], widgets: new Map() } : made('the menu of site ' + siteId, () => leftmenu.siteDefault(q, siteId)).catch(e => { console.error('[menu] a site\'s order was not read: ' + e.message); return { apps: [], widgets: new Map() }; });
 // the widgets as a site has them: everyone's list, with the site's choice of which are on and in what order
 async function widgetsHere(site) { return leftmenu.siteWidgets(await widgetsApp.list(), site ? (await siteDefaultOf(Number(site.id))).widgets : new Map()); }
@@ -2382,12 +2331,9 @@ const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer,
 // A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
 // their own they have the site's, and their pins come after it.
 const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.handle : '', hashtag: p.kind === 'post' ? p.hashtag : undefined, name: p.kind === 'user' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'user' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
-/* Customizing the left menu is for holders of the superpower of Ideation, for now (Shervin, 16 December 2026, 1:03 am:
-   "the menu customization should for now be restricted to super admins only, so that I can focus on setting the default
-   menus for each website. Later on, if I want to expand that role, I'll do it. For now, whoever has the superpower of
-   ideation can basically do it"). Anyone else sees the site's own menu: the cog is not drawn for them, the window that
-   edits a menu, its pins and its widgets refuse them, and a menu, pins or widget choices they saved before stay on the
-   ledger and are not applied while this holds. */
+/* Customizing the left menu is for holders of the superpower of Ideation, for now. Anyone else sees the site's own
+   menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
+   pins or widget choices they saved before stay on the ledger and are not applied while this holds. */
 async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
 const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only members who hold {} customize the left menu", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
 async function menuWhole(site, me) {
@@ -2399,8 +2345,7 @@ async function menuWhole(site, me) {
   return { own: all.map(x => x.e), pins: [] };
 }
 /* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }. The three the menu had
-   before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the ones added on
-   13 December. Each is read from the ledger as that member may read it. */
+   before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the others. Each is read from the ledger as that member may read it. */
 const trend = { at: 0, key: '', rows: [] };
 const widgetRows = {
   // the posts open to everyone that the most members viewed among the latest views on the ledger
@@ -2443,7 +2388,6 @@ async function widgetsFor(site, me) {
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
-const livepages = require('./apps/3900252.livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, isAdmin, pms, pool, portfolio, present,
@@ -2458,8 +2402,7 @@ async function checkoutSetup(me) {
   return { ok: true, genie: l.length, withTemplate: l.filter(x => x.template).length, listings: l };
 }
 // Every listing custom field of one listing (its handle), as the member's connections brought them in: each field its PMS
-// has, with the value it holds for this listing or none (Shervin, 14 December 2026, 11:24 pm: "for unit 3305, what are all
-// the custom fields you see on Guesty?")
+// has, with the value it holds for this listing or none
 async function listingCustom(site, me, handle) {
   if (!me || me.viaKey) return { signin: true };
   if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") };
@@ -2473,8 +2416,8 @@ async function listingCustom(site, me, handle) {
     if (!vals.has(Number(r.user_in))) vals.set(Number(r.user_in), { value: String(r.value ?? ''), by: Number(r.creator) });
   return { ok: true, listing: l.handle, fields: users.map(u => ({ field: u.user.name || u.user.handle, handle: u.user.handle, value: (vals.get(Number(u.user.id)) || {}).value || '' })) };
 }
-// Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
-// Domains (apps/7763693.js; Shervin, 22 December 2026, 1:30 pm): a member's own domain, from typed to live with nobody in between
+// Checkout cleaning tasks kept in step with the reservations (checkout.js), by a loop that references @CheckoutCleaningSync, or
+// by hand Domains (apps/7763693.js): a member's own domain, from typed to live with nobody in between
 const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
 const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
   choices: async (menu, key) => { await legend(); const t = (legendHeld.trees || {})[String(menu).toLowerCase()], e = t && [...t.kids, ...(t.off || [])].find(k => k.key === key); return e ? e.name : key; },
@@ -2491,27 +2434,27 @@ async function domainMenus() {
   return Object.fromEntries(Object.entries(M$).map(([k, more]) => [k, [...everyone.slice(0, 4), ...more, ...everyone.slice(4)].map(h => named.get(Number(at[h.toLowerCase()]))).filter(Boolean)]));
 }
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
-// Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
+// Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
+// (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
-// Payroll (apps/7687070.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
+// Payroll (apps/7687070.js): a project's payroll, period by period, from its people's tasks
 const payroll = require('./apps/7687070')({ q, pool, pub, teamsApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
-// Supply Orders (apps/7703601.js; Shervin, 16 December 2026, 12:56 am): a supply order for a Genie property, from the form #SupplyOrderForm
+// Supply Orders (apps/7703601.js): a supply order for a Genie property, from the form #SupplyOrderForm
 const supplyOrders = require('./apps/7703601')({ q, pool, pub, teamsApp, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
-// Unassign (apps/7703989.js; Shervin, 16 December 2026, 1:48 am): the reservations a PMS holds on a multi-unit itself, under
-// @Unassigned, kept by a loop that references it, with a task for the administrators of each one's project
-// Skills (Shervin, 16 December 2026, 1:44 am): a skill is a post that references @Skill; the app lists a project's skills and adds one
+// Skills: a skill is a post that references @Skill; the app lists a project's skills and adds one
 const skills = require('./apps/7704290')({ q, pool, pub, pms, teamsApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });
-// Genie AI (Shervin, 16 December 2026, 1:44 am): a guest's message read by the member's own AI, matched to a skill of the project and
-// answered in a draft; its chat; and a guest's new message read as a connection writes it (the import says so)
+// Genie AI: a guest's message read by the member's own AI, matched to a skill of the project and answered in a draft; its chat;
+// and a guest's new message read as a connection writes it (the import says so)
 const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 pms.engine.onInbound(e => genie.heard(e));
+// Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
+// references it, with a task for the administrators of each one's project
 const unassign = require('./apps/7703989')({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
-/* A deploy that nobody notices (Shervin, 22 December 2026, 1:27 pm: "Several chats push all day, and each push restarts the site. What is
-   lost or slow in those minutes, and can a deploy go unnoticed?"; there were 59 of them that day). Render sends every reader to a new
-   server the moment its port is open. The first to come waited 3.3 seconds for the page's code, compressed while they waited, a second
-   for a page, and longer for Listings, People and Reservations, whose bookings each start reads from the ledger again (13 December,
-   4:26 pm: "when I click on the listings app, it takes so long to load"). So a server asks itself for all of that first, through a door
-   of its own that nobody else can reach, and opens its port after (openDoors): until then the server before it answers everybody. */
+/* A deploy that nobody notices (there were 59 of them). Render sends every reader to a new server the moment its port is open.
+   The first to come waited 3.3 seconds for the page's code, compressed while they waited, a second for a page, and longer for
+   Listings, People and Reservations, whose bookings each start reads from the ledger again. So a server asks itself for all of
+   that first, through a door of its own that nobody else can reach, and opens its port after (openDoors): until then the server
+   before it answers everybody. */
 const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
 async function warmUp() {
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
@@ -2527,15 +2470,14 @@ async function warmUp() {
   inner.close(); if (inner.closeAllConnections) inner.closeAllConnections();
   state.warm = Date.now(); console.log('[start] warm after ' + ((state.warm - STARTED) / 1000).toFixed(1) + ' s: whoever comes now waits for nothing the start left unread');
 }
-// bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm)
+// bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js)
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
-// Every rating that comes in is read (Shervin, 13 December 2026, 11:16 pm: "process every inbound rating or review and see
-// what's the underlying pattern"): every 30 minutes, for each member who has read their ratings before, the ones not read
-// yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member who
-// has never read theirs is left to press it once: that is what says their key may be spent on it.
+// Every rating that comes in is read: every 30 minutes, for each member who has read their ratings before, the ones not
+// read yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member
+// who has never read theirs is left to press it once: that is what says their key may be spent on it.
 async function readNewRatings() {
 
   const K = await born.idsOf(q, ['RatingReason']); if (!K.ratingreason) return;
@@ -2553,10 +2495,10 @@ async function readNewRatings() {
   }
 }
 if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => console.error('[ratings] ' + e.message)).finally(() => { const n = setTimeout(again, 30 * 60000); if (n.unref) n.unref(); }); }, 4 * 60000); if (t.unref) t.unref(); }
-// Genie Billing (apps/5733853.js; Shervin, 11 December, 7:02 pm): what each company owes for its Genie listings, its cards at Stripe, its invoices
+// Genie Billing (apps/5733853.js): what each company owes for its Genie listings, its cards at Stripe, its invoices
 const genieBillingRates = require('./apps/5733853.billing');                 // how a rate written on the ledger ("2.5%") is read
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
-// All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
+// All Models, the index of every model: what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
@@ -2635,11 +2577,10 @@ const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, lo
   LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, inNameOf, isFresh, lookup,
   made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, quietNow,
   realPeople, sendEmail, social, state, stopping, unassign });      // Loops: how one runs
-// Settings that became ledger values (Shervin, 12 December 2026: "we want to move them to ... on-chain information"):
+// Settings that became ledger values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
-// What the settings held was written there once, as @Shervin; the settings are deleted and nothing reads them.
-/* ---------- background jobs (apps/6172865.js; Shervin, 12 December 2026, 4:47 pm) ---------- */
+/* ---------- background jobs (apps/6172865.js) ---------- */
 // "Enable logs for background jobs and perhaps create another app called Background View that allows visibility into
 // background jobs for centralized monitoring and management." What the server does by itself is kept in one place: each
 // job a user on the ledger, each turn counted and said in the log, the turns worth going back to written on the ledger
@@ -2915,7 +2856,7 @@ async function coverUrls(handles) {
     for (const h of ask) coverMemo.set(h, { at: now, url: (rows.find(r => r.h === h) || {}).cover || '' });
   }
 }
-// Sent small (Shervin, 8 December): words go out compressed, brotli where the browser takes it, else gzip, from 1 KB up.
+// Sent small: words go out compressed, brotli where the browser takes it, else gzip, from 1 KB up.
 // An answer of the API carries a tag of what it holds, so a page that asks again for the same gets "not changed" and no body.
 const zlib = require('zlib');
 function squeeze(req, buf, quality) {
@@ -2945,8 +2886,8 @@ const json = (res, code, body) => {
 const tickets = new Map();
 const fromHere = req => /^(::1|::ffff:127\.0\.0\.1|127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
 // The address a request came from, by which sign-in codes, invitations, new accounts and searches are counted. Cloudflare, which
-// stands before the host, says it in a header of its own that a visitor cannot write. What a visitor sends as X-Forwarded-For
-// is kept in front of it, so its first address is anybody's word: with a new one in each request no limit held (22 December 2026).
+// stands before the host, says it in a header of its own that a visitor cannot write. What a visitor sends as X-Forwarded-For is
+// kept in front of it, so its first address is anybody's word: with a new one in each request no limit held.
 const callerOf = req => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 function ticketed(req) {                                // null: no ticket · false: one that does not hold · the member it stands for
   const word = req.headers['x-mench-ticket'];
@@ -3038,8 +2979,8 @@ async function signIn(req, res, u, site) {
     return send(500, { error: 'server_error', error_description: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
   }
 }
-// The Agent Card (a2a.js; Shervin, 10 December): what another agent reads to learn that this site is an agent, where it is
-// asked and what it can be asked. Public, and made from the ledger each time: the site's name and its AI apps.
+// The Agent Card (a2a.js): what another agent reads to learn that this site is an agent, where it is asked and what it can
+// be asked. Public, and made from the ledger each time: the site's name and its AI apps.
 async function agentCard(req, res, u, site) {
   req.resume();
   if (req.method === 'OPTIONS') { res.writeHead(204, OPEN_TO_ALL); return res.end(); }
@@ -3128,8 +3069,8 @@ async function connectAsk(req, site, me, word) {
   const mine = (await keyList(me)).keys.filter(k => k.via === 'agent').length, scopes = (await agents.scopes()).filter(s => a.scopes.includes(s.key));
   return { ok: true, name: a.client.name, known: a.client.document, agent: await agents.agentOf(a.back.uri), back: { host: a.back.host, local: a.back.loop }, scopes, left: a.left, address: oauth.resourceOf(whereOf(req)), full: mine >= agentsOf.MOST, most: agentsOf.MOST };
 }
-// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; apps/7722704.js, extension/): a browser connected by its member, the
-// vault through it, and a page snapped to see what Mench holds that it speaks of
+// Mench for Chrome (apps/7722704.js, extension/): a browser connected by its member, the vault through it, and a page
+// snapped to see what Mench holds that it speaks of
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
   keys: () => keys(),
   vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body), entries: me => vaultEntries(me) },
@@ -3421,10 +3362,10 @@ const serve = async (req, res) => {
     const typed = req.method === 'GET' && !String(req.url).includes('?') ? String(req.headers['x-asked'] || '') : '';
     if (typed && /^[\x21-\x7e]{1,6000}$/.test(typed)) req.url += '?' + typed;
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
-    // Up once the start has done its work (Shervin, 18 December 2026, 5:28 am: "it takes a few seconds for the page to
-    // load"): a new server spends two to four minutes on it after each deploy, and every page it answered meanwhile took
-    // seconds, up to seventeen. With Render's health check on this address, the server before it answers until then.
-    // Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor a server down.
+    // Up once the start has done its work: a new server spends two to four minutes on it after each deploy, and every
+    // page it answered meanwhile took seconds, up to seventeen. With Render's health check on this address, the server
+    // before it answers until then. Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor
+    // a server down.
     if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
@@ -3462,8 +3403,8 @@ const serve = async (req, res) => {
         return res.end(f.sql);
       } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
     }
-    // /relaunch.md was the briefing handed to an AI joining the work, until Relaunch left on 16 December 2026. About's plain
-    // text says all of it now, so whoever still holds the old address is sent on to it.
+    // /relaunch.md was once the briefing handed to an AI joining the work. About's plain text says all of it now, so whoever
+    // still holds the old address is sent on to it.
     if (url === '/relaunch.md') { res.writeHead(301, { location: '/about.md', 'cache-control': 'public, max-age=86400', 'x-powered-by': PLATFORM }); return res.end(); }
     // An open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads About
     // (/about.md), a skill, or all the rules (#RunMenchFromTheLedger). /llms.txt is the index of About: each part, and where its text is
@@ -3474,24 +3415,24 @@ const serve = async (req, res) => {
       return res.end(text);
     }
     // An entry of the left menu that is a note and no app leads to that note as a document, and so does its bare address
-    // (/about to /documents/about; Shervin, 22 December 2026: "the About tab should simply be a redirect to /documents/about")
+    // (/about to /documents/about)
     if ((req.method === 'GET' || req.method === 'HEAD') && pool && state.ledger && /^\/[A-Za-z0-9]{1,55}$/.test(url)) {
       const e = (((await legend().catch(() => null)) || {}).leftMenu || []).find(x => x.note && String(x.handle).toLowerCase() === url.slice(1).toLowerCase());
       if (e) { res.writeHead(302, { location: e.href + u.search, 'cache-control': 'no-cache', 'x-powered-by': PLATFORM }); return res.end(); }
     }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
-      // home page of the site they are on. Whoever opens this address is signed out, however they came to it (Shervin, 7
-      // December): typed, from a link on this site or another, or from the app on the Apps page. Nothing here is cached.
-      // Logout is an app: the member who leaves through it has loaded it, written before the session goes (12 December).
+      // home page of the site they are on. Whoever opens this address is signed out, however they came to it: typed, from a
+      // link on this site or another, or from the app on the Apps page. Nothing here is cached. Logout is an app: the member
+      // who leaves through it has loaded it, written before the session goes.
       if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await whoIs(req).catch(() => null), 'logout');
       res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT', BACK_GONE] });
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
     // A file keeps the address it was given when it was kept (https://site/<the files app as it was called then>/<name>), and
-    // the files app can be renamed like any user (it was @Media until 8 December, and is @Uploads since). So a file is
-    // known by its name, a hash and its kind, under whichever one-word address it was kept.
+    // the files app can be renamed like any user. So a file is known by its name, a hash and its kind, under whichever
+    // one-word address it was kept.
     const mediaName = (/^\/[A-Za-z0-9_-]{1,60}\/(s?[0-9a-f]{64}\.[a-z0-9]{2,5})$/.exec(url) || [])[1] || '';
     if (mediaName && media.SEALED_NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
       // a sealed file: opened only for a member who sent it, or who may read a post that shows it
@@ -3606,7 +3547,7 @@ const serve = async (req, res) => {
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
       if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), kept: await keeps.of(me).catch(() => ({})), writes: await newNote.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me });
-      // (a page that was open since before 22 December 2026 asks without `menus`: it draws its menus from whole trees)
+      // (a page that asks without `menus` draws its menus from whole trees)
       if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }); }
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(callerOf(req))) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
@@ -3639,16 +3580,17 @@ const serve = async (req, res) => {
       if (name === 'menucounts') return json(res, 200, me && !me.viaKey ? await menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} });      // the left menu's numbers, for the entries the page drew
       if (name === 'allmodels') return json(res, 200, await models.index(me));        // the index of every model: open to everyone, as its page is
       if (name === 'fork') {                                                          // what the basic Mench holds, and where the code is: open to everyone, as its page is
-        // an administrator is also told the forks this database holds and the domains one can launch on (a fork inside this database, 13 December)
+        // an administrator is also told the forks this database holds and the domains one can launch on (a fork inside this
+        // database)
         try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
           return json(res, 200, { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }); }
         catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
       }
-      if (name === 'customfields') {                                                  // Custom Fields: the Genie listings and the newest value of each custom field (portfolio.js customGrid; Shervin, 15 December 2026, 8:04 am)
+      if (name === 'customfields') {                                                  // Custom Fields: the Genie listings and the newest value of each custom field (portfolio.js customGrid)
         if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });      // values a connection brought in (door codes among them) are read by a member signed in on the site, as search reads them
         return json(res, 200, await portfolio.customGrid(me));
       }
-      if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
+      if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (apps/7691979.js)
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
         return json(res, 200, await taskMapper.page(site, me, { days: arg('days') }));
       }
@@ -3658,11 +3600,11 @@ const serve = async (req, res) => {
           : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip'), genie: arg('genie'), source: arg('source') }))
           : name === 'reservations' ? (rest[0] === 'new' ? await reserve.form(me, { from: arg('from'), listing: arg('listing') }) : rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
           : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
-          : name === 'licenses' ? (rest[0] === 'holders' ? await portfolio.licenseHolders(me, { q: arg('q'), listing: arg('listing') }) : await portfolio.licenses(me, { day: arg('day') }))      // Licenses (Shervin, 14 December 2026, 12:30 am)
-          : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars (Shervin, 13 December, 7:23 pm)
+          : name === 'licenses' ? (rest[0] === 'holders' ? await portfolio.licenseHolders(me, { q: arg('q'), listing: arg('listing') }) : await portfolio.licenses(me, { day: arg('day') }))      // Licenses
+          : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars
           : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
           : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
-        if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages (Shervin, 13 December, 7:23 pm)
+        if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages
         return json(res, 200, got);
       }
       if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
@@ -3678,9 +3620,9 @@ const serve = async (req, res) => {
         return res.end();
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        return json(res, 200, rest[0] === 'customaudit' ? await pms.auditCustom(site, me, arg('listing'), false)      // one listing's custom fields, the PMS beside Mench (15 December 2026)
-          : rest[0] === 'customfields' ? await pms.customFields(site, me, arg('connection'))      // a connection's custom fields and the users they are mapped to (14 December 2026)
-          : rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator (14 December 2026)
+        return json(res, 200, rest[0] === 'customaudit' ? await pms.auditCustom(site, me, arg('listing'), false)      // one listing's custom fields, the PMS beside Mench
+          : rest[0] === 'customfields' ? await pms.customFields(site, me, arg('connection'))      // a connection's custom fields and the users they are mapped to
+          : rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator
           : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) });
       }
       if (name === 'mine') return json(res, 200, await social.mine(me, String(arg('ids') || '').split(',')));
@@ -3699,7 +3641,7 @@ const serve = async (req, res) => {
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')).then(async t => t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t)      // a thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
             : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
-        : name === 'tasks' && rest[0] === 'checkoutsetup' ? (arg('listing') ? await listingCustom(site, me, arg('listing')) : await checkoutSetup(me))      // every Genie listing and its cleaning fields (checkout.js; Shervin, 14 December 2026, 11:04 pm)
+        : name === 'tasks' && rest[0] === 'checkoutsetup' ? (arg('listing') ? await listingCustom(site, me, arg('listing')) : await checkoutSetup(me))      // every Genie listing and its cleaning fields (checkout.js)
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
@@ -3714,7 +3656,8 @@ const serve = async (req, res) => {
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : (name === 'teams' || name === 'workspaces') ? (!me ? { signin: true } : await (rest[0] === 'project' ? payroll.projectView(me, arg('project')) : rest[0] === 'reach' ? teamsApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' }) : teamsApp.list(me, { find: arg('find'), reads: arg('reads') === '1' }))
           .catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
-        // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a project, its payroll (Shervin, 16 December 2026, 4:29 am)
+        // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a
+        // project, its payroll
         : name === 'payroll' ? (!me ? { signin: true } : arg('view') === 'mine' ? await payroll.history(me, { project: arg('project'), page: arg('page') })
           : arg('view') === 'form' ? await payroll.reimburseForm(me, { project: arg('project') }) : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
  : name === 'contextserver' ? (!me ? { signin: true } : arg('give') ? await ctxServer.give(site, me, { for: arg('for') || '' }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }) : me.viaKey ? { signin: true } : await ctxServer.page(site, me))      // Context Server: what a key of the member is given (give=1), or the member's own page (apps/7694841.js)
@@ -3736,9 +3679,9 @@ const serve = async (req, res) => {
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'background' ? await backgroundOf(me)
-        // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own; Shervin, 18 December 2026, 5:55 am)
-        // how many events are still to come on the member's day, of one kind only (only=tasks: the number beside Calendar at the
-        // foot of Tasks' list, asked for after the list is drawn; Shervin, 18 December 2026, 11:11 am)
+        // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own) how many
+        // events are still to come on the member's day, of one kind only (only=tasks: the number beside Calendar at the foot of
+        // Tasks' list, asked for after the list is drawn)
         : name === 'calendar' && rest[0] === 'count' ? (me ? { upcoming: (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming } : { upcoming: 0 })
         : name === 'calendar' ? (me ? { ...(await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')).catch(e => ({ error: e.message }))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 } : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
@@ -3796,7 +3739,7 @@ const serve = async (req, res) => {
           res.writeHead(200, head); return res.end(out);
         }
         if (html) {                                                                   // the page itself: filled for this site, then compressed
-          // the fonts and the size the reader chose, or the site's own, are in the page from its first moment (Shervin, 9 December)
+          // the fonts and the size the reader chose, or the site's own, are in the page from its first moment
           const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           // what a link to this page says where it is pasted (sharecard.js). A member's own page needs none of it: the page names itself once it is drawn

@@ -1,8 +1,8 @@
 // @ts-check
-// The app layer (Shervin, 12 December 2026): "Apps are used for everything on Mench. Every single view that loads needs
-// to be an app ... any transaction that gets logged on the Menchain could also be mapped to a specific app that
-// triggered that transaction or initiated it. For example, loops, which represent cron jobs, might be the app that
-// initiates certain transactions every time it runs a loop."
+// The app layer: "Apps are used for everything on Mench. Every single view that loads needs to be an app ... any
+// transaction that gets logged on the Menchain could also be mapped to a specific app that triggered that transaction or
+// initiated it. For example, loops, which represent cron jobs, might be the app that initiates certain transactions every
+// time it runs a loop."
 //
 // Three things live here, and nothing else in the code has to think about them:
 //

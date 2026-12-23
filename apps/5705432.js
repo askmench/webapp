@@ -1,7 +1,6 @@
 // @ts-check
-// App 5705432 on mench.com: Auto (@Auto), as it was named on 15 December 2026. Until then this file was route.js.
-// @Auto: which model answers a post, chosen by fixed rules, with no AI and no tokens (Shervin, 10 December 2026: "reroute
-// prompts based on different factors to optimize the user's cost, while not making them dependent on any one given model").
+// App 5705432 on mench.com: Auto (@Auto).
+// @Auto: which model answers a post, chosen by fixed rules, with no AI and no tokens.
 //
 // Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger holds (the versions a member's
 // keys can use, each with its price under @InputPrice and @OutputPrice and its score as All Models adds it up) and what
@@ -21,24 +20,20 @@ const SHARE = { light: 0.6, standard: 0.85, heavy: 0.97 };    // how near the be
 const WRITES = { light: 400, standard: 900, heavy: 1800 };    // the output tokens an answer of each weight is taken to write
 const RULES = 1100, EACH_FILE = 1000;                         // the tokens the protocol's rules take before any question, and a picture
 
-// What a post asks for. Until 13 December 2026 this was read from its words: "draw" or "make a video" kept the choice to
-// the models that can, and "latest", "today" or "price of" to those that search the web. Shervin, that day: "Every time
-// you have done this assignment of a logic to a keyword or a phrase without indicating it as a Mench user ... create new
-// users to identify that logic." So a need is said by an AI command the post references (harness.js: @MakePicture,
-// @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the post shows, which is
-// what it shows and not what it says. `admin`: the web is an administrator's, for now.
+// What a post asks for. No word of it is read for that: a need is said by an AI command the post references (harness.js:
+// @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the post shows,
+// which is what it shows and not what it says. `admin`: the web is an administrator's, for now.
 function needs(asks, { videos = 0, admin = false } = {}) {
   const a = asks && typeof asks === 'object' ? asks : {};      // (words handed here by an older caller ask for nothing)
   return { video: videos > 0, draws: !!a.draws, films: !!a.films, web: !!admin && !!a.web };
 }
 
-// How heavy a post is. Until 13 December 2026 words decided part of it: two such as analyze, compare or strategy made a
-// post heavy, and a short ask to translate or summarize made it light. Now a post says so itself, by the AI command it
-// references: @DeepThinking makes it heavy and @QuickAnswer makes it light (`deep`, `quick`), whatever else is true of
-// it, and @DeepThinking where it references both. Where it references neither, only what the post is decides: heavy when
-// it acts through a connection, starts a tree of six posts or more, runs past 6,000 characters, shows a video or holds
-// code (a fence, or a line of a program: its marks, which are no words of the writer's); light when it is short, shows
-// nothing, starts no tree and answers no thread; standard otherwise.
+// How heavy a post is. No word of it decides. Now a post says so itself, by the AI command it references: @DeepThinking
+// makes it heavy and @QuickAnswer makes it light (`deep`, `quick`), whatever else is true of it, and @DeepThinking where
+// it references both. Where it references neither, only what the post is decides: heavy when it acts through a
+// connection, starts a tree of six posts or more, runs past 6,000 characters, shows a video or holds code (a fence, or a
+// line of a program: its marks, which are no words of the writer's); light when it is short, shows nothing, starts no
+// tree and answers no thread; standard otherwise.
 const CODE = /```|^\s*(?:function\b|class\b|def\b|import\b|SELECT\b|const\b|let\b|var\b|#include\b|public\b|private\b).*[({;:]\s*$/m;
 function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, thread = 0, acts = false, deep = false, quick = false } = {}) {
   const t = String(text || ''), size = chars === null ? t.length : N(chars) || 0;

@@ -17,7 +17,7 @@
     const bar = f.tabs.length > 1 ? '<div class="tabs" role="tablist">' + f.tabs.map(t => '<a data-keep role="tab" href="' + esc(hrefOf(t)) + '"' + (t.key === f.tab ? ' aria-current="page"' : '') + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + esc(t.name) + '</span></a>').join('') + '</div>' : '';
     const now = f.tabs.find(t => t.key === f.tab) || { name: W('feed') };
     const next = f.tab === 'following' ? '/api/timeline?tab=following&before=' : f.tab === 'trending' ? '/api/timeline?tab=trending&before=' : '/api/timeline?seed=' + f.seed + '&before=';
-    // Trending: the hashtags most referenced today, above the posts that moved most (Shervin, 8 December)
+    // Trending: the hashtags most referenced today, above the posts that moved most
     const trend = f.tags && f.tags.length ? '<div class="trtags" aria-label="' + Hx('SayHashtagsReferencedMostToday', "Hashtags referenced most today") + '">' + f.tags.map(t => '<a class="trtag" href="/' + esc(t.hashtag) + '"><b>#' + esc(t.hashtag) + '</b>' + (t.title && t.title.toLowerCase() !== t.hashtag.toLowerCase() ? '<span>' + esc(t.title) + '</span>' : '') + '<i>' + Hx('SayNotes6vfv', "{} notes", num(t.count)) + '</i></a>').join('') + '</div>' : '';
     const body = f.signin ? empty(now.name, Tx('SaySignInToSeeTheNotesOfTheSourcesYouFollow7r51', "Sign in to see the notes of the sources you follow.")) + '<p class="center"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>'
       : f.nobody ? empty(now.name, Tx('SayYouFollowNobodyYetFollowSomeoneOrAHashtagAnd10k3', "You follow nobody yet. Follow someone, or a #hashtag, and their notes show here.")) + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'

@@ -1,6 +1,6 @@
-// A new note's hashtag (Shervin, 10 December): made from its title with fixed rules, never by an AI, so naming a note
-// spends no tokens. The same rules name every note Mench names: the first press of Publish, a note published with no
-// hashtag, and an AI app's answer. Which words count for nothing is said on the ledger (the skill #NameANoteFromItsTitle).
+// A new note's hashtag: made from its title with fixed rules, never by an AI, so naming a note spends no tokens. The same
+// rules name every note Mench names: the first press of Publish, a note published with no hashtag, and an AI app's answer.
+// Which words count for nothing is said on the ledger (the skill #NameANoteFromItsTitle).
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const pub = require('./publish'), naming = require('./naming'), skills = require('./skills');

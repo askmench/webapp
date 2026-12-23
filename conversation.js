@@ -1,10 +1,6 @@
 'use strict';
 /* A conversation: a note, the note it answers, the one that answers, and so on up to the note it began with.
 
-   Shervin, 22 December 2026, 1:27 pm: "Make talking with an AI model through replies feel like one conversation that never
-   loses its thread ... What does the model know at the fifth reply? ... A reply to one idea inside an answer, to a team's
-   answer or to a ranking: who answers, and about what? ... Give me one rule for who answers and what they're told."
-
    The rule: the AI you reply to answers, told the whole conversation from its first note on. Nobody else hears it unless
    you name them.
 

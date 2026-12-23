@@ -1,6 +1,6 @@
-  /* Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): on a user's page, every post that references it that the member may
-     change, with the value written after it on each line that starts with it, in one window. Save writes each post that
-     changed once, as the member, through the Post Editor's rules (linkvalues.js). A post left as it was stays here with why. */
+  /* Mass Edit Links: on a user's page, every post that references it that the member may change, with the value written after
+     it on each line that starts with it, in one window. Save writes each post that changed once, as the member, through the
+     Post Editor's rules (linkvalues.js). A post left as it was stays here with why. */
   const lvRow = (p, handle) => '<li class="lvp" data-lvtag="' + esc(p.hashtag) + '" data-lvfind="' + esc(((p.title || '') + ' #' + p.hashtag).toLowerCase()) + '">'
     + '<div class="lvt"><a href="/' + esc(p.hashtag) + '" target="_blank" rel="noopener">' + esc(p.title || '#' + p.hashtag) + '</a><span class="dim">#' + esc(p.hashtag) + '</span>' + (p.limited ? icon('lock') : '') + '</div>'
     + p.lines.map(l => '<label class="lvl"><span class="lvm">' + esc(l.mark + handle) + '</span><input class="field" maxlength="4000" autocomplete="off" spellcheck="false" data-lvk="' + l.k + '" data-was="' + esc(l.value) + '" value="' + esc(l.value) + '"'

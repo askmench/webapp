@@ -5,8 +5,8 @@
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
-  // A real person the reader does not follow yet is followed right where they are listed (Shervin, 9 December): the
-  // button sits just left of the row's menu. Who is a real person is the ledger's to say (the group @ActiveSubscriber).
+  // A real person the reader does not follow yet is followed right where they are listed: the button sits just left of
+  // the row's menu. Who is a real person is the ledger's to say (the group @ActiveSubscriber).
   const followIn = r => r.human && !r.followed && !(ME && ME.handle === r.handle)
     ? '<button type="button" class="btn small rfol" data-act="follow" data-user="' + esc(r.handle) + '" data-inrow aria-pressed="false" aria-label="' + esc(W('Follow')) + ' @' + esc(r.handle) + '">' + esc(W('Follow')) + '</button>' : '';
   // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each

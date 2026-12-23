@@ -1,5 +1,5 @@
-// App 3904529 on mench.com: Google Workspace (@GoogleWorkspace), as it was named on 15 December 2026. Until then this file was gmail.js.
-// Gmail for a company on its own domain (Google Workspace): a mailbox read as threads (Shervin, 9 December 2026).
+// App 3904529 on mench.com: Google Workspace (@GoogleWorkspace). Gmail for a company on its own domain (Google Workspace): a
+// mailbox read as threads.
 //
 // apps/3900164.js connects it and keeps what it needs as private values; this file asks Google; apps/3900164.pmsimport.js writes what it answers as
 // threads of posts, one post an email, each answering the one before it in its thread.
@@ -8,7 +8,7 @@
 //                     Internal, so Google asks for no review): its client ID and secret are typed into Connectors, then
 //                     the member signs in at Google as the mailbox. Google answers with a code, exchanged here for a
 //                     token to read with and one to renew it with. No password of the mailbox is ever seen
-//   what it may do    read the mailbox (gmail.readonly), and send from it (gmail.send, Shervin, 10 December): an AI app the
+//   what it may do    read the mailbox (gmail.readonly), and send from it (gmail.send): an AI app the
 //                     member asks proposes an email on its answer, and it is sent only once the member approves it there,
 //                     signed in on the site (acts.js). Not label, not delete, not read drafts. A mailbox signed in to
 //                     before sending was asked for is signed in to again to send: Google asks the member once more
@@ -204,8 +204,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // Each with the stamp Google's list gives it, so one that reads as it did at the last look is not asked for again.
   const poll = { every: 60000, changed: async (c, second) => { const out = new Map(); for await (const page of c.threadsSince(second, 300)) for (const t of page.rows) out.set(String(t.id), String(t.historyId || '')); return [...out].map(([id, stamp]) => ({ id, stamp })); } };
 
-  // What an AI app may do through the mailbox (acts.js; Shervin, 10 December): find and read mail at once, and propose an
-  // email, which is sent only once the member approves it on the answer. Read and write for emails is what lets one be proposed.
+  // What an AI app may do through the mailbox (acts.js): find and read mail at once, and propose an email, which is sent only
+  // once the member approves it on the answer. Read and write for emails is what lets one be proposed.
   const sends = { PMSEmails: true };
   const head1 = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const list = v => (Array.isArray(v) ? v : String(v || '').split(/[,;]/)).map(x => String(x || '').trim()).filter(Boolean);

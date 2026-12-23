@@ -4,19 +4,17 @@
      opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  // TODO's groups, in this order (Shervin, 8 December): what is overdue, today, tomorrow, the rest of this week to Sunday,
-  // next week (Monday to Sunday), anything later, and what has no due date
-  // the groups by due day: the users under @TaskDueGroups, in their followers' order, by their own names (16 December 2026). Read
-  // when a list is drawn, so a rename or a new order on the ledger shows at once
-  const tGroups = () => inOrder('TaskDueGroups', [['past', 'TasksOverdue', () => Tx('SayOverdue', "Overdue")], ['today', 'TasksDueToday', () => Tx('SayToday', "Today")], ['tomorrow', 'TasksDueTomorrow', () => Tx('SayTomorrow', "Tomorrow")], ['week', 'TasksDueThisWeek', () => Tx('SayThisWeek', "This week")], ['next', 'TasksDueNextWeek', () => Tx('SayNextWeek', "Next week")], ['later', 'TasksDueLater', () => Tx('SayLaterOn', "Later on")], ['none', 'TasksNoDueDate', () => Tx('SayNoDueDate', "No due date")]], x => x[1]).map(([k, h, said]) => [k, W(h) || said()]);      // (the last read "Not assigned" until a task could be unassigned: Shervin, 9 December)
+  // TODO's groups, in this order: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to
+  // Sunday), anything later, and what has no due date the groups by due day: the users under @TaskDueGroups, in their followers'
+  // order, by their own names. Read when a list is drawn, so a rename or a new order on the ledger shows at once
+  const tGroups = () => inOrder('TaskDueGroups', [['past', 'TasksOverdue', () => Tx('SayOverdue', "Overdue")], ['today', 'TasksDueToday', () => Tx('SayToday', "Today")], ['tomorrow', 'TasksDueTomorrow', () => Tx('SayTomorrow', "Tomorrow")], ['week', 'TasksDueThisWeek', () => Tx('SayThisWeek', "This week")], ['next', 'TasksDueNextWeek', () => Tx('SayNextWeek', "Next week")], ['later', 'TasksDueLater', () => Tx('SayLaterOn', "Later on")], ['none', 'TasksNoDueDate', () => Tx('SayNoDueDate', "No due date")]], x => x[1]).map(([k, h, said]) => [k, W(h) || said()]);
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
   const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null }, side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
-  // Cancelled (Shervin, 13 December 2026, 7:00 pm: "map the done to those two statuses and use that user as your logical
-  // user to track status, progress, and completion"). Until the ledger lists them, those two.
+  // Cancelled. Until the ledger lists them, those two.
   const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = T_STATES.filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
@@ -39,11 +37,10 @@
       : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
-  // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow (Shervin, 8 December)
+  // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow
   const month3 = m => menuSay('Months', m);      // the months are the ledger's (@Months, menus.js)
   const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : month3(m) + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
-  // and its hour, where one was set (Shervin, 15 December 2026, 9:58 am: "they're also not just date selectors but time
-  // selectors ... December 15, 11 a, and then December 15, 4 p"): "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
+  // and its hour, where one was set: "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
   const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };
   const rowWhen = v => { const d = rowDate(v), t = rowTime(v); return d && t ? d + ', ' + t : d; };
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
@@ -57,17 +54,15 @@
     return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
-  // A task is given to the members it names with _@ (Shervin, 9 December). Nobody, and it is unassigned: it shows the
-  // user-plus where its people would be, and whoever has it in front of them gives it to themselves or to someone else
-  // from there (Shervin, 9 December, 10:39 pm: no "Unassigned", no "Assign to me"). Only the people it is given to change its status.
+  // A task is given to the members it names with _@. Nobody, and it is unassigned: it shows the user-plus where its people would
+  // be, and whoever has it in front of them gives it to themselves or to someone else from there (no "Unassigned", no "Assign to
+  // me"). Only the people it is given to change its status.
   const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
-  // the status of a task, or of a step in the task `inTask` (Shervin, 13 December 2026: the status stands where the check
-  // stood, and is the only way a task is done). `small`: its picture alone, with its name to read on hover
+  // the status of a task, or of a step in the task `inTask` (the status stands where the check stood, and is the only way
+  // a task is done). `small`: its picture alone, with its name to read on hover
   const stateBtn = (t, tag, both, inTask, small) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (small ? ' tsmall' : '') + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '"' + (inTask ? ' data-tin="' + esc(inTask) + '"' : '') + (small && t.on ? ' title="' + esc(W(t.state)) + '"' : '') + ' data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
-  // who a task is given to, side by side (Shervin, 22 December 2026, 2:13 pm: "a maximum of three users: the first user's icon
-  // is shown in full, and the second and third are half icons"; with more than three "instead of the third user, you just
-  // say +"). Resting on them names everyone.
+  // who a task is given to, side by side (with more than three, a + and how many more). Resting on them names everyone.
   const peopleOf = list => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + '</span>';
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
@@ -77,8 +72,8 @@
   const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
   const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
-  // The lock (Shervin, 8 December): open by default; shut, it limits what is written to its writer with ;@ and their
-  // handle, so only they read it. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
+  // The lock: open by default; shut, it limits what is written to its writer with ;@ and their handle, so only they read it. It
+  // shuts by itself when what is written already carries a limit, and says on hover why and to whom.
   const lockSay = on => on ? Tx('SayLockedOnlyYouAndWhoeverItNamesWithCanReadItP1qnq', "Locked: only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
@@ -89,7 +84,8 @@
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowWhen(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
-    // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the calendar that sets one (Shervin, 9 December)
+    // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the
+    // calendar that sets one
     const blank = what === 'due' ? (icon('calendar-star') || icon('calendar') || '+') + (wide ? '<span>' + Hx('SaySetADate', "Set a date") + '</span>' : '')
       : (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     // who it is given to is changed by the people it is given to (its creator, while that is nobody); its dates and workspace by them and its creator
@@ -110,10 +106,9 @@
   });
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
-    // two lines (Shervin, 13 December): its check, the title and its ⋯ on the first; who it is given to, the status (a task is
-    // done by its status alone), then the dates, the time and the team on the second, in one line and all but the faces gray.
-    // The check stands beside the title and the people under it since 22 December 2026, 2:13 pm: until then the other way round
-    // chosen with its check, the whole line is marked (Shervin, 20 December 2026, 1:34 pm; apps/3897375.page.mass.js)
+    // two lines: its check, the title and its ⋯ on the first; who it is given to, the status (a task is done by its status
+    // alone), then the dates, the time and the team on the second, in one line and all but the faces gray. The check stands
+    // beside the title and the people under it chosen with its check, the whole line is marked (apps/3897375.page.mass.js)
     const sel = tk.sel.has(t.hashtag);
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
@@ -123,9 +118,9 @@
         + '</span>'
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
       + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
-      // the second line in columns of one width on every row (Shervin, 8 December): the status, the due date, then the time
-      // where there is any, and last the workspace. A task that is not to be started before a day says that day first,
-      // before when it is due (Shervin, 9 December): the two dates read in the order they come
+      // the second line in columns of one width on every row: the status, the due date, then the time where there is any,
+      // and last the workspace. A task that is not to be started before a day says that day first, before when it is due:
+      // the two dates read in the order they come
       + '<div class="tinfo">'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
@@ -144,11 +139,9 @@
       + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateReadOnlyByYouThePeopleYouPutOnItAndTh2o18', "Private: read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
-  /* The teams beside the tasks are the tree of Teams (apps/5734145.page.js): one reading of the ledger, one list, one way to carry,
-     sort and fold it, so the two cannot differ (Shervin, 22 December 2026, 5:57 pm: "My same exact hierarchical order in the Teams
-     app must be replicated in the Teams section of the Tasks app"). What is this app's own is what a line says: it leads to the
-     tasks of its team and of every team under it, and its number counts them all (5:50 pm: "click on every level of the
-     hierarchy to open up the aggregate tasks for that entire tree") */
+  /* The teams beside the tasks are the tree of Teams (apps/5734145.page.js): one reading of the ledger, one list, one way to
+     carry, sort and fold it, so the two cannot differ. What is this app's own is what a line says: it leads to the tasks of its
+     team and of every team under it, and its number counts them all */
   const tasksGo = w => { const goes = !w.shut && !w.saving, tag = goes ? 'a' : 'span', name = esc(w.name);      // (shut: a team closed to the ones above it, of which its name is all they see)
     return '<' + tag + ' class="tsgo" title="' + name + '"' + (goes ? ' href="' + esc(listHref(w.handle, tk.view === 'archived' ? 'archived' : '')) + '"' + (tk.ws.toLowerCase() === w.handle.toLowerCase() ? ' aria-current="page"' : '') : '') + '>' + wsIcon(w) + '<span>' + name + '</span>' + (w.shut ? icon('lock') : '<b>' + (tk.side.sum.get(w.id) || 0) + '</b>') + '</' + tag + '>'; };
   const tasksTeam = w => '<div class="wsl1 tsrow">' + teamsGrip(w) + teamsTwist(w) + tasksGo(w)
@@ -177,15 +170,14 @@
   function tasksHtml(r) {
     const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.workspace && inside.has(t.workspace.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
     // Archived: tasks put away, and every task of a workspace put away. They leave TODO and DONE for a list of their own,
-    // which, like DONE, is offered only once it holds something (Shervin, 8 December).
+    // which, like DONE, is offered only once it holds something.
     const wsAway = new Set(r.workspaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.workspace && wsAway.has(t.workspace.handle.toLowerCase()));
-    // TODO, DONE and Archived hold the tasks given to the reader (Shervin, 8 December); a workspace holds all of its own
-    // Archived also holds what the reader archived, whoever it is given to (Shervin, 20 December 2026, 2:16 pm: "include all
-    // tasks that either were assigned to me or were archived by me"), so that it can be brought back from there
+    // TODO, DONE and Archived hold the tasks given to the reader; a workspace holds all of its own Archived also holds what
+    // the reader archived, whoever it is given to, so that it can be brought back from there
     const mineOnly = t => ws ? true : !!t.forMe, putAway = t => ws ? true : !!(t.forMe || t.archivedMine);
     const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && putAway(t));
     const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe || t.archivedMine);
-    // Unassigned (Shervin, 9 December): the open tasks nobody has taken, that the reader could take or give to someone
+    // Unassigned: the open tasks nobody has taken, that the reader could take or give to someone
     const waiting = liveAll.filter(t => t.unassigned && (t.pick || t.give) && !taskClosed(t)), freeName = W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned");
     const all = (free ? waiting : shelf ? stored : live).filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
     // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
@@ -196,14 +188,14 @@
     // team they only follow, or one a task of theirs is in
     const others = r.workspaces.filter(w => (shelf ? w.archived : !w.archived) && !teamsBy(w.id));
     const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
-      // the four lists in the order of @tasks' followers on the ledger (Shervin, 13 December 2026, 6:30 pm), each where it has anything
+      // the four lists in the order of @tasks' followers on the ledger, each where it has anything
       + inOrder('tasks', [
         ['PendingTasks', '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>'],
         ['UnassignedTasks', waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "Tasks nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : ''],
         ['CompletedTasks', doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : ''],
         ['ArchivedTasks', myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''],
-        // Calendar (Shervin, 18 December 2026, 11:11 am): the member's Calendar with only their tasks, those still to come, and
-        // how many they are. It leads to another app, so it is never the list shown here, and it is always offered.
+        // Calendar: the member's Calendar with only their tasks, those still to come, and how many they are. It leads to
+        // another app, so it is never the list shown here, and it is always offered.
         ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>']
       ], x => x[0]).map(x => x[1]).join('') + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('workspaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
@@ -228,12 +220,12 @@
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
     // Each group opens and closes at its heading, and stays as it was left while the page is open; the box at the top
-    // keeps only the tasks whose row holds what is typed (Shervin, 9 December).
+    // keeps only the tasks whose row holds what is typed.
     const section = (key, label, list) => {
       const rows = list.map(taskRow).filter(taskFits); if (!rows.length) return '';
       const shut = taskShut.has(key);
       return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
-        // the check of a group chooses every task in it, in every view (Shervin, 20 December 2026, 2:05 pm; apps/3897375.page.mass.js)
+        // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js)
         + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label>'
         + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
     };
@@ -329,7 +321,7 @@
     if (!t) return closeOnly(tag, Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
     if (t.locked) return closeOnly(tag, Tx('SayIsPrivate75nz', "#{} is private", t.hashtag), Tx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people."));
     if (t.preparing) return closeOnly(tag, Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
-    // the description leaves out a line that only names steps: the checklist below shows each of them (Shervin, 14 December 2026, 3:05 pm)
+    // the description leaves out a line that only names steps: the checklist below shows each of them
     const stepTags = new Set((t.steps || []).map(s => s.hashtag.toLowerCase())), onlySteps = line => { const w = String(line).trim().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => stepTags.has(x.replace(/^[+\-!?:;.,|=_~^*]?#/, '').toLowerCase()) && /#/.test(x)); };
     const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || '').split('\n').filter(l => !onlySteps(l)).join('\n').replace(/\n{3,}/g, '\n\n'), t.known, t.files), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
     const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
@@ -347,20 +339,19 @@
       [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.workspace && new RegExp(';@' + rxSafe(t.workspace.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToReadByItsPeopleAndThoseOfTheTeamsAbove506k', "Kept to {}: read by its people and those of the teams above it, and by the people it names", esc(t.workspace.name)) : Hx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names")) : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
-    // A step. A plain post has a status here, in this task, set from its own status button as a task's is (there is no
-    // check: Shervin, 13 December 2026, 7:00 pm). A step that is a task is the task it is: it opens in this window, shows
-    // how far its own steps are, and is finished only after them.
+    // A step. A plain post has a status here, in this task, set from its own status button as a task's is (there is no check). A
+    // step that is a task is the task it is: it opens in this window, shows how far its own steps are, and is finished only after
+    // them.
     // A step that leads to steps of its own (an area and its items) is finished after them. The next one to do is the
     // first step not done with nothing open under it, so the way through reads from the top: an area's items, the area, the next area.
     const isOn = s => isDone(s.state);
     const openUnder = i => { let n = 0; for (let j = i + 1; j < steps.length && steps[j].depth > steps[i].depth; j++) if (!steps[i].task && steps[j].in === steps[i].in && !isOn(steps[j])) n++; return n; };
     const nextAt = taskClosed(t) ? -1 : steps.findIndex((s, i) => !isOn(s) && s.may && !(s.task && s.steps && s.steps[0] < s.steps[1]) && !openUnder(i));
-    // A step, as a line of a checklist (Shervin, 14 December 2026, 3:05 and 3:07 pm): a box that is checked (Finished) or not
-    // (Pending), its title, then everything it says, its photos and its videos, right there. A press anywhere on it checks it
-    // or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new window. When it
-    // was checked shows beside the box. A step with steps under it (an area, or a task of its own) is checked by itself once
-    // everything under it is, and taken off once something under it is again; every level of a template shows, each under
-    // the one it belongs to.
+    // A step, as a line of a checklist: a box that is checked (Finished) or not (Pending), its title, then everything it
+    // says, its photos and its videos, right there. A press anywhere on it checks it or takes the check off: nothing on it
+    // leads away, but a web address written in it, which opens in a new window. When it was checked shows beside the box. A
+    // step with steps under it (an area, or a task of its own) is checked by itself once everything under it is, and taken
+    // off once something under it is again; every level of a template shows, each under the one it belongs to.
     const stepAt = iso => { const d = new Date(iso), h = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return dayOf(d) === dayOf(new Date()) ? h : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + h; };
     const inert = html => html.replace(/<a\b(?![^>]*target="_blank")[^>]*>([\s\S]*?)<\/a>/g, '<span class="tref">$1</span>');
     const stepBody = s => {
@@ -414,9 +405,8 @@
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not a task.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
       // The task description is the post itself, title and all, read as written: every reference, limit and step is a line
-      // of it, and it is changed in the same box as any post, where a new line adds whatever it names (Shervin, 7 December).
-      // a task that is also a form (Shervin, 12 December: "a task that's also a form that has two choices"): its choices,
-      // picked here; what was picked, and by whom, shows on each
+      // of it, and it is changed in the same box as any post, where a new line adds whatever it names. a task that is also a
+      // form: its choices, picked here; what was picked, and by whom, shows on each
       + (t.form && t.form.options.length ? '<section class="tsec tformsec"><h3>' + (t.form.multi ? Hx('SayYourChoices', "Your choices") : Hx('SayYourDecision', "Your decision")) + '</h3><div class="tform" data-tform="' + esc(t.hashtag) + '"' + (t.form.multi ? ' data-multi="1"' : '') + '>'
           + t.form.options.map(o => '<button type="button" class="btn' + (o.picked ? '' : ' line') + '" data-tpick="' + esc(o.hashtag) + '" aria-pressed="' + (o.picked ? 'true' : 'false') + '">' + (o.picked ? icon('check') + ' ' : '') + esc(o.title) + '</button>').join('') + '</div>'
           + (t.form.options.some(o => (o.by || []).length) ? '<p class="hint">' + t.form.options.filter(o => (o.by || []).length).map(o => Hx('SayChosenBy8hrr', "{}: chosen by {}", esc(o.title), o.by.map(h => '@' + esc(h)).join(', '))).join(' · ') + '</p>' : '<p class="hint">' + Hx('SayNobodyHasChosenYet48r4', "Nobody has chosen yet.") + '</p>')
@@ -424,8 +414,8 @@
       + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "Task description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
       + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayTheNote', "The note") + '</a></p></section>'
-      // its steps as a checklist (Shervin, 10 December): the tree it leads to, each step checked off here; what has nothing
-      // under it is checked by hand, and what is above it follows
+      // its steps as a checklist: the tree it leads to, each step checked off here; what has nothing under it is checked by
+      // hand, and what is above it follows
       + stepsSec
       + timeSec
       + '<section class="tsec"><h3>' + Hx('SayComments', "Comments") + ' <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
@@ -447,10 +437,10 @@
     if (x.unit === 'min' && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
     return x.unit && x.unit !== 'min' && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + x.unit : v; };
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. A task is finished after its steps") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. A task is finished after its steps", n));
-  // A step that asks something (photos, a choice, words), answered right in the checklist (Shervin, 14 December 2026, 3:15 pm:
-  // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what
-  // is chosen, written and sent waits here, by task and step, until it is sent, so the window can be drawn again meanwhile.
-  // Sent, it is one comment on the task, and the step is checked (apps/3897375.js, answer).
+  // A step that asks something (photos, a choice, words), answered right in the checklist (the cleaner's guest review first).
+  // What the step asks comes with it from the server (s.ask); what is chosen, written and sent waits here, by task and step,
+  // until it is sent, so the window can be drawn again meanwhile. Sent, it is one comment on the task, and the step is checked
+  // (apps/3897375.js, answer).
   const TANS = new Map(), TICKS = new Map();      // TICKS: the lines checked or unchecked here whose answer is not back yet
   const tansKey = s => String(s.in || '') + ':' + String(s.hashtag).toLowerCase();
   const tansOf = key => { if (!TANS.has(key)) TANS.set(key, { files: [], picks: [], details: {}, value: '', busy: 0 }); return TANS.get(key); };
@@ -544,9 +534,9 @@
     await taskAfter();
     return true;
   }
-  // A line of a task's checklist checked, or its check taken off: Finished or Pending, nothing between (Shervin, 14 December
-  // 2026, 3:05 pm: "They would either be checked or unchecked"). A press anywhere on the line does it, but on a web address,
-  // a photo or a video, which do what they do; the time shows beside the box at once, then the task is read back.
+  // A line of a task's checklist checked, or its check taken off: Finished or Pending, nothing between. A press anywhere on
+  // the line does it, but on a web address, a photo or a video, which do what they do; the time shows beside the box at
+  // once, then the task is read back.
   document.addEventListener('click', async e => {
     const li = e.target.closest && e.target.closest('#tdlg li.tck[data-tck]'); if (!li) return;
     const box = li.querySelector('.tckbox'); if (!box || box.disabled) return;

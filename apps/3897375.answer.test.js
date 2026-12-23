@@ -1,5 +1,4 @@
-// What a step of a task asks for, answered on a phone (Shervin, 22 December 2026, 1:30 pm: "Do one cleaning yourself on a phone, as
-// the cleaner and then as the manager, and list what would stop a busy cleaner"). What stopped one, and must not again.
+// What a step of a task asks for, answered on a phone. What stopped one, and must not again.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0;

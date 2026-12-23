@@ -1,8 +1,8 @@
-  /* Share Results (apps/7694844.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): a chat, an answer
-     or a whole run shared as a copy of the member's own, with only them, a project, named people or everyone, with or
-     without the context behind it. What would be in the copy, what is left out and who will read it are shown before
-     anything is written; widening who can read something is asked once more; taking a share back removes the copy.
-     Everything the page shows is drawn from `sr`, since the page is drawn again each time the ledger moves. */
+  /* Share Results (apps/7694844.js): a chat, an answer or a whole run shared as a copy of the member's own, with only them,
+     a project, named people or everyone, with or without the context behind it. What would be in the copy, what is left out
+     and who will read it are shown before anything is written; widening who can read something is asked once more; taking a
+     share back removes the copy. Everything the page shows is drawn from `sr`, since the page is drawn again each time the
+     ledger moves. */
   const sr = { data: null, pre: null, busy: false, said: '', form: { from: '', scope: 'chat', to: 'me', project: '', people: '', context: false } };
   const srTo = x => x.to === 'me' ? Tx('SayOnlyYou', "Only you") : x.to === 'everyone' ? Tx('SayEveryone', "Everyone") : (x.names || []).join(', ') || (x.to === 'project' ? Tx('SayATeam', "A team") : Tx('SayNamedPeople', "Named people"));
   function srPre(p) {

@@ -1,9 +1,4 @@
 // Tests for the left side of Tasks (apps/3897375.page.js): the teams beside the tasks. Run: node apps/3897375.side.test.js
-//
-// Shervin, 22 December 2026, 5:50 pm: "I want the same hierarchical structure to show up in the left menu of tasks (which ...
-// allows me to click on every level of the hierarchy to open up the aggregate tasks for that entire tree)"; 5:57 pm: "I should be
-// able to organize that hierarchy from either the Tasks app or the Teams app. On both apps, it should show the same hierarchical
-// structure of my teams because everything is stored on-chain".
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), page = read('3897375.page.js'), edit = read('3897375.page.edit.js'), own = read('5734145.page.js'), move = read('5734145.page.move.js');

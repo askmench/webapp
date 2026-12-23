@@ -45,7 +45,7 @@ test('it is wired where it must be', () => {
   assert.ok(/composer\(\{ edit: row\.post, addLine: '@' \+ to\.dataset\.cxto \}\)/.test(read('apps/7694814.page.js')), 'sharing opens the post to change: nothing is written until its writer publishes');
   assert.ok(/contexthub: 'ContextHub'/.test(read('page/start.js')));
 });
-// Sources on an answer (18 December)
+// Sources on an answer
 test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden links, and shown on an answer written for the reader', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
   // only the member's own links at that answer are read, and never through a key or a loop
@@ -62,7 +62,7 @@ test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden
   assert.ok(/await post\('\/api\/contexthub', \{ post: x\.post, on \}\)/.test(page));
   assert.ok(/async function aiSourcesOpen\(tag, entry\) \{\n[^\n]+\n\s+const d = dialog\([^\n]+\n[^\n]+\n\s+const r = await get\('\/api\/contexthub\?sources='/.test(page), 'the window stands before the server is asked');
 });
-// Add any post to your context (18 December)
+// Add any post to your context
 test('Add to My Context: somebody else\'s post opens as a new post of one\'s own in which no sign references anything but the kind and the post it came from', () => {
   const t = H.copyText({ words: 'Call @Sam about #Rules\n;@Ann\n+#Above\n@AIInstructions\nthe gate code is by the door', kind: 'AIMemory', source: 'GateNote', alone: ';@Shervin' }).split('\n');
   assert.deepStrictEqual(t.slice(-3), ['@AIMemory', '#GateNote', ';@Shervin'], 'the kind, the post it came from, and its limit: the only lines that reference');
@@ -82,7 +82,7 @@ test('Add to My Context is wired where it must be: signed in on the site, a post
   assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
   assert.ok(/if \(on\) return go\(\);\n\s+if \(await sure\(/.test(page), 'taking a pin off is asked once more');
 });
-// Expiry and review dates (18 December)
+// Expiry and review dates
 test('a date on an item: kept as what happens and the instant, read back, and past only once its instant has come', () => {
   const now = new Date('2026-12-18T11:00:00.000Z'), end = '2026-12-19T07:59:59.999Z';      // the end of 18 December in Vancouver
   assert.strictEqual(H.untilValue('expires', end, now), 'e:' + end); assert.strictEqual(H.untilValue('review', end, now), 'r:' + end);

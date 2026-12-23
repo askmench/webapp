@@ -1,6 +1,6 @@
 // @ts-check
-// App 3900252 on mench.com: Reviews (@Reviews, born @Channels), as it was named on 15 December 2026. Until then this file was ratings.js.
-// Ratings: ranked by when they were received, and read for what lies behind them (Shervin, 11 December 2026, 6:09 pm).
+// App 3900252 on mench.com: Reviews (@Reviews, born @Channels). Ratings: ranked by when they were received, and read for what
+// lies behind them.
 //
 // "Always rank the ratings by the time they are received. The very most recent rating received would always be ranked
 // number 1... our rating aggregator would always be ranking the latest 100 ratings received. That way, as I scroll down, I

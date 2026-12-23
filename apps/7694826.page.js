@@ -1,9 +1,8 @@
-  /* Custom Agents, with Agent Notebooks (apps/7694826.js; Shervin chose both on 15 December 2026 and greenlit them on 16 December):
-     the agents a member made. Each is a user: its name, what it is for, and the model that answers as it. Referenced in a
-     post, its model answers as the agent, told what it is for, the posts of context that name it, and its notebook. The
-     page makes one, changes who answers as it, turns its notebook on or off and opens it to rewrite, and removes it (asked
-     once more). Its name and what it is for are changed in the user editor, as any user's are. The names of the app and of
-     the notebooks are the ledger's. */
+  /* Custom Agents, with Agent Notebooks (apps/7694826.js): the agents a member made. Each is a user: its name, what it is for,
+     and the model that answers as it. Referenced in a post, its model answers as the agent, told what it is for, the posts of
+     context that name it, and its notebook. The page makes one, changes who answers as it, turns its notebook on or off and opens
+     it to rewrite, and removes it (asked once more). Its name and what it is for are changed in the user editor, as any user's
+     are. The names of the app and of the notebooks are the ledger's. */
   const ag = { data: null };
   const agModel = (to, choices, label) => '<select class="field aifby agm" ' + label + '><option value=""' + (to ? '' : ' selected') + '>' + esc(W('DefaultAI') === 'DefaultAI' ? Tx('SayYourDefaultAI1mxx', "Your default AI") : W('DefaultAI')) + '</option>'
     + choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (String(to).toLowerCase() === c.app.handle.toLowerCase() ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever model it answers with", esc(c.app.name)) + '</option>'

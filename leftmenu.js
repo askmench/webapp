@@ -1,5 +1,5 @@
-// The left menu (Shervin, 9 December 2026): every entry and every button of it is a user the ledger places under
-// @LeftMenu, in the ledger's order. The page holds no list of its own.
+// The left menu: every entry and every button of it is a user the ledger places under @LeftMenu, in the ledger's order. The
+// page holds no list of its own.
 //
 // Open @LeftMenu and the whole menu is there: the apps it leads to, the member's own profile, the big button under it,
 // the control that folds it, and the suggestions at its foot. Open any of them (All Agents, say) and @LeftMenu is among
@@ -11,24 +11,21 @@
 // of everyone who can open it:
 //
 //     follow     it is in the menu of a member who follows it, and of everyone on a site that follows it
-//     no bar     (until 13 December 2026) it was left out of the short bar at the bottom of a phone; that bar now holds the
+//     no bar it was left out of the short bar at the bottom of a phone; that bar now holds the
 //                whole menu and scrolls, so the word changes nothing
 //     profile    it stands for the member's own profile: shown under their own name, leading to their own page
 //     button     it is the big button under the menu, for a member (New Prompt)
 //     visitor    with button: the big button a visitor sees instead (Log in)
 //     admin      with button: the second button (New User), shown to every member who may open its app: every signed-in
-//                member, or only the holders of a superpower the ledger places the app under (until 18 December 2026,
-//                New User was under @SuperpowerOfIdeation)
+//                member, or only the holders of a superpower the ledger places the app under
 //     fold       it is the control that folds the menu to its icons
 //     foot       it is listed at the foot of the menu (Who to Follow)
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
-//                follow does not bring it to another site (Shervin, 10 December: Who to Follow on four sites alone)
+//                follow does not bring it to another site
 //
 // An entry is an app, or it is a note: one that stands under no @apps and says none of the words above, but was born with
-// the name a note was born with, leads to that note as a document. About is such an entry (Shervin, 22 December 2026, 3:52
-// pm: "the About tab should simply be a redirect to /documents/about, which is a post with a hashtag #about"): write the
-// note, place a source of its name under @LeftMenu, and the menu opens that note and all it leads to, whatever either is
-// called later.
+// the name a note was born with, leads to that note as a document. About is such an entry: write the note, place a source
+// of its name under @LeftMenu, and the menu opens that note and all it leads to, whatever either is called later.
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
 // the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
@@ -76,18 +73,14 @@ async function list(q) {
 
 
 const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000, USER = 12274;
-/* A site's order and widgets (Shervin, 16 December 2026, 1:35 am: "When I'm selecting the left menu, apps also allow me
-   to select the widgets that may or may not load by default for each website. They then allow me to sort the apps and
-   the widgets (the ones that I selected) so that it can store that order properly for everyone to load by default").
-   Which apps are in a site's menu stays what the site follows and blocks (above), so an app another change has the site
-   follow is in its menu still. Their order, and the widgets, are a user of the site's own, made as a member's own menu is
-   (mymenu.js) the first time the field is saved:
+/* A site's order and widgets. Which apps are in a site's menu stays what the site follows and blocks (above), so an app
+   another change has the site follow is in its menu still. Their order, and the widgets, are a user of the site's own,
+   made as a member's own menu is (mymenu.js) the first time the field is saved:
 
        @SiteLeftMenus  ->  the site's menu          (what it is)
        the site        ->  the site's menu          (where it is used)
        the site's menu ->  an app, num 1 .. n        (the order of the site's menu; an app it does not name comes after)
-       the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order)
-*/
+       the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order) */
 // the user that keeps a site's order: placed under @SiteLeftMenus and under the site's user, the first written
 async function siteHolder(run, siteId) {
   const kind = N(await born.idOf(run, SITE_KIND).catch(() => 0)) || 0;

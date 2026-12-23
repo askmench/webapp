@@ -1,4 +1,4 @@
-// A ranking (Shervin, 11 December 2026): several models rank the same things, and the ledger holds every order.
+// A ranking: several models rank the same things, and the ledger holds every order.
 //
 // "Because all these different models are trying to rank the same eight products, one of them would first go and create
 // these eight products on the Mench chain as users, because that's what they are... then each model would simply output
@@ -23,10 +23,9 @@
 const N = Number;
 const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
 
-// What asks for a ranking is a reference to @AIRanking in the post, and nothing else (ai.js). Until 13 December 2026 a
-// fixed test on the post's own words (rank, compare and their forms) asked for one too. It was taken out: what a post
-// asks of an AI is said by a user it references, which the ledger names and anyone can see, never by a word this code
-// picked.
+// What asks for a ranking is a reference to @AIRanking in the post, and nothing else (ai.js). No word of the post asks
+// for one: what a post asks of an AI is said by a user it references, which the ledger names and anyone can see, never
+// by a word this code picked.
 
 // One line of plain words: nothing a post would read as a reference, no line breaks, no more than `most` characters.
 const plain = (v, most) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/g, ' ').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, most).trim();

@@ -1,5 +1,5 @@
-// App 7687070 on mench.com: Payroll (@Payroll), as it was named on 15 December 2026. Until then this file was payroll.js.
-/* Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm). A project's payroll, period by period, from what its people did:
+// App 7687070 on mench.com: Payroll (@Payroll).
+/* Payroll. A project's payroll, period by period, from what its people did:
 
    "the manager gets to set the frequency of payroll, which is every 2 weeks, twice a month, or once a month. Even once a
    week is an option. Based on that payroll frequency, all the tasks would translate into payroll ... We pay out our
@@ -20,7 +20,7 @@
      a reimbursement or an adjustment written for them in this payroll (a reply to the period's post that references
        @PayrollExpense or @PayrollAdjustment with its amount, and them);
      a reimbursement they added themselves in the period (Reimbursements, apps/7687070.reimburse.js: a post of theirs that
-       references the project and @PayrollExpense with its amount; until 16 December 2026 the app Expenses);
+       references the project and @PayrollExpense with its amount);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
    On the ledger, all of it written by whoever runs the project, and read only where it was (teams.js, ran: what an administrator
@@ -36,15 +36,9 @@
                             @PayrollEnd and @PayrollPayDate and their days: added by hand, or by a loop that references
                             @PayrollNextPeriod (it then answers the loop in a public reply, as everything a loop writes does)
 
-   What each member sees (Shervin, 16 December 2026, 4:29 am: "Merge the expenses app into the payroll app by having two
-   sections ... the payroll history. It would basically be the first thing they see ... the last 5 payrolls, and then they
-   can scroll to more ... 5 payrolls per page, they would see the total payroll payout, and then they can click to expand
-   upon that and see the breakdown of that payout: how many hours, how much reimbursement, etc., through all the
-   transactions ... That's their history of payroll that they earn as employees, and it's going to be an app that they use
-   to just view their payroll, log expenses, and get paid back, all in one place."): `history`, every project they are one
-   of the people of whose payroll is set, its payrolls (the periods added) newest first, five a page, each with what it pays
-   them and every line of it; and under it their reimbursements, with the form that adds one. Whoever runs the project has
-   its own payroll, its team members and its tasks beside that, as before. */
+   What each member sees: `history`, every project they are one of the people of whose payroll is set, its payrolls (the periods
+   added) newest first, five a page, each with what it pays them and every line of it; and under it their reimbursements, with the
+   form that adds one. Whoever runs the project has its own payroll, its team members and its tasks beside that, as before. */
 const { made } = require('../memory');
 const Sx = require('../say');
 const reimbursements = require('./7687070.reimburse');
@@ -277,10 +271,9 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
       const s = sheet.get(who), line = { hashtag: it.hashtag, note: (itemCards.get(N(it.id)) || {}).title || '', amount: kind === 'expense' ? Math.abs(v) : v, cur, time: it.time };
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
     }
-    // the reimbursements its people added themselves (apps/7687070.reimburse.js, until 16 December 2026 Expenses; Shervin, 16 December 2026, 12:28 am: "Later on,
-    // it's going to show up in the payroll for them to be reimbursed as an expense"): a post one of its members wrote that
-    // references the project and @PayrollExpense with its amount, paid back to them in the period it was written in (Vancouver
-    // time). One that answers a post is an expense whoever runs the project added to a payroll, counted above.
+    // the reimbursements its people added themselves (apps/7687070.reimburse.js): a post one of its members wrote that references
+    // the project and @PayrollExpense with its amount, paid back to them in the period it was written in (Vancouver time). One
+    // that answers a post is an expense whoever runs the project added to a payroll, counted above.
     const members = people.filter(x => x.kind === 'member').map(x => x.id);
     const own = k.PayrollExpense && members.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, c.time,
         (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS v
@@ -319,7 +312,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
     let pick = mine.find(x => x.handle.toLowerCase() === want);
     if (!pick) { const set = new Set((await q(`SELECT DISTINCT u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => r.handle.toLowerCase())); pick = mine.find(x => set.has(x.handle.toLowerCase())) || mine[0]; }
     const p = await projectFor(me, pick.handle), saved = await settingsOf(k, p);
-    // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved (Shervin's own, 4:37 pm)
+    // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved
     const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
     const { people, reading } = await peopleOf(me, k, p), periods = await periodsOf(k, p), today = todayIn(now());
     let period = null;
@@ -447,7 +440,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
       if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this payroll first"));
       const { people } = await peopleOf(me, k, p), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
       if (!who) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
-      const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement (its name since 16 December 2026)
+      const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');
       const typeH = (await q(`SELECT handle FROM mench.users WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]))[0].handle;
@@ -490,9 +483,8 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
     return { found, trouble };
   }
 
-  // A team as its line in Teams opens (Shervin, 14 December 2026, 4:37 pm: "In the projects app, allow the selection of team
-  // users to be assigned once they're imported and Genie is activated"): the team itself (apps/5734145.js, one), its staff and
-  // why each is in it, and the staff Genie is on for that it could take
+  // A team as its line in Teams opens: the team itself (apps/5734145.js, one), its staff and why each is in it, and the staff
+  // Genie is on for that it could take
   async function projectView(me, handle) {
     const k = await ids(), p = await teamsApp.one(me, handle);
     const { people, team, reading } = await peopleOf(me, k, p), inIt = people.filter(x => x.kind === 'team'), there = new Set(inIt.map(x => x.id));

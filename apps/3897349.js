@@ -32,8 +32,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // What is trending is worked out from the last day's chains, which takes several seconds on a ledger of production's size
   // (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
   // once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
-  // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself. (Found
-  // 13 December 2026: First Steps read it afresh at every look of Test Cases, took ten seconds, and failed its case.)
+  // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself.
   const trendMemo = new Map(), trendBusy = new Map();
   async function trending(site, hiddenFrom) {
     const memo = trendMemo.get(site.id);
@@ -78,8 +77,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const rows = await q(`SELECT DISTINCT ON (l.post_in) l.post_in, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.post_out = ANY($2) ORDER BY l.post_in, l.id`, [ids, tags]);
     return new Map(rows.map(r => [Number(r.post_in), r.hashtag]));
   }
-  // Why each post of For You is there, in a line (Shervin, 8 December). The reason was chosen as the order was made; the
-  // names in it (who liked it, which hashtag) are read for the posts of this batch only.
+  // Why each post of For You is there, in a line. The reason was chosen as the order was made; the names in it (who
+  // liked it, which hashtag) are read for the posts of this batch only.
   async function whyOf(cards, whys, { me, site, follows, tags }) {
     const ids = cards.map(c => c.id), need = w => cards.filter(c => whys.get(c.id) === w).map(c => c.id);
     const proofIds = need('proof'), tagIds = need('tag');
@@ -153,7 +152,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const hiddenFrom = await social.hidden(me);
     const follows = me ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.user_in)).filter(id => !hiddenFrom.has(id)) : [];
 
-    // the hashtags this member follows (Shervin, 8 December): a Follow link from the member at the post
+    // the hashtags this member follows: a Follow link from the member at the post
     const tags = me ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.post_out)) : [];
     const fewerType = social.TYPE.fewer || 0, mine0 = me ? me.id : 0;
 
@@ -171,8 +170,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       if (!follows.length && !tags.length) return out({ posts: [], more: null, nobody: true });
       const before = /^\d{1,18}$/.test(arg('before') || '') ? arg('before') : null;
       // the posts of the people followed, and the posts that reference a hashtag followed (a reference on a line of its own
-      // is a Next link, "leads on to": every link from a post to the one followed counts)
-      // and the posts the people followed reposted, placed at the time they reposted them (Shervin, 8 December)
+      // is a Next link, "leads on to": every link from a post to the one followed counts) and the posts the people followed
+      // reposted, placed at the time they reposted them
       const rt = social.TYPE.repost || 0;
       const rows = await q(`WITH c AS (SELECT p.id, p.id AS at, NULL::bigint AS by FROM mench.posts p WHERE p.creator = ANY($3)
           UNION ALL SELECT r.post_in, r.post_in, NULL FROM mench.links r WHERE r.post_out = ANY($4) AND r.post_in IS NOT NULL AND r.post_in <> r.post_out
@@ -245,7 +244,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         const old = seen.has(x.id);
         if (old) s *= 0.12;
         s *= 0.8 + 0.4 * lot(x.id);
-        // why it is here, the strongest reason first (Shervin, 8 December: each post in For You says why)
+        // why it is here, the strongest reason first (each post in For You says why)
         const why = followed.has(x.by) ? 'follow' : tagged.has(x.id) ? 'tag' : proof.get(x.id) ? 'proof' : (liked.get(x.by) || 0) >= 2 ? 'liked' : near.has(x.by) ? 'near' : x.worth > 2.2 ? 'popular' : age < 48 ? 'new' : 'popular';
         scored.push({ id: x.id, by: x.by, s, why });
         if (!old && x.views < 5) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)), why: 'fresh' });

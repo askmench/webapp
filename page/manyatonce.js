@@ -11,7 +11,7 @@
     return [...(b[sel.kind] || []), ...(items.length && items.every(x => x.link) ? (b.links || []) : [])]; };
   function selBar() {
     let bar = $('selbar');
-    // the bar shows only once Mass editor is chosen in the ⋯ of a user or a post (Shervin, 8 December)
+    // the bar shows only once Mass editor is chosen in the ⋯ of a user or a post
     if (!sel.on || !ME || !ME.admin) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Select many'); document.body.appendChild(bar); }
     document.body.classList.toggle('selecting', sel.on);

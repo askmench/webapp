@@ -1,7 +1,7 @@
-  /* AI Settings (Shervin, 15 December 2026): the fields of the AI Harness and the AI Guardrails, answered on the page. Apply
-     Changes is pressable once something differs from what is saved, and sends only that, through the member's own editor's
-     address (the user's handle, name, picture and description go as they are, so only the profile changes). Answers that
-     would be given up are named and asked about once, as the editor asks. */
+  /* AI Settings: the fields of the AI Harness and the AI Guardrails, answered on the page. Apply Changes is pressable once
+     something differs from what is saved, and sends only that, through the member's own editor's address (the user's handle,
+     name, picture and description go as they are, so only the profile changes). Answers that would be given up are named and
+     asked about once, as the editor asks. */
   let aisetUser = null;
   // the limits on one app or one model whose boxes were changed: [{ to, value }]
   const aisetLimits = f => [...f.querySelectorAll('[data-ailimit]')].filter(i => i.value.trim() !== i.dataset.was).map(i => ({ to: i.dataset.ailimit, value: i.value.trim() }));
@@ -56,9 +56,9 @@
   views.usage = async () => {
     document.title = W('AIUsage') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    // Over what time (Shervin, 9 December): the choices are the ledger's (@TimeRange), in its order, and the one it marks
-    // is where the page opens. The address says which is on (?range=, or two dates for a custom one), so a range can be
-    // kept, sent and come back to. A day is the member's own day: the server is told their time zone.
+    // Over what time: the choices are the ledger's (@TimeRange), in its order, and the one it marks is where the page
+    // opens. The address says which is on (?range=, or two dates for a custom one), so a range can be kept, sent and come
+    // back to. A day is the member's own day: the server is told their time zone.
     const here = urlOf('usage'), at = new URLSearchParams(location.search), DAY = /^\d{4}-\d{2}-\d{2}$/, tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
     const dates = DAY.test(at.get('from') || '') && DAY.test(at.get('to') || ''), named = /^[A-Za-z0-9]{1,55}$/.test(at.get('range') || '') ? at.get('range') : '';
     const [r, ed] = await Promise.all([get('/api/ai/usage?' + new URLSearchParams({ ...(dates ? { from: at.get('from'), to: at.get('to') } : named ? { range: named } : {}), tz })),
@@ -72,24 +72,23 @@
         + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="date" name="to" value="' + esc(dates ? at.get('to') : (on && on.until) || '') + '" required></label><button class="btn small">' + Hx('SayShow', "Show") + '</button></form>'
       + (on && on.since ? '<p class="uspan dim">' + icon('calendar') + ' <span>' + esc(on.since === on.until ? said(on.since) : said(on.since) + ' – ' + said(on.until)) + '</span></p>' : '') + '</div>';
     if (!r || !r.ok) return appHead('AIUsage') + picker + empty(Tx('SayYourUsageCouldNotBeRead', "Your usage could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    // AI Settings (Shervin, 15 December 2026, 8:54 am): "Merge the AI Settings app idea I told you before with the AI usage
-    // app idea that we currently have, and call it AI Settings ... so that we get all the settings, the budget, and the
-    // budget restrictions all in one place, so it can be easily controlled." So every field of the member's AI Harness and
-    // AI Guardrails is answered here, on the page, as the editor answers it (dpField): in the ledger's order, under the
-    // ledger's names, and Apply Changes writes only what changed (dpRead), as the editor does. Above the fields, where each
-    // budget stands. The profiles are read as the member's own editor reads them; where they cannot be, the summary below
-    // is shown with its Edit buttons, as before.
-    // The harness (Shervin, 10 December): where the member's budgets stand over the last 24 hours and the last 30 days, and
-    // what they chose for @Auto, for a fallback and for a budget that is spent. Every name here is the ledger's: the
-    // profile @AIHarness, its fields and the options the member is placed under. It is changed in the editor, which opens on it.
+    // AI Settings: "Merge the AI Settings app idea I told you before with the AI usage app idea that we currently have, and call
+    // it AI Settings ... so that we get all the settings, the budget, and the budget restrictions all in one place, so it can be
+    // easily controlled." So every field of the member's AI Harness and AI Guardrails is answered here, on the page, as the
+    // editor answers it (dpField): in the ledger's order, under the ledger's names, and Apply Changes writes only what changed
+    // (dpRead), as the editor does. Above the fields, where each budget stands. The profiles are read as the member's own editor
+    // reads them; where they cannot be, the summary below is shown with its Edit buttons, as before.
+    // The harness: where the member's budgets stand over the last 24 hours and the last 30 days, and what they chose for @Auto,
+    // for a fallback and for a budget that is spent. Every name here is the ledger's: the profile @AIHarness, its fields and the
+    // options the member is placed under. It is changed in the editor, which opens on it.
     const B = r.budget && r.budget.ok && r.budget.profile ? r.budget : null, edits = entryOf('user', 'editUser');
     const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
       return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
         + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
-    /* The limits on one app and one model (Shervin, 13 December 2026, 2:35 pm, written 15 December): every app the member
-       connected and every model that answered them in the last 30 days, what each cost in those 30 days, and a box for
-       the most it may. Named as the ledger names the two types of link that keep them (@AIAppBudget, @AIModelBudget).
-       Apply Changes saves a box changed with the rest. Empty: no limit. */
+    /* The limits on one app and one model: every app the member connected and every model that answered them in the last
+       30 days, what each cost in those 30 days, and a box for the most it may. Named as the ledger names the two types of
+       link that keep them (@AIAppBudget, @AIModelBudget). Apply Changes saves a box changed with the rest. Empty: no
+       limit. */
     const L = B && B.limits ? B.limits : null;
     const limRow = (x, pict) => { const c = x.cap, at = c ? Math.round(x.spent / c * 100) : 0;
       return '<div class="ulim"><span class="ubn" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, pict) + '<b>' + esc(x.name) + '</b></span><span class="ubv">' + cash(x.spent) + (c ? ' / ' + cash(c) : '') + '</span>'
@@ -127,14 +126,11 @@
         + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
           + '<button type="button" class="btn small line" data-briefnew="' + esc(k.handle) + '" aria-label="' + Hx('SayWriteOne8u41', "Write one: {}", esc(k.name)) + '">' + icon('plus') + '</button></span>').join('') + '</p>' : '';
     const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInANoteAndTheRulesAboveChooseWhichO4u72', "Reference {}@{}{} in a note and the rules above choose which of your connected models answers. Choosing spends no tokens, and the answer says which model was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
-    /* AI Features (apps/3895805.js; Shervin, 15 December 2026, 11:18 am: "In the AI settings, we should have a new section
-       called AI Features ... a list of features that, by default, are maybe checked, and then the user gets to turn them off
-       ... They get to choose which AI model they want to do that if they have multiple connected, or they can just have
-       this feature disabled"). The list, each feature and what it says are the ledger's (@AIFeatures and the users under
-       it). A tick is the feature on, and none is until its member ticks it (22 December); beside it, who does it: @Auto, which
-       chooses the lowest cost of their models that is good enough, their Default AI, an AI app they connected, or one of its
-       models. Under it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken
-       to cost. Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
+    /* AI Features (apps/3895805.js). The list, each feature and what it says are the ledger's (@AIFeatures and the users under
+       it). A tick is the feature on, and none is until its member ticks it; beside it, who does it: @Auto, which chooses the
+       lowest cost of their models that is good enough, their Default AI, an AI app they connected, or one of its models. Under
+       it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken to cost.
+       Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
     const F = B && B.features && B.features.list && (B.features.features || []).length ? B.features : null;
     const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
     const featBy = x => '<select class="field aifby" data-aifby="' + esc(x.handle) + '" data-was="' + esc(x.to) + '" aria-label="' + Hx('SayWhoDoesIt3wd8', "Who does it: {}", esc(x.name)) + '"' + (x.on ? '' : ' disabled') + '>'
@@ -148,8 +144,8 @@
         + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
             + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'
           : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
-    // Default AI (Shervin, 13 December 2026; apps/3895805.js): who answers a post that references it and does the features given
-    // to nobody else. The AI app connected first until another is chosen here, or in Connectors: the same setting
+    // Default AI (apps/3895805.js): who answers a post that references it and does the features given to nobody else. The AI app
+    // connected first until another is chosen here, or in Connectors: the same setting
     const D = F && F.default && F.connected ? F.default : null;
     const dfltRow = !D ? '' : '<div class="aif aidf" id="defaultai"><span class="aifon"><span data-glance="@' + esc(D.handle) + '">' + coverIcon(D.cover, 'star') + '<b>' + esc(D.name) + '</b></span></span>'
         + '<select class="field aifby" data-aidflt="' + esc(D.handle) + '" data-was="' + esc(D.to) + '" aria-label="' + esc(D.name) + '">'
@@ -177,10 +173,10 @@
     // the columns are the ledger's (@AIUsageColumns, menus.js); the cost says its currency where there is only one
     const head = first => '<thead><tr><th scope="col">' + first + '</th>' + menuChoices('AIUsageColumns').filter(e => media || (e.key !== 'images' && e.key !== 'seconds')).map(e => '<th scope="col">' + esc(e.key === 'cost' && r.currencies.length === 1 ? r.currencies[0].name : e.name) + '</th>').join('') + '</tr></thead>';
     const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
-    /* Traces (Shervin, 10 December): how each model did over the stretch of time, each answer in it with what it says of
-       itself, and the apps that were asked and did not answer. Every figure is read back from the ledger: a count or a
-       reason on an answer's own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an
-       answer as the best its question was given: one for each question. */
+    /* Traces: how each model did over the stretch of time, each answer in it with what it says of itself, and the apps
+       that were asked and did not answer. Every figure is read back from the ledger: a count or a reason on an answer's
+       own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an answer as the best
+       its question was given: one for each question. */
     const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] }, SP = r.split || { billed: [], askers: [] };
     // The split (shared keys): what this member's keys paid, by who each answer says it is billed to (a workspace, a listing,
     // an owner), and, where somebody else asked with a key this member shares, by who asked. Read back from the answers' own lines.

@@ -1,4 +1,4 @@
-  // The fork (apps/5705313.js; Shervin, 10 December): a Mench of your own, from the open code and one file with the basic users
+  // The fork (apps/5705313.js): a Mench of your own, from the open code and one file with the basic users
   let forkLast = null;      // the fork just made, kept so the page still says it when it draws itself again
   const forkDone = r => '<div class="forkdone"><b>' + Hx('SayTheForkIsMade3qvz', "The fork {} is made", esc(r.postfix)) + '</b>'
       + '<ul><li>' + Hx('SayTables065b', "Tables: {}", '<code>' + esc(r.tables.join(', ')) + '</code>') + '</li>'
@@ -23,8 +23,8 @@
     const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
     const facts = r && r.ok ? '<p class="hint">' + Hx('SaySourcesAndLinksInChainsKBMadeFromThisLedgerA4xmy', "{} sources and {} links, in {} chains ({} KB). Made from this ledger {}, again at most every six hours.", r.users.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
       : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute")) + '</p>';
-    // A fork inside this database (Shervin, 13 December, 4:09 pm): an administrator names a postfix, the domain it launches
-    // on and its first administrator, and four tables are made under that postfix beside this ledger's own.
+    // A fork inside this database: an administrator names a postfix, the domain it launches on and its first administrator,
+    // and four tables are made under that postfix beside this ledger's own.
     const inside = !(r && r.domains) ? '' : '<section class="forkin"><h2>' + Hx('SayAForkInsideThisDatabase', "A fork inside this database") + '</h2>'
       + '<p>' + Hx('SayMakesFourTablesBesideThisLedgersOwnNamedWith0xle', "Makes four tables beside this ledger's own, named with your postfix: mench.chains_postfix, mench.users_postfix, mench.posts_postfix and mench.links_postfix. They start with the basic sources every Mench needs, every domain this Mench serves, and the fork's first administrator. No member, no note and no private value of this ledger goes in.") + '</p>'
       + '<form class="forkform" id="forkform" autocomplete="off">'

@@ -6,9 +6,8 @@
   // that note's readers (readers.js), so it is not called public
   const replyWord = limited => limited ? Tx('SayReply', "Reply") : W('PublicReply');
   const replyIs = () => replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
-  /* Who can read a note is said by a button of the bar, and its menu is one choice (Shervin, 18 December 2026, 4:32 am: "posts
-     by default public ... They can say 'just me,' or they can select a project"; 22 December, 1:27 pm: a reply starts with
-     the readers of the note it answers, the last choice follows its member to every device, and a team's note can be public).
+  /* Who can read a note is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the note
+     it answers, and the last choice follows its member to every device).
        Public               no limit on the note: everyone reads it. What a new note is
        Public, for a team   @Team on a line of its own: everyone reads it, and it is the team's
        Just me              ;@ and the writer's own handle, which limits the note to its author
@@ -17,9 +16,8 @@
        only those teams     @OnlyThisTeam beside them: it goes no further than who opens them (teams.js)
        the note's readers   in a reply to a limited note alone: the limits of that note (readers.js), which the reply starts with
      Choosing one takes out the others; a team's box adds it to the ones chosen. How many people that is stands on the button,
-     and who they are in a line under the bar (whoReach; Shervin, 22 December 2026, 1:28 pm: "It has to be the people who can
-     open the note"). A limit the writer typed themselves (another person named with ;@, a note that
-     limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
+     and who they are in a line under the bar (whoReach). A limit the writer typed themselves (another person named with ;@, a
+     note that limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
      What limits a note is found by the preview of its words, as the server reads them (lockSeen). */
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
@@ -74,14 +72,13 @@
     const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseTeams', "Only these teams") : esc(W('OnlyThisTeam'))) + '</button>' : '');
     if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);
   }
-  /* What was chosen for the last new note is where the next one starts (Shervin, 18 December 2026, 5:20 am: "whatever they
-     choose from this list, you should remember for the future post ... It should not be the case for the reply"). It is a
-     link of the member's on the ledger, so it is there on every device (apps/44403.js), and comes with who they are.
+  /* What was chosen for the last new note is where the next one starts. It is a link of the member's on the ledger, so it
+     is there on every device (apps/44403.js), and comes with who they are.
        applied    to a new note only. The button says it as the window opens, and the line is written under the first words
                   they type (whoDue): an empty note holds no line of its own, so closing it asks nothing
        a team they have left is not applied, and is forgotten */
   const whoKept = () => { if (!ME) return '';
-    try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // chosen before 22 December 2026, when this browser alone kept it: carried over once
+    try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
     return /^(me|\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80})*( !)?)$/.test(ME.writes || '') ? ME.writes : ''; };
   const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/newnote', { who: v }).catch(() => {}); };
   const whoFresh = () => !draft.edit && !draft.reply;
@@ -149,8 +146,8 @@
     whoPick(whoSaid(hs.some(x => x.toLowerCase() === h.toLowerCase()) ? hs.filter(x => x.toLowerCase() !== h.toLowerCase()) : [...hs, h], w.only), true); });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {
-    // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Post
-    // opens with the title still to write above a reference, comes after it: 18 December 2026)
+    // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Note
+    // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "Note text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
@@ -160,8 +157,8 @@
       // (#wsets: where a form's settings, and how an AI answers, wait until the list of references names it; then they stand inside its line, writing.js setsSync)
       + '<div class="plan" id="plan" aria-live="polite"></div><div class="wshold" id="wsets" hidden></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
-      // The bar (Shervin, 17 December 2026, 1:51 pm): a plus that holds what is added to a post (an upload, the lock, a link to
-      // a user, a link to a post, an emoji), then the replies the post asks for, then its project (writing.js, barBtns).
+      // The bar: a plus that holds what is added to a post (an upload, the lock, a link to a user, a link to a post, an emoji),
+      // then the replies the post asks for, then its project (writing.js, barBtns).
       // The file chooser of an upload stays here, unseen: the Upload line of the plus menu opens it.
       + (SITE.uploads ? '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + barBtns()
@@ -211,12 +208,10 @@
       if (btn) btn.disabled = bad;
     }, now ? 0 : 140);
   }
-  /* What the writer's own AI does as they write, where they turned it on in AI Settings (ME.autos; apps/3895805.js): a hashtag that says
-     what the note is for ('hashtag'), and the things it names ('refs'). It is asked as they leave the words, to choose who reads
-     and who answers, or to publish: so what it says is there when Publish is pressed. The same words are asked about once,
-     whoever they reference: who is asked changes nothing of what a note is for. (Shervin, 15 December 2026, 11:18 am: "use one
-     of their AI connections to process the post and extract its core intent". Until 22 December it was asked at the press of
-     Publish and answered three to four seconds after the second press, so none of what it said was ever used.) */
+  /* What the writer's own AI does as they write, where they turned it on in AI Settings (ME.autos; apps/3895805.js): a hashtag
+     that says what the note is for ('hashtag'), and the things it names ('refs'). It is asked as they leave the words, to choose
+     who reads and who answers, or to publish: so what it says is there when Publish is pressed. The same words are asked about
+     once, whoever they reference: who is asked changes nothing of what a note is for. */
   const aiSaid = {}, wait = ms => new Promise(go => setTimeout(go, ms));      // aiSaid: 'hashtag' and 'refs' → { said: the words it was asked about, got: its answer, on the way or here }
   function aiReads(kind, f) {
     if (!ME || !(ME.autos || []).includes(kind) || (kind === 'refs' ? draft.reply : draft.edit)) return null;
@@ -229,8 +224,6 @@
   document.addEventListener('focusout', e => { const f = e.target.id === 'ta' && e.target.form; if (!f || (draft.edit && f.text.value.trim() === String(draft.was || '').trim())) return; aiReads('hashtag', f); aiReads('refs', f); });
   // Step one of publishing a new post: it is named. From its title at once, by fixed rules and no AI; and, where its writer's AI
   // names it for what it is for, by that name: waited for up to a second and a half, and otherwise put there when it comes.
-  // Until 15 December 2026 the posts that may say the same were listed here too (Shervin, that day: "we no longer want to
-  // search for similar posts ... we just need to go ahead and finalize the hashtag").
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]'), naming = aiReads('hashtag', f);
     btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
@@ -276,12 +269,11 @@
     if (draft.tagged) tagSaid(f, draft.tagged);
   });
   document.addEventListener('input', e => { if (e.target.id === 'tag' && draft.tagged && e.target.form && e.target.form.dataset.named === '1') tagSaid(e.target.form, draft.tagged); });      // a hashtag typed by hand: the suggestion is offered beside it
-  /* The post read before it is published (Shervin, 11 December, 3:17 pm), where its writer turned that on: their AI reads the
-     draft and its photos, on their own key, and names the particular things in it. Each is shown with whether Mench holds
-     it already: one that is there is a user to reference, one that is not can be made. What is ticked is referenced in the
-     post as it is published, each on a line of its own, so the AIs the post is sent to are handed the same users from the
-     start. Where the post references the ranking (@AIRanking), all are ticked. Nothing waits on it: the post can be
-     published while it is still reading. */
+  /* The post read before it is published, where its writer turned that on: their AI reads the draft and its photos, on their
+     own key, and names the particular things in it. Each is shown with whether Mench holds it already: one that is there is a
+     user to reference, one that is not can be made. What is ticked is referenced in the post as it is published, each on a
+     line of its own, so the AIs the post is sent to are handed the same users from the start. Where the post references the
+     ranking (@AIRanking), all are ticked. Nothing waits on it: the post can be published while it is still reading. */
   let readTurn = 0;
   async function readIt(f) {
     const box = $('refs'), reading = aiReads('refs', f), mine = ++readTurn; if (!box) return;
@@ -327,9 +319,8 @@
     if (!t || !t.ok) return { error: (t && t.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment.") };
     return { lines: [...t.handles.map(h => '@' + h), ...tags] };
   }
-  /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
-     are kept on the ledger, read by their writer alone; the list opens under the writing bar. */
-  // (Drafts were taken out of the New Post window on 9 December, at Shervin's word: a post is written and published.)
+  /* Drafts and scheduling. A new post can be kept for later or given a time to be published. Both are kept on the
+     ledger, read by their writer alone; the list opens under the writing bar. */
   composer = windowOnce(composer, o => !!(o && o.edit));    // a post to change is read before the window opens (page/onewindow.js)
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
@@ -352,7 +343,7 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
       d.addEventListener('close', () => { wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
-      // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first (Shervin, 9 December)
+      // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
         if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as a draft first.")))) return;

@@ -142,8 +142,8 @@ const baseTag = title => {
 // A note's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
 // notes that may say the same and the sources an AI may refer to. Where nothing gives it a name, its letters as they are.
 const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, title); return { words, base: tag || baseTag(title) }; };
-// The names of posts and of apps are one space (Shervin, 9 December): /name opens the app whose handle it is, or else the
-// post whose hashtag it is. So no post takes the handle of an app (a user placed under @apps), and no app the hashtag of a post.
+// The names of posts and of apps are one space: /name opens the app whose handle it is, or else the post whose hashtag it is. So
+// no post takes the handle of an app (a user placed under @apps), and no app the hashtag of a post.
 const APPS = 6287;
 const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.users u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
   AND EXISTS (SELECT 1 FROM mench.links al WHERE al.user_in = ${APPS} AND al.user_out = u.id AND al.type = ${INCLUDE} AND al.post_in IS NULL AND al.post_out IS NULL)`;
@@ -231,14 +231,14 @@ const limitWith = l => { limiter = l; };
 const randomTag = () => 'S' + require('crypto').randomBytes(7).toString('hex');
 const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.as && limiter.limits.includes(r.as.id));
 
-// A reference only a person adds (Shervin, 9 December: a conversation is done when a person says so, never an AI). The
-// server names the users that are such tags (guardWith): a post written through an API key that would gain a reference
-// to one is refused, whatever its key may otherwise do. An AI app writes as its own user and changes no post but its own.
+// A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the users
+// that are such tags (guardWith): a post written through an API key that would gain a reference to one is refused,
+// whatever its key may otherwise do. An AI app writes as its own user and changes no post but its own.
 let guarded = null;
 const guardWith = g => { guarded = g; };
-// Who else changes a post, and what a change of it may not do (Shervin, 9 December: a task is changed by its creator and
-// by the members it names with _@, and who a task is given to is changed only by the people it is given to). The server
-// names both (editWith), and nothing here knows what a task is:
+// Who else changes a post, and what a change of it may not do (a task is changed by its creator and by the members it names with
+// _@, and who a task is given to is changed only by the people it is given to). The server names both (editWith), and nothing
+// here knows what a task is:
 //   editors(run, me, post)                  true when this member may change the post though they did not write it
 //   guard(run, { me, post, before, want })  throws a Say when this change may not be made: `before` the references the
 //                                           post has, `want` the ones it would have
@@ -254,10 +254,9 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
 // poll and its options go onto the ledger together or not at all. Names are read through the same
 // connection, so a post written a moment before in this transaction is found when the next one references it.
-// `as` (Shervin, 9 December; given by an import alone, never by a request): the user a new post is written in the name of,
-// when that is not its writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their
-// post. Every link of it is the writer's own chain, which is how the ledger still says who
-// brought it in. An edit never changes whose a post is.
+// `as` (given by an import alone, never by a request): the user a new post is written in the name of, when that is not its
+// writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their post. Every link of it
+// is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose a post is.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false }) {
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
@@ -265,15 +264,15 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   const t = await types(run);
   const add = async (c, by) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site.id, by || me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-  // A poll (Shervin, 8 December): each option becomes a post of its own, and the question references @Poll, the ledger's
-  // own @SingleChoice or @MultipleChoice, and each option on a line of its own, so it leads on to them in their order.
-  // A vote is a Choose link, as an answer in a walk is.
-  // The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
-  // functionality, but in the form of single choice or multiple choice ... They can either reference an existing hashtag,
-  // or they can type in something new, in which case it would create a hashtag." `options` are the answers typed under a
-  // new post that references Single Choice or Multiple Choice: the #hashtag of a post the member can open is referenced
-  // as it is; any other words become a post of their own, written with the question or not at all. The question then
-  // references each on a line of its own, as a post that leads to them does. Nothing references @Poll any more.
+  // A poll: each option becomes a post of its own, and the question references @Poll, the ledger's own @SingleChoice or
+  // @MultipleChoice, and each option on a line of its own, so it leads on to them in their order. A vote is a Choose
+  // link, as an answer in a walk is.
+  // The answers of a choice: "Remove the poll functionality ... still have the poll functionality, but in the form of
+  // single choice or multiple choice ... They can either reference an existing hashtag, or they can type in something
+  // new, in which case it would create a hashtag." `options` are the answers typed under a new post that references
+  // Single Choice or Multiple Choice: the #hashtag of a post the member can open is referenced as it is; any other words
+  // become a post of their own, written with the question or not at all. The question then references each on a line of
+  // its own, as a post that leads to them does. Nothing references @Poll any more.
   if (Array.isArray(options) && options.length) {
     if (edit) throw new Say(Sx('SayTheAnswersOfAChoiceAreSetWhenItIsPublishedEd3o0v', "The answers of a choice are set when it is published. Edit the words to change what it references"));
     const typed = options.map(o => String(o || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean);
@@ -346,10 +345,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (current && editRules.check) { const why = editRules.check(post, parsed); if (why) throw new Say(why); }
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
     let n = 0, written = 1 + made.size;
-    // What an edit adds (Shervin, 13 December 2026, 11:36 pm: "make sure that everything works consistently whether in
-    // creation or in editing, so that things get triggered as expected"): the users and posts the post did not reference
-    // before. Whatever a new post sets off for what it references (an AI app or agent asked, a reply to an AI's post), an
-    // edit sets off for these, and only these, so a reference already there is not asked twice.
+    // What an edit adds: the users and posts the post did not reference before. Whatever a new post sets off for what it
+    // references (an AI app or agent asked, a reply to an AI's post), an edit sets off for these, and only these, so a
+    // reference already there is not asked twice.
     const had = current ? { users: new Set(before.filter(l => l.user_in).map(l => l.user_in)), posts: new Set(before.filter(l => l.post_out).map(l => l.post_out)) } : null;
     const added = { users: [], posts: [] };
     for (const r of parsed.refs) {
@@ -371,8 +369,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
   }
 }
-// A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;
-// Shervin retired that on 9 December: posts are joined by referencing each other with hashtags, as the protocol has it.)
+// A post, written in one transaction.
 async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form }) {
   const client = await pool.connect();
   const run = async (sql, args) => (await client.query(sql, args)).rows;

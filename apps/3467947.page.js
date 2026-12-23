@@ -3,8 +3,7 @@
      user where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
      be sent once they answer; and what it may do, which nothing chooses for them. Their answer goes to the server, which
      says where to go next. It is never drawn inside another page. */
-  /* The connections of AI agents, as rows of Connectors' one list of connections (Shervin, 10 December, 2:40 pm: "merge
-     the AI models with all the other connections, as they are also connections"). Each row says whether it is live and
+  /* The connections of AI agents, as rows of Connectors' one list of connections. Each row says whether it is live and
      when it was last used; what else there is to say of it is under it. Two kinds: a member's connection to an AI app
      with a key of theirs, a user they named (one to each app); and an agent that brings Mench in (@FullAccess), signed
      in from its own app. d: /api/agents. Each row: { at: when it was last active, html }. */
@@ -51,8 +50,8 @@
   }
   // the address an agent is given to bring Mench in, said once under the connections
   const agentAddress = d => '<p class="agaddr"><span>' + Hx('SayConnectorAddress', "Connector address") + '</span><code>' + esc(d.address) + '</code><button type="button" class="btn small" data-agcopy="' + esc(d.address) + '" data-said="' + Hx('SayCopied', "Copied") + '">' + Hx('SayCopy', "Copy") + '</button></p>';
-  // When a connection was last synced or used (Shervin, 11 December, 3:32 pm): the time alone, as short as it is said
-  // ("38m", "23h"), so the column stays clean. The pointer on it says the whole of it, "Synced 38 minutes ago" or "Used
+  // When a connection was last synced or used: the time alone, as short as it is said ("38m", "23h"), so the column
+  // stays clean. The pointer on it says the whole of it, "Synced 38 minutes ago" or "Used
   // 23 hours ago", and the date. What the column is, is said once, by the clock on the line of Live Connections.
   const agoWords = t => { const s = (Date.now() - new Date(t).getTime()) / 1000, m = Math.floor(s / 60), h = Math.floor(s / 3600), d = Math.floor(s / 86400), y = Math.floor(s / 31536000);
     if (!(s >= 60)) return Tx('SayJustNow7at0', "just now");
@@ -105,15 +104,14 @@
     try { await navigator.clipboard.writeText(copy.dataset.agcopy); toast(copy.dataset.said); }
     catch (err) { const c = copy.parentNode.querySelector('code'), sel = window.getSelection(); if (c && sel) { const range = document.createRange(); range.selectNodeContents(c); sel.removeAllRanges(); sel.addRange(range); } }      // copying is blocked here: the address is selected instead
   });
-  // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
-  // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
-  // ticked there. A connection's credentials are typed into a window and sent once, and the server keeps them as private values: nothing here
-  // keeps them, and nothing the server answers holds one.
-  /* All AI Agents (Shervin, 8 December; a dashboard since 10 December, 2:16 pm: "simplified to just the view-only dashboard
-     that links to the Connectors app for managing those AI agents"). How many AI agents there are, which this member has
-     connected and how, and the way to Connectors, where every key is added, changed and removed and agents are let in.
-     Referenced in a post, @AllAIAgents still has every agent the member connected answer it (ai.js). */
-  views.agents = async () => {      // off the App Store on 12 December (Shervin): the AI apps are in Connectors, so its address leads there, an agent's sign-in included
+  // PMS Importer: the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's own connections, and for each
+  // what it has brought in, a preview of what it holds, and the import of what is left ticked there. A connection's credentials
+  // are typed into a window and sent once, and the server keeps them as private values: nothing here keeps them, and nothing the
+  // server answers holds one.
+  /* All AI Agents. How many AI agents there are, which this member has connected and how, and the way to Connectors, where
+     every key is added, changed and removed and agents are let in. Referenced in a post, @AllAIAgents still has every agent
+     the member connected answer it (ai.js). */
+  views.agents = async () => {      // not in the App Store: the AI apps are in Connectors, so its address leads there, an agent's sign-in included
     location.replace(urlOf('pms') + location.search + '#aimodels');
     return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>';
   };

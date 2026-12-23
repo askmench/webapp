@@ -1,11 +1,11 @@
 // @ts-check
-// App 3904406 on mench.com: Loops (@Loops), as it was named on 15 December 2026. Until then this file was loops.js.
-// Loop views (Shervin, 11 December 2026, 5:00 pm): "Every time a loop runs, a view needs to be generated, with the creator
-// of that view being whoever initiated the loop. It could be an app, a user, or a human, but the point is: for every
-// unique run of the loop, a view is generated. That view might have some metadata, or it might be just blank, meaning
-// that the loop was just checked but nothing was added. If the view is not blank, it has a value, meaning that something
-// was added. The value would hold the summary of what happened, so that we can go back in all the views and exactly see
-// the views that found something or changed something within that loop."
+// App 3904406 on mench.com: Loops (@Loops).
+// Loop views: "Every time a loop runs, a view needs to be generated, with the creator of that view being whoever initiated
+// the loop. It could be an app, a user, or a human, but the point is: for every unique run of the loop, a view is generated.
+// That view might have some metadata, or it might be just blank, meaning that the loop was just checked but nothing was
+// added. If the view is not blank, it has a value, meaning that something was added. The value would hold the summary of what
+// happened, so that we can go back in all the views and exactly see the views that found something or changed something
+// within that loop."
 //
 // A view is a link of the type @LoopRun, one of the @Views, at the loop's post. Who wrote it is who started that run:
 // the Loops app when its time came, the member who ran it by hand. Its number is the minute it ran in, its value what the run
@@ -20,9 +20,8 @@
 //                       is made again (so that minute has this view and the view of the run that was made again)
 //   none, and no words  the run looked and found nothing to add or change
 //
-// Until 22 December 2026 the first words of a view said how the run stood ("Not done: …", "Under way: …"), and the code that
-// wrote them read them back (Shervin, that day, 1:27 pm: "Replace the last words that decide something"). The views written
-// until then name no state, and are read by those words still, as the turns of a background job are (server.js, jobRecord).
+// On older runs the first words of a view say how the run stood ("Not done: …", "Under way: …"): they name no state, and are
+// read by those words still, as the turns of a background job are (server.js, jobRecord).
 //
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
@@ -31,10 +30,10 @@
 const STATES = { found: 'LoopViewsFound', trouble: 'LoopViewsTrouble', open: 'LoopViewsUnderWay', cut: 'LoopViewsCutOff' };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 const asWords = (state, value) => { const v = String(value == null ? '' : value); return state === 'trouble' ? NOT_DONE + v : state === 'open' ? UNDER_WAY + (v || 'started') : state === 'cut' ? CUT + ': ' + v : v || null; };
-// A run that begins when its time came says so at once (Shervin, 12 December, 4:47 pm: a loop cut off by a deploy is
-// known and run again): its view is under way, with no words, until its end replaces it. One that never ends, with nobody
-// running it, was cut off. What is written in its place says a run was cut off and is made again, not how a run ended,
-// so the minute is still owed its run. After being cut off too often the minute is left, said otherwise.
+// A run that begins when its time came says so at once (a loop cut off by a deploy is known and run again): its view is
+// under way, with no words, until its end replaces it. One that never ends, with nobody running it, was cut off. What is
+// written in its place says a run was cut off and is made again, not how a run ended, so the minute is still owed its
+// run. After being cut off too often the minute is left, said otherwise.
 // Only a run still at its first view is made again: see cutLate for one that was cut off later.
 const STARTED = { state: 'open', value: null };
 const cutOff = () => ({ state: 'cut', value: 'the server stopped while it was running (a deploy or a restart). It is run again' });
@@ -82,8 +81,7 @@ function outcome(run) {
 }
 
 // A view as it is read back: what it says and which of the four it is, by the state it names (`state`: one of STATES, or '').
-// One that names none was written before 22 December 2026, or is a job's turn: it is read by its words. Runs written before
-// 11 December said everything in words, whatever came of it ("no new model at …", "@X updated: 0 new, 0 changed, …").
+// One that names none is an older run, or a job's turn: it is read by its words. The oldest said everything in words, whatever came of it ("no new model at …", "@X updated: 0 new, 0 changed, …").
 function read(value, state = '') {
   const all = String(value == null ? '' : value).trim(), hand = all.startsWith(BY_HAND), said = hand ? all.slice(BY_HAND.length).trim() : all;
   const as = (state, more) => ({ state, said, hand, ...more });
@@ -117,21 +115,20 @@ function cutLate(v) {
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? ['asked ' + run.asked.map(h => '@' + h).join(' ')] : []), ...(run.did || [])].join('; ') });
 
-// Whether a loop's answer is emailed. Since 13 December 2026 the AI command @EmailAnswer asks for it (`referenced`: the
-// loop's post references it), and no word of a post does. A loop written before that user was could not reference it:
-// its post is older than the user (`post` < `mailer`, both numbers of the one ledger). Such a loop is read as it was
-// written, by the word "email" among its writer's own words (`words`), as every loop was until then, so that what a
-// member had already set up goes on as they set it up. A loop written since is asked by its reference alone.
+// Whether a loop's answer is emailed. The AI command @EmailAnswer asks for it (`referenced`: the loop's post references
+// it), and no word of a post does. A loop written before that user was could not reference it: its post is older than
+// the user (`post` < `mailer`, both numbers of the one ledger). Such a loop is read as it was written, by the word
+// "email" among its writer's own words (`words`), so that what a member had already set
+// up goes on as they set it up. A loop written since is asked by its reference alone.
 const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
 const olderThan = (post, mailer) => N(post) > 0 && N(mailer) > 0 && N(post) < N(mailer);
 const emails = ({ referenced = false, post = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(post, mailer) && EMAIL_WORD.test(String(words || '')));
 
-// Which references make a loop a loop of an app (Shervin, 13 December 2026, 11:38 pm: "If we load the app, that app
-// indicates the loop"). The app's own user does, and so does a user that does the app's work inside a loop. There is one
-// today: @NewModels fills All Models. The loop that imports new models is not made to reference All Models itself,
-// because in a post that reference has a meaning of its own: it asks every model version. The server had added it for
-// this bar, and 42 versions were answering every run on their member's keys (Shervin, 16 December 2026, asked whether
-// to take @AllModelVersions off that post: "Yes, take it off"). Handles are the ones the users were born with.
+// Which references make a loop a loop of an app. The app's own user does, and so does a user that does the app's work
+// inside a loop. There is one today: @NewModels fills All Models. The loop that imports new models is not made to
+// reference All Models itself, because in a post that reference has a meaning of its own: it asks every model version.
+// The server had added it for this bar, and 42 versions were answering every run on their member's keys. Handles are the
+// ones the users were born with.
 const WORKS_FOR = { allmodels: ['NewModels'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];

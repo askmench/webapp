@@ -1,4 +1,4 @@
-  /* ---------- making a booking at the PMS (Shervin, 12 December 2026, 3:55 pm): a new one, one like another, an owner's stay ----------
+  /* ---------- making a booking at the PMS: a new one, one like another, an owner's stay ----------
      One window in two steps. The first is filled in and sends nothing: the server answers with what would be made (POST
      /api/reservations/new). The second shows that, with the bookings already on those nights, and makes it only when pressed. */
   const pfn = { form: null, d: null, seen: null, timer: 0, found: [] };

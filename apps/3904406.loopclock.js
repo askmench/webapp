@@ -1,9 +1,9 @@
-// App 3904406 on mench.com: Loops (@Loops), as it was named on 15 December 2026. Until then this file was loopclock.js.
-// The clock of loops (Shervin, 12 December 2026): which loops are owed a run this minute, and the making of each run once.
+// App 3904406 on mench.com: Loops (@Loops). The clock of loops: which loops are owed a run this minute, and the making of
+// each run once.
 //
 // "making sure a loop runs only once even if the service ever runs on more than one server", "running loops missed during
-// a restart once the server is back" (3:50 pm), and "A loop cut off by a deployment isn't rerun. Fix that issue so that,
-// when that happens, the loop can be rerun and detect that it's been cut off" (4:47 pm).
+// a restart once the server is back", and "A loop cut off by a deployment isn't rerun. Fix that issue so that, when that
+// happens, the loop can be rerun and detect that it's been cut off".
 //
 //   once      A run is claimed first (claims.js): a lock in the database, on the one connection its server keeps for its
 //             claims, held until the run has said how it ended. Another server that reaches for the same loop meanwhile

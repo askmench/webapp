@@ -5,7 +5,7 @@ const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
 module.exports = ({ beat, holds, keys, pool, q }) => {
-  // ---- the credentials vault (Shervin, 11 December 6:37 pm, 12 December 3:48 pm): apps/5840354.js ----
+  // ---- the credentials vault: apps/5840354.js ----
   // A member's own credentials, each a link of the hidden type @VaultEntry from the member to themselves with a locked
   // value. Open to a member who holds the superpower of Ideation, signed in on the site: never through an API key, an
   // agent or a loop, and no AI is shown one. The list gives every field but the password and the notes; those two are

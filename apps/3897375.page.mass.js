@@ -1,11 +1,8 @@
-  /* Several tasks changed at once (Shervin, 20 December 2026, 1:34 pm: "tasks are multi-selectable by having a checkbox,
-     perhaps right before the status on the second line. Whenever a checkbox is selected, that entire task line is
-     highlighted. At the very bottom, there is this mass editing menu that pops up ... their due date, their assignees,
-     their groups ... to a specific due date, or to remove a due date ... or archive them all").
+  /* Several tasks changed at once.
 
-     The check of a row (taskRow) puts the task in tk.sel, and the bar at the foot of the list says how many are chosen and
-     what can be done with them: their status set (22 December 2026), a due date set or removed, people put on them or
-     taken off, the team they are in set or removed, and all of them archived (in Archived: brought back). Shift with a press chooses every row between two.
+     The check of a row (taskRow) puts the task in tk.sel, and the bar at the foot of the list says how many are chosen and what
+     can be done with them: their status set, a due date set or removed, people put on them or taken off, the team they are in set
+     or removed, and all of them archived (in Archived: brought back). Shift with a press chooses every row between two.
 
      Nothing here is a new way to change a task. Each chosen task is changed by the same request its own row sends
      (/api/tasks/state, /api/tasks/edit, /api/tasks/archive), one after the other, so every rule of who may change what holds for each task
@@ -14,9 +11,8 @@
   const massTasks = () => (tk.data ? tk.data.tasks : []).filter(t => tk.sel.has(t.hashtag));
   const massRows = () => [...document.querySelectorAll('.tmain .trow[data-task]')].filter(li => !li.hidden && !li.closest('[hidden]'));
   const massMark = (li, on) => { li.classList.toggle('sel', on); const c = li.querySelector('[data-tsel]'); if (c) c.checked = on; if (on) tk.sel.add(li.dataset.task); else tk.sel.delete(li.dataset.task); };
-  // the check in a group's heading (Shervin, 20 December 2026, 2:05 pm: "In their grouping, there should be a Select All
-  // option ... which allows that when I select that, it selects all"): ticked when every task of the group that the search
-  // left in is chosen, a dash when some are, in whatever view the groups are of
+  // the check in a group's heading: ticked when every task of the group that the search left in is chosen, a dash when
+  // some are, in whatever view the groups are of
   const massGroupRows = g => [...g.querySelectorAll('.tlist > .trow[data-task]')].filter(li => !li.hidden);
   function massGroups() {
     for (const c of document.querySelectorAll('.tmain [data-tgsel]')) { const rows = massGroupRows(c.closest('.tgroup')), k = rows.filter(li => tk.sel.has(li.dataset.task)).length;

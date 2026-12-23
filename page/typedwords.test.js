@@ -1,5 +1,5 @@
 // Tests for how typed words reach the server (page/start.js: question, typedTo, typedAt): never in an address, which the host's
-// log keeps (Shervin, 22 December 2026, 2:05 pm: "Searches are sent in a way the log doesn't keep"). Run: node page/typedwords.test.js
+// log keeps. Run: node page/typedwords.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const src = require('../pageparts').code(), server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');

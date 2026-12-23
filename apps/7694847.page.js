@@ -1,8 +1,8 @@
-  /* Context Store (apps/7694847.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): the packs and
-     skills that are open to everyone, as a shelf. Following one is the Save press every post has (/api/act): the member's
-     AIs then draw on it as its maker keeps it. Copying a pack is the copy every pack has (/api/packs/copy); copying a
-     skill opens the writing window with its words, for the member to publish as their own. The store itself writes
-     nothing. What is shown is drawn from `cs`, since the page is drawn again each time the ledger moves. */
+  /* Context Store (apps/7694847.js): the packs and skills that are open to everyone, as a shelf. Following one is the
+     Save press every post has (/api/act): the member's AIs then draw on it as its maker keeps it. Copying a pack is the
+     copy every pack has (/api/packs/copy); copying a skill opens the writing window with its words, for the member to
+     publish as their own. The store itself writes nothing. What is shown is drawn from `cs`, since the page is drawn
+     again each time the ledger moves. */
   const cs = { data: null, kind: '', find: '' };
   const csShown = d => d.shelf.filter(x => (!cs.kind || x.kind === cs.kind) && (!cs.find || (x.title + ' ' + x.about + ' ' + x.by.name + ' ' + x.by.handle).toLowerCase().includes(cs.find.toLowerCase())));
   function csCard(x, d) {

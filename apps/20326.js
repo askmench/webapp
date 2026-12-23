@@ -1,7 +1,6 @@
-// App 20326 on mench.com: Stripe (@Stripe), as it was named on 15 December 2026. Until then this file was stripe.js.
-// Stripe, the first payment app Connectors speaks to (apps/3900164.js; Shervin, 11 December 2026, 7:02 pm: "The Stripe
-// integration would be required to get Genie Billing going"). Like apps/5700030.js, this file knows how to ask one service and
-// nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
+// App 20326 on mench.com: Stripe (@Stripe).
+// Stripe, the first payment app Connectors speaks to (apps/3900164.js). Like apps/5700030.js, this file knows how to ask one
+// service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     the payment account a business charges its own customers through. Genie Billing (apps/5733853.js)
 //                  uses the account TalkToGenie connects: each company Genie works for is a customer of it, its cards

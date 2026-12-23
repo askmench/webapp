@@ -1,6 +1,6 @@
-  // What keeps a connection up to date is a loop (Shervin, 9 December): a post of its member's that names it and says when,
-  // which the Loops app lists with every run and what it came to. The card names the loops that update it, says what the
-  // last run came to, and starts a new one: a post with its lines in place, private to its writer, for them to publish.
+  // What keeps a connection up to date is a loop: a post of its member's that names it and says when, which the Loops app
+  // lists with every run and what it came to. The card names the loops that update it, says what the last run came to, and
+  // starts a new one: a post with its lines in place, private to its writer, for them to publish.
   const pmsLoops = (c, loops) => !c.updates ? '' : '<p class="pmsev">' + pic('Loops', 'clock-rotate-left') + '<a class="u" href="' + urlOf('loops') + '"><b>' + esc(W('Loops')) + '</b></a>'
     + (loops.length ? loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.paused ? ' · ' + Hx('SayPaused96st', "paused") : '') + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + (l.last.state === 'none' && !l.last.said ? Hx('SayNothingToAddOrChange3v3k', "nothing to add or change") : l.last.state === 'trouble' ? Hx('SayNotDone8zc0', "not done: {}", esc(l.last.said)) : l.last.state === 'open' ? Hx('SayUnderWay6dc1', "under way: {}", esc(l.last.said)) : esc(l.last.said)) : '') + '</span>').join('')
       : '<span class="dim">' + Hx('SayNoLoopKeepsItUpToDateYetOnItsLineStartsOne9zk8', "No loop keeps it up to date yet. {} on its line starts one.", esc(W('NewLoop'))) + '</span>') + '</p>';
@@ -14,8 +14,8 @@
     ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus();
   });
   // (The schedule a connection kept of its own, every hour or every day, gave way to loops. Its control is not drawn any more.)
-  // Both ways (Shervin, 9 December): whether the PMS calls the moment something changes there, switched by the connection's
-  // member; and what was changed on Mench that the PMS has not taken yet.
+  // Both ways: whether the PMS calls the moment something changes there, switched by the connection's member; and what was
+  // changed on Mench that the PMS has not taken yet.
   const pmsBoth = c => !c.updates || (!c.calls && !c.changes) ? '' : '<p class="pmsev">'
     + (c.calls ? pic('PMSWebhook', 'lightbulb') + '<b>' + esc(W('PMSWebhook')) + '</b><span class="dim">'
       + (c.calls.asks && c.lines ? (!c.calls.on ? Hx('SayOffNewTextsAndCallsComeWhenYouPress6vch', "Off: new texts and calls come when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewTextsAndCallsEveryMinuteTheLast0g2g', "On: asked for new texts and calls every minute, the last time {}. {} threads with something new since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewTextsAndCallsEveryMinute4r6f', "On: asked for new texts and calls every minute."))
@@ -24,9 +24,9 @@
         : c.calls.last ? Hx('SayCallsSinceTheServerStartedTheLast2ob2', "{} calls since the server started, the last {}.", String(c.calls.count), pmsAgo(c.calls.last))
         : Hx('SayOnCallsTheMomentSomethingChangesThere1y6n', "On: {} calls the moment something changes there.", esc(c.pms ? c.pms.name : ''))) + '</span>' : '')
     + (c.changes && (c.changes.waiting || c.changes.refused) ? '<span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span>' : '') + '</p>';
-  // The numbers of a messaging connection (Shervin, 9 December): each as its service holds it now, where what it receives
-  // goes, and what of it is answered on Mench. Asked for when its member opens them, since that asks the service itself,
-  // and kept while the page is open. Nothing at the service changes before a switch here is pressed and confirmed.
+  // The numbers of a messaging connection: each as its service holds it now, where what it receives goes, and what of it
+  // is answered on Mench. Asked for when its member opens them, since that asks the service itself, and kept while the
+  // page is open. Nothing at the service changes before a switch here is pressed and confirmed.
   const pmsNums = new Map();
   const pmsSwitch = (c, nu, what, x, label, note, may = true) => !x || !x.can ? '' : '<label class="pmsnsw' + (!may && !x.on ? ' off' : '') + '"><input type="checkbox" data-pmsline="' + esc(c.handle) + '" data-number="' + esc(nu.number) + '" data-what="' + what + '" data-goes="' + esc(x.goes || '') + '"' + (x.on ? ' checked' : '') + (!may && !x.on ? ' disabled' : '') + '><span>' + label + '</span>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</label>';
   const pmsLines = c => {
@@ -241,9 +241,9 @@
       try { await navigator.clipboard.writeText(text); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); }
     }
   });
-  // Occupancy (Shervin, 9 December, 12:46 pm): the listings the member's pricing tools price, read from them as they stand,
-  // from the least booked over the next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing
-  // Only. Each is shown beside its user on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
+  // Occupancy: the listings the member's pricing tools price, read from them as they stand, from the least booked over the
+  // next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing Only. Each is shown beside its
+  // user on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
   let pmsOcc = { tag: '', syncing: true }, pmsOccAuto = false;      // what the window was last asked; whether /connectors?occupancy=… has opened it once on this visit
   const pmsPct = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + '%';
   const pmsMoney = v => v === null || v === undefined ? '' : Number(v).toLocaleString();
@@ -293,9 +293,9 @@
     if (tag) { e.preventDefault(); return pmsOccOpen({ tag: tag.dataset.pmsocctag, syncing: pmsOcc.syncing }); }
     if (fresh) { e.preventDefault(); const f = fresh.closest('form'); fresh.disabled = true; return pmsOccOpen({ tag: f ? f.elements.tag.value : pmsOcc.tag, syncing: f ? f.elements.syncing.checked : pmsOcc.syncing }, true); }
   });
-  // A pricing tool's settings for one listing (Shervin, 9 December): asked for when the window opens, and changed in two
-  // steps. The first shows what the tool holds right now; the second shows the change, old beside new, and only there, by
-  // an administrator, is it sent. Then the tool is read again and the window says what it took.
+  // A pricing tool's settings for one listing: asked for when the window opens, and changed in two steps. The first shows
+  // what the tool holds right now; the second shows the change, old beside new, and only there, by an administrator, is
+  // it sent. Then the tool is read again and the window says what it took.
   let pmsSet = null;                                          // the listing whose settings are open: { conn, listing, title, kind, set, typed, seen }
   const pmsSaid = v => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v) ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : v;
   const pmsSetHead = () => [W('PMSChangePrices') + ': ' + pmsSet.title, pic('PMSChangePrices', 'chart-bar')];
@@ -368,12 +368,10 @@
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
     + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '">'
     + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers8iix', "What this connection brings in is read by the members of this team too. Choose Personal to keep it to yourself.") + '</small></div>';
-  /* The teams a connection belongs to: one or more of those its maker opens, or none, which is theirs alone (Shervin, 12 December
-     2026, 2:57 pm: "the user gets to select one or more of the projects, or none"; 22 December, 1:28 pm: "let me change which
-     teams an existing connection belongs to, from the connection's own row. Taking it out of a team asks me to confirm"). A box
-     for each, in the tree they stand in, with how many people would read what the connection brings in: the team's own and those
-     of the teams above it (teams.js). In many teams, a field finds one, and the ones ticked are said over the list, where a
-     press takes one out. The home site's team stands for the whole platform, and says so. */
+  /* The teams a connection belongs to: one or more of those its maker opens, or none, which is theirs alone. A box for each, in
+     the tree they stand in, with how many people would read what the connection brings in: the team's own and those of the teams
+     above it (teams.js). In many teams, a field finds one, and the ones ticked are said over the list, where a press takes one
+     out. The home site's team stands for the whole platform, and says so. */
   let pmsTeamList = [];
   const pmsProjectsField = () => '<fieldset class="pmspj" data-pmspj><legend>' + esc(W('Workspaces')) + '</legend><div class="pmspjl" data-pmspjlist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div><small data-pmspjsay aria-live="polite"></small></fieldset>';
   // `now`: the teams a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it
@@ -467,8 +465,8 @@
     const form = box.closest('form'); if (form) sayIn(form, '');      // what was missing is there now
   });
   // Choose the company of a connection made before one was asked for.
-  // Before a preview (Shervin, 8 December, 11:06 pm): everything the PMS offers, each ticked, with all or none in one press.
-  // Only what stays ticked is previewed, and then imported. The account itself is not listed: it is always brought in.
+  // Before a preview: everything the PMS offers, each ticked, with all or none in one press. Only what stays ticked is
+  // previewed, and then imported. The account itself is not listed: it is always brought in.
   function pmsChoose(handle) {
     const c = ((pmsSeen && pmsSeen.connections) || []).find(x => x.handle.toLowerCase() === String(handle).toLowerCase()), p = c && c.pms ? ((pmsSeen.pmss || []).find(x => x.handle === c.pms.handle) || {}) : {}, kinds = p.kinds || [];
     if (kinds.length < 2) return pmsPreview(handle, null);      // nothing to choose between: a pricing tool is read for its listings alone
@@ -515,8 +513,8 @@
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
     $('dlg').close(); toast(Tx('SayImportsFor0flz', "@{} imports for @{}", f.dataset.pmscoform, r.company.handle)); render();
   });
-  // AI Usage, a range of the member's own (Shervin, 9 December): the custom choice opens two dates, and showing them puts
-  // them in the address, where the page reads its range from
+  // AI Usage, a range of the member's own: the custom choice opens two dates, and showing them puts them in the address,
+  // where the page reads its range from
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-ucustom]'); if (!b) return;
     const f = document.querySelector('form[data-udates]'); if (!f) return;
@@ -531,10 +529,10 @@
     if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
     go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
-  // The shelf of connectors (Shervin, 11 December): every connector the ledger lists, of every group, drawn as the apps
-  // are. The filter opens on All Connectors and narrows to a group; the box finds one by its name; 24 show at a time,
-  // with the next page a press away. The pointer on one fades it under a plus: pressing it opens its window to add a
-  // connection. The ones Mench reads from today come first, then by name.
+  // The shelf of connectors: every connector the ledger lists, of every group, drawn as the apps are. The filter opens
+  // on All Connectors and narrows to a group; the box finds one by its name; 24 show at a time, with the next page a
+  // press away. The pointer on one fades it under a plus: pressing it opens its window to add a connection. The ones
+  // Mench reads from today come first, then by name.
   const CN_PAGE = 24;
   let cnAll = [], cnGroups = [], cnQ = '', cnG = '', cnP = 0;
   function cnSet(r, ag, aiG) {
@@ -625,7 +623,7 @@
       + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
-      // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
+      // a mailbox asks how far back to go: a day, a week, or a month at the most
       + (p.back ? '<fieldset class="pmsback"><legend>' + esc(W('HowFarBack')) + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (esc(menuSay('HowFarBack', d)) || Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
       + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayEachStartsAtTheMostMenchCanDoWithItReadAndWr1kiz', "Each starts at the most Mench can do with it: read and write where it can change it at the app, read where it can only read. Lower any of them now, or at any time later. Once connected, it is brought in and kept in step by itself.") + '</small>'
         + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, k.sends ? 'write' : 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')

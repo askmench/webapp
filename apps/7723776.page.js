@@ -1,6 +1,6 @@
-  /* Context (apps/7723776.js; Shervin, 18 December 2026, 4:04 am): "Create a new app called Context where I can go and see
-     the context per project ... the input could be any user. If I have projects, it would also suggest those ... allows
-     anyone to see the context that gets passed to an AI ... Optimize Context ... on an entire context of a user."
+  /* Context (apps/7723776.js): "Create a new app called Context where I can go and see the context per project ... the
+     input could be any user. If I have projects, it would also suggest those ... allows anyone to see the context that
+     gets passed to an AI ... Optimize Context ... on an entire context of a user."
      Any user, by its handle: its card, what an AI is told when a post names it (with the member's switch), the posts of
      context that name it, the users linked to it, and every open post that references it, a page at a time. Optimize
      Context asks the member's model to rewrite the posts of it they wrote, one question a post, at their press; each new
@@ -70,8 +70,8 @@
         : '<pre class="ctxcard">' + esc(t.card) + '</pre><p class="hint">' + Hx('SayFirstTheFactsAboutItThatTheReadersOfThatNote7w30', "First the facts about it that the readers of that note may read, up to {}. Then up to {} of its open notes below that share words with that note, each cut to {} characters. A note limited to some readers is told only to a note the same people read.", (esc(n(d.most.told.facts))), (esc(n(d.most.told.posts))), (esc(n(d.most.told.each)))) + '</p>'
           + (t.on === null ? '' : '<p class="ctxsw"><button type="button" class="lmesw" role="switch" aria-checked="' + t.on + '" data-ctxtell aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", '@' + esc(u.handle)) + '"><i></i></button> ' + (t.on ? Hx('SayYourAIsAreToldItWhenANoteOfYoursNamesIt6rx1', "Your AIs are told it when a note of yours names it.") : Hx('SayYourAIsAreNotToldIt24gy', "Your AIs are not told it.")) + '</p>'))
       + '</section>';
-    // Shared entity pages (Shervin, 18 December 2026): a fact is added by writing a post that names the user and the kind
-    // of a memory. The press opens the writing window with those two lines; nothing is written until its writer publishes
+    // Shared entity pages: a fact is added by writing a post that names the user and the kind of a memory. The press
+    // opens the writing window with those two lines; nothing is written until its writer publishes
     const factBar = d.fact ? '<div class="ctxfact"><button type="button" class="btn small" data-ctxfact>' + icon('plus') + ' <span>' + Hx('SayAddAFact', "Add a fact") + '</span></button>'
       + '<p class="hint">' + Hx('SayAFactIsANoteThatNamesAndWhoeverMayReadItHasI4ykn', "A fact is a note that names {} and {}. Whoever may read it has it told to their AI when a note of theirs names {}, up to {} facts an answer. Say where it is from on a line of its own: a web address, or the note it came from. Who reads it is yours to choose in the writing window, before you publish.", '<b>' + esc(d.fact.names) + '</b>', '<b>' + esc(d.fact.kindName) + '</b>', esc(d.fact.names), (esc(n(d.fact.most)))) + '</p></div>' : '';
     const kinds = d.context.length || factBar ? '<section><h2 class="sec"><span>' + Hx('SayContextThatNamesIt', "Context that names it") + '</span><b>' + n(d.context.length) + '</b></h2>' + factBar + (d.context.length ? '<ul class="ctxl">' + d.context.map(r => ctxRow(r, r.kind)).join('') + '</ul>' : '') + '</section>' : '';

@@ -58,8 +58,7 @@ t('an app merged into another app stays the app it was merged into', async () =>
   assert.strictEqual(heirs.size, 0);
 });
 
-// the notes the site writes once are looked for by the index of names, never by reading every note (Supplies took 5 to 7
-// seconds: Shervin, 22 December 2026, 1:22 pm, "Make Supplies open quickly")
+// the notes the site writes once are looked for by the index of names, never by reading every note
 t('a note the site writes once is found by the index of names, never by reading every note', async () => {
   const seen = [], found = await born.notesOf(async (sql, args) => { seen.push([sql, args]); return [{ line: '#supplyorderform', id: '77' }]; }, ['SupplyOrderForm', '#Other', 'other']);
   assert.deepStrictEqual([...found], [['supplyorderform', 77]]);

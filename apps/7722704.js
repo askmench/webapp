@@ -1,14 +1,14 @@
 'use strict';
-// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm): "a Chrome plugin app that gives an extension to Mench ... When a
-// new user gets to install that, they would go and log in to mench.com with their account. Once they do that, all their
-// credentials that are stored on Mench would become visible ... If they ... try to update the password or change it, it
-// would give them a notification to update that. If they enter a new password, that would allow them to save that and add
-// it to the credentials ... very similar to the Apple Passwords app", and "URL snapping or URL indexing based on the Mench
-// protocol: when they click on that button, it would open up a page that would start searching on all the references and
-// try to cross-reference with the Mench users and posts".
+// Mench for Chrome: "a Chrome plugin app that gives an extension to Mench ... When a new user gets to install that, they
+// would go and log in to mench.com with their account. Once they do that, all their credentials that are stored on Mench
+// would become visible ... If they ... try to update the password or change it, it would give them a notification to update
+// that. If they enter a new password, that would allow them to save that and add it to the credentials ... very similar to
+// the Apple Passwords app", and "URL snapping or URL indexing based on the Mench protocol: when they click on that button,
+// it would open up a page that would start searching on all the references and try to cross-reference with the Mench users
+// and posts".
 //
 // The extension itself is in extension/ at the root of the repository; this is the server's half of it (apps/7722704.js,
-// @ChromeExtension, born as such: until 18 December 2026 browserext.js).
+// @ChromeExtension).
 //
 //   a browser connection   A member signed in on the site presses Connect on the app's page (/chromeextension), which the
 //                          extension opened with a word of its own (?pair=); the page hands the browser a key of its own

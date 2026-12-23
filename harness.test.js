@@ -26,7 +26,8 @@ test('what an answer says holds nothing a post would read as a reference, and fi
     harness.autoSays(pick, { weight: 'standard', why: '' }, 'Claude @Opus #5.5', 0, 'Balanced'),
     harness.autoSays({ ...pick, within: 1, kept: [] }, { weight: 'heavy', why: 'tree' }, 'Claude Fable 5.2', 9, 'Balanced'),
     harness.autoSays({ ...pick, among: 1, within: 1, kept: [] }, { weight: 'light', why: 'short' }, 'Grok 4.7', 0, 'Balanced'),
-    harness.autoSays({ ...pick, policy: 'lowest', cost: null }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Lowest Cost'),
+    harness.autoSays({ ...pick, policy: 'lowest', cost: null }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0,
+    'Lowest Cost'),
     harness.autoSays({ ...pick, policy: 'best' }, { weight: 'heavy', why: 'code' }, 'Claude Fable 5.2', 0, 'Best Quality'),
     harness.autoSays({ ...pick, priced: false, cost: null }, { weight: 'light', why: 'short' }, 'Muse Spark', 0, 'Balanced'),
     harness.fellSays('Gemini 4 @Carbon', 'credit', 'Claude Opus 5.5'), harness.fellSays('Grok 4.7', '', 'Claude Opus 5.5'),
@@ -39,7 +40,7 @@ test('what an answer says holds nothing a post would read as a reference, and fi
   assert.ok(/was out of credit, so Claude Opus 5\.5 answered in its place\.$/.test(lines[6]) && /^Grok 4\.7 did not answer, so/.test(lines[7]), lines[6] + ' | ' + lines[7]);
   assert.strictEqual(lines[8], 'US$2.61 of US$2.50 spent in the last 24 hours: answered by Claude Haiku 5.5, the lowest cost model your keys offer.');
   assert.strictEqual(lines[9], '86% spent: US$21.50 of US$25.00 in the last 30 days.');
-  const told = harness.spentSays({ which: 'day', spent: { day: 2.61 }, caps: { day: 2.5 } }, 'AI Settings');      // raised on AI Settings since 15 December
+  const told = harness.spentSays({ which: 'day', spent: { day: 2.61 }, caps: { day: 2.5 } }, 'AI Settings');      // raised on AI Settings
   assert.ok(/^Your AI budget is spent: US\$2\.61 of US\$2\.50 in the last 24 hours\./.test(told) && /raise the budget on AI Settings$/.test(told), told);
   assert.strictEqual(harness.nearSays('week', 8.5, 10), '85% spent: US$8.50 of US$10.00 in the last 7 days.');
   assert.strictEqual(harness.limitSays('@Claude', 12.3, 12, 'AI Budget for One App'), 'Not asked of Claude: it has cost US$12.30 in the last 30 days, past the limit of US$12.00 you set on it (AI Budget for One App).');
@@ -75,12 +76,12 @@ test('a post is one question of the hour, however many models it is asked of (15
   assert.ok(/const turnOf = me => harness\.turn\(\(\) => within\(asked, me\.id, 60\)\);/.test(src));
   assert.ok(/const may = async r => \{\s+if \(!turn\(\)\)/.test(src), 'a ranking asks through the post\'s turn');
 });
-// 18 December 2026: from 15 December (bc957aa) a comment at the end of a line of harnessOf had the next four settings behind
-// it on the same line, so "Stop Asking" when a budget is spent, the budget for one answer, the least minutes between runs
-// of a loop and who goes first in a ranking were read as nothing. What a member chose is read where no comment hides it.
+// What a member chose is read where no comment hides it: "Stop Asking" when a budget is spent, the budget for one answer, the
+// least minutes between runs of a loop and who goes first in a ranking once stood behind a comment on one line, and were read
+// as nothing.
 test('every setting harnessOf reads is one it hands back, with none behind a comment', () => {
   const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), from = src.indexOf('  async function harnessOf(me, note) {'), body = src.slice(from, src.indexOf('\n  }\n', from));
-  assert.ok(from > 0 && /return harness\.settings\(at, rows,/.test(body));      // (read by one pure function since 22 December 2026: harness.settings)
+  assert.ok(from > 0 && /return harness\.settings\(at, rows,/.test(body));      // (harness.settings)
   const keys = new Set(Object.keys(harness.settings({}, [])));
   for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops', 'email', 'showCost']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
 });
@@ -144,7 +145,7 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
   assert.ok(/const hides = ME && Array\.isArray\(ME\.hides\) && ME\.hides\.length \? new Set\(ME\.hides\) : null;/.test(posts) && /if \(hides && m && hides\.has\(m\[1\]\.toLowerCase\(\)\)\) continue;/.test(posts));
   assert.ok(/answered your note/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
-// Off the Record (18 December)
+// Off the Record
 test('Off the Record: what is the member\'s own is left out wherever an answer would be told or kept it', () => {
   const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), brief = read('brief.js'), distill = read('apps/7694817.js');
   assert.ok(/off the record/.test(harness.offRecordSays()));

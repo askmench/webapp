@@ -1,6 +1,5 @@
-// No list of choices is typed in the page (menus.js). Shervin, 21 December 2026, 11:06 am: "a platform that has very little
-// code or any titles written inside of it. Rather, all of that is stored on-chain, and there's only code that reads the
-// chain"; and on the 22nd, 1:07 am: "Nothing should be hard-coded in the code, and everything should be visible on-chain."
+// No list of choices is typed in the page (menus.js). and on the 22nd, 1:07 am: "Nothing should be hard-coded in the code,
+// and everything should be visible on-chain."
 //
 // The page is read with a parser, as the one program its parts make, and this fails where a list a person chooses or reads
 // from is written out in it: a list of [key, "Name"] pairs, a table of { key: "Name" }, or two and more <option>, <th>,

@@ -2,16 +2,7 @@
 // Skills: every instruction the core engine works by is a skill, a note on the ledger that references @Skill. The code holds
 // none of their words. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Shervin, 22 December 2026, 10:36 am: "all the notes and instructions that the codebase uses and its logical workflows must
-   be referenced on-chain as a note ... and also connected to any other users that it may be related to, such as AI Ranking,
-   Genie AI, or AIReview ... every single note and source must be on-chain and not referenced in the codebase ... they must be
-   cached and updated once every 5 or 10 minutes or so (and not constantly read from the database to slow the codebase down)".
-   10:56: "the title of the note is the intention behind that note". 11:04: "Every instruction that controls the system must be
-   written on-chain". 11:06: "I was referencing @skills which is system notes. Merge those ideas together and ensure that
-   everything that is part of the core engine references @skills and other sources that it's related to". Until that day what a
-   model was told was a sentence in the file that asked it.
-
-   A skill of the core engine is a skill like any other (apps/7704290.js):
+/* A skill of the core engine is a skill like any other (apps/7704290.js):
      - it references @Skill, the team it belongs to, and each source it is about (@AIRanking, @GenieAI ...). The team is
        @MENCH, the platform itself: that is what tells it from the skills Genie answers a team's guests by
      - its title says its intention; the lines under it, up to the first empty one, say when it applies; the rest is what it

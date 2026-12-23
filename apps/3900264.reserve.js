@@ -1,5 +1,4 @@
-// App 3900264 on mench.com: Reservations (@Reservations), as it was named on 15 December 2026. Until then this file was reserve.js.
-// Bookings made at a PMS from Mench (Shervin, 12 December 2026, 3:55 pm).
+// App 3900264 on mench.com: Reservations (@Reservations). Bookings made at a PMS from Mench.
 //
 // "In the Connectors app, when you connect a PMS such as Guesty, see if there is an option to create a reservation,
 // basically giving it read and write power. If we have such an option to write reservations, you can expand upon that

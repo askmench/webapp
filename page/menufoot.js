@@ -20,16 +20,16 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* Pins (Shervin, 12 December, 1:31 and 3:48 pm): the users and posts a member pinned in their own left menu, under its
-     apps. A user is its picture, its name and the number of posts it wrote; a post is its hashtag alone and the number of
-     posts in the tree it leads to. A press opens it. They are added and taken out in the menu's own window (the cog). */
+  /* Pins: the users and posts a member pinned in their own left menu, under its apps. A user is its picture, its name and
+     the number of posts it wrote; a post is its hashtag alone and the number of posts in the tree it leads to. A press
+     opens it. They are added and taken out in the menu's own window (the cog). */
   const pins = { rows: null, at: '' };
   const pinRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="#' + esc(x.hashtag) + '">' + icon('hashtag') + '<span>' + esc(x.hashtag) + '</span><b>' + n(x.count) + '</b></a></li>';
   function pinsDraw() {
     let box = $('pins');
     if (box) box.hidden = true;
-    return;                                                   // (13 December, 2:17 pm: pins stand among the menu's entries, in the one order)
+    return;                                                   // (pins stand among the menu's entries, in the one order)
     if (!ME) { if (box) box.hidden = true; return; }
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'pins'; box.className = 'sugg recent pins'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
     const key = pulseSeen + ':' + ME.handle;
@@ -38,14 +38,14 @@
     box.innerHTML = pins.rows && pins.rows.length ? '<h2><a href="#" data-menuedit>' + icon('thumbtack') + '<span>' + Hx('SayPinned', "Pinned") + '</span></a></h2><ul>' + pins.rows.map(pinRow).join('') + '</ul>' : '';
     box.hidden = !box.innerHTML;
   }
-  /* The widgets under the menu (Shervin, 13 December 2026, 2:02 and 2:03 pm): the ones the ledger lists under
-     @LeftMenuWidgets, each on or off for this member on this site. AI Chats, Recently Created and Who to Follow are drawn
-     as they were, when they are on; the others are read here, a few lines each, after everything else in the menu. */
+  /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
+     site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
+     here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null };
   const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
-  // Each widget stands where this member put it in the Left Menu Editor (13 December, 2:49 pm: "widgets that I can
-  // activate and sort as needed"): the three drawn by their own code and the ones drawn here are all boxes of the
-  // menu's one column, so each is given its place there, after everything else in the menu.
+  // Each widget stands where this member put it in the Left Menu Editor: the three drawn by their own code and the
+  // ones drawn here are all boxes of the menu's one column, so each is given its place there, after everything
+  // else in the menu.
   const wdgOrder = (el, key) => { const i = wdg.list ? wdg.list.findIndex(x => x.key === key) : -1; if (el) el.style.order = i < 0 ? '' : String(1000 + i); };
   function widgetsDraw() {
     let box = $('wdg'); const rail = document.querySelector('.rail');
@@ -61,8 +61,8 @@
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
      picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
-     all of them. A widget carries no x (Shervin, 13 December, 2:40 pm): it is turned on or off in the Left Menu Editor
-     alone. Its number ends the line, at the far right; a plus, where a widget has one, stands just before the number. */
+     all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number ends the line, at
+     the far right; a plus, where a widget has one, stands just before the number. */
   const rc = { rows: null, total: 0, at: '' };
   const rcRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span></a></li>';

@@ -1,9 +1,6 @@
 // No word decides anything: what the site does hangs on a source or a note, and never on the words something is called by.
 // Run: node wordsdecide.test.js. What Mench is: https://mench.com/about
 //
-// Shervin, 13 December 2026: "Every time you have done this assignment of a logic to a keyword or a phrase without
-// indicating it as a Mench user, I want you to reconsider". 22 December, 1:27 pm: "Add a test that fails when a new one is typed."
-//
 // A word that decides fails in two ways, and nobody sees either: somebody renames the source on the ledger ("Canceled" to
 // "Annulée") and its bookings hold their nights again; or the text comes in another language and is taken for something else.
 // So this reads every file of the server and of the page with a parser, and finds what looks for words of a language in a text:
@@ -63,7 +60,7 @@ function found(src) {
   };
   visit(ast); return out;
 }
-// what it is there to find, as this code held it until 22 December 2026, and what it leaves alone
+// what it is there to find, and what it leaves alone
 for (const was of ["/finish|cancel/i.test(t.state)", "/minutes$/.test(handle)", "/^\\s*(stop|unsubscribe|cancel)\\s*$/i.test(last.words)", "value.startsWith('Under way: started')", "say === 'Suggested from the name'"]) assert.strictEqual(found(was).length, 1, was);
 for (const fine of ["/^[a-z0-9]+$/.test(x)", "/\\.(png|jpe?g|webp)$/.test(name)", "/^(INPUT|TEXTAREA)$/.test(el.tagName)", "['a b', 'c d'].includes(x)", "x === 'canceled'", "'one text'"]) assert.strictEqual(found(fine).length, 0, fine);
 

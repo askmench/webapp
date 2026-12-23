@@ -1,9 +1,9 @@
-  /* Task Mapper (Shervin, 15 December 2026, 7:39 am; apps/7691979.js): "map all the tasks of the checkout cleaning jobs of all
-     the reservations that have been imported by PMS connections that have Genie activated". At the top, every checkout of
-     the listings Genie is on for, the soonest first, beside its cleaning task: the reservation opens in its window, and the
-     task in the task's, each a press away, with when the task was made on Mench, its state and its people, and how the
-     checkout stands. Below them, the cleaning tasks that were cancelled or moved, with what happened to their reservation.
-     What needs a look is marked amber, and a chip shows it alone. It only reads: a task is changed in its own window. */
+  /* Task Mapper (apps/7691979.js): "map all the tasks of the checkout cleaning jobs of all the reservations that have been
+     imported by PMS connections that have Genie activated". At the top, every checkout of the listings Genie is on for, the
+     soonest first, beside its cleaning task: the reservation opens in its window, and the task in the task's, each a press
+     away, with when the task was made on Mench, its state and its people, and how the checkout stands. Below them, the
+     cleaning tasks that were cancelled or moved, with what happened to their reservation. What needs a look is marked amber,
+     and a chip shows it alone. It only reads: a task is changed in its own window. */
   const tm = { days: 0, show: '', q: '', data: null };
   const TM_OK = ['linked', 'byhand', 'done'], TM_LOOK = ['missing', 'twice', 'otherday', 'dropped', 'extendedopen'];
   const tmTone = s => TM_OK.includes(s) ? 'ok' : TM_LOOK.includes(s) ? 'warn' : 'info';

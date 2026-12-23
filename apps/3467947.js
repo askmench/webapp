@@ -1,6 +1,6 @@
-// App 3467947 on mench.com: All Agents (@AllAgents, born @AllAIAgents), as it was named on 15 December 2026. Until then this file was agents.js.
-// All AI Agents (Shervin, 8 December): one page where a member sees every AI agent the ledger lists, which they follow,
-// which answer with their own key, which hold Mench as a connector, and how to connect each.
+// App 3467947 on mench.com: All Agents (@AllAgents, born @AllAIAgents). All AI Agents: one page where a member sees every AI
+// agent the ledger lists, which they follow, which answer with their own key, which hold Mench as a connector, and how to connect
+// each.
 //
 // An agent is connected in two ways, and the ledger names both:
 //   @PartialAccess   the agent comes to Mench: the member gives Mench a key of their own from the agent's maker (ai.js),
@@ -9,12 +9,11 @@
 //                    (mcp.js, oauth.js). They talk to the agent there, where it knows them, and it reads and writes Mench
 //                    as them. Each such connection is a key of the member's (server.js), so it is theirs to see and end.
 //
-// Nothing the page shows is written in the page. The agents are the users under @AIApps. How to connect one is a post:
-// the newest post by an administrator that references the agent and @PartialAccess or @FullAccess. Write a post that
-// references a new agent and @FullAccess, and the page shows it; edit the post, and the page says the new words. The
-// first of those posts are written here once, as @Shervin, as replies to one post, so the feeds show one post and not
-// twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent with the
-// addresses it sends a member back to.
+// Nothing the page shows is written in the page. The agents are the users under @AIApps. How to connect one is a post: the newest
+// post by an administrator that references the agent and @PartialAccess or @FullAccess. Write a post that references a new agent
+// and @FullAccess, and the page shows it; edit the post, and the page says the new words. Those posts answer one post, so the
+// feeds show one and not twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent
+// with the addresses it sends a member back to.
 'use strict';
 const { IS, idsOf } = require('../born');
 const { made } = require('../memory');
@@ -65,7 +64,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     for (const a of apps) {
       const st = await ai.stateOf(me, a.id);
       out.push({ handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], who: st.who || '', following: !!st.following,
-        // the member's connection to it with a key of theirs, a user they named (Shervin, 10 December, 2:40 pm): never the key
+        // the member's connection to it with a key of theirs, a user they named: never the key
         key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined, conn: st.connection || undefined },
         // how its key last did, while this server runs: its latest answer, or the daily look at its models (ai.js)
         last: st.last ? { ok: !!st.last.ok, at: st.last.at || 0, error: st.last.ok ? '' : String(st.last.error || '') } : undefined,

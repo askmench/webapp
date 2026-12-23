@@ -5,9 +5,8 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), own = read('apps/5736774.js'), lists = read('page/profilelists.js');
 let n = 0; const all = [], test = (name, fn) => all.push([name, fn]);
 
-/* Shervin, 22 December 2026, 5:48 pm: "I went on-chain to see if those relationships are made and if those orders are recorded
-   on-chain. I didn't see them there". They were on it, as links of a kind (@SubTeam) that stood in neither of the ledger's two
-   lists of what a source's page shows, and nothing said that a kind was left out */
+/* They were on it, as links of a kind (@SubTeam) that stood in neither of the ledger's two lists of what a source's page
+   shows, and nothing said that a kind was left out */
 const cut = (from, to) => { const a = server.indexOf(from), b = server.indexOf(to, a); assert.ok(a > 0 && b > a, from + ' is not in server.js'); return server.slice(a, b); };
 const sides = ({ listed, follows, hidden }) => new Function('under', 'pub', 'q', 'hiddenTypes', 'social', 'LEDGER',
   cut('const sideTypes = async', 'async function countsOf(') + 'return { sideTypes, followTypes };')(
@@ -33,7 +32,7 @@ test('a line says the place its link holds, and administrators are led to the ki
   assert.ok(/restAsk = admin && side && !paging && !only \?/.test(own), 'what the page leaves out is told to administrators alone, who open the chain');
 });
 test('the line that says what a link is stands in a row on every page: no app names a box of its own the same', () => {
-  // from 18 to 22 December 2026 the box of Context was .ctx too, and stood that line in a column on every page of a source
+  // the box of Context must not wear that line's class: it once stood the line in a column on every page of a source
   const css = read('web/styles.css'); assert.strictEqual((css.match(/^\.ctx \{/gm) || []).length, 1); assert.ok(!/class="ctx"/.test(read('apps/7723776.page.js')));
 });
 (async () => { for (const [name, fn] of all) { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } }

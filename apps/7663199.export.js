@@ -5,8 +5,8 @@ const answersOf = require('../answers');
 const Sx = require('../say');
 
 module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, lookup, named, privateFields, q, tidyContact }) => {
-  // A member's own data (Shervin, 8 December): everything they wrote and every link they made or that names them, written
-  // out as it is read so that a long history does not have to be held in memory. JSON holds all of it; Markdown, the posts.
+  // A member's own data: everything they wrote and every link they made or that names them, written out as it is read so
+  // that a long history does not have to be held in memory. JSON holds all of it; Markdown, the posts.
   const exported = new Map();
   async function exportData(res, site, me, kind) {
     const now = Date.now(), log = (exported.get(me.id) || []).filter(t => now - t < 3600000);

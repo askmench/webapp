@@ -1,7 +1,6 @@
-// App 3904545 on mench.com: PriceLabs (@PriceLabs), as it was named on 15 December 2026. Until then this file was pricelabs.js.
-// PriceLabs, the first pricing tool Connectors speaks to (apps/3900164.js; Shervin, 9 December 2026). Like apps/43017.js, this file
-// knows how to ask one service and nothing about the ledger: the key is handed in, and apps/3900164.js keeps it as a private value on the
-// connection.
+// App 3904545 on mench.com: PriceLabs (@PriceLabs). PriceLabs, the first pricing tool Connectors speaks to (apps/3900164.js).
+// Like apps/43017.js, this file knows how to ask one service and nothing about the ledger: the key is handed in, and
+// apps/3900164.js keeps it as a private value on the connection.
 //
 //   What it is     a pricing tool prices the listings of a PMS. It has no listings of its own: each one it holds is a
 //                  listing of Guesty, of Hostaway, and so on, named by that PMS and by the id the PMS gave it. So
@@ -66,7 +65,7 @@ function listing(l) {
 // The PMS's name and the PMS's id, back from a record's id as the ledger keeps it.
 const whereOf = id => { const s = String(id ?? ''), i = s.indexOf(' '); return i < 0 ? null : { pms: s.slice(0, i) === '-' ? '' : s.slice(0, i), id: s.slice(i + 1) }; };
 
-/* ---------- how booked a listing is: read when it is asked for, never written (Shervin, 9 December, 12:46 pm) ----------
+/* ---------- how booked a listing is: read when it is asked for, never written ----------
    PriceLabs' list of listings carries, besides the key settings, its own reading of each listing: the share of the next
    nights that are booked (`occupancy_next_30`), the same for its market (`market_occupancy_next_30`), its tags, whether it
    is syncing, when it was last booked. These change every day, so they are not brought onto the ledger: Connectors reads

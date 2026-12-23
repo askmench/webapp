@@ -1,11 +1,8 @@
-  /* Licenses (Shervin, 14 December 2026, 12:30 am: "a new app called Licenses ... Genie-activated listings that are also
-     PMS-activated and channel-listed on the PMS ... referenced against all the channels that the license is published live
-     ... Airbnb, VRBO, and Booking.com"). A line a listing: who holds its license, its local and its provincial or federal
-     number with when it expires, and a column for each of the three channels: on it with a license the live page shows
-     (a check), shows only in part or not at all (amber), not read yet (a question mark), on it with no license (red), or
-     not on it (a dash). Each license is what the listing's PMS holds (2:29 am: "the only way you want to allow the user to
-     set the license is if you can sync it back to the PMS"): a line opens it to change where its connection may send the
-     change to the PMS, and otherwise to read, with a way to the listing's page at the PMS. Synchronize reads them all again. */
+  /* Licenses. A line a listing: who holds its license, its local and its provincial or federal number with when it expires, and
+     a column for each of the three channels: on it with a license the live page shows (a check), shows only in part or not at
+     all (amber), not read yet (a question mark), on it with no license (red), or not on it (a dash). Each license is what the
+     listing's PMS holds: a line opens it to change where its connection may send the change to the PMS, and otherwise to read,
+     with a way to the listing's page at the PMS. Synchronize reads them all again. */
   const lc = { q: '', show: '', tab: 'listings', data: null, poll: 0 };
   const lcExp = d => d ? pfDay(d, true) : '';
   const lcSoon = r => new Date(Date.parse(r.today + 'T00:00:00Z') + r.soonDays * 86400000).toISOString().slice(0, 10);
@@ -36,7 +33,7 @@
     if (s === 'none' && x.state !== 'none') return false; if (s === 'soon' && x.state !== 'soon') return false; if (s === 'expired' && x.state !== 'expired') return false;
     if (s === 'unseen' && !(L && x.channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed)))) return false;
     if (s === 'exempt' && x.state !== 'exempt') return false; if (s === 'unread' && x.state !== 'unread') return false;
-    // every listing that needs a license (all but the exempt ones), and those whose license is set (Shervin, 14 December 2026, 3:52 am)
+    // every listing that needs a license (all but the exempt ones), and those whose license is set
     if (s === 'required' && x.state === 'exempt') return false; if (s === 'set' && !['ok', 'soon', 'expired'].includes(x.state)) return false;
     if (!lc.q) return true;
     const g = x.pms || {}, w = L && L.holder, hay = low([x.t, x.where, w && w.name, w && w.email, w && w.phone, L && L.local, L && L.also, L && L.fed, g.exempt].filter(Boolean).join(' '));
@@ -57,7 +54,7 @@
     return '<p class="pfrsum">' + (rows.length === r.rows.length ? Hx('SayListings8f6b', "{} listings", n(rows.length)) : Hx('SayOfListingsShown0c5x', "{} of {} listings shown", n(rows.length), n(r.rows.length))) + '</p>'
       + (rows.length ? '<div class="pftable lcgrid"><table>' + head + '<tbody>' + rows.map(x => { const L = x.license;
         return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">'
-          // its license page at the PMS, a press away (Shervin, 14 December 2026, 3:32 am: "so I can quickly access each license page and make edits")
+          // its license page at the PMS, a press away
           + (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its license in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the license of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + esc(x.t) + '</th>'
           + (L ? cols.map(e => ({ holder: '<td class="lc-who">' + who(x) + '</td>', local: '<td class="lc-n">' + num(L.local, L.localExp, L.also) + '</td>', federal: '<td class="lc-n">' + num(L.fed) + '</td>' })[e.key]).join('')
             : !cols.length ? '' : '<td colspan="' + cols.length + '" class="lc-none ' + x.state + '">' + none(x) + '</td>')

@@ -1,11 +1,7 @@
 'use strict';
 /* The notes inside a note: which of the notes it leads on to show with it, and how open.
 
-   Shervin, 14 December 2026, 1:54 am: "if there are immediate hashtag references, their content should be visible with an
-   indentation, and the user should be able to toggle each hashtag reference's content open and closed. By default, it's
-   open ... more like a comprehensive menu". 22 December, 1:27 pm: "Give me one rule for what opens, kept on the ledger so a
-   note's writer can change it for their note", and with it "Start notes inside a note closed in feeds" and "Show a walk one
-   step at a time".
+   and with it "Start notes inside a note closed in feeds" and "Show a walk one step at a time".
 
    The rule: a note is open where you came to read it, and one line where you pass it by.
 

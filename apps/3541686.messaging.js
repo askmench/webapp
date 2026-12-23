@@ -1,7 +1,6 @@
-// App 3541686 on mench.com: Messages (@Messages), as it was named on 15 December 2026. Until then this file was messaging.js.
-// Messaging apps (Shervin, 9 December 2026, 3:30 pm): what is said through the numbers of a connected Twilio or WhatsApp
-// account, from Mench's side. apps/42935.js and apps/20382.js know how each service is asked; apps/3900164.js keeps the connection
-// and writes what it is handed; this file is everything in between, and has no table of its own.
+// App 3541686 on mench.com: Messages (@Messages). Messaging apps: what is said through the numbers of a connected Twilio or
+// WhatsApp account, from Mench's side. apps/42935.js and apps/20382.js know how each service is asked; apps/3900164.js keeps the
+// connection and writes what it is handed; this file is everything in between, and has no table of its own.
 //
 //   sending           a member answers a thread from Messages: a text through the number the thread runs through, or
 //                     a WhatsApp message. Only a person signed in on the site sends; never an API key, never a schedule.
@@ -80,7 +79,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const lineOf = (st, number) => (st && st.n && st.n[number]) || {};
   // Is the token's own app plainly not among the apps Meta calls for the account? Only when Meta names them and it is not there.
   const unsubscribed = (app, apps) => !apps.length || (!!app.id && apps.every(a => a.id) && !apps.some(a => a.id === app.id));
-  // (11 December: a conversation a PMS brought in is answered too, through that PMS: its adapter's `answers`, driver 'pms')
+  // (a conversation a PMS brought in is answered too, through that PMS: its adapter's `answers`, driver 'pms')
   const answersOf = conn => (conn && conn.pms && conn.pms.adapter && conn.pms.adapter.answers) || null;
   const driverOf = conn => (conn && conn.pms && conn.pms.adapter && conn.pms.adapter.lines) || (answersOf(conn) ? 'pms' : '');
   const wiredOf = conn => (conn && conn.pms && conn.pms.adapter && conn.pms.adapter.lines) || '';      // a phone or chat service alone: what has numbers to switch over and calls Mench
@@ -172,9 +171,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     }
     await maySend(r.conn.id, threadKind(driver, r.conn));
     const who = (await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [me.id]))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
-    // A conversation a PMS brought in (Shervin, 11 December: "if I respond via the messages app, it should be sent via the
-    // Guesty API to the guest"): sent through that PMS, the way the guest last wrote unless another is chosen, and written
-    // here at once as the member's own post. The PMS's own word of it, when it comes, finds the message written.
+    // A conversation a PMS brought in: sent through that PMS, the way the guest last wrote unless another is chosen, and
+    // written here at once as the member's own post. The PMS's own word of it, when it comes, finds the message written.
     if (driver === 'pms') {
       const A = answersOf(r.conn), app = r.conn.pms.name || 'The PMS';
       if (text.length > A.most) throw new Say(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", A.most.toLocaleString('en-US')));
@@ -214,11 +212,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent' };
   }
 
-  /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js; Shervin, 16 December 2026, 1:44 am: "go
-     through the responding process if we have high confidence"). Only for a conversation a PMS brought in, only where
-     whoever runs its project switched that on there, and only while the guest's message is still the newest of the
-     thread: Genie AI checks all three before it calls this. It is sent as a person's answer is, through the PMS and the
-     way the guest last wrote, with the connection given Read and write, and written at once as a post of the thread by
+  /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js). Only for a conversation a PMS brought
+     in, only where whoever runs its project switched that on there, and only while the guest's message is still the newest
+     of the thread: Genie AI checks all three before it calls this. It is sent as a person's answer is, through the PMS and
+     the way the guest last wrote, with the connection given Read and write, and written at once as a post of the thread by
      the model that wrote it. `me`: the member whose connection it is. { ok, state, via } or { ok: false, why } */
   const auto = new Map();
   async function genieSend(me, tag, { text, by, who }) {

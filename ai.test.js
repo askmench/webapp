@@ -66,7 +66,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.ok(/out of credit/.test(why(402, 'Meta')) && /Meta/.test(why(402, 'Meta')) && !/Try again/.test(why(402, 'Meta')));
     assert.ok(/did not accept that key/.test(why(401, 'xAI')) && /no more requests/.test(why(429, 'xAI')) && /could not be reached/.test(why(0, 'xAI')) && /\(500\)/.test(why(500, 'xAI')));
   });
-  // Shervin, 10 December, 4:02 pm: Grok was said not to accept his key when the xAI credits behind it had run out
+  // a key whose credits have run out is not a key that is not accepted (Grok)
   await test('a service out of credit is said to be out of credit, never a bad key; its own words are read, never repeated', async () => {
     const credit = (status, data, who = 'xAI') => { const w = why(status, who, data); assert.ok(/out of credit or has reached its spending limit/.test(w) && /The key itself is fine/.test(w) && w.startsWith(who), status + ': ' + w); assert.ok(!/xai-|sk-|team 12/.test(w), 'nothing the service said is repeated'); };
     credit(403, { code: 'The caller does not have permission to execute the specified operation', error: 'Your team 12ab-xai-key-xai-SECRET has either used all available credits or reached its monthly spending limit. To continue making API requests, please purchase more credits or raise your spending limit.' });
@@ -82,13 +82,12 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.ok(/out of credit/.test(why(429, 'Google', { error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generate_content_free_tier_requests per day, limit: 0', status: 'RESOURCE_EXHAUSTED' } })));
   });
 
-  // New Models (Shervin, 9 December): what a key offers that counts as new, and what a new model is called
+  // New Models: what a key offers that counts as new, and what a new model is called
   const nm = require('./ai')({ pool: null, q: async () => [], pub: { Say: class extends Error {} }, LIMITS: [], OPEN: '' });
   const fresh = (offered, listed) => nm.newOnes(offered, listed).map(m => m.id);
   await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
     assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);
   });
-  // Shervin, 13 December 2026, 4:16 pm: "each unique model inherits the parent company's icon ... the Gemini icon, or, if not, the Google icon"
   await test('a model wears the icon of its AI app, else of the company the app is under, else the robot', async () => {
     const asked = [], firm = cover => async (sql, args) => { asked.push(args[0]); return cover === null ? [] : [{ cover }]; };
     assert.strictEqual(await nm.iconOf({ id: 1, cover: 'https://example.test/gemini.png' }, firm('https://example.test/google.png')), 'https://example.test/gemini.png');
@@ -153,7 +152,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-4-neon'].map(S[3455007].mute), [true, false]);
   });
 
-  // several connections to one AI app (Shervin, 10 December, 2:16 pm), kept on the member's Follow of it
+  // several connections to one AI app, kept on the member's Follow of it
   await test('a key kept before 10 December reads as one connection, the first', async () => {
     assert.deepStrictEqual(connsOf(JSON.stringify({ k: 'sk-old', m: 'gpt-6' })), [{ i: '1', k: 'sk-old', m: 'gpt-6', n: '', t: 0 }]);
   });
@@ -165,7 +164,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual([connsOf(null), connsOf(''), connsOf('not json'), connsOf('{"c":[]}')], [[], [], [], []]);
   });
 
-  // The code sandbox (Shervin, 10 December): each maker's own tool is asked for as its pages say, and what comes back is read as the answer
+  // The code sandbox: each maker's own tool is asked for as its pages say, and what comes back is read as the answer
   const fake = handler => new Promise(ready => { const seen = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { const body = b ? JSON.parse(b) : {}; seen.push({ url: req.url, headers: req.headers, body }); const out = handler(body, seen.length); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
     s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
   const { SERVICES } = require('./ai'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
@@ -212,8 +211,8 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     delete process.env.AI_BASE_GEMINI;
     await s.close();
   });
-  // (22 December 2026: an answer was written to the note as it was when it was asked, minutes before. One limited meanwhile was
-  // answered in the open, and one removed or renamed meanwhile came back as an empty note, made by the reply to a name nobody has)
+  // (an answer was written to the note as it was when it was asked, minutes before. One limited meanwhile was answered in the
+  // open, and one removed or renamed meanwhile came back as an empty note, made by the reply to a name nobody has)
   await test('an answer is written to the note as it stands by then: its name and its limits are read again once the model is done', async () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8'), out = require('fs').readFileSync(require('path').join(__dirname, 'apps/5707369.a2aout.js'), 'utf8');
     for (const [name, s] of [['ai.js', src], ['the agents', out]]) assert.ok(!/mark\(REPLY\) \+ (p\.hashtag|me\.loopTag)/.test(s), name + ' replies to a name read before the model was asked');

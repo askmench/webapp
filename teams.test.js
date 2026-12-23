@@ -9,7 +9,7 @@ const src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), cut = sr
 const { GRANTED } = new Function('require', cut + '\nreturn { GRANTED };')(name => name.endsWith('/teams') ? teams : require(name));
 
 test('whom a reader stands with is worked out once for a question, not once for a note', () => {
-  // from 18 to 22 December 2026 it was walked for every note: a count ran for up to an hour, and the site stopped answering
+  // walked for every note, a count runs for up to an hour, and the site stops answering
   Object.assign(teams.held(), { sites: [5], down: [[1, 2]], up: [[2, 1]], makers: [[3, 9]], ids: { workspaces: 7, workspace: 8, pmscompanyof: 6 } });
   const sql = teams.OPENS('$2'), read = new Set([...sql.matchAll(/\b(?:FROM|JOIN) (?:mench\.\w+ (\w+)|(\w+)\b(?! \())|\) (\w+)\(/g)].map(m => m[1] || m[2] || m[3]));
   for (const m of sql.matchAll(/\b([a-z]+)\.(?:id|user_in|user_out|post_in|post_out|type|value|creator|num|who|a|b)\b/g)) assert.ok(read.has(m[1]), 'it names ' + m[1] + ', which it does not read itself: the database would ask it again for every note');

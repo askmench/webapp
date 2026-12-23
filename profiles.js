@@ -1,8 +1,8 @@
 // Dynamic profiles: what a user is asked about itself, beyond its handle, name, picture and description.
 //
-// The ledger says all of it, as it did on the earlier platform (Shervin, 8 December: bring it back). Nothing here names a
-// profile or a field: the lists below are read each time, so adding a field to a profile on the ledger adds it to the
-// editor, and a new dynamic user gives its members a profile with no change to this code.
+// The ledger says all of it, as it did on the earlier platform. Nothing here names a profile or a field: the lists below
+// are read each time, so adding a field to a profile on the ledger adds it to the editor, and a new dynamic user gives its
+// members a profile with no change to this code.
 //
 //   @DynamicInputs           the user that holds the lists below
 //   @DynamicUsers            the users whose members take on a profile: a site (@AtlasCamp), every member (@ActiveUsers),
@@ -21,7 +21,7 @@
 //   @UniversalDynamicInputs  fields every user has
 //   @DataMenuApps            a field answered by checking apps: the site's default left menu (leftmenu.js checklist),
 //                            kept as the follows and blocks of the user whose profile it is, and changed by holders of
-//                            the superpower of Ideation alone (16 December 2026)
+//                            the superpower of Ideation alone
 //
 // Who reads and writes a profile: the user itself and administrators, as with the rest of the editor. A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
@@ -109,7 +109,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       if (menuType && type === menuType) {                       // the apps of a left menu, each checked or not (leftmenu.js checklist)
         const got = await menu.options(run, me, u, site).catch(e => { console.error('[profiles] the menu\'s apps were not read: ' + e.message); return null; });
         if (!got) continue;
-        const options = Array.isArray(got) ? got : got.apps, widgets = Array.isArray(got) ? [] : got.widgets || [];      // the apps, and the widgets (16 December, 1:35 am), each in the site's order
+        const options = Array.isArray(got) ? got : got.apps, widgets = Array.isArray(got) ? [] : got.widgets || [];      // the apps, and the widgets, each in the site's order
         ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: true, input: '', hint: '', required: false, locked: !me.admin, kept: false,
           options, widgets, values: [], on: options.some(o => o.on), links: [] });
         continue;
@@ -208,7 +208,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const f = fields.get(N(key));
       if (!f || f.locked || !got || typeof got !== 'object') continue;
       if (f.kind === 'menu') {
-        // the apps checked, in the order the page has them (16 December, 1:35 am: "sort the apps and the widgets (the ones that I selected)"), and the widgets on, in theirs
+        // the apps checked, in the order the page has them, and the widgets on, in theirs
         const order = [...new Set((Array.isArray(got.options) ? got.options : []).map(N))].filter(o => f.options.some(x => x.id === o)), want = new Set(order);
         const widgetsOn = Array.isArray(got.widgets) ? [...new Set(got.widgets.map(N))].filter(o => (f.widgets || []).some(x => x.id === o)) : (f.widgets || []).filter(w => w.on).map(w => w.id);
         if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one app", f.name));
@@ -271,7 +271,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         (SELECT string_agg(tu.handle || ':' || t.user_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.users tu ON tu.id = t.user_in WHERE t.user_out = c.user_out AND t.user_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.users pu ON pu.id = p.user_out JOIN mench.links c ON c.user_in = p.user_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.users cu ON cu.id = c.user_out
       WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('p')}, ${ledgerOrder.UNDER('c')}`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
-    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // a site's Default Left Menu is a list of apps to check (16 December 2026)
+    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // a site's Default Left Menu is a list of apps to check
     for (const r of rows) { const e = by.get(r.profile) || { users: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.users.push('@' + r.handle); continue; }
       if (!r.field) continue;
