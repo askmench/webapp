@@ -78,6 +78,16 @@ const lacking = () => [...absent.keys()];
 const kept = handle => { const h = String(handle).replace(/^@/, '').toLowerCase(); return h.startsWith('superpowerof') || absent.has(h); };
 /** @type {(q: Mench.Query, handle: string) => Promise<number | null>} */
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
+/**
+ * The source born with a handle somebody typed. Asked of the index alone, so a handle nobody was born with costs nothing, and it is not
+ * remembered as one the code looks for: it stays free for whoever wants it, and Test Cases does not miss it.
+ * @type {(q: Mench.Query, handle: string) => Promise<number | null>}
+ */
+async function typedOf(q, handle) {
+  const h = String(handle).replace(/^@/, '').toLowerCase(); if (known.has(h)) return known.get(h) || null;
+  const rows = await q(BIRTH, [['@' + h]]), live = rows.find(r => r.live);
+  return live ? Number(live.id) : rows.length ? heirOf(q, Number(rows[0].id)) : null;
+}
 
 // "A chain that merged one user into another" (merge.js, mench.project): a link from the user to another user and nothing
 // else, voiding the user's own version. `m` the merging chain, `v` the version it voids.
@@ -122,4 +132,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, a user born with a handle may be another one now
 function forget() { known.clear(); absent.clear(); }
 
-module.exports = { BORN, IS, OWN, idsOf, idOf, notesOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };
+module.exports = { BORN, IS, OWN, idsOf, idOf, typedOf, notesOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };

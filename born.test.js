@@ -26,6 +26,13 @@ function ledger(merged) {
   };
 }
 
+t('a handle somebody typed is looked up by its birth too, and one nobody was born with is neither read for nor remembered', async () => {
+  born.forget(); born.heirs.clear(); born.keep.lacks = true; const asked = [], l = ledger(true), q = async (sql, a) => { asked.push(sql); return l(sql, a); };
+  assert.strictEqual(await born.typedOf(q, '@Loops'), 40); assert.strictEqual(await born.typedOf(q, 'Skill'), 20, 'one merged away leads to the one it became');
+  asked.length = 0; assert.strictEqual(await born.typedOf(q, 'Nobody'), null); assert.strictEqual(asked.length, 1, 'one question, of the index');
+  assert.deepStrictEqual(born.lacking(), [], 'the site does not take it for a source of its own'); assert.ok(!born.kept('Nobody'), 'and it is free for whoever wants it');
+  await born.idOf(q, 'Nobody'); assert.ok(born.kept('nobody') && born.lacking().includes('nobody'), 'unlike one the code itself looks for'); born.keep.lacks = false; born.forget();
+});
 t('a user is found by the handle it was born with', async () => {
   born.forget(); born.heirs.clear();
   assert.deepStrictEqual(await born.idsOf(ledger(false), ['Skill', '@Skills', 'Nobody']), { skill: 10, skills: 20 });

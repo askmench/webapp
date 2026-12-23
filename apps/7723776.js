@@ -33,7 +33,7 @@ const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, team' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
-const { idsOf } = require('../born');
+const { idsOf, typedOf } = require('../born');
 const ledgerOrder = require('../ledgerorder');
 const teams = require('../teams');                             // which sources are teams
 const { own } = require('../conversation');                    // a note's own words, without the lines that only say who reads it and what it is linked to
@@ -284,7 +284,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     if (!/^[A-Za-z0-9_.]{1,120}$/.test(t)) return null;
     const [r] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1) LIMIT 1`, [t]);
     if (r) return userOf(N(r.id), mine);
-    const at = await idsOf(q, [t]); return at[t.toLowerCase()] ? userOf(N(at[t.toLowerCase()]), mine) : null;
+    const id = await typedOf(q, t); return id ? userOf(id, mine) : null;
   }
   const EVERYONE = { open: true }, ALONE = me => ({ who: [N(me.id)], limits: '', stop: 0, far: false });      // the two readings a page shows: an answer everyone reads, and one its member alone reads
   /* The context of a note, as an AI is told it where another note leads to it: its words and those of the notes it leads to, the photos
