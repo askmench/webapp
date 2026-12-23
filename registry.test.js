@@ -50,6 +50,8 @@ test('a description that a change of the code makes untrue is said anew, once, a
   held[0].bio = 'What your AI does. None is on until you turn it on. It costs you.'; const locks = w.locks;
   const n = w.wrote.length; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: [{ handle: 'AIFeatures', was: 'AI Features', now: 'What AI does by itself' }] })).changes, 1); assert.strictEqual(w.wrote[n][5].split('\n')[2], 'What AI does by itself', 'a name is said anew the same way'); w.wrote.length = n; w.locks = locks;
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { users: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
+  const more = [{ handle: 'AIFeatures', was: 'It costs you.', now: 'It costs you. You see how much.' }]; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 1);
+  held[0].bio = 'It costs you. You see how much.'; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 0, 'a sentence added after another is added once');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).users, 2); assert.strictEqual(said.length, 1);

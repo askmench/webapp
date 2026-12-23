@@ -20,6 +20,7 @@ const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains 
    is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, sources?: any[], links?: any[], changes?: { handle: string, was: string, now: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
 /** @param {any} pool @param {Wanted} wanted */
+const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 async function put(pool, { domain, creator, by = 'Shervin', sources = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!sources.length && !links.length && !changes.length) return { users: 0, links: 0, changes: 0 };
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
@@ -27,9 +28,10 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
   const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
-  // the sources whose description still says what is no longer so, each with what it is to say
+  // the sources whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
+  // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1::bigint[])`, [changes.map(c => idOf(c.handle)).filter(Boolean)]) : [])
-    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
+    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) && !stands(t, c) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   if (!sources.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { users: 0, links: 0, changes: 0 };      // the usual start
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows, made = { users: 0, links: 0, changes: 0 };

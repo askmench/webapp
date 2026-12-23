@@ -278,7 +278,7 @@ async function sayAnew({ pool, q, pub, site, changes, log = () => {} }) {
   let said = 0;
   for (const c of changes) {
     const id = (await born.notesOf(q, [c.note])).get(c.note.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]) : [];
-    if (!p || N(p.creator) !== N(site.id) || !String(p.body).includes(c.was)) continue;
+    if (!p || N(p.creator) !== N(site.id) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
     await pub.publish(pool, q, { site, me: { id: site.id, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.note + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;
