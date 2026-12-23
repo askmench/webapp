@@ -1,6 +1,7 @@
 // App 27238 on mench.com: Login As (@LoginAs).
 // An administrator signs in as another member, to see the site as they do, and comes back.
 'use strict';
+const together = require('../together');
 const ledgerOrder = require('../ledgerorder');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
@@ -70,12 +71,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   async function loginAsRecord(site, by, as, said) {
     const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
     if (!type || !pool) return;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)); } finally { client.release(); }
+    await together(pool, run => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]))
+      .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {
     const back = await backOf(req, me);

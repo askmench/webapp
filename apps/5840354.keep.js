@@ -1,6 +1,7 @@
 // App 5840354 on mench.com: Credentials (@Credentials).
 // A member's credentials as the ledger holds them: listed, opened for the member alone, added, changed, brought in and taken out.
 'use strict';
+const together = require('../together');
 const ledgerOrder = require('../ledgerorder');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
@@ -48,9 +49,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
         noPassword: list.filter(e => !e.password).length, sample: list.slice(0, 6).map(e => ({ title: e.title, username: e.username, url: e.url })) };
       body = { add: list, many: true };
     }
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const { said, ...out } = await together(pool, async run => {
       let chains = 0;
       const put = async e => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4)`, [site.id, me.id, type, vault.lock(root, me.id, e)]); chains++; };
       if (Array.isArray(body.add)) {
@@ -60,9 +59,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
         // one already kept, the same in every field, is not kept twice: an export brought in again adds only what is new
         const seen = new Set(); for (const r of have) try { seen.add(JSON.stringify(vault.open(root, me.id, r.value))); } catch (e) {}
         let same = 0; for (const e of list) { const k = JSON.stringify(e); if (seen.has(k)) { same++; continue; } seen.add(k); await put(e); }
-        await client.query('COMMIT'); if (chains) beat.at = 0;
-        console.log('[vault] member ' + me.id + ' added ' + chains + ' credentials' + (same ? ', ' + same + ' already kept' : ''));
-        return { ok: true, added: chains, same, ...(await vaultList(me)) };
+        return { added: chains, same, said: ' added ' + chains + ' credentials' + (same ? ', ' + same + ' already kept' : '') };
       }
       const id = /^\d{1,18}$/.test(String(body.remove || body.edit || '')) ? Number(body.remove || body.edit) : 0, [r] = id ? await vaultRows(run, type, me, id) : [];
       if (!r) throw new pub.Say(Sx('SayThatCredentialIsNotInYourVault', "That credential is not in your vault"));
@@ -71,10 +68,11 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
         if (!now) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give a credential a name or a site, and something to sign in with"));
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, type, vault.lock(root, me.id, now), r.id]); chains++;
       } else { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, r.id]); chains++; }
-      await client.query('COMMIT'); beat.at = 0;
-      console.log('[vault] member ' + me.id + (body.edit ? ' changed' : ' removed') + ' credential ' + r.id);
-      return { ok: true, ...(await vaultList(me)) };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      return { said: (body.edit ? ' changed' : ' removed') + ' credential ' + r.id };
+    });
+    if (out.added !== 0) beat.at = 0;
+    console.log('[vault] member ' + me.id + said);
+    return { ok: true, ...out, ...(await vaultList(me)) };
   }
   // Every credential of a member, opened, for the server alone: Mench for Chrome asks whether what was just typed into a site
   // is kept already, changed or new (apps/7722704.js check), and is told only that. Never sent to a page or a browser.

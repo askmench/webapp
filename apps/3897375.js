@@ -42,6 +42,7 @@
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -759,11 +760,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready();
     const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose Pending, Working, Finished or Cancelled"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    const find = async h => (await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(h), LIMITS, me.id]))[0];
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
+      const find = async h => (await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(h), LIMITS, me.id]))[0];
       let task = await find(body.task);
       if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
       if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
@@ -781,14 +779,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           const all = under.length ? await statesOf(run, [String(task.id), ...under.filter(c => own.tasks.has(c))], k) : null;
           const left = under.filter(c => !isClosed(stepState(all, task.id, c, own.tasks.has(c)))).length;
           if (left) {
-            await client.query('ROLLBACK');
             return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsNotDoneYetSetItToFinishedFir4sxc', "One item under it is not done yet. Set it to Finished first") : Sx('SayItemsUnderItAreNotDoneYetSetThemToFinishedFi4fi8', "{} items under it are not done yet. Set them to Finished first", left) };
           }
         }
       }
       // a step that asks something (photos, a choice, words) is checked off by answering it, in this task (answer, below)
       if (node !== task && want === 'Finished' && (await asksOf(run, [String(node.id)], k)).size && !(await answersOf(run, [String(task.id)], [String(node.id)])).size) {
-        await client.query('ROLLBACK');
         return { ok: false, ask: node.hashtag, error: Sx('SayThisStepAsksForAnAnswerAnswerItHereAndItIsCh7o3q', "This step asks for an answer: answer it here, and it is checked once it is sent") };
       }
       const stand = await standing(run, me, task, k);
@@ -799,7 +795,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null;
         const open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))), left = open.length, unseen = open.filter(id => own.shut.has(id)).length;
         if (left) {
-          await client.query('ROLLBACK');
           return { ok: false, open: left, hidden: unseen || undefined, hashtag: task.hashtag, error: (left === 1 ? Sx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. A task is finished after its steps") : Sx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. A task is finished after its steps", left))
             + (unseen ? '. ' + (unseen === 1 ? Sx('SayOneOfThemIsATaskYouCannotOpen', "One of them is a task you cannot open") : Sx('SayOfThemAreTasksYouCannotOpen6tue', "{} of them are tasks you cannot open", unseen)) : '') };
         }
@@ -819,7 +814,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const mineRunning = clocked ? await runningOf(run, k, me.id) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
       if (elsewhere.length && !body.switch) {
         const [o] = await run(`SELECT hashtag FROM mench.posts WHERE id = $1`, [elsewhere[0].task]);
-        await client.query('ROLLBACK');
         return { ok: false, busy: { hashtag: o ? o.hashtag : '', since: elsewhere[0].start } };
       }
       for (const x of elsewhere) {
@@ -840,12 +834,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           if (here) since = here.start; else { chains += (await writeStretch(run, site, me, k, task, nowIso)).chains; since = nowIso; }
         }
       }
-      await client.query('COMMIT');
       const named = async ids => ids.length ? (await run(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids])).sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id))).map(r => r.hashtag) : [];
       const closed = await named(moved.closed), opened = await named(moved.opened);
       return { ok: true, hashtag: task.hashtag, chains, state: task_state, step: node !== task ? want : undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
 
   // A day as the ledger keeps it on a task: "2026-12-31", or with an hour "2026-12-31 17:00". Empty stays empty.
@@ -1133,17 +1126,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready(), post = await taskFor(me, k, body.task);
     // Read and written under the ledger's writer lock, so two members who reach for one task at the same moment are
     // answered one after the other: the second is told who has it.
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const stand = await standing(run, me, post, k);
       const now = stand.who.length ? await run(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [stand.who]) : [], nowH = now.map(u => u.handle.toLowerCase()), mine = me.handle.toLowerCase();
       // an assigned task is taken by nobody else: whoever has it hands it on, or steps off, first
       if (body.take && stand.who.length && !stand.forMe) throw await notYours(run, stand, Sx('SayHandItOnOrStepOffIt5b1t', "hand it on or step off it"));
       if (body.leave && !stand.forMe) throw new Say(Sx('SayThisTaskIsNotGivenToYou', "This task is not given to you"));
       const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : asHandles(body.people);
-      if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) { await client.query('ROLLBACK'); return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) }; }
+      if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) };
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
         : new Refuse(Sx('SayOnlyTheMembersOfItsTeamTakeThisTask', "Only the members of its team take this task"));
@@ -1177,9 +1167,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
       await social.guard(me, text, post.id);
       const done = await pub.writeOne(run, { site, me, text, edit: N(post.id), trusted: true });      // who may make this change was settled above
-      await client.query('COMMIT');
       return { ok: true, hashtag: post.hashtag, chains: done.chains, people: found.map(f => f.handle) };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
 
   // The two things publishing asks of a task whenever a post is changed by anyone, from anywhere (pub.editWith):
@@ -1227,13 +1216,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const site = { id: N(by.site) || by.id }, me = { ...by, admin: true };
     if (text) await comment(site, me, { task: post.hashtag, text }, true);
     if (!state || !k.state[state]) return true;
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       for (const l of await run(`SELECT id FROM mench.links WHERE post_in = $1 AND post_out = $1 AND type = ANY($2::bigint[]) AND user_out IS NULL ORDER BY id`, [post.id, k.stateIds])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [site.id, me.id, k.state[state], post.id]);
-      await client.query('COMMIT'); return true;
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      return true;
+    });
   }
 
   // Put away, and back: a task archived leaves TODO and DONE for a list of its own, Archived. It is a link of the type
@@ -1247,16 +1234,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const [post] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
     if (!post || !may(post, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
     if (!(await standing(q, me, post, k)).may.shelve) throw new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorP5ou4', "Only the people this task is given to, and its creator, put it away"));
-    const on = body.on !== false, client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const on = body.on !== false;
+    return together(pool, async run => {
       const live = await run(`SELECT id FROM mench.links WHERE type = $1 AND post_in = $2 AND post_out = $2 AND user_out IS NULL`, [k.archive, post.id]);
       let chains = 0;
       if (on && !live.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [site.id, me.id, k.archive, post.id]); chains++; }
       if (!on) for (const l of live) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
-      await client.query('COMMIT');
       return { ok: true, hashtag: post.hashtag, archived: on, chains };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
   // A copy: a new post with the same words, title first, limits and all, as the member who asks reads them. It starts
   // Pending, with none of the old one's checks, time or comments.
@@ -1286,10 +1271,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (b <= a) throw new Say(Sx('SayItHasToEndAfterItBegan', "It has to end after it began"));
     if (b - a > 86400000) throw new Say(Sx('SayOneEntryHoldsADayAtMostAddOneForEachDay5ega', "One entry holds a day at most. Add one for each day"));
     if (a < Date.parse('2000-01-01') || b > Date.now() + 300000) throw new Say(Sx('SayTimeCanBeAddedForThePastNotForWhatHasNotHapp1am4', "Time can be added for the past, not for what has not happened yet"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const [task] = await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
       if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
       if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
@@ -1297,9 +1279,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const stand = await standing(run, me, task, k);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayAddTimeToIt9zrp', "add time to it"));
       const done = await writeStretch(run, site, me, k, task, new Date(a).toISOString(), new Date(b).toISOString());
-      await client.query('COMMIT');
       return { ok: true, entry: done.handle, hashtag: task.hashtag, chains: done.chains };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
 
   // A stretch taken away, by whoever wrote it or an administrator (body: entry, its handle; confirm). Nothing is taken
@@ -1310,10 +1291,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready();
     if (!k.time) throw new Say(Sx('SayTimeTrackingIsBeingPreparedTryAgainInAMinute2env', "Time tracking is being prepared. Try again in a minute"));
     if (!body.confirm) throw new Say(Sx('SayConfirmThatThisEntryIsToBeRemoved', "Confirm that this entry is to be removed"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const [u] = await run(`SELECT u.id, u.handle, u.version, u.creator FROM mench.users u WHERE lower(u.handle) = lower($1)
         AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $2 AND g.user_in = $3 AND g.user_out = u.id AND g.post_in IS NULL AND g.post_out IS NULL)`, [handleOf(body.entry), INCLUDE, k.time.list]);
       if (!u) throw new Say(Sx('SayThatEntryIsAlreadyGone', "That entry is already gone"));
@@ -1321,9 +1299,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       let chains = 0;
       for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id])) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
       await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, u.version]); chains++;
-      await client.query('COMMIT');
       return { ok: true, entry: u.handle, chains };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
 
   return { STATES, known: ids, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate };

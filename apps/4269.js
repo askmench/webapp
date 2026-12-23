@@ -1,6 +1,7 @@
 // App 4269 on mench.com: Login / Register (@login).
 // Signing in: a code by email or text, then a signed cookie; and somebody new, whose account is made from their first profile.
 'use strict';
+const together = require('../together');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey');
 const Sx = require('../say');
@@ -120,16 +121,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   async function backAgain(id) {
     const rows = await q(`SELECT id FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
     if (!rows.length) return;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const r of rows) await client.query(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, id, LEDGER.voided, r.id]);
-      if (!(await client.query(`SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).rows.length)
-        await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
-      await client.query('COMMIT'); beat.at = 0;
-      console.log('[sign-in] member ' + id + ' is back: notifications on again');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[sign-in] ' + e.message); } finally { client.release(); }
+    await together(pool, async run => {
+      for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, id, LEDGER.voided, r.id]);
+      if (!(await run(`SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).length)
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
+    }).then(() => { beat.at = 0; console.log('[sign-in] member ' + id + ' is back: notifications on again'); }, e => console.error('[sign-in] ' + e.message));
   }
   const joined = new Map();
   function mayJoin(ip, now) {                                // 5 new accounts an hour from one address, 120 in all
@@ -152,13 +148,9 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     const asked = String(body.handle || '').trim().replace(/^@/, '');
     if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "A handle is letters and digits only, with at least one letter, 55 at most"));
     if (!mayJoin(ip, Date.now())) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
-    const client = await pool.connect();
-    const run = async (sql, args) => (await client.query(sql, args)).rows;
-    const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
-      [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, so the checks below stay true until the commit
+    const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
+      const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
+        [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
       // one account to an email, one to a phone number: said by what it is, with what to do
       if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
       if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
@@ -189,17 +181,17 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
           invitedBy = host.handle;
         }
       }
-      await client.query('COMMIT');
-      beat.at = 0;
-      log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
-      await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
-      return { ok: true, handle, cookie: await sessionCookie(id) };
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      if (e instanceof pub.Say) return say(e.message);
-      if (e.code === '23505') return say(Sx('SayThatHandleWasJustTakenChooseAnother0yju', "That handle was just taken. Choose another"));
+      return { id, handle, invitedBy };
+    }).catch(e => {
+      if (e instanceof pub.Say) return { no: e.message };
+      if (e.code === '23505') return { no: Sx('SayThatHandleWasJustTakenChooseAnother0yju', "That handle was just taken. Choose another") };
       throw e;
-    } finally { client.release(); }
+    });
+    if (no) return say(no);
+    beat.at = 0;
+    log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
+    await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
+    return { ok: true, handle, cookie: await sessionCookie(id) };
   }
   return { loginStart, loginVerify, signup };
 };

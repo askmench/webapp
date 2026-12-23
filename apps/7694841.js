@@ -26,6 +26,7 @@
 // is for (the link that key is kept by), none for every app; a link to @ContextServer itself, with a key's number, says that
 // this key has a setting of its own.
 // No model is asked anything here.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
@@ -84,11 +85,10 @@ module.exports = ({ q, pool, pub, ai, teams = async _me => [], keys = async _me 
   // the links of one change: those voided and those written ([source, value, key]). One work, as the member
   async function change(site, me, k, gone, made) {
     if (!gone.length && !made.length) return 0;
-    const client = await pool.connect();
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const id of gone) await client.query(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]);
-      for (const [to, value, key] of made) await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_num => $7)`, [site.id, me.id, k.type, me.id, to, value, key || null]);
-      await client.query('COMMIT'); } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    await together(pool, async run => {
+      for (const id of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]);
+      for (const [to, value, key] of made) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_num => $7)`, [site.id, me.id, k.type, me.id, to, value, key || null]);
+    });
     return gone.length + made.length;
   }
   // The key a change is for: 0 for every app, or one the member has. A key that has no setting of its own is given one first, by `own`
@@ -148,11 +148,11 @@ module.exports = ({ q, pool, pub, ai, teams = async _me => [], keys = async _me 
     const k = await ready(), { set } = await settings(me, k, N(me.keyLink) || 0), text = whole(String(body.text || '')).trim();
     if (set.memory === 'off' || !k.kinds.memory) throw new Say(Sx('SayHasNotTurnedMemoryOnInContextServerSoNoneIsT4rhb', "@{} has not turned memory on in Context Server, so none is taken.", me.handle));
     if (text.length < 3) throw new Say(Sx('SaySayWhatToRememberInASentence5ndz', "Say what to remember, in a sentence"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows; let res;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    let res;
+    await together(pool, async run => {
       res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: memoryText({ me: me.id, memory: k.kinds.memory.id, text, key: me.keyName }) });
       if (!res.limited) throw new Error('A memory sent back was not limited to its member');
-      await client.query('COMMIT'); } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('a key of member ' + me.id + ' sent back one memory');
     return { ok: true, post: res.hashtag };
   }

@@ -18,6 +18,7 @@
 //                      Charge, or at once when the invoice is made if an administrator turned @GenieAutoCharge on. It is off
 //                      until then
 'use strict';
+const together = require('../together');
 const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing');
@@ -29,7 +30,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site, by, type, slots.user_in || null, slots.user_out || null, slots.post_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
-  const write = async work => { const c = await pool.connect(), run = async (sql, a) => (await c.query(sql, a)).rows; try { await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await c.query('COMMIT'); moved(); return out; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); } };
+  const write = async work => { const out = await together(pool, work);
+  moved(); return out; };
 
   // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property; and the switch, by the number of its link under @GenieBilling
   async function settings(K) {

@@ -16,6 +16,7 @@
 // (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
 // is sent through a connection is server.js's to say (the senders) and media.js's (the files).
 'use strict';
+const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory');
 const N = Number, FOLLOW = 3453406, VOID = 44395;
@@ -63,11 +64,8 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, log = () 
     // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
     const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     let did = 'same';
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
       // every follow this site has at a connection of this app: it uses one at a time, so setting one takes the others back
       const had = await run(`SELECT l.id, l.user_in AS conn, coalesce(l.value, '') AS value FROM mench.links l WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.user_out = $3 AND ${LIVE('l')} ORDER BY l.id DESC`,
         [FOLLOW, (await read(app)).conns.map(c => c.id), N(site.id)]);
@@ -76,8 +74,7 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, log = () 
         for (const l of on ? had : here) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, N(l.id)]); did = 'off'; }
         if (on) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), N(me.id), FOLLOW, found.id, N(site.id), number || null]); did = 'on'; }
       }
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     moved();
     if (did !== 'same') log('[uses] site ' + site.id + (did === 'on' ? ' uses @' + found.handle + ' now' + (number ? ', texts from ' + number : '') : ' no longer uses @' + found.handle) + ', as member ' + me.id + ' said');
     return { ok: true, connection: found.handle, app, on: !!on };

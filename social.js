@@ -11,6 +11,7 @@
 //
 // A reply is not here: it is a post like any other, whose text names the post it answers with "+#" (Public Reply).
 'use strict';
+const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
@@ -28,15 +29,7 @@ const N = Number;
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this source, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
-    const client = await pool.connect();
-    const run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const out = await work(run);
-      await client.query('COMMIT');
-      return out;
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const pressed = new Map();                                 // 300 presses an hour for one member
   function mayPress(id, now = Date.now()) {

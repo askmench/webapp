@@ -22,6 +22,7 @@
 //                          or kept already (asked here, so no password is sent to the browser to compare).
 //   a page                 The search the site has, for the words a page is about, and the page itself as a source: a user
 //                          under @WebPages whose description opens with the page's address, written once per address.
+const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
 const words = require('../words');
@@ -204,9 +205,8 @@ module.exports = function browserExt(d) {
     const g = await pagesList(); if (!g) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this ledger yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, REFS_AT_ONCE) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows, out = [];
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');      // the ledger's writer lock: one page, one user, whoever snaps it at once
+    const out = [];
+    await together(pool, async run => {      // the ledger's writer lock: one page, one user, whoever snaps it at once
       for (const w of want) {
         const at = canonical(w.url), where = siteOf(at);
         const [had] = await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
@@ -218,8 +218,7 @@ module.exports = function browserExt(d) {
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, g, id]);
         out.push({ url: at, handle, name, created: true });
       }
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as sources'); }
     return { ok: true, page: out[0], refs: out.slice(1) };
   }

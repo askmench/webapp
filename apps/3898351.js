@@ -26,6 +26,7 @@
 // written again under a new number, and nobody is told of them twice.
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
+const together = require('../together');
 const given = require('../given'), { made } = require('../memory');
 const teams = require('../teams');      // which teams a member is placed in
 const { CHOICE } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
@@ -202,16 +203,13 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     if (!me) return { ok: false };
     const id = await app(); if (!id) return { ok: true };
     if (!(await count(me)).unread) return { ok: true, chains: 0 };          // nothing new since the last visit: nothing to write
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       // asked again once the ledger is held: the page open in two windows says "opened" twice in one moment, and the second must
       // find nothing new
-      if (!(await count(me)).unread) { await client.query('ROLLBACK'); return { ok: true, chains: 0 }; }
-      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_value => $5)`, [site.id, me.id, social.TYPE.seenUser, id, await noise(social.TYPE.seenUser)]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    return { ok: true, chains: 1 };
+      if (!(await count(me)).unread) return { ok: true, chains: 0 };
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_value => $5)`, [site.id, me.id, social.TYPE.seenUser, id, await noise(social.TYPE.seenUser)]);
+      return { ok: true, chains: 1 };
+    });
   }
   return { list, count, opened };
 };

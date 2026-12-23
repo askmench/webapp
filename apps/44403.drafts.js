@@ -1,6 +1,7 @@
 // App 44403 on mench.com: New Note (@NewNote, born @NewIdea).
 // What a member began to write and did not publish yet, kept for them on every device.
 'use strict';
+const together = require('../together');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
@@ -34,20 +35,17 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
       const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
       kept = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
     }
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out = $2`, [t, me.id]);
-      if (id && !have.some(h => String(h.id) === id)) { if (body.remove) { await client.query('COMMIT'); return { ok: true, chains: 0 }; } }
+      if (id && !have.some(h => String(h.id) === id)) { if (body.remove) return { ok: true, chains: 0 }; }
       else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
       let made = null;
       if (kept) {
         if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} drafts. Publish or delete one first", DRAFT_MOST));
         [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
       }
-      await client.query('COMMIT'); beat.at = 0;
       return { ok: true, id: made ? String(made) : null, when };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    }).then(out => { beat.at = 0; return out; });
   }
   /* what stands behind the longer ones */
   const draftUnread = e => { if (e instanceof pub.Say) throw e; console.error('[ai] a draft was not read: ' + quiet(e)); return { ok: true, none: 'error', things: [], posts: [] }; };

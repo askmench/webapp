@@ -1,6 +1,7 @@
 // App 7763693 on mench.com: Domains (@Domains).
 // A domain its owner connects by hand: the record that proves it is theirs, looked for in the DNS and on the site.
 'use strict';
+const together = require('../together');
 const dns = require('dns').promises, https = require('https'), net = require('net');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
@@ -37,9 +38,8 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   async function website(site, me, body) {
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this ledger yet"));
     const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [f, me.id, pub.INCLUDE]);
-    const write = async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-      try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); beat.at = 0; return out; }
-      catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } };
+    const write = async work => { const out = await together(pool, work);
+      beat.at = 0; return out; };
     if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
     const domain = domainOf(body.domain);
     if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter a domain, such as example.com"));

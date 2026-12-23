@@ -20,6 +20,7 @@
 // names the member who asked with an "Admin User" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
+const together = require('./together');
 const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -1123,9 +1124,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say(Sx('SayThatIsNotOneOfTheAIModels3n4r', "That is not one of the AI models")); return app; };
 
   async function write(work) {
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : 'far fa-robot';

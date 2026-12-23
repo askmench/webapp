@@ -27,6 +27,7 @@
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (a user under @Words), shown in the box and agreed to before the signature is
 // taken: no signature is written without that agreement.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
@@ -90,9 +91,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   const nameTitles = async rows => { if (!pub || !pub.lookup || !rows.length) return rows; const names = await pub.lookup(q, rows.map(r => r.title || '')); for (const r of rows) if (r.title) r.title = pub.named(r.title, names); return rows; };
   const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const IS_OPEN = OPEN.replace('$L', '$2');
 

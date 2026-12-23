@@ -27,6 +27,7 @@
 //                     (for a first post) or its message (for a later one). A post somebody else wrote to look like one,
 //                     or an answer a stranger tacked on, is not read
 'use strict';
+const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -374,16 +375,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const L = await pub.languages(q), want = String(body.language || '').replace(/^@/, '').toLowerCase();
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguage', "Choose a language"));
-    const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
       const had = await run(`SELECT id, user_in FROM mench.links WHERE user_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, [4230, 41011], [...L.ids]]);
       if (!(had.length === 1 && N(had[0].user_in) === to.id)) {
         for (const l of had) await run(`SELECT mench.append($1, $2, 44395, p_voids => $3)`, [site.id, me.id, N(l.id)]);
         await run(`SELECT mench.append($1, $2, 4230, p_user_in => $3, p_user_out => $4)`, [site.id, me.id, to.id, me.id]);
       }
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('[inbox] member ' + me.id + ' made ' + to.name + ' their primary language');
     return { ok: true, primary: { handle: to.handle, name: to.name, code: to.code || 'en' } };
   }
@@ -513,13 +511,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
         || (what === 'unsnooze' && !r.snoozeUntil) || (what === 'unassign' && !r.assigned)) continue;
       const type = { read: k.ConversationRead, unread: k.ConversationRead, priority: k.ConversationPriority, unpriority: k.ConversationPriority, star: k.ConversationStarred, unstar: k.ConversationStarred, snooze: k.ConversationSnoozed, unsnooze: k.ConversationSnoozed, assign: k.ConversationAssigned, unassign: k.ConversationAssigned }[what];
       const value = { read: String(Math.floor(now() / 1000)), unread: '0', priority: '1', unpriority: '0', star: '1', unstar: '0', snooze: new Date(until).toISOString(), unsnooze: '', assign: 'assigned', unassign: 'unassigned' }[what];
-      const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-      try {
-        await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await together(pool, async run => {
         if (what === 'snooze' && r.done) await engine.retag(run, site.id, me.id, r.post, false);      // snoozed: done until its time, then back
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_value => $6)`, [site.id, me.id, type, to ? N(to.id) : me.id, r.post, value || null]);
-        await client.query('COMMIT'); out.changed++;
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      });
+      out.changed++;
     }
     forget(me); if (out.changed) moved();
     if (out.changed && what !== 'read') log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + what + (what === 'snooze' ? ' until ' + new Date(until).toISOString() : ''));
@@ -538,16 +534,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     for (const tag of tags) {
       const f = await found(me, tag);
       if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here")); continue; }
-      const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-      try {
-        await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const n = await together(pool, async run => {
         const n = await engine.retag(run, site.id, me.id, f.row.post, on);
         // done or pending again, said by a person, ends a snooze
         const k = await markIds();
         if (k.ConversationSnoozed && f.row.snoozeUntil) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_value => NULL)`, [site.id, me.id, k.ConversationSnoozed, me.id, f.row.post]);
-        await client.query('COMMIT');
-        if (n) { out.changed++; out.chains += n; }
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+        return n;
+      });
+      if (n) { out.changed++; out.chains += n; }
     }
     forget(me); moved();
     if (out.changed) log('[inbox] member ' + me.id + ' marked ' + out.changed + (out.changed === 1 ? ' conversation ' : ' conversations ') + (on ? 'done' : 'pending again') + ': ' + out.chains + ' chains');

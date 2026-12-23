@@ -15,6 +15,7 @@
    '+@Team' (public, for it), '' (Public).
 
    What Mench is, in full: https://mench.com/about */
+const together = require('../together');
 const teams = require('../teams');                          // which teams a member opens
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
@@ -46,16 +47,13 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
         if (!want.some(x => x[1] === N(u.id))) want.push([to[0] === '+' ? k.forTeam : k.kept, N(u.id)]); }
       if (to.endsWith('!') && k.only) want.push([k.kept, k.only]);
     } else if (to && to !== 'public') throw new Say(Sx('SayChooseEveryoneYourselfOrOneOfYourTeams9hhf', "Choose everyone, yourself or one of your teams"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    const add = (kind, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_voids => $6) AS id`, [N(site.id), N(me.id), kind, c.from ?? null, c.to ?? null, c.voids ?? null]);
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
+      const add = (kind, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_voids => $6) AS id`, [N(site.id), N(me.id), kind, c.from ?? null, c.to ?? null, c.voids ?? null]);
       const had = await run(`SELECT l.id, l.type, l.user_out ${HAD} ORDER BY l.id`, [me.id, [k.kept, k.forTeam]]);
       const stands = had.length === want.length && had.every((l, i) => N(l.type) === want[i][0] && N(l.user_out) === want[i][1]);
       if (!stands) { for (const l of had) await add(VOID, { voids: N(l.id) }); for (const [type, to] of want) await add(type, { from: N(me.id), to }); }
-      await client.query('COMMIT');
       return { ok: true, chains: stands ? 0 : had.length + want.length };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
   return { who, choose };
 };

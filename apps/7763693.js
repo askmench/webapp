@@ -20,6 +20,7 @@
 //
 // Nothing is kept but on the ledger. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
+const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
@@ -122,8 +123,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   // (the list of teams was born @workspace; @Workspaces is Teams, the app)
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, teams: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
   const setting = async (id, otherwise) => { const [r] = id ? await q(`SELECT value FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${BARE('l')} AND l.value ~ '^[0-9]{1,5}$' ORDER BY l.id + 0 DESC LIMIT 1`, [id, INCLUDE]) : []; return r ? N(r.value) : otherwise; };
-  const write = write$ || (async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } });
+  const write = write$ || (work => together(pool, work));
   const add = async (run, domain, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [N(domain), N(by), type, c.user_in ?? null, c.user_out ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
   const linksAt = (run, list, site, host) => run(`SELECT l.id, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${BARE('l')} AND lower(l.value) = $4 ORDER BY l.id`, [list, site, INCLUDE, host]);

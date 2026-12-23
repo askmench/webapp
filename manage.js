@@ -12,6 +12,7 @@
 // A post's references to users and to other posts are not changed here: they are written in its text, and the text is
 // where they are changed (the Post Editor).
 'use strict';
+const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const engine = require('./skills');                           // which notes the site works by: those are changed, never removed
 
@@ -51,18 +52,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
   async function write(work) {
-    const client = await pool.connect();
-    const run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const out = await work(run);
-      await client.query('COMMIT');
-      return out;
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw e;
-    } finally { client.release(); }
+    return together(pool, work);
   }
   const voidAll = async (run, site, me, ids) => !ids.length ? 0
     : N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, ids]))[0].n);

@@ -23,6 +23,7 @@
 
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
+const together = require('../together');
 const born = require('../born');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const N = x => Number(x) || 0;
@@ -88,9 +89,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ok: true };
   }
   async function write(work) {
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
 
   /* ---------- reading the sources ---------- */

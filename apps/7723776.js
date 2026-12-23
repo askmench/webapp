@@ -28,6 +28,7 @@
 // post it rewrote. Only a post the member wrote. The lines of the post that begin with a reference (the ledger's lines: limits,
 // kinds, fields and their values) are never sent and never changed. A new version is written only when the member presses Save
 // after reading it, as a new version of the post (pub.publish, edit): the one before stays on the ledger, voided.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, team' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
@@ -419,17 +420,15 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     const k = await ready(); if (!k.untold) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet"));
     const u = await find(body.user, me); if (!u) throw new Say(Sx('SayThereIsNoSuchSource', "There is no such source"));
     const on = !!body.on;
-    const client = await pool.connect(), run = async (s, a) => (await client.query(s, a)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const chains = await together(pool, async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [k.untold, me.id, u.id]);
       let chains = 0;
       if (on) for (const l of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); chains++; }
       else if (!had.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, k.untold, me.id, u.id]); chains++; }
-      await client.query('COMMIT');
-      if (chains) log('member ' + me.id + ' switched the context of a user ' + (on ? 'on' : 'off') + ' for their AIs');
+      return chains;
+    });
+    if (chains) log('member ' + me.id + ' switched the context of a user ' + (on ? 'on' : 'off') + ' for their AIs');
       return { ok: true, on, chains };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
   // A post of the member's own, as they read it: { row, text, prose, ledger }
   async function ownPost(me, tag) {

@@ -17,6 +17,7 @@
 // entries the ledger lists under @LeftMenu, and the apps of @apps. The member's profile, the big button, the control
 // that folds the menu and the list at its foot are not entries to choose: they stay where the ledger puts them.
 'use strict';
+const together = require('./together');
 const born = require('./born');
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -117,13 +118,10 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     const named = Array.isArray(body.widgetOrder) && !body.reset ? body.widgetOrder.slice(0, 200).map(h => String(h || '').replace(/^@/, '').toLowerCase()) : null;
     const seq = named ? [...new Set(named)].map(h => every.find(w => String(w.handle).toLowerCase() === h)).filter(Boolean) : null;
     if (seq) for (const w of every) if (!seq.includes(w)) seq.push(w);
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-      [N(site.id), N(me.id), type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
     let made = false, chains = 0, user;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
+      const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
+      [N(site.id), N(me.id), type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
       const at = await holder(run, site, me);
       if (!at.kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
       user = at.user;
@@ -155,8 +153,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       }
       // the users and posts pinned among the apps: each keeps its place in the one order (server.js writes the pins)
       if (whole && pins) chains += await pins(run, site, me, pinned);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     moved();
     if (chains) log('[menu] @' + me.handle + ' ' + (body.reset ? 'has the menu of ' + (site.host || site.name) + ' again' : (made ? 'made' : 'changed') + ' their own menu on ' + (site.host || site.name) + (user ? ' (@' + user.handle + ')' : '') + ': ' + want.length + ' apps') + ', ' + chains + ' chains');
     return { ok: true, chains, made: made || undefined, user: user ? { handle: user.handle, name: user.name } : null, own: want.length ? want.map(shown) : null };

@@ -25,6 +25,7 @@
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
 //
 // Not built: a piece does not yet reference the users it is about (the entities), and none is made for it.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true } });      // what a model is told, as the ledger has it
@@ -74,9 +75,7 @@ function pointed(from) {
 module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const known = () => made('the sources of Distill', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));

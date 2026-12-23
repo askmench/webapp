@@ -13,6 +13,7 @@
    alone, when they are about to call; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
    member has looked at needs no such link: a message is seen when a View Post of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
+const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const N = Number, INCLUDE = 4230, VOID = 44395, WIDE = ['tasks', 'messages'];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
@@ -59,16 +60,13 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
     const k = Object.hasOwn(KEEPS, what) ? KEEPS[what] : null, id = k ? (await fields()).get(what) : 0;
     if (!k) throw new Say(Sx('SayUnknownAction', "Unknown action"));
     if (!id) return { ok: true, chains: 0 };                  // a ledger that does not hold its source yet: nothing is kept
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const had = await run(`SELECT id, value ${HAD}`, [[id], N(me.id)]), last = had[had.length - 1], value = k.write(given, String((last || {}).value || ''), tidy);
       const stands = value === null ? !had.length : had.length === 1 && String(last.value || '') === value;
       if (!stands) for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, l.id]);
       if (!stands && value !== null) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), N(me.id), INCLUDE, id, N(me.id), value || null]);
-      await client.query('COMMIT');
       return { ok: true, chains: stands ? 0 : had.length + (value === null ? 0 : 1) };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e instanceof RangeError ? new Say(e.message) : e; } finally { client.release(); }
+    }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }
   return { of, phone, keep };
 };

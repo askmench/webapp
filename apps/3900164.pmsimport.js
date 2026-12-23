@@ -68,6 +68,7 @@
 //     done           a person tags the first post @PMSConversationDone (apps/3541686.js). An import never sets it. It keeps the tag
 //                    when it writes a first post again, and takes it away when the other side writes once more
 'use strict';
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -192,9 +193,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // One change: under the ledger's writer lock, which every write of the site waits for. So an import writes in small
   // parts, a few hundred chains at the most, and lets the others through between them.
   async function write(work) {
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   // Many chains in one statement, in the order given: [{ t: type, a: user_in, b: user_out, n: num, v: value, d: the chain it voids }]. Gives their ids in that order.
   const MANY = `SELECT coalesce(array_agg(y.id ORDER BY y.i), '{}') AS ids FROM (SELECT x.i, mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_num => x.n, p_value => x.v, p_voids => x.d) AS id

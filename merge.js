@@ -21,6 +21,7 @@
 // it as its type, which a merge does not change), or a site (every chain written on it names it as its domain). Nothing is
 // merged into another member who holds the superpower.
 'use strict';
+const together = require('./together');
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
 const N = Number;
@@ -186,10 +187,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     const type = await typeId();
     if (!type) throw new Say(Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this ledger yet. Try again in a minute"));
     const kinds = await events(), unique = [...await uniqueFields().catch(() => new Set())].map(N);
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const { a, b, next, out, back } = await together(pool, async run => {
       const a = await findUser(run, from), b = await findUser(run, into);
       const aLinks = a ? await run(LINKS, [N(a.id)]) : [];
       const why = await refusal(run, me, a, b, aLinks.length);
@@ -219,16 +217,12 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, N(b.id), N(b.version), valueOf(next)]);
         chains++;
       }
-      await client.query('COMMIT');
       const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length + same, posts: N(posts), made: N(made), chains };
-      await after({ from: N(a.id), into: N(b.id) }).catch(e => log('what follows a merge was not done: ' + (e && e.message)));      // born.settle: the births it answers to, read again
-      log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + (p.voids.length + same) + ' taken back, ' + out.posts + ' posts, ' + out.made + ' users it made');
-      return out;
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      if (e.code === '23505') throw new Say(Sx('SayThatHandleIsTakenKeepTheOtherOne17ln', "That handle is taken. Keep the other one"));
-      throw e;
-    } finally { client.release(); }
+      return { a, b, next, out, back: p.voids.length + same };
+    }).catch(e => { throw e.code === '23505' ? new Say(Sx('SayThatHandleIsTakenKeepTheOtherOne17ln', "That handle is taken. Keep the other one")) : e; });
+    await after({ from: N(a.id), into: N(b.id) }).catch(e => log('what follows a merge was not done: ' + (e && e.message)));      // born.settle: the births it answers to, read again
+    log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + back + ' taken back, ' + out.posts + ' posts, ' + out.made + ' users it made');
+    return out;
   }
 
   // One merge asked by an app of the site that names both users itself (Duplicate Contacts, apps/7704966.js): the same merge

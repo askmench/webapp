@@ -3,6 +3,7 @@
 // taking off it the texts the site says no more (words.js).
 // What Mench is, in full: https://mench.com/about
 'use strict';
+const together = require('./together');
 const { idsOf, heard } = require('./born');
 const N = Number, USER = 12274, INCLUDE = 4230, VOID = 44395, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // a source is read line by line, so no part of it may hold a line break
@@ -34,9 +35,8 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
     .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) && !stands(t, c) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   if (!sources.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { users: 0, links: 0, changes: 0 };      // the usual start
-  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows, made = { users: 0, links: 0, changes: 0 };
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+  const made = { users: 0, links: 0, changes: 0 };
+  await together(pool, async run => {
     const have = await heldNow(run), author = idOf(by) || creator;
     const place = async (parent, child, num, value) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, parent, child, num ?? null, value ?? null]); made.links++; };
     const later = [];                                        // a parent that is itself written further down the list
@@ -53,8 +53,8 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
       else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value); ever.add(p + ':' + c); }
     }
     for (const u of await untrue(run)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, author, USER, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim()]); made.changes++; }
-    await client.query('COMMIT'); for (const u of sources) heard(u.handle);      // looked for and not there a moment ago: it is now
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  });
+  for (const u of sources) heard(u.handle);
   return made;
 }
 
@@ -81,13 +81,12 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
       AND EXISTS (SELECT 1 FROM mench.links l WHERE ${PLACED}) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE (${ITS}) AND NOT (${PLACED}) AND NOT (l.type = ANY($3::bigint[]))) ORDER BY u.id LIMIT 100`;
   for (let left = 0; ;) {
     if (!(await pool.query(FIND, [root, keep, views, named])).rows.length) return left;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const found = (await client.query(FIND, [root, keep, views, named])).rows;
-      await client.query(`SELECT count(mench.append($1, $2, ${VOID}, p_voids => x.id)) FROM (SELECT id FROM unnest($3::bigint[]) WITH ORDINALITY t(id, n) ORDER BY n) x`, [domain, creator, found.flatMap(u => [...u.links, u.version])]);
-      await client.query('COMMIT'); left += found.length;
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    const found = await together(pool, async run => {
+      const found = (await run(FIND, [root, keep, views, named]));
+      await run(`SELECT count(mench.append($1, $2, ${VOID}, p_voids => x.id)) FROM (SELECT id FROM unnest($3::bigint[]) WITH ORDINALITY t(id, n) ORDER BY n) x`, [domain, creator, found.flatMap(u => [...u.links, u.version])]);
+      return found;
+    });
+    left += found.length;
   }
 }
 module.exports = { write, away, leave };

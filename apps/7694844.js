@@ -21,6 +21,7 @@
 //   @SharedCopy       a hidden type of link, a view: the member at the copy. Its number is the post the copy was made
 //                     from, its value whom it was shared with (me, project, people, everyone) and whether with context.
 // Not built: sharing by a link to somebody who has no account, and a copy as a document or a PDF.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
@@ -47,9 +48,7 @@ const valueRead = v => { const m = /^(me|project|people|everyone)(:c)?$/.exec(St
 module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS = [], log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const known = () => made('the sources of Share Results', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));

@@ -16,6 +16,7 @@
 
    Until that day a parent's administrator could change nothing in the teams under it, a subteam's could take it out with nobody's
    word, whoever made a team ran it for ever, and nobody could leave one by themselves. */
+const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const teams = require('../teams');
 const ledgerOrder = require('../ledgerorder');
@@ -47,9 +48,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   const within = (id, most) => { const t = now(), had = (made.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (made.size > 5000) made.clear(); made.set(id, [...had, t]); return true; };
   const ids = () => idsOf(q, BORN);
   async function write(work) {
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); moved(); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    const out = await together(pool, work);
+    moved(); return out;
   }
   const add = async (run, site, me, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
     [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);

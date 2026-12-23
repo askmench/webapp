@@ -20,6 +20,7 @@
 // person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerUser by that user,
 // written by the administrator who said so: exclusion by blocking, as everywhere on Mench. A user set apart is left out
 // of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
+const together = require('./together');
 const Sx = require('./say');
 const { made } = require('./memory');
 
@@ -71,18 +72,14 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
   async function setApart({ domain, creator }, users) {
     const id = await idOf(), ids = [...new Set((users || []).map(N).filter(Number.isSafeInteger))];
     if (!id || !ids.length) return 0;
-    const client = await pool.connect();
     let made = 0;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
       for (const u of ids) {
-        if (u === id || !(await client.query(`SELECT 1 FROM mench.users WHERE id = $1`, [u])).rows.length) continue;
-        if ((await client.query(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [BLOCK, id, u])).rows.length) continue;
-        await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [N(domain), N(creator), BLOCK, id, u]); made++;
+        if (u === id || !(await run(`SELECT 1 FROM mench.users WHERE id = $1`, [u])).length) continue;
+        if ((await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [BLOCK, id, u])).length) continue;
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [N(domain), N(creator), BLOCK, id, u]); made++;
       }
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     if (made) log('member ' + N(creator) + ' set ' + made + ' users apart: each shares an email or a phone number with a different person');
     return made;
   }

@@ -20,6 +20,7 @@
 // Not built: a source that stays current by itself (a Google Drive folder, a GitHub repository). A page from a web
 // address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
 // those takes a model.
+const together = require('../together');
 const crypto = require('crypto');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -61,9 +62,7 @@ function addressOf(typed) {
 module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async () => new Map(), most = { docs: 12, parts: 600 }, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const known = () => made('the sources of Knowledge Sources', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0, knowledge: N(at[BORN.knowledge.toLowerCase()]) || 0 };

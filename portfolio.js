@@ -25,6 +25,7 @@
    with the ledger: every few seconds at most, the chains those connections wrote since are read, and each object they
    touched is read again. A run that wrote more than twenty thousand chains (an import) has the store read afresh. Left
    twenty minutes unasked, it is let go. */
+const together = require('./together');
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
@@ -693,13 +694,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(r => N(r.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
     if (!rows.length) return { ok: true, changed: 0, on };
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
+    await together(pool, async run => {
+      for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null })))]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('[portfolio] member ' + me.id + ' turned Genie ' + (on ? 'on' : 'off') + ' for ' + (on ? rows.length : picked.length) + ' listings in ' + rows.length + ' chains');
     return { ok: true, changed: on ? rows.length : picked.length, chains: rows.length, on };
   }
@@ -767,13 +765,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
     if (!rows.length) return { ok: true, changed: 0, on };
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
+    await together(pool, async run => {
+      for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null })))]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('[portfolio] member ' + me.id + ' turned Genie ' + (on ? 'on' : 'off') + ' for ' + (on ? rows.length : picked.length) + ' people in ' + rows.length + ' chains');
     return { ok: true, changed: on ? rows.length : picked.filter(o => now.has(o.id)).length, chains: rows.length, on };
   }
@@ -1517,13 +1512,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       else if (f.goneSaid && f.gone && f.gone.links && f.gone.links.length > 1) for (const d of f.gone.links.slice(0, -1)) rows.push({ t: VOID, d });      // gone still, written twice: one stands
     }
     if (!rows.length) return { changed, gone, back, shown, missing };
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_num => x.n, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, n bigint, v text) ORDER BY i) x`,
+    await together(pool, async run => {
+      for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_num => x.n, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, n bigint, v text) ORDER BY i) x`,
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, n: x.n ?? null, v: x.v ?? null })))]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, license numbers shown on ' + shown + ' and not on ' + missing + ', in ' + rows.length + ' chains');
     return { changed, gone, back, shown, missing };
   }
@@ -1724,13 +1716,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     else throw new Say(Sx('SaySayWhatToDoActivateCellsOrTasks1kwv', "Say what to do: activate, cells or tasks"));
     if (!rows.length) return { ok: true, changed: 0, ...said };
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
+    await together(pool, async run => {
+      for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, v: x.v ?? null })))]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     log('[portfolio] member ' + me.id + (body.do === 'activate' ? ' turned channel ' + said.channel + ' ' + (said.on ? 'on' : 'off') + ' for project ' + plan.project : ' set ' + said.changedCells + ' cells to ' + said.set) + ' in ' + rows.length + ' chains');
     return { ok: true, changed: rows.length, ...said };
   }

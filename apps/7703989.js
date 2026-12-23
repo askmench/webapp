@@ -25,6 +25,7 @@
         what Guesty says at this moment, not what was last heard
      3. the list is set to what that shows, and the tasks follow */
 'use strict';
+const together = require('../together');
 const Sx = require('../say');
 
 const N = Number;
@@ -104,13 +105,10 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
     // a booking another member's check placed, and this member does not read, is theirs to take off
     const mine = off.filter(o => o.x.state !== 'gone' || gone.has(o.x.id));
     if (add.length || mine.length) {
-      const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
-      try {
-        await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await together(pool, async run => {
         for (const x of add) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, k.list, x.id]); report.placed.push(x); }
         for (const o of mine) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, o.link]); report.taken.push(o.x); }
-        await client.query('COMMIT');
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      });
     }
     // the tasks: one for each booking parked that has none open; one taken off is finished or cancelled
     const had = await tasksOf(k, me, [...new Set([...parked.map(x => x.id), ...report.taken.map(x => x.id)])]);

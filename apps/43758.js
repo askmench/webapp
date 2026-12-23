@@ -31,6 +31,7 @@
 // Nothing is sent twice: an invoice for the same lines stands. Answers changed before it is paid cancel it at PayPal and
 // send the new one; once paid, or partly, it is left as it is.
 'use strict';
+const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -141,15 +142,11 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
   const valueOf = v => [v.id, v.number || '', v.status || '', (v.currency || '') + ' ' + money(v.total || 0), v.print || '', v.url || ''].join('\n');
   async function keep(site, by, me, tree, start, v, voids, paid) {
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
       if (voids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, by, VOID, voids]);
       if (v) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_value => $7)`, [site.id, by, TYPE.invoice, me.id, start, tree.root, valueOf(v)]);
       if (paid) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_value => $7)`, [site.id, by, TYPE.paid, me.id, start, tree.root, paid]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
   // what a member is shown of an invoice
   const shown = (v, inv) => ({ number: v.number, status: v.status, total: money(v.total || 0), currency: v.currency, url: v.url, ...(inv ? { lines: inv.lines.map(l => ({ name: l.name, qty: l.qty, unit: money(l.unit), amount: money(l.qty * l.unit) })), discount: inv.discount ? money(inv.discount) : undefined, due: inv.due || undefined, min: inv.min ? money(inv.min) : undefined } : {}) });

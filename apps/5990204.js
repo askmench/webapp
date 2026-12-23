@@ -20,6 +20,7 @@
 // Nothing is kept beside those links: what a post shows under it, and what a member's Drive lists, is read from them.
 // Who opened what stays hidden, as visits do; that a post has been opened as a sheet, a document or a presentation is all a
 // reader of the post is shown.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -46,9 +47,7 @@ const N = Number;
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
   const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   const IS_OPEN = OPEN.replace('$L', '$2');
   const kindOf = Object.fromEntries(Object.entries(FILE_KIND).map(([k, id]) => [String(id), k]));      // 4260 → photo

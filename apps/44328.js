@@ -16,6 +16,7 @@
 // through from, so every new start goes through it again (a cleaning's checklist is done at every cleaning). The links are the
 // same either way; only what is read back as done differs.
 'use strict';
+const together = require('../together');
 const Sx = require('../say');
 const { pack, unpack } = require('../answers');                 // several answers to one post, kept as one value                                  // what the server says in its own words: each text a user on the ledger
 
@@ -127,11 +128,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!mayStep(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
-    const client = await pool.connect();
-    const run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(64167)');
+    return together(pool, async run => {
       const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
       const root = posts.find(p => p.hashtag.toLowerCase() === tag(body.root)), post = posts.find(p => p.hashtag.toLowerCase() === tag(body.post));
       if (!root || !post) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
@@ -203,9 +200,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
         await gone(was.filter(w => !keep.has(String(w.post_out))).map(w => w.id));
         for (const k of picks) if (!was.some(w => String(w.post_out) === String(k.id))) await add(TYPE.choose, { post_in: post.id, post_out: k.id });
       }
-      await client.query('COMMIT');
       return { ok: true, chains, post: post.hashtag, skipped };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
   }
 
   return { TYPE, ASKS, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };

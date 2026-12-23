@@ -30,6 +30,7 @@
 //
 // No AI is asked anything here. A post that is brought in is written by the ledger's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -97,9 +98,7 @@ const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(
 module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    return together(pool, work);
   }
   // Of these notes, the ones the member may read. An AI model writes for many: what it answered somebody else in private, under
   // a note of this member's or named by its number, is not theirs to take along

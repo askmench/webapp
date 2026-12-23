@@ -3,6 +3,7 @@
 // The grammar is the engine's. What each prefix means (":@" opens a post only to people under that user,
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
+const together = require('./together');
 const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -371,20 +372,10 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 }
 // A post, written in one transaction.
 async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form }) {
-  const client = await pool.connect();
-  const run = async (sql, args) => (await client.query(sql, args)).rows;
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
-    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true });
-    await client.query('COMMIT');
-    if (edit && editRules.changed) editRules.changed(Number(edit));
-    return out;
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    if (e.code === '23505') throw taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That hashtag is taken. Choose another"));
-    throw e;
-  } finally { client.release(); }
+  const out = await together(pool, run => writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true }))
+    .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That hashtag is taken. Choose another")) : e; });
+  if (edit && editRules.changed) editRules.changed(Number(edit));
+  return out;
 }
 
 /* ---------- suggestions while typing @ or # ---------- */

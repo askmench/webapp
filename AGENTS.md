@@ -66,6 +66,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **The ledger and the site**
 
 - `server.js` the web server (above).
+- `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
+  is written with it, and no file takes the lock by hand.
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
 - `naming.js` the hashtag of a note, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
 - `phrases.js` phrases as a note on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.

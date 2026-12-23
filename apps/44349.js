@@ -24,6 +24,7 @@ const SETTINGS = [
   ['CalendarPastEvents', 'past', [['CalendarPastGray', 'gray'], ['CalendarPastHidden', 'hidden']]],
   ['CalendarWrittenPosts', 'written', [['CalendarWrittenShown', true], ['CalendarWrittenHidden', false]]],
   ['CalendarWeekNumbers', 'weekNumbers', [['CalendarWeekNumbersHidden', false], ['CalendarWeekNumbersShown', true]]]];
+const together = require('../together');
 const Sx = require('../say');
 const { Say } = require('../publish'), given = require('../given');      // which marks give a task
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '' }) => {
@@ -81,16 +82,13 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     if (!c) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
     const at = await born.idsOf(q, [s[0], ...s[2].map(x => x[0])]), id = h => N(at[h.toLowerCase()]) || 0;
     if (!id(c[0])) throw new Say(Sx('SayTheCalendarSettingsAreBeingPreparedTryAgainI69xy', "The calendar settings are being prepared. Try again in a minute"));
-    const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await together(pool, async run => {
       const had = await run(`SELECT id, user_in FROM mench.links WHERE type = ${INCLUDE} AND user_out = $1 AND creator = $1 AND user_in = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, s[2].map(x => id(x[0])).filter(Boolean)]);
       if (!(had.length === 1 && N(had[0].user_in) === id(c[0]))) {
         for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, id(c[0]), me.id]);
       }
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    });
     return { ok: true, settings: await settings(me) };
   }
 

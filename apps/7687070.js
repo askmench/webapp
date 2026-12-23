@@ -39,6 +39,7 @@
    What each member sees: `history`, every project they are one of the people of whose payroll is set, its payrolls (the periods
    added) newest first, five a page, each with what it pays them and every line of it; and under it their reimbursements, with the
    form that adds one. Whoever runs the project has its own payroll, its team members and its tasks beside that, as before. */
+const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');
 const reimbursements = require('./7687070.reimburse');
@@ -388,7 +389,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
     const p = await projectFor(me, body.project), pid = p.project.id, what = String(body.do || '');
     const link = async (run, type, to, value) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [site.id, me.id, type, pid, to, value ?? null]))[0].id);
     const voidAll = async (run, type, to) => { for (const l of await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [type, pid, to])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); };
-    const write = async work => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(64167)'); const r = await work((t, a) => c.query(t, a).then(x => x.rows)); await c.query('COMMIT'); return r; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); } };
+    const write = work => together(pool, work);
     if (what === 'settings') {
       const f = FREQS.find(x => x[0] === body.freq);
       if (!f) throw new Say(Sx('SayChooseHowOftenThePayrollIsMade', "Choose how often the payroll is made"));

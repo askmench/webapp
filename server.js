@@ -1,6 +1,7 @@
 // Mench web server: the web app, the protocol engine, sign-in, and a read API over the ledger's caches.
 // One server answers for many domains. Each domain is a user on the ledger (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
+const together = require('./together');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -372,12 +373,9 @@ async function orderSave(site, me, body) {
     want = ids.map((id, i) => [byId.get(id), i + 1]).filter(([r, n]) => Number(r.num) !== n);
   }
   if (!want.length) return { ok: true, chains: 0 };
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-    for (const [r, n] of want) await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, Number(r.type), u.id, Number(r.user_out), n, r.value, Number(r.id)]);
-    await client.query('COMMIT');
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  await together(pool, async run => {
+    for (const [r, n] of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, Number(r.type), u.id, Number(r.user_out), n, r.value, Number(r.id)]);
+  });
   beat.at = 0; profileCounts.clear();
   console.log('[order] @' + u.handle + ': ' + (body.reset ? 'order reset' : 'put in order') + ' by @' + me.handle + ', ' + want.length + ' links written again');
   return { ok: true, chains: want.length };
@@ -442,9 +440,7 @@ async function pinSet(site, me, body = {}) {
   const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet"));
   const what = String(body.add || body.remove || '').trim(), add = !!body.add, post = what.startsWith('#'), name = what.replace(/^[@#]/, '');
   if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name a source as @handle or a note as #hashtag"));
-  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+  const chains = await together(pool, async run => {
     const [t] = post ? await run(`SELECT p.id, p.hashtag AS name FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [name, me.id, LIMITS])
       : await run(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [name]);
     if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", name) : Sx('SayIsNotASource4rye', "@{} is not a source", name));
@@ -456,10 +452,10 @@ async function pinSet(site, me, body = {}) {
       if (Number(n) >= PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
       await run(post ? `SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4)` : `SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2)`, [site.id, me.id, type, t.id]); chains++;
     } else if (!add) for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, h.id]); chains++; }
-    await client.query('COMMIT');
-    if (chains) beat.at = 0;
+    return chains;
+  });
+  if (chains) beat.at = 0;
     return { ok: true, chains, ...(await pinsOf(me)) };
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // the words a post's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
@@ -1396,18 +1392,17 @@ const api = {
     const type = social.TYPE.reaction; if (!type) throw new pub.Say(Sx('SayReactionsAreNotSetUpOnThisLedgerYet', "Reactions are not set up on this ledger yet"));
     const emoji = String(body.emoji || '').trim();
     if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji) || /[\u2063\s<>&"']/.test(emoji))) throw new pub.Say(Sx('SayAReactionIsOneEmoji', "A reaction is one emoji"));
-    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const p = await together(pool, async run => {
       const [p] = await run(`SELECT p.id, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
       if (!p || (!p.open && !p.granted && Number(p.creator) !== me.id)) throw new pub.Say(Sx('SayThatMessageIsNotOpenToYou', "That message is not open to you"));
       const had = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL`, [type, me.id, p.id]);
       const same = emoji && had.some(h => String(h.value || '').split('\u2063')[0] === emoji);
       for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
       if (emoji && !same) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_value => $6)`, [site.id, me.id, type, me.id, p.id, emoji + '\u2063' + crypto.randomBytes(16).toString('hex')]);
-      await client.query('COMMIT'); beat.at = 0;
+      return p;
+    });
+    beat.at = 0;
       return { ok: true, reactions: (await api.reactionsOf([p.id], me)).get(String(p.id)) || [] };
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   },
   async reactionsOf(ids, me) {
     const out = new Map(), type = social.TYPE.reaction;
@@ -2497,12 +2492,9 @@ const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, a
 const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
-  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');                             // the ledger's writer lock: two people sending the same file at once still make one user
+  return together(pool, async run => {                       // (two people who send the same file at once still make one source)
     const [had] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE u.cover = $1 AND ${IS_FILE} ORDER BY u.id LIMIT 1`, [kept.url]);
-    if (had) { await client.query('COMMIT'); return { id: Number(had.id), handle: had.handle, created: false }; }
+    if (had) return { id: Number(had.id), handle: had.handle, created: false };
     const [group] = await run(`SELECT handle, name FROM mench.users WHERE id = $1`, [FILE_KIND[kept.kind]]);
     if (!group) throw new Error('the ledger has no source ' + FILE_KIND[kept.kind]);
     let handle = '', len = 12;
@@ -2511,9 +2503,8 @@ async function fileUser(site, me, kept) {
       : kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
     const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
-    await client.query('COMMIT');
     return { id: Number(id), handle, created: true };
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  });
 }
 // The files among these users: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.post asked for one note to open where it stands, with the notes inside it (inside.js)

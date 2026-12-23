@@ -18,6 +18,7 @@
 // one that held that name when the description was written (every chain of a user or a post is still on the ledger under
 // the name it had then). A name nobody held then is left alone.
 'use strict';
+const together = require('./together');
 const Mench = require('./engine/mench.js');
 const USER = 12274, POST = 12273, N = Number;
 const ANY_NAMED = `(^|[[:space:](\\[{"'])[-+!?:;.,|=_~^*]?[@#][0-9]*[A-Za-z]`;          // a reference by name, as SQL finds it first (the engine's tokenizer decides)
@@ -124,10 +125,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
     let posts = 0, bios = 0;
     const all = [...found.posts.map(x => ({ ...x, kind: 'post' })), ...found.bios.map(x => ({ ...x, kind: 'bio' }))];
     for (let i = 0; i < all.length; i += 100) {
-      const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-      try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await together(pool, async run => {
         for (const x of all.slice(i, i + 100)) {
           if (x.kind === 'post') {
             const [p] = await run(`SELECT version, hashtag, body FROM mench.posts WHERE id = $1`, [x.id]);
@@ -141,8 +139,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
             bios++;
           }
         }
-        await client.query('COMMIT');
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      });
     }
     return { posts, bios };
   }
