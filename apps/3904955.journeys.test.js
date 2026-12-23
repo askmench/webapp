@@ -26,7 +26,8 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
       loginVerify: async ({ contact, code, ticket }) => (code !== '123456' && !x.careless ? { ok: false } : x.forgets && ticket ? { ok: false } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }; },
     get: async (path, o) => { assert.deepStrictEqual([path, o.cookie], ['/api/me', 'mench_session=1']); return { status: 200, data: { user: x.nobody ? null : { id: 1, handle: 'Shervin' } } }; },
     pub: { publish: async (p, q, w) => { assert.ok(w.text.includes('@TestCases') && w.me.id === 9); if (x.silent) throw new Error('the ledger is busy'); return { id: 12 }; } },
-    desk: () => ({ create: async (s, by, b) => { assert.deepStrictEqual([by.id, b.people], [1, ['TrialMember']]); return { hashtag: 'ATask' }; }, setState: async (s, who) => { assert.strictEqual(who.id, 9); return x.stuck ? { ok: false, error: 'not yours' } : { ok: true, state: 'Finished' }; } }), ...over }; return x; };
+    desk: () => ({ create: async (s, by, b) => { assert.deepStrictEqual([by.id, b.people], [1, ['TrialMember']]); return { hashtag: 'ATask' }; }, setState: async (s, who) => { assert.strictEqual(who.id, 9); return x.stuck ? { ok: false, error: 'not yours' } : (x.did = true, { ok: true, state: 'Finished' }); },
+      list: async (s, who) => { assert.strictEqual(who.id, 9); return { tasks: x.unseen ? [] : [{ hashtag: 'ATask', done: !!x.did && !x.lingers }] }; } }), ...over }; return x; };
   const me = { id: 1, handle: 'Shervin' };
   await test('signing in: passes when a code is made and taken, and fails for each thing that can be wrong with it', async () => {
     const ok = await RUN.TestSignIn(site(), { me }); assert.ok(ok.ok && /ms$/.test(ok.figure), ok.says);
@@ -42,11 +43,12 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
     const a = await say({ shut: true }); assert.ok(!a.TestJoin.ok && /closed/.test(a.TestJoin.says) && !a.TestPublish.ok && /Not reached/.test(a.TestPublish.says));
     const b = await say({ silent: true }); assert.ok(b.TestJoin.ok && /the ledger is busy/.test(b.TestPublish.says) && /Not reached/.test(b.TestTaskDone.says));
     const c = await say({ refs: 0 }); assert.ok(/without its reference/.test(c.TestPublish.says)); const d = await say({ stuck: true }); assert.ok(d.TestPublish.ok && /not yours/.test(d.TestTaskDone.says));
+    assert.ok(/not in the tasks/.test((await say({ unseen: true })).TestTaskDone.says)); assert.ok(/still open in their tasks/.test((await say({ lingers: true })).TestTaskDone.says), 'as finished tasks stayed in My tasks due until 22 December');
     const left = await newcomer(Object.assign(site(), { left: [{}] })); assert.ok(/not taken back/.test(left.stopped), 'a trial that stays on the ledger is the worst of all');
   });
   await test('an AI that is asked: counted from what came, and failing when most did not', async () => {
     const say = (came, missed) => RUN.TestAIAnswers({ answered: async () => ({ came, missed: missed.map(kind => ({ kind })) }) });
-    assert.ok((await say([], [])).ok); const ok = await say([4, 9, 30], ['credit', 'error']); assert.ok(ok.ok && ok.figure === '3 of 5' && /within 9.0 s/.test(ok.says) && /1 because the maker's credit was used up, 1 for another reason/.test(ok.says), ok.says);
+    assert.ok((await say([], [])).ok); assert.ok(/^2 of the 2 answers asked for in the last day came$/.test((await say([null, null], [])).says), 'a loop\'s note is older than its answers: they are counted, and not timed'); const ok = await say([4, 9, 30, null], ['credit', 'error']); assert.ok(ok.ok && ok.figure === '4 of 6' && /within 9.0 s/.test(ok.says) && /1 because the maker's credit was used up, 1 for another reason/.test(ok.says), ok.says);
     assert.ok(!(await say([4], ['error', 'error', 'error'])).ok); assert.ok((await say([], ['key', 'key'])).ok, 'two are too few to say');
   });
   await test("a guest's message: how long after it was written it was here", async () => {

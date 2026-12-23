@@ -78,7 +78,7 @@ function world(over = {}) {
     trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.users/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: 1 }]) }), contact: async () => 'owner@example.com', app: async () => ({ id: 5, handle: 'TestCases' }),
     signIn: ({ sendEmail }) => ({ loginStart: async (site, { contact }) => { sendEmail(contact, 'Your code', '123456 is your code'); return { ok: true, ticket: 'slip' }; }, signup: async () => ({ ok: true, handle: 'TrialMember', cookie: 'mench_session=9' }),
       loginVerify: async ({ contact, code, ticket }) => (code !== '123456' || ticket !== 'slip' ? { ok: false, error: 'wrong' } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }),
-    pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => ({ create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => ({ ok: true, state: 'Finished' }) }),
+    pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => { let done = false; return { create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => { done = true; return { ok: true, state: 'Finished' }; }, list: async () => ({ tasks: [{ hashtag: 'ATask', done }] }) }; },
     answered: async () => ({ came: [4, 9, 31], missed: [{ kind: 'credit' }] }), guests: async () => ({ at: 0, list: 0 }),
     tree: async () => TREE,
     ...over

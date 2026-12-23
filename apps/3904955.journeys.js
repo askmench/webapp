@@ -62,7 +62,9 @@ async function newcomer(x) {
       if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheNoteWasWrittenWithoutItsReference9ni4', "the note was written without its reference") : Sx('SayTheNoteWasNotOnTheLedgerOnceItWasPublished2cv8', "the note was not on the ledger once it was published"));
       took('published'); out.at = 'done';
       const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: 'A trial of a task, taken back at once', people: [me.handle] });
+      const theirs = async () => ((await desk.list(site, me)).tasks || []).find(t => t.hashtag === task.hashtag), before = await theirs(); if (!before || before.done) throw new Error(Sx('SayItWasNotInTheTasksOfWhoeverItWasGivenTo5mm4', "it was not in the tasks of whoever it was given to"));
       const end = await desk.setState(site, me, { task: task.hashtag, state: 'Finished' }); if (!end.ok || end.state !== 'Finished') throw new Error(end.error || Sx('SayWhoeverWasGivenTheTaskCouldNotFinishIt9vje', "whoever was given the task could not finish it"));
+      const after = await theirs(); if (after && !after.done) throw new Error(Sx('SayItWasStillOpenInTheirTasksOnceItWasFinished31u9', "it was still open in their tasks once it was finished"));
       took('done'); out.who = me.id;
     });
     if (out.who && (await x.q(`SELECT 1 FROM mench.chains WHERE creator = $1 LIMIT 1`, [out.who])).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnTheLedger6d64', "what was tried was not taken back: it is on the ledger")); }
@@ -97,7 +99,7 @@ const RUN = {
     const a = await x.answered(DAY / 3600), all = a.came.length + a.missed.length, figure = Sx('SayOf0d97', "{} of {}", a.came.length, all); if (!all) return pass(Sx('SayNobodyAskedAnAIInTheLastDay3fxc', "Nobody asked an AI in the last day"));
     const of = kind => a.missed.filter(k => k.kind === kind).length, rest = a.missed.length - of('credit') - of('busy') - of('key');
     const why = [of('credit') && Sx('SayBecauseTheMakersCreditWasUsedUp805f', "{} because the maker's credit was used up", of('credit')), of('busy') && Sx('SayBecauseTheMakerTookNoMoreRequests1bfc', "{} because the maker took no more requests", of('busy')), of('key') && Sx('SayBecauseTheKeyWasNotAccepted6ju0', "{} because the key was not accepted", of('key')), rest && Sx('SayForAnotherReason5njl', "{} for another reason", rest)].filter(Boolean).join(', ');
-    const said = Sx('SayOfTheAnswersAskedForInTheLastDayCameHalfOfTh6q7b', "{} of the {} answers asked for in the last day came, half of them within {}", a.came.length, all, secs(middle(a.came) * 1000)) + (why ? '. ' + Sx('SayNotAnswered57x1', "Not answered: {}", why) : '');
+    const times = a.came.filter(t => t !== null), said = Sx('SayOfTheAnswersAskedForInTheLastDayCame5rlc', "{} of the {} answers asked for in the last day came", a.came.length, all) + (times.length ? ', ' + Sx('SayHalfOfThemWithin24dr', "half of them within {}", secs(middle(times) * 1000)) : '') + (why ? '. ' + Sx('SayNotAnswered57x1', "Not answered: {}", why) : '');
     return a.missed.length >= 3 && a.missed.length > a.came.length ? fail(said, figure) : pass(said, figure);
   },
   // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on the ledger

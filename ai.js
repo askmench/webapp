@@ -755,15 +755,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop]);      // what held an answer back that is no trouble: its member's own limit or rule, or a restart after which it is asked again
   /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
-     after its note each arrived, and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
+     after its note each arrived (null where the note is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
   async function lately(hours = 24) {
     const [from] = await q(`SELECT id FROM mench.chains WHERE time > now() - make_interval(hours => $1) ORDER BY time LIMIT 1`, [hours]); if (!from) return { came: [], missed: [] };
-    const came = await q(`SELECT DISTINCT ON (k.post_in) extract(epoch FROM a.time - n.time)::float8 AS after FROM mench.links k JOIN mench.links r ON r.post_in = k.post_in AND r.type = $3 AND r.post_out IS NOT NULL
-      JOIN mench.chains a ON a.id = k.post_in JOIN mench.chains n ON n.id = r.post_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.user_out IS NULL AND k.post_out IS NULL AND r.post_out >= $1`, [from.id, PAYS, REPLY]);
+    const came = await q(`SELECT DISTINCT ON (k.post_in) CASE WHEN r.post_out >= $1 THEN extract(epoch FROM a.time - n.time)::float8 END AS after FROM mench.links k JOIN mench.links r ON r.post_in = k.post_in AND r.type = $3 AND r.post_out IS NOT NULL
+      JOIN mench.chains a ON a.id = k.post_in JOIN mench.chains n ON n.id = r.post_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.user_out IS NULL AND k.post_out IS NULL`, [from.id, PAYS, REPLY]);
     const type = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
     const missed = type ? await q(`SELECT l.value FROM mench.links l WHERE l.id >= $1 AND l.type = $2`, [from.id, type]) : [];
-    return { came: came.map(r => N(r.after)), missed: missed.map(r => ({ kind: String(r.value || '').split(' ').pop() })).filter(m => !RULES.has(m.kind)) };
+    return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: String(r.value || '').split(' ').pop() })).filter(m => !RULES.has(m.kind)) };
   }
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
