@@ -5470,11 +5470,11 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
 // and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
 const packed = new Map();                                    // static files, compressed once per way of compressing
-// The stylesheet is sent with every size of text multiplied by --fs (fonts.js, scaled), worked out once for each version of the file
+// The stylesheet is sent with every size of text multiplied by --fs (fonts.js, scaled) and without its comments, worked out once for each version of the file
 const SHEET = path.join(WEB, 'styles.css'), sheets = new Map();
 function sheetOf(data, stat) {
   const key = stat ? stat.size + ':' + stat.mtimeMs : String(data.length);
-  if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(fontsOf.scaled(data.toString('utf8')))); }
+  if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(pageparts.bareCss(fontsOf.scaled(data.toString('utf8'))))); }
   return sheets.get(key);
 }
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
@@ -7008,7 +7008,7 @@ const serve = async (req, res) => {
     // the page carries the ledger's words with it, so its menu is named from the first moment
     const words = !asset && pool && state.ledger ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
     const joined = url === '/app.js';                                              // the page's code is no file: it is its parts, joined (pageparts.js)
-    const readIt = joined ? (f, done) => { let code = null, bad = null; try { code = Buffer.from(pageparts.code(), 'utf8'); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, code); } : fs.readFile;
+    const readIt = joined ? (f, done) => { let code = null, bad = null; try { code = pageparts.sent(); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, code); } : fs.readFile;
     fs.stat(file, (err, stat) => {
       if (!joined && (err || stat.isDirectory())) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
       readIt(file, async (e, data) => {

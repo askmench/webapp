@@ -12,7 +12,7 @@
     const c = String(u.cover || '').trim(), letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
     const inner = /^https:\/\/\S+$/.test(c) && isVideo(c) ? icon('play')      // a user that stands for a video
       : /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
-      : ICON_CLASS.test(c) && kit ? '<i class="' + c + '" aria-hidden="true"></i>'
+      : ICON_CLASS.test(c) && kit ? iconBy(c)
       : c && c.length <= 16 && !/[\w<>&\s]/.test(c) ? esc(c) : letter;
     return '<span class="av ' + size + (isOrg(u) ? ' org' : '') + '">' + inner + '</span>';
   };

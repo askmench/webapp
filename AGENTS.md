@@ -45,7 +45,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large; see "Taking an app out of the shared files". |
 | `apps/` | **Each app's own files, named by the id of the app's user on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. |
 | `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
-| `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
+| `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
 | `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |

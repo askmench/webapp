@@ -97,8 +97,6 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .acts { display: flex; justify-content: space-between; max-width: 430px; margin-top: 8px; color: var(--muted); font-size: 14px; }
 .acts button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px; margin-left: -7px; border-radius: 999px; }
 .acts button:hover { background: var(--hover); color: var(--ink); }
-.acts .on-like { color: var(--red); }
-.acts .on-save { color: var(--blue); }
 .empty { padding: 42px 24px; text-align: center; color: var(--muted); }
 .empty b { display: block; color: var(--ink); font-size: 20px; margin-bottom: 4px; }
 
@@ -179,7 +177,6 @@ i.far, i.fas { width: 1.25em; text-align: center; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
   .tabbar .cvi { width: 24px; height: 24px; }
   #tabbar .mnum:not(.new) { display: none; }      /* in the bar only what is new is counted: a pin's own number stays in the wide menu */
-  .home-compose { display: none; }
   .now .text { font-size: 20px; }
 }
 @media (min-width: 480px) and (max-width: 690px) { .tabstrip > a, .tabstrip > .tabcog { flex-basis: calc(100% / 7.5); } }
@@ -324,8 +321,6 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .refl .gone b { color: var(--muted); text-decoration: line-through; }
 .warn { margin: 8px 0 0; color: var(--red); font-weight: 500; }
 .plan .hint { margin: 8px 0 0; }
-@media (hover: none) { .gref .eye { display: grid; } }
-@media (max-width: 520px) { .gcols { grid-template-columns: 1fr; } }
 
 /* ---------- a post's references, a profile's lists ---------- */
 .refs { margin: 14px 16px; }
@@ -746,10 +741,6 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .near a:hover { background: var(--hover); }
 .near.out { margin-top: 8px; padding-top: 0; border-top: 0; }                /* the second line: the same chain's type, left out instead */
 .near a .ic, .near a i { margin-right: 2px; }
-.chk { display: block; margin-top: 2px; font-size: 13px; }
-.chk:empty { display: none; }
-.chk.yes { color: var(--green); }
-.chk.no { color: var(--red); font-weight: 500; }
 @media (prefers-reduced-motion: no-preference) { .chain.new > summary { animation: bump 1.4s ease-out; } }
 @media (max-width: 690px) { .cbody { padding-left: 16px; } }
 @media (max-width: 520px) { .lsum .tiles { grid-template-columns: 1fr 1fr; gap: 12px 10px; } .lgpanel { grid-template-columns: 1fr; } .lgnote { display: block; } .lgnote b { display: block; margin-top: 2px; } }
@@ -906,7 +897,6 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 figure.media { margin-left: 0; margin-right: 0; }
 figure.media > a { display: block; }
 figure.media figcaption { padding: 8px 12px; font-size: 14px; background: var(--bg); }
-figure.media .fileat { display: block; padding: 6px 12px; font-size: 13px; color: var(--muted); background: var(--bg); }
 .prof .filebig { margin: 14px 0 4px; }
 .prof .filebig img, .prof .filebig video { max-height: 70vh; width: auto; max-width: 100%; }
 .av svg { width: 50%; height: 50%; }
@@ -955,7 +945,6 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 #userbtn { margin-top: 10px; width: 100%; }
 @media (max-width: 690px) { dialog.wr { width: 100vw; max-width: none; max-height: none; height: 100dvh; margin: 0; border-radius: 0; } }
 /* ---------- emoji ---------- */
-.write .ins.emob { font-size: 18px; line-height: 1; }
 .emo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 .emo .emotabs { display: flex; gap: 2px; margin: 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
 .emo .emotabs button, .emo .emogrid button { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; cursor: pointer; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
@@ -1002,8 +991,6 @@ dialog.fx::backdrop { background: var(--bg); }
 .fxslide.above { transform: translateY(-60%); opacity: 0; }
 .fxslide.out { pointer-events: none; }
 .fxin { width: 100%; max-width: 640px; margin: 0 auto; }
-.fxwho { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 18px; }
-.fxwho .av { width: 32px; height: 32px; font-size: 13px; }
 .fxt { margin: 0 0 12px; font-size: clamp(26px, 5.2vw, 40px); line-height: 1.12; letter-spacing: -.02em; font-weight: 800; overflow-wrap: anywhere; }
 .fxin .text { font-size: clamp(17px, 2.6vw, 20px); line-height: 1.5; }
 .fxin .media { margin-top: 16px; }
@@ -1127,8 +1114,6 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .tagby > i, .tagby > .ic { color: var(--muted); font-size: 12px; }
 .tagby .tagwhy { color: var(--muted); }
 .tagby .linkish { white-space: nowrap; }
-.glnew { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--blue); }
-.glance .acts.gls + .glnew { margin-top: 10px; }
 .write .row { flex-wrap: wrap; row-gap: 8px; }
 .write .row #pub { margin-left: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -1366,7 +1351,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .stats .kids { margin-left: 12px; } .stats .kind > .kids { margin-left: 14px; } .stats .grp > .kids { margin-left: 8px; } .stmap .stall { margin-left: 0; } .stats .kind .hint.pad, .stats .part > .hint.pad { padding-left: 44px; } }
 @media (prefers-reduced-motion: reduce) { .stats .lit > summary, .stats div.part.lit { animation: none; } }
 
-
 /* the conversation above a reply, as on X: each post above, its picture joined to the next by a line down the side */
 .thread { border-bottom: 0; }
 .upc { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px 0; cursor: pointer; }
@@ -1383,7 +1367,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .upmore { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px 26px; color: var(--blue); font-size: 14px; }
 .now.replied { position: relative; }
 .now.replied::before { content: ""; position: absolute; top: 0; height: 14px; left: 35px; width: 2px; background: var(--line); }
-
 
 /* a post's translations, and the way to ask for one */
 .trn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 16px 0; color: var(--muted); font-size: .92em; }
@@ -1472,13 +1455,12 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 /* the workspaces down the left, the list beside them; on a narrower screen the workspaces become a row of chips */
 .tasks { display: grid; grid-template-columns: 216px minmax(0, 1fr); align-items: start; }
 .tside { position: sticky; top: 61px; display: grid; gap: 2px; align-content: start; padding: 12px 10px 24px; border-right: 1px solid var(--line); min-height: calc(100vh - 61px); }
-.tside a, .tnewws { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 15px; text-align: left; }
-.tside a:hover, .tnewws:hover { background: var(--hover); }
+.tside a { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 15px; text-align: left; }
+.tside a:hover { background: var(--hover); }
 .tside a[aria-current] { background: var(--soft); font-weight: 700; }
-.tside a > span:not(.wsi), .tnewws span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tside a > span:not(.wsi) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tside a b { padding-right: 2px; font: 500 12px var(--mono); color: var(--muted); }
 .tside h2 { margin: 16px 10px 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.tnewws { color: var(--muted); }
 .tadd .err, .tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
 .twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
@@ -1594,7 +1576,7 @@ button:hover > .tfree { color: var(--ink); }
 .ttime.live, .tsec h3 span.ttime.live { color: var(--blue); }
 .ttime.live.mine, .tsec h3 span.ttime.live.mine { color: var(--red); }
 .tdot, .tstate i.tdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tbeat 1.4s ease-in-out infinite; }
-.tstate i.tdot, .tnow > .tdot, .tworking .tdot { background: var(--red); }
+.tstate i.tdot, .tnow > .tdot { background: var(--red); }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .tdot, .tstate i.tdot { animation: none; } }
 .tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--red) 35%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--red) 6%, var(--bg)); font-size: 14px; }
@@ -1671,16 +1653,12 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
 .tterm .ic, .tterm i, .tterm .cve { width: 13px; height: 13px; font-size: 13px; line-height: 1; }
 dd .tterm b { font-weight: 600; }
 .tstep small.late { color: var(--red); }
-.tworking { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); font-weight: 500; }
 .tbar { height: 6px; margin: -2px 0 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
 .tbar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s; }
 .tsec > .hint { margin: 0 0 8px; }
-.tdlg form.tstepform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-top: 10px; }
-.tstepform .field { padding: 7px 12px; }
-.tstepform .err { grid-column: 1 / -1; margin: 0; }
 .tdlg form.ttimeform { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
 .ttimeform .err { flex-basis: 100%; margin: 0; }
-.tstepform .err:empty, .ttimeform .err:empty { display: none; }
+.ttimeform .err:empty { display: none; }
 .ttimeform label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .ttimeform .field { width: auto; padding: 6px 8px; font-size: 14px; }
 .ttimeform .btn { margin-left: auto; }
@@ -1725,8 +1703,8 @@ dd .tterm b { font-weight: 600; }
   .tasks { grid-template-columns: minmax(0, 1fr); }
   .tside { position: static; display: flex; gap: 6px; min-height: 0; padding: 10px 16px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .tside h2 { display: none; }
-  .tside a, .tnewws { flex: none; width: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
-  .tside a > span:not(.wsi), .tnewws span { flex: none; max-width: 180px; }
+  .tside a { flex: none; width: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+  .tside a > span:not(.wsi) { flex: none; max-width: 180px; }
   .tside a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
   .tside a[aria-current] b { color: inherit; }
 }
@@ -2102,8 +2080,8 @@ body.full .main { border: 0; max-width: none; }
    the lock is open and gray until the post carries a limit, then shut and dark. */
 .compose .row .ins, .tadd .ins.priv { color: var(--muted); }
 .compose .row .ins:hover, .tadd .ins.priv:hover { background: var(--hover); color: var(--ink); }
-.write .ins.emob, .write .ins.more { display: inline-grid; place-items: center; font-size: 17px; }
-.write .ins.emob svg, .write .ins.emob i, .write .ins.more svg, .write .ins.more i { width: 17px; height: 17px; font-size: 17px; }
+.write .ins.more { display: inline-grid; place-items: center; font-size: 17px; }
+.write .ins.more svg, .write .ins.more i { width: 17px; height: 17px; font-size: 17px; }
 .ins.priv[aria-pressed="true"], .ins.priv[aria-pressed="true"]:hover { background: var(--hover); color: var(--ink); opacity: 1; }
 
 /* The second line of a task in fixed columns (Shervin, 8 December): status, due date, each the
@@ -2121,14 +2099,10 @@ body.full .main { border: 0; max-width: none; }
 /* Connections as a table (Shervin, 10 December): each connection a row of its name, its properties and its people, the
    In Sync icon beside a name that is; its details open under its row */
 .pmscs { display: grid; margin: 4px 16px 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.pmsth, .pmsl { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 36px; align-items: center; gap: 6px; }
+.pmsl { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 36px; align-items: center; gap: 6px; }
 .pmsl { cursor: pointer; }
 .pmsacts { display: flex; justify-content: flex-end; gap: 4px; margin: 0 0 6px; }
-@media (max-width: 480px) { .pmsnm { flex-wrap: wrap; row-gap: 0; } .pmsnm .pmsls { flex-basis: 100%; font-size: 12px; } .pmsnm .pmsls:has(.pmsok) { flex-basis: auto; } .pmsth, .pmsl { grid-template-columns: minmax(0, 1fr) 44px 44px 32px; } }
-.pmsth { min-height: 34px; padding: 0 6px 0 12px; background: var(--soft); color: var(--muted); }
-.pmsth span { display: grid; place-items: center; }
-.pmsth span:first-child { place-items: start; }
-.pmsth .ic, .pmsth i { width: 15px; height: 15px; font-size: 15px; }
+@media (max-width: 480px) { .pmsnm { flex-wrap: wrap; row-gap: 0; } .pmsnm .pmsls { flex-basis: 100%; font-size: 12px; } .pmsnm .pmsls:has(.pmsok) { flex-basis: auto; } .pmsl { grid-template-columns: minmax(0, 1fr) 44px 44px 32px; } }
 .pmsc { min-width: 0; border-top: 1px solid var(--line); }
 .pmsl { min-height: 44px; padding: 5px 6px 5px 12px; }
 .pmsnm { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2611,9 +2585,6 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .write .ins[data-later] { position: relative; }
 .write .lnum { position: absolute; top: -3px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 600 10px/15px var(--sans, inherit); text-align: center; }
 .later { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
-.later .lrow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
-.later .lrow .btn { display: inline-flex; align-items: center; gap: 6px; }
-.later .lrow .btn svg, .later .lrow .btn i { width: 14px; height: 14px; font-size: 14px; }
 .later .lwhen { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .later .lwhen .field { width: auto; min-width: 0; padding: 6px 10px; font-size: 14px; }
 .later h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -2621,35 +2592,14 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .later .err { margin: 6px 0 0; }
 .later .err:empty { display: none; }
 .later .lnone { margin: 10px 0 0; font-size: 13px; }
-.llist { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
-.llist li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
-.llist li:first-child { border-top: 0; }
-.llist li.cur .lopen b::after { content: ' (open)'; font-weight: 400; color: var(--muted); }
-.llist .lopen { flex: 1; min-width: 0; display: block; padding: 8px 2px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
-.llist .lopen b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.llist .lopen small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.llist .lopen small.bad { color: var(--danger, #c0392b); }
-.llist .lopen:hover b { text-decoration: underline; }
-.llist .ins { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
-.llist .ins:hover { background: var(--line); color: var(--ink); }
-.llist .ins svg, .llist .ins i { width: 14px; height: 14px; font-size: 14px; }
 
 /* Voice notes (8 December): the bar while recording, and the player where a post or a message shows one */
-.voicebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-size: 14px; }
-.voicebar[hidden] { display: none; }
-.voicebar .vdot { width: 10px; height: 10px; border-radius: 50%; background: #d93025; animation: vpulse 1.2s ease-in-out infinite; }
-.voicebar b { font-variant-numeric: tabular-nums; min-width: 3.2ch; }
-.voicebar .vsay { color: var(--muted); margin-right: auto; }
-.voicebar .btn { display: inline-flex; align-items: center; gap: 6px; }
-.voicebar .btn svg, .voicebar .btn i { width: 11px; height: 11px; font-size: 11px; }
 @keyframes vpulse { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .voicebar .vdot { animation: none; } }
 .media.voice { margin: 8px 0; }
 .media.voice audio, .uppre figure.voice audio { display: block; width: 100%; max-width: 420px; height: 40px; }
 .media.voice figcaption { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .uppre figure.voice { width: 100%; max-width: 460px; height: auto; display: flex; align-items: center; gap: 8px; background: none; }
 .uppre figure.voice button { position: static; flex: none; }
-.chatsend .voicebar { margin: 0 0 8px; }
 .chatf svg, .chatf > i:first-child { width: 20px; height: 20px; }
 
 /* the API app: a member's keys, and every endpoint as the ledger names it */
@@ -2693,22 +2643,12 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .agents .sec { padding: 26px 0 10px; } .agents .sec > span { align-items: center; }
 .agno { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--red); border-radius: 12px; }
 .agno svg, .agno i { width: 16px; height: 16px; font-size: 16px; flex: none; margin-top: 3px; color: var(--red); }
-.agkinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 0; }
-.agkinds section { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.agkinds h2, .agrow h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.agkinds h2 a, .agrow h3 a { color: inherit; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
-.agkinds h2 svg, .agkinds h2 i, .agrow h3 svg, .agrow h3 i, .agkinds h2 .emo, .agrow h3 .emo { width: 16px; height: 16px; font-size: 15px; color: var(--muted); }
-.agkinds p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .agaddr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-radius: 14px; }
 .agaddr > span { font-weight: 500; } .agaddr code { font: 500 13.5px var(--mono); overflow-wrap: anywhere; user-select: all; flex: 1; min-width: 180px; }
 .agent { border: 1px solid var(--line); border-radius: 16px; margin: 0 0 12px; }
 .agent header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
 .agent header a { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
 .agent header a > span { display: flex; flex-direction: column; min-width: 0; } .agent header small { color: var(--muted); font-size: 13px; }
-.agrow { border-top: 1px solid var(--line); padding: 12px 14px; }
-.agst { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--muted); }
-.agst > span { flex: 1; min-width: 0; } .agst.on { color: var(--green); } .agst svg, .agst i { width: 15px; height: 15px; font-size: 15px; flex: none; }
-.agcl { margin: 10px 0 0; } .agcl li svg, .agcl li i { color: var(--green); }
 .aghow { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 12px; }
 .aghow summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; font-weight: 500; }
 .aghow summary::-webkit-details-marker { display: none; }
@@ -2724,10 +2664,9 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .agwarn { background: color-mix(in srgb, var(--yellow) 18%, transparent); }
 .agto svg, .agto i, .agwarn svg, .agwarn i { width: 15px; height: 15px; font-size: 15px; flex: none; margin-top: 4px; }
 .agbtns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-@media (max-width: 620px) { .agkinds { grid-template-columns: 1fr; } .agask { margin: 8px 10px 30px; padding: 14px; } }
+@media (max-width: 620px) { .agask { margin: 8px 10px 30px; padding: 14px; } }
 
 /* The four reference menus of the writing bar (9 December): one short list right under its button */
-.compose .row .wref[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .wdrop { width: min(300px, 100%); max-height: min(340px, 46vh); overflow-y: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
 .wdrop[hidden], .wsets[hidden] { display: none; }
 .wdrop [role^="menuitem"], .wsets [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
@@ -2887,12 +2826,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfchip i:not([class]) { font-style: normal; opacity: .62; }
 .pfchip .ic, .pfkind .ic, .pfnum .ic, .pfsw .ic, .btn .ic { width: 13px; height: 13px; fill: currentColor; flex: none; }
 .pfchip.clear { border-style: dashed; color: var(--muted); }
-.pfsep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 /* the filters of Listings, a group to a row under its own name */
-.pfgroup { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
-.pfgroup .pfgname { flex: none; width: 128px; padding-top: 6px; font-size: 13px; color: var(--muted); }
-.pfgroup .pfchips { flex: 1; min-width: 0; }
-@media (max-width: 640px) { .pfgroup { flex-direction: column; gap: 4px; } .pfgroup .pfgname { width: auto; padding-top: 0; } }
 .pfsum { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
 .pfsum b { color: var(--ink); }
 .pfload .pfbar { display: block; width: min(320px, 80%); height: 6px; margin: 16px auto 0; border-radius: 999px; background: var(--line); overflow: hidden; }
@@ -2931,7 +2865,6 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
   .pfpic { width: 48px; height: 40px; }
   .pfsw { grid-column: 2; justify-self: start; padding-left: 0; }
 }
-.pfcount { margin: 0; padding: 8px 16px 0; }
 .pfp, .pfr { display: grid; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .pfp:hover, .pfr:hover { background: var(--hover); }
 .pfp:focus-visible, .pfr:focus-visible, .pfcname:focus-visible, .pfctog:focus-visible, .pfbar2:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
@@ -3039,18 +2972,9 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .mckey { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 12px; }
 .mckey .pfbar2 { position: static; display: inline-flex; align-items: center; height: 24px; cursor: default; }
 .pfbar2 span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.pfcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 12px 16px; }
-.pfcards li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
-.pfbig { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.pfcards small { color: var(--muted); }
 /* Ratings: every rating on file, by channel, above the listings Genie is on for */
-.pfonfile { border-bottom: 1px solid var(--line); }
-.pfonfile .pfrsum { border-bottom: 0; padding-bottom: 4px; }
 .pfchips { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; margin: 0; padding: 0 16px 12px; }
 .pfchips li { display: inline-flex; align-items: baseline; gap: 8px; }
-.pfstar { display: inline-flex; align-items: baseline; gap: 5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pfstar small { color: var(--muted); font-size: 12px; font-weight: 400; }
-.pfnote { margin: 0; padding: 0 16px 8px; }
 .pftable { overflow-x: auto; padding: 0 16px 20px; }
 .pftable table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .pftable th, .pftable td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
@@ -3059,7 +2983,6 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pftable tbody th small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .pftable td.no { color: var(--muted); }
 .pftable td a { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
-.pftable td .pfstar { display: flex; margin-top: 2px; }
 .pfx { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
 .pfx:hover { background: var(--hover); }
 .pfx svg, .pfx i { width: 14px; height: 14px; font-size: 14px; fill: currentColor; }
@@ -3109,15 +3032,6 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .pfl[data-pfone] { cursor: pointer; }
 
-/* All Agents as a table, like Connections: one line an agent (its key, its connections from inside it), which opens to the rest */
-.agtab .pmsth, .agtab .pmsl { grid-template-columns: minmax(0, 1fr) 150px 56px 36px; }
-.agtab .pmsci .avatar, .agtab .pmsci img { width: 26px; height: 26px; font-size: 12px; }
-.agk { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12.5px; }
-.agk small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agk .agbad { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--red); }
-.agtab .pmsd .agent { margin: 0; border: 0; padding: 0; }
-@media (max-width: 480px) { .agtab .pmsth, .agtab .pmsl { grid-template-columns: minmax(0, 1fr) 92px 40px 32px; } .agk small { display: none; } }
-
 /* ---------- the number beside each entry of the left menu (Shervin, 9 December) ----------
    Open, each entry takes the menu's whole width and its number stands at the right edge, plain and gray; what is new
    (notifications, messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
@@ -3162,30 +3076,8 @@ body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
 .tmain .trow > .tinfo > span.tsa:has(time) { flex: none; width: var(--tcol-d, 104px); }
 .tmain .trow > .tinfo > span.tsa .tcell { max-width: none; white-space: nowrap; }
 
-/* All AI Agents, a dashboard that shows what there is: its numbers, the agents the member connected, every agent as a chip */
-.agdash .pfcards { padding: 12px 16px 4px; }
-.agdgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px 14px; margin: 0; }
-.agdgo .btn { display: inline-flex; align-items: center; gap: 8px; }
-.agdl { list-style: none; margin: 0; padding: 0; }
-.agdl li a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.agdl li a:hover { background: var(--soft); }
-.agdl li span { display: grid; min-width: 0; }
-.agdl small { color: var(--muted); }
-.agdc { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 12px 16px 20px; }
-.agdc a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 999px; color: inherit; text-decoration: none; font-size: 14px; }
-.agdc a:hover { background: var(--soft); }
-.agdc a > svg, .agdc a > i { color: var(--green, #17bf63); }
 /* AI Models in Connectors: a member's keys to one model, in the order they are tried */
 .aimodels { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.aikl li { align-items: center; }
-.aikl li > span { flex: 1; min-width: 0; }
-.aikl .aion { font-style: normal; font-size: 12px; color: var(--green, #17bf63); white-space: nowrap; }
-.aiother { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 14px 16px 6px; }
-.agdash > .lead { padding: 14px 16px 0; margin: 0; }
-.agdash .pfcards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 700px) { .agdash .pfcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.aikl small.agbad { display: flex; align-items: center; gap: 4px; color: var(--red, #e0245e); }
-.aikl small.agbad svg, .aikl small.agbad i { color: var(--red, #e0245e); }
 
 /* Connectors: one list of every connection, each row whether it is live and when it was last synced or used (10 December) */
 /* the connection a site uses: said on the connection itself, for an administrator, with the control that sets it */
@@ -3203,15 +3095,15 @@ body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
 button.cnxgh { cursor: pointer; }
 button.cnxgh:hover, button.cnxgh:focus-visible { color: var(--ink); outline: none; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 690px) { .cnbar { scroll-margin-top: 108px; } }      /* a phone: the page's title bar stands under the logo's */
-.cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(44px, auto) 130px 36px; }
+.cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(44px, auto) 130px 36px; }
 .cnx .pmsst { display: flex; justify-content: center; align-items: center; min-width: 0; font-size: 13px; }
 .cnx .pmswhen { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cnx .pmsnm .pmsls { color: var(--muted); font-size: 13px; }
 .cnx .pmsst .agbad { color: var(--red, #e0245e); }
-@media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) 36px 92px 32px; } }
+@media (max-width: 480px) { .cnx .pmsl { grid-template-columns: minmax(0, 1fr) 36px 92px 32px; } }
 /* Live Connections (Shervin, 11 December): every one listed is live, so no column says so. What stands in one's way is
    said in words before its time; the ones with something wrong stand in a list of their own above, in red */
-.cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 130px 36px; }
+.cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 130px 36px; }
 .cnx .pmsst { justify-content: flex-end; justify-content: safe flex-end; max-width: min(340px, 38vw); overflow: hidden; white-space: nowrap; color: var(--muted); }
 .cnx .pmsst .pmsok { display: none; }
 .cnx .pmsst > span, .cnx .pmsst > button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3220,10 +3112,8 @@ button.cnxgh:hover, button.cnxgh:focus-visible { color: var(--ink); outline: non
 .cnx .pmsst .ic, .cnx .pmsst i { flex: none; width: 13px; height: 13px; font-size: 13px; vertical-align: -2px; }
 .cnxbad .pmsst, .cnxbad .pmsst .bad, .cnxbadh > span > .ic, .cnxbadh > span > i { color: var(--red, #e0245e); }
 .cnxbad { border-color: color-mix(in srgb, var(--red, #e0245e) 35%, var(--line)); }
-@media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 92px 32px; } .cnx .pmsst { max-width: 30vw; } }
+@media (max-width: 480px) { .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 92px 32px; } .cnx .pmsst { max-width: 30vw; } }
 .pmsholds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.cnx .pmsth span:nth-child(3) { white-space: nowrap; justify-items: end; place-items: center end; font-size: 13px; }
-.cnx .pmsth span:nth-child(2) { font-size: 13px; }
 
 /* An app being opened (Shervin, 10 December, 3:11 pm): the page empties at once, and after a moment a ring turns where it will be */
 .pageload { display: grid; place-items: center; min-height: 60vh; }
@@ -3380,8 +3270,6 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .rttab tr.off th a, .rttab tr.off td { color: var(--muted); }
 .rttab tbody th a { color: inherit; }
 .rttab tbody th a:hover { text-decoration: underline; }
-.rtper { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
-.rtper small { color: var(--muted); }
 .pfact { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pfact li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; }
 .pfact li > span:last-child { color: var(--muted); }
@@ -3452,33 +3340,7 @@ body.folded .railtools .mcog { display: none; }
 
 /* ---------- Channels: each listing with the channels it is on, and each channel over every listing ---------- */
 .chhead p b { color: var(--ink); }
-.chtab { border-bottom: 1px solid var(--line); }
-.chtab .chname { font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; padding: 0; }
-.chtab .chname:hover { text-decoration: underline; }
-.chtab td.chgood { color: var(--green); font-weight: 600; }
-.chtab td.chbad { color: var(--red); font-weight: 600; }
-.chtab td.chwarn { color: #b7791f; font-weight: 600; }
-.pfl.chl { align-items: start; }
-.chpic { padding: 0; border-radius: 8px; cursor: pointer; }
-.chcs { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; }
-.chc { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--ink); white-space: nowrap; text-decoration: none; }
-a.chc:hover { background: var(--hover); }
-.chc b { font-weight: 600; }
-.chc small { color: var(--muted); font-size: 12px; }
 .chdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
-.chc.quiet .chdot { background: var(--yellow); }
-.chc.off { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
-.chc.off .chdot { background: var(--red); }
-.chc.off small { color: var(--red); }
-.chc.none { border-style: dashed; color: var(--muted); }
-.chc.none .ic { width: 9px; height: 9px; fill: currentColor; }
-.chc.none i { font-size: 9px; }
-.chn { display: grid; justify-items: center; min-width: 58px; padding-top: 2px; line-height: 1.1; }
-.chn b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.chn small { color: var(--muted); font-size: 11.5px; }
-.chn.zero b { color: var(--red); }
-@media (max-width: 560px) { .pfl.chl { grid-template-columns: 48px minmax(0, 1fr) auto; } .chl .pfpic { width: 48px; height: 40px; } }
-.chtab tbody th { min-width: 132px; }
 
 /* A ranking (rank.js): the things several AI apps were asked to rank, each answer's place for each, and the average */
 .rkc { margin: 14px 16px 4px; }
@@ -3521,7 +3383,7 @@ a.chc:hover { background: var(--hover); }
 .refposts label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
 
 /* Live Connections, its number and the clock over the times on one line; each time as short as it is said (Shervin, 11 December, 3:32 pm) */
-.cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
+.cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
 .sec.cnxh { align-items: center; }
 /* Initiating: a connection whose app has no connector yet (Shervin, 11 December). Quiet, between what is wrong and what is live */
 /* the projects a new connection goes to: boxes to tick, none ticked being the member's own (Shervin, 12 December) */
@@ -3554,7 +3416,7 @@ a.chc:hover { background: var(--hover); }
 .cnxt { cursor: help; border-radius: 4px; }
 .cnxclock:focus-visible, .cnxt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cnx .pmsst { max-width: min(420px, 46vw); }
-@media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; } .cnxclock { width: 40px; margin-right: 45px; } .cnx .pmsst { max-width: 34vw; } }
+@media (max-width: 480px) { .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; } .cnxclock { width: 40px; margin-right: 45px; } .cnx .pmsst { max-width: 34vw; } }
 
 /* Loops: every run leaves a view (Shervin, 11 December). One line a view: a dot for what it came to (green: it added or
    changed something; red: it was not done; hollow: it found nothing), when, who started it, and what it says. */
@@ -3814,7 +3676,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .winfo svg, .winfo i { width: 14px; height: 14px; font-size: 14px; }
 .wline:hover .winfo { opacity: .85; }
 /* The AI commands, under the AI apps of the menu (13 December): the list's own name heads them, with its information button */
-.wdrop .wgrp { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
 .wdrop .whead { min-height: 30px; padding: 0 0 0 10px; }
 .wdrop .whead .wht { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; }
 .wdrop .whead .wht > span:not(.wic) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3843,11 +3704,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* Pins in the left menu (12 December): one line a user or a post, its number at the right; and their part of the menu's window */
 .pins li a b { margin-left: auto; padding-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pins li a > svg, .pins li a > i { width: 14px; height: 14px; font-size: 13px; flex: none; color: var(--muted); margin: 0 3px; }
-.mmpins { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.mmpins > p { margin: 4px 0 8px; }
-.mmpinned li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
-.mmpinned .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mmpinned .mmx.ask { width: auto; padding: 2px 8px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; }
 
 /* Credentials (12 December): the vault's list, one line a credential, and its two windows */
 .vbar { display: flex; align-items: center; gap: 8px; padding: 0 16px 10px; }
@@ -4226,7 +4082,6 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .wdg .sugg small { font-size: 11.5px; }
 body.folded .wdg, .rail .wdg[hidden] { display: none; }
 
-
 /* the forms menu says when the PayPal forms are not offered on this domain */
 .wdrop .wnote.wpp { margin: 6px 0 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .wdrop .wnote.wpp a { color: var(--blue); }
@@ -4396,8 +4251,8 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .chkey .chg-c.na { font-size: 13px; }
 .chkey .chg-c.na::before { content: none; }
 .chpop { width: min(330px, calc(100vw - 16px)); padding: 12px 14px; font-size: 13.5px; }
-.chpop .chpst, .chpinfo .chpst { margin: 0; overflow-wrap: anywhere; }
-.chpop .chpst.dim, .chpinfo .chpst.dim { margin-top: 2px; font-size: 12.5px; }
+.chpop .chpst { margin: 0; overflow-wrap: anywhere; }
+.chpop .chpst.dim { margin-top: 2px; font-size: 12.5px; }
 .chplast { margin: 8px 0 0 !important; }
 .chpres { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .chpres li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -4433,15 +4288,6 @@ dialog.chneeddlg:not([open]) { display: none; }
 dialog.chneeddlg .col .btn { gap: 6px; }
 .chsel .field { max-width: 260px; }
 .selbar.chsel[hidden] { display: none; }
-dialog.chdlg .chpinfo { padding-bottom: 4px; }
-dialog.chdlg .chpinfo .chpst:first-child { font-size: 16px; }
-.chset { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 2px; }
-.chset legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
-.chopt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
-.chopt input { margin: 3px 0 0; flex: none; }
-.chopt span { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
-.chopt small { font-size: 12.5px; }
-dialog.chdlg { white-space: normal; }
 
 /* Login As (Shervin, 13 December 2026, 11:08 pm): the members one may sign in as */
 .la .tfind { margin: 0 0 12px; }
@@ -4527,13 +4373,6 @@ dialog.chdlg { white-space: normal; }
 .lcholders ul li small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .lcholders .lcst { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; }
 .lcholders .lcst.soon { color: #dd8a0b; } .lcholders .lcst.expired, .lcholders .lcst.none { color: var(--red, #e0245e); }
-.lcform .lcrow { display: grid; grid-template-columns: 1fr 170px; gap: 10px; }
-.lcform .lchold { position: relative; }
-.lcform .lcpick { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 260px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
-.lcform .lcpick li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-.lcform .lcpick li:hover { background: var(--hover); }
-.lcform .lcpick li small { display: block; color: var(--muted); font-size: 12px; }
-@media (max-width: 560px) { .lcform .lcrow { grid-template-columns: 1fr; } }
 .lcgrid td.lc-who { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
 /* Channels: a live listing whose live rating is under 75% needs a reset (14 December 2026, 1:02 am) */
 .chg-c.live.reset b { color: #b86e00; background: rgba(221, 138, 11, .16); border-radius: 5px; padding: 0 3px; }
@@ -4804,8 +4643,8 @@ button.automore:hover { background: none; }
    a shade darker under the pointer (a shade lighter in the dark), and the pointer is a hand. A post shown inside a post is a
    frame of its own: under the pointer it alone is shaded, not the post around it. */
 @media (hover: hover) and (pointer: fine) {
-  article.post[data-go], a.post, a.rel, .pfp, .pfr, .nsr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
-  article.post[data-go]:hover, a.post:hover, a.rel:hover, .pfp:hover, .pfr:hover, .nsr:hover { background: var(--hover); }
+  article.post[data-go], a.post, a.rel, .pfp, .pfr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
+  article.post[data-go]:hover, a.post:hover, a.rel:hover, .pfp:hover, .pfr:hover { background: var(--hover); }
   .emb[data-go]:hover, .emb.shut:hover { background: var(--hover); }
   article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
 }
@@ -4988,7 +4827,6 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .cfwin .cfval { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font: 13.5px/1.5 var(--font); white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; }
 @media (max-width: 640px) { .cftab .cfl { min-width: 120px; max-width: 150px; } }
 
-
 /* AI Features on AI Settings (apps/3895805.js; 15 December 2026): a tick, the feature, who does it, and what it is */
 .aifs { display: grid; gap: 14px; margin-top: 6px; }
 .aif { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 4px 14px; align-items: center; }
@@ -5005,7 +4843,6 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 /* Expenses (Shervin, 16 December 2026, 12:28 am): the form a member logs an expense with, and their own expenses under it */
 .ex [hidden] { display: none !important; }
 .ex .exform { display: grid; gap: 14px; max-width: 560px; padding: 16px; }
-.ex .exproj { margin: 0; }
 .ex .exf { display: grid; gap: 6px; }
 .ex .exf > span, .ex .exf > label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .ex .examt { display: flex; align-items: center; gap: 8px; }
@@ -5377,7 +5214,6 @@ dialog.cxtdlg .fl small { display: block; }
 .compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a project's name is one name */
 .compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: 10px; opacity: .75; transition: transform .15s; }
 .compose .row .wpick[aria-expanded="true"] > svg, .compose .row .wpick[aria-expanded="true"] > i { transform: rotate(180deg); }
-.compose .row .wslot { display: contents; }
 /* the plus menu: its lines, and the second level of To a user and To a post, beside them where there is room (.side) and under their own line where there is not */
 .wdrop.fit { width: max-content; max-width: 100%; }
 .wdrop .wadd { display: grid; grid-template-columns: minmax(0, 1fr); min-width: min(204px, 100%); }
@@ -5673,7 +5509,7 @@ dialog.cxtdlg .fl small { display: block; }
 /* ---------- icons that turn: speeds beside Font Awesome's fa-spin, and a fixed turn of any degree (Shervin, 18 December 2026)
    fa-spin-super-slow 12s, fa-spin-slow 5s, fa-spin (Font Awesome's own) 2s, fa-spin-fast 0.8s, fa-spin-super-fast 0.4s, a full turn each;
    fa-spin-reverse turns the other way with any of them. rotate-1 to rotate-360 (or fa-rotate-1 to fa-rotate-360) turns an icon
-   that many degrees clockwise and leaves it there. */
+   that many degrees clockwise and leaves it there (iconBy, page/icons.js). */
 @keyframes mench-spin { to { transform: rotate(360deg); } }
 .fa-spin-super-slow, .fa-spin-slow, .fa-spin-fast, .fa-spin-super-fast { display: inline-block; animation: mench-spin 2s linear infinite; --fa-animation-duration: 2s; }
 .fa-spin-super-slow { animation-duration: 12s; --fa-animation-duration: 12s; }
@@ -5683,366 +5519,6 @@ dialog.cxtdlg .fl small { display: block; }
 .fa-spin-reverse { animation-direction: reverse; --fa-animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) { .fa-spin-super-slow, .fa-spin-slow, .fa-spin-fast, .fa-spin-super-fast { animation: none; } }
 [class*="rotate-"].fa, [class*="rotate-"][class*="fa-"] { display: inline-block; }
-.rotate-1, .fa-rotate-1 { rotate: 1deg; }
-.rotate-2, .fa-rotate-2 { rotate: 2deg; }
-.rotate-3, .fa-rotate-3 { rotate: 3deg; }
-.rotate-4, .fa-rotate-4 { rotate: 4deg; }
-.rotate-5, .fa-rotate-5 { rotate: 5deg; }
-.rotate-6, .fa-rotate-6 { rotate: 6deg; }
-.rotate-7, .fa-rotate-7 { rotate: 7deg; }
-.rotate-8, .fa-rotate-8 { rotate: 8deg; }
-.rotate-9, .fa-rotate-9 { rotate: 9deg; }
-.rotate-10, .fa-rotate-10 { rotate: 10deg; }
-.rotate-11, .fa-rotate-11 { rotate: 11deg; }
-.rotate-12, .fa-rotate-12 { rotate: 12deg; }
-.rotate-13, .fa-rotate-13 { rotate: 13deg; }
-.rotate-14, .fa-rotate-14 { rotate: 14deg; }
-.rotate-15, .fa-rotate-15 { rotate: 15deg; }
-.rotate-16, .fa-rotate-16 { rotate: 16deg; }
-.rotate-17, .fa-rotate-17 { rotate: 17deg; }
-.rotate-18, .fa-rotate-18 { rotate: 18deg; }
-.rotate-19, .fa-rotate-19 { rotate: 19deg; }
-.rotate-20, .fa-rotate-20 { rotate: 20deg; }
-.rotate-21, .fa-rotate-21 { rotate: 21deg; }
-.rotate-22, .fa-rotate-22 { rotate: 22deg; }
-.rotate-23, .fa-rotate-23 { rotate: 23deg; }
-.rotate-24, .fa-rotate-24 { rotate: 24deg; }
-.rotate-25, .fa-rotate-25 { rotate: 25deg; }
-.rotate-26, .fa-rotate-26 { rotate: 26deg; }
-.rotate-27, .fa-rotate-27 { rotate: 27deg; }
-.rotate-28, .fa-rotate-28 { rotate: 28deg; }
-.rotate-29, .fa-rotate-29 { rotate: 29deg; }
-.rotate-30, .fa-rotate-30 { rotate: 30deg; }
-.rotate-31, .fa-rotate-31 { rotate: 31deg; }
-.rotate-32, .fa-rotate-32 { rotate: 32deg; }
-.rotate-33, .fa-rotate-33 { rotate: 33deg; }
-.rotate-34, .fa-rotate-34 { rotate: 34deg; }
-.rotate-35, .fa-rotate-35 { rotate: 35deg; }
-.rotate-36, .fa-rotate-36 { rotate: 36deg; }
-.rotate-37, .fa-rotate-37 { rotate: 37deg; }
-.rotate-38, .fa-rotate-38 { rotate: 38deg; }
-.rotate-39, .fa-rotate-39 { rotate: 39deg; }
-.rotate-40, .fa-rotate-40 { rotate: 40deg; }
-.rotate-41, .fa-rotate-41 { rotate: 41deg; }
-.rotate-42, .fa-rotate-42 { rotate: 42deg; }
-.rotate-43, .fa-rotate-43 { rotate: 43deg; }
-.rotate-44, .fa-rotate-44 { rotate: 44deg; }
-.rotate-45, .fa-rotate-45 { rotate: 45deg; }
-.rotate-46, .fa-rotate-46 { rotate: 46deg; }
-.rotate-47, .fa-rotate-47 { rotate: 47deg; }
-.rotate-48, .fa-rotate-48 { rotate: 48deg; }
-.rotate-49, .fa-rotate-49 { rotate: 49deg; }
-.rotate-50, .fa-rotate-50 { rotate: 50deg; }
-.rotate-51, .fa-rotate-51 { rotate: 51deg; }
-.rotate-52, .fa-rotate-52 { rotate: 52deg; }
-.rotate-53, .fa-rotate-53 { rotate: 53deg; }
-.rotate-54, .fa-rotate-54 { rotate: 54deg; }
-.rotate-55, .fa-rotate-55 { rotate: 55deg; }
-.rotate-56, .fa-rotate-56 { rotate: 56deg; }
-.rotate-57, .fa-rotate-57 { rotate: 57deg; }
-.rotate-58, .fa-rotate-58 { rotate: 58deg; }
-.rotate-59, .fa-rotate-59 { rotate: 59deg; }
-.rotate-60, .fa-rotate-60 { rotate: 60deg; }
-.rotate-61, .fa-rotate-61 { rotate: 61deg; }
-.rotate-62, .fa-rotate-62 { rotate: 62deg; }
-.rotate-63, .fa-rotate-63 { rotate: 63deg; }
-.rotate-64, .fa-rotate-64 { rotate: 64deg; }
-.rotate-65, .fa-rotate-65 { rotate: 65deg; }
-.rotate-66, .fa-rotate-66 { rotate: 66deg; }
-.rotate-67, .fa-rotate-67 { rotate: 67deg; }
-.rotate-68, .fa-rotate-68 { rotate: 68deg; }
-.rotate-69, .fa-rotate-69 { rotate: 69deg; }
-.rotate-70, .fa-rotate-70 { rotate: 70deg; }
-.rotate-71, .fa-rotate-71 { rotate: 71deg; }
-.rotate-72, .fa-rotate-72 { rotate: 72deg; }
-.rotate-73, .fa-rotate-73 { rotate: 73deg; }
-.rotate-74, .fa-rotate-74 { rotate: 74deg; }
-.rotate-75, .fa-rotate-75 { rotate: 75deg; }
-.rotate-76, .fa-rotate-76 { rotate: 76deg; }
-.rotate-77, .fa-rotate-77 { rotate: 77deg; }
-.rotate-78, .fa-rotate-78 { rotate: 78deg; }
-.rotate-79, .fa-rotate-79 { rotate: 79deg; }
-.rotate-80, .fa-rotate-80 { rotate: 80deg; }
-.rotate-81, .fa-rotate-81 { rotate: 81deg; }
-.rotate-82, .fa-rotate-82 { rotate: 82deg; }
-.rotate-83, .fa-rotate-83 { rotate: 83deg; }
-.rotate-84, .fa-rotate-84 { rotate: 84deg; }
-.rotate-85, .fa-rotate-85 { rotate: 85deg; }
-.rotate-86, .fa-rotate-86 { rotate: 86deg; }
-.rotate-87, .fa-rotate-87 { rotate: 87deg; }
-.rotate-88, .fa-rotate-88 { rotate: 88deg; }
-.rotate-89, .fa-rotate-89 { rotate: 89deg; }
-.rotate-90, .fa-rotate-90 { rotate: 90deg; }
-.rotate-91, .fa-rotate-91 { rotate: 91deg; }
-.rotate-92, .fa-rotate-92 { rotate: 92deg; }
-.rotate-93, .fa-rotate-93 { rotate: 93deg; }
-.rotate-94, .fa-rotate-94 { rotate: 94deg; }
-.rotate-95, .fa-rotate-95 { rotate: 95deg; }
-.rotate-96, .fa-rotate-96 { rotate: 96deg; }
-.rotate-97, .fa-rotate-97 { rotate: 97deg; }
-.rotate-98, .fa-rotate-98 { rotate: 98deg; }
-.rotate-99, .fa-rotate-99 { rotate: 99deg; }
-.rotate-100, .fa-rotate-100 { rotate: 100deg; }
-.rotate-101, .fa-rotate-101 { rotate: 101deg; }
-.rotate-102, .fa-rotate-102 { rotate: 102deg; }
-.rotate-103, .fa-rotate-103 { rotate: 103deg; }
-.rotate-104, .fa-rotate-104 { rotate: 104deg; }
-.rotate-105, .fa-rotate-105 { rotate: 105deg; }
-.rotate-106, .fa-rotate-106 { rotate: 106deg; }
-.rotate-107, .fa-rotate-107 { rotate: 107deg; }
-.rotate-108, .fa-rotate-108 { rotate: 108deg; }
-.rotate-109, .fa-rotate-109 { rotate: 109deg; }
-.rotate-110, .fa-rotate-110 { rotate: 110deg; }
-.rotate-111, .fa-rotate-111 { rotate: 111deg; }
-.rotate-112, .fa-rotate-112 { rotate: 112deg; }
-.rotate-113, .fa-rotate-113 { rotate: 113deg; }
-.rotate-114, .fa-rotate-114 { rotate: 114deg; }
-.rotate-115, .fa-rotate-115 { rotate: 115deg; }
-.rotate-116, .fa-rotate-116 { rotate: 116deg; }
-.rotate-117, .fa-rotate-117 { rotate: 117deg; }
-.rotate-118, .fa-rotate-118 { rotate: 118deg; }
-.rotate-119, .fa-rotate-119 { rotate: 119deg; }
-.rotate-120, .fa-rotate-120 { rotate: 120deg; }
-.rotate-121, .fa-rotate-121 { rotate: 121deg; }
-.rotate-122, .fa-rotate-122 { rotate: 122deg; }
-.rotate-123, .fa-rotate-123 { rotate: 123deg; }
-.rotate-124, .fa-rotate-124 { rotate: 124deg; }
-.rotate-125, .fa-rotate-125 { rotate: 125deg; }
-.rotate-126, .fa-rotate-126 { rotate: 126deg; }
-.rotate-127, .fa-rotate-127 { rotate: 127deg; }
-.rotate-128, .fa-rotate-128 { rotate: 128deg; }
-.rotate-129, .fa-rotate-129 { rotate: 129deg; }
-.rotate-130, .fa-rotate-130 { rotate: 130deg; }
-.rotate-131, .fa-rotate-131 { rotate: 131deg; }
-.rotate-132, .fa-rotate-132 { rotate: 132deg; }
-.rotate-133, .fa-rotate-133 { rotate: 133deg; }
-.rotate-134, .fa-rotate-134 { rotate: 134deg; }
-.rotate-135, .fa-rotate-135 { rotate: 135deg; }
-.rotate-136, .fa-rotate-136 { rotate: 136deg; }
-.rotate-137, .fa-rotate-137 { rotate: 137deg; }
-.rotate-138, .fa-rotate-138 { rotate: 138deg; }
-.rotate-139, .fa-rotate-139 { rotate: 139deg; }
-.rotate-140, .fa-rotate-140 { rotate: 140deg; }
-.rotate-141, .fa-rotate-141 { rotate: 141deg; }
-.rotate-142, .fa-rotate-142 { rotate: 142deg; }
-.rotate-143, .fa-rotate-143 { rotate: 143deg; }
-.rotate-144, .fa-rotate-144 { rotate: 144deg; }
-.rotate-145, .fa-rotate-145 { rotate: 145deg; }
-.rotate-146, .fa-rotate-146 { rotate: 146deg; }
-.rotate-147, .fa-rotate-147 { rotate: 147deg; }
-.rotate-148, .fa-rotate-148 { rotate: 148deg; }
-.rotate-149, .fa-rotate-149 { rotate: 149deg; }
-.rotate-150, .fa-rotate-150 { rotate: 150deg; }
-.rotate-151, .fa-rotate-151 { rotate: 151deg; }
-.rotate-152, .fa-rotate-152 { rotate: 152deg; }
-.rotate-153, .fa-rotate-153 { rotate: 153deg; }
-.rotate-154, .fa-rotate-154 { rotate: 154deg; }
-.rotate-155, .fa-rotate-155 { rotate: 155deg; }
-.rotate-156, .fa-rotate-156 { rotate: 156deg; }
-.rotate-157, .fa-rotate-157 { rotate: 157deg; }
-.rotate-158, .fa-rotate-158 { rotate: 158deg; }
-.rotate-159, .fa-rotate-159 { rotate: 159deg; }
-.rotate-160, .fa-rotate-160 { rotate: 160deg; }
-.rotate-161, .fa-rotate-161 { rotate: 161deg; }
-.rotate-162, .fa-rotate-162 { rotate: 162deg; }
-.rotate-163, .fa-rotate-163 { rotate: 163deg; }
-.rotate-164, .fa-rotate-164 { rotate: 164deg; }
-.rotate-165, .fa-rotate-165 { rotate: 165deg; }
-.rotate-166, .fa-rotate-166 { rotate: 166deg; }
-.rotate-167, .fa-rotate-167 { rotate: 167deg; }
-.rotate-168, .fa-rotate-168 { rotate: 168deg; }
-.rotate-169, .fa-rotate-169 { rotate: 169deg; }
-.rotate-170, .fa-rotate-170 { rotate: 170deg; }
-.rotate-171, .fa-rotate-171 { rotate: 171deg; }
-.rotate-172, .fa-rotate-172 { rotate: 172deg; }
-.rotate-173, .fa-rotate-173 { rotate: 173deg; }
-.rotate-174, .fa-rotate-174 { rotate: 174deg; }
-.rotate-175, .fa-rotate-175 { rotate: 175deg; }
-.rotate-176, .fa-rotate-176 { rotate: 176deg; }
-.rotate-177, .fa-rotate-177 { rotate: 177deg; }
-.rotate-178, .fa-rotate-178 { rotate: 178deg; }
-.rotate-179, .fa-rotate-179 { rotate: 179deg; }
-.rotate-180, .fa-rotate-180 { rotate: 180deg; }
-.rotate-181, .fa-rotate-181 { rotate: 181deg; }
-.rotate-182, .fa-rotate-182 { rotate: 182deg; }
-.rotate-183, .fa-rotate-183 { rotate: 183deg; }
-.rotate-184, .fa-rotate-184 { rotate: 184deg; }
-.rotate-185, .fa-rotate-185 { rotate: 185deg; }
-.rotate-186, .fa-rotate-186 { rotate: 186deg; }
-.rotate-187, .fa-rotate-187 { rotate: 187deg; }
-.rotate-188, .fa-rotate-188 { rotate: 188deg; }
-.rotate-189, .fa-rotate-189 { rotate: 189deg; }
-.rotate-190, .fa-rotate-190 { rotate: 190deg; }
-.rotate-191, .fa-rotate-191 { rotate: 191deg; }
-.rotate-192, .fa-rotate-192 { rotate: 192deg; }
-.rotate-193, .fa-rotate-193 { rotate: 193deg; }
-.rotate-194, .fa-rotate-194 { rotate: 194deg; }
-.rotate-195, .fa-rotate-195 { rotate: 195deg; }
-.rotate-196, .fa-rotate-196 { rotate: 196deg; }
-.rotate-197, .fa-rotate-197 { rotate: 197deg; }
-.rotate-198, .fa-rotate-198 { rotate: 198deg; }
-.rotate-199, .fa-rotate-199 { rotate: 199deg; }
-.rotate-200, .fa-rotate-200 { rotate: 200deg; }
-.rotate-201, .fa-rotate-201 { rotate: 201deg; }
-.rotate-202, .fa-rotate-202 { rotate: 202deg; }
-.rotate-203, .fa-rotate-203 { rotate: 203deg; }
-.rotate-204, .fa-rotate-204 { rotate: 204deg; }
-.rotate-205, .fa-rotate-205 { rotate: 205deg; }
-.rotate-206, .fa-rotate-206 { rotate: 206deg; }
-.rotate-207, .fa-rotate-207 { rotate: 207deg; }
-.rotate-208, .fa-rotate-208 { rotate: 208deg; }
-.rotate-209, .fa-rotate-209 { rotate: 209deg; }
-.rotate-210, .fa-rotate-210 { rotate: 210deg; }
-.rotate-211, .fa-rotate-211 { rotate: 211deg; }
-.rotate-212, .fa-rotate-212 { rotate: 212deg; }
-.rotate-213, .fa-rotate-213 { rotate: 213deg; }
-.rotate-214, .fa-rotate-214 { rotate: 214deg; }
-.rotate-215, .fa-rotate-215 { rotate: 215deg; }
-.rotate-216, .fa-rotate-216 { rotate: 216deg; }
-.rotate-217, .fa-rotate-217 { rotate: 217deg; }
-.rotate-218, .fa-rotate-218 { rotate: 218deg; }
-.rotate-219, .fa-rotate-219 { rotate: 219deg; }
-.rotate-220, .fa-rotate-220 { rotate: 220deg; }
-.rotate-221, .fa-rotate-221 { rotate: 221deg; }
-.rotate-222, .fa-rotate-222 { rotate: 222deg; }
-.rotate-223, .fa-rotate-223 { rotate: 223deg; }
-.rotate-224, .fa-rotate-224 { rotate: 224deg; }
-.rotate-225, .fa-rotate-225 { rotate: 225deg; }
-.rotate-226, .fa-rotate-226 { rotate: 226deg; }
-.rotate-227, .fa-rotate-227 { rotate: 227deg; }
-.rotate-228, .fa-rotate-228 { rotate: 228deg; }
-.rotate-229, .fa-rotate-229 { rotate: 229deg; }
-.rotate-230, .fa-rotate-230 { rotate: 230deg; }
-.rotate-231, .fa-rotate-231 { rotate: 231deg; }
-.rotate-232, .fa-rotate-232 { rotate: 232deg; }
-.rotate-233, .fa-rotate-233 { rotate: 233deg; }
-.rotate-234, .fa-rotate-234 { rotate: 234deg; }
-.rotate-235, .fa-rotate-235 { rotate: 235deg; }
-.rotate-236, .fa-rotate-236 { rotate: 236deg; }
-.rotate-237, .fa-rotate-237 { rotate: 237deg; }
-.rotate-238, .fa-rotate-238 { rotate: 238deg; }
-.rotate-239, .fa-rotate-239 { rotate: 239deg; }
-.rotate-240, .fa-rotate-240 { rotate: 240deg; }
-.rotate-241, .fa-rotate-241 { rotate: 241deg; }
-.rotate-242, .fa-rotate-242 { rotate: 242deg; }
-.rotate-243, .fa-rotate-243 { rotate: 243deg; }
-.rotate-244, .fa-rotate-244 { rotate: 244deg; }
-.rotate-245, .fa-rotate-245 { rotate: 245deg; }
-.rotate-246, .fa-rotate-246 { rotate: 246deg; }
-.rotate-247, .fa-rotate-247 { rotate: 247deg; }
-.rotate-248, .fa-rotate-248 { rotate: 248deg; }
-.rotate-249, .fa-rotate-249 { rotate: 249deg; }
-.rotate-250, .fa-rotate-250 { rotate: 250deg; }
-.rotate-251, .fa-rotate-251 { rotate: 251deg; }
-.rotate-252, .fa-rotate-252 { rotate: 252deg; }
-.rotate-253, .fa-rotate-253 { rotate: 253deg; }
-.rotate-254, .fa-rotate-254 { rotate: 254deg; }
-.rotate-255, .fa-rotate-255 { rotate: 255deg; }
-.rotate-256, .fa-rotate-256 { rotate: 256deg; }
-.rotate-257, .fa-rotate-257 { rotate: 257deg; }
-.rotate-258, .fa-rotate-258 { rotate: 258deg; }
-.rotate-259, .fa-rotate-259 { rotate: 259deg; }
-.rotate-260, .fa-rotate-260 { rotate: 260deg; }
-.rotate-261, .fa-rotate-261 { rotate: 261deg; }
-.rotate-262, .fa-rotate-262 { rotate: 262deg; }
-.rotate-263, .fa-rotate-263 { rotate: 263deg; }
-.rotate-264, .fa-rotate-264 { rotate: 264deg; }
-.rotate-265, .fa-rotate-265 { rotate: 265deg; }
-.rotate-266, .fa-rotate-266 { rotate: 266deg; }
-.rotate-267, .fa-rotate-267 { rotate: 267deg; }
-.rotate-268, .fa-rotate-268 { rotate: 268deg; }
-.rotate-269, .fa-rotate-269 { rotate: 269deg; }
-.rotate-270, .fa-rotate-270 { rotate: 270deg; }
-.rotate-271, .fa-rotate-271 { rotate: 271deg; }
-.rotate-272, .fa-rotate-272 { rotate: 272deg; }
-.rotate-273, .fa-rotate-273 { rotate: 273deg; }
-.rotate-274, .fa-rotate-274 { rotate: 274deg; }
-.rotate-275, .fa-rotate-275 { rotate: 275deg; }
-.rotate-276, .fa-rotate-276 { rotate: 276deg; }
-.rotate-277, .fa-rotate-277 { rotate: 277deg; }
-.rotate-278, .fa-rotate-278 { rotate: 278deg; }
-.rotate-279, .fa-rotate-279 { rotate: 279deg; }
-.rotate-280, .fa-rotate-280 { rotate: 280deg; }
-.rotate-281, .fa-rotate-281 { rotate: 281deg; }
-.rotate-282, .fa-rotate-282 { rotate: 282deg; }
-.rotate-283, .fa-rotate-283 { rotate: 283deg; }
-.rotate-284, .fa-rotate-284 { rotate: 284deg; }
-.rotate-285, .fa-rotate-285 { rotate: 285deg; }
-.rotate-286, .fa-rotate-286 { rotate: 286deg; }
-.rotate-287, .fa-rotate-287 { rotate: 287deg; }
-.rotate-288, .fa-rotate-288 { rotate: 288deg; }
-.rotate-289, .fa-rotate-289 { rotate: 289deg; }
-.rotate-290, .fa-rotate-290 { rotate: 290deg; }
-.rotate-291, .fa-rotate-291 { rotate: 291deg; }
-.rotate-292, .fa-rotate-292 { rotate: 292deg; }
-.rotate-293, .fa-rotate-293 { rotate: 293deg; }
-.rotate-294, .fa-rotate-294 { rotate: 294deg; }
-.rotate-295, .fa-rotate-295 { rotate: 295deg; }
-.rotate-296, .fa-rotate-296 { rotate: 296deg; }
-.rotate-297, .fa-rotate-297 { rotate: 297deg; }
-.rotate-298, .fa-rotate-298 { rotate: 298deg; }
-.rotate-299, .fa-rotate-299 { rotate: 299deg; }
-.rotate-300, .fa-rotate-300 { rotate: 300deg; }
-.rotate-301, .fa-rotate-301 { rotate: 301deg; }
-.rotate-302, .fa-rotate-302 { rotate: 302deg; }
-.rotate-303, .fa-rotate-303 { rotate: 303deg; }
-.rotate-304, .fa-rotate-304 { rotate: 304deg; }
-.rotate-305, .fa-rotate-305 { rotate: 305deg; }
-.rotate-306, .fa-rotate-306 { rotate: 306deg; }
-.rotate-307, .fa-rotate-307 { rotate: 307deg; }
-.rotate-308, .fa-rotate-308 { rotate: 308deg; }
-.rotate-309, .fa-rotate-309 { rotate: 309deg; }
-.rotate-310, .fa-rotate-310 { rotate: 310deg; }
-.rotate-311, .fa-rotate-311 { rotate: 311deg; }
-.rotate-312, .fa-rotate-312 { rotate: 312deg; }
-.rotate-313, .fa-rotate-313 { rotate: 313deg; }
-.rotate-314, .fa-rotate-314 { rotate: 314deg; }
-.rotate-315, .fa-rotate-315 { rotate: 315deg; }
-.rotate-316, .fa-rotate-316 { rotate: 316deg; }
-.rotate-317, .fa-rotate-317 { rotate: 317deg; }
-.rotate-318, .fa-rotate-318 { rotate: 318deg; }
-.rotate-319, .fa-rotate-319 { rotate: 319deg; }
-.rotate-320, .fa-rotate-320 { rotate: 320deg; }
-.rotate-321, .fa-rotate-321 { rotate: 321deg; }
-.rotate-322, .fa-rotate-322 { rotate: 322deg; }
-.rotate-323, .fa-rotate-323 { rotate: 323deg; }
-.rotate-324, .fa-rotate-324 { rotate: 324deg; }
-.rotate-325, .fa-rotate-325 { rotate: 325deg; }
-.rotate-326, .fa-rotate-326 { rotate: 326deg; }
-.rotate-327, .fa-rotate-327 { rotate: 327deg; }
-.rotate-328, .fa-rotate-328 { rotate: 328deg; }
-.rotate-329, .fa-rotate-329 { rotate: 329deg; }
-.rotate-330, .fa-rotate-330 { rotate: 330deg; }
-.rotate-331, .fa-rotate-331 { rotate: 331deg; }
-.rotate-332, .fa-rotate-332 { rotate: 332deg; }
-.rotate-333, .fa-rotate-333 { rotate: 333deg; }
-.rotate-334, .fa-rotate-334 { rotate: 334deg; }
-.rotate-335, .fa-rotate-335 { rotate: 335deg; }
-.rotate-336, .fa-rotate-336 { rotate: 336deg; }
-.rotate-337, .fa-rotate-337 { rotate: 337deg; }
-.rotate-338, .fa-rotate-338 { rotate: 338deg; }
-.rotate-339, .fa-rotate-339 { rotate: 339deg; }
-.rotate-340, .fa-rotate-340 { rotate: 340deg; }
-.rotate-341, .fa-rotate-341 { rotate: 341deg; }
-.rotate-342, .fa-rotate-342 { rotate: 342deg; }
-.rotate-343, .fa-rotate-343 { rotate: 343deg; }
-.rotate-344, .fa-rotate-344 { rotate: 344deg; }
-.rotate-345, .fa-rotate-345 { rotate: 345deg; }
-.rotate-346, .fa-rotate-346 { rotate: 346deg; }
-.rotate-347, .fa-rotate-347 { rotate: 347deg; }
-.rotate-348, .fa-rotate-348 { rotate: 348deg; }
-.rotate-349, .fa-rotate-349 { rotate: 349deg; }
-.rotate-350, .fa-rotate-350 { rotate: 350deg; }
-.rotate-351, .fa-rotate-351 { rotate: 351deg; }
-.rotate-352, .fa-rotate-352 { rotate: 352deg; }
-.rotate-353, .fa-rotate-353 { rotate: 353deg; }
-.rotate-354, .fa-rotate-354 { rotate: 354deg; }
-.rotate-355, .fa-rotate-355 { rotate: 355deg; }
-.rotate-356, .fa-rotate-356 { rotate: 356deg; }
-.rotate-357, .fa-rotate-357 { rotate: 357deg; }
-.rotate-358, .fa-rotate-358 { rotate: 358deg; }
-.rotate-359, .fa-rotate-359 { rotate: 359deg; }
-.rotate-360, .fa-rotate-360 { rotate: 360deg; }
 
 /* Skills by tag (apps/7704290.page.js; Shervin, 18 December 2026, 5:26 am): a row of the tags its skills carry, most used
    first, that narrows the list, and the list drawn in a section a tag when it is grouped. */
