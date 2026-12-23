@@ -186,7 +186,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
     const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
-    if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
+    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
     if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsToldToEveryAnswerHe1qzw', "What this site or a team sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
@@ -207,7 +207,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const at = await ids(), type = at[BORN.until]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), kind = String(body && body.until || '');
     const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
-    if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
+    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
     if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsNotYoursToPutADateO1j4s', "What this site or a team sets is not yours to put a date on"));
     const value = kind === 'none' ? '' : untilValue(kind, body.at);
     if (kind !== 'none' && !value) throw new Say(Sx('SayChooseADayAfterTodayTenYearsAheadAtTheMost1v47', "Choose a day after today, ten years ahead at the most"));
@@ -253,7 +253,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
     const words = row && readAs ? await readAs(row, me) : null;
-    if (!row || words === null) throw new Say(Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open"));
+    if (!row || words === null) throw new Say(Sx('SayThatNoteIsNotOneYouCanOpen', "That note is not one you can open"));
     const K = await brief.kinds(), mine = N(row.creator) === me.id, limits = (await brief.limitsOf([N(row.id)])).get(N(row.id)) || '', alone = limits ? ';@' + me.handle : '';
     const named = new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL AND coalesce(value, '') = ''`, [N(row.id), [K.memory, K.knowledge].filter(Boolean).map(k => N(k.id))])).map(r => N(r.user_in)));
     const thread = threads ? await threads.shown(me, N(row.id)).catch(() => null) : null;
@@ -261,7 +261,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
       if (!thread) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
       const on = body.on !== false, had = thread.pins.map(x => x.post), has = had.some(h => h.toLowerCase() === row.hashtag.toLowerCase());
       if (on === has) return { ok: true, chains: 0, pinned: has, root: thread.root };
-      if (on && had.length >= PINS_MOST) throw new Say(Sx('SayThisConversationHasPostsPinnedTheMostItHolds4nxd', "This conversation has {} posts pinned, the most it holds. Take one off first", PINS_MOST));
+      if (on && had.length >= PINS_MOST) throw new Say(Sx('SayThisConversationHasNotesPinnedTheMostItHolds4rye', "This conversation has {} notes pinned, the most it holds. Take one off first", PINS_MOST));
       const done = await threads.save(site, me, { post: row.hashtag, pins: on ? [...had, row.hashtag] : had.filter(h => h.toLowerCase() !== row.hashtag.toLowerCase()) });
       log('member ' + me.id + (on ? ' pinned a post to a conversation' : ' took a pin off a conversation'));
       return { ok: true, chains: done.chains, pinned: on, root: thread.root };
@@ -284,7 +284,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     if (!threads) return { ok: false, error: Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet") };
     const [row] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '').slice(0, 80)]);
     const one = row ? await threads.shown(me, N(row.id)).catch(() => null) : null;
-    if (!one) return { ok: false, error: Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open") };
+    if (!one) return { ok: false, error: Sx('SayThatNoteIsNotOneYouCanOpen', "That note is not one you can open") };
     const { id, ...memory } = one.memory || {};
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }

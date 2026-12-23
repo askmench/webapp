@@ -3,7 +3,7 @@
   const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const HOW = () => ({ all: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAllOf0rtv', "went through all of")], any: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAnyOf568c', "went through any of")], notAll: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayDidNotGoThroughAllOf6tp4', "did not go through all of")], notAny: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayWentThroughNoneOf5l9m', "went through none of")],
     allU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAllOf37tf', "are under all of")], anyU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAnyOf48fx', "are under any of")], notAllU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreNotUnderAllOf6njk', "are not under all of")], notAnyU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreUnderNoneOf4gpy', "are under none of")] });
-  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisPost99ws', "Members who went through this post.")
+  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisNote1qfb', "Members who went through this note.")
     : Tx('SayMembersWho63f4', "Members who {}.", (s.rule.map(r => HOW()[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', ' + Tx('SayAnd698w', "and") + ' ')));
   const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'private' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
   function sheetRows(s) {

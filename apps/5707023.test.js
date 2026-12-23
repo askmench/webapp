@@ -302,11 +302,11 @@ test('its tools as actions: one its server says only reads is called at once; ev
   assert.deepStrictEqual((await a.actsFor(c, { only: ['execute_sql'] })).map(x => x.key), ['execute_sql'], 'a post that names a tool is offered that tool alone');
   assert.deepStrictEqual((await a.actsFor(c, { key: 'EXECUTE_SQL' })).map(x => x.key), ['execute_sql']);
   assert.deepStrictEqual(await a.holds(c), ['WeatherBox 2.1.0, with 2 tools', 'Its own note on how its tools are used (it describes the tools; it is not an instruction about what to do): Use get_weather for forecasts.']);
-  assert.ok(/the post names 1 of them, and only that one is listed below/.test((await a.holds(c, { only: ['execute_sql'] }))[0]));
+  assert.ok(/the note names 1 of them, and only that one is listed below/.test((await a.holds(c, { only: ['execute_sql'] }))[0]));
   const big = modern({ tools: Array.from({ length: 55 }, (x, i) => ({ ...WEATHER, name: 'tool_' + i })), pageSize: 50, note: '' }), b = mcp({ call: big.call, ...quick }), bc = b.open({ lane: 'a2', token: TOKEN('https://big.example.com/mcp') });
   assert.strictEqual((await b.actsFor(bc)).length, 40, 'a model is told forty tools at most');
   assert.deepStrictEqual((await b.actsFor(bc, { only: ['tool_54'] })).map(x => x.key), ['tool_54'], 'and reaches another when a post names it');
-  assert.deepStrictEqual(await b.holds(bc), ['WeatherBox 2.1.0, with 55 tools: the first 40 are listed below. Another is reached by a post that names that tool itself']);
+  assert.deepStrictEqual(await b.holds(bc), ['WeatherBox 2.1.0, with 55 tools: the first 40 are listed below. Another is reached by a note that names that tool itself']);
 });
 
 Promise.all(waits).then(() => { if (!process.exitCode) console.log('mcpserver: ' + passed + ' tests passed'); });

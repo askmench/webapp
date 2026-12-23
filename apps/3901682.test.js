@@ -190,7 +190,7 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
     }
     assert.ok(!/\{[a-z]+\}/.test(list.map(e => e.curl).join(' ')), 'every example is a request that can be sent as it stands');
     assert.ok(md.includes('| `\\|#` | Unview | @Unview |') && md.includes('Leads \\| on'), 'a bar in a mark or a description does not break its table');
-    assert.ok(md.indexOf('**Ideas**') < md.indexOf('The other kinds are not written in a post') && md.indexOf('The other kinds') < md.indexOf('**Follows**') && !md.includes('**Views**'), 'marks are listed by kind, the ones a post can carry first');
+    assert.ok(md.indexOf('**Ideas**') < md.indexOf('The other kinds are not written in a note') && md.indexOf('The other kinds') < md.indexOf('**Follows**') && !md.includes('**Views**'), 'marks are listed by kind, the ones a note can carry first');
     assert.ok(md.includes('30 requests a minute') && md.includes('120 a minute') && md.includes('10 chains') && md.includes('`@Claude`'));
     assert.strictEqual(spec.openapi, '3.1.0'); assert.strictEqual(spec.servers[0].url, 'https://mench.com/api/v1'); assert.ok(spec.components.securitySchemes.key.scheme === 'bearer');
     assert.deepStrictEqual(spec.paths['/ledger'].get.security, [{}, { key: [] }], 'an open endpoint says it needs no key'); assert.strictEqual(spec.paths['/posts'].post.security, undefined);

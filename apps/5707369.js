@@ -245,7 +245,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
         if (c.ok) return { ...c, at };
         if (c.why === 'card') continue;
         throw new PmsError(c.why === 'host' ? Sx('SayThisAgentsCardSaysItIsAskedAtAnotherHostMenc6qvs', "This agent's card says it is asked at another host ({}). Mench sends a message, and a token, only to the host you typed: connect the agent at that host's own address", c.host)
-          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain5i87', "This agent's card says it takes no plain text, and plain text is what a post sends")
+          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain9esg', "This agent's card says it takes no plain text, and plain text is what a note sends")
           : Sx('SayThisAgentOffersNoInterfaceMenchSpeaksMenchSp19nx', "This agent offers no interface Mench speaks. Mench speaks the A2A protocol's JSON-RPC binding, versions 1.0 and 0.3; its card offers: {}", c.offers.join(', ') || '?'), { kind: 'error' });
       }
       throw new PmsError(Sx('SayNoAgentCardWasFoundForThisAddressItIsReadAtT8lfu', "No Agent Card was found for this address. It is read at {}: type the agent's own address, or the address of its card", first), { kind: 'missing' });
@@ -323,7 +323,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
 
   return { born: 'A2AAgent', who: 'The agent', whoIn: 'an A2A agent', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, asked: 'PMSAgentSkills', pace: { PMSAgentSkills: 360 },      /* its card read every six hours: one request (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayTravelAgent', "Travel agent"); },      // a name a connection to one might be given: each connection is another agent, so the app's own name says little
-    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS4jt0', "Type the address of the agent, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the agent asks for one. To ask the agent, give its skills Read and write, then name the connection in a post: the words of that post are sent to it, and its answer is published under the post. What an agent does with a message is its own business: connect only an agent you trust."); } };      // read when it is said, never at load
+    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS808x', "Type the address of the agent, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the agent asks for one. To ask the agent, give its skills Read and write, then name the connection in a note: the words of that note are sent to it, and its answer is published under the note. What an agent does with a message is its own business: connect only an agent you trust."); } };      // read when it is said, never at load
 };
 module.exports.addressOf = addressOf;
 module.exports.cardAt = cardAt;

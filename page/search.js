@@ -37,13 +37,13 @@
     const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
-      + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome3ro7', "Type what you are looking for. People and sources come first, then posts. Press an example to try it.") + '</p>'
+      + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome1n39', "Type what you are looking for. People and sources come first, then notes. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
           + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
         every: ['social network'], quotes: ['"social network"'], minus: ['social -network'], at: ['@' + site.toLowerCase()], hash: ['#' + (post || 'ledger').toLowerCase()],
         all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: ['ledger ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
         ...(post ? { post: [':#' + post, ':#'], posts: ['how ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
-      + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
+      + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1md1', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a note you may not open.", esc(site)) + '</p></section>';
   }
   // The address of a search keeps its words after a # (22 December 2026: page/start.js, question, says why). One that still
   // carries them after a ? (a bookmark, a link made before) is read as ever, and changed.
@@ -89,7 +89,7 @@
     ? '<button type="button" class="pmsmorebtn xmore" data-xmore data-q="' + esc(t) + '" data-uf="' + esc(String(r.next.u)) + '" data-pf="' + esc(String(r.next.p)) + '" data-sid="' + esc(String(r.next.sid || '')) + '" data-n="' + shown + '">' + Hx('SayLoadingMore4lxg', "Loading more…") + '</button>'
     : shown ? '<p class="xend" role="status">' + (r.deepest ? Hx('SayTheFirstResultsAreShownAddWordsOrAMarkToNarr6z9q', "The first {} results are shown. Add words or a mark to narrow the search and see the rest.", n(shown))
       : shown === 1 ? Hx('Say1ResultThatIsTheOnlyMatch2aqq', "1 result. That is the only match.") : Hx('SayResultsThatIsEveryMatch88cy', "{} results. That is every match.", n(shown))) + '</p>' : '';
-  const xPage = (r, words) => r.users.map(u => beside('<a class="post" data-xu="' + esc(u.handle) + '" href="/@' + esc(u.handle) + '"' + (u.opens ? ' data-sopen="' + esc(u.opens) + '" data-h="' + esc(u.handle) + '"' : '') + '>' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) : '') + '</span></div>'
+  const xPage = (r, words) => r.users.map(u => beside('<a class="post" data-xu="' + esc(u.handle) + '" href="/@' + esc(u.handle) + '"' + (u.opens ? ' data-sopen="' + esc(u.opens) + '" data-h="' + esc(u.handle) + '"' : '') + '>' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayNote7r1b', "note") : ' ' + Hx('SayNotes6upm', "notes")) : '') + '</span></div>'
         + (u.matched ? sMatched(u.matched, words) : u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
       + r.posts.map(p => '<div class="xp" data-xp="' + esc(p.hashtag) + '">' + card(p, false, 'post') + (p.matched ? sMatched(p.matched, words, true) : '') + '</div>').join('');
   // The next page, as the end of the list comes near: put in where the button is, without what is shown already (a result

@@ -209,7 +209,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
       const [again] = await find(run); if (again) return { id: N(again.id), handle: again.handle, again: true };
       let handle = '';
       do { handle = 'Import' + crypto.randomBytes(5).toString('hex').toUpperCase(); } while ((await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
-      const about = Sx('SayAnImportFromAnotherAIServiceMadeWithMyDataTh9se7', "An import from another AI service, made with My Data. The posts it wrote are limited to the member who brought it in.");
+      const about = Sx('SayAnImportFromAnotherAIServiceMadeWithMyDataTh5x9i', "An import from another AI service, made with My Data. The notes it wrote are limited to the member who brought it in.");
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [N(site.id), me.id, USER, '@' + handle + '\nfar fa-file-import\n' + name.replace(/\s+/g, ' ') + '\n' + about]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), me.id, INCLUDE, k.imports, id, value]);
       return { id: N(id), handle };
@@ -254,9 +254,9 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
   async function one(site, me, c, it) {
     const kind = KINDS[it.kind] ? it.kind : 'chat', id = String(it.id || '').slice(0, 300), list = (Array.isArray(it.messages) ? it.messages : []).slice(0, MOST.turns);
     if (!id) throw new Say(Sx('SayAConversationWithNoNameOfItsOwnCannotBeBroug0773', "A conversation with no name of its own cannot be brought in"));
-    if (kind === 'chat' && !c.app) throw new Say(Sx('SayConversationsAreBroughtInForAServiceThatHasA36x3', "Conversations are brought in for a service that has an AI app here"));
+    if (kind === 'chat' && !c.app) throw new Say(Sx('SayConversationsAreBroughtInForAServiceThatHasA1q47', "Conversations are brought in for a service that has an AI model here"));
     const msgs = list.map(m => ({ r: m && m.r === 'a' && kind === 'chat' ? 'a' : 'u', t: whole(m && m.t).trim() })).filter(m => m.t);
-    if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanAPostHolds', "A message is longer than a post holds"));
+    if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanANoteHolds', "A message is longer than a note holds"));
     const blind = blindOf(c.K, me, c.imp.provider, kind, id), began = N(it.at) > 0 && N(it.at) < 4e12 ? Math.floor(N(it.at) / 1000) : 0, listKind = kind === 'memory' || kind === 'instructions';
     if (listKind && !c.kinds[kind]) throw new Say(Sx('SayTheAIHarnessIsNotSetUpOnThisLedgerYet2382', "The AI harness is not set up on this ledger yet"));
     return write(async run => {
@@ -267,14 +267,14 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
         const had = new Set(leads.length ? (await run(`SELECT body FROM mench.posts WHERE id = ANY($1::bigint[])`, [leads])).map(r => wordsOf(r.body).split('\n')[0].toLowerCase()) : []);
         todo = msgs.filter(m => { const first = outer(messageText(me.id, m.t).split('\n')[0]).toLowerCase(); if (had.has(first)) return false; had.add(first); return true; });
       } else if (N(it.from) !== leads.length) return { id, have: leads.length, wrote: 0, moved: true };
-      if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayAPostLeadsToPostsAtTheMost0sh8', "A post leads to {} posts at the most", MOST.turns));
+      if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayANoteLeadsToNotesAtTheMost0vd2', "A note leads to {} notes at the most", MOST.turns));
       const first = root || !todo.length ? 0 : 1;            // a conversation that is not here yet is a post too: the one that leads to its messages
-      if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayPostsADayTheRestC6i1b', "That is all you can bring in today: {} posts a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
+      if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayNotesADayTheRestC4nwh', "That is all you can bring in today: {} notes a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
       let chains = 0; const made = [];
       for (const m of todo) {
         const text = messageText(me.id, m.t, { refs: listKind ? [c.kinds[kind].id] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
         const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, as: m.r === 'a' ? c.app.id : undefined, text, language: 'en' });
-        if (!res.limited) throw new Error('A post brought in with My Data was not limited to its member');      // never written in the open: the whole change is taken back
+        if (!res.limited) throw new Error('A note brought in with My Data was not limited to its member');      // never written in the open: the whole change is taken back
         made.push(res.id); chains += res.chains;
       }
       if (!root && !made.length) return { id, have: 0, wrote: 0 };
@@ -285,7 +285,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
         : /^\d{4}-\d{2}-\d{2}$/.test(String(it.day || '')) ? Sx('SayOn2yf6', "{} on {}", c.name, it.day) : Sx('SayAConversationWith7tdm', "A conversation with {}", c.name));
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: root ? root.post : undefined, language: 'en',
         text: rootText({ me: me.id, imp: root ? root.imp : c.imp.id, mark, title, extra, leads: all, said }) });
-      if (!res.limited) throw new Error('A post brought in with My Data was not limited to its member');
+      if (!res.limited) throw new Error('A note brought in with My Data was not limited to its member');
       return { id, post: res.hashtag, have: all.length, wrote: made.length, posts: made.length + first, chains: chains + res.chains };
     });
   }

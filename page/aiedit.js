@@ -15,15 +15,15 @@
       + '<div class="dlgbtns"><button type="button" class="btn line" ' + (m ? 'data-aeback' : 'data-close') + (ae.busy ? ' disabled' : '') + '>' + (m ? Hx('SayBack', "Back") : Hx('SayClose', "Close")) + '</button>'
       + '<button type="button" class="btn" ' + go + (ae.busy || (!m && !d0.connected) ? ' disabled' : '') + '>' + label + '</button></div>';
     const body = m
-      ? '<p class="say dim">' + Hx('SayWroteThisFromReadItAndChangeWhatYouWantItIsP6zvl', "{} wrote this from {}. Read it and change what you want. It is published as your reply, and the post stays as it is.", '<b>' + esc((m.by && m.by.name) || '') + '</b>', tagLink) + '</p>'
+      ? '<p class="say dim">' + Hx('SayWroteThisFromReadItAndChangeWhatYouWantItIsP4ikz', "{} wrote this from {}. Read it and change what you want. It is published as your reply, and the note stays as it is.", '<b>' + esc((m.by && m.by.name) || '') + '</b>', tagLink) + '</p>'
         + '<label class="vh" for="aetext">' + Hx('SayTheNewVersion', "The new version") + '</label><textarea class="field aetext" id="aetext" rows="10" maxlength="18000">' + esc(m.text) + '</textarea>'
         + '<p class="dim small">' + Hx('SayItsDraftIsKeptForYouAloneWithWhatItTook7iwl', "Its draft, {}, is kept for you alone, with what it took.", '<a class="u" href="/' + esc(m.draft) + '" target="_blank" rel="noopener">#' + esc(m.draft) + '</a>') + '</p>'
         + foot('data-aepub', icon('reply') + ' ' + Hx('SayPublishAsAReply', "Publish as a reply"))
       : '<p class="say dim">' + tagLink + ' ' + esc(d0.post.title) + (d0.post.cut ? ' <span class="err">' + Hx('SayItIsLongItsFirstCharactersAreRead0m30', "It is long: its first {} characters are read.", n(d0.post.chars)) + '</span>' : '') + '</p>'
-        + '<div class="aeopts" role="group" aria-label="' + Hx('SayWhatToDoWithThisPost', "What to do with this post") + '">' + d0.options.map(o => '<button type="button" class="aeopt' + (ae.opt === o.id ? ' on' : '') + '" data-aeopt="' + o.id + '" aria-pressed="' + (ae.opt === o.id) + '" title="' + esc(o.about) + '">' + coverIcon(o.cover, '') + '<span>' + esc(o.name) + '</span></button>').join('') + '</div>'
-        + '<label class="vh" for="aesay">' + Hx('SayWhatToDoInYourOwnWords296v', "What to do, in your own words") + '</label><textarea class="field" id="aesay" rows="3" maxlength="' + d0.most.say + '" placeholder="' + (d0.options.length ? Hx('SayOrSayWhatToDoWithThisPostInYourOwnWords6jph', "Or say what to do with this post, in your own words") : Hx('SaySayWhatToDoWithThisPostInYourOwnWords7us7', "Say what to do with this post, in your own words")) + '">' + esc(ae.say) + '</textarea>'
+        + '<div class="aeopts" role="group" aria-label="' + Hx('SayWhatToDoWithThisNote', "What to do with this note") + '">' + d0.options.map(o => '<button type="button" class="aeopt' + (ae.opt === o.id ? ' on' : '') + '" data-aeopt="' + o.id + '" aria-pressed="' + (ae.opt === o.id) + '" title="' + esc(o.about) + '">' + coverIcon(o.cover, '') + '<span>' + esc(o.name) + '</span></button>').join('') + '</div>'
+        + '<label class="vh" for="aesay">' + Hx('SayWhatToDoInYourOwnWords296v', "What to do, in your own words") + '</label><textarea class="field" id="aesay" rows="3" maxlength="' + d0.most.say + '" placeholder="' + (d0.options.length ? Hx('SayOrSayWhatToDoWithThisNoteInYourOwnWords6rcm', "Or say what to do with this note, in your own words") : Hx('SaySayWhatToDoWithThisNoteInYourOwnWords97tl', "Say what to do with this note, in your own words")) + '">' + esc(ae.say) + '</textarea>'
         + (d0.connected ? fl('aeto', Tx('SayWrittenBy', "Written by"), agModel(ae.to, d0.choices, 'id="aeto" aria-label="' + Hx('SayTheModelThatWrites', "The model that writes") + '"'), Hx('SayOneQuestionToItPaidWithYourOwnKeyWhatItTakes8p67', "One question to it, paid with your own key. What it takes is written on the draft it makes."))
-          : '<p class="hint">' + Hx('SayItWritesOnceYouHaveConnectedAnAIAppWithYourO6r7z', "It writes once you have connected an AI app with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+          : '<p class="hint">' + Hx('SayItWritesOnceYouHaveConnectedAnAIModelWithYou0wn9', "It writes once you have connected an AI model with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
         + foot('data-aego', Hx('SayWriteANewVersion', "Write a new version"));
     const d = dialog(aeTitle(), aeCover(), body, {});
     d.classList.add('wide', 'aedlg');
@@ -47,7 +47,7 @@
     if (e.target.closest('[data-aeback]')) { aeKeep(); ae.made = null; ae.said = ''; aeDraw(); return; }      // (its draft stays, as what was asked and what it took)
     if (e.target.closest('[data-aego]')) {
       aeKeep(); const o = ae.data.options.find(x => x.id === ae.opt), tag = ae.tag;
-      if (!o && ae.say.trim().length < 3) { ae.said = Tx('SayChooseWhatToDoWithThePostOrSayItInYourOwnWor3hhr', "Choose what to do with the post, or say it in your own words"); aeDraw(); return; }
+      if (!o && ae.say.trim().length < 3) { ae.said = Tx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the note, or say it in your own words"); aeDraw(); return; }
       ae.said = ''; ae.busy = Tx('SayWritingANewVersionOf01s5', "Writing a new version of #{}…", tag); aeDraw();
       const r = await post('/api/aiedit', { do: 'make', post: tag, option: ae.opt || undefined, say: ae.say, to: ae.to }).catch(() => null);
       if (!d.open || ae.tag !== tag) return;

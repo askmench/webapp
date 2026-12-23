@@ -100,7 +100,7 @@ test('an AI is told the card and the matching open posts of each user a post nam
 test('Optimize Context: only the member\'s own post, its words alone sent, the draft by their model and limited to them', async () => {
   const L = ledger(), { m, asked } = app(L);
   await assert.rejects(m.act({ id: 1 }, { ...me, viaKey: true }, { do: 'make', post: 'MyNote', option: 110 }), Say);
-  await assert.rejects(m.act({ id: 1 }, me, { do: 'make', post: 'DeepClean', option: 110 }), /only the posts you wrote/i);
+  await assert.rejects(m.act({ id: 1 }, me, { do: 'make', post: 'DeepClean', option: 110 }), /only the notes you wrote/i);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'make', post: 'MyNote', option: 999 }), Say);
   const r = await m.act({ id: 1 }, me, { do: 'make', post: 'MyNote', option: 110, user: 'R201' });
   assert.strictEqual(asked.length, 1);
@@ -116,7 +116,7 @@ test('a new version is saved only as the member read it, with the post\'s own li
   const L = ledger(), { m, published } = app(L);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'save', post: 'MyNote', text: 'Four hours', version: 1 }), /changed since/i);
   await assert.rejects(m.act({ id: 1 }, me, { do: 'save', post: 'MyNote', text: 'Four hours\n@Grumo too', version: 9503 }), /begins with a reference/i);
-  await assert.rejects(m.act({ id: 1 }, me, { do: 'save', post: 'DeepClean', text: 'x y', version: 9501 }), /only the posts you wrote/i);
+  await assert.rejects(m.act({ id: 1 }, me, { do: 'save', post: 'DeepClean', text: 'x y', version: 9501 }), /only the notes you wrote/i);
   const same = await m.act({ id: 1 }, me, { do: 'save', post: 'MyNote', text: 'Deep clean takes four hours', version: 9503 });
   assert.ok(same.same && !published.length, 'nothing changed, nothing written');
   const r = await m.act({ id: 1 }, me, { do: 'save', post: 'MyNote', text: 'A deep clean takes four hours.', version: 9503 });

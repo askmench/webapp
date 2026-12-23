@@ -6,12 +6,12 @@
      drawn again each time the ledger moves. */
   const ds = { data: null, pre: null, one: null, busy: '', said: '', from: '', to: '' };
   const dsKind = k => k === 'fact' ? Tx('SayFact', "Fact") : k === 'decision' ? Tx('SayDecision', "Decision") : k === 'task' ? Tx('SayTask', "Task") : Tx('SayOpenQuestion', "Open question");
-  const dsFrom = s => s.kind === 'post' ? (s.post ? '<a class="u" href="/' + esc(s.post) + '">#' + esc(s.post) + '</a>' : Hx('SayAPostThatIsGone', "A post that is gone")) : s.kind === 'web' ? '<span>' + esc(s.url) + '</span>' : Hx('SayWordsYouPasted', "Words you pasted");
+  const dsFrom = s => s.kind === 'post' ? (s.post ? '<a class="u" href="/' + esc(s.post) + '">#' + esc(s.post) + '</a>' : Hx('SayANoteThatIsGone', "A note that is gone")) : s.kind === 'web' ? '<span>' + esc(s.url) + '</span>' : Hx('SayWordsYouPasted', "Words you pasted");
   function dsPre(p) {
     return '<div class="agnew kspre dspre"><h2 class="sec"><span>' + Hx('SayToBeRead', "To be read") + '</span></h2>'
       + '<p class="ksn"><b>' + esc(p.title || '') + '</b></p>'
-      + '<p class="ksn"><span class="dim">' + (p.kind === 'post' ? (p.posts === 1 ? Hx('Say1Post8i4v', "1 post") : Hx('SayPosts47n1', "{} posts", n(p.posts))) + ', ' : '') + Hx('SayCharactersAboutTokensToRead7n9n', "{} characters, about {} tokens to read", n(p.chars), n(p.tokens)) + '</span></p>'
-      + '<p class="ksn">' + Hx('SayOneQuestionToPaidWithYourOwnKeyWhatItTakesIs21db', "One question to {}, paid with your own key. What it takes is written on the post it makes.", '<b>' + esc(p.model.name) + '</b>') + (p.model.dflt ? ' <span class="dim">' + Hx('SayItIsYourDefaultAI0bdz', "It is your default AI.") + '</span>' : '') + '</p>'
+      + '<p class="ksn"><span class="dim">' + (p.kind === 'post' ? (p.posts === 1 ? Hx('Say1Note43ly', "1 note") : Hx('SayNotes6vfv', "{} notes", n(p.posts))) + ', ' : '') + Hx('SayCharactersAboutTokensToRead7n9n', "{} characters, about {} tokens to read", n(p.chars), n(p.tokens)) + '</span></p>'
+      + '<p class="ksn">' + Hx('SayOneQuestionToPaidWithYourOwnKeyWhatItTakesIs0soj', "One question to {}, paid with your own key. What it takes is written on the note it makes.", '<b>' + esc(p.model.name) + '</b>') + (p.model.dflt ? ' <span class="dim">' + Hx('SayItIsYourDefaultAI0bdz', "It is your default AI.") + '</span>' : '') + '</p>'
       + (p.cut ? '<p class="err">' + Hx('SayItIsLongerThanOneReadingTakesTheFirstCharact8j1s', "It is longer than one reading takes: the first {} characters are read, and the rest is left out.", n(p.chars)) + '</p>' : '')
       + (p.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayNotEveryoneCanReadThisWhatYouKeepFromItIsLim4rbc', "Not everyone can read this. What you keep from it is limited to you.") + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'
@@ -27,17 +27,17 @@
         : '<p class="dim">' + Hx('SayItFoundNothingWorthKeepingInWhatItRead8fve', "It found nothing worth keeping in what it read.") + '</p>')
       + (open ? (o.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatItReadIsNotOpenToEveryoneSoWhatYouKeepIs15f8', "What it read is not open to everyone, so what you keep is limited to you.") + '</p>'
           : fl('dsalone', W('WhoCanReadIt'), '<select class="field" id="dsalone" name="alone">' + menuOpts('WhoCanReadIt', '1') + '</select>',
-            Hx('SayOnlyYouYourAIsAreToldAKeptFactForPostsOnlyYo4ouh', "Only you: your AIs are told a kept fact for posts only you can read. Everyone: it is told for any post of yours, and anyone can open it.")))
-        + '<p class="hint">' + Hx('SayAFactOrADecisionIsKeptAsMemoryYourAIsAreTold6zbr', "A fact or a decision is kept as memory your AIs are told. A task is kept as a task. An open question is kept as a post.") + (o.source.kind === 'post' ? ' ' + Hx('SayEachLeadsBackToThePostThatWasRead07wg', "Each leads back to the post that was read.") : '') + '</p>' : '')
+            Hx('SayOnlyYouYourAIsAreToldAKeptFactForNotesOnlyYo8opz', "Only you: your AIs are told a kept fact for notes only you can read. Everyone: it is told for any note of yours, and anyone can open it.")))
+        + '<p class="hint">' + Hx('SayAFactOrADecisionIsKeptAsMemoryYourAIsAreTold66q0', "A fact or a decision is kept as memory your AIs are told. A task is kept as a task. An open question is kept as a note.") + (o.source.kind === 'post' ? ' ' + Hx('SayEachLeadsBackToTheNoteThatWasRead84qv', "Each leads back to the note that was read.") : '') + '</p>' : '')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-dsclose>' + Hx('SayClose', "Close") + '</button>' + (open ? '<button class="btn">' + Hx('SayKeepWhatIsTicked', "Keep what is ticked") + '</button>' : '') + '</div></form>';
   }
   function dsHtml(d) {
     const model = d.connected ? agModel(ds.to, d.choices, 'id="dsto" name="to" aria-label="' + Hx('SayTheModelThatReads', "The model that reads") + '"') : '';
     return appHead('Distill') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (ds.one ? dsOne(ds.one) : ds.pre ? dsPre(ds.pre) : '<form class="agnew dsnew" data-dsread novalidate><h2 class="sec"><span>' + Hx('SayDistillSomething', "Distill something") + '</span></h2>'
-        + fl('dsfrom', Tx('SayWhatToRead', "What to read"), '<textarea class="field" id="dsfrom" name="from" rows="3" maxlength="' + d.most.paste + '" placeholder="' + Hx('SayTheHashtagOfAPostAWebAddressOrTheWordsThemse3cl3', "The #hashtag of a post, a web address, or the words themselves") + '">' + esc(ds.from) + '</textarea>',
-          Hx('SayAPostIsReadWithTheConversationOrTheDocumentI4nvu', "A post is read with the conversation or the document it is in. Nothing is asked of a model until you have seen what will be read."))
-        + (d.connected ? fl('dsto', Tx('SayReadBy', "Read by"), model) : '<p class="hint">' + Hx('SayItReadsOnceYouHaveConnectedAnAIAppWithYourOw7zt8', "It reads once you have connected an AI app with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+        + fl('dsfrom', Tx('SayWhatToRead', "What to read"), '<textarea class="field" id="dsfrom" name="from" rows="3" maxlength="' + d.most.paste + '" placeholder="' + Hx('SayTheHashtagOfANoteAWebAddressOrTheWordsThemse11pj', "The #hashtag of a note, a web address, or the words themselves") + '">' + esc(ds.from) + '</textarea>',
+          Hx('SayANoteIsReadWithTheConversationOrTheDocumentI0p85', "A note is read with the conversation or the document it is in. Nothing is asked of a model until you have seen what will be read."))
+        + (d.connected ? fl('dsto', Tx('SayReadBy', "Read by"), model) : '<p class="hint">' + Hx('SayItReadsOnceYouHaveConnectedAnAIModelWithYour91p6', "It reads once you have connected an AI model with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
         + '<p class="err" data-msg role="alert">' + esc(ds.said) + '</p>' + (ds.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ds.busy) + '</p>' : '')
         + '<div class="dlgbtns"><button class="btn line"' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + Hx('SaySeeWhatWillBeRead', "See what will be read") + '</button></div></form>')
       + '<h2 class="sec"><span>' + Hx('SayYourDistillations', "Your distillations") + '</span></h2>'
@@ -45,8 +45,8 @@
           + '<p class="dim ksfrom">' + icon(x.source.kind === 'web' ? 'globe' : x.source.kind === 'post' ? 'comments' : 'paste') + ' ' + dsFrom(x.source) + '</p></div></div>'
           + '<div class="agr aga"><span class="dim">' + (x.pieces === 1 ? Hx('Say1Piece2sqq', "1 piece") : Hx('SayPieces4b90', "{} pieces", n(x.pieces))) + ' · ' + Hx('SayKept5zx5', "{} kept", n(x.kept)) + ' · ' + esc(x.by.name) + '</span><span>'
           + '<button type="button" class="btn small line" data-dsopen="' + esc(x.post) + '">' + icon('list-check') + ' ' + Hx('SayOpen', "Open") + '</button> <button type="button" class="btn small line" data-dsremove="' + esc(x.post) + '">' + icon('xmark') + ' ' + Hx('SayTakeOffTheList', "Take off the list") + '</button></span></div></article>').join('')
-        : empty(Tx('SayYouHaveDistilledNothingYet', "You have distilled nothing yet"), Tx('SayPointItAtAPostAWebPageOrWordsAboveOneOfYourM859v', "Point it at a post, a web page or words above. One of your models reads it and hands you the pieces worth keeping.")))
-      + '<p class="hint">' + Hx('SayNotBuiltYetAPieceDoesNotReferenceThePeoplePl39h2', "Not built yet: a piece does not reference the people, places and things it is about as users, and a file is distilled once it is a document in {}.", '<a class="u" href="' + urlOf('knowledgesources') + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
+        : empty(Tx('SayYouHaveDistilledNothingYet', "You have distilled nothing yet"), Tx('SayPointItAtANoteAWebPageOrWordsAboveOneOfYourM6fn1', "Point it at a note, a web page or words above. One of your models reads it and hands you the pieces worth keeping.")))
+      + '<p class="hint">' + Hx('SayNotBuiltYetAPieceDoesNotReferenceThePeoplePl34rf', "Not built yet: a piece does not reference the people, places and things it is about as sources, and a file is distilled once it is a document in {}.", '<a class="u" href="' + urlOf('knowledgesources') + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
   }
   views.distill = async () => {
     if (!ME) return signInFirst();

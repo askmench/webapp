@@ -166,7 +166,7 @@ const why = (status, who, data) => {
     : t === 'busy' ? Sx('SayIsTakingNoMoreRequestsFromThisKeyForNowTryAg60bt', "{} is taking no more requests from this key for now. Try again in a minute", who)
     : t === 'key' ? Sx('SayDidNotAcceptThatKeyCheckThatItIsCopiedWholeA3lhf', "{} did not accept that key. Check that it is copied whole and still active", who)
     : status === 404 ? Sx('SayDoesNotOfferThatModelToThisKey11jh', "{} does not offer that model to this key", who)
-    : status === 413 ? Sx('SayFoundThePostAndItsFilesTooLargeToReadAtOnce095y', "{} found the post and its files too large to read at once", who)
+    : status === 413 ? Sx('SayFoundTheNoteAndItsFilesTooLargeToReadAtOnce0o2p', "{} found the note and its files too large to read at once", who)
     : status === 0 ? Sx('SayCouldNotBeReachedOrTookTooLongToAnswerTryAga2nmn', "{} could not be reached, or took too long to answer. Try again in a moment", who)
     : Sx('SayAnsweredWithAnErrorTryAgainInAMoment7pi6', "{} answered with an error ({}). Try again in a moment", who, status);
 };
@@ -1048,7 +1048,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (r && r.error) { l.error = r.error; if (r.trouble) l.trouble = r.trouble; else delete l.trouble; }
   }
   async function stateOf(me, userId) { const app = (await apps()).find(a => a.id === N(userId)); return app ? state(me, app) : null; }
-  const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say(Sx('SayThatIsNotOneOfTheAIApps3n4y', "That is not one of the AI apps")); return app; };
+  const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say(Sx('SayThatIsNotOneOfTheAIModels3n4r', "That is not one of the AI models")); return app; };
 
   async function write(work) {
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -1057,7 +1057,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : 'far fa-robot';
-  const about = app => 'A ' + app.name + ' key connected to Mench by its member, who named it. Their posts that reference @' + app.handle + ' are answered with it. Its key is a private value.';
+  const about = app => 'A ' + app.name + ' key connected to Mench by its member, who named it. Their notes that reference @' + app.handle + ' are answered with it. Its key is a private value.';
   // the model it answers with: the value of its link under its app, written again when it changes
   async function modelLink(run, site, by, appId, connId, model) {
     for (const r of await live(run, appId, connId)) await add(run, site, by, VOID, { voids: N(r.id) });
@@ -1296,14 +1296,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (have) return { id: N(have.id), handle: have.handle };
       let [list] = listId ? [{ id: listId }] : [];
       if (!list) {
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, USER, '@' + listHandle + '\nfar fa-at\n' + app.name + ' Versions\nEach model of ' + app.name + ' that has answered on Mench, as a user of its own.']);
+        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, USER, '@' + listHandle + '\nfar fa-at\n' + app.name + ' Versions\nEach model of ' + app.name + ' that has answered on Mench, as a source of its own.']);
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, app.id, INCLUDE, app.id, id]);
         list = { id };
       }
       let listed = null;
       if (key && app.service && app.service.listing) { try { listed = await app.service.listing(key, model); } catch (e) { listed = null; } }
       const name = (listed && listed.name) || model.slice(0, 120);
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, USER, '@' + handle + '\n' + (app.cover || 'far fa-robot') + '\n' + name + '\nThe model ' + model.slice(0, 120) + ' of ' + app.name + '. It answers posts that reference @' + app.handle + ' or this user, with the key of the member who asks.']);
+      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, USER, '@' + handle + '\n' + (app.cover || 'far fa-robot') + '\n' + name + '\nThe model ' + model.slice(0, 120) + ' of ' + app.name + '. It answers notes that reference @' + app.handle + ' or this source, with the key of the member who asks.']);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, app.id, INCLUDE, list.id, id, listed && listed.name ? model : null]);
       let priced = 0;
       if (listed) {
@@ -1425,7 +1425,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         if (named) { dup.push({ model: String(m.id), handle: named.handle, why: 'name' }); continue; }
         const twin = twinAmong(routes.filter(r => !made.some(x => x.id === r.id) && !rows.some(x => N(x.user_out) === r.id)), m.id);
         if (twin) {
-          const cover = icon, bio = name + ', made by ' + maker + ' (' + m.id + '). Reference @' + twin.handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.';
+          const cover = icon, bio = name + ', made by ' + maker + ' (' + m.id + '). Reference @' + twin.handle + ' in a note and this version answers it, with your own key for @' + app.handle + '.';
           await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, twin.id, twin.version, '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio]);
           await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, twin.link]);
           // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
@@ -1438,7 +1438,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         let handle = base;
         for (let i = 2; (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
         const cover = !PLAIN.has(icon) ? icon : kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
-        const bio = kind === 'chat' ? name + ', made by ' + maker + ' (' + m.id + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.'
+        const bio = kind === 'chat' ? name + ', made by ' + maker + ' (' + m.id + '). Reference @' + handle + ' in a note and this version answers it, with your own key for @' + app.handle + '.'
           : name + ', made by ' + maker + ' (' + m.id + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app.handle + ', with your own key.';
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
         made.push({ id: N(id), handle, name, model: String(m.id), created: m.created || 0 });
@@ -1741,7 +1741,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     let why = '';
     try {
       const g = await guardOf(me, spaces), keep = await keepOf(input.id, m), leads = await leadsOf(me, w.id, shared);
-      if (keep === null) { why = Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked"); return; }
+      if (keep === null) { why = Sx('SayThisNoteCarriesALimitAnAnswerCouldNotKeepSoN0enb', "This note carries a limit an answer could not keep, so nothing was asked"); return; }
       const names = await pub.lookup(q, [w.body, ...steps.map(x => x.body)], []), wTitle = (pub.named(String(w.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140);
       for (const [i, step] of steps.entries()) {
         if (!may()) { why = manySays(); break; }
@@ -2037,7 +2037,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     { const dfltApp = all.find(a => a.dflt && refs.includes(a.id));
       if (dfltApp) { const d = await features.defaultOf(me).catch(() => null);
         if (d) { add(d.app.id, d.model || LATEST); last.set(me.id + ':' + dfltApp.id, { ok: true, at: Date.now(), post: p.hashtag }); }
-        else last.set(me.id + ':' + dfltApp.id, { ok: false, at: Date.now(), error: Sx('SayYouHaveNoDefaultAIYetConnectAnAIAppWithYourO85cj', "You have no default AI yet: connect an AI app with your own key and it becomes your default") }); } }
+        else last.set(me.id + ':' + dfltApp.id, { ok: false, at: Date.now(), error: Sx('SayYouHaveNoDefaultAIYetConnectAnAIModelWithYou8mns', "You have no default AI yet: connect an AI model with your own key and it becomes your default") }); } }
     // Model Arena (apps/7694832.js): a post that references @AIReview or @AIConsensus asks the AI apps beside it to review or to
     // sum up. The version whose answer it replies to is not asked for that (it would review itself) unless its app is
     // referenced; with no AI app beside the command, the member's Default AI is asked
@@ -2056,7 +2056,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         // a reply to an answer written as the agent is the agent's to answer: the version that wrote that answer is not asked beside it
         if (!refs.includes(ag.id) || replied.length) { for (const v of named) if (replied.includes(N(v.id))) { const set = want.get(N(v.app)); if (set) { set.delete(String(v.name)); if (!set.size) want.delete(N(v.app)); } } replied.length = 0; }
         if (d) { add(d.app.id, d.model || LATEST); agentAsked = { agent: ag, app: d.app.id, model: d.model || '' }; last.set(me.id + ':' + ag.id, { ok: true, at: Date.now(), post: p.hashtag }); }
-        else last.set(me.id + ':' + ag.id, { ok: false, at: Date.now(), error: Sx('SayHasNoModelToAnswerWithConnectAnAIAppWithYour4r7o', "@{} has no model to answer with: connect an AI app with your own key first", ag.handle) }); } }
+        else last.set(me.id + ':' + ag.id, { ok: false, at: Date.now(), error: Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no model to answer with: connect an AI model with your own key first", ag.handle) }); } }
     // A command with no AI beside it (Shervin, 22 December 2026, 1:27 pm: "Let an AI command alone get an answer"): the
     // writer's Default AI answers, as if the note had named it. By everything the note references and answers: one that names
     // or answers an AI, or an agent, is theirs, and a command an edit adds to such a note asks nobody a second time
@@ -2097,7 +2097,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const agent = all.find(a => a.makes === kind && refs.includes(a.id)); if (!agent) continue;
       let any = false;
       for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await heldX(a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
-      last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: kind === 'video' ? Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesVideo3hu0', "None of the AI apps you have connected makes video") : Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesPictures3m20', "None of the AI apps you have connected makes pictures") });
+      last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: kind === 'video' ? Sx('SayNoneOfTheAIModelsYouHaveConnectedMakesVideo7h51', "None of the AI models you have connected makes video") : Sx('SayNoneOfTheAIModelsYouHaveConnectedMakesPictur5r8e', "None of the AI models you have connected makes pictures") });
     }
     const ready = [];
     for (const [appId, asks] of want) {
@@ -2127,7 +2127,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
     const m = await marks(), keep = await keepOf(p.id, m);
     if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
-      for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked") });
+      for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisNoteCarriesALimitAnAnswerCouldNotKeepSoN0enb', "This note carries a limit an answer could not keep, so nothing was asked") });
       return [];
     }
     // Guardrails (guard.js): a post that holds a word its writer never sends is sent to no AI. Said at once to whoever
@@ -2679,14 +2679,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]);
     const [u] = await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [String(body && body.to || '').replace(/^@/, '').slice(0, 60)]);
-    if (!u) throw new Say(Sx('SayNoSuchUser', "No such user"));
+    if (!u) throw new Say(Sx('SayNoSuchSource', "No such source"));
     const all = await apps(), app = all.find(a => a.id === N(u.id));
     let type = app ? t[B.appBudget] : 0;
     if (!app) { const [v] = await q(`SELECT 1 FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
         JOIN mench.links lu ON lu.user_in = x.id AND lu.user_out = $2 AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL
       WHERE lv.user_in = ANY($1::bigint[]) AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL LIMIT 1`, [all.map(a => a.id), u.id, INCLUDE]);
       if (v) type = t[B.modelBudget]; }
-    if (!type) throw new Say(Sx('SayALimitIsSetOnAnAIAppOrOneOfItsModels8w22', "A limit is set on an AI app or one of its models"));
+    if (!type) throw new Say(Sx('SayALimitIsSetOnAnAIModelOrOneOfItsVersions3okz', "A limit is set on an AI model or one of its versions"));
     const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), value = typed === '' ? null : Number(typed);
     if (value !== null && !(Number.isFinite(value) && value > 0 && value < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
     const kept = value === null ? null : String(Math.round(value * 100) / 100);
@@ -3165,7 +3165,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function threadSave(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!row || await readAs(row, me) === null) throw new Say(Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open"));
+    if (!row || await readAs(row, me) === null) throw new Say(Sx('SayThatNoteIsNotOneYouCanOpen', "That note is not one you can open"));
     const t = await threadOf(me, N(row.id)); if (!t) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
     let chains = 0;
     if (body.text !== undefined) {
@@ -3183,7 +3183,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (body.pins !== undefined && t.at[threads.BORN.pin]) {
       const want = [];
       for (const h of threads.pinsFrom(Array.isArray(body.pins) ? body.pins.join(' ') : body.pins)) { const [b] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [h]);
-        if (!b || await readAs(b, me) === null) throw new Say(Sx('SayIsNotAPostYouCanOpenSoItCannotBePinned8q29', "#{} is not a post you can open, so it cannot be pinned", h)); want.push(N(b.id)); }
+        if (!b || await readAs(b, me) === null) throw new Say(Sx('SayIsNotANoteYouCanOpenSoItCannotBePinned0ucc', "#{} is not a note you can open, so it cannot be pinned", h)); want.push(N(b.id)); }
       chains += await write(async run => { let n = 0;
         const had = await run(`SELECT id, post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND num = $3 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [t.at[threads.BORN.pin], me.id, t.root]);
         for (const l of had) if (!want.includes(N(l.post_out))) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); n++; }
@@ -3513,7 +3513,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       for (const c of (offAsk.all || []).filter(x => !via.rank && x.asks !== 'offrecord' && (x.of || askedList.some(y => y.id === x.id)))) said.push('@' + c.handle + ' ' + Sx('SayAnsweredThisWayBecauseTheNoteAsksForIt2pnv', "answered this way because the note asks for it"));      // what the note asked of the answer is said on it: whoever reads an answer that only argues against knows that it was asked to
       if (offRecord && offAsk.handles && offAsk.handles.offrecord) said.push('@' + offAsk.handles.offrecord + ' ' + harness.offRecordSays());      // asked off the record: said on the answer, as every choice made for it is
       if (tmUsed.length && tm && tm.at[threads.BORN.feature]) { const [tu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [tm.at[threads.BORN.feature]]);      // what it was told of its conversation, said as every kind told is
-        if (tu) said.push('@' + tu.handle + ' ' + Sx('SayToldWhatItsMemberKeepsOfThisConversation2q9f', "told what its member keeps of this conversation: {}", [tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? Sx('SayItsSummary1c1e', "its summary") : '', tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0) > 0 ? Sx('SayPinnedPosts2gdw', "{} pinned posts", tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0)) : ''].filter(Boolean).join(', '))); }
+        if (tu) said.push('@' + tu.handle + ' ' + Sx('SayToldWhatItsMemberKeepsOfThisConversation2q9f', "told what its member keeps of this conversation: {}", [tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? Sx('SayItsSummary1c1e', "its summary") : '', tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0) > 0 ? Sx('SayPinnedNotes60dp', "{} pinned notes", tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0)) : ''].filter(Boolean).join(', '))); }
       for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
       { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.users.mask) said.push('@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }
       if (held && g.set.users.neverAnswer) said.push('@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held));
@@ -3580,7 +3580,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // a post's own words: without the agent it asks, and without the lines that only reference
     const saidIn = async body => pub.named(String(body || ''), await pub.lookup(q, [body], [])).replace(agent ? new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi') : /$^/, ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
     const words = await saidIn(p.body);
-    if (!words) return fail(kind === 'video' ? Sx('SaySayInThePostWhatTheVideoShouldShow', "Say in the post what the video should show") : Sx('SaySayInThePostWhatThePictureShouldShow', "Say in the post what the picture should show"));
+    if (!words) return fail(kind === 'video' ? Sx('SaySayInTheNoteWhatTheVideoShouldShow', "Say in the note what the video should show") : Sx('SaySayInTheNoteWhatThePictureShouldShow', "Say in the note what the picture should show"));
     const tree = await treeOf(me, p, limited), over = talks.fit((await talkOver(me, p, limited)).notes.slice(-1)).notes[0], about = over && !over.hidden ? [over.words, ...over.ideas.filter(x => !over.idea || x.hashtag === over.idea).map(x => x.words)].join('\n\n').slice(0, 1500) : '';
     const words0 = skill('MakeWhatANoteDescribes', { words: words.slice(0, tree.text || about ? 1500 : 3000), video: kind === 'video', tree: [about, tree.text].filter(Boolean).join('\n\n') }).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
     // Guardrails (guard.js): the words a picture is made from are sent to a model too
@@ -3646,14 +3646,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguageToTranslateInto', "Choose a language to translate into"));
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-    if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say(Sx('SayThatPostDoesNotExist', "That post does not exist"));
-    if (!p.open) throw new Say(Sx('SayALimitedPostIsNotTranslatedItsTranslationWou08ye', "A limited post is not translated: its translation would be open to everyone"));
+    if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say(Sx('SayThatNoteDoesNotExist', "That note does not exist"));
+    if (!p.open) throw new Say(Sx('SayALimitedNoteIsNotTranslatedItsTranslationWou0bo3', "A limited note is not translated: its translation would be open to everyone"));
     const had = (await translationsOf(p.id)).find(t => t.lang.handle.toLowerCase() === to.handle.toLowerCase());
     if (had) return { ok: true, hashtag: had.hashtag, existing: true };
     const own = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [p.id])).map(r => N(r.user_in)).filter(id => L.ids.has(id));
     if ((own.length ? own.includes(to.id) : to.code === 'en')) throw new Say(Sx('SayIsAlreadyIn7zx0', "#{} is already in {}", p.hashtag, to.name));
     const connected = await mine(me);
-    if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstTranslation5tye', "Connect an AI app with your own key first: translations are made with it"));
+    if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTranslati3wqm', "Connect an AI model with your own key first: translations are made with it"));
     const app = connected.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
@@ -3710,7 +3710,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
-    if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it"));
+    if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it"));
     const app = connected.find(a => a.handle.toLowerCase() === String(want || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
@@ -3785,9 +3785,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function converse(site, me, { app: name, system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No member to ask for") };
     const want = String(name || '').replace(/^@/, '').toLowerCase(), connected = await mine(me), app = connected.find(a => a.handle.toLowerCase() === want) || (want ? null : connected[0]);
-    if (!app) return { error: Sx('SayTheAIAppTheAssistantAnswersWithIsNotConnecte7egn', "The AI app the assistant answers with is not connected with its member's own key any more"), gone: true };
+    if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The AI model the assistant answers with is not connected with its member's own key any more"), gone: true };
     const h = await held(q, me, app.id);
-    if (!h) return { error: Sx('SayTheAIAppTheAssistantAnswersWithIsNotConnecte7egn', "The AI app the assistant answers with is not connected with its member's own key any more"), gone: true };
+    if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The AI model the assistant answers with is not connected with its member's own key any more"), gone: true };
     if (!within(talked, me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
     const model = await latest(me, app, h);
@@ -3933,7 +3933,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // somebody made it meanwhile. Only what that reading named can be asked for. { handles, made }
   async function draftThings(site, me, { names }) {
     const last = me && lastRead.get(me.id);
-    if (!last || Date.now() - last.at > 1800000) throw new Say(Sx('SayThatReadingIsNoLongerHerePressPublishAgainTo7w04', "That reading is no longer here. Press Publish again to read the post afresh"));
+    if (!last || Date.now() - last.at > 1800000) throw new Say(Sx('SayThatReadingIsNoLongerHerePressPublishAgainTo34oj', "That reading is no longer here. Press Publish again to read the note afresh"));
     const want = new Set((Array.isArray(names) ? names : []).slice(0, 40).map(n => ranking.key(n))), chosen = last.things.filter(t => want.has(ranking.key(t.name)));
     if (!chosen.length) return { ok: true, handles: [], made: 0 };
     const fresh = chosen.filter(t => !t.found);
@@ -4027,7 +4027,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const v of named) add(N(v.app), String(v.name), replied.includes(N(v.id)) ? 'reply' : 'named');
     { const dfltApp = all.find(a => a.dflt && refs.includes(a.id));
       if (dfltApp) { const dv = await features.defaultOf(me).catch(() => null);
-        if (dv) add(dv.app.id, dv.model || LATEST, 'default'); else say(dfltApp.handle, Sx('SayYouHaveNoDefaultAIYetConnectAnAIAppWithYourO85cj', "You have no default AI yet: connect an AI app with your own key and it becomes your default")); } }
+        if (dv) add(dv.app.id, dv.model || LATEST, 'default'); else say(dfltApp.handle, Sx('SayYouHaveNoDefaultAIYetConnectAnAIModelWithYou8mns', "You have no default AI yet: connect an AI model with your own key and it becomes your default")); } }
     if (all.some(a => (a.asks === 'review' || a.asks === 'consensus') && refs.includes(a.id))) { drop(); if (!want.size) { const dv = await features.defaultOf(me).catch(() => null); if (dv) add(dv.app.id, dv.model || LATEST, 'default'); } }
     let agent = null;
     { const made = await agents.mine(me).catch(() => []);
@@ -4036,7 +4036,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (ag) { const dv = await agents.modelOf(me, ag).catch(() => null);
         if (!refs.includes(ag.id) || replied.length) drop();
         if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = ag; }
-        else say(ag.handle, Sx('SayHasNoModelToAnswerWithConnectAnAIAppWithYour4r7o', "@{} has no model to answer with: connect an AI app with your own key first", ag.handle)); }
+        else say(ag.handle, Sx('SayHasNoModelToAnswerWithConnectAnAIModelWithYo8qdr', "@{} has no model to answer with: connect an AI model with your own key first", ag.handle)); }
       // a command with no AI beside it: the writer's Default AI, as wakeApps has it
       if (!ag && !want.size && commands.alone(all, d.mentions)) { const others = [...d.mentions, ...replied].filter(id => !all.some(a => a.id === id));
         const theirs = (await writersOf(others, all).catch(() => [])).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false), dv = theirs ? null : await features.defaultOf(me).catch(() => null);
@@ -4079,7 +4079,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const cut = harness.most(ready, set.maxModels, r => scores.has(r.app.id + ':' + r.h.model) ? scores.get(r.app.id + ':' + r.h.model) : null), of = ready.length;
       ready = cut.kept;
       const field = (await titles([harness.BORN.maxModels]))[harness.BORN.maxModels] || '', f0 = (await idsOf(q, [harness.BORN.maxModels]))[harness.BORN.maxModels], [u] = f0 ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [f0]) : [];
-      say(u ? u.handle : 'AIMaxModels', set.inNote.maxModels ? Sx('SayOfTheModelsThisNoteAsksWouldAnswerTheBestSco4uv7', "{} of the {} models this note asks would answer, the best scored among them: it says so itself ({}).", cut.kept.length, of, field) : Sx('SayOfTheModelsThisPostAsksWouldAnswerTheBestSco4e22', "{} of the {} models this post asks would answer, the best scored among them: {} in your profile says so.", cut.kept.length, of, field));
+      say(u ? u.handle : 'AIMaxModels', set.inNote.maxModels ? Sx('SayOfTheModelsThisNoteAsksWouldAnswerTheBestSco4uv7', "{} of the {} models this note asks would answer, the best scored among them: it says so itself ({}).", cut.kept.length, of, field) : Sx('SayOfTheModelsThisNoteAsksWouldAnswerTheBestSco0w4j', "{} of the {} models this note asks would answer, the best scored among them: {} in your profile says so.", cut.kept.length, of, field));
     }
     if (asks.unread.length) return { ...out, stop: commands.unreadSays(asks.unread[0]) };      // a value one of its commands cannot be read by: nobody would be asked
     const b = await budgetOf(me, f, set);

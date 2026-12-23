@@ -92,12 +92,12 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
   // What is to be read: { from, title, text, chars, cut, posts, limited, post, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
     const at = pointed(typed);
-    if (at.from === 't') { const text = whole(at.text).trim(); if (text.length < 40) throw new Say(Sx('SayPointItAtAPostByItsHashtagAWebAddressOrPaste6z7p', "Point it at a post by its #hashtag, a web address, or paste the words to read: 40 characters at least"));
+    if (at.from === 't') { const text = whole(at.text).trim(); if (text.length < 40) throw new Say(Sx('SayPointItAtANoteByItsHashtagAWebAddressOrPaste6qto', "Point it at a note by its #hashtag, a web address, or paste the words to read: 40 characters at least"));
       return { from: 't', title: oneLine(text.split('\n')[0], MOST.title), text: text.slice(0, MOST.paste), chars: Math.min(text.length, MOST.paste), cut: Math.max(0, text.length - MOST.paste), posts: 0, limited: false }; }
     if (at.from === 'w') { if (!fetch) return { from: 'w', url: at.url }; const got = await knowledge.fetched(me, at.url), text = got.parts.join('\n\n');
       return { from: 'w', url: got.url, title: oneLine(got.title, MOST.title), text: text.slice(0, MOST.read), chars: Math.min(text.length, MOST.read), cut: Math.max(0, text.length - MOST.read) + (got.over ? 1 : 0), posts: 0, limited: false }; }
     const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [at.tag]);
-    if (!p) throw new Say(Sx('SayThereIsNoPost1fme', "There is no post #{}", at.tag));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", at.tag));
     // the conversation or the document the post is in: from its first post down, by what answers a post and what a post leads to
     const chain = await ai.chainUp(N(p.id)), root = chain[chain.length - 1], order = [root], seen = new Set(order);
     for (let i = 0; i < order.length && order.length < MOST.posts; i++) {
@@ -115,10 +115,10 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
       const piece = '#' + r.hashtag + ' by @' + r.handle + ':\n' + String(words).slice(0, MOST.each);
       if (size + piece.length > MOST.read) { cut++; continue; }
       parts.push(piece); size += piece.length + 2; read++; if (lim.has(id)) limited = true; }
-    if (!read) throw new Say(Sx('SayThatPostIsNotYoursToRead', "That post is not yours to read"));
+    if (!read) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
     return { from: 'p', post: root, title, text: parts.join('\n\n'), chars: size, cut, posts: read, limited };
   }
-  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it")); return d; };
+  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
   const shownSource = src => ({ kind: src.from === 'p' ? 'post' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, posts: src.posts, limited: src.limited });
 
   // What would be read, and by whom: nothing is asked of a model, and nothing is written

@@ -188,7 +188,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       people: b.people, file: 'mench-basic-' + day + '.sql' };
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     const head = [
-      '-- A basic Mench: the schema and the users the code needs, to start a Mench of your own on an empty PostgreSQL database.',
+      '-- A basic Mench: the schema and the sources the code needs, to start a Mench of your own on an empty PostgreSQL database.',
       '-- Made ' + about.made + (commit ? ' from build ' + commit : '') + ' by the app @fork at mench.com/fork.',
       '-- ' + about.users + ' users, ' + about.posts + ' posts, ' + about.links + ' links, in ' + about.chains + ' chains. No member, no private value, no key.',
       '-- Load it once, into an empty database:   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + about.file,
@@ -273,7 +273,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       await client.query(`INSERT INTO mench.chains_${sfx} (${COLUMNS.join(', ')}) SELECT ${COLUMNS.join(', ')} FROM json_to_recordset($1::json)
         AS x(id bigint, time timestamptz, domain bigint, creator bigint, type bigint, user_in bigint, user_out bigint, post_in bigint, post_out bigint, num bigint, voids bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);
       for (const line of under(CACHES.join('\n'), sfx).split(/;\n/)) if (line.trim()) await client.query(line);
-      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error('@' + h + ' is the handle of a user every Mench starts with: choose another username'), { said: true });
+      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error('@' + h + ' is the handle of a source every Mench starts with: choose another username'), { said: true });
       // the first member, written through the fork's own append on the site it launches on, as a sign-up writes one
       const add = async (creator, c) => N((await client.query(`SELECT mench.append_${sfx}($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [N(site.id), creator, c.type || N(INCLUDE), c.user_in ?? null, c.user_out ?? null, c.value ?? null])).rows[0].id);
       const power = (await client.query(`SELECT id FROM mench.users_${sfx} WHERE lower(handle) = 'superpowerofideation' OR id = ANY($1::bigint[]) ORDER BY (lower(handle) = 'superpowerofideation') DESC LIMIT 1`, [[N(await born.idOf(q, 'SuperpowerOfIdeation').catch(() => 0))].filter(Boolean)])).rows[0];

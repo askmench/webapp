@@ -113,11 +113,11 @@ const waits = [(async () => {
   previewWith = () => ({ editing: true, problems: [], removes: [{ sign: '@', name: 'FixedPayoutCAD' }], refs: [{ sign: '@', name: 'FixedPayoutCAD', state: 'new' }, { sign: '@', name: 'French', state: 'new' }], language: { handle: 'French' } });
   s = await lv.save({}, shervin, 'FixedPayoutCAD', { changes: [{ post: 'CADClean1B1B', k: 0, was: '110', value: '125' }] });
   assert.deepStrictEqual([s.done, s.skipped.length, published.length], [0, 1, 0], 'an edit that would change more than the value is not made');
-  previewWith = () => { throw new Say('Only its author or an administrator can change a post'); };
+  previewWith = () => { throw new Say('Only its author or an administrator can change a note'); };
   s = await lv.save({}, shervin, 'FixedPayoutCAD', { changes: [{ post: 'CADClean1B1B', k: 0, was: '110', value: '125' }] });
-  assert.deepStrictEqual(s.skipped, [{ post: 'CADClean1B1B', why: 'Only its author or an administrator can change a post' }]);
+  assert.deepStrictEqual(s.skipped, [{ post: 'CADClean1B1B', why: 'Only its author or an administrator can change a note' }]);
   previewWith = null;
-  await assert.rejects(lv.save({}, shervin, 'FixedPayoutCAD', { changes: [{ post: 'CADClean1B1B', k: 0, was: '110', value: '125 @Shervin' }] }), e => e instanceof Say && /cannot name a user or a post/.test(e.message));
+  await assert.rejects(lv.save({}, shervin, 'FixedPayoutCAD', { changes: [{ post: 'CADClean1B1B', k: 0, was: '110', value: '125 @Shervin' }] }), e => e instanceof Say && /cannot name a source or a note/.test(e.message));
   await assert.rejects(lv.save({}, shervin, 'FixedPayoutCAD', { changes: [] }), e => e instanceof Say);
   await assert.rejects(lv.save({}, member, 'FixedPayoutCAD', { changes: [{ post: 'Theirs', k: 0, was: '70', value: '1' }] }), e => e instanceof Refuse);
   assert.strictEqual(published.length, 0);

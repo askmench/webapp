@@ -90,7 +90,7 @@
     e.preventDefault();
     const d = new FormData(form), btn = form.querySelector('[type=submit]');
     if (btn.disabled) return;
-    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForAUserThatExistsOrANameForANewOn2g3h', "Type @handle for a user that exists, or a name for a new one"));
+    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForASourceThatExistsOrANameForANew86w3', "Type @handle for a source that exists, or a name for a new one"));
     btn.disabled = true; sayIn(form, '');
     try {
       const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: d.get('who'), type: d.get('type'), value: d.get('value') });

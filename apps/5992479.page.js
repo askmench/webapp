@@ -44,6 +44,6 @@
       + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '</span></button></p>'
       + '<h2 class="sec"><span>' + Hx('SayChats', "Chats") + '</span><b>' + n(r.total) + '</b></h2>'
       + (r.rows.length ? '<ul class="rclist aclist" id="aclist">' + r.rows.map(acLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-aimore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInAPostOrPressTheButtonAbo7i4c', "Reference an AI agent in a post, or press the button above, and the conversation shows here.")))
+        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInANoteOrPressTheButtonAbo7azj', "Reference an AI agent in a note, or press the button above, and the conversation shows here.")))
       + (threads.length ? '<h2 class="sec"><span>' + Hx('SayByAgent', "By agent") + '</span><b>' + n(threads.length) + '</b></h2><ul class="rclist aclist">' + threads.map(t => '<li><a href="' + chatHref('ai:' + t.app.handle) + '">' + avatar(t.app, 's') + '<span class="acl">' + esc(t.app.name) + '</span><b class="dim">' + n(t.count) + '</b><time class="dim">' + (t.last && t.last.time ? ago(t.last.time) : '') + '</time></a></li>').join('') + '</ul>' : '');
   };

@@ -71,7 +71,7 @@ function parts(src, from = '') {
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
 // under the first. Each entry is in the shape registry.write() takes.
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
-  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
+  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a source, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
 // (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
@@ -120,17 +120,4 @@ function saidNow(word, user) {
   return now && now !== born ? now : null;
 }
 
-// Texts the site no longer says, whose users leave the ledger. The words of the first eleven menus became the names of their
-// entries on 21 December 2026 (menus.js), and the forty-three texts they had been were left with nothing to say. Shervin,
-// 22 December 2026, 1:07 am, asked whether to take them off: "Yes". A text said again one day is written again (server.js,
-// seedWords), and is not taken off while the site says it.
-const GONE = ('SayAIReplies3jtu SayAddToYourPost SayAllDates SayByCheckIn4xbe SayByName SayChat SayComingUpFirst ' +
-  'SayEachOneNamesThePieceItWaitsFor15g5 SayEmoji SayEveryoneCanReadIt SayFewestLiveChannelsFirst ' +
-  'SayHighestPriceFirst SayHowItWorks SayJustMe SayLicenseHolders SayLicenseRequired3usd SayLicenseSet43f4 ' +
-  'SayMostLiveChannelsFirst SayMostNeedingAttentionFirst SayMostRecent SayMyPayroll SayNewestBookedFirst ' +
-  'SayNotShownLive SayOnlyYouCanReadIt SayOrder SayPatterns SayPublic SayPutThemAllInOneOrder SayReadyToBuild ' +
-  'SayReplacedByHowThisPlatformWorks9e3u SayReply SayStayingToday SayTeamMembers SayTeamPayroll ' +
-  'SayTheyReadWhatTheLedgerAlreadyHolds5jv4 SayToRetire SayTodaysCheckIns5mro SayTodaysCheckOuts20yu ' +
-  'SayTomorrowsCheckIns3ovx SayUpload SayWaitingForYou SayWhoCanReadThisPost SayWorkingHereNow25wt').split(' ');
-
-module.exports = { GONE, EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };
+module.exports = { EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };

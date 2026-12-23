@@ -38,7 +38,7 @@
     if (!right || !side || getComputedStyle(side).display === 'none') return window.scrollTo(0, document.documentElement.scrollHeight);
     const over = right.getBoundingClientRect().bottom - window.innerHeight; if (over > 1) window.scrollBy(0, over); };
   const threadOf = key => /^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key);
-  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh401f', "A message is a post limited with {} to the people in its chat: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
+  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh43aw', "A message is a note limited with {} to the people in its chat: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public (Shervin, 7 December).
   // What a connection brought in sits in the same list (Shervin, 9 December): a conversation with a guest, an email thread,
@@ -158,7 +158,7 @@
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct messages")) + '</select>' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their conversations show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
-      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOnePostEachAsTheyWereFirstBroughtInP1c0s', "{} are still one post each, as they were first brought in. Press Update on the connection in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
+      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one note each, as they were first brought in. Press Update on the connection in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(list, at, box) {

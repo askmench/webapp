@@ -8,8 +8,8 @@ const Mench = (() => {
   /* ---------- SHA-256 (synchronous) ---------- */
   /* ---------- the seven kinds ---------- */
   const KINDS = [null,
-    { id: 1, key: 'user',    name: 'User',    shape: 'at',       says: 'creates a @user' },
-    { id: 2, key: 'post',    name: 'Post',    shape: 'hash',     says: 'creates a #post' },
+    { id: 1, key: 'user',    name: 'Source',  shape: 'at',       says: 'creates a @source' },
+    { id: 2, key: 'post',    name: 'Note',    shape: 'hash',     says: 'creates a #note' },
     { id: 3, key: 'follow',  name: 'Follow',  shape: 'circle',   says: '@ to @' },
     { id: 4, key: 'view',    name: 'View',    shape: 'triangle', says: '@ to #' },
     { id: 5, key: 'mention', name: 'Mention', shape: 'diamond',  says: '# to @' },
@@ -20,78 +20,78 @@ const Mench = (() => {
      [handle, kind, prefix, label, group, effect, live chains on mench.com on 3 Dec 2026]
      prefix: '' = bare @ or #, null = written by an action, never by markup */
   const TYPES = [
-    ['User', 1, null, 'User', 'Nodes', 'A person, agent, place, app, setting or link type', 17325],
-    ['Post', 2, null, 'Post', 'Nodes', 'A statement, question, step or answer', 46842],
+    ['User', 1, null, 'Source', 'Nodes', 'A person, agent, place, app, setting or link type', 17325],
+    ['Post', 2, null, 'Note', 'Nodes', 'A statement, question, step or answer', 46842],
 
-    ['ViewUser', 3, null, 'View user', 'User impressions', 'A profile was viewed', 56100],
-    ['ListUser', 3, null, 'List user', 'User impressions', 'A user was listed', 4887],
-    ['Include', 3, '', 'Include', 'User followers', 'Puts the user under that user: a group, a field, a label', 105454],
-    ['LocateUser', 3, '~', 'Locate user', 'User followers', 'Places the user at that entity', 294],
-    ['Admin', 3, '_', 'Admin', 'User followers', 'Makes that user an admin of this one', 0],
-    ['PinUser', 3, '^', 'Pin', 'User followers', 'Pins that user to the profile', 58],
-    ['Subscribe', 3, '*', 'Subscribe', 'User followers', 'Follow with every notification', 2],
-    ['Follow', 3, '+', 'Follow', 'User followers', 'Follow', 0],
-    ['Mute', 3, '-', 'Mute', 'User followers', 'Follow quietly', 0],
-    ['Block', 3, '!', 'Block', 'User followers', 'Blocks that user', 0],
-    ['IncludedAll', 3, ':', 'Included all', 'User limitations', 'Visible to people under every user marked this way', 0],
-    ['IncludedAny', 3, ';', 'Included any', 'User limitations', 'Visible to people under at least one', 27],
-    ['ExcludedAll', 3, '.', 'Excluded all', 'User limitations', 'Hidden from people under all of them', 0],
-    ['ExcludedAny', 3, ',', 'Excluded any', 'User limitations', 'Hidden from people under any of them', 0],
+    ['ViewUser', 3, null, 'View source', 'Source impressions', 'A profile was viewed', 56100],
+    ['ListUser', 3, null, 'List source', 'Source impressions', 'A source was listed', 4887],
+    ['Include', 3, '', 'Include', 'Source followers', 'Puts the source under that source: a group, a field, a label', 105454],
+    ['LocateUser', 3, '~', 'Locate source', 'Source followers', 'Places the source at that entity', 294],
+    ['Admin', 3, '_', 'Admin', 'Source followers', 'Makes that source an admin of this one', 0],
+    ['PinUser', 3, '^', 'Pin', 'Source followers', 'Pins that source to the profile', 58],
+    ['Subscribe', 3, '*', 'Subscribe', 'Source followers', 'Follow with every notification', 2],
+    ['Follow', 3, '+', 'Follow', 'Source followers', 'Follow', 0],
+    ['Mute', 3, '-', 'Mute', 'Source followers', 'Follow quietly', 0],
+    ['Block', 3, '!', 'Block', 'Source followers', 'Blocks that source', 0],
+    ['IncludedAll', 3, ':', 'Included all', 'Source limitations', 'Visible to people under every source marked this way', 0],
+    ['IncludedAny', 3, ';', 'Included any', 'Source limitations', 'Visible to people under at least one', 27],
+    ['ExcludedAll', 3, '.', 'Excluded all', 'Source limitations', 'Hidden from people under all of them', 0],
+    ['ExcludedAny', 3, ',', 'Excluded any', 'Source limitations', 'Hidden from people under any of them', 0],
 
-    ['ViewPost', 4, null, 'View post', 'Post impressions', 'A post was opened', 180],
-    ['ListPost', 4, null, 'List post', 'Post impressions', 'A post was shown in a list', 964],
-    ['Email', 4, null, 'Email', 'Post impressions', 'A post was emailed to someone', 189374],
-    ['SMS', 4, null, 'SMS', 'Post impressions', 'A post was texted to someone', 69302],
-    ['PinPost', 4, null, 'Pin post', 'Post reactions', 'Pinned', 99],
-    ['VoteUp', 4, null, 'Vote up', 'Post reactions', 'Voted up', 138],
-    ['VoteDown', 4, null, 'Vote down', 'Post reactions', 'Voted down', 10],
-    ['Save', 4, null, 'Save', 'Post reactions', 'Saved for later', 2055],
-    ['start', 4, null, 'Start', 'Post interactions', 'Began a conversation', 13380],
-    ['Next', 4, null, 'Next', 'Post interactions', 'Read a post and moved on', 175403],
-    ['Choose', 4, null, 'Choose', 'Post interactions', 'Picked a next post', 108559],
-    ['Reply', 4, null, 'Reply', 'Post interactions', 'Replied', 0],
-    ['Invoice', 4, null, 'Invoice', 'Post interactions', 'Was invoiced', 120],
-    ['Pay', 4, null, 'Pay', 'Post interactions', 'Paid', 2590],
-    ['Skip', 4, null, 'Skip', 'Post interactions', 'Skipped a post', 16144],
+    ['ViewPost', 4, null, 'View note', 'Note impressions', 'A note was opened', 180],
+    ['ListPost', 4, null, 'List note', 'Note impressions', 'A note was shown in a list', 964],
+    ['Email', 4, null, 'Email', 'Note impressions', 'A note was emailed to someone', 189374],
+    ['SMS', 4, null, 'SMS', 'Note impressions', 'A note was texted to someone', 69302],
+    ['PinPost', 4, null, 'Pin note', 'Note reactions', 'Pinned', 99],
+    ['VoteUp', 4, null, 'Vote up', 'Note reactions', 'Voted up', 138],
+    ['VoteDown', 4, null, 'Vote down', 'Note reactions', 'Voted down', 10],
+    ['Save', 4, null, 'Save', 'Note reactions', 'Saved for later', 2055],
+    ['start', 4, null, 'Start', 'Note interactions', 'Began a conversation', 13380],
+    ['Next', 4, null, 'Next', 'Note interactions', 'Read a note and moved on', 175403],
+    ['Choose', 4, null, 'Choose', 'Note interactions', 'Picked a next note', 108559],
+    ['Reply', 4, null, 'Reply', 'Note interactions', 'Replied', 0],
+    ['Invoice', 4, null, 'Invoice', 'Note interactions', 'Was invoiced', 120],
+    ['Pay', 4, null, 'Pay', 'Note interactions', 'Paid', 2590],
+    ['Skip', 4, null, 'Skip', 'Note interactions', 'Skipped a note', 16144],
 
-    ['Mention', 5, '', 'Mention', 'User permissions', 'References the user. Some users turn the post into a form', 16284],
-    ['LocatePost', 5, '~', 'Locate post', 'User permissions', 'Places the post at that entity', 119],
-    ['AdminUser', 5, '_', 'Admin user', 'User permissions', 'Lets that user see private replies', 0],
-    ['GivenTo', 5, '=', 'Given to', 'User permissions', 'Gives that user the work of the post: they do it, and do not rewrite it', 0],
-    ['BlockUser', 5, '!', 'Block user', 'User permissions', 'Blocks that user from the post', 0],
-    ['ReportUser', 5, '?', 'Report user', 'User permissions', 'Flags that user', 0],
-    ['IncludesAll', 5, ':', 'Includes all', 'User restrictions', 'Opens when the reader is under every user marked this way', 179],
-    ['IncludesAny', 5, ';', 'Includes any', 'User restrictions', 'Opens when the reader is under at least one', 378],
-    ['ExcludesAll', 5, '.', 'Excludes all', 'User restrictions', 'Opens unless the reader is under all of them', 148],
-    ['ExcludesAny', 5, ',', 'Excludes any', 'User restrictions', 'Opens only when the reader is under none of them', 77],
-    ['UserInclude', 5, '+', 'User include', 'User automations', 'On discovery, puts the reader under that user', 3104],
-    ['UserExclude', 5, '-', 'User exclude', 'User automations', 'On discovery, removes the reader from under that user', 55],
-    ['UserNotify', 5, '*', 'User notify', 'User automations', 'On discovery, notifies that user', 762],
+    ['Mention', 5, '', 'Mention', 'Source permissions', 'References the source. Some sources turn the note into a form', 16284],
+    ['LocatePost', 5, '~', 'Locate note', 'Source permissions', 'Places the note at that entity', 119],
+    ['AdminUser', 5, '_', 'Admin source', 'Source permissions', 'Lets that source see private replies', 0],
+    ['GivenTo', 5, '=', 'Given to', 'Source permissions', 'Gives that source the work of the note: they do it, and do not rewrite it', 0],
+    ['BlockUser', 5, '!', 'Block source', 'Source permissions', 'Blocks that source from the note', 0],
+    ['ReportUser', 5, '?', 'Report source', 'Source permissions', 'Flags that source', 0],
+    ['IncludesAll', 5, ':', 'Includes all', 'Source restrictions', 'Opens when the reader is under every source marked this way', 179],
+    ['IncludesAny', 5, ';', 'Includes any', 'Source restrictions', 'Opens when the reader is under at least one', 378],
+    ['ExcludesAll', 5, '.', 'Excludes all', 'Source restrictions', 'Opens unless the reader is under all of them', 148],
+    ['ExcludesAny', 5, ',', 'Excludes any', 'Source restrictions', 'Opens only when the reader is under none of them', 77],
+    ['UserInclude', 5, '+', 'Source include', 'Source automations', 'On discovery, puts the reader under that source', 3104],
+    ['UserExclude', 5, '-', 'Source exclude', 'Source automations', 'On discovery, removes the reader from under that source', 55],
+    ['UserNotify', 5, '*', 'Source notify', 'Source automations', 'On discovery, notifies that source', 762],
 
-    ['NextPost', 6, '', 'Next', 'Post replies', 'Sequences that post after this one', 31065],
-    ['PublicReply', 6, '+', 'Public reply', 'Post replies', 'Replies to that post without sequencing', 16],
-    ['CommunityNote', 6, '!', 'Community note', 'Post replies', 'Adds context to that post', 0],
-    ['ReportPost', 6, '?', 'Report post', 'Post replies', 'Flags that post for review', 0],
-    ['PrivateReply', 6, '-', 'Private reply', 'Post restrictions', 'Replies privately', 0],
-    ['ViewedAll', 6, ':', 'Viewed all', 'Post restrictions', 'Opens when the reader has viewed every post marked this way', 8],
-    ['ViewedAny', 6, ';', 'Viewed any', 'Post restrictions', 'Opens when the reader has viewed at least one', 67],
-    ['UnviewedAll', 6, '.', 'Unviewed all', 'Post restrictions', 'Opens unless the reader has viewed all of them', 4],
-    ['UnviewedAny', 6, ',', 'Unviewed any', 'Post restrictions', 'Opens only when the reader has viewed none of them', 7],
-    ['PostUnview', 6, '|', 'Post unview', 'Post automations', 'On discovery, forgets an earlier discovery so it can be repeated', 7],
-    ['PostCopy', 6, '=', 'Post copy', 'Post automations', 'On discovery, copies that post for the reader', 0],
-    ['PostAdmin', 6, '_', 'Post admin', 'Post automations', 'Shares admin rights with that post', 0],
+    ['NextPost', 6, '', 'Next', 'Note replies', 'Sequences that note after this one', 31065],
+    ['PublicReply', 6, '+', 'Public reply', 'Note replies', 'Replies to that note without sequencing', 16],
+    ['CommunityNote', 6, '!', 'Community note', 'Note replies', 'Adds context to that note', 0],
+    ['ReportPost', 6, '?', 'Report note', 'Note replies', 'Flags that note for review', 0],
+    ['PrivateReply', 6, '-', 'Private reply', 'Note restrictions', 'Replies privately', 0],
+    ['ViewedAll', 6, ':', 'Viewed all', 'Note restrictions', 'Opens when the reader has viewed every note marked this way', 8],
+    ['ViewedAny', 6, ';', 'Viewed any', 'Note restrictions', 'Opens when the reader has viewed at least one', 67],
+    ['UnviewedAll', 6, '.', 'Unviewed all', 'Note restrictions', 'Opens unless the reader has viewed all of them', 4],
+    ['UnviewedAny', 6, ',', 'Unviewed any', 'Note restrictions', 'Opens only when the reader has viewed none of them', 7],
+    ['PostUnview', 6, '|', 'Note unview', 'Note automations', 'On discovery, forgets an earlier discovery so it can be repeated', 7],
+    ['PostCopy', 6, '=', 'Note copy', 'Note automations', 'On discovery, copies that note for the reader', 0],
+    ['PostAdmin', 6, '_', 'Note admin', 'Note automations', 'Shares admin rights with that note', 0],
 
     ['Void', 7, null, 'Void', 'Void', 'Cancels an earlier chain', 487236]
   ].map(([handle, kind, prefix, label, group, effect, live]) => ({ handle, kind, prefix, label, group, effect, live }));
 
-  /* users that change how a post behaves when it mentions them */
+  /* sources that change how a note behaves when it mentions them */
   const SETTINGS = [
-    ['SingleChoice', 'Single choice', 'The posts it references become options. The reader picks one'],
+    ['SingleChoice', 'Single choice', 'The notes it references become options. The reader picks one'],
     ['MultipleChoice', 'Multiple choice', 'The reader picks one or more'],
     ['LongText', 'Text', 'The reader types an answer'],
     ['InputNumber', 'Number', 'The reader enters a number'],
     ['InputDate', 'Date', 'The reader picks a date'],
-    ['required', 'Required', 'The reader cannot skip this post'],
+    ['required', 'Required', 'The reader cannot skip this note'],
     ['MinSelection', 'Minimum selection', 'The rest of the line is the fewest options allowed'],
     ['MaxSelection', 'Maximum selection', 'The rest of the line is the most options allowed']
   ].map(([handle, label, effect]) => ({ handle, label, effect }));
@@ -287,7 +287,7 @@ const Mench = (() => {
 
   function suggestHashtag(ledger, title) {
     let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
-    if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Post' + base;
+    if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Note' + base;
     let name = base, n = 1;
     while (ledger.post(name)) name = base + (++n);
     return name;
@@ -299,7 +299,7 @@ const Mench = (() => {
     const put = c => { const x = ledger.append(c); written.push(x); return x; };
     const parsed = read(ledger, text);
     const title = (parsed.lines.find(l => !l.structural && l.raw.trim()) || { raw: '' }).raw.trim();
-    if (!edit) hashtag = hashtag || suggestHashtag(ledger, title || 'Post');
+    if (!edit) hashtag = hashtag || suggestHashtag(ledger, title || 'Note');
     for (const r of parsed.refs) {
       if (r.creates) {                                         // make the referenced post exist
         const again = ledger.post(r.name);
@@ -426,7 +426,7 @@ const Mench = (() => {
       const isInput = s.input === 'text' || s.input === 'number' || s.input === 'date';
       answer = String(answer || '').trim();
       if (skip || (isChoice && !picks.length) || (isInput && !answer)) {
-        if (s.required) throw new Error(isChoice ? 'Pick an option to continue' : isInput ? 'Answer to continue' : 'This post cannot be skipped');
+        if (s.required) throw new Error(isChoice ? 'Pick an option to continue' : isInput ? 'Answer to continue' : 'This note cannot be skipped');
         put({ kind: 4, type: T('Skip'), user_in: who, post_in: p.id, post_out: root.id });              // a skipped post fires no automations
         return written;
       }
@@ -488,15 +488,15 @@ const Mench = (() => {
   function genesis() {
     const L = createLedger();
     const node = (domain, creator, type, value) => L.append({ domain, creator, kind: 1, type, value }).user_in;
-    const userType = node(1, 1, 1, '@User\n@\nUser\n' + TYPES[0].effect);            // chain 1 types itself
+    const userType = node(1, 1, 1, '@User\n@\nSource\n' + TYPES[0].effect);            // chain 1 types itself
     L.typeId.User = userType;
-    L.typeId.Post = node(1, 1, userType, '@Post\n#\nPost\n' + TYPES[1].effect);
+    L.typeId.Post = node(1, 1, userType, '@Post\n#\nNote\n' + TYPES[1].effect);
     const home = node(1, 1, userType, '@mench\nM\nMench\nThe home domain. Every chain records the domain it was written on.');
     const sys = (handle, name, cover, bio) => (L.typeId[handle] = node(home, home, userType, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio));
     TYPES.slice(2).forEach(t => sys(t.handle, t.label, t.prefix === null ? '>' : (t.prefix + (t.kind === 6 ? '#' : '@')), t.effect));
     SETTINGS.forEach(s => sys(s.handle, s.label, '=', s.effect));
-    sys('Private', 'Private', '*', 'Fields and types under this user hold private values: never shown in a list, read only by the member they belong to.');
-    sys('ApiKey', 'API key', 'K', 'An API key is a private chain from this user to its owner. The value is the SHA-256 of the key.');
+    sys('Private', 'Private', '*', 'Fields and types under this source hold private values: never shown in a list, read only by the member they belong to.');
+    sys('ApiKey', 'API key', 'K', 'An API key is a private chain from this source to its owner. The value is the SHA-256 of the key.');
     L.append({ domain: home, creator: home, kind: 3, type: L.type('Include'), user_in: L.type('Private'), user_out: L.type('ApiKey') });
     L.home = home;
     return L;

@@ -28,7 +28,7 @@
       + (p.over ? '<p class="err">' + Hx('SayItIsLongerThanADocumentHoldsTheFirstPartsAre0knp', "It is longer than a document holds: the first {} parts are kept, and {} more are left out. Split the file to keep all of it.", n(d.most.parts), n(p.over)) + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'
       + fl('ksalone', W('WhoCanReadIt'), '<select class="field" id="ksalone" name="alone">' + menuOpts('WhoCanReadIt', p.alone ? '1' : '0') + '</select>',
-        Hx('SayOnlyYouYourAIsAreToldItForPostsOnlyYouCanRea7j6t', "Only you: your AIs are told it for posts only you can read, so its words never reach an answer others read. Everyone: it is told for any post of yours, and anyone can open the document."))
+        Hx('SayOnlyYouYourAIsAreToldItForNotesOnlyYouCanRea71rz', "Only you: your AIs are told it for notes only you can read, so its words never reach an answer others read. Everyone: it is told for any note of yours, and anyone can open the document."))
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddToMyKnowledge', "Add to my knowledge") + '</button></div></form>';
   }
   function ksRow(x) {
@@ -48,7 +48,7 @@
         + (ks.said ? '<p class="err" role="alert">' + esc(ks.said) + '</p>' : '') + busy
         + '<p class="hint">' + Hx('SayAPDFAWordFileDocxATextFileOrAWebPageAFileIsR45j2', "A PDF, a Word file (.docx), a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No AI is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
-      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouKeepNoDocumentAsKnowledgeYet', "You keep no document as knowledge yet"), Tx('SayAddAFileOrAWebPageAboveYourAIsAreThenToldThe7f9n', "Add a file or a web page above. Your AIs are then told the parts that bear on the post they answer.")))
+      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouKeepNoDocumentAsKnowledgeYet', "You keep no document as knowledge yet"), Tx('SayAddAFileOrAWebPageAboveYourAIsAreThenToldThe7g2y', "Add a file or a web page above. Your AIs are then told the parts that bear on the note they answer.")))
       + (over ? '<p class="hint">' + Hx('SayYourAIsReadYourNewestDocumentsAndPartsOfThem8d3g', "Your AIs read your {} newest documents, and {} parts of them at the most. {} switches one off.", n(d.most.read.docs), n(d.most.read.parts), '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>'
         : d.docs.length ? '<p class="hint">' + Hx('SayShowsWhenEachWasLastToldAndWhatItCostAndSwit15m7', "{} shows when each was last told and what it cost, and switches one off.", '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>' : '')
       + '<p class="hint">' + Hx('SayNotBuiltYetAGoogleDriveFolderOrAGitHubReposi7c8h', "Not built yet: a Google Drive folder or a GitHub repository as a source that stays current by itself. A scan, a spreadsheet and a presentation are not read.") + '</p></div>';

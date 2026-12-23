@@ -360,7 +360,7 @@ const ORDER_MOST = 55;
 async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
   const [u] = await q(`SELECT id, handle, name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
-  if (!u) throw new pub.Say(Sx('SayNoUserIsCalled2wgl', "No user is called @{}", handle));
+  if (!u) throw new pub.Say(Sx('SayNoSourceIsCalled8p7x', "No source is called @{}", handle));
   if (!(me.admin || me.id === Number(u.id) || Number(u.creator) === me.id)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrAnAdministratorPutsItsLis7org', "Only @{}, whoever made it, or an administrator puts its list in order", u.handle));
   const types = await followTypes(true);
   const rows = await q(`SELECT l.id, l.type, l.num, l.user_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
@@ -649,10 +649,10 @@ async function pinsPlace(run, site, me, wanted) {
   const kept = new Set(); let chains = 0;
   for (const w of wanted) {
     const post = w.kind === 'post';
-    if (!/^[A-Za-z0-9_]{1,80}$/.test(w.name)) throw new pub.Say(Sx('SayNameAUserAsHandleOrAPostAsHashtag9ahw', "Name a user as @handle or a post as #hashtag"));
+    if (!/^[A-Za-z0-9_]{1,80}$/.test(w.name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name a source as @handle or a note as #hashtag"));
     const [t] = post ? await run(`SELECT p.id FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [w.name, me.id, LIMITS])
       : await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [w.name]);
-    if (!t) throw new pub.Say(post ? Sx('SayIsNotAPostYouCanOpen7ji5', "#{} is not a post you can open", w.name) : Sx('SayIsNotAUser0d4h', "@{} is not a user", w.name));
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", w.name) : Sx('SayIsNotASource4rye', "@{} is not a source", w.name));
     const had = now.find(l => !kept.has(l.id) && (post ? String(l.post_in) === String(t.id) : l.post_in === null && String(l.user_in) === String(t.id)));
     if (had) { kept.add(had.id); if (had.num !== null && Number(had.num) === w.num) continue; }
     await run(post ? `SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_num => $5, p_voids => $6)` : `SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_voids => $6)`, [site.id, me.id, type, t.id, w.num, had ? had.id : null]); chains++;
@@ -663,13 +663,13 @@ async function pinsPlace(run, site, me, wanted) {
 async function pinSet(site, me, body = {}) {
   const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet"));
   const what = String(body.add || body.remove || '').trim(), add = !!body.add, post = what.startsWith('#'), name = what.replace(/^[@#]/, '');
-  if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameAUserAsHandleOrAPostAsHashtag9ahw', "Name a user as @handle or a post as #hashtag"));
+  if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name a source as @handle or a note as #hashtag"));
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
     await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
     const [t] = post ? await run(`SELECT p.id, p.hashtag AS name FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [name, me.id, LIMITS])
       : await run(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [name]);
-    if (!t) throw new pub.Say(post ? Sx('SayIsNotAPostYouCanOpen7ji5', "#{} is not a post you can open", name) : Sx('SayIsNotAUser0d4h', "@{} is not a user", name));
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", name) : Sx('SayIsNotASource4rye', "@{} is not a source", name));
     const where = post ? `l.user_in = $2 AND l.post_in = $3 AND l.user_out IS NULL` : `l.user_out = $2 AND l.user_in = $3 AND l.post_in IS NULL`;
     const had = await run(`SELECT l.id FROM mench.links l WHERE l.type = $1 AND ${where} AND l.post_out IS NULL`, [type, me.id, t.id]);
     let chains = 0;
@@ -925,7 +925,7 @@ async function newModelsRun(site, me, loop) {
   const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
   const did = [added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : '', gone.length ? 'taken off its list, as it does not write: ' + gone.join(', ') : '',
     facts && !facts.error && facts.wrote ? 'index: ' + facts.wrote + (facts.wrote === 1 ? ' fact' : ' facts') + ' written' : ''].filter(Boolean);
-  const not = [!asked.length ? 'no AI app could be asked which models it offers' + (missed.length ? ': ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '') : unasked.length ? 'not asked: ' + unasked.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '',
+  const not = [!asked.length ? 'no AI model could be asked which versions it offers' + (missed.length ? ': ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '') : unasked.length ? 'not asked: ' + unasked.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '',
     failed.length ? 'offered but did not answer in writing, so not added: ' + failed.join(', ') : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
     !facts || facts.error ? 'the index of models was not read' : ''].filter(Boolean);
   return { said: said.slice(0, 1500), added, found: did, trouble: not };
@@ -1275,7 +1275,7 @@ async function answersDue() {
       let who = me, leave = '', as = work => work();
       if (run.loop) {
         const loop = (await loopLinks(me.id).catch(() => [])).find(l => l.post === run.post);
-        if (!loop) leave = 'its post is no longer a loop';
+        if (!loop) leave = 'its note is no longer a loop';
         else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = 'its loop is paused';
         else { const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '' }; });
           who = { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }; as = work => asApp('Loops', work); }
@@ -1504,7 +1504,7 @@ async function exportData(res, site, me, kind) {
   const contact = async field => { try { return [...new Set((await contactsOf(field, me.id)).map(tidyContact(field)).filter(Boolean))]; } catch (e) { return []; } };
   const profile = { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', email: await contact(EMAIL), phone: await contact(PHONE) };
   const J = v => JSON.stringify(v);
-  if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + Sx('SayExportedFromOn5cjo', "Exported from {} on {}.", site.name, stamp) + '\n\n## ' + Sx('SayPosts', "Posts") + '\n');
+  if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + Sx('SayExportedFromOn5cjo', "Exported from {} on {}.", site.name, stamp) + '\n\n## ' + Sx('SayNotes', "Notes") + '\n');
   else res.write('{"exported":' + J(new Date().toISOString()) + ',"site":' + J(site.name) + ',"user":' + J(profile) + ',"posts":[');
   let last = 0, first = true, posts = 0, links = 0;
   for (;;) {
@@ -1520,7 +1520,7 @@ async function exportData(res, site, me, kind) {
       posts++;
     });
   }
-  if (md) { res.end('\n' + Sx('SayPosts4paq', "{} posts.", posts) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
+  if (md) { res.end('\n' + Sx('SayNotes4ey9', "{} notes.", posts) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
   res.write('],"links":[');
   const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE user_in = $1 UNION SELECT id FROM mench.links WHERE user_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
   first = true; await privateFields();
@@ -1630,7 +1630,7 @@ async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.en
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
 async function seedWords() {
   const want = wording.want(saySources()), all = [want.root, ...want.lists, ...want.words];
-  const made = (await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: '', sources: all, log: line => console.log('[words] ' + line) })).users;
+  const made = (await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: '', sources: all, again: true, log: line => console.log('[words] ' + line) })).users;
   if (made) { console.log('[words] ' + made + ' texts of the site written on the ledger'); beat.at = 0; }
   // the sources of the texts, found once by the handles they were born with. A source the ledger held under such a handle
   // before @Words itself was written is somebody else's, and is left alone.
@@ -1638,6 +1638,10 @@ async function seedWords() {
   SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
   SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
   SAYS.want = want; kept.forget('the texts renamed');
+  // a text the site says no more leaves the ledger, and so does a list left with none (Shervin, 22 December 2026, 1:07 am, asked whether to take
+  // such texts off: "Yes"); but only when every text it does say was found. Said again one day, it is written again (`again`, above)
+  if (SAYS.ids.size && SAYS.ids.size === want.words.length) await pub.types(q).then(t => registry.leave(pool, { domain: HOME.id, creator: HOME.id, named: '^(Say|Words)[A-Z0-9]', root, keep: [...SAYS.under, ...SAYS.ids.values()],
+    views: t.kinds.find(k => k.key === 'views').types.map(x => x.id) })).then(n => { if (n) { console.log('[words] ' + n + ' texts the site no longer says left the ledger'); beat.at = 0; } }, e => console.error('[words] no text left the ledger: ' + e.message));
   const said = await saidNow();
   console.log('[words] ' + SAYS.ids.size + ' of ' + want.words.length + ' texts of the site are on the ledger, in ' + want.lists.length + ' lists under @' + want.root.handle + (Object.keys(said).length ? '; ' + Object.keys(said).length + ' say something else there than in the source, and are said as the ledger has them' : ''));
 }
@@ -2015,7 +2019,7 @@ async function whyOf(cards, whys, { me, site, follows, tags }) {
       : w === 'tag' && via.has(c.id) ? Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id))
       : w === 'proof' && reposted.has(c.id) ? (l.length > 1 ? Sx('SayRepostedWithMoreYouFollowLikingIt1bsj', "@{} reposted, with {} more you follow liking it", reposted.get(c.id), (l.length - 1)) : Sx('SayReposted3o4y', "@{} reposted", reposted.get(c.id)))
       : w === 'proof' && l.length ? (l.length > 1 ? Sx('SayLikedByAndMoreYouFollow3dbb', "Liked by @{} and {} more you follow", (l[0]), (l.length - 1)) : Sx('SayLikedBy1q1v', "Liked by @{}", (l[0])))
-      : w === 'liked' ? Sx('SayYouLikedPostsBy9j72', "You liked posts by {}", h)
+      : w === 'liked' ? Sx('SayYouLikedNotesBy7i3i', "You liked notes by {}", h)
       : w === 'near' ? Sx('SayFollowedByPeopleYouFollow', "Followed by people you follow")
       : w === 'fresh' ? Sx('SayNewFewHaveSeenItYet33lf', "New: few have seen it yet")
       : w === 'new' ? Sx('SayNewOn4i2v', "New on {}", site.name)
@@ -2097,7 +2101,7 @@ const appSeen = async (site, me, born, on) => {
 };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
-const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChromeYourCredentialsFilledInAndSaved8pki', "Mench in Chrome: your credentials filled in and saved as you sign in, and any page snapped to see what Mench holds that it speaks of")], loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMemberToTryTheSiteAsTheySeeIt2waf', "Sign in as another member, to try the site as they see it")], mydata: ['live', 'self', () => Sx('SayBringYourConversationsAndMemoryInFromOtherAI7ctn', "Bring your conversations and memory in from other AI services, and take what you have here out to them")], aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The conversations you started with AI agents, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPostsYouCreatedNewestFirst1nwa', "The users and posts you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
+const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChromeYourCredentialsFilledInAndSaved8pki', "Mench in Chrome: your credentials filled in and saved as you sign in, and any page snapped to see what Mench holds that it speaks of")], loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMemberToTryTheSiteAsTheySeeIt2waf', "Sign in as another member, to try the site as they see it")], mydata: ['live', 'self', () => Sx('SayBringYourConversationsAndMemoryInFromOtherAI7ctn', "Bring your conversations and memory in from other AI services, and take what you have here out to them")], aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The conversations you started with AI agents, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheSourcesAndNotesYouCreatedNewestFirst7se3', "The sources and notes you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit6e8w', "Start a Mench of your own: the open code, and one file with the basic sources every Mench needs")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
   listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
   people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
   reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
@@ -2107,44 +2111,44 @@ const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChrome
   licenses: ['live', 'self', () => Sx('SayTheLicenseOfEachListingGenieIsOnForWhoHoldsI0li7', "The license of each listing Genie is on for: who holds it, its numbers and when they expire, and whether Airbnb, Vrbo and Booking.com show it")],
   customfields: ['live', 'self', () => Sx('SayEveryListingGenieIsOnForALineEachAndTheNewes9z9v', "Every listing Genie is on for, a line each, and the newest value of each of its PMS custom fields in a column each")],
   taskmapper: ['live', 'self', () => Sx('SayEveryCheckoutOfTheListingsGenieIsOnForBeside3s26', "Every checkout of the listings Genie is on for beside its cleaning task, and the tasks that were cancelled or moved, to see that each is as it should be")],
-  skill: ['live', 'self', () => Sx('SayTheSkillsGenieAIAnswersByEachAPostThatRefere7b70', "The skills Genie AI answers by: each a post that references @Skill, for every property of a team Genie is on for or for the ones it names")],
+  skill: ['live', 'self', () => Sx('SayTheSkillsGenieAIAnswersByEachANoteThatRefere5lgi', "The skills Genie AI answers by: each a note that references @Skill, for every property of a team Genie is on for or for the ones it names")],
   genieai: ['live', 'self', () => Sx('SayAskGenieAIAsAGuestWouldAboutAPropertyAndASta7l25', "Ask Genie AI as a guest would, about a property and a stay: it answers from your team's skills. And its answers to guests' messages that wait for you")],
   unassign: ['live', 'self', () => Sx('SayTheReservationsParkedOnAMultiUnitWaitingForO4d9u', "The reservations parked on a multi-unit, waiting for one of its units, each with a task to assign it")],
   domains: ['live', 'self', () => Sx('SayYourOwnWebsiteUnderYourOwnDomainFromItsNameT9o7z', "Your own website under your own domain, from its name to live: type the domain, see the site, add two records")],
   supplyorders: ['live', 'self', () => Sx('SayPlaceASupplyOrderForAPropertyGenieIsOnForDel7vx5', "Place a supply order for a property Genie is on for, delivered today or at its next checkout")],
-  contextserver: ['live', 'self', () => Sx('SayTheAIAppsYouConnectFromOutsideMenchAreGivenT8q34', "The AI apps you connect from outside Mench are given the context Mench would tell, of the kinds you turn on, and can send back memories")],
+  contextserver: ['live', 'self', () => Sx('SayTheAIAgentsYouConnectFromOutsideMenchAreGive0bot', "The AI agents you connect from outside Mench are given the context Mench would tell, of the kinds you turn on, and can send back memories")],
   contextstore: ['live', 'self', () => Sx('SayAPublicShelfOfThePacksAndSkillsThatAreOpenTo2cf5', "A public shelf of the packs and skills that are open to everyone: follow one to stay on its maker's latest version, or copy it to make it your own")],
   shareresults: ['live', 'self', () => Sx('SayShareAChatAnAnswerOrAWholeRunAsACopyOfYourOw90ze', "Share a chat, an answer or a whole run as a copy of your own: with only you, a team, named people or everyone, with or without the context behind it")],
-  modelarena: ['live', 'self', () => Sx('SayThePostsSeveralModelsAnsweredForYouSideBySid7qp9', "The posts several models answered for you, side by side: each answer with its tokens, cost and seconds, and the one you pick as best")],
+  modelarena: ['live', 'self', () => Sx('SayTheNotesSeveralModelsAnsweredForYouSideBySid90uf', "The notes several models answered for you, side by side: each answer with its tokens, cost and seconds, and the one you pick as best")],
   distill: ['live', 'self', () => Sx('SayOneOfYourAIModelsReadsAConversationADocument9is0', "One of your AI models reads a conversation, a document or a web page and breaks it into facts, decisions, tasks and open questions for you to keep")],
   knowledgesources: ['live', 'self', () => Sx('SayFilesAndWebPagesAsKnowledgeYourAIsDrawOnAPDF2bxv', "Files and web pages as knowledge your AIs draw on: a PDF, a Word file, a text file or a web address, split into parts")],
   customagents: ['live', 'self', () => Sx('SayAgentsYouMakeANameWhatEachIsForAndTheModelTh6xi3', "Agents you make: a name, what each is for and the model that answers as it, with a context and a notebook of its own")],
-  context: ['live', 'self', () => Sx('SayAnyUsersContextInOnePlaceWhatAIsAreToldWhenA37e1', "Any user's context in one place: what AIs are told when a post names it, the open posts that reference it and the users linked to it, with Optimize Context")],
-  contexthub: ['live', 'self', () => Sx('SayEverythingYourAIsAreToldBeyondThePostTheyAns3w20', "Everything your AIs are told beyond the post they answer: what each item is, how large, how often it was told and what that cost, with a switch")],
-  duplicatecontacts: ['live', 'self', () => Sx('SayUsersThatShareAnEmailAddressOrAPhoneNumberTe5dpq', "Users that share an email address or a phone number, ten groups at a time: keep the busiest, merge the others into it")],
+  context: ['live', 'self', () => Sx('SayAnySourcesContextInOnePlaceWhatAIsAreToldWhe7lbn', "Any source's context in one place: what AIs are told when a note names it, the open notes that reference it and the sources linked to it, with Optimize Context")],
+  contexthub: ['live', 'self', () => Sx('SayEverythingYourAIsAreToldBeyondTheNoteTheyAns9huc', "Everything your AIs are told beyond the note they answer: what each item is, how large, how often it was told and what that cost, with a switch")],
+  duplicatecontacts: ['live', 'self', () => Sx('SaySourcesThatShareAnEmailAddressOrAPhoneNumber7d2g', "Sources that share an email address or a phone number, ten groups at a time: keep the busiest, merge the others into it")],
   payroll: ['live', 'self', () => Sx('SayYourPayrollHistoryFivePayrollsAPageEachWithW5gwq', "Your payroll history, five payrolls a page, each with what it paid you, and your reimbursements, added with a photo of the receipt; whoever runs a team, its payroll period by period")],
   multicalendar: ['live', 'self', () => Sx('SayEveryPropertyGenieIsOnForOnOneCalendarEachRe91sh', "Every property Genie is on for on one calendar, each reservation from its check-in to its check-out")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
   // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
-  post: ['live', '', () => Sx('SayAPostOnItsOwnPageAtItsHashtag5uah', "A post on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayAUserOnTheirOwnPageAtAndTheirHandle51jx', "A user on their own page, at @ and their handle")],
-  newidea: ['live', '', () => Sx('SayTheWindowAPostOrAReplyIsWrittenIn', "The window a post or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewUserIsMadeInForMembersWhoHoldTh21e1', "The window a new user is made in, for members who hold the superpower of Ideation")],
-  ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesAPost', "The window where an author changes a post")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereAUserIsChangedItsNameHandlePic719d', "The window where a user is changed: its name, handle, picture and description")],
+  post: ['live', '', () => Sx('SayANoteOnItsOwnPageAtItsHashtag12x4', "A note on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayASourceOnItsOwnPageAtAndItsHandle19t8', "A source on its own page, at @ and its handle")],
+  newidea: ['live', '', () => Sx('SayTheWindowANoteOrAReplyIsWrittenIn', "The window a note or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewSourceIsMadeInForMembersWhoHold2zyc', "The window a new source is made in, for members who hold the superpower of Ideation")],
+  ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesANote', "The window where an author changes a note")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereASourceIsChangedItsNameHandleP7r9a', "The window where a source is changed: its name, handle, picture and description")],
   backgroundview: ['live', 'self', () => Sx('SayEverythingTheServerDoesByItselfEachBackgroun6h5l', "Everything the server does by itself: each background job with when it last ran and will next, what it did, and whether one is late, failing or paused")],
-  testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayPostsThatRunAgainAndAgainAtTheTimesEachOneSa880n', "Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll1pml', "Where a new member starts: people and hashtags to follow, an AI app to connect, a first post")], feed: ['live', 'self', () => Sx('SayPostsFromAcrossMenchForYouRankedForEachReade23ku', "Posts from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIAppsAtTheFootOfT08b2', "Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], ideation: ['live', '', () => Sx('SayWritingAndEditingPostsInAWindowOverAnyPage261v', "Writing and editing posts, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndPostsWhileYouType02d3', "People and posts, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
+  testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayNotesThatRunAgainAndAgainAtTheTimesEachOneSa0zjx', "Notes that run again and again, at the times each one says: the AI models a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll5a8r', "Where a new member starts: people and hashtags to follow, an AI model to connect, a first note")], feed: ['live', 'self', () => Sx('SayNotesFromAcrossMenchForYouRankedForEachReade0zc8', "Notes from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIModelsAtTheFootO6l8m', "Who to follow, starting with the AI models: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], ideation: ['live', '', () => Sx('SayWritingAndEditingNotesInAWindowOverAnyPage0t9z', "Writing and editing notes, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndNotesWhileYouType2ynl', "People and notes, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
   history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
-  json: ['live', '', () => Sx('SayAPostsWholeSequenceAsJSONAtItsAddressFollowe1htj', "A post's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayAPostsWholeSequenceAsOneDocumentAtItsAddress8bw4', "A post's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
+  json: ['live', '', () => Sx('SayANotesWholeSequenceAsJSONAtItsAddressFollowe1hrg', "A note's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayANotesWholeSequenceAsOneDocumentAtItsAddress8pa7', "A note's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
   up: ['live', '', () => Sx('SayFollowingOnAProfile5rin', "Following, on a profile")], community: ['live', '', () => Sx('SayFollowersOnAProfile58rx', "Followers, on a profile")], 
-  tree: ['live', '', () => Sx('SayTheWalkThroughATreeStartOnAPostThatLeadsSome6zza', "The walk through a tree: Start on a post that leads somewhere")], treemap: ['live', '', () => Sx('SayInTheMenuOfAPostForItsAuthorAndAdministrator3ba7', "In the menu of a post, for its author and administrators")], sheet: ['live', '', () => Sx('SayAPostsMembersAndWhatEachAnsweredAtItsAddress6anf', "A post's members and what each answered, at its address followed by a hashtag (its author and administrators)")], 
-  sourceduplicates: ['live', 'self', () => Sx('SayUsersWithTheSameName', "Users with the same name")], 
+  tree: ['live', '', () => Sx('SayTheWalkThroughATreeStartOnANoteThatLeadsSome8jds', "The walk through a tree: Start on a note that leads somewhere")], treemap: ['live', '', () => Sx('SayInTheMenuOfANoteForItsAuthorAndAdministrator75aq', "In the menu of a note, for its author and administrators")], sheet: ['live', '', () => Sx('SayANotesMembersAndWhatEachAnsweredAtItsAddress2hua', "A note's members and what each answered, at its address followed by a hashtag (its author and administrators)")], 
+  sourceduplicates: ['live', 'self', () => Sx('SaySourcesWithTheSameName', "Sources with the same name")], 
   
   
-  messages: ['live', 'self', () => Sx('SayDirectAndGroupMessagesEachAPostLimitedWithTo31a9', "Direct and group messages: each a post limited with ;@ to the members of its chat")], tasks: ['live', 'self', () => Sx('SayYourTasksByWhenTheyAreDueWithTheirTeamsPeopl0pul', "Your tasks by when they are due, with their teams, people, steps, comments and history")], notifications: ['live', 'self', () => Sx('SayWhatOthersDidThatConcernsYouTasksMessagesMen4log', "What others did that concerns you: tasks, messages, mentions, replies and follows")], calendar: ['live', 'self', () => Sx('SayEveryDateThatBearsOnYouFromYourPostsAndTheLi9ksj', "Every date that bears on you, from your posts and the links on them, tasks included, by month")],
-  paypalinvoice: ['live', '', () => Sx('SayAPostThatReferencesItStartsThePartOfATreeAnI0pjk', "A post that references it starts the part of a tree an invoice is made from: what a member picks there that has a price is added up, and PayPal emails them the invoice once they finish that part")],
+  messages: ['live', 'self', () => Sx('SayDirectAndGroupMessagesEachANoteLimitedWithTo778q', "Direct and group messages: each a note limited with ;@ to the members of its chat")], tasks: ['live', 'self', () => Sx('SayYourTasksByWhenTheyAreDueWithTheirTeamsPeopl0pul', "Your tasks by when they are due, with their teams, people, steps, comments and history")], notifications: ['live', 'self', () => Sx('SayWhatOthersDidThatConcernsYouTasksMessagesMen4log', "What others did that concerns you: tasks, messages, mentions, replies and follows")], calendar: ['live', 'self', () => Sx('SayEveryDateThatBearsOnYouFromYourNotesAndTheLi1b0q', "Every date that bears on you, from your notes and the links on them, tasks included, by month")],
+  paypalinvoice: ['live', '', () => Sx('SayANoteThatReferencesItStartsThePartOfATreeAnI2e6y', "A note that references it starts the part of a tree an invoice is made from: what a member picks there that has a price is added up, and PayPal emails them the invoice once they finish that part")],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], 
-  forms: ['live', '', () => Sx('SayAPostThatReferencesStartAsAFormToFillInAtIts6n5y', "A post that references @Start as a form to fill in, at its address followed by a hashtag")],
-  presentation: ['live', '', () => Sx('SayAPostsWholeTreeAsSlidesOnePostASlideAtItsAdd2mxm', "A post's whole tree as slides, one post a slide, at its address followed by a hashtag")],
-  agreements: ['live', 'self', () => Sx('SayThePostsOfYoursThatAskForASignatureEverySign0rpg', "The posts of yours that ask for a signature, every signature collected on each, and what you signed")],
-  drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio215e', "Your files, and every sheet, document and presentation you opened of a post")],
+  forms: ['live', '', () => Sx('SayANoteThatReferencesStartAsAFormToFillInAtIts2ohd', "A note that references @Start as a form to fill in, at its address followed by a hashtag")],
+  presentation: ['live', '', () => Sx('SayANotesWholeTreeAsSlidesOneNoteASlideAtItsAdd8m5t', "A note's whole tree as slides, one note a slide, at its address followed by a hashtag")],
+  agreements: ['live', 'self', () => Sx('SayTheNotesOfYoursThatAskForASignatureEverySign0pxp', "The notes of yours that ask for a signature, every signature collected on each, and what you signed")],
+  drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio8774', "Your files, and every sheet, document and presentation you opened of a note")],
   // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
 };
 
@@ -3123,7 +3127,7 @@ const api = {
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
-        st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersThePost0kc8', "Follow it and connect your own key: it answers the posts where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
+        st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheNote4cyj', "Follow it and connect your own key: it answers the notes where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
         hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
@@ -3356,7 +3360,7 @@ const api = {
     if (key === 'sourceduplicates') {                 // users with the same name
       const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.users u
         WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$'${quietUsers('u', '')} GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
-      data = { cols: [Sx('SayName', "Name"), Sx('SayUsers', "Users"), Sx('SayHandles', "Handles")], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: Sx('SayUsersThatShareANameLetterForLetterCaseAsideT7in2', "Users that share a name, letter for letter (case aside): the 300 most repeated. Photos, videos and the site's own texts (@Words) are left out.") };
+      data = { cols: [Sx('SayName', "Name"), Sx('SaySources', "Sources"), Sx('SayHandles', "Handles")], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: Sx('SaySourcesThatShareANameLetterForLetterCaseAsid1swo', "Sources that share a name, letter for letter (case aside): the 300 most repeated. Photos, videos and the site's own texts (@Words) are left out.") };
     } else return null;
     report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
     if (report.memo.size > 300) report.memo.clear();
@@ -4430,7 +4434,7 @@ function mayJoin(ip, now) {                                // 5 new accounts an 
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
   let base = String(wanted).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
-  if (!/[A-Za-z]/.test(base)) base = 'User' + base;         // a handle needs a letter
+  if (!/[A-Za-z]/.test(base)) base = 'Source' + base;       // a handle needs a letter
   const taken = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE lower(handle) = lower($1) OR lower(handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
   let name = base, n = 0;
   while (taken.has(name.toLowerCase())) name = base + (++n);
@@ -5158,10 +5162,10 @@ async function fileUser(site, me, kept) {
     const [had] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE u.cover = $1 AND ${IS_FILE} ORDER BY u.id LIMIT 1`, [kept.url]);
     if (had) { await client.query('COMMIT'); return { id: Number(had.id), handle: had.handle, created: false }; }
     const [group] = await run(`SELECT handle, name FROM mench.users WHERE id = $1`, [FILE_KIND[kept.kind]]);
-    if (!group) throw new Error('the ledger has no user ' + FILE_KIND[kept.kind]);
+    if (!group) throw new Error('the ledger has no source ' + FILE_KIND[kept.kind]);
     let handle = '', len = 12;
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
-    const about = kept.sealed ? kept.type + ', kept encrypted: it opens only for those who may read a post that shows it'
+    const about = kept.sealed ? kept.type + ', kept encrypted: it opens only for those who may read a note that shows it'
       : kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
     const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
@@ -5901,7 +5905,7 @@ const serve = async (req, res) => {
     }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
-      return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
+      return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger of sources, notes and the links between them.\n'
         + '# Source code: https://github.com/askmench/webapp\n# AI models and bots: /llms.txt lists what there is to read, and /api.md introduces the protocol and its API.\n\nUser-agent: *\nAllow: /\n');
     }
     // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
@@ -6080,7 +6084,7 @@ const serve = async (req, res) => {
         const body = await readJson(req), from = callerOf(req);
         if (url === '/api/logout') { res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return json(res, 200, { ok: true }); }
         if (url === '/api/preview' || url === '/api/posts') {                         // writing: what a text would publish, and publishing it
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToPost', "Sign in to post") });
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToWrite', "Sign in to write") });
           try {
             const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
             if (url === '/api/posts') { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }      // a new post and an edit alike (Shervin, 13 December, 11:36 pm)
@@ -6091,10 +6095,10 @@ const serve = async (req, res) => {
               pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
               return json(res, 200, { ok: true, ...pv });
             }
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });
+            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
             if (await isFresh(me)) {                                                 // a new account: fewer posts an hour, and fewer people named in each, written or edited
-              if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: Sx('SayANewAccountNamesFiveUsersInAPostAtMostForIts3ixa', "A new account names five users in a post at most, for its first {} days", FRESH_DAYS) });
-              if (!edit && !mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountPosts8TimesAnHourAtMostForItsFirs3mo0', "A new account posts 8 times an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
+              if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: Sx('SayANewAccountNamesFiveSourcesInANoteAtMostForI14fn', "A new account names five sources in a note at most, for its first {} days", FRESH_DAYS) });
+              if (!edit && !mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountWrites8NotesAnHourAtMostForItsFir3eyz', "A new account writes 8 notes an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
             }
             await social.guard(me, body.text, edit);                                 // nobody replies to, or references, a note that is not open to them, or one of somebody who blocked them
             await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
@@ -6267,12 +6271,12 @@ const serve = async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
             const t = (await pub.types(q)).byId.get(32247), mark = t && t.sign === '#' ? t.prefix + t.sign : '';
-            if (!mark) return json(res, 400, { ok: false, error: Sx('SayThisLedgerHasNoLinkForACopyOfAPostSoAPackCan2op9', "This ledger has no link for a copy of a post, so a pack cannot be copied here") });
+            if (!mark) return json(res, 400, { ok: false, error: Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This ledger has no link for a copy of a note, so a pack cannot be copied here") });
             const plan = await ai.brief.packCopy(me, body.post, mark);
             if (!plan) return json(res, 404, { ok: false, error: Sx('SayThatPackDoesNotExistOrIsNotOpenToYou6yn7', "That pack does not exist, or is not open to you") });
             if (plan.of.mine) return json(res, 400, { ok: false, error: Sx('SayThatPackIsYoursAlready', "That pack is yours already") });
             if (!plan.of.items.length) return json(res, 400, { ok: false, error: Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, skills, memories or documents you can read") });
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });
+            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
             const tags = new Map(), wrote = [];
             for (const x of plan.posts) {
               await social.guard(me, x.text, x.of);
@@ -6296,7 +6300,7 @@ const serve = async (req, res) => {
           try {
             const text = await ai.brief.skillPost(me, body.md, body.private === true);
             if (!text) return json(res, 400, { ok: false, error: Sx('SayThatDoesNotReadAsASKILLMdItNeedsANameInItsHe70cl', "That does not read as a SKILL.md: it needs a name, in its head or as its first heading") });
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });
+            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
             await social.guard(me, text);
             const done = await pub.publish(pool, q, { site, me, text });
             beat.at = 0; console.log('[post] member ' + me.id + ' brought in the skill #' + done.hashtag);

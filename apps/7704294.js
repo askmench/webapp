@@ -332,7 +332,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.ask.toLocaleString('en-US')));
     const projects = await skills.projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
-    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIAppConnectOneFirs35ww', "Genie AI answers with your own AI app: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
+    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "Genie AI answers with your own AI model: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
     if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAPropertyGenieIsOnForIn9d75', "Choose a property Genie is on for in {}", p.name));
     const facts = lh || sh ? await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) }) : { listing: null, stay: null };
@@ -342,7 +342,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const before = KEY.test(String(body.chat || '')) ? [...(await readingsOf((await chatRows(me, key)).map(r => N(r.id)))).entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];
     const turns = before.flatMap(t => [{ way: 'in', text: t.asked }, ...(t.skill ? [{ way: 'out', text: t.reply }] : [])]);      // what found no skill was never said to the guest
     const r = await reading(site, me, { p, facts, turns, asked: text, where: 'chat:' + key, limits: [';@' + me.handle], own: true });
-    if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIAppConnectOneFirs35ww', "Genie AI answers with your own AI app: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
+    if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "Genie AI answers with your own AI model: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
     return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, skill: r.skill, confidence: r.confidence, reply: r.reply || r.note }, skills: r.skills };
   }
 

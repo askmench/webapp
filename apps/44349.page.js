@@ -59,7 +59,7 @@
         cells.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + (gone ? ' gone' : '') + ((i % cols) === cols - 1 ? ' last' : '') + '" role="gridcell">'
           + '<a class="cnum" data-keep href="' + esc(at({ v: 'month', d: key })) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
           + v.dates.slice(0, 3).map(x => chip(x)).join('') + (v.dates.length > 3 ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - 3) + '</a>' : '')
-          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayPostsWritten38gv', "{} posts written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
+          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayNotesWritten1t5l', "{} notes written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
       });
       const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');
       const sel = byDay.get(pick) || { dates: [], posted: [] };

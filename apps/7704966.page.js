@@ -14,7 +14,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/duplicatecontacts' + (dc.later.size ? '?later=' + [...dc.later].slice(-DC_LATER).join(',') : ''));
     if (!r || r.signin) return signInFirst();
-    if (r.locked) return appHead('DuplicateContacts') + empty(Tx('SayForAdministrators', "For administrators"), Tx('SayMergingUsersIsForMembersWhoHoldTheSuperpower6bpu', "Merging users is for members who hold the superpower of Ideation."));
+    if (r.locked) return appHead('DuplicateContacts') + empty(Tx('SayForAdministrators', "For administrators"), Tx('SayMergingSourcesIsForMembersWhoHoldTheSuperpow2d5x', "Merging sources is for members who hold the superpower of Ideation."));
     // What was chosen stays chosen while a group holds the same users: the page may be read again under the reader (a
     // name on the ledger changed, a press was refused), and what he set must be what is sent.
     const sig = g => g.users.map(u => u.id).sort((a, b) => a - b).join(','), had = new Map(((dc.data && dc.data.groups) || []).map((g, gi) => [sig(g), { keep: dc.keep[gi], does: dc.does }]));
@@ -29,18 +29,18 @@
     if (!r.groups.length) return appHead('DuplicateContacts') + '<div class="pf dc">' + said + (r.left.groups
       ? '<div class="empty"><b>' + Hx('SayOnlyWhatYouLeftForLaterRemains', "Only what you left for later remains") + '</b>' + Hx('SayGroupsLeftForLater9kfe', "Groups left for later: {}", n(r.left.groups))
         + '<p><button type="button" class="btn" data-dcall>' + Hx('SayLookAtThemNow', "Look at them now") + '</button></p></div>'
-      : empty(Tx('SayNoDuplicateContacts', "No duplicate contacts"), Tx('SayNoTwoUsersShareAnEmailAddressOrAPhoneNumberT3ajt', "No two users share an email address or a phone number. This app has nothing left to do, and can be retired."))) + '</div>';
+      : empty(Tx('SayNoDuplicateContacts', "No duplicate contacts"), Tx('SayNoTwoSourcesShareAnEmailAddressOrAPhoneNumbe1leh', "No two sources share an email address or a phone number. This app has nothing left to do, and can be retired."))) + '</div>';
     return appHead('DuplicateContacts') + '<div class="pf dc">'
-      + '<p class="dcintro">' + Hx('SayUsersThatShareAnEmailAddressOrAPhoneNumberIn5lka', "Users that share an email address or a phone number. In each group the user with the most activity is kept and the others are merged into it. Change who is kept, or what happens to a user: Merge, Not a duplicate (a different person, who is not offered again) or Later. Then press the button at the foot. Nothing is written before that.") + ' '
+      + '<p class="dcintro">' + Hx('SaySourcesThatShareAnEmailAddressOrAPhoneNumber3mdw', "Sources that share an email address or a phone number. In each group the source with the most activity is kept and the others are merged into it. Change who is kept, or what happens to a source: Merge, Not a duplicate (a different person, who is not offered again) or Later. Then press the button at the foot. Nothing is written before that.") + ' '
         + Hx('SayAMergeCannotBeUndone3kbs', "A merge cannot be undone.") + '</p>'
-      + '<p class="dcleft">' + Hx('SayGroupsLeft0olk', "Groups left: {}", '<b>' + n(r.left.groups) + '</b>') + ' · ' + Hx('SayUsersInThem8ueh', "Users in them: {}", '<b>' + n(r.left.users) + '</b>')
+      + '<p class="dcleft">' + Hx('SayGroupsLeft0olk', "Groups left: {}", '<b>' + n(r.left.groups) + '</b>') + ' · ' + Hx('SaySourcesInThem4bgs', "Sources in them: {}", '<b>' + n(r.left.users) + '</b>')
         + (r.left.later ? ' · ' + Hx('SayLeftForLaterNotShown74p7', "Left for later, not shown: {}", '<b>' + n(r.left.later) + '</b>') + ' <button type="button" class="dclink" data-dcall>' + Hx('SayShowThem', "Show them") + '</button>' : '') + '</p>'
       + said + r.groups.map(dcGroup).join('') + '<div class="dcgo" id="dcfoot">' + dcFoot() + '</div></div>';
   };
   // what the last press could not do: users the rules of a merge kept as they are, and users that were no longer where they were shown
   const dcSaid = d => (!d || !((d.refused && d.refused.length) || d.missing) ? '' : '<div class="dcnote" role="status">'
     + (d.refused && d.refused.length ? '<b>' + Hx('SayNotMerged', "Not merged") + '</b><ul>' + d.refused.map(x => '<li><span class="dim">@' + esc(x.handle) + ' → @' + esc(x.into) + '</span> ' + esc(x.why) + '</li>').join('') + '</ul>' : '')
-    + (d.missing ? '<p>' + Hx('SayUsersThatWereNoLongerInTheGroupTheyWereShown83u7', "Users that were no longer in the group they were shown in, left as they are: {}", n(d.missing)) + '</p>' : '') + '</div>');
+    + (d.missing ? '<p>' + Hx('SaySourcesThatWereNoLongerInTheGroupTheyWereSho8f9a', "Sources that were no longer in the group they were shown in, left as they are: {}", n(d.missing)) + '</p>' : '') + '</div>');
   const dcKind = s => (s.kind === 'email' ? Tx('SaySameEmailAddress', "Same email address") : s.kind === 'phone' ? Tx('SaySamePhoneNumber', "Same phone number") : Tx('SaySame9pzk', "Same {}", s.field));
   // one group: what its users share, said at its top, then each user
   function dcGroup(g, gi) {
@@ -48,12 +48,12 @@
     const share = g.share.map(s => '<span class="dcs"><b>' + esc(dcKind(s)) + '</b><span class="dcval" title="' + tip + '">' + icon('lock') + ' ' + esc(s.value) + '</span>'
       + (s.users < g.users.length ? '<small>' + Hx('SayOfThe5kov', "{} of the {}", n(s.users), n(g.users.length)) + '</small>' : '') + '</span>').join('');
     const all = g.users.length > 2 && dc.keep[gi] ? '<span class="dcall">' + Hx('SayAllOthers1t7z', "All others:") + ' ' + menuPairs('DuplicatesAllBecome').map(([k, name]) => '<button type="button" class="dclink" data-dcset="' + k + '">' + name + '</button>').join('') + '</span>' : '';
-    return '<section class="dcg" data-dcg="' + gi + '"><header class="dch"><div class="dcsh">' + share + '</div><span class="dcc">' + Hx('SayUsers3t75', "{} users", n(g.users.length)) + '</span>' + all + (g.users.length >= DC_MANY ? '<p class="dcmany">' + icon('circle-info') + ' ' + Hx('SayFourOrMoreUsersShareThisWhichIsMoreOftenOneL391y', "Four or more users share this, which is more often one line that different people use than one person. Nothing happens to them until you choose.") + '</p>' : '') + '</header>'
+    return '<section class="dcg" data-dcg="' + gi + '"><header class="dch"><div class="dcsh">' + share + '</div><span class="dcc">' + Hx('SaySources1r0x', "{} sources", n(g.users.length)) + '</span>' + all + (g.users.length >= DC_MANY ? '<p class="dcmany">' + icon('circle-info') + ' ' + Hx('SayFourOrMoreSourcesShareThisWhichIsMoreOftenOn11we', "Four or more sources share this, which is more often one line that different people use than one person. Nothing happens to them until you choose.") + '</p>' : '') + '</header>'
       + '<ul class="dcl">' + g.users.map(u => dcUser(g, gi, u)).join('') + '</ul></section>';
   }
   function dcUser(g, gi, u) {
     const kept = dc.keep[gi] === u.id, does = dc.does[u.id];
-    const facts = [Hx('SayLinks28rn', "Links: {}", n(u.links)), Hx('SayPosts2mgm', "Posts: {}", n(u.posts))].concat(u.since ? [Hx('SaySince9o0d', "Since {}", esc(dcDay(u.since)))] : [])
+    const facts = [Hx('SayLinks28rn', "Links: {}", n(u.links)), Hx('SayNotes0vqy', "Notes: {}", n(u.posts))].concat(u.since ? [Hx('SaySince9o0d', "Since {}", esc(dcDay(u.since)))] : [])
       .concat(u.by ? [Hx('SayMadeBy1vsd', "Made by {}", '<a class="at" href="/@' + esc(u.by.handle) + '" target="_blank" rel="noopener">@' + esc(u.by.handle) + '</a>')] : []);
     const vals = u.values.map(v => '<span class="dcv' + (v.shared ? ' on' : '') + '">' + esc(v.value) + '</span>').join('');
     const why = u.me ? Tx('SayThisIsYouYouAreNotMergedAway6hsj', "This is you: you are not merged away") : u.away || u.into || '';
@@ -75,7 +75,7 @@
   function dcFoot() {
     const t = dcTally();
     const sum = [t.merge ? Hx('SayToMerge4pjb', "To merge: {}", '<b>' + n(t.merge) + '</b>') : '', t.apart ? Hx('SayNotDuplicates62xc', "Not duplicates: {}", '<b>' + n(t.apart) + '</b>') : '', t.later ? Hx('SayForLater6r8r', "For later: {}", '<b>' + n(t.later) + '</b>') : ''].filter(Boolean).join(' · ');
-    const label = t.merge === 1 ? Hx('SayMerge1User502t', "Merge 1 user") : t.merge ? Hx('SayMergeUsers7lt3', "Merge {} users", n(t.merge)) : t.apart ? Hx('SaySetApart7ctw', "Set {} apart", n(t.apart)) : Hx('SayShowTheNextOnes', "Show the next ones");
+    const label = t.merge === 1 ? Hx('SayMerge1Source1jug', "Merge 1 source") : t.merge ? Hx('SayMergeSources7ica', "Merge {} sources", n(t.merge)) : t.apart ? Hx('SaySetApart7ctw', "Set {} apart", n(t.apart)) : Hx('SayShowTheNextOnes', "Show the next ones");
     return '<p class="dcsum" id="dcsum" role="status">' + sum + '</p><button type="button" class="btn" id="dcgo">' + (t.merge || t.apart ? icon('check') + ' ' : '') + '<span>' + label + '</span></button>';
   }
   // one group drawn again after a change in it, and the count at the foot with it; what was pressed keeps the focus

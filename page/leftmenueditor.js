@@ -43,7 +43,7 @@
       d.querySelector('.lmelist').innerHTML = list.map(x => '<li class="lmer' + (fresh && fresh === keyOf(x) ? ' lmenew' : '') + '" data-k="' + esc(keyOf(x)) + '">' + grip(x) + pic(x)
         + '<span class="sname"><b>' + esc(x.name) + '</b>' + (x.kind === 'user' ? ' <span class="dim">@' + esc(x.handle) + '</span>' : '') + '</span>' + about(x)
         + '<button type="button" class="tdots mmx" data-mmdrop aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button></li>').join('')
-        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppYouCa2qq4', "Nothing in your menu yet. Press the plus of an app you can add, or search for a user or a post.") + '</li>';
+        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppYouCa4ukv', "Nothing in your menu yet. Press the plus of an app you can add, or search for a source or a note.") + '</li>';
       counted();
     };
     const counted = () => { const apps = list.filter(x => x.kind === 'app').length;
@@ -55,7 +55,7 @@
         + '<button type="button" class="tdots lmeplus" data-mmadd="' + esc(keyOf(x)) + '" aria-label="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '" title="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '">' + icon('plus') + '</button></li>';
       if (q[0] === '@' || q[0] === '#') { const left = hits.filter(x => !have.has(keyOf(x).toLowerCase()));
         out.innerHTML = left.map(x => row(x, x.kind === 'user' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
-          || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or a handle after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or a hashtag after #")) : Hx('SayNoUserOrPostByThatName', "No user or post by that name")) + '</li>'; return; }
+          || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or a handle after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or a hashtag after #")) : Hx('SayNoSourceOrNoteByThatName', "No source or note by that name")) + '</li>'; return; }
       const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set((chromeMenu.now || []).map(x => String(x.handle).toLowerCase()));
       // the top: the App Store's featured apps in the order @FeaturedApps holds them, then the site's own menu, then A to Z
       const rank = a => a.featured || (first.has(a.handle.toLowerCase()) ? 1e6 : 2e6);
@@ -84,8 +84,8 @@
           // under the menu's own list: how much it holds of what it may, and the user on the ledger that keeps it
           + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p></section>'
         + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsAvailableToAdd', "Apps available to add") + '"><div class="lmecolh"><b>' + Hx('SayAppsAvailableToAdd', "Apps available to add") + ' <span class="dim lmeavail" data-lmeavail></span></b>' + help(Hx('SayHowToFindAnAppToAdd', "How to find an app to add")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA6ykp', "Every app you can open that is not in your menu yet, the App Store's featured apps first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search users, or with # to search posts. Press the plus of one to add it to your menu, where you can drag it into place or take it out. Nothing is saved until you press Save menu.") + '</p>'
-          + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForUsersForPosts5hx7', "Search apps, @ for users, # for posts") + '" aria-label="' + Hx('SaySearchAppsForUsersForPosts5hx7', "Search apps, @ for users, # for posts") + '" autocomplete="off"></div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA0h80', "Every app you can open that is not in your menu yet, the App Store's featured apps first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search sources, or with # to search notes. Press the plus of one to add it to your menu, where you can drag it into place or take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search apps, @ for sources, # for notes") + '" aria-label="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search apps, @ for sources, # for notes") + '" autocomplete="off"></div>'
           + '<ul class="lmerows mmfound" aria-live="polite"></ul></section>'
         + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the widgets work")) + '</div>'
           + '<p class="hint lmehelp" hidden>' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd50wn', "Shown under your menu, for you, on {}. Turn each on or off, and drag them into the order you want.", esc(r.site)) + '</p>'
@@ -137,7 +137,7 @@
         // nothing of their own saved on this site: the window goes back to the site's menu, and nothing is written
         if (!r.own && !r.sorted) { list = [...apps0, ...pins0].sort((a, b) => a.at - b.at);
           wlist = (r.widgets || []).slice(); Object.assign(wid, widWas); say(''); drawList(); drawFound(); drawWidgets(); return d.querySelector('[data-lmelive]').textContent = Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", r.site); }
-        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM58iw', "Your apps and widgets on {} go back to the site's default menu, in its order. Your pinned users and posts stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
+        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM7abz', "Your apps and widgets on {} go back to the site's default menu, in its order. Your pinned sources and notes stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
     });
     d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
@@ -164,7 +164,7 @@
       + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
       // Duplicate (16 December 2026): the copy takes the original's links to other users with it
-      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherUsersWith8uqr', "Saving also copies every link @{} has to other users, with its value: who follows it, whom it follows, the lists it is in and the users under it. Not copied: its views, the posts that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
+      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every link @{} has to other sources, with its value: who follows it, whom it follows, the lists it is in and the sources under it. Not copied: its views, the notes that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
   }
 

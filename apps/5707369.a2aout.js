@@ -117,9 +117,9 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     const m = await marks(), keep = await keepOf(p.id, m);
     for (const a of agents) {
       if (a.perm !== 'write') { hold(a, Sx('SayItMayOnlyBeReadGiveItsSkillsReadAndWriteInCo7zxa', "it may only be read. Give its skills Read and write in Connectors to ask it")); continue; }
-      if (keep === null) { hold(a, Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeep6nrk', "this post carries a limit an answer could not keep")); continue; }
+      if (keep === null) { hold(a, Sx('SayThisNoteCarriesALimitAnAnswerCouldNotKeep42t2', "this note carries a limit an answer could not keep")); continue; }
       const words = outgoing(said, a.conn.handle);
-      if (!words) { hold(a, Sx('SayThePostSaysNothingBesideItsName6dnv', "the post says nothing beside its name")); continue; }
+      if (!words) { hold(a, Sx('SayTheNoteSaysNothingBesideItsName04ap', "the note says nothing beside its name")); continue; }
       if (!mayAsk(me)) { hold(a, Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl1z02', "that is a lot of questions in one hour. Try again a little later")); continue; }
       // a reply to an answer of this agent's goes on where that answer left off
       const prior = await recordAt(me, a.conn.id, above.filter(r => N(r.creator) === N(a.conn.id)).map(r => N(r.id)));
@@ -184,7 +184,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
         // an agent's words are words: nothing in them references a user or a post
         const none = { marks: new Set(), settings: new Set(), posts: new Set(), answered: 0, reply: '' };
         const head = (await protocol(title, none, { left: 0 })).replace(/\n/g, ' '), text = await protocol(body, none, { left: 0 });
-        const more = held ? '' : got.state === 'input' ? Sx('SayTheAgentAsksForMoreBeforeItGoesOnReplyToThis53mg', "The agent asks for more before it goes on. Reply to this post to answer it.") : got.state === 'failed' || got.state === 'rejected' || got.state === 'canceled' ? Sx('SayTheAgentSaysItDidNotFinishThis7bc3', "The agent says it did not finish this.") : '';
+        const more = held ? '' : got.state === 'input' ? Sx('SayTheAgentAsksForMoreBeforeItGoesOnReplyToThis1dr1', "The agent asks for more before it goes on. Reply to this note to answer it.") : got.state === 'failed' || got.state === 'rejected' || got.state === 'canceled' ? Sx('SayTheAgentSaysItDidNotFinishThis7bc3', "The agent says it did not finish this.") : '';
         const limited = keep.length > 0, asker = (limited ? m.mark(GRANT) : m.mark(MENTION)) + me.handle + ' ' + ASKED;
         const full = [head, text, more, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', asker, keep.join('\n')].filter(x => x && x.trim()).join('\n');
         const base = pub.intentTag(head + '\n' + text, head).base;
@@ -214,7 +214,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     if (polling.has(run.link) || settling.has(run.conn + ':' + run.post)) return '';      // this server is asking about it itself right now
     const r = await pms.reach(run.conn).catch(() => null), [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [run.post]);
     const late = now() - run.since > MOST.day;
-    if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.post, hashtag: p ? p.hashtag : String(run.post) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its post is gone');
+    if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.post, hashtag: p ? p.hashtag : String(run.post) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its note is gone');
     if (!r || N(r.conn.creator) !== N(me.id)) return fail(site, me, p, { id: run.conn, handle: '-' }, 'error', run, 'its connection is gone');
     let t = null;
     try { t = await (await pms.clientFor(run.conn)).task(run.task); }
@@ -225,7 +225,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     }
     if (!t.over) return late ? fail(site, me, p, r.conn, 'error', run, 'no answer within a day') : '';
     p.body = await openBody(p, me);
-    if (p.body === null) return fail(site, me, p, r.conn, 'error', run, 'its post can no longer be read');
+    if (p.body === null) return fail(site, me, p, r.conn, 'error', run, 'its note can no longer be read');
     return settle(site, me, p, r.conn, run, t, run.mark);
   }
   return { wake, waiting, lookAt, agentsAmong };

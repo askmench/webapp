@@ -46,6 +46,14 @@ test('a database that is away is waited for; any other trouble takes everything 
   const x = ledger({ menus: 50, oldentry: 51 }); x.pool.connect = async () => ({ query: async sql => { if (/mench\.append/.test(sql)) throw new Error('refused'); return x.pool.query(sql, [[]]); }, release() {} });
   await assert.rejects(() => registry.write(x.pool, { domain: 7, ...want }), /refused/); assert.strictEqual(x.undone, 1);
 });
+test('a text said again is asked for among the sources that are there, and what is said no more leaves a hundred at a time, all of it or none', async () => {
+  const w = ledger({ menus: 50, oldentry: 51 }), asked = []; const query = w.pool.query; w.pool.query = async (sql, args) => { asked.push(sql); return query(sql, args); };
+  await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT lower/.test(x) && /JOIN mench\.users u ON u\.id = c\.user_in/.test(x)), 'a handle whose source is gone counts as held');
+  const turns = [[{ version: 9, links: [7, 8] }, { version: 12, links: [11] }], []], wrote = [], which = { domain: 7, creator: 7, named: '^Say', root: 50, keep: [3] };
+  const go = refuse => { let turn = 0; const run = async (sql, args) => { if (/^WITH lists/.test(sql)) return { rows: turns[turn] || [] }; if (/mench\.append/.test(sql)) { if (refuse) throw new Error('refused'); wrote.push(args); turn++; } if (sql === 'ROLLBACK') wrote.push('back'); return { rows: [] }; };
+    return registry.leave({ query: run, connect: async () => ({ query: run, release() {} }) }, which); };
+  assert.strictEqual(await go(), 2); assert.deepStrictEqual(wrote, [[7, 7, [7, 8, 9, 11, 12]]], 'its links first, then itself'); await assert.rejects(() => go(true), /refused/); assert.strictEqual(wrote[1], 'back');
+});
 test('what waits to be written is whole: every source has a handle, a name and a picture, and no handle is there twice', () => {
   const all = [...tray.sources, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }

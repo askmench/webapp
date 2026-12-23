@@ -356,7 +356,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const want = String(handle || '').replace(/^@/, '').trim();
     if (!want) throw new Say(Sx('SayChooseTheTeamThisConnectionImportsFor', "Choose the team this connection imports for"));
     const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator, ${COMPANY_OK('u', '$2', '$3')} AS fits FROM mench.users u WHERE CASE WHEN lower($1) = 'personal' THEN u.id = $2 ELSE lower(u.handle) = lower($1) END`, [want, me.id, at.pmsconnections]);
-    if (!u) throw new Say(Sx('SayNoUserIsCalled2wgl', "No user is called @{}", want.slice(0, 60)));
+    if (!u) throw new Say(Sx('SayNoSourceIsCalled8p7x', "No source is called @{}", want.slice(0, 60)));
     if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal workspace: read by you alone
     if (!u.fits) throw new Say(Sx('SayCannotStandAsATeam0dvx', "@{} cannot stand as a team", u.handle));
     const p = await teams.now(), theirs = p.byId.has(N(u.id)) ? (await teams.of(me)).opens.has(N(u.id)) : N(u.creator) === me.id;
@@ -512,7 +512,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         WHERE a.user_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $5 AND l.user_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections]);
       if (had) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
       const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\nA ' + pms.name + ' account connected to Mench. What it imports is written as this user.' });
+      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\nA ' + pms.name + ' account connected to Mench. What it imports is written as this source.' });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
@@ -556,7 +556,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // (an app signed in to at its maker may open several accounts with one client ID and secret, a mailbox each: there, the account the sign-in opens is what must not be connected twice, and oauthBack looks at that)
       if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs3j3q', "These {} credentials are already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
       const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\nA ' + pms.name + ' account connected to Mench. What it imports is written as this user.' });
+      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\nA ' + pms.name + ' account connected to Mench. What it imports is written as this source.' });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
@@ -1190,7 +1190,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     let to = 'new';
     if (String(body.to || '') !== 'new') {
       const want = String(body.to || '').replace(/^@/, '').toLowerCase(), m = await engine.customMap(conn.id, born), u = m.choices.find(x => String(x.handle).toLowerCase() === want);
-      if (!u) throw new Say(Sx('SayChooseAFieldOfTheSameKindOrAUserOfItsOwn5cbb', "Choose a field of the same kind, or a user of its own"));
+      if (!u) throw new Say(Sx('SayChooseAFieldOfTheSameKindOrASourceOfItsOwn9ooi', "Choose a field of the same kind, or a source of its own"));
       to = u.id;
     }
     changing.add(conn.id);
@@ -1198,9 +1198,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     try { got = await engine.remapCustom({ site: N(conn.site) || site.id, by: N(me.id), conn: N(conn.id), born, field: String(body.field || ''), to }); }
     finally { changing.delete(conn.id); }
     if (got.why === 'missing') throw new Say(Sx('SayHasNoSuchField7yum', "{} has no such field", conn.name));
-    if (got.why === 'same') throw new Say(Sx('SayItIsMappedToThatUserAlready', "It is mapped to that user already"));
-    if (got.why === 'notfield') throw new Say(Sx('SayChooseAFieldOfTheSameKindOrAUserOfItsOwn5cbb', "Choose a field of the same kind, or a user of its own"));
-    if (got.why === 'taken') throw new Say(Sx('SayOfThisConnectionIsMappedToThatUserAlreadyOne273g', "{} of this connection is mapped to that user already. One user holds one field of a connection, so its values stay apart", got.other || ''));
+    if (got.why === 'same') throw new Say(Sx('SayItIsMappedToThatSourceAlready', "It is mapped to that source already"));
+    if (got.why === 'notfield') throw new Say(Sx('SayChooseAFieldOfTheSameKindOrASourceOfItsOwn9ooi', "Choose a field of the same kind, or a source of its own"));
+    if (got.why === 'taken') throw new Say(Sx('SayOfThisConnectionIsMappedToThatSourceAlreadyO2c0o', "{} of this connection is mapped to that source already. One source holds one field of a connection, so its values stay apart", got.other || ''));
     const said = await usersSaid([got.from, got.to]), a = said.get(got.from), b = said.get(got.to);
     log('[pms] member ' + me.id + ' mapped a ' + (spec.of === 'Reservations' ? 'booking' : 'listing') + ' field of connection ' + conn.id + ' from @' + (a ? a.handle : got.from) + ' to @' + (b ? b.handle : got.to) + ': ' + got.moved + ' values moved');
     return { ok: true, from: a ? a.handle : '', to: b ? { handle: b.handle, name: b.name || b.handle } : null, moved: got.moved };

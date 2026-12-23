@@ -139,8 +139,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     hiddenMemo.delete(me.id);
     if (ON_POST[verb]) return write(async run => {
       const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
-      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatPostIsNotOpenToYou', "That post is not open to you"));
+      if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
+      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatNoteIsNotOpenToYou', "That note is not open to you"));
       const type = ON_POST[verb], save = verb === 'save';
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NULL AND ${save ? 'post_in = $3' : 'post_out = $3 AND post_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -151,7 +151,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     });
     return write(async run => {
       const [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user || '').replace(/^@/, '')]);
-      if (!u) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       const type = ON_USER[verb], between = `post_in IS NULL AND post_out IS NULL`;
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between}`, [type, u.id, me.id])).map(x => x.id);
@@ -218,7 +218,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     return (await q(`SELECT p.id, p.hashtag, u.handle FROM mench.posts p LEFT JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL LEFT JOIN mench.users u ON u.id = l.user_out
       WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1')})
         AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.post_in = $6 AND had.post_out = p.id AND had.user_in IS NULL AND had.user_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, names, TYPE.block, ids, LIMITS, of ? N(of) : 0]))
-      .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirPostsCannotBeRepliedToOr9tiy', "@{} has blocked you, so their posts cannot be replied to or referenced", r.handle)
+      .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirNotesCannotBeRepliedToOr3oqs', "@{} has blocked you, so their notes cannot be replied to or referenced", r.handle)
         : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", ids.includes(String(r.id)) ? r.id : r.hashtag) }));
   }
 
@@ -234,12 +234,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     let target, line;
     if (body.user) {
       const [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user).replace(/^@/, '')]);
-      if (!u) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
       const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported.set(me.id, [...log, now]);

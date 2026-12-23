@@ -119,7 +119,7 @@ function card({ name, where, page, version, apps = [] }) {
   // one that is for loops alone (@EmailAnswer) does nothing for a message, and is no skill
   const auto = apps.find(a => a.auto), askOf = a => a.beside && auto ? auto.handle + ' @' + a.handle : a.handle;
   return {
-    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfUsersAnd6yg4', "{} is a social network kept as an open ledger of users and posts. As an agent, it publishes each message it is sent as a post written by the member whose API key came with it, and the AI apps that post names answer it with that member's own AI keys. Name an app with @ and its handle, as each skill says. A message that names none is answered by @Auto, the one model that member's own rules choose. The answers are the task's artifacts.", String(name)),
+    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfSourcesA801r', "{} is a social network kept as an open ledger of sources and notes. As an agent, it publishes each message it is sent as a note written by the member whose API key came with it, and the AI models that note names answer it with that member's own AI keys. Name one with @ and its handle, as each skill says. A message that names none is answered by @Auto, the one model that member's own rules choose. The answers are the task's artifacts.", String(name)),
     supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
     provider: { organization: String(name), url: where },
     version: String(version || '1.0.0'), documentationUrl: where + page,
@@ -156,8 +156,8 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !post, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
-    const says = state === STATE.canceled ? Sx('SayThePostThisTaskWasIsNoLongerThere6m0g', "The post this task was is no longer there.")
-      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIARuleItsM7d1w', "The message was published, and sent to no AI: a rule its member set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4s0v', "The message was published, and nobody could be asked: its member has no AI app connected with a key that could answer it."))
+    const says = state === STATE.canceled ? Sx('SayTheNoteThisTaskWasIsNoLongerThere4yq2', "The note this task was is no longer there.")
+      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIARuleItsM7d1w', "The message was published, and sent to no AI: a rule its member set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its member has no AI model connected with a key that could answer it."))
       : state === STATE.failed ? (failures.length ? Sx('SayNobodyAnsweredDidNot1wpf', "Nobody answered: {} did not.", failures.length === 1 ? Sx('SayTheOneThatWasAsked6yrf', "the one that was asked") : Sx('SayTheThatWereAsked4kjj', "the {} that were asked", failures.length)) : Sx('SayNoAnswerCame0ags', "No answer came."))
       : state === STATE.completed ? (answers.length === 1 ? Sx('SayAnsweredBy1ex2', "Answered by {}.", by) : Sx('SayAnswersBy70sr', "{} answers, by {}.", answers.length, by))
       : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", rec.asked.map(h => '@' + h).join(', '));
@@ -242,7 +242,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     if (!plainObject(params) || typeof params.id !== 'string' || !params.id.trim()) throw new Fail(CODE.params, Sx('SayCancelTaskTakesTheIdOfATask5hvm', "CancelTask takes the id of a task"));
     const rec = await recordBy(ctx.me, params.id);
     if (!rec) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: params.id.slice(0, 80) });
-    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsAPostThatWasPublishedAndAskedItCa8n74', "A task here is a post that was published and asked: it cannot be cancelled. Its member removes the post on the site"), { taskId: params.id.slice(0, 80) });
+    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsANoteThatWasPublishedAndAskedItCa2zoz', "A task here is a note that was published and asked: it cannot be cancelled. Its member removes the note on the site"), { taskId: params.id.slice(0, 80) });
   }
   async function list(params, ctx) {
     const p = plainObject(params) ? params : {}, t = await types(), me = ctx.me;

@@ -3,7 +3,7 @@
      keeps; Merge writes it (merge.js) and opens the merged user. */
   const mgCard = (u, said) => '<div class="mgcard">' + avatar({ handle: u.handle, name: u.name, cover: u.cover }) + '<div class="mgwho"><b>' + esc(u.name || u.handle) + '</b><span class="dim">@' + esc(u.handle) + '</span>'
     + (said ? '<span class="dim small">' + said + '</span>' : '') + '</div></div>';
-  const mgCounts = u => Hx('SayLinksPosts5gs3', "{} links, {} posts", n(u.links), n(u.posts));
+  const mgCounts = u => Hx('SayLinksNotes70ob', "{} links, {} notes", n(u.links), n(u.posts));
   async function mergeOpen(handle, entry) {
     const title = entry.name || Tx('SayMerge', "Merge"), cover = coverIcon(entry.cover, LACKS.mergeUsers);
     let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReading1ix8', "Reading @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
@@ -14,9 +14,9 @@
     const a = r.from;
     d = dialog(title, cover,
       mgCard(a, mgCounts(a))
-      + '<p class="say dim">' + Hx('SayTypeTheUserToMergeIntoEverythingHasMovesToTh0b26', "Type the user to merge @{} into. Everything @{} has moves to that user, which keeps the details you choose, and @{} ends: its handle leads there from then on.", esc(a.handle), esc(a.handle), esc(a.handle)) + '</p>'
+      + '<p class="say dim">' + Hx('SayTypeTheSourceToMergeIntoEverythingHasMovesTo4mo4', "Type the source to merge @{} into. Everything @{} has moves to that source, which keeps the details you choose, and @{} ends: its handle leads there from then on.", esc(a.handle), esc(a.handle), esc(a.handle)) + '</p>'
       + '<div class="fl"><label for="mginto">' + Hx('SayMergeInto', "Merge into") + '</label><input class="field" id="mginto" autocomplete="off" spellcheck="false" placeholder="' + Hx('SayHandle1gjc', "@handle") + '"></div>'
-      + '<div class="mgsug" id="mgsug" role="listbox" aria-label="' + esc(Tx('SayUsers', "Users")) + '"></div>'
+      + '<div class="mgsug" id="mgsug" role="listbox" aria-label="' + esc(Tx('SaySources', "Sources")) + '"></div>'
       + '<div id="mgplan" aria-live="polite"></div>'
       + dlgEnd(Tx('SayMerge', "Merge"), true, pic('MergeUsers', 'check')),
       { save: 'merge', from: a.handle });
@@ -37,7 +37,7 @@
     const a = r.from, b = r.into;
     let html = '<div class="mgpair">' + mgCard(a, Hx('SayMergedAway', "Merged away")) + '<span class="mgto" aria-hidden="true">→</span>' + mgCard(b, Hx('SayKept', "Kept")) + '</div>';
     if (r.refused) { box.innerHTML = html + '<p class="mgno">' + esc(r.refused) + '</p>'; return; }
-    const parts = [Hx('SayLinks0a8w', "{} links", n(r.moves)), Hx('SayPosts47n1', "{} posts", n(a.posts))].concat(a.made ? [Hx('SayUsersItMade711y', "{} users it made", n(a.made))] : []);
+    const parts = [Hx('SayLinks0a8w', "{} links", n(r.moves)), Hx('SayNotes6vfv', "{} notes", n(a.posts))].concat(a.made ? [Hx('SaySourcesItMade9upk', "{} sources it made", n(a.made))] : []);
     html += '<p class="say">' + Hx('SayMovesTo619g', "Moves to @{}: {}.", esc(b.handle), parts.join(', '))
       + (r.twice === 1 ? ' ' + Hx('SayOneLinkAlreadyHasIsNotDoubled70n7', "One link @{} already has is not doubled.", esc(b.handle)) : r.twice ? ' ' + Hx('SayLinksAlreadyHasAreNotDoubled0u29', "{} links @{} already has are not doubled.", n(r.twice), esc(b.handle)) : '')
       + (r.between === 1 ? ' ' + Hx('SayTheLinkBetweenTheTwoIsTakenOff595m', "The link between the two is taken off.") : r.between ? ' ' + Hx('SayLinksBetweenTheTwoAreTakenOff5lga', "{} links between the two are taken off.", n(r.between)) : '') + '</p>';
@@ -54,7 +54,7 @@
         + '<label class="mgopt"><input type="radio" name="mg_' + f + '" value="into"' + (pickA ? '' : ' checked') + (b[f] ? '' : ' disabled') + '><span>' + (b[f] ? show(b[f]) : '<i class="dim">' + Hx('SayNone9j2t', "none") + '</i>') + '</span></label>'
         + '<label class="mgopt"><input type="radio" name="mg_' + f + '" value="from"' + (pickA ? ' checked' : '') + '><span>' + show(a[f]) + '</span></label></div>';
     });
-    if (rows.length) html += '<fieldset class="mgkeep"><legend>' + Hx('SayWhatTheMergedUserKeeps', "What the merged user keeps") + '</legend>' + rows.join('') + '</fieldset>';
+    if (rows.length) html += '<fieldset class="mgkeep"><legend>' + Hx('SayWhatTheMergedSourceKeeps', "What the merged source keeps") + '</legend>' + rows.join('') + '</fieldset>';
     html += '<p class="dim small">' + Hx('SayAMergeCannotBeUndone3kbs', "A merge cannot be undone.") + '</p>';
     box.innerHTML = html;
     form.dataset.into = b.handle;

@@ -25,6 +25,10 @@ happens between them is a link of a type that is itself a user.
 read live with its own name, picture and description. A list is the users placed under another user, in the order of
 `num` on the links that place them. The site invents no names.
 
+**The site says source, note, team and AI model.** The code, the tables and the addresses of the API still say user, post,
+project and AI app: names of the code, which nobody but a developer reads. A text, a name or a description never does
+(`#CallThingsByOneName`; `words.test.js` fails where one would).
+
 **A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
 

@@ -39,7 +39,7 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
   };
   const post = (creator, body, more = {}) => { const id = ++nextId; posts.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return posts.get(id); };
   // what the site's own way of publishing answers with: the new post and who was asked
-  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' } }; const p = post(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, chains: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
+  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of notes in one hour. Try again a little later' } }; const p = post(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, chains: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
   const answer = (to, me, body, by = 'ClaudeFable52', byName = 'Claude Fable 5.2') => post(77, body, { answers: to, askedBy: me.id, by, byName });
   const A = a2a({ q, pub, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; for (const fn of A.onTick || []) await fn(); } });
   const ctx = me => ({ me, site: { id: 2738, name: 'Mench' }, where: 'https://mench.com', apps, publish: publish(me), replyMark: async () => '+#' });
@@ -59,7 +59,7 @@ test('the card is made from the ledger\'s AI apps, and says where the agent is a
   assert.deepStrictEqual(c.securityRequirements, [{ schemes: { memberKey: { list: [] } } }]);
   assert.deepStrictEqual(c.skills.map(s => [s.id, s.name, s.description, s.tags]), [['Claude', 'Claude', 'Answers as Claude.', ['ai', 'model']], ['Auto', 'Auto', 'Auto', ['ai', 'router']], ['AllPhotoAgents', 'All Photo Agents', 'Pictures.', ['ai', 'pictures']]]);
   for (const s of c.skills) assert.ok(s.id && s.name && s.description && s.tags.length && s.examples[0].startsWith('@' + s.id + ' '), 'a skill has what the protocol requires');
-  assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as a post/.test(c.description));
+  assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as a note/.test(c.description));
 });
 test('an AI command on the card is a command, never a model; one that only says something beside an AI app is shown beside @Auto, and one for loops alone is no skill', () => {
   const apps = [{ handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { handle: 'Auto', name: 'Auto', about: 'Chooses.', auto: true },
@@ -268,7 +268,7 @@ test('what the agent does not do is said with the protocol\'s own errors; a vers
   r = await w.call(reader, 'SendMessage', { message: M('x\n@Claude') });
   assert.deepStrictEqual([r.status, r.body.error.code, w.published.length], [403, -32600, 0], 'a key that only reads sends nothing');
   r = await w.call(me, 'SendMessage', { message: M('REFUSED\n@Claude') });
-  assert.deepStrictEqual([r.body.error.code, /a lot of posts in one hour/.test(r.body.error.message), w.links.length], [-32602, true, 0], 'what the site would not publish is no task');
+  assert.deepStrictEqual([r.body.error.code, /a lot of notes in one hour/.test(r.body.error.message), w.links.length], [-32602, true, 0], 'what the site would not publish is no task');
   r = await w.call(me, 'SendMessage', { message: { messageId: 'p', role: 'ROLE_USER', parts: [{ url: 'https://x/a.pdf' }] } });
   assert.deepStrictEqual([r.body.error.code, r.body.error.data[0].reason], [-32005, 'CONTENT_TYPE_NOT_SUPPORTED']);
 });
@@ -288,7 +288,7 @@ test('how a task ended is said in words: held back by a rule, failed, a workflow
   w.answer(Number(t.id), me, 'Step one\nSorted.');
   assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_WORKING', 'one step in, more to come');
   w.answer(Number(t.id), me, 'Step two\nDrafted.');
-  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, user_in: 1, post_out: Number(t.id), num: 5, value: 'Run on its own post: 2 of 2 steps answered', time: new Date(w.now()) });
+  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, user_in: 1, post_out: Number(t.id), num: 5, value: 'Run on its own note: 2 of 2 steps answered', time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts.map(a => a.name)], ['TASK_STATE_COMPLETED', '2 answers, by Claude Fable 5.2.', ['Step one', 'Step two']]);
   // every model: the count of who was asked is a floor, so the task ends once it has been quiet for a moment

@@ -173,7 +173,7 @@ test('an agent that asks for more is published with its question; one that says 
   let w = world(); w.agent.next = { kind: 'task', id: 'task-1', context: 'ctx-1', state: 'input', text: '', says: 'Which month do you want to fly?', over: true };
   await w.out.wake(site, me, post);
   assert.ok(await until(() => w.published.length === 1));
-  assert.strictEqual(w.published[0].text, 'Trip Desk answered\nWhich month do you want to fly?\nThe agent asks for more before it goes on. Reply to this post to answer it.\n+#WhichFlights\n@Shervin ' + ASKED);
+  assert.strictEqual(w.published[0].text, 'Trip Desk answered\nWhich month do you want to fly?\nThe agent asks for more before it goes on. Reply to this note to answer it.\n+#WhichFlights\n@Shervin ' + ASKED);
   assert.ok(await until(() => w.links.some(l => l.type === w.TYPE)));
   assert.strictEqual(w.links.find(l => l.type === w.TYPE).num, STATE.asks);
   w = world(); w.agent.next = { kind: 'task', id: 'task-1', context: 'ctx-1', state: 'failed', text: '', says: 'No airline answered\nI tried three.', over: true };

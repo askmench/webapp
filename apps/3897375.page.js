@@ -214,7 +214,7 @@
     const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt0w1m', "A task nobody has taken shows here for the people of its team. Whoever assigns it to themselves works on it."))
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrATeamPutAwayShowsHereAndCanBeBroughtB3p4s', "A task or a team put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every task here is done: {}. They are under {}.", doneStates().map(x => W(x).toLowerCase()).join(', '), W('CompletedTasks')))
-      : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
+      : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsANoteThatReferencesItIsL8nvy', "Write one above. A task is a note that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   // The number beside Calendar: the member's tasks still to come on their own day, read after the list is drawn so the list
@@ -391,7 +391,7 @@
           + '</section>' : '')
       + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "Task description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
-      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayThePost', "The post") + '</a></p></section>'
+      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayTheNote', "The note") + '</a></p></section>'
       // its steps as a checklist (Shervin, 10 December): the tree it leads to, each step checked off here; what has nothing
       // under it is checked by hand, and what is above it follows
       + stepsSec

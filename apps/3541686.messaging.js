@@ -384,8 +384,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         if (!on) { if (st && st.n[number]) { st.n[number] = { ...st.n[number], ai: 0 }; await keep(own, me.id, conn.id, st); moved(); } return { ok: true, connection: conn.handle, number, what, on: false }; }
         if (!st || !lineOf(st, number).wa) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to Mench first: the assistant answers what arrives here"));
         const mine = await ai.mine(me), want = String(body.app || '').replace(/^@/, '').toLowerCase(), app = mine.find(a => a.handle.toLowerCase() === want);
-        if (!mine.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstUnderAIApps00j8', "Connect an AI app with your own key first, under AI Apps: the assistant answers with it"));
-        if (!app) throw new Say(Sx('SayChooseTheAIAppTheAssistantAnswersWith4iqu', "Choose the AI app the assistant answers with"));
+        if (!mine.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect an AI model with your own key first, under AI Models: the assistant answers with it"));
+        if (!app) throw new Say(Sx('SayChooseTheAIModelTheAssistantAnswersWith29m0', "Choose the AI model the assistant answers with"));
         const told = tidy(body.about, 4000);
         if (told.length < 20) throw new Say(Sx('SaySayWhatTheAssistantIsThereForInAFewSentences6xa2', "Say what the assistant is there for, in a few sentences: what the business is, what it may answer, and when a person takes over"));
         st.n[number] = { ...st.n[number], ai: 1, app: app.handle, about: told };

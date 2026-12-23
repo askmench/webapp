@@ -28,19 +28,19 @@
         + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
     };
     return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
-      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY9gou', "When someone gives you a task, messages you, mentions you, replies to your posts or follows you, it shows here.")));
+      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY1hbb', "When someone gives you a task, messages you, mentions you, replies to your notes or follows you, it shows here.")));
   };
   views.saved = async () => {
     if (!ME) return signInFirst();
     document.title = W('saved') + ' | ' + SITE.name;
     const s = await get('/api/saved');
-    return appHead('saved') + (s.posts.length ? listOf(s) + (s.more ? moreAt('/api/saved?before=' + s.more) : '') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayPressTheBookmarkUnderAPostAndItIsKeptHere0k42', "Press the bookmark under a post and it is kept here.")));
+    return appHead('saved') + (s.posts.length ? listOf(s) + (s.more ? moreAt('/api/saved?before=' + s.more) : '') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayPressTheBookmarkUnderANoteAndItIsKeptHere8dhf', "Press the bookmark under a note and it is kept here.")));
   };
   views.reports = async () => {
     document.title = W('moderation') + ' | ' + SITE.name;
     if (!ME || !ME.admin) return appHead('moderation') + empty(Tx('SayForAdministrators', "For administrators"), Tx('SayReportsGoToTheModeratorsOfTheSite9w9c', "Reports go to the moderators of the site."));
     const r = await get('/api/reports');
-    return appHead('moderation') + '<div class="sample">' + Hx('SayEachReportIsAPostItsReporterWroteLimitedToTh39j3', "Each report is a post its reporter wrote, limited to the moderators. Newest first.") + '</div>'
+    return appHead('moderation') + '<div class="sample">' + Hx('SayEachReportIsANoteItsReporterWroteLimitedToTh7rfq', "Each report is a note its reporter wrote, limited to the moderators. Newest first.") + '</div>'
       + (r.reports.length ? r.reports.map(x => '<a class="rel" href="/' + esc(x.hashtag) + '"><span class="av sq">?</span><div><div class="who"><b>' + esc(x.about) + '</b><span>' + ago(x.time) + '</span></div><div class="ctx"><span class="dim">' + Hx('SayBy46km', "by @{}", esc(x.by.handle)) + '</span></div><div class="val">' + esc(x.title) + '</div></div></a>').join('') : empty(Tx('SayNoReports', "No reports"), Tx('SayNothingHasBeenReported9bmr', "Nothing has been reported.")));
   };
 

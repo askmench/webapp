@@ -36,7 +36,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (me.viaKey) throw new Say(Sx('SayRatingsAreReadForAMemberSignedInOnTheSiteNot59fi', "Ratings are read for a member signed in on the site, not through a key"));
     const had = runs.get(me.id);
     if (had && had.state === 'running') return brief(had);
-    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsWhatRea0ngg', "Connect an AI app with your own key first: it is what reads your ratings"));
+    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsWhatR01fj', "Connect an AI model with your own key first: it is what reads your ratings"));
     const run = { state: 'running', started: new Date().toISOString(), finished: null, of: 0, done: 0, asked: 0, tasks: 0, reasons: 0, left: 0, why: '', model: '', stop: false };
     runs.set(me.id, run);
     work(site, me, run, Math.min(5000, Math.max(1, Math.floor(N(body.most)) || 5000))).catch(e => { run.state = 'failed'; run.why = e instanceof Say ? e.message : Sx('SayTheReadingStoppedOnAnErrorWhatItWroteStays54cp', "The reading stopped on an error. What it wrote stays"); log('[ratings] the reading for member ' + me.id + ' stopped: ' + String(e && e.message).slice(0, 200)); })
@@ -128,7 +128,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (what === 'make') {
       if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "Tasks are not set up on this ledger yet"));
       if (!isTask) {
-        const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [t.post]); if (!p) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
+        const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [t.post]); if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
         await undo();
         // it becomes a task as any post does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
         await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.post, trusted: true });

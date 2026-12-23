@@ -51,7 +51,7 @@
     const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
     if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
-    coverSet(input, '@' + r.handle, Tx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheUser08ol', "The photo is now the user {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
+    coverSet(input, '@' + r.handle, Tx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the source {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
   });
   document.addEventListener('input', e => {
     if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);

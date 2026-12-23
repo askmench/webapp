@@ -894,7 +894,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       lines = [title, ...(details ? details.split('\n') : [])];
       if (body.steps) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.steps), LIMITS, me.id]);
-        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotAPostYouCanUseAsSteps9j5z', "#{} is not a post you can use as steps", tag(body.steps)));
+        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanUseAsSteps7nr5', "#{} is not a note you can use as steps", tag(body.steps)));
         add('#' + st.hashtag);
       }
       const asked = [...new Set((Array.isArray(body.people) ? body.people : String(body.people || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
@@ -1108,7 +1108,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       if (body.addStep !== undefined) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.addStep), LIMITS, me.id]);
-        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotAPostYouCanOpenToStartANewStepTypeWhatI2czz', "#{} is not a post you can open. To start a new step, type what it is", tag(body.addStep)));
+        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanOpenToStartANewStepTypeWhatI8mbf', "#{} is not a note you can open. To start a new step, type what it is", tag(body.addStep)));
         if (N(st.id) === N(post.id)) throw new Say(Sx('SayATaskIsNotAStepOfItself', "A task is not a step of itself"));
         if (!new RegExp('(^|[^A-Za-z0-9])#' + st.hashtag + '(?![A-Za-z0-9])', 'i').test(lines.join('\n'))) lines.push('#' + st.hashtag);
       }

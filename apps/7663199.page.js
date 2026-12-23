@@ -46,7 +46,7 @@
       const as = ['chatgpt', 'claude', 'gemini', 'grok'].includes(sum.provider) ? sum.provider : key, p = mdProv(as);
       if (sum.notes.memory) mem.push(...D.memoryLines(sum.notes.memory.text));
       Object.assign(st, { as, sum, sizes, order, memory: [...new Set(mem)].slice(0, 1200), told: [sum.notes.about && sum.notes.about.text, sum.notes.instructions && sum.notes.instructions.text].filter(Boolean), docs, print: await D.print(file) });
-      if (!p || (sum.conversations && !p.app)) { st.state = 'failed'; st.error = Tx('SayThisFileIsFromAServiceThatHasNoAIAppOnThisSi4mfi', "This file is from a service that has no AI app on this site"); return mdPaint(); }
+      if (!p || (sum.conversations && !p.app)) { st.state = 'failed'; st.error = Tx('SayThisFileIsFromAServiceThatHasNoAIModelOnThis85nn', "This file is from a service that has no AI model on this site"); return mdPaint(); }
       // what the ledger holds of it already, asked a thousand names at a time
       st.have = new Map(); st.haveDocs = new Map();
       for (const [kind, ids, into] of [['chat', [...sizes.keys()], st.have], ['doc', docs.map(d => d.id), st.haveDocs]])
@@ -224,12 +224,12 @@
   function mdJob(job) {
     const share = job.of ? Math.min(1, job.wrote / job.of) : job.state === 'chats' ? 0 : 1;
     if (job.busy) return '<div class="mdjob" data-mdjob aria-live="polite"><p><b>' + (job.state === 'file' ? Hx('SayKeepingTheFileInYourDrive52hc', "Keeping the file in your Drive") : job.state === 'memory' ? Hx('SayWritingWhatItRemembered', "Writing what it remembered") : job.state === 'docs' ? Hx('SayWritingTheDocuments', "Writing the documents") : Hx('SayWritingTheConversations', "Writing the conversations")) + '</b> <span class="dim">'
-      + (job.state === 'file' ? Math.round(job.up * 100) + '%' : Hx('SayOfPosts1wie', "{} of {} posts", n(job.wrote), n(job.of))) + '</span></p>' + mdBar(job.state === 'file' ? job.up : share)
+      + (job.state === 'file' ? Math.round(job.up * 100) + '%' : Hx('SayOfNotes7s58', "{} of {} notes", n(job.wrote), n(job.of))) + '</span></p>' + mdBar(job.state === 'file' ? job.up : share)
       + '<p class="dim">' + Hx('SayKeepThisPageOpenUntilItIsDoneIfItIsInterrupt8m5f', "Keep this page open until it is done. If it is interrupted, choose the same file again and it goes on from where it stopped.") + '</p>'
       + (job.state === 'file' ? '' : '<p><button type="button" class="btn small line" data-mdstop' + (job.stop ? ' disabled' : '') + '>' + (job.stop ? Hx('SayStopping5r49', "Stopping…") : Hx('SayStop', "Stop")) + '</button></p>') + '</div>';
     const head = job.state === 'done' ? Hx('SayItIsBroughtIn', "It is brought in") : job.state === 'stopped' ? Hx('SayStopped', "Stopped") : Hx('SayItStoppedBeforeTheEnd', "It stopped before the end");
     return '<div class="mdjob ' + (job.state === 'done' ? 'ok' : 'warn') + '" aria-live="polite"><p><b>' + head + '</b></p><ul class="mdsum">'
-      + (job.wrote ? '<li>' + Hx('SayPostsWritten38gv', "{} posts written", n(job.wrote)) + '</li>' : '') + (job.lines ? '<li>' + Hx('SayLinesAddedToWhatAIsAreToldAboutYou7ioc', "{} lines added to what AIs are told about you", n(job.lines)) + '</li>' : '')
+      + (job.wrote ? '<li>' + Hx('SayNotesWritten1t5l', "{} notes written", n(job.wrote)) + '</li>' : '') + (job.lines ? '<li>' + Hx('SayLinesAddedToWhatAIsAreToldAboutYou7ioc', "{} lines added to what AIs are told about you", n(job.lines)) + '</li>' : '')
       + (job.kept ? '<li>' + Hx('SayTheFileIsKeptInYourDriveSealed0uh3', "The file is kept in your Drive, sealed: {}", mdBytes(job.kept)) + '</li>' : '') + (job.fileWhy ? '<li class="warn">' + esc(job.fileWhy) + '</li>' : '')
       + (job.later ? '<li class="warn">' + Hx('SaySomeConversationsHadChangedOnTheLedgerMeanwh3ny1', "Some conversations had changed on the ledger meanwhile. Choose the file again to finish them") + '</li>' : '')
       + (job.skipped ? '<li class="warn">' + Hx('SayConversationsWereNotWritten2to2', "{} conversations were not written: {}", n(job.skipped), esc(job.why || '')) + '</li>' : '') + (job.error ? '<li class="warn">' + esc(job.error) + '</li>' : '')
@@ -246,14 +246,14 @@
         : '<p>' + Hx('SayNoConversationsThatAreReadHereWereFoundInIt496z', "No conversations that are read here were found in it.") + '</p>')
       + (s.unread || s.bad ? '<p class="dim">' + Hx('SayEntriesInItWereNotConversationsOrCouldNotBeR9z4k', "{} entries in it were not conversations, or could not be read, and are left out.", n(s.unread + s.bad)) + '</p>' : '')
       + '<div class="mdwants">'
-      + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.posts ? Hx('SayPostsOnlyYouCanOpenOneForEachConversationAnd26aw', "{} posts only you can open: one for each conversation and one for each message, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '',
-        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesAsAIMemoryToldToTheAgentThatAnswersAPos7cr5', "{} lines, as AI Memory: told to the agent that answers a post of yours, when it bears on it", n(st.memory.length))) : '',
+      + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.posts ? Hx('SayNotesOnlyYouCanOpenOneForEachConversationAnd8ed8', "{} notes only you can open: one for each conversation and one for each message, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '',
+        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesAsAIMemoryToldToTheAgentThatAnswersANot33uw', "{} lines, as AI Memory: told to the agent that answers a note of yours, when it bears on it", n(st.memory.length))) : '',
         instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayAsAIInstructionsWhichEveryAgentThatAnswersYo8ekl', "As AI Instructions, which every agent that answers you follows. Off unless you tick it")) : '',
-        docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsPosts61jx', "{} documents, {} posts", n(st.docs.length), n(st.docPosts))) : '',
+        docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsNotes285u', "{} documents, {} notes", n(st.docs.length), n(st.docPosts))) : '',
         knowledge: st.docs.length ? tick('knowledge', esc(menuSay('MyDataParts', 'knowledge')), Hx('SayAsAIKnowledgeTheTwelveNewestDocumentsYouKeep65xg', "As AI Knowledge. The twelve newest documents you keep that way are searched for an answer")) : '',
         file: tick('file', esc(menuSay('MyDataParts', 'file')), st.bytes > MD_KEEP ? Hx('SayItIsLargerThanTheThatAreKept4l73', "It is larger than the {} that are kept", mdBytes(MD_KEEP)) : Hx('SaySealedInThisSitesFileStoreItOpensOnlyForYou2bbj', "Sealed in this site's file store: it opens only for you"), st.bytes > MD_KEEP) })
       + '</div>'
-      + (st.left !== undefined && st.posts + st.docPosts > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMorePostsTodayOfADayItStopsTher0ecw', "You can bring in {} more posts today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
+      + (st.left !== undefined && st.posts + st.docPosts > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMoreNotesTodayOfADayItStopsTher64sa', "You can bring in {} more notes today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
       + '<p class="mdgo"><button type="button" class="btn" data-mdgo="' + esc(p.key) + '">' + (nothing ? Hx('SayKeepTheFile', "Keep the file") : Hx('SayBringItIn', "Bring it in")) + '</button> <button type="button" class="btn line" data-mdclear="' + esc(p.key) + '">' + Hx('SayChooseAnotherFile', "Choose another file") + '</button></p></div>';
   }
   // one service, open: its steps, the file, and the prompt that brings what it remembers
@@ -270,7 +270,7 @@
       + '<ol class="mdsteps"><li>' + Hx('SayCopyThisPromptAndSendItToInANewChat7q48', "Copy this prompt and send it to {} in a new chat.", esc(mdName(p))) + '<span class="mdprompt"><code data-mdprompt>' + esc(mdPrompt()) + '</code><button type="button" class="btn small line" data-mdcopy>' + icon('copy') + '<span>' + Hx('SayCopy', "Copy") + '</span></button></span></li>'
       + '<li>' + Hx('SayPasteItsAnswerHere2w5f', "Paste its answer here.") + '<textarea class="field" rows="5" data-mdpaste="' + esc(p.key) + '" spellcheck="false" aria-label="' + Hx('SayWhatItWroteAboutYou', "What it wrote about you") + '">' + esc(md.paste[p.key] || '') + '</textarea></li></ol>'
       + (said ? '<p class="' + (said.ok ? 'mdok' : 'warn') + '" role="status">' + esc(said.text) + '</p>' : '')
-      + '<p><button type="button" class="btn small" data-mdadd="' + esc(p.key) + '">' + Hx('SayAddItToMyAIMemory5p8q', "Add it to my AI Memory") + '</button> <span class="dim">' + Hx('SayAFactToALineEachAPostOnlyYouCanOpen571b', "A fact to a line, each a post only you can open.") + '</span></p></details></div>';
+      + '<p><button type="button" class="btn small" data-mdadd="' + esc(p.key) + '">' + Hx('SayAddItToMyAIMemory5p8q', "Add it to my AI Memory") + '</button> <span class="dim">' + Hx('SayAFactToALineEachANoteOnlyYouCanOpen32dn', "A fact to a line, each a note only you can open.") + '</span></p></details></div>';
   }
   function mdIn(r) {
     const by = new Map(); for (const x of r.imports) { const c = by.get(x.provider) || { chats: 0, memory: 0 }; c.chats += x.chats; c.memory += x.memory; by.set(x.provider, c); }
@@ -281,9 +281,9 @@
     const imp = x => { const p = mdProv(x.provider), back = md.back && md.back.id === x.id;
       return '<li><span class="mdn"><b>' + esc(mdName(p)) + '</b><small class="dim">' + [esc(mdDay(new Date(x.at).getTime())), x.chats ? Hx('SayConversationsMessages3xym', "{} conversations, {} messages", n(x.chats), n(x.messages)) : '', x.memory ? Hx('SayLinesOfMemory62aw', "{} lines of memory", n(x.memory)) : '', x.instructions ? Hx('SayInstructions6tbe', "{} instructions", n(x.instructions)) : '', x.docs ? Hx('SayDocuments93kl', "{} documents", n(x.docs)) : ''].filter(Boolean).join(' · ') + '</small></span>'
         + (x.file ? '<a class="btn small line" href="' + esc(x.file.url) + '" target="_blank" rel="noopener" download>' + Hx('SayTheFile6xlc', "The file, {}", mdBytes(x.file.bytes)) + '</a>' : '')
-        + (back ? '<span class="dim" data-mdbacksaid>' + Hx('SayTakingItBackPosts8dci', "Taking it back: {} posts", n(md.back.posts)) + '</span>' : '<button type="button" class="btn small line" data-mdback="' + esc(x.id) + '">' + Hx('SayTakeBack', "Take back") + '</button>') + '</li>'; };
-    return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsPostsOnlyYouCanOpen472q', "What you bring in is written as posts only you can open on this site. An agent is told of it only when it answers a post that is yours alone.") + '</span></li>'
-      + '<li>' + icon('circle-info') + '<span>' + Hx('SayNothingOnTheLedgerIsEncryptedSoWhoeverRunsTh4tbl', "Nothing on the ledger is encrypted, so whoever runs this site's database can read it, as with any post. And the ledger never deletes: an import you take back comes off the site, and the chains that wrote it stay.") + '</span></li>'
+        + (back ? '<span class="dim" data-mdbacksaid>' + Hx('SayTakingItBackNotes2yro', "Taking it back: {} notes", n(md.back.posts)) + '</span>' : '<button type="button" class="btn small line" data-mdback="' + esc(x.id) + '">' + Hx('SayTakeBack', "Take back") + '</button>') + '</li>'; };
+    return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsNotesOnlyYouCanOpen6va9', "What you bring in is written as notes only you can open on this site. An agent is told of it only when it answers a note that is yours alone.") + '</span></li>'
+      + '<li>' + icon('circle-info') + '<span>' + Hx('SayNothingOnTheLedgerIsEncryptedSoWhoeverRunsTh8e5m', "Nothing on the ledger is encrypted, so whoever runs this site's database can read it, as with any note. And the ledger never deletes: an import you take back comes off the site, and the chains that wrote it stay.") + '</span></li>'
       + '<li>' + icon('circle-check') + '<span>' + Hx('SayNoAIIsAskedAnythingWhileItIsBroughtInItCosts3sfw', "No AI is asked anything while it is brought in. It costs you nothing.") + '</span></li></ul>'
       + '<h2 class="sec"><span>' + Hx('SayBringInFrom', "Bring in from") + '</span></h2><ul class="mdprov">' + r.providers.map(row).join('') + '</ul>'
       + '<h2 class="sec"><span>' + Hx('SayBroughtIn', "Brought in") + '</span><b>' + n(r.imports.length) + '</b></h2>'
@@ -300,7 +300,7 @@
       + '<div class="mdout"><p>' + Hx('SayWhatYouAskedAIsToRememberAndHowYouToldThemTo1of1', "What you asked AIs to remember and how you told them to answer, as a few lines of words to paste into another service.") + '</p>'
       + '<p class="mdgo"><button type="button" class="btn small" data-mdmem="copy">' + icon('copy') + '<span>' + Hx('SayCopyTheMemoryText', "Copy the memory text") + '</span></button> <button type="button" class="btn small line" data-mdmem="save">' + Hx('SayDownloadItMd6rfd', "Download it (.md)") + '</button></p></div>'
       + '<h2 class="sec"><span>' + Hx('SayEverythingYouWroteOnThisSite', "Everything you wrote on this site") + '</span></h2>'
-      + '<div class="mdout"><p>' + Hx('SayYourPostsAndYourLinksAsTheLedgerKeepsThemPri8o1s', "Your posts and your links as the ledger keeps them, private ones included.") + '</p><p class="mdgo"><a class="btn small line" href="/api/export.json" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsJSON30m8', "Download as JSON") + '</a> <a class="btn small line" href="/api/export.md" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsMarkdown4l44', "Download as Markdown") + '</a></p></div>'
+      + '<div class="mdout"><p>' + Hx('SayYourNotesAndYourLinksAsTheLedgerKeepsThemPri2umq', "Your notes and your links as the ledger keeps them, private ones included.") + '</p><p class="mdgo"><a class="btn small line" href="/api/export.json" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsJSON30m8', "Download as JSON") + '</a> <a class="btn small line" href="/api/export.md" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsMarkdown4l44', "Download as Markdown") + '</a></p></div>'
       + '<h2 class="sec"><span>' + Hx('SayWhereToTakeIt', "Where to take it") + '</span></h2><dl class="mdwhere">' + where.map(w => '<dt>' + esc(w[0]) + '</dt><dd>' + w[1] + '</dd>').join('') + '</dl>';
   }
   // The words of a message as they came: paragraphs, a block of code kept as one, an address made a link. Nothing in them
@@ -344,7 +344,7 @@
     const j = md.job, box = document.querySelector('[data-mdjob]');
     if (j && j.busy && box) { const tmp = document.createElement('div'); tmp.innerHTML = mdJob(j); box.replaceWith(tmp.firstChild); }
     const seen = document.querySelector('[data-mdseen]'), st = md.open && md.scan[md.open]; if (seen && st && st.seen) seen.textContent = Tx('SayConversationsSoFar4luo', "{} conversations so far", n(st.seen));
-    const back = document.querySelector('[data-mdbacksaid]'); if (back && md.back) back.textContent = Tx('SayTakingItBackPosts8dci', "Taking it back: {} posts", n(md.back.posts));
+    const back = document.querySelector('[data-mdbacksaid]'); if (back && md.back) back.textContent = Tx('SayTakingItBackNotes2yro', "Taking it back: {} notes", n(md.back.posts));
     const outs = document.querySelector('[data-mdoutsaid]'); if (outs && md.out) outs.textContent = Tx('SayReadingYourConversations081o', "Reading your conversations: {}", n(md.out.got));
   }
   document.addEventListener('click', async e => {

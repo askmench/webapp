@@ -44,14 +44,14 @@
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
-        + '<div class="dlrow"><a class="btn" href="/api/export.json" download>' + Hx('SayEverythingAsJSON8pl7', "Everything, as JSON") + '</a><a class="btn line" href="/api/export.md" download>' + Hx('SayMyPostsAsMarkdown7ryz', "My posts, as Markdown") + '</a></div>'
-        + '<p class="dim small">' + Hx('SayPrivatePostsAreOpenedForYouInTheFileSoKeepIt2rx6', "Private posts are opened for you in the file, so keep it somewhere safe.") + '</p>' + dlgEnd(''));
+        + '<div class="dlrow"><a class="btn" href="/api/export.json" download>' + Hx('SayEverythingAsJSON8pl7', "Everything, as JSON") + '</a><a class="btn line" href="/api/export.md" download>' + Hx('SayMyNotesAsMarkdown3ubu', "My notes, as Markdown") + '</a></div>'
+        + '<p class="dim small">' + Hx('SayPrivateNotesAreOpenedForYouInTheFileSoKeepIt2mkf', "Private notes are opened for you in the file, so keep it somewhere safe.") + '</p>' + dlgEnd(''));
       return d;
     }
     if (does === 'editPost') return composer({ edit: c.post });
     if (does === 'duplicate' && c.post) {                    // the post as it was written, in the window a new post is written in: nothing is saved until it is published
       const s = await get('/api/source/' + encodeURIComponent(c.post)).catch(() => null);
-      if (!s) return toast(Tx('SayCannotBeReadHereOnlyItsAuthorCanCopyAPost7cju', "#{} cannot be read here: only its author can copy a post", c.post));
+      if (!s) return toast(Tx('SayCannotBeReadHereOnlyItsAuthorCanCopyANote3xur', "#{} cannot be read here: only its author can copy a note", c.post));
       draft = BLANK();
       return composer({ text: s.text });
     }
@@ -73,7 +73,7 @@
         return render();
       }
       if (does === 'reportPost' || does === 'reportUser') return dialog(doName(does), coverIcon('', LACKS[does]),
-        '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAPostOfYoursThatO3xey', "This goes to the moderators of {}, as a post of yours that only they and you can open.", esc(SITE.name)) + '</p>'
+        '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsANoteOfYoursThatO91ne', "This goes to the moderators of {}, as a note of yours that only they and you can open.", esc(SITE.name)) + '</p>'
         + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.post ? '#' + c.post : '@' + c.user)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
         + dlgEnd(doName(does), true), { save: 'report', post: c.post && does === 'reportPost' ? c.post : '', user: does === 'reportUser' ? c.user : '' });
       if (does === 'treeMap') return treeMap(entry, c.post);
@@ -83,13 +83,13 @@
         const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
         const win = dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
           fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
-            Tx('SayLettersAndDigitsPostsKeepPointingHereWhenItC98zm', "Letters and digits. Posts keep pointing here when it changes."))
+            Tx('SayLettersAndDigitsNotesKeepPointingHereWhenItC7kj4', "Letters and digits. Notes keep pointing here when it changes."))
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
           + coverField('ec', u, u.pictures)
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
           + (l && l.post ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainusertype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.post) + '</span><b>@' + esc(u.handle) + '</b></div>'
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
-              l.kept ? Tx('SayTheWordsOfALimitedPostAndSoTheValuesOfItsLin1r1i', "The words of a limited post, and so the values of its links, are read by its own readers alone.") : Tx('SayWhatSaysAfterOnTheLineThatReferencesItSaving8qtm', "What #{} says after @{} on the line that references it. Saving writes it into that post.", esc(l.post), esc(u.handle))) + '</fieldset>'
+              l.kept ? Tx('SayTheWordsOfALimitedNoteAndSoTheValuesOfItsLin7fiu', "The words of a limited note, and so the values of its links, are read by its own readers alone.") : Tx('SayWhatSaysAfterOnTheLineThatReferencesItSaving8y7v', "What #{} says after @{} on the line that references it. Saving writes it into that note.", esc(l.post), esc(u.handle))) + '</fieldset>'
           : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
             + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
@@ -109,7 +109,7 @@
       if (!r) return toast(Tx('SayIsAlreadyGone81f1', "{} is already gone", (user ? '@' + c.user : '#' + c.post)));
       if (!r.may) return dialog(entry.name, coverIcon(entry.cover, LACKS[does]), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
       return dialog(entry.name, coverIcon(entry.cover, LACKS[does]),
-        '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The site stops showing it. The ledger keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "link") : ' ' + Hx('SayLinks2zy6', "links"))) + (user ? Hx('SayItsPlaceAboveAndUnderOtherUsersAndWhatTiesIt1thw', ": its place above and under other users, and what ties it to posts") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
+        '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The site stops showing it. The ledger keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "link") : ' ' + Hx('SayLinks2zy6', "links"))) + (user ? Hx('SayItsPlaceAboveAndUnderOtherSourcesAndWhatTies1no2', ": its place above and under other sources, and what ties it to notes") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
         + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
         + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }

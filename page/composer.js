@@ -153,7 +153,7 @@
     // opens with the title still to write above a reference, comes after it: 18 December 2026)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "Note text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -174,7 +174,7 @@
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
-    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW50gz', "The answers to pick among. Type words for a new answer, which becomes a post of its own, or the #hashtag of a post that exists.") + '</p>'
+    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW5c3z', "The answers to pick among. Type words for a new answer, which becomes a note of its own, or the #hashtag of a note that exists.") + '</p>'
     + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
       + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
     + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
@@ -201,7 +201,7 @@
     const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
     clearTimeout(tagWait); out.className = 'tagsay';
     if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
-    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromThePost2b7j', "Left empty, the hashtag is made from the post.") : ''; if (btn) btn.disabled = false; return; }
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromTheNote2lhs', "Left empty, the hashtag is made from the note.") : ''; if (btn) btn.disabled = false; return; }
     tagWait = setTimeout(async () => {
       let r = null; try { r = await get('/api/names?kind=posts&q=' + encodeURIComponent(v)); } catch (e) { return; }
       if (mine !== tagTurn || !r || !$('tagsay')) return;
@@ -217,14 +217,14 @@
   // "we no longer want to search for similar posts ... we just need to go ahead and finalize the hashtag").
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]');
-    btn.disabled = true; btn.textContent = Tx('SayReadingYourPost80yk', "Reading your post…");
+    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
     let r = null; try { r = await post('/api/naming', { text: fullText(f.text.value) }); } catch (e) { /* said below */ }
     btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
     f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
-    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItOnlyItsAuthorAndThePeop5161', "This post has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>' : '';
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisNoteHasALimitOnItOnlyItsAuthorAndThePeop78b3', "This note has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     if (r.by && !r.limited) tagIt(f, r.by.name);            // a hashtag that says what the post is for, by the writer's own AI
@@ -243,7 +243,7 @@
     const text = fullText(f.text.value), mine = ++tagAsk;
     let r = draft.tagged && draft.tagged.text === text ? draft.tagged.r : null;
     if (!r) {
-      out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsReadingYourPostToSuggestAHashtagThatSaysWh9lhm', "{} is reading your post to suggest a hashtag that says what it is for…", '<b>' + esc(who) + '</b>') + '</span></p>';
+      out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsReadingYourNoteToSuggestAHashtagThatSaysWh13tx', "{} is reading your note to suggest a hashtag that says what it is for…", '<b>' + esc(who) + '</b>') + '</span></p>';
       try { r = await post('/api/ai/hashtag', { text }); } catch (e) { r = null; }
       if (r && r.ok && r.hashtag) draft.tagged = { text, r };
       if (mine !== tagAsk || !$('tagai') || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
@@ -282,7 +282,7 @@
     const box = $('refs'); if (!box || draft.reply || draft.edit) return;
     const text = fullText(f.text.value), mine = ++readTurn;
     if (draft.read && draft.read.text === text) return readDraw(draft.read.r);
-    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourPostForTheUsersItNames3ghc', "Reading your post for the users it names…") + '</p>';
+    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourNoteForTheSourcesItNames7yu4', "Reading your note for the sources it names…") + '</p>';
     let r = null; try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
     if (r && r.ok) draft.read = { text, r };
     if (mine !== readTurn || !$('refs')) return;
@@ -295,7 +295,7 @@
     const text = fullText(f.text.value);
     let r = draft.read && draft.read.text === text ? draft.read.r : null;
     if (!r) {
-      btn.disabled = true; btn.textContent = Tx('SayReadingYourPost80yk', "Reading your post…");
+      btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
       try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
       btn.disabled = false; btn.textContent = pubWord();
       if (r && r.ok) draft.read = { text, r };
@@ -307,15 +307,15 @@
   function readDraw(r) {
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
-    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourPostAndFoundNothingMoreToReference7bqc', "{} read your post and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
+    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourNoteAndFoundNothingMoreToReference59v2', "{} read your note and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
     const on = t => t.found ? (t.found.thing || r.set) : r.set;      // a thing Mench holds is referenced; where the post references the ranking (@AIRanking), every one is
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
-      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewUser', "New user")) + '</i></label>';
+      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewSource', "New source")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;
-    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisPostNames', "One thing this post names") : Hx('SayThingsThisPostNames2lq9', "{} things this post names", r.things.length)) + '</h3>'
-        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou3gww', "Read by {}, on your key. What is ticked is referenced in your post when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeAUserFirstSoEveryoneWhoAns64pi', "; one marked new is made a user first, so everyone who answers names the same one.") : '.') + '</p>'
+    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this note names") : Hx('SayThingsThisNoteNames2476', "{} things this note names", r.things.length)) + '</h3>'
+        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your note when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made a source first, so everyone who answers names the same one.") : '.') + '</p>'
         + '<div class="reflist">' + r.things.map(row).join('') + '</div>' : '')
-      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayPostsOfTheseNames8m5w', "Posts of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
+      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayNotesOfTheseNames6mus', "Notes of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
   }
   // what the writer ticked of the reading, as the lines to add to the post: users are made first where they are new
   async function readLines() {
@@ -336,7 +336,7 @@
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
-        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeAPo8grg', "#{} cannot be changed here: only its author can change a post", o.edit));
+        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeANo0fgx', "#{} cannot be changed here: only its author can change a note", o.edit));
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
       }
       // opened to add one line to a post (Context Hub: share an item with a project, apps/7694814.page.js): the line is put at

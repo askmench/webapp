@@ -267,7 +267,7 @@ const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
     const st = w.state(12);
     assert.deepStrictEqual(w.wa.set, [[NUM, 'https://mench.com/api/msg/hook/' + st.t, st.v]]); assert.ok(/^[0-9a-f]{32}$/.test(st.v));
     assert.strictEqual(st.n[WA].wa, 1);
-    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Gemini', about: 'x'.repeat(40) }), /Choose the AI app/);
+    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Gemini', about: 'x'.repeat(40) }), /Choose the AI model/);
     await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'help' }), /Say what the assistant is there for/);
     await w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: '@claude', about: 'Atlas Stays rents homes. Answer about check-in.' });
     assert.deepStrictEqual(w.state(12).n[WA], { wa: 1, ai: 1, app: 'Claude', about: 'Atlas Stays rents homes. Answer about check-in.' });
@@ -279,7 +279,7 @@ const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
     assert.deepStrictEqual(w.wa.set[1], [NUM, '', undefined]); assert.strictEqual(w.state(12).n[WA].ai, 0); assert.strictEqual(w.state(12).n[WA].wa, undefined);
     await assert.rejects(() => world({ subscribed: false }).m.line({}, ME, { connection: 'WaTest', number: WA, what: 'chats', on: true, confirmed: true }), /Meta does not call your app for this WhatsApp account yet/);
     await assert.rejects(() => (async () => { const x = world({ perms: { PhoneNumbers: 'write', PMSWhatsApp: 'read' } }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }); })(), /The assistant sends what it answers.*Read and write for WhatsApp Chats first/);
-    await assert.rejects(() => (async () => { const x = world({ noAi: true }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }); })(), /Connect an AI app with your own key first/);
+    await assert.rejects(() => (async () => { const x = world({ noAi: true }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }); })(), /Connect an AI model with your own key first/);
   });
 
   await test('who is on Mench is said only of a number that wrote in itself', async () => {

@@ -348,7 +348,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
   async function tell(site, me, body) {
     onSite(me);
     const k = await ready(); if (!k.untold) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet"));
-    const u = await find(body.user); if (!u) throw new Say(Sx('SayThereIsNoSuchUser', "There is no such user"));
+    const u = await find(body.user); if (!u) throw new Say(Sx('SayThereIsNoSuchSource', "There is no such source"));
     const on = !!body.on;
     const client = await pool.connect(), run = async (s, a) => (await client.query(s, a)).rows;
     try {
@@ -366,10 +366,10 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
   async function ownPost(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
     const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT id, hashtag, body, creator, version FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [t]) : [];
-    if (!p) throw new Say(Sx('SayThereIsNoPost1fme', "There is no post #{}", t.slice(0, 80)));
-    if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyThePostsYouWroteAreRewrittenHere', "Only the posts you wrote are rewritten here"));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", t.slice(0, 80)));
+    if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyTheNotesYouWroteAreRewrittenHere', "Only the notes you wrote are rewritten here"));
     const words = await ai.readAs(p, me);
-    if (words === null || words === undefined) throw new Say(Sx('SayThatPostIsNotYoursToRead', "That post is not yours to read"));
+    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
     return { row: p, text: String(words), ...split(String(words)) };
   }
   // A new version of one post: one question to the member's model, with their key. What came back is kept as a post by that
@@ -378,9 +378,9 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
     onSite(me);
     const k = await ready(); if (!k.optimize) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet"));
     const src = await ownPost(me, body.post);
-    if (src.prose.length < 2) throw new Say(Sx('SayThatPostHasNoWordsToRewriteOnlyItsReferences5ipf', "That post has no words to rewrite: only its references"));
+    if (src.prose.length < 2) throw new Say(Sx('SayThatNoteHasNoWordsToRewriteOnlyItsReferences5pso', "That note has no words to rewrite: only its references"));
     const d = await ai.resolveModel(me, body.to);
-    if (!d) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it"));
+    if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it"));
     const opt = body.option ? (await optionsOf(k)).find(o => o.id === N(body.option)) : null, tell = opt ? skill.about(opt.id) : '', say = oneLine(body.say, MOST.say);
     if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingOptimizeContextCanBeAskedO1tmh', "That is not something Optimize Context can be asked. Open Context again"));
     if (!tell && say.length < 3) throw new Say(Sx('SayChooseWhatToDoOrSayItInYourOwnWords8u32', "Choose what to do, or say it in your own words"));
@@ -400,11 +400,11 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
   async function save(site, me, body) {
     onSite(me);
     const src = await ownPost(me, body.post);
-    if (N(body.version) && N(body.version) !== N(src.row.version)) throw new Say(Sx('SayThatPostWasChangedSinceWriteItsNewVersionAga8jbh', "That post was changed since: write its new version again"));
+    if (N(body.version) && N(body.version) !== N(src.row.version)) throw new Say(Sx('SayThatNoteWasChangedSinceWriteItsNewVersionAga2l95', "That note was changed since: write its new version again"));
     const words = String(body.text ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim();
     if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new version has no words"));
     if (words.length > MOST.out + 2000) throw new Say(Sx('SayTheNewVersionIsTooLong', "The new version is too long"));
-    if (words.split('\n').some(l => LEDGER_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL0kdb', "A line of the new version begins with a reference. The lines that begin with one are the post's own and are kept as they are: start that line with a word"));
+    if (words.split('\n').some(l => LEDGER_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL6gvn', "A line of the new version begins with a reference. The lines that begin with one are the note's own and are kept as they are: start that line with a word"));
     if (words === src.prose) return { ok: true, post: src.row.hashtag, chains: 0, same: true };
     const text = words + (src.ledger.length ? '\n' + src.ledger.join('\n') : '');
     const r = await pub.publish(pool, q, { site, me, text, edit: N(src.row.id) });

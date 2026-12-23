@@ -66,9 +66,9 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
   // What the member points at, post by post: { root, title, parts: [{ id, name, words }], closed, limited, answers }
   async function gather(me, typed, scope) {
     const tag = String(typed || '').trim().replace(/^#/, '');
-    if (!/^[A-Za-z0-9]{1,60}$/.test(tag)) throw new Say(Sx('SayPointItAtAPostByItsHashtag2v7l', "Point it at a post by its #hashtag"));
+    if (!/^[A-Za-z0-9]{1,60}$/.test(tag)) throw new Say(Sx('SayPointItAtANoteByItsHashtag25m4', "Point it at a note by its #hashtag"));
     const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!p) throw new Say(Sx('SayThereIsNoPost1fme', "There is no post #{}", tag));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", tag));
     const chain = scope === 'chat' ? await ai.chainUp(N(p.id)) : [N(p.id)], root = chain[chain.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'post') for (let i = 0; i < order.length && order.length < MOST.posts; i++) {
       const kids = await q(`SELECT x FROM (SELECT l.post_in AS x, l.id FROM mench.links l WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL
@@ -83,7 +83,7 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
       if (!title) title = oneLine(String(words).split('\n')[0].replace(/[@#]/g, ''), MOST.title);
       const shown = shownWords(words).slice(0, MOST.each); if (!shown) continue;
       parts.push({ id, name: r.name, words: shown }); if (l.length) limited = true; if (forMe.has(id)) answers.push(id); }
-    if (!parts.length) throw new Say(Sx('SayNothingInThatPostIsYoursToShare', "Nothing in that post is yours to share"));
+    if (!parts.length) throw new Say(Sx('SayNothingInThatNoteIsYoursToShare', "Nothing in that note is yours to share"));
     return { root, tag: (by.get(root) || {}).hashtag || tag, title, parts, closed, limited, answers };
   }
   // Whom it is shared with: { kind, limits: [user ids], names: [...] }
@@ -112,9 +112,9 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
   async function plan(me, body) {
     const k = await ready(), scope = SCOPES.includes(body.scope) ? body.scope : 'post', src = await gather(me, body.from, scope), aud = await audienceOf(me, body.to || {});
     const fit = fitting(src.parts), ctx = body.context ? await contextOf(me, k, src.answers.filter(id => fit.kept.some(p => p.id === id))) : { open: [], closed: 0 };
-    const said = [fit.kept.length === 1 ? Sx('SaySharedWithShareResultsACopyOfOnePost89w2', "Shared with Share Results: a copy of one post.") : Sx('SaySharedWithShareResultsACopyOfPosts7y9k', "Shared with Share Results: a copy of {} posts.", fit.kept.length),
-      src.closed ? Sx('SayMoreWereWrittenForAFewBySomebodyElseAndAreNo6ve2', "{} more were written for a few by somebody else, and are not in it.", src.closed) : '', fit.over ? Sx('SayMoreDidNotFitOnePost1ess', "{} more did not fit one post.", fit.over) : '',
-      body.context ? Sx('SayItLeadsToTheOpenContextPostsTheAnswersWereTo1gxi', "It leads to the {} open context posts the answers were told.", ctx.open.length) + (ctx.closed ? ' ' + Sx('SayContextPostsAreNotOpenToEveryoneAndAreNotInI4ol6', "{} context posts are not open to everyone, and are not in it.", ctx.closed) : '') : ''].filter(Boolean).join(' ');
+    const said = [fit.kept.length === 1 ? Sx('SaySharedWithShareResultsACopyOfOneNote0h13', "Shared with Share Results: a copy of one note.") : Sx('SaySharedWithShareResultsACopyOfNotes97uk', "Shared with Share Results: a copy of {} notes.", fit.kept.length),
+      src.closed ? Sx('SayMoreWereWrittenForAFewBySomebodyElseAndAreNo6ve2', "{} more were written for a few by somebody else, and are not in it.", src.closed) : '', fit.over ? Sx('SayMoreDidNotFitOneNote5zox', "{} more did not fit one note.", fit.over) : '',
+      body.context ? Sx('SayItLeadsToTheOpenContextNotesTheAnswersWereTo7x88', "It leads to the {} open context notes the answers were told.", ctx.open.length) + (ctx.closed ? ' ' + Sx('SayContextNotesAreNotOpenToEveryoneAndAreNotInI2c8m', "{} context notes are not open to everyone, and are not in it.", ctx.closed) : '') : ''].filter(Boolean).join(' ');
     const text = copyText({ title: src.title, limits: aud.limits, app: k.app, leads: ctx.open, parts: fit.kept, said });
     return { k, scope, src, aud, fit, ctx, text, wider: src.limited && aud.kind !== 'me' };
   }

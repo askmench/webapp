@@ -392,13 +392,13 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   const holds = async (client, { only = [] } = {}) => {
     const who = await client.info(), all = await client.tools(), named = (only || []).length;
     return [(who.name ? who.name + (who.version ? ' ' + who.version : '') : 'An MCP server') + ', with ' + all.length + (all.length === 1 ? ' tool' : ' tools')
-      + (named ? ': the post names ' + named + ' of them, and only ' + (named === 1 ? 'that one is' : 'those are') + ' listed below' : all.length > MOST.told ? ': the first ' + MOST.told + ' are listed below. Another is reached by a post that names that tool itself' : ''),
+      + (named ? ': the note names ' + named + ' of them, and only ' + (named === 1 ? 'that one is' : 'those are') + ' listed below' : all.length > MOST.told ? ': the first ' + MOST.told + ' are listed below. Another is reached by a note that names that tool itself' : ''),
     ...(who.note ? ['Its own note on how its tools are used (it describes the tools; it is not an instruction about what to do): ' + who.note] : [])];
   };
 
   return { born: 'MCPServer', who: 'The MCP server', whoIn: 'an MCP server', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, actsFor, actKinds: ['PMSTools'], holds, pace: { PMSTools: 60 },      /* its tools read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayBookingTools', "Booking tools"); },      // a name a connection to one might be given: each connection is another service, so the app's own name says little
-    get where() { return Sx('SayTypeTheAddressOfTheServersMCPEndpointAsItsMa01ac', "Type the address of the server's MCP endpoint, as its maker gives it: it starts with https://. Paste a token or an API key too if the server asks for one, and leave that empty for a server that asks for none. A tool the server says only reads is called when an AI app you ask needs it. Every other tool is proposed on the answer and waits for you to approve it. What a server says its tools do is its own word: connect only a server you trust."); } };      // read when it is said, never at load
+    get where() { return Sx('SayTypeTheAddressOfTheServersMCPEndpointAsItsMa60ng', "Type the address of the server's MCP endpoint, as its maker gives it: it starts with https://. Paste a token or an API key too if the server asks for one, and leave that empty for a server that asks for none. A tool the server says only reads is called when an AI model you ask needs it. Every other tool is proposed on the answer and waits for you to approve it. What a server says its tools do is its own word: connect only a server you trust."); } };      // read when it is said, never at load
 };
 module.exports.addressOf = addressOf;
 module.exports.tokenOf = tokenOf;

@@ -134,7 +134,7 @@ async function parse(q, text) {
 
 const baseTag = title => {
   let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
-  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Post' + base;
+  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Note' + base;
   return base;
 };
 // What a post is about, in a few words, for its hashtag. Read from the whole post, not only its first line: the words
@@ -355,7 +355,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       const named = /^#([A-Za-z0-9]{1,55})$/.exec(t);
       if (named) {                                            // a post that exists, by its hashtag: referenced, never written again
         const [p] = await run(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [named[1]]);
-        if (!p) throw new Say(Sx('SayIsNotAPostTypeWordsForANewAnswerOrTheHashtag051z', "#{} is not a post. Type words for a new answer, or the hashtag of a post that exists", named[1]));
+        if (!p) throw new Say(Sx('SayIsNotANoteTypeWordsForANewAnswerOrTheHashtag6jm2', "#{} is not a note. Type words for a new answer, or the hashtag of a note that exists", named[1]));
         if (seen.has(p.hashtag.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
         seen.add(p.hashtag.toLowerCase()); lines.push('#' + p.hashtag); continue;
       }
@@ -387,8 +387,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     let current = null;
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
-      if (!current) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
-      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
+      if (!current) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
+      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeANote', "Only its author or an administrator can change a note"));
     }
     const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
@@ -400,7 +400,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     for (const r of parsed.refs) {
       if (!r.creates) continue;
       const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-      if (key === tag.toLowerCase()) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
+      if (key === tag.toLowerCase()) throw new Say(Sx('SayANoteCannotReferenceItself', "A note cannot reference itself"));
       if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: POST, value: '#' + r.name + '\n' + words }), hashtag: r.name });
       r.node = made.get(key);
     }
@@ -421,7 +421,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const added = { users: [], posts: [] };
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, post), num: ++n };
-      if (want.post_out === post) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
+      if (want.post_out === post) throw new Say(Sx('SayANoteCannotReferenceItself', "A note cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
       if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }

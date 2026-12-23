@@ -1,14 +1,14 @@
   // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? 'you (' + ref + ')' : ref;
-    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisP1fhc', "Locked to {}: only {}, and anyone placed under {}, can read this post, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
-      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEveryUserThisPost948q', "Locked: only people placed under every user this post names with :@, {} among them, can read it, with its author.", ref),
-      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisPos4cg1', "Locked against {}: nobody placed under {} can read this post.", who, ref),
-      '.@': Tx('SayLockedNobodyPlacedUnderAllTheUsersThisPostNa81d3', "Locked: nobody placed under all the users this post names with .@, {} among them, can read it.", ref),
-      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0fwv', "Locked to readers of {}: only people who have viewed {}, or another post named with ;#, can read this post, with its author.", ref, ref),
-      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryPostNamedW2htf', "Locked: only people who have viewed every post named with :#, {} among them, can read this post, with its author.", ref),
-      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6in3', "Locked against readers of {}: nobody who has viewed {} can read this post.", ref, ref),
-      '.#': Tx('SayLockedNobodyWhoHasViewedAllThePostsNamedWith1639', "Locked: nobody who has viewed all the posts named with .#, {} among them, can read this post.", ref) };
+    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this note, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
+      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEverySourceThisNo57zu', "Locked: only people placed under every source this note names with :@, {} among them, can read it, with its author.", ref),
+      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisNot61td', "Locked against {}: nobody placed under {} can read this note.", who, ref),
+      '.@': Tx('SayLockedNobodyPlacedUnderAllTheSourcesThisNote05nb', "Locked: nobody placed under all the sources this note names with .@, {} among them, can read it.", ref),
+      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn8l3n', "Locked to readers of {}: only people who have viewed {}, or another note named with ;#, can read this note, with its author.", ref, ref),
+      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryNoteNamedW2w6n', "Locked: only people who have viewed every note named with :#, {} among them, can read this note, with its author.", ref),
+      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR8ps3', "Locked against readers of {}: nobody who has viewed {} can read this note.", ref, ref),
+      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheNotesNamedWith9zqz', "Locked: nobody who has viewed all the notes named with .#, {} among them, can read this note.", ref) };
     return say[mark] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
@@ -333,12 +333,12 @@
     e.preventDefault();
     const p = transFor && transFor.hashtag === b.dataset.packcopy ? transFor : null; if (!p || !p.pack) return;
     const todo = p.pack.items.filter(x => !x.own && !x.copy), have = p.pack.items.length - todo.length;
-    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryPostInItIsYoursAlreadyOnlyThePackItself85j1', "Every post in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
+    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryNoteInItIsYoursAlreadyOnlyThePackItself4ah6', "Every note in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
     b.disabled = true;
     const r = await post('/api/packs/copy', { post: p.hashtag }).catch(() => null);
     b.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    go('/' + r.hashtag); toast(Tx('SayCopiedPostsWrittenAsYours5h58', "Copied: {} posts written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
+    go('/' + r.hashtag); toast(Tx('SayCopiedNotesWrittenAsYours1pr1', "Copied: {} notes written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
   });
   // A workflow (ai.js; Shervin, 10 December): under its post, how many steps it has, and for its writer what its latest run came to
   const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 step") : Hx('SaySteps4j5b', "{} steps", n(p.flow.steps))) + '</span>'
@@ -354,7 +354,7 @@
       mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>' })
       + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v)) + '</td>'; }).join('') + '</tr>';
     return '<div class="card rkc"><h2>' + pic('AIRanking', 'list') + ' ' + esc(W('AIRanking')) + '</h2>'
-      + (R.of ? '<p class="dim rkn">' + Hx('SayThisPostIsPartOfTheRankingAskedFor3nn4', "This post is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
+      + (R.of ? '<p class="dim rkn">' + Hx('SayThisNoteIsPartOfTheRankingAskedFor1oua', "This note is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
       + '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
       + '<p class="dim rkn">' + (R.columns.length ? Hx('SayEachNumberIsThePlaceOneAnswerGaveOneThingAnd0420', "Each number is the place one answer gave one thing, and the average of them sets the order.") : Hx('SayTheThingsAreListedEachOrderIsAddedAsItsAnswe3ytk', "The things are listed. Each order is added as its answer arrives."))
       + ' ' + Hx('SayListedByIn45fu', "Listed by {} in {}.", esc(R.list.name), '<a class="tag" href="/' + esc(R.list.hashtag) + '">' + esc(R.list.hashtag) + '</a>')
@@ -511,14 +511,14 @@
     e.preventDefault(); e.stopPropagation();
     if (!ME) return go(loginFor());
     const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
-    if (u && !(await sure(Tx('SayShowPostsLikeAgain2ru7', "Show posts like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your For You, and its author counts as before.")))) return;
+    if (u && !(await sure(Tx('SayShowNotesLikeAgain2g10', "Show notes like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your For You, and its author counts as before.")))) return;
     const r = await post('/api/act', { verb: 'fewer', post: tag, on: !!f }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerPostsLikeThisFromNowOn5g06', "Fewer posts like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
+    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerNotesLikeThisFromNowOn98ep', "Fewer notes like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
     else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>'; }
   }, true);
   const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? Hx('SayDone', "Done") : Hx('SayNotDoneYet', "Not done yet")) + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
-  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayPostsThatReferenceItComeIntoYourFollowing2gtp', "#{}. Posts that reference it come into your Following", tag)) + '">'
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayNotesThatReferenceItComeIntoYourFollowing8gvr', "#{}. Notes that reference it come into your Following", tag)) + '">'
     + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
@@ -528,7 +528,7 @@
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
     if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
-    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayThePostsThatReferenceItLeaveYourFollowingYou0rdt', "The posts that reference it leave your Following. You can follow it again at any time.")))) return;
+    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayTheNotesThatReferenceItLeaveYourFollowingYou4yq2', "The notes that reference it leave your Following. You can follow it again at any time.")))) return;
     b.disabled = true;
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
@@ -541,7 +541,7 @@
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,
   // which is the entry the ledger's post menu calls @Views; a count of none has no list to open.
   const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
-  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisPost', "See every view of this post") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisPost72wc', "{} views. See every view of this post", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
+  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisNote', "See every view of this note") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisNote3ce5', "{} views. See every view of this note", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';

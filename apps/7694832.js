@@ -69,7 +69,7 @@ module.exports = ({ q, pub, ai, log = () => {} }) => {
     const base = { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, commands: { review: cmd('review'), consensus: cmd('consensus') } };
     if (post) {
       const tag = String(post).replace(/^#/, '').toLowerCase(), a = arenas.find(x => x.question.toLowerCase() === tag);
-      if (!a) throw new Say(Sx('SayThatIsNotAPostSeveralModelsAnsweredForYou', "That is not a post several models answered for you"));
+      if (!a) throw new Say(Sx('SayThatIsNotANoteSeveralModelsAnsweredForYou', "That is not a note several models answered for you"));
       const names = await titleOf(me, [a.question, ...a.answers.map(x => x.post)]), head = names.get(a.question) || { id: 0, title: '', text: '' };
       const order = blindOrder(a.answers.map(x => x.post), head.id), picked = a.answers.some(x => x.best);
       return { ...base, one: { question: a.question, title: head.title, text: head.text.slice(0, 1200), picked, cost: costOf(a.answers),

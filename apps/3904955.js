@@ -69,7 +69,7 @@ const RUN = {
       (SELECT count(*) FROM (SELECT version FROM mench.users ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS users,
       (SELECT count(*) FROM (SELECT version FROM mench.posts ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS posts`);
     const lost = [N(r.links) && many(N(r.links), 'link', 'links'), N(r.users) && many(N(r.users), 'user', 'users'), N(r.posts) && many(N(r.posts), 'post', 'posts')].filter(Boolean);
-    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no chain: what the pages show and what the ledger holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000UsersAnd1000PostsEachG8eik', "The newest 3,000 links, 1,000 users and 1,000 posts each go back to their chain"));
+    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no chain: what the pages show and what the ledger holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000SourcesAnd1000NotesEac0mr6', "The newest 3,000 links, 1,000 sources and 1,000 notes each go back to their chain"));
   },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
@@ -146,19 +146,19 @@ const RUN = {
 
   async TestWordsHeld(x) {
     const w = x.words();
-    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotUsersOnTheLedge2uza', "{} of the {} texts the page writes are not users on the ledger: they are shown as the code has them, and cannot be changed on the ledger", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
+    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotSourcesOnTheLed6iir', "{} of the {} texts the page writes are not sources on the ledger: they are shown as the code has them, and cannot be changed on the ledger", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
   },
   async TestIconsHeld(x) {
     const i = await x.icons();
-    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoUserOnTheLedger8ydh', "1 icon has no user on the ledger: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoUserOnTheLedger4s4a', "{} icons have no user on the ledger: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachAUser87kq', "{} icons, each a user", i.want));
+    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoSourceOnTheLedger8h5a', "1 icon has no source on the ledger: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoSourceOnTheLedger6532', "{} icons have no source on the ledger: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachASource0sc9', "{} icons, each a source", i.want));
   },
   async TestNamesHeld(x) {
     const n = await x.names();
-    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoUserOnTheLedgerSoThe5qk4', "1 name the pages borrow has no user on the ledger, so the page shows the handle instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoUserOnTheLedgerSoTh3u48', "{} names the pages borrow have no user on the ledger, so the page shows the handle instead: {}", n.missing.length, list(n.missing.map(h => '@' + h))))) : pass(Sx('SayNamesEachAUser28v4', "{} names, each a user", n.want));
+    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoSourceOnTheLedgerSoT9k7f', "1 name the pages borrow has no source on the ledger, so the page shows the handle instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoSourceOnTheLedgerSo1lb2', "{} names the pages borrow have no source on the ledger, so the page shows the handle instead: {}", n.missing.length, list(n.missing.map(h => '@' + h))))) : pass(Sx('SayNamesEachASource8jow', "{} names, each a source", n.want));
   },
   async TestTypesHeld(x) {
     const t = await x.types();
-    return t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoUserOnTheLedger3k2i', "1 type has no user on the ledger: {}", list(t.missing)) : Sx('SayTypesHaveNoUserOnTheLedger707f', "{} types have no user on the ledger: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachAUser117y', "{} types, each a user", t.want));
+    return t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no source on the ledger: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no source on the ledger: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASource5uj9', "{} types, each a source", t.want));
   },
   async TestMenuHeld(x) {
     const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;
@@ -167,7 +167,7 @@ const RUN = {
   },
   async TestModelHeld(x, m) {
     const i = await (m.importer = m.importer || x.importer());
-    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, profile, field and choice is on the ledger")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1UserOfTheModel0gxg', "The ledger lacks 1 user of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksUsersOfTheModel8nz7', "The ledger lacks {} users of the model: {}", i.lacks.length, list(i.lacks))));
+    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, profile, field and choice is on the ledger")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The ledger lacks 1 source of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The ledger lacks {} sources of the model: {}", i.lacks.length, list(i.lacks))));
   },
   async TestAppsHeld(x) {
     const a = await x.pagesHeld();
@@ -189,7 +189,7 @@ const RUN = {
   },
   async TestPagePost(x) {
     const [p] = await x.q(`SELECT p.hashtag FROM mench.posts p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
-    if (!p) return pass(Sx('SayTheLedgerHoldsNoPostEveryoneMayRead', "The ledger holds no post everyone may read"));
+    if (!p) return pass(Sx('SayTheLedgerHoldsNoNoteEveryoneMayRead', "The ledger holds no note everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },
   async TestPageData(x) {
@@ -361,7 +361,7 @@ const ROWS = {
     return (await x.endpoints()).map(e => ({ user: e, run: async () => {
       let path = e.path.replace('{handle}', encodeURIComponent(site.handle)).replace('{id}', '1');
       if (e.needs !== 'none') path = path.replace('{hashtag}', 'x').replace('{list}', 'x');      // refused before the address is looked at
-      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoPost2q21', "Nothing to ask for: the feed lists no post")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
+      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the feed lists no note")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
       if (path.includes('{list}')) {
         const of = path.slice(0, path.indexOf('/{list}')), up = await x.get(of, { api: true }), lists = (up.data && up.data.lists) || [];
         if (up.status !== 200) return fail(Sx('SayGETWhoseListsThisReadsAnswered6r5x', "GET {}, whose lists this reads, answered {}", of, (up.status || up.error)));

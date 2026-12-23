@@ -36,7 +36,7 @@ test('only a member signed in on the site may use it, and only on a post they ma
     ai: { readAs: async row => row.id === 6 ? null : row.body, resolveModel: async () => ({ app: { handle: 'Claude' }, handle: 'Claude', name: 'Claude' }), modelChoices: async () => [], aside: async () => { throw new Error('asked'); } }, pub: { Say }, under: async () => [] }) }; })();
   for (const me of [null, { id: 1, viaKey: true }, { id: 1, viaLoop: true }]) await assert.rejects(mod.act({ id: 1 }, me, { do: 'open', post: 'Plan' }), Say);
   await assert.rejects(mod.act({ id: 1 }, { id: 1 }, { do: 'open', post: 'Secret' }), /not yours to read/);
-  await assert.rejects(mod.act({ id: 1 }, { id: 1 }, { do: 'open', post: 'Nope' }), /no post/);
+  await assert.rejects(mod.act({ id: 1 }, { id: 1 }, { do: 'open', post: 'Nope' }), /no note/);
   await assert.rejects(mod.act({ id: 1 }, { id: 1 }, { do: 'make', post: 'Plan' }), /Choose what to do/);      // nothing chosen, nothing said: no model is asked
   await assert.rejects(mod.act({ id: 1 }, { id: 1 }, { do: 'publish', post: 'Plan' }), Say);
 });

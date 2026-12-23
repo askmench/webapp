@@ -9,7 +9,7 @@
   const maLetter = i => String.fromCharCode(65 + (i % 26));
   function maOne(o, d) {
     const hide = ma.blind && !o.picked, dflt = (word('DefaultAI') || {}).handle || 'DefaultAI';
-    return '<div class="maone"><p class="maback"><button type="button" class="btn small line" data-maclose>' + icon('arrow-left') + ' ' + Hx('SayAllPosts', "All posts") + '</button></p>'
+    return '<div class="maone"><p class="maback"><button type="button" class="btn small line" data-maclose>' + icon('arrow-left') + ' ' + Hx('SayAllNotes', "All notes") + '</button></p>'
       + '<h2 class="sec"><span><a class="u" href="/' + esc(o.question) + '">' + esc(o.title || '#' + o.question) + '</a></span></h2>'
       + (o.text && o.text.includes('\n') ? '<blockquote class="kssample maq">' + esc(o.text) + '</blockquote>' : '')
       + '<div class="mabar"><label class="maswitch"><button type="button" class="lmesw" role="switch" aria-checked="' + !!ma.blind + '" data-mablind aria-label="' + Hx('SayHideTheNamesUntilIPickTheBest98ry', "Hide the names until I pick the best") + '"><i></i></button><span>' + Hx('SayHideTheNamesUntilIPickTheBest98ry', "Hide the names until I pick the best") + '</span></label>'
@@ -19,15 +19,15 @@
           + '<dl class="mast">' + menuPairs('AnswerFacts', { in: n(a.input), out: n(a.output), cost: esc(maCost(a.cost)) || '–', seconds: a.seconds ? n(Math.round(a.seconds * 10) / 10) : '–' }).map(([, name, v]) => '<div><dt>' + name + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>'
           + '<div class="matext">' + esc(a.text) + (a.more ? ' …' : '') + '</div>'
           + '<footer>' + (hide ? '' : '<a class="u" href="/' + esc(a.post) + '">' + Hx('SayOpenTheAnswer', "Open the answer") + '</a>') + (d.commands.review && !hide ? '<button type="button" class="btn small line" data-mareview="' + esc(a.post) + '">' + icon('magnifying-glass-chart') + ' ' + esc(d.commands.review.name) + '</button>' : '') + '</footer></article>').join('') + '</div>'
-      + '<p class="hint">' + (hide ? Hx('SayTheAnswersAreInAnOrderOfTheirOwnTheSameEachT9t9y', "The answers are in an order of their own, the same each time you open this post. Pick the best and the names show.") + ' ' : '')
-        + Hx('SayAndOpenTheWritingWindowWithTheReferenceInPla88b6', "{} and {} open the writing window with the reference in place: the review or the consensus is asked when you publish, of your default AI ({}) unless you reference another AI app, and paid with your own key.", '<b>' + esc(d.commands.review ? d.commands.review.name : W('AIReview')) + '</b>', '<b>' + esc(d.commands.consensus ? d.commands.consensus.name : W('AIConsensus')) + '</b>', '@' + esc(dflt)) + '</p></div>';
+      + '<p class="hint">' + (hide ? Hx('SayTheAnswersAreInAnOrderOfTheirOwnTheSameEachT56sj', "The answers are in an order of their own, the same each time you open this note. Pick the best and the names show.") + ' ' : '')
+        + Hx('SayAndOpenTheWritingWindowWithTheReferenceInPla6gfs', "{} and {} open the writing window with the reference in place: the review or the consensus is asked when you publish, of your default AI ({}) unless you reference another AI model, and paid with your own key.", '<b>' + esc(d.commands.review ? d.commands.review.name : W('AIReview')) + '</b>', '<b>' + esc(d.commands.consensus ? d.commands.consensus.name : W('AIConsensus')) + '</b>', '@' + esc(dflt)) + '</p></div>';
   }
   function maHtml(d) {
     return appHead('ModelArena') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (ma.one ? maOne(ma.one, d) : (d.list.length ? d.list.map(x => '<article class="agc ksd"><div class="agh"><span class="agi">' + icon(x.picked ? 'star' : 'table-columns') + '</span><div class="agn"><b>' + esc(x.title || '#' + x.question) + '</b>'
             + '<p class="dim ksfrom"><span>' + esc(x.models.join(', ')) + '</span></p></div></div>'
             + '<div class="agr aga"><span class="dim">' + Hx('SayAnswers0bff', "{} answers", n(x.answers)) + (maCost(x.cost) ? ' · ' + esc(maCost(x.cost)) : '') + ' · ' + (x.picked ? Hx('SayBestPicked9rt4', "best picked") : Hx('SayNoBestPickedYet8g5z', "no best picked yet")) + '</span><span><button type="button" class="btn small line" data-maopen="' + esc(x.question) + '">' + icon('table-columns') + ' ' + Hx('SaySideBySide', "Side by side") + '</button></span></div></article>').join('')
-          : empty(Tx('SayNoPostOfYoursWasAnsweredBySeveralModelsYet', "No post of yours was answered by several models yet"), Tx('SayReferenceTwoAIAppsOrMoreInOnePostOrAllAIAgen6lcc', "Reference two AI apps or more in one post, or All AI Agents, and it opens here once they have answered.")))
+          : empty(Tx('SayNoNoteOfYoursWasAnsweredBySeveralModelsYet', "No note of yours was answered by several models yet"), Tx('SayReferenceTwoAIModelsOrMoreInOneNoteOrAndItOp1vay', "Reference two AI models or more in one note, or {}, and it opens here once they have answered.", W('AllAIAgents'))))
         + '<p class="hint">' + Hx('SayNothingIsAskedOfAModelHereTheArenaReadsTheAn13pp', "Nothing is asked of a model here: the arena reads the answers you already have. Not built yet: asking more models from this page, and scoring a set of saved prompts.") + '</p>') + '</div>';
   }
   views.modelarena = async () => {

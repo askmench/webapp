@@ -35,7 +35,7 @@ test('what a source no longer lists is counted on every run and written by none:
 test('a run that could not do its work says why, and is never read as nothing new', () => {
   const nobody = loops.outcome({});
   assert.strictEqual(nobody.state, 'trouble');
-  assert.ok(nobody.value.startsWith('Not done: nobody was asked: no AI app'), nobody.value);
+  assert.ok(nobody.value.startsWith('Not done: nobody was asked: no AI model'), nobody.value);
   assert.deepStrictEqual([loops.read(nobody.value).state, loops.read(nobody.value).said.slice(0, 16)], ['trouble', 'nobody was asked']);
   assert.ok(/one of its writer's own rules/.test(loops.outcome({ stopped: true }).value));
   const why = loops.outcome({ why: 'it could not be run' });

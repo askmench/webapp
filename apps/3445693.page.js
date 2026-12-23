@@ -40,8 +40,8 @@
   // A field of a chain as the ledger has it: its name, and its icon. A field the ledger does not list is not shown.
   const lgField = key => lg.fields.find(f => f.key === key), lgName = key => (lgField(key) || {}).name || key;
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
-  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisUserIsNoLongerOnTheLedger', "This user is no longer on the ledger") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
-  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisPostWasRemoved', "This post was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
+  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisSourceIsNoLongerOnTheLedger', "This source is no longer on the ledger") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
+  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisNoteWasRemoved', "This note was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
   const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
   // A user chain holds a handle, a picture, a name and a bio, one to a line.
   const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.users[r.ui] || [];
@@ -180,7 +180,7 @@
     if (mine !== lg.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('ideachains');
   }
-  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoPostIsCalled', "No post is called") + ' ' + x).join('. ') + '.')
+  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoNoteIsCalled', "No note is called") + ' ' + x).join('. ') + '.')
     : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No chain on the ledger matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The ledger holds no chain yet."));
   const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for administrators", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the ledger chain by chain.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
   async function ledgerPage() {

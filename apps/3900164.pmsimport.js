@@ -979,13 +979,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return c.space;
   }
   async function posts(c, born, row, pages) {
-    if (!pub || !pub.writeOne) throw new Error('Posts cannot be written here: the import was not given the site\'s way of publishing');
+    if (!pub || !pub.writeOne) throw new Error('Notes cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await postsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
-    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields a post is kept by yet');
+    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields a note is kept by yet');
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     row.posts = row.posts || 0;
     if (spec.task) {
-      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s users yet');
+      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s sources yet');
       await spaceOf(c);
     }
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
@@ -1026,7 +1026,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.post);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
-                if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
+                if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;
                 wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { post: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
@@ -1135,7 +1135,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const side = m.side === 'in' || m.side === 'note' ? m.side : 'out';
     let body = inert(m.text).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     if (!body) return null;
-    if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n(the message goes on: it is longer than a post holds)';
+    if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n(the message goes on: it is longer than a note holds)';
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
     // (`lines`: what the post of this one message references besides, each "@handle words": who asked an AI for it and what the answer took. Given by this server's own code alone)
@@ -1234,7 +1234,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const cutAt = text.indexOf('\n\n'), line = '@' + at.done, lines = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n').filter(l => l.trim() !== line);
     if (on) lines.push(line);
     const res = await pub.writeOne(run, { site: { id: N(site) }, me: { id: N(by), admin: true }, text: lines.join('\n') + (cutAt < 0 ? '' : text.slice(cutAt)), edit: N(post), language: 'en' });
-    if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');
+    if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');
     return res.chains;
   }
   // A post of a thread and every link to it and from it, taken back: the one post a conversation was before threads.
@@ -1305,12 +1305,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         for (const o of part) {
           await run('SAVEPOINT pms_post');
           try {
-            if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayThePostThatStartsItsThreadWasNotWritten', "The post that starts its thread was not written"));
+            if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayTheNoteThatStartsItsThreadWasNotWritten', "The note that starts its thread was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.side === 'out' ? o.m.toIds : [] } : { prev: tail, to: o.m.side === 'out' ? o.m.toIds : [] });
             if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first post
             // written the way a member's post is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
-            if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
+            if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_post');
             add(res.chains); wrote++;
             if (!o.edit) { made++; o.m.post = res.id; if (o.first) { head = res.id; held.set(first, { post: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, act: 0, last: 0, tail: 0, stamp: '' }); } tail = res.id; if (o.m.side === 'in' && done && !o.first) reopened = true; }
@@ -1344,7 +1344,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
   async function threads(c, born, row, pages) {
-    if (!pub || !pub.writeOne) throw new Error('Posts cannot be written here: the import was not given the site\'s way of publishing');
+    if (!pub || !pub.writeOne) throw new Error('Notes cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), seen = new Set();
     if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt') || !c.at.field.get('LastMessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
     for (const target of new Set([...Object.keys(spec.rel || {}), 'Guests', 'TeamUsers'])) if (c.at.kind.get(target) && M.KINDS[target].as === 'object') { await identOf(c, target); await elderOf(c, target); }

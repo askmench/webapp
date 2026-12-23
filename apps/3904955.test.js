@@ -121,12 +121,12 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on the ledger yet/);
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
     await fails({ words: () => ({ want: 1087, held: 1080, lists: 47 }) }, 'TestWordsHeld', /7 of the 1087 texts/);
-    await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no user on the ledger: @IconLock/);
-    await fails({ names: async () => ({ want: 240, missing: ['AIApps', 'Follow'] }) }, 'TestNamesHeld', /2 names the pages borrow have no user.*@AIApps, @Follow/);
+    await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no source on the ledger: @IconLock/);
+    await fails({ names: async () => ({ want: 240, missing: ['AIApps', 'Follow'] }) }, 'TestNamesHeld', /2 names the pages borrow have no source.*@AIApps, @Follow/);
     await fails({ types: async () => ({ want: 30, missing: ['pin (34513)'] }) }, 'TestTypesHeld', /pin \(34513\)/);
     await fails({ menu: async () => [] }, 'TestMenuHeld', /holds no @LeftMenu/);
     await fails({ menu: async () => [{ says: {} }, { says: { button: true } }] }, 'TestMenuHeld', /lacks the member's own profile, the button for a visitor/);
-    await fails({ importer: async () => ({ ready: false, lacks: ['MinPrice', 'MaxPrice'], connections: 0, running: 0, troubled: [], looked: 0, every: 300000 }) }, 'TestModelHeld', /lacks 2 users of the model: MinPrice, MaxPrice/);
+    await fails({ importer: async () => ({ ready: false, lacks: ['MinPrice', 'MaxPrice'], connections: 0, running: 0, troubled: [], looked: 0, every: 300000 }) }, 'TestModelHeld', /lacks 2 sources of the model: MinPrice, MaxPrice/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', why: 'its last import stopped on an error' }], looked: 1765270000000, every: 300000 }) }, 'TestImportsWhole', /@GuestyCanada: its last import stopped on an error/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: 1765270000000 - 1200000, every: 300000 }) }, 'TestUpdatesLooked', /last looked at 20 minutes ago/);
     await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on the ledger, so no address: \/calendar/);
@@ -204,7 +204,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.deepStrictEqual(rows(await health(x).run()).map(c => [c.handle, c.ok, c.says.replace(/ in \d+ ms/, '')]), [['APILedger', true, 'GET /api/v1/ledger answered'], ['APIMe', true, 'GET /api/v1/me refuses a caller with no key'], ['APIWritePost', true, 'POST /api/v1/posts refuses a caller with no key'],
       ['APIPostList', true, 'GET /api/v1/posts/HelloWorld/Replies answered'], ['APIUserList', true, 'Nothing to ask for: /api/v1/users/MENCH names no list'], ['APIReply', true, 'POST /api/v1/posts/{hashtag}/replies refuses a caller with no key']]);
     const none = world({ get: async (p, o) => p === '/api/v1/feed' ? json({ posts: [] }) : get(p, o) });
-    assert.strictEqual(rows(await health(none.x).run()).find(c => c.handle === 'APIPostList').says, 'Nothing to ask for: the feed lists no post');
+    assert.strictEqual(rows(await health(none.x).run()).find(c => c.handle === 'APIPostList').says, 'Nothing to ask for: the feed lists no note');
     const open = world({ get: async (p, o) => p === '/api/v1/me' ? json({ handle: 'Shervin' }) : p === '/api/v1/ledger' ? json({ error: 'The ledger is not ready yet' }, { status: 503 }) : get(p, o) });
     const got = rows(await health(open.x).run());
     assert.ok(!got[0].ok && /answered 503: The ledger is not ready yet/.test(got[0].says), got[0].says);

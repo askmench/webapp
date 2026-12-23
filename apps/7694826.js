@@ -124,7 +124,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), does = String(body && body.do || '');
     if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
-    const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIAppYouHaveConnectedOrOneOfItsModel8nzp', "Choose an AI app you have connected, or one of its models")); return id; };
+    const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose an AI model you have connected, or one of its versions")); return id; };
     const setModel = async (run, agentId, to) => { const had = await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $3 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [at[BORN.model], agentId, me.id]);
       if (to ? had.length === 1 && N(had[0].user_out) === to : !had.length) return 0;
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
@@ -156,7 +156,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {
-      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentPostsThatReferenceItAreThenAns5w9q', "Remove the agent {}? Posts that reference it are then answered by nobody as it. Its user, its notebook and the posts that name it stay on the ledger.", agent.name) };
+      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentNotesThatReferenceItAreThenAns39ec', "Remove the agent {}? Notes that reference it are then answered by nobody as it. Its source, its notebook and the notes that name it stay on the ledger.", agent.name) };
       const n = await write(async run => { const had = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [at[BORN.list], agent.id, INCLUDE, me.id]);
         for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) }); return had.length; });
       return { ok: true, agent: agent.handle, chains: n, removed: true };

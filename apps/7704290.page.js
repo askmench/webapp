@@ -57,7 +57,7 @@
       + (written ? '<span>' + Hx('SayWrittenHere2baz', "{} written here", n(written)) + '</span>' : '') + (brought ? '<span>' + Hx('SayBroughtInByAConnection775v', "{} brought in by a connection", n(brought)) + '</span>' : '')
       + (r.core ? '<span>' + Hx('SayWhatMenchItselfWorksByAnyoneMayReadItAndAdmi87s3', "What Mench itself works by: anyone may read it, and administrators change it") + '</span>' : r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisTeam7ceo', "Genie is on for 1 property in this team") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisTeam4ovp', "Genie is on for {} properties in this team", n(r.listings.length)) + '</span>')
       + (shown.length !== r.skills.length ? '<span>' + Hx('SayShown68e3', "{} shown", n(shown.length)) + '</span>' : '') + '</p>';
-    if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No skill yet") + '</b><span>' + Hx('SayASkillIsAPostThatReferencesItsFirstLineTheNa032x', "A skill is a post that references @{}: its first line the name, then when it applies, an empty line, and what Genie says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New skill.") + '</span>' : '') + '</div>';
+    if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No skill yet") + '</b><span>' + Hx('SayASkillIsANoteThatReferencesItsFirstLineTheNa2orb', "A skill is a note that references @{}: its first line the name, then when it applies, an empty line, and what Genie says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New skill.") + '</span>' : '') + '</div>';
     if (!shown.length) return sum + '<p class="pad dim">' + Hx('SayNoSkillFits5dii', "No skill fits.") + '</p>';
     // a skill another skill leads to is drawn under it, when both are shown
     const tags = new Set(shown.map(s => s.tag)), kids = new Map(), tops = [];
@@ -89,7 +89,7 @@
       + (s.when ? '<small class="skwhen">' + esc(s.when) + '</small>' : '') + (!open && first ? '<small class="skprev">' + esc(first) + '</small>' : '') + '</button>'
       + (open ? '<div class="skfull">' + (s.how ? '<p class="skhow">' + skText(s.how) + '</p>' : s.when ? '<p class="skhow dim">' + Hx('SayItSaysNothingBeyondItsNameAndWhenItApplies5o4c', "It says nothing beyond its name and when it applies.") + '</p>' : '<p class="skhow dim">' + Hx('SayItSaysNothingBeyondItsName1dn2', "It says nothing beyond its name.") + '</p>')
         + '<p class="skmeta">' + (s.by.connection ? '<span>' + Hx('SayBroughtInBy6df4', "Brought in by {}", esc(s.by.connection)) + '</span>' : '<span>' + Hx('SayWrittenBy9f3p', "Written by {}", (esc(s.by.name || s.by.handle || ''))) + '</span>') + '<span>' + esc(tmStamp(s.time)) + '</span>'
-        + (s.by.language ? '<span>' + esc(s.by.language) + '</span>' : '') + '<a href="/' + esc(s.tag) + '">' + Hx('SayOpenItsPost', "Open its post") + '</a></p></div>' : '') + '</li>';
+        + (s.by.language ? '<span>' + esc(s.by.language) + '</span>' : '') + '<a href="/' + esc(s.tag) + '">' + Hx('SayOpenItsNote', "Open its note") + '</a></p></div>' : '') + '</li>';
   }
   function skForm(r) {
     const p = r.projects.find(x => x.handle === r.project) || {}, d = sk.draft;

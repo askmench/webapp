@@ -61,7 +61,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (N(field) === PHONE) return Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead");
     if (N(field) === EMAIL) return Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead");
     const [f] = await run(`SELECT name, handle FROM mench.users WHERE id = $1`, [N(field)]);
-    return Sx('SayThatValueIsAlreadyRegisteredToAnotherUserUnd2qo6', "That value is already registered to another user under {}: no two users share one", (f && (f.name || f.handle)) || '');
+    return Sx('SayThatValueIsAlreadyRegisteredToAnotherSourceU261w', "That value is already registered to another source under {}: no two sources share one", (f && (f.name || f.handle)) || '');
   }
 
   // The users set apart: whoever blocks @UniquePerUser (above)

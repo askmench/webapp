@@ -18,11 +18,11 @@
   function appAsk(x) {
     ain = { turn: 0, got: {} };
     const either = x.inputs === 'post|user', kinds = either ? ['any'] : [...new Set(x.inputs.split(' '))];
-    const label = k => k === 'any' ? Tx('SayAPostOrAUser', "A post or a user") : k === 'post' ? Tx('SayAPost', "A post") : Tx('SayAUser', "A user"), hint = k => k === 'any' ? Tx('SayTypeATitleAHashtagANameOrAnHandle87j5', "Type a title, a #hashtag, a name or an @handle") : k === 'post' ? Tx('SayTypeItsTitleOrItsHashtag7pxs', "Type its title or its #hashtag") : Tx('SayTypeANameOrAnHandle5p3b', "Type a name or an @handle");
+    const label = k => k === 'any' ? Tx('SayANoteOrASource', "A note or a source") : k === 'post' ? Tx('SayANote', "A note") : Tx('SayASource', "A source"), hint = k => k === 'any' ? Tx('SayTypeATitleAHashtagANameOrAnHandle87j5', "Type a title, a #hashtag, a name or an @handle") : k === 'post' ? Tx('SayTypeItsTitleOrItsHashtag7pxs', "Type its title or its #hashtag") : Tx('SayTypeANameOrAnHandle5p3b', "Type a name or an @handle");
     const d = dialog(x.name, coverIcon(x.cover, 'cube'), '<p class="say">' + esc(x.about || '') + '</p>'
       + kinds.map(k => '<div class="ainf" data-aink="' + k + '">' + fl('ain_' + k, label(k), '<input class="field" id="ain_' + k + '" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(hint(k)) + '" data-ainq="' + k + '">')
         + '<div class="ainres" role="listbox" aria-label="' + esc(label(k)) + '"></div></div>').join('')
-      + (x.ai ? '<p class="hint">' + Hx('SayYourQuestionOpensAsAReplyToThatPostWithRefer9hoa', "Your question opens as a reply to that post, with @{} referenced.", esc(x.handle)) + ' <a class="u" href="/@' + esc(x.handle) + '" data-ainprofile>' + Hx('SayConnectOrManage17gi', "Connect or manage @{}", esc(x.handle)) + '</a></p>' : '')
+      + (x.ai ? '<p class="hint">' + Hx('SayYourQuestionOpensAsAReplyToThatNoteWithRefer9r9f', "Your question opens as a reply to that note, with @{} referenced.", esc(x.handle)) + ' <a class="u" href="/@' + esc(x.handle) + '" data-ainprofile>' + Hx('SayConnectOrManage17gi', "Connect or manage @{}", esc(x.handle)) + '</a></p>' : '')
       + dlgEnd(Tx('SayOpen3uj6', "Open {}", x.name)), { appin: x.handle });
     d.querySelector('button[type=submit]').disabled = true;
   }

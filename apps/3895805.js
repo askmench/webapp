@@ -180,18 +180,18 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
     if (!fu || !(isDefault || FEATURES.some(f => at[f.handle.toLowerCase()] === N(fu.id)))) throw new Say(Sx('SayThatIsNotAnAIFeature0se4', "That is not an AI feature"));
     const typed = String(body.to ?? '').replace(/^@/, '').trim().slice(0, 60);
     let to = 0;
-    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIIsOneOfTheAIAppsYouConnectedCho3jcn', "Your default AI is one of the AI apps you connected: choose which"));
+    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIIsOneOfTheAIModelsYouConnectedC32py', "Your default AI is one of the AI models you connected: choose which"));
     if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this ledger yet")); }
     else if (typed) {
       const conns = await connectedOf(me), low = typed.toLowerCase();
       const app = conns.find(c => c.app.handle.toLowerCase() === low), v = app ? null : conns.flatMap(c => c.versions).find(x => String(x.handle).toLowerCase() === low);
-      if (!app && !v) throw new Say(Sx('SayChooseAnAIAppYouHaveConnectedOrOneOfItsModel8nzp', "Choose an AI app you have connected, or one of its models"));
+      if (!app && !v) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose an AI model you have connected, or one of its versions"));
       to = app ? app.app.id : N(v.id);
     }
     // a feature that is its member's to start is on only with a doer named: ticked with nobody chosen, the AI app they connected first does it
     if (!to && FEATURES.some(f => f.optIn && at[f.handle.toLowerCase()] === N(fu.id))) {
       const first = (await connectedOf(me)).sort((a, b) => a.conn - b.conn)[0];
-      if (!first) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItDoesThisF1mmf', "Connect an AI app with your own key first: it does this for you"));
+      if (!first) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect an AI model with your own key first: it does this for you"));
       to = first.app.id;
     }
     return write(async run => {

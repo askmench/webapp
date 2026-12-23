@@ -125,7 +125,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     const u = await findUser(q, ref);
     if (!u) return null;
     const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
-    if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherUser', "Only an administrator can change another user"));
+    if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherSource', "Only an administrator can change another source"));
     const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: !!me.admin }, link: null };
     // its dynamic profile: the fields the ledger asks of the members of the users it is placed under (profiles.js)
     if (profiles) out.profile = profiles.shown(await profiles.of(q, me, u, site));
@@ -194,7 +194,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
     const links = await run(`SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_in = $1 AND post_in IS NULL AND post_out IS NULL AND user_out IS NOT NULL
       UNION SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_out = $1 AND post_in IS NULL AND post_out IS NULL AND user_in IS NOT NULL ORDER BY id`, [from]);
-    if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherUsersTooManyToCopyAtO8b0i', "@{} has more than {} links to other users: too many to copy at once", fromHandle, COPY_MOST));
+    if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherSourcesTooManyToCopyA44ej', "@{} has more than {} links to other sources: too many to copy at once", fromHandle, COPY_MOST));
     const swap = x => (N(x) === from ? to : N(x));
     const live = new Set((await run(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.type, l.user_in, l.user_out]).map(N))]])).map(r => N(r.id)));
     const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
@@ -218,13 +218,13 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     const [l] = await q(`SELECT l.id, l.type, l.value, l.post_in, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in
       WHERE l.id = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [String(want.id), user]);
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That link no longer exists"));
-    if (await limited(l.post_in)) throw new Say(Sx('SayAValueOfALimitedPostIsChangedByItsOwnReaders180a', "A value of a limited post is changed by its own readers, not here"));
+    if (await limited(l.post_in)) throw new Say(Sx('SayAValueOfALimitedNoteIsChangedByItsOwnReaders1xzf', "A value of a limited note is changed by its own readers, not here"));
     const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (l.value || '').trim();
     if (value === was) return 0;
     const pid = String(l.post_in), src = await sourceOf(pid), rows = src.split('\n');
     const line = new RegExp('^(\\s*[^\\sA-Za-z0-9@#]{0,2}@' + l.handle + ')(?![A-Za-z0-9])(.*)$', 'i');
     const at = rows.findIndex(r => { const m = line.exec(r); return !!m && m[2].trim() === was; });
-    const differ = new Say(Sx('SayTheTextOfThatPostAndItsLinksDifferOpenItInTh7qbc', "The text of that post and its links differ. Open it in the Post Editor"));
+    const differ = new Say(Sx('SayTheTextOfThatNoteAndItsLinksDifferOpenItInTh97yn', "The text of that note and its links differ. Open it in the Note Editor"));
     if (at < 0) throw differ;
     rows[at] = line.exec(rows[at])[1] + (value ? ' ' + value : '');
     const next = rows.join('\n'), pv = await pub.preview(q, next, me, pid);
@@ -237,11 +237,11 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function changeLink(run, site, me, want, user) {
     const [l] = await run(`SELECT id, type, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE id = $1`, [String(want.id)]);
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That link no longer exists"));
-    if (l.post_in !== null || l.post_out !== null || l.user_in === null || l.user_out === null) throw new Say(Sx('SayOnlyALinkBetweenTwoUsersIsChangedHere', "Only a link between two users is changed here"));
-    if (N(l.user_in) !== user && N(l.user_out) !== user) throw new Say(Sx('SayThatLinkIsNotThisUsers86u6', "That link is not this user's"));
+    if (l.post_in !== null || l.post_out !== null || l.user_in === null || l.user_out === null) throw new Say(Sx('SayOnlyALinkBetweenTwoSourcesIsChangedHere', "Only a link between two sources is changed here"));
+    if (N(l.user_in) !== user && N(l.user_out) !== user) throw new Say(Sx('SayThatLinkIsNotThisSources65o2', "That link is not this source's"));
     const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.user_in));
     const type = want.type === undefined || want.type === null || want.type === '' ? N(l.type) : N(want.type);
-    if (!(await followTypes()).some(t => t.id === type) && type !== N(l.type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoUsers', "That is not a type of link between two users"));
+    if (!(await followTypes()).some(t => t.id === type) && type !== N(l.type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoSources', "That is not a type of link between two sources"));
     const typedNum = String(want.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of a link is a whole number"));
     const num = fixed ? l.num : typedNum === '' ? null : typedNum;
@@ -256,21 +256,21 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // Save what the editor holds. Only what changed is written: a new version of the user, a new version of the link.
   async function saveUser(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchUser', "No such user"));
+    if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchSource', "No such source"));
     const typed = await readFields(body, null);
     const onPost = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await q(`SELECT 1 FROM mench.links WHERE id = $1 AND post_in IS NOT NULL`, [String(body.link.id)])).length > 0;
     const saved = await write(async run => {
       const [u] = await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE id = $1`, [String(id)]);
-      if (!u) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
       const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
-      if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherUser', "Only an administrator can change another user"));
+      if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherSource', "Only an administrator can change another source"));
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? Sx('SayAPictureIsAnEmojiAnIconSuchAsFarFaUserAPhoto0zbd', "A picture is an emoji, an icon such as \"far fa-user\", a photo you send, or the https address of an image") : Sx('SayAPictureIsAnEmojiOrAnIconSuchAsFarFaUser39zs', "A picture is an emoji or an icon such as \"far fa-user\""));
       if (typed.handle !== was.handle) {
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", typed.handle));
         // an app is opened at /handle, where a post is opened by its hashtag: an app does not take the name of a post
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.links WHERE user_in = 6287 AND user_out = $1 AND type = 4230 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [u.id])).length
-          && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [typed.handle])).length) throw new Say(Sx('SayIsAPostAndAnAppIsOpenedAtTheSameAddressChoos1nvr', "#{} is a post, and an app is opened at the same address. Choose another handle", typed.handle));
+          && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [typed.handle])).length) throw new Say(Sx('SayIsANoteAndAnAppIsOpenedAtTheSameAddressChoos325f', "#{} is a note, and an app is opened at the same address. Choose another handle", typed.handle));
       }
       let chains = 0;
       if (typed.handle !== was.handle || typed.name !== was.name || typed.cover !== was.cover || typed.bio !== was.bio) {
@@ -292,27 +292,27 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function addLink(site, me, body) {
     admin(me);
     const side = body.side === 'above' ? 'above' : body.side === 'under' ? 'under' : null, who = String(body.who ?? '').trim();
-    if (!side || !/^\d{1,18}$/.test(String(body.of ?? ''))) throw new Say(Sx('SaySayWhichUserThisIsAddedTo', "Say which user this is added to"));
-    if (!who) throw new Say(Sx('SayTypeHandleForAUserThatExistsOrANameForANewOn2g3h', "Type @handle for a user that exists, or a name for a new one"));
+    if (!side || !/^\d{1,18}$/.test(String(body.of ?? ''))) throw new Say(Sx('SaySayWhichSourceThisIsAddedTo', "Say which source this is added to"));
+    if (!who) throw new Say(Sx('SayTypeHandleForASourceThatExistsOrANameForANew86w3', "Type @handle for a source that exists, or a name for a new one"));
     const type = body.type === undefined || body.type === null || body.type === '' ? INCLUDE : N(body.type);
-    if (!(await followTypes()).some(t => t.id === type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoUsers', "That is not a type of link between two users"));
+    if (!(await followTypes()).some(t => t.id === type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoSources', "That is not a type of link between two sources"));
     const typedNum = String(body.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of a link is a whole number"));
     const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null;
     const fresh = who.startsWith('@') ? null : await readFields({ name: who, handle: '', cover: 'far fa-at', bio: '' });
     return write(async run => {
       const [focus] = await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [String(body.of)]);
-      if (!focus) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (!focus) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
       let other, created = false;
       if (who.startsWith('@')) {
         other = await findUser(run, who.slice(1).split(/\s/)[0]);
-        if (!other) throw new Say(Sx('SayDoesNotExistTypeANameWithoutToMakeANewUser1m39', "{} does not exist. Type a name without @ to make a new user", (who.split(/\s/)[0])));
+        if (!other) throw new Say(Sx('SayDoesNotExistTypeANameWithoutToMakeANewSource5ow8', "{} does not exist. Type a name without @ to make a new source", (who.split(/\s/)[0])));
       } else {
         const handle = await freeHandle(run, fresh.name);
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...fresh, handle })]);
         other = { id, handle }; created = true;
       }
-      if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAUserIsNotPlacedUnderItself', "A user is not placed under itself"));
+      if (N(other.id) === N(focus.id)) throw new Say(Sx('SayASourceIsNotPlacedUnderItself', "A source is not placed under itself"));
       const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other;
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the member, when they sign in or sign up"));
       if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot1lf2', "Service secrets are kept in the server's settings, not on the ledger"));
@@ -320,7 +320,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       if ((await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [upper.id, lower.id, type])).length)
         throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
       // placed under @apps a user becomes an app, opened at /handle: not while a post has that name
-      if (N(upper.id) === 6287 && N(type) === 4230 && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say(Sx('SayIsAPostAndAnAppIsOpenedAtTheSameAddressRenam7ulw', "#{} is a post, and an app is opened at the same address. Rename one of the two first", lower.handle));
+      if (N(upper.id) === 6287 && N(type) === 4230 && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say(Sx('SayIsANoteAndAnAppIsOpenedAtTheSameAddressRenam53hw', "#{} is a note, and an app is opened at the same address. Rename one of the two first", lower.handle));
       const [{ id: link }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, upper.id, lower.id, typedNum === '' ? null : typedNum, value]);
       return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
     });
@@ -335,7 +335,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       const [l] = await run(`SELECT id, type, user_in, user_out, post_in, post_out FROM mench.links WHERE id = $1`, [String(id)]);
       if (!l) throw new Say(Sx('SayThatLinkIsAlreadyGone', "That link is already gone"));
       const between = l.user_in !== null && l.user_out !== null && l.post_in === null && l.post_out === null;
-      if (!between && !views.includes(N(l.type))) throw new Say(Sx('SayAPostsReferencesAreWrittenInItsTextChangeThe238z', "A post's references are written in its text. Change them in the Post Editor"));
+      if (!between && !views.includes(N(l.type))) throw new Say(Sx('SayANotesReferencesAreWrittenInItsTextChangeThe8y76', "A note's references are written in its text. Change them in the Note Editor"));
       await voidAll(run, site, me, [l.id]);
       return { ok: true, chains: 1 };
     });
@@ -359,14 +359,14 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
         EXISTS (SELECT 1 FROM mench.chains t JOIN mench.links l ON l.id = t.id WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
     const links = N(c.links), posts = N(c.posts);
     const mine = await removerOf(run, u, me);
-    if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveAUserSomebodyEls33au', "Only an administrator can remove a user somebody else made"));
+    if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveASourceSomebodyE3drj', "Only an administrator can remove a source somebody else made"));
     const why = N(u.id) === me.id ? Sx('SayYouCannotRemoveYourself', "You cannot remove yourself")
       : mine ? mine
-      : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAUserTheSiteItselfReadsSoItStaysItCanStill0qo8', "@{} is a user the site itself reads, so it stays. It can still be renamed", u.handle)
+      : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsASourceTheSiteItselfReadsSoItStaysItCanSti4sez', "@{} is a source the site itself reads, so it stays. It can still be renamed", u.handle)
       : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is a site. Take its domain off it first", u.handle)
       : c.typing ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that chains on the ledger carry, so it stays", u.handle)
-      : posts === 1 ? Sx('SayWrote1PostRemoveItFirst60pi', "@{} wrote 1 post. Remove it first", u.handle)
-      : posts ? Sx('SayWrotePostsRemoveThemFirst9bqy', "@{} wrote {} posts. Remove them first", u.handle, posts.toLocaleString('en'))
+      : posts === 1 ? Sx('SayWrote1NoteRemoveItFirst8pco', "@{} wrote 1 note. Remove it first", u.handle)
+      : posts ? Sx('SayWroteNotesRemoveThemFirst5ijt', "@{} wrote {} notes. Remove them first", u.handle, posts.toLocaleString('en'))
       : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} links, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
     return { kind: 'user', id: N(u.id), name: '@' + u.handle, may: !why, why, links, posts, typed: links > TYPED };
   }
@@ -385,7 +385,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (kind === 'user') { const u = await findUser(q, ref); return u ? userRemoval(q, u, me) : null; }
     const p = await findPost(q, ref);
     if (!p) return null;
-    if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAPost', "Only its author or an administrator can remove a post"));
+    if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveANote', "Only its author or an administrator can remove a note"));
     return postRemoval(q, p);
   }
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
@@ -396,7 +396,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     return write(async run => {
       const u = /^\d{1,18}$/.test(String(id)) ? await findUser(run, String(id)) : null;
-      if (!u) throw new Say(Sx('SayThatUserIsAlreadyGone', "That user is already gone"));
+      if (!u) throw new Say(Sx('SayThatSourceIsAlreadyGone', "That source is already gone"));
       const r = await userRemoval(run, u, me);
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
@@ -411,8 +411,8 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     return write(async run => {
       const p = /^\d{1,18}$/.test(String(id)) ? await findPost(run, String(id)) : null;
-      if (!p) throw new Say(Sx('SayThatPostIsAlreadyGone', "That post is already gone"));
-      if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAPost', "Only its author or an administrator can remove a post"));
+      if (!p) throw new Say(Sx('SayThatNoteIsAlreadyGone', "That note is already gone"));
+      if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveANote', "Only its author or an administrator can remove a note"));
       const r = await postRemoval(run, p);
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
@@ -436,7 +436,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (ids.length > MANY) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MANY));
     const text = k => String(body[k] ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);
     const other = entry.ask.includes('user') ? await findUser(q, text('user')) : null;
-    if (entry.ask.includes('user') && !other) throw new Say(text('user') ? Sx('SayDoesNotExistTypeHandle2tkf', "{} does not exist. Type @handle", text('user')) : Sx('SayThatUserDoesNotExistTypeHandle6y4a', "That user does not exist. Type @handle"));
+    if (entry.ask.includes('user') && !other) throw new Say(text('user') ? Sx('SayDoesNotExistTypeHandle2tkf', "{} does not exist. Type @handle", text('user')) : Sx('SayThatSourceDoesNotExistTypeHandle4cq0', "That source does not exist. Type @handle"));
     if ((entry.ask.includes('text') && !text('text')) || (entry.ask.includes('find') && !text('find'))) throw new Say(entry.ask.includes('find') ? Sx('SayFillInWhatToFind', "Fill in what to find") : Sx('SayFillInWhatToAdd', "Fill in what to add"));
     if (/^remove/.test(entry.does) && String(body.confirm ?? '').trim() !== String(ids.length)) throw new Say(Sx('SayTypeToRemove2z41', "Type {} to remove {}", ids.length, ids.length));
     const out = { ok: true, action: entry.name, done: 0, same: 0, chains: 0, skipped: [] };
@@ -481,7 +481,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
             const next = entry.does === 'mention' ? (line.test(src) ? src : src.replace(/\s+$/, '') + '\n@' + other.handle) : src.split('\n').filter(l => !line.test(l)).join('\n');
             if (next === src) { out.same++; continue; }
             const pv = await pub.preview(q, next, me, pid), fresh = pv.refs.filter(x => x.state === 'new').length;
-            if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, Sx('SayItsTextAndItsLinksDifferOpenItInThePostEdito42ce', "Its text and its links differ. Open it in the Post Editor")); continue; }
+            if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, Sx('SayItsTextAndItsLinksDifferOpenItInTheNoteEdito85e1', "Its text and its links differ. Open it in the Note Editor")); continue; }
             r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
             // an AI model added to many notes at once answers each of them, as one added to a note by editing it does (22 December 2026)
             if (asks && r.added && r.added.users.length) await asks(site, me, r).catch(() => {});

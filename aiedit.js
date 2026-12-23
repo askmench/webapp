@@ -63,16 +63,16 @@ module.exports = ({ q, ai, pub, under, log = () => {} }) => {
   async function sourceOf(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
     const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT b.id, b.hashtag, b.body, b.creator FROM mench.posts b WHERE lower(b.hashtag) = lower($1)`, [t]) : [];
-    if (!p) throw new Say(Sx('SayThereIsNoPost1fme', "There is no post #{}", t.slice(0, 80)));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", t.slice(0, 80)));
     const words = await ai.readAs(p, me);
-    if (words === null || words === undefined) throw new Say(Sx('SayThatPostIsNotYoursToRead', "That post is not yours to read"));
+    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
     const all = whole(words).trim();
-    if (all.length < 2) throw new Say(Sx('SayThatPostHasNoWordsToWorkOn', "That post has no words to work on"));
+    if (all.length < 2) throw new Say(Sx('SayThatNoteHasNoWordsToWorkOn', "That note has no words to work on"));
     return { id: N(p.id), hashtag: p.hashtag, title: oneLine(all.split('\n')[0].replace(/[@#]/g, ''), MOST.title), text: all.slice(0, MOST.read), chars: Math.min(all.length, MOST.read), cut: Math.max(0, all.length - MOST.read) };
   }
   // what can be asked, as the ledger lists it today: the sources under @AIEdit that a skill says what to tell a model for
   const optionsOf = async k => (await under(k.app)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || u.bio || '' }));
-  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it")); return d; };
+  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
 
   // The window as it opens: the post, what can be asked, and who would write. Nothing is asked of a model, nothing is written
   async function open(site, me, body) {
@@ -88,7 +88,7 @@ module.exports = ({ q, ai, pub, under, log = () => {} }) => {
     const k = await ready(), src = await sourceOf(me, body.post), d = await modelOf(me, body.to);
     const opt = body.option ? (await optionsOf(k)).find(o => o.id === N(body.option)) : null, tell = opt ? skill.about(opt.id) : '', say = oneLine(body.say, MOST.say);
     if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingAIEditCanBeAskedOpenItAgai59ci', "That is not something AI Edit can be asked. Open it again"));
-    if (!tell && say.length < 3) throw new Say(Sx('SayChooseWhatToDoWithThePostOrSayItInYourOwnWor3hhr', "Choose what to do with the post, or say it in your own words"));
+    if (!tell && say.length < 3) throw new Say(Sx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the note, or say it in your own words"));
     const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [k.app]);
     const asked = opt ? opt.name : oneLine(say, 60);
     let version = '';

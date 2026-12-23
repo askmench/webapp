@@ -101,7 +101,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   uniqueFields = async () => new Set(), superAdmin = async _me => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
   // who may merge: a member who holds the superpower of Ideation, signed in on the site
-  const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(Sx('SayOnlyAMemberWhoHoldsTheSuperpowerOfIdeationMe6qqz', "Only a member who holds the superpower of Ideation merges users")); };
+  const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(Sx('SayOnlyAMemberWhoHoldsTheSuperpowerOfIdeationMe0gcz', "Only a member who holds the superpower of Ideation merges sources")); };
   const typeId = async () => N(await born.idOf(q, 'MergedInto').catch(() => 0)) || 0;
   const valueOf = u => '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (u.bio ? '\n' + u.bio : '');
   const findUser = async (run, ref) => {
@@ -118,11 +118,11 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
 
   // Why this user is never merged away, whoever it would be merged into, or '' when it may be
   async function keeps(run, me, a, aCount) {
-    if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherUserAndMergeI6xjk', "You are not merged away: open the other user and merge it into you");
+    if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherSourceAndMerg20pf', "You are not merged away: open the other source and merge it into you");
     if (await isAdmin(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the superpower of Ideation, so it is not merged away", a.handle);
     const [k] = await run(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE type = $1) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = $1) AS site
       , EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
-    if (!k) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
+    if (!k) return Sx('SayThatSourceNoLongerExists', "That source no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of link on the ledger, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is a site, so it is not merged away", a.handle);
     if (aCount > MOST) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} links: too many to merge here", a.handle, MOST);
@@ -138,8 +138,8 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   const takes = async (me, b) => (N(b.id) !== me.id && await isAdmin(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the superpower of Ideation", b.handle) : '');
   // Why this merge is not done, or '' when it may be
   async function refusal(run, me, a, b, aCount) {
-    if (!a || !b) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
-    if (N(a.id) === N(b.id)) return Sx('SayAUserIsNotMergedIntoItself', "A user is not merged into itself");
+    if (!a || !b) return Sx('SayThatSourceNoLongerExists', "That source no longer exists");
+    if (N(a.id) === N(b.id)) return Sx('SayASourceIsNotMergedIntoItself', "A source is not merged into itself");
     return await keeps(run, me, a, aCount) || await takes(me, b);
   }
   // For each of these users (rows with id and handle): how many links name it or were written by it (`links`), why it is
@@ -167,7 +167,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     const aLinks = await q(LINKS, [N(a.id)]), fromCard = card(a, { links: aLinks.length, ...(await counts(a)), signsIn: await signsIn(q, N(a.id)) || undefined });
     if (!String(into ?? '').trim()) return { ok: true, from: fromCard };      // the window opens with the user to merge away
     const b = await findUser(q, into);
-    if (!b) return { ok: true, from: fromCard, refused: Sx('SayThereIsNoUser5pxg', "There is no user @{}", String(into).trim().replace(/^@/, '')) };
+    if (!b) return { ok: true, from: fromCard, refused: Sx('SayThereIsNoSource1jft', "There is no source @{}", String(into).trim().replace(/^@/, '')) };
     const why = await refusal(q, me, a, b, aLinks.length);
     const bLinks = await q(LINKS, [N(b.id)]), what = await known(a);
     const p = why ? { between: [], twice: [] } : plan(a.id, b.id, aLinks, bLinks, await events());
