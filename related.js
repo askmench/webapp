@@ -72,9 +72,10 @@ function glimpse(text, spots) {
 module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) => {
   const typeId = async () => N(await born.idOf(q, 'NamedAfter').catch(() => 0)) || 0;
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
-  // what the platform wrote: born on its own site, or last written there. A file (a photo, an article) is somebody else's work, and the
-  // texts of the site say their terms by reference
-  const OURS = `(EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version AND c.domain = ${N(home)})) AND coalesce(u.cover, '') !~ '^https?:' AND u.handle !~ '^Say[A-Z0-9]'`;
+  // what the platform wrote: born on its own site, last written there, or named after another. A file (a photo, an article) is somebody
+  // else's work, and the texts of the site say their terms by reference
+  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version AND c.domain = ${N(home)})
+    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.user_out = u.id AND f.type = ${await typeId()} AND f.post_in IS NULL AND f.post_out IS NULL)) AND coalesce(u.cover, '') !~ '^https?:' AND u.handle !~ '^Say[A-Z0-9]'`;
 
   /** the sources named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
@@ -92,7 +93,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
   // a word for a kind of thing, which the texts say in every form, and one they also say by its last word
   const isTerm = (/** @type {string} */ birth) => [...terms.LOW.values()].some(t => t.born.toLowerCase() === birth);
   const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth), often: [...terms.LOW].some(([k, t]) => t.born.toLowerCase() === birth && terms.OFTEN.has(k)) });
-  const isOurs = async (/** @type {any} */ id) => (await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${OURS}`, [id])).length > 0;
+  const isOurs = async (/** @type {any} */ id) => (await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${await OURS()}`, [id])).length > 0;
 
   // "#note", "@source": where a note or a source goes by it, it is a reference and follows that one (refnames.js). Where none does, it is said for any of its kind
   async function shown(/** @type {Words} */ w) {
@@ -120,9 +121,9 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
     w.shown = new Set(await shown(w));
     const plainly = as.term || /\s/.test(u.name || '');          // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
-    const [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.users u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${OURS} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
+    const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.users u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
       q(`SELECT l.id, l.type, l.user_in, l.user_out, l.post_in, l.post_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.users u ON u.id = l.user_out JOIN mench.users x ON x.id = l.user_in
-        WHERE l.type = ${INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND l.value ~ $1 AND ${OURS} ORDER BY l.id LIMIT ${MOST}`, [w.pattern]), notesSaying(w, plainly)]);
+        WHERE l.type = ${INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MOST}`, [w.pattern]), notesSaying(w, plainly)]);
     const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no note's
     const next = new Map([...all.values()].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), moves ? tagged(r.handle, w) : r.handle])), want = [...new Set([...next].filter(([id, h]) => h !== all.get(id).handle).map(([, h]) => h.toLowerCase()))];
