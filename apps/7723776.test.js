@@ -14,7 +14,7 @@ const WJ = '\u2060';
 function ledger() {
   const users = { 1: { id: 1, handle: 'Shervin', name: 'Shervin', bio: 'Runs it', cover: '' }, 2: { id: 2, handle: 'Grumo', name: 'Grumo', bio: '', cover: '' },
     10: { id: 10, handle: 'R201', name: 'Unit 201', bio: 'A two-bedroom unit on @Elizabeth Street', cover: '' }, 11: { id: 11, handle: 'ClaudeOpus55', name: 'Claude Opus 5.5', bio: '', cover: '' },
-    12: { id: 12, handle: 'Nadine', name: 'Nadine', bio: 'Cleans on Fridays', cover: '' }, 13: { id: 13, handle: 'Quiet', name: 'Quiet', bio: '', cover: '' },
+    12: { id: 12, handle: 'Dana', name: 'Dana', bio: 'Cleans on Fridays', cover: '' }, 13: { id: 13, handle: 'Quiet', name: 'Quiet', bio: '', cover: '' },
     14: { id: 14, handle: 'Fourth', name: 'Fourth', bio: '', cover: '' },
     100: { id: 100, handle: 'Context', name: 'Context', bio: 'Any user\'s context', cover: '' }, 101: { id: 101, handle: 'OptimizeContext', name: 'Optimize Context', bio: '', cover: '' },
     102: { id: 102, handle: 'ContextUntold', name: 'Context Not Told', bio: '', cover: '' }, 103: { id: 103, handle: 'OffTheRecord', name: 'Off the Record', bio: '', cover: '' },
@@ -80,9 +80,9 @@ test('an AI is told the card and the matching open posts of each user a post nam
   const L = ledger(), { m } = app(L);
   const got = await m.told({ me, p: { id: 500, hashtag: 'Ask' }, text: 'When is the deep clean at R201 and who does it?' });
   assert.ok(got && got.kind.handle === 'Context');
-  assert.deepStrictEqual(got.users, ['R201', 'Nadine', 'Quiet'], 'the AI app is the site\'s own, and three users a post at most');
+  assert.deepStrictEqual(got.users, ['R201', 'Dana', 'Quiet'], 'the AI app is the site\'s own, and three users a post at most');
   assert.ok(got.text.includes('@R201 (Unit 201): A two-bedroom unit on @' + WJ + 'Elizabeth Street Placed under @SuperhostManagement.'), got.text);
-  assert.ok(got.text.includes('#DeepClean: Deep clean at @R201 every Friday, done by @' + WJ + 'Nadine') || got.text.includes('#DeepClean: Deep clean at @' + WJ + 'R201'), got.text);
+  assert.ok(got.text.includes('#DeepClean: Deep clean at @R201 every Friday, done by @' + WJ + 'Dana') || got.text.includes('#DeepClean: Deep clean at @' + WJ + 'R201'), got.text);
   assert.ok(!got.text.includes('#Parking'), 'a post that shares too few words with the question is not told');
   assert.ok(!got.text.includes('#MyNote'), 'a limited post is never told');
   assert.ok(!got.text.includes('#AskedAI') && !got.text.includes('#Answered'), 'a question put to an AI, and an AI\'s answer, are not told');

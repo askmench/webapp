@@ -8,9 +8,9 @@ const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passe
 
 class Say extends Error {}
 const LIST = 900, TODO = 901, DUE = 902, ME = { id: 1, handle: 'Shervin' };
-const multi = { id: 50, h: 'MultiElz', t: 'VASUIT @ 5658ELZ', units: 6 };
-const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, code: 'HM' + id, in: '2026-12-20', out: '2026-12-23', status: state === 'cancelled' ? 'canceled' : 'confirmed', channel: 'Airbnb', state, keepers: [10], multi, unit: state === 'assigned' ? { id: 51, h: 'R201', t: 'VASUIT R201-5658ELZ' } : null, ...more });
-function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Amir', role: 'member' }], above = null } = {}) {
+const multi = { id: 50, h: 'MultiElz', t: 'VASUIT @ 12EX', units: 6 };
+const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, code: 'HM' + id, in: '2026-12-20', out: '2026-12-23', status: state === 'cancelled' ? 'canceled' : 'confirmed', channel: 'Airbnb', state, keepers: [10], multi, unit: state === 'assigned' ? { id: 51, h: 'R201', t: 'VASUIT R201-12EX' } : null, ...more });
+function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Milo', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
     if (/SELECT id, user_out FROM mench.links WHERE user_in = \$1 AND type = \$2/.test(sql)) return listed.map(([id, link]) => ({ id: link, user_out: id }));
@@ -36,7 +36,7 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its project
   assert.deepStrictEqual(w.appended, [{ type: 4230, a: LIST, b: 101 }]);
   assert.strictEqual(w.made.length, 1);
   const lines = w.made[0].text.split('\n');
-  assert.strictEqual(lines[0], 'Assign Guest 101 to a unit of VASUIT @​ 5658ELZ'.replace('@​ ', '@ '));
+  assert.strictEqual(lines[0], 'Assign Guest 101 to a unit of VASUIT @​ 12EX'.replace('@​ ', '@ '));
   assert.match(w.made[0].text, /Give it a unit in Guesty/);
   assert.ok(lines.includes('https://app.guesty.com/reservations/g101/summary'));
   // (the task is due on the check-in, or today once the check-in has passed: said as the app says it, so this holds on any day it is run.
@@ -46,7 +46,7 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its project
   // and a stay that begins later is due on the day it begins
   const later = world({ parked: [B(102, 'parked', { in: '2099-03-04', out: '2099-03-07' })] }); await later.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
   assert.ok(later.made[0].text.split('\n').includes('@DueDate 2099-03-04'), 'a stay that begins later is not due on its check-in');
-  assert.ok(!lines.includes('_@Amir'), 'a member who is no administrator is not given it');
+  assert.ok(!lines.includes('_@Milo'), 'a member who is no administrator is not given it');
   assert.strictEqual(w.made[0].private, true);
   assert.deepStrictEqual(r.tasks.map(x => x.to), [['Shervin']]);
 });
@@ -63,7 +63,7 @@ t('one whose task was finished but is parked again is asked for again', async ()
 t('given a unit since: taken off the list, and its task finished, saying where it went', async () => {
   const w = world({ also: [B(101, 'assigned')], listed: [[101, 7001]], tasksHad: { 101: 'Task9' } }), r = await w.a.check(SITE, ME);
   assert.deepStrictEqual(w.appended, [{ type: 44395, a: 7001, b: undefined }], 'the link that placed it is voided');
-  assert.match(w.said[0].text, /^Assigned: it is on VASUIT R201-5658ELZ now/);
+  assert.match(w.said[0].text, /^Assigned: it is on VASUIT R201-12EX now/);
   assert.deepStrictEqual(w.set, [{ task: 'Task9', state: 'Finished' }]);
   assert.strictEqual(r.taken[0].state, 'assigned');
 });
@@ -91,19 +91,19 @@ t('read again from Guesty and no longer there: not placed; on the list, taken of
   assert.match(w.said[0].text, /no longer brought in/); assert.deepStrictEqual(w.set, [{ task: 'Task2', state: 'Cancelled' }]);
 });
 t('a project that names no administrator: the site\'s administrators among its members', async () => {
-  const w = world({ parked: [B(101, 'parked')], roles: [{ id: 1, handle: 'Shervin', role: 'member' }, { id: 7, handle: 'Amir', role: 'member' }] });
+  const w = world({ parked: [B(101, 'parked')], roles: [{ id: 1, handle: 'Shervin', role: 'member' }, { id: 7, handle: 'Milo', role: 'member' }] });
   await w.a.check(SITE, ME);
-  assert.ok(w.made[0].text.split('\n').includes('_@Shervin')); assert.ok(!w.made[0].text.includes('_@Amir'));
+  assert.ok(w.made[0].text.split('\n').includes('_@Shervin')); assert.ok(!w.made[0].text.includes('_@Milo'));
 });
 t('a team that names no administrator under one that does: whoever runs the team above it', async () => {
-  const w = world({ parked: [B(101, 'parked')], roles: [{ id: 7, handle: 'Amir', role: 'member' }], above: [{ id: 9, handle: 'Maya', role: 'admin' }, { id: 1, handle: 'Shervin', role: 'member' }] });
+  const w = world({ parked: [B(101, 'parked')], roles: [{ id: 7, handle: 'Milo', role: 'member' }], above: [{ id: 9, handle: 'Maya', role: 'admin' }, { id: 1, handle: 'Shervin', role: 'member' }] });
   await w.a.check(SITE, ME);
   assert.ok(w.made[0].text.split('\n').includes('_@Maya')); assert.ok(!/_@(Amir|Shervin)/.test(w.made[0].text));
 });
 t('a guest\'s name from the PMS names nobody in the task', async () => {
-  const w = world({ parked: [B(101, 'parked', { guest: 'Ana @Nadine #vip' })] });
+  const w = world({ parked: [B(101, 'parked', { guest: 'Ana @Dana #vip' })] });
   await w.a.check(SITE, ME);
-  assert.match(w.made[0].text.split('\n')[0], /^Assign Ana @​Nadine #​vip to a unit of/);
+  assert.match(w.made[0].text.split('\n')[0], /^Assign Ana @​Dana #​vip to a unit of/);
 });
 t('the check is for holders of Ideation', async () => {
   const r = await world({ parked: [B(101, 'parked')], holds: false }).a.check(SITE, ME);

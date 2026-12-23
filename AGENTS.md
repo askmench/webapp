@@ -1,9 +1,8 @@
 # Working on Mench: start here
 
 For whoever opens this repository to work on it, an AI agent or a person, with no memory of what came before. It is the
-short orientation: what Mench is, the rules, where things are, how to test and push, and what never to do. `README.md`
-is the full reference (every feature, and how each sits on the ledger). `docs/` holds the rules in full and the list of
-the working notes behind each decision.
+short orientation: what Mench is, the rules, where things are, how to test and push, and what never to do. What an app does,
+in full, and how it sits on the ledger is in `apps/<id>.md`, beside its code; what several apps share is in `docs/`.
 
 ## What Mench is
 
@@ -47,14 +46,14 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | Path | What is there |
 |---|---|
 | `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large; see "Taking an app out of the shared files". |
-| `apps/` | **Each app's own files, named by the id of the app's user on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. |
+| `apps/` | **Each app's own files, named by the id of the app's user on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` says what the app does, in full: read it before you change the app, and say there what you changed. |
 | `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
 | `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
-| `docs/` | The rules, and the index of working notes. |
+| `docs/` | What no app owns: `ledger.md` (how sources, notes and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
 
@@ -81,8 +80,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `teams.js` who is in a team, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a team is
   `apps/5734145.js`.
-- `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
-  2026. No note names its own writer as its admin.
+- `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given before. No note names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
 - `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
@@ -154,9 +152,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## The rules every change follows
 
-**The rules are on the ledger, not in this file** (Shervin, 22 December 2026, 11:04 am: "That repository rule needs to be a
-node itself. Every instruction that controls the system must be written on-chain"). Each is a note, a skill of the team
-@MENCH, titled by its intention, and all of them stand under one note:
+**The rules are on the ledger, not in this file**. Each is a note, a skill of the team @MENCH, titled by its
+intention, and all of them stand under one note:
 
     https://mench.com/BuildMenchByTheseRules         as a page
     https://mench.com/BuildMenchByTheseRules.md      as text: read it before you change anything
@@ -255,16 +252,14 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
    either does gives back the answer, or throws what it has to say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do.
    `doors.test.js` holds that every address the page asks for is there.
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
-4. Its tests go in `apps/<id>.test.js`. Add the app's line to `apps/README.md`.
+4. Its tests go in `apps/<id>.test.js`. Say what the app does, in full, in `apps/<id>.md`, and add its line to `apps/README.md`.
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.
 
 ### Adding a menu
 
 A menu, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in, the lines of a
-dropdown: whatever a person chooses or reads from is a list of users on the ledger, never a list typed in the page (the
-owner, 21 December 2026: "any type of menu which represents a form of a decision tree, should be mapped on Mench ...
-there's only code that reads the chain"; 22 December: "Nothing should be hard-coded in the code").
+dropdown: whatever a person chooses or reads from is a list of users on the ledger, never a list typed in the page.
 `menus.typed.test.js` fails where one is typed.
 
 1. Lay the menu and its new entries in `tray.js`: the menu under its app's group, which stands under `@Menus`, each entry under
@@ -315,9 +310,6 @@ function that all parts share, so every part reads every other part's names, a `
 it in the joined order, and each line keeps the two spaces it begins with. A browser's error names a line of `/app.js`:
 `node pageparts.js <line>` says which part that is. A new part is listed in `page/order.json`.
 
-`web/app.js` no longer exists (15 December 2026). If a branch of yours changed it, put the change into the part that
-now holds those lines and delete the file; `layout.test.js` fails while it is there.
-
 ### Opening a window over the page
 
 Every window is a `<dialog>` shown with `showModal()`, and `page/onewindow.js` keeps one rule for all of them: one window
@@ -337,8 +329,7 @@ a time, with no change in what the site does:
   program must stay the same, statement for statement. A screen is `views.<name> = async () => { … }` in its app's part
   (`views` is made in `page/start.js`).
 - **On the server**, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js`
-  (see `apps/44348.js`). `docs/layout.md` lists the sections of `server.js` by how much each
-  needs from the rest, cheapest first.
+  (see `apps/44348.js`).
 
 Check with `npm test`, then start the server on a development copy and compare what it answers before and after.
 

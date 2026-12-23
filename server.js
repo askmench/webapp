@@ -1536,7 +1536,7 @@ async function formerly(sign, name) {
 // Each goes through the connection the site uses (apps/3900164.siteuses.js): an AWS connection for email, a Twilio connection for
 // texts, made in Connectors by an administrator and followed by the site. A site that follows none uses the home site's. No
 // setting of the server is read for either: where no connection serves a site, or one fails, nothing goes out and the reason is
-// said. The ways back in are in the README, under "The connection a site uses".
+// said. The ways back in are in apps/3900164.md.
 // An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
 // happens when Amazon SES has not verified that address).
 const mail = require('./mail');
