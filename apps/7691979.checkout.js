@@ -22,8 +22,8 @@
                     and its people are told in a comment
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
-const Sx = require('./say');
-const skill = require('./skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
+const Sx = require('../say');
+const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
 const MENTION = 31835, INCLUDE = 4230, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)

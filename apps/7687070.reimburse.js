@@ -28,7 +28,7 @@ const teams = require('../teams');                    // who ran a team when som
 const N = Number;
 const MOST = 100000;          // the largest expense, as Payroll's own
 // a member's words in a post's first line, made inert: a sign before a name keeps a zero-width space after it, so no word
-// of theirs becomes a reference (checkout.js does the same with a PMS's words)
+// of theirs becomes a reference (7691979.checkout.js does the same with a PMS's words)
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
 // `codeOf`, `amountOf`: Payroll's own (apps/7687070.js), handed in, since that file requires this one

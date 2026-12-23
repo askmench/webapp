@@ -1,6 +1,6 @@
-// Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (checkout.js)
+// Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (apps/7691979.checkout.js)
 const assert = require('assert');
-const { plan, times, clock, addDays, managersOf } = require('./checkout');
+const { plan, times, clock, addDays, managersOf } = require('./7691979.checkout');
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
@@ -46,14 +46,14 @@ t('managers: under every group of more than one person; a group of one does not 
   assert.deepStrictEqual([...managersOf([])], []);
 });
 
-const { titleIn, fillTitle, TITLE } = require('./checkout');
+const { titleIn, fillTitle, TITLE } = require('./7691979.checkout');
 t('a title as the loop says, filled in', () => {
   assert.strictEqual(titleIn('Keep them in step.\nTask title: "{guest_name} Checkout Clean {property_nickname}"\n@Loops 28 */6 * * *'), '{guest_name} Checkout Clean {property_nickname}');
   assert.strictEqual(titleIn('no line for it'), TITLE);
   assert.strictEqual(fillTitle(TITLE, { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ' }), 'Ada Lovelace Checkout Clean VASUIT R201-5658ELZ');
   assert.strictEqual(fillTitle('{guest_first_name} · {checkout_date} · {nope}', { guest: 'Ada Lovelace', day: '2026-12-22' }), 'Ada · Tue, Dec 22 · {nope}');
 });
-const { fillNames } = require('./checkout');
+const { fillNames } = require('./7691979.checkout');
 t('the names a PMS leaves open in its instructions, filled in for this cleaning', () => {
   const x = { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ', title: 'A suite & more', day: '2026-12-22', code: 'HM123ABC' };
   assert.strictEqual(fillNames('Report: https://forms.example/a?i={confirmation_code}&p={listing_nickname}', x), 'Report: https://forms.example/a?i=HM123ABC&p=VASUIT%20R201-5658ELZ', 'as an address takes it');

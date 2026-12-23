@@ -154,7 +154,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
       const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`), briefed = brief.told;
       // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
-      // itself (checkout.js), before any agent it names is asked, and tells that agent what it did
+      // itself (7691979.checkout.js), before any agent it names is asked, and tells that agent what it did
       try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
         if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }

@@ -9,7 +9,7 @@
    What it reads, for the member who opens it, and nothing it writes:
      the checkouts   every reservation of a listing Genie is on for (portfolio.js checkoutBook) that is booked and checks out
                      from today (Vancouver) through the days asked for: 14 by default, as far as the checkout sync makes tasks
-     its task        a task (@todo) that references the reservation, as every task the checkout sync makes does (checkout.js);
+     its task        a task (@todo) that references the reservation, as every task the checkout sync makes does (7691979.checkout.js);
                      where there is none, a task due that day that references the listing, or that is in the listing's
                      Cleaning Task Group and names the listing in its title or words, as one made by hand or imported does (the same
                      task the sync leaves as it is). Only tasks the member may read are named; one they may not is said to be
@@ -35,12 +35,12 @@
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
 const ledgerOrder = require('../ledgerorder');
-const C = require('../checkout');
+const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const WINDOWS = [7, 14, 30, 60];
 const LOOK = new Set(['missing', 'twice', 'otherday', 'dropped', 'extendedopen']);
-// a task group as a listing's Cleaning Task Group names it (@CleanAtousa, or CleanAtousa), as checkout.js reads it
+// a task group as a listing's Cleaning Task Group names it (@CleanAtousa, or CleanAtousa), as 7691979.checkout.js reads it
 const groupHandle = v => { const h = String(v || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0]; return /^[A-Za-z0-9_]{1,60}$/.test(h) ? h : ''; };
 const dayOf = v => String(v || '').slice(0, 10);
 
@@ -56,7 +56,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
     const groups = new Map(named.length ? (await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1::text[])`, [named])).map(u => [low(u.handle), N(u.id)]) : []);
     for (const l of book.listings) l.gid = groups.get(low(groupHandle(l.group))) || 0;
-    // booked, and extended: the same guest checks in again at that listing on the day they check out (checkout.js plan)
+    // booked, and extended: the same guest checks in again at that listing on the day they check out (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;
     const starts = new Map(); for (const b of book.bookings) if (booked(b) && b.gid) { const key = b.listing + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
     const extended = b => booked(b) && !!b.gid && (starts.get(b.listing + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);

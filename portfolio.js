@@ -346,7 +346,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     liveKept.set(st, { at: Date.now(), ids });
     return ids;
   }
-  /* What a checkout cleaning needs, read from what a member's connections brought in (checkout.js): every listing whose
+  /* What a checkout cleaning needs, read from what a member's connections brought in (apps/7691979.checkout.js): every listing whose
      PMS custom field Cleaning Task Template holds a value, with that value, its Cleaning Task Group and its Instructions
      Checkin and Instructions Cleaner; and the reservations of those listings that touch the days asked for (from the day
      before `from`, so an extension across `from` is seen, to `to`), cancelled ones included, each with its guest, its

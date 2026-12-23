@@ -2390,7 +2390,7 @@ async function listingCustom(site, me, handle) {
     if (!vals.has(Number(r.user_in))) vals.set(Number(r.user_in), { value: String(r.value ?? ''), by: Number(r.creator) });
   return { ok: true, listing: l.handle, fields: users.map(u => ({ field: u.user.name || u.user.handle, handle: u.user.handle, value: (vals.get(Number(u.user.id)) || {}).value || '' })) };
 }
-// Checkout cleaning tasks kept in step with the reservations (checkout.js), by a loop that references @CheckoutCleaningSync, or
+// Checkout cleaning tasks kept in step with the reservations (apps/7691979.checkout.js), by a loop that references @CheckoutCleaningSync, or
 // by hand Domains (apps/7763693.js): a member's own domain, from typed to live with nobody in between
 const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
 const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
@@ -2407,7 +2407,7 @@ async function domainMenus() {
   const named = new Map((await q(`SELECT id, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at).map(Number).filter(Boolean)])).map(u => [Number(u.id), { name: u.name, cover: u.cover }]));
   return Object.fromEntries(Object.entries(M$).map(([k, more]) => [k, [...everyone.slice(0, 4), ...more, ...everyone.slice(4)].map(h => named.get(Number(at[h.toLowerCase()]))).filter(Boolean)]));
 }
-const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
+const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
@@ -3235,7 +3235,7 @@ const READS = new Map(Object.entries({
     readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this note, and which AI answers it: its window says both before it is published
       return { ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
     tasks: (site, me, arg, rest) => rest[0] ? tasks.one(site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
-    'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (checkout.js)
+    'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (apps/7691979.checkout.js)
     'calendar/count': async (site, me, arg) => ({ upcoming: me ? (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming : 0 }),      // the events still to come on the member's day (only=tasks: the number beside Calendar at the foot of Tasks' list)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
@@ -3452,7 +3452,7 @@ async function agentAnswered(site, me, body, { req }) {
     return { ok: true, to };
   } catch (e) { if (e instanceof oauth.Refuse) return { ok: false, gone: true, error: e.say }; throw e; }
 }
-// the checkouts of the Genie listings and their cleaning tasks brought in step (checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
+// the checkouts of the Genie listings and their cleaning tasks brought in step (apps/7691979.checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
 async function checkoutSync(site, me, body) {
   if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation"));
   const tag = String(body.loop || '').replace(/^#/, '');

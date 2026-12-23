@@ -48,7 +48,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   // the code that reads bookings holds no status of its own
   const fs = require('fs'), path = require('path');
   await test('no other file decides by the word of a status', () => {
-    for (const f of ['portfolio.js', 'checkout.js', 'apps/7691979.js', 'apps/3900264.page.js', 'apps/3900264.js'].filter(f => fs.existsSync(path.join(__dirname, f)))) {
+    for (const f of ['portfolio.js', 'apps/7691979.checkout.js', 'apps/7691979.js', 'apps/3900264.page.js', 'apps/3900264.js'].filter(f => fs.existsSync(path.join(__dirname, f)))) {
       const src = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
       assert.ok(!/inquir|declin|awaiting payment|checked in/i.test(src.replace(/[STHM]x\('\w*', "[^"]*"/g, '')), f + ' names a status: bookings.js says what each decides'); }
   });

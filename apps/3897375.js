@@ -1201,7 +1201,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit, own: ownWords });
 
-  // What a task waited for has happened (apps/7763693.js: a domain went live; checkout.js: a cleaning nobody needs any more): said in a
+  // What a task waited for has happened (apps/7763693.js: a domain went live; apps/7691979.checkout.js: a cleaning nobody needs any more): said in a
   // comment, and its state set, by whoever saw it happen. For the server's own code alone: no request reaches it, so who may
   // set a state is not asked here. Its steps are left as they stand.
   async function settle(by, { task, state = '', text = '' }) {

@@ -156,7 +156,6 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `portfolio.js` Listings, People, Reservations, Reviews, Channels and their calendars: one file for several apps.
 - `bookings.js` where a booking stands, how a listing is built and which booking site a channel is: by the source a PMS's word belongs to, and never by the word.
-- `checkout.js` checkout cleaning tasks, kept in step with the reservations.
 
 **The page**
 
