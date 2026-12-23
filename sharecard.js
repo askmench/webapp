@@ -7,6 +7,8 @@
      manifest(site)           what a phone or a computer needs to keep a site as an app of its own: its name, its icon, the
                               address it opens on, and the apps offered when its icon is held down
 
+   A note and a source have a text of their own beside their page (/Hashtag.md, /@Handle.md): the head says where, for a program.
+
    All of it is read from the ledger as a visitor reads it: a note with a limit, one that is not there and a photo of a
    limited note are the same to whoever asks here, the site's own name and nothing more. The picture of a note is its first
    photo; of a source, its own; of anything else, the site's: what stands behind its home page, or its logo. */
@@ -38,7 +40,7 @@ module.exports = ({ q, note, shut = async () => false, appOf = async () => 0, pa
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
     const c = await note(last);
     if (c) { const photo = (c.files || []).find(f => f.kind === 'photo' && f.url), url = photo ? absolute(photo.url, origin) : '', by = (c.author && (c.author.name || c.author.handle)) || '';
-      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayANoteByOn0nuo', "A note by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, by, time: c.time, note: c.hashtag }; }
+      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayANoteByOn0nuo', "A note by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, by, time: c.time, md: '/' + c.hashtag + '.md' }; }
     const app = parts.length === 1 ? await appOf(last) : 0;
     return (app && await ofSource('u.id = $1', app, { ...own, at }, site, origin)) || own;
   }
@@ -46,12 +48,12 @@ module.exports = ({ q, note, shut = async () => false, appOf = async () => 0, pa
     const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.users u WHERE ${where} LIMIT 1`, [value]);
     const url = u ? absolute(u.cover, origin) : '';
     if (!u || (url && await shut(Number(u.id)))) return null;
-    return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image };
+    return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, md: '/@' + u.handle + '.md' };
   }
 
   const head = (l, site, esc) => { const m = (k, v) => v ? '<meta property="' + k + '" content="' + esc(v) + '">\n' : '';
     return m('og:site_name', site.name) + m('og:type', l.kind) + m('og:url', l.at) + m('og:image', l.image && l.image.url) + m('article:published_time', l.time && new Date(l.time).toISOString()) + m('article:author', l.by)
-      + '<meta name="twitter:card" content="' + (l.image && l.image.wide ? 'summary_large_image' : 'summary') + '">\n' + (l.note ? '<link rel="alternate" type="text/markdown" href="/' + esc(l.note) + '.md">\n' : ''); };
+      + '<meta name="twitter:card" content="' + (l.image && l.image.wide ? 'summary_large_image' : 'summary') + '">\n' + (l.md ? '<link rel="alternate" type="text/markdown" href="' + esc(l.md) + '">\n' : ''); };
 
   // A site as an app of its own. Nothing stands between the app and the site: it is the site, without the browser around it.
   async function manifest(site) {

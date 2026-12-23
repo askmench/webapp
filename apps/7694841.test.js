@@ -57,4 +57,24 @@ test('off until its member turns it on; turned on only by them, signed in on the
   assert.strictEqual(links.length, 0); assert.strictEqual((await k.give(site, key, { for: 'q' })).on, false, 'turned off: nothing from that moment');
   assert.strictEqual(await k.count(me), 0);
 });
+test('each app may have a setting of its own, and a team is given with the closed notes kept to it, by name and for the words that bear on it', async () => {
+  class Say extends Error {}
+  let links = [], next = 100; const asks = [], by = [];
+  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'contextserver', id: 12 }, { born: 'contextserved', id: 13 }].filter(u => args[0].includes(u.born)) : /^SELECT num FROM/.test(sql) ? links.filter(l => l.user_out === 12) : /FROM mench\.links WHERE type = \$1 AND user_in = \$2 AND creator = \$2/.test(sql) ? links : [];
+  const pool = { connect: async () => ({ query: async (sql, args) => { if (/p_voids/.test(sql)) links = links.filter(l => l.id !== args[3]); else if (/mench\.append/.test(sql)) links.push({ id: next++, user_out: args[4], value: args[5], num: args[6] }); return { rows: [] }; }, release() {} }) };
+  const x = (hashtag, from, project) => ({ hashtag, title: hashtag, text: hashtag + ' words', from, project });
+  const ai = { brief: { kinds: async () => ({ instructions: { id: 21, name: 'AI Instructions' }, memory: { id: 23, name: 'AI Memory' } }) }, contextFor: async (site, me, text, alone, teams) => { asks.push([alone, teams]); return { never: null, mask: t => t.replace('0100', '…'), used: teams ? { instructions: [x('TeamRule', 'project', { handle: 'Crew' }), x('MyRule', 'own', { handle: 'Crew' })] } : { instructions: [x('MyRule', 'own')] } }; } };
+  const giving = async (me, names, o) => { by.push([names, o.teams, !!o.bearing]); return names.map(n => ({ of: n, text: n + ' call 0100' })); };
+  const k = C({ q, pool, pub: { Say }, ai, giving, teams: async () => [{ id: 7, handle: 'Crew', name: 'Crew', above: [] }, { id: 8, handle: 'Sub', name: 'Sub', above: [7] }, { id: 9, handle: 'Left', name: 'Left', opens: false }], keys: async () => [{ id: '55', name: 'Claude', may: 'write', via: 'agent' }] });
+  const me = { id: 5, handle: 'ann' }, key = { id: 5, handle: 'ann', viaKey: true, scope: 'write', keyLink: '55' }, site = { id: 1 };
+  await k.act(site, me, { do: 'set', kind: 'instructions', to: 'open' });
+  await assert.rejects(k.act(site, me, { do: 'team', team: 'Left', on: true }), Say, 'a team they do not open'); await assert.rejects(k.act(site, me, { do: 'set', kind: 'memory', to: 'all', key: '99' }), Say, 'an app they do not have'); await assert.rejects(k.act(site, me, { do: 'team', team: 'Crew', on: true, key: '55' }), Say, 'an app without a setting of its own is given what every app is');
+  let r = await k.act(site, me, { do: 'own', on: true, key: '55' }); assert.deepStrictEqual([r.chains, r.set.instructions], [2, 'open'], 'it begins as what every app is given');
+  await k.act(site, me, { do: 'team', team: '@Crew', on: true, key: '55' }); r = await k.give(site, key, { for: 'the roof', about: '@Heron, #Plan nonsense' });
+  assert.deepStrictEqual(r.context.instructions.map(i => [i.post, i.from, i.team]), [['MyRule', 'own', undefined], ['TeamRule', 'team', 'Crew']]); assert.deepStrictEqual(asks[asks.length - 1], [true, [7]]);
+  assert.deepStrictEqual(by, [[['@Heron', '#Plan'], [7], false], [['@Crew'], [7], true]], 'what it asked about by name, then its teams where they bear on the words'); assert.ok(r.about.every(a => / call …$/.test(a.text)), 'masked as the member\'s guardrails mask');
+  by.length = 0; r = await k.give(site, { ...key, keyLink: '56' }, { for: 'the roof' }); assert.deepStrictEqual([r.context.instructions.length, r.teams, by.length], [1, [], 0], 'another app is given what every app is: no team');
+  r = await k.page(site, me, { key: '55' }); assert.deepStrictEqual([r.at, r.own, r.apps[0].own, r.teams.map(t => [t.handle, t.on, t.under])], ['55', true, true, [['Crew', true, 1], ['Sub', undefined, 0]]]); assert.strictEqual((await k.page(site, me)).teams[0].on, undefined);
+  r = await k.act(site, me, { do: 'own', on: false, key: '55' }); assert.strictEqual(links.length, 1, 'its own setting ended: every app\'s stands'); assert.strictEqual((await k.give(site, key, { for: 'x' })).teams.length, 0);
+});
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('contextserver: ' + passed + ' tests passed'); })();

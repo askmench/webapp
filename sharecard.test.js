@@ -16,7 +16,7 @@ const say = (p, s = site) => card.link(s, p, at), esc = v => String(v).replace(/
   l = await say('/GrindTheBeans');
   assert.strictEqual(l.title, 'Grind the beans'); assert.strictEqual(l.about, 'Fine for espresso, coarse for a press.', 'the lines that only reference something are left out');
   assert.strictEqual(l.image.url, 'https://res.cloudinary.com/x/image/upload/c_fill,g_auto,w_1200,h_630,q_auto,f_jpg/v9/beans.jpg', 'its first photo, wide');
-  assert(l.image.wide && l.kind === 'article' && l.note === 'GrindTheBeans');
+  assert(l.image.wide && l.kind === 'article' && l.md === '/GrindTheBeans.md');
   assert.strictEqual((await say('/tree/GrindTheBeans')).title, 'Grind the beans', 'a note opened in an app says the note');
   l = await say('/Plain');
   assert.strictEqual(l.about, 'A note by Shervin on MENCH'); assert.strictEqual(l.image.url, site.background, 'a note without a photo shows the site\'s picture');

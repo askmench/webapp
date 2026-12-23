@@ -12,8 +12,8 @@
              idea of an answer answers nothing itself: it stands in the answer that leads to it, so a reply to an idea goes
              on from the whole answer. The same holds for the steps of a reply its writer wrote as several notes
      read    those notes, oldest first, as one member may read them, each in its own words (own), with the ideas or the steps
-             it leads to and the pictures and videos it shows. A limited note is told to an answer that is limited too, as a
-             tree is (ai.js, treeOf): what a model is told, an answer everyone reads could tell
+             it leads to and the pictures and videos it shows. A note that not everybody who reads the answer may read is
+             named and not told (readers.js, tells)
      fit     how much of it is told: the first note and the last ones whole, as far as MOST.all goes, the ones between
              shortened, and past that only counted
 
@@ -89,18 +89,17 @@ function fit(notes, most = MOST) {
 
 /* The part that reads the ledger, handed what it needs (ai.js):
      q, pub, openBody    a read, the names, and a note's words as one member may read them
-     OPEN, LIMITS, GRANT what makes a note open, and the type that names who may read a limited one
+     readers             which notes everybody who reads the answer may read (readers.js)
      filesOf             the pictures and videos a note shows
      quiet()             the sources an answer says about itself (own) */
-const conversation = ({ q, pub, openBody, OPEN, LIMITS, GRANT, filesOf = async () => [], quiet = async () => new Set(), says = new Set() }) => {
-  const SEEN = `((${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) OR b.creator = $3 OR EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = b.id AND gr.type IN (${GRANT}, 27984) AND gr.user_in = $3 AND gr.user_out IS NULL AND gr.post_out IS NULL))`;
+const conversation = ({ q, pub, openBody, readers, filesOf = async () => [], quiet = async () => new Set(), says = new Set() }) => {
   /* The conversation above a note, or above and with it (`from`: a draft that answers a note is no note yet).
-       limited   is what will be read by others than this member limited too? else a limited note's words are not told
+       them      everybody who reads the answer (readers.js, everyone): a note one of them may not read is not told
        also      the further notes a draft answers. A note, or a draft, that answers several is told the conversation of the
                  first, and the others each alone, right before it
      { notes: oldest first, each { id, hashtag, by, creator, answers, words, ideas: [{ id, hashtag, words }], idea, hidden, files }, ids, depth }
      `idea` on a note: the idea or the step of it that the note under it is about; `answers`: the hashtag of what it answers */
-  async function read(me, id, { from = false, limited = false, also = [] } = {}) {
+  async function read(me, id, { from = false, them = { open: true }, also = [] } = {}) {
     const links = await up(q, id), rows = from ? [{ id: N(id), how: 'answers' }, ...links] : links, depth = rows.length;
     if (!from && depth) also = (await q(`SELECT l.post_out AS id FROM mench.links l WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 6`, [N(id), ANSWERS])).map(r => r.id);
     // a note that holds the one under it stands for both: { id, idea }, nearest first
@@ -112,9 +111,9 @@ const conversation = ({ q, pub, openBody, OPEN, LIMITS, GRANT, filesOf = async (
     for (const l of await q(`SELECT l.post_in AS up, l.post_out AS id FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = ${NEXT} AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [all.map(c => c.id)])) {
       const at = leads.get(N(l.up)) || []; if (at.length < MOST.ideas && !at.includes(N(l.id))) at.push(N(l.id)); leads.set(N(l.up), at); }
     const want = [...new Set([...all.flatMap(c => [c.id, c.idea]), ...[...leads.values()].flat()].filter(Boolean))];
-    const found = new Map((await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle, (${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) AS open, ${SEEN} AS seen FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])`, [want, LIMITS, me ? me.id : 0])).map(r => [N(r.id), r]));
+    const found = new Map((await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])`, [want])).map(r => [N(r.id), r])), may = await readers.tells(them, want);
     const bodies = new Map();
-    for (const [k, r] of found) if (r.open || (limited && r.seen)) { const b = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (b !== null && b !== undefined) bodies.set(k, String(b)); }
+    for (const [k, r] of found) if (may.has(k)) { const b = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (b !== null && b !== undefined) bodies.set(k, String(b)); }
     const names = await pub.lookup(q, [...bodies.values()], []), hush = { quiet: await quiet(), says }, words = (k, most) => cut(pub.named(own(bodies.get(k), hush), names).trim(), most), tag = k => (found.get(k) || {}).hashtag || '';
     const notes = []; let shown = 0, films = 0;
     for (const [i, c] of all.entries()) {                    // nearest first: the pictures nearest the reply are the ones shown again

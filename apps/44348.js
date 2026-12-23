@@ -1,6 +1,7 @@
 // @ts-check
 // Documents: a note and every note it leads to, read as one document. What Mench is, in full: https://mench.com/about
 'use strict';
+const Sx = require('../say');
 /* About is the note #about, and the notes it leads to.
 
    What a document holds
@@ -77,7 +78,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
 
   /* ---------- the same as text ---------- */
   // One note of it: its title, its words, the lists it shows, and last its own hashtag with what it references besides
-  const said = (/** @type {any} */ p, /** @type {any} */ d) => {
+  const said = (/** @type {any} */ p, /** @type {any} */ d, where = '') => {
     const says = [], refs = ['#' + p.hashtag], leads = new Set(p.next.map(h => '#' + low(h)));
     for (const l of String(p.text || '').split('\n')) {
       const t = l.trim(), m = ALONE.exec(l), list = m && p.lists ? p.lists[low(m[1])] : null;
@@ -86,10 +87,13 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
       else if (REF.test(l) && /^\S+$/.test(t)) refs.push(t);
       else says.push(/^@[A-Za-z0-9_]/.test(t) ? '- ' + t : l);
     }
-    return { says: plain(says.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), refs: refs.join(' ') };
+    // the photos and videos it shows, each by its address
+    const shows = (p.files || []).filter((/** @type {any} */ f) => f.url && !f.sealed).map((/** @type {any} */ f) => (f.kind === 'photo' ? '!' : '') + '[@' + f.handle + '](' + (/^\//.test(f.url) ? where : '') + f.url + ')').join('\n');
+    return { says: plain(says.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), shows, refs: refs.join(' ') };
   };
-  /** the whole of a document as Markdown @param {any} d */
-  const markdown = d => d.posts.filter(p => !p.closed).map(p => { const s = said(p, d); return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + plain(p.title) + '\n\n' + [s.says, s.refs].filter(Boolean).join('\n\n'); }).join('\n\n') + '\n';
+  /** the whole of a document as Markdown: its notes, and last where the text of each source they name is @param {any} d @param {string} [where] */
+  const markdown = (d, where = '') => d.posts.filter(p => !p.closed).map(p => { const s = said(p, d, where); return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + plain(p.title) + '\n\n' + [s.says, s.shows, s.refs].filter(Boolean).join('\n\n'); }).join('\n\n') + '\n'
+    + (where ? '\n' + Sx('SayEachSourceNamedHereHasATextOfItsOwnAtHandleM95a8', "Each source named here has a text of its own at {}/@Handle.md, and each note at {}/Hashtag.md.", where, where) + '\n' : '');
   /** what a program reads first (/llms.txt): the note at the top, and each it leads to with where its text is @param {any} d @param {string} name @param {string} where */
   const index = (d, name, where) => {
     const [top] = d.posts, first = p => said(p, d).says.split('\n').find(l => l.trim()) || '', at = p => '[' + plain(p.title).replace(/[[\]]/g, '') + '](' + where + '/' + p.hashtag + '.md)', line = p => '- ' + at(p) + (first(p) ? ': ' + first(p) : '');

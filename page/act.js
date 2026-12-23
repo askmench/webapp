@@ -28,7 +28,7 @@
       let ok = false; try { ok = document.execCommand('copy'); } catch (err) { ok = false; } t.remove();
       if (!ok) return toast(Tx('SayCopyingIsBlockedHereSelectItInstead5bxm', "Copying is blocked here. Select it instead: {}", text));
     }
-    toast(Tx('SayCopied9txl', "Copied {}", text));
+    toast(Tx('SayCopied9txl', "Copied {}", text.length > 90 ? text.slice(0, 80).replace(/\s+\S*$/, '').replace(/\s+/g, ' ') + ' …' : text));
   }
   act = windowOnce(act, does => does === 'editUser' || does === 'removeUser' || does === 'removePost');      // these read before their window opens (page/onewindow.js)
   async function act(does, c) {

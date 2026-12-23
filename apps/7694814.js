@@ -94,7 +94,7 @@ const sameKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+
      brief                  what an AI is told (brief.js): kinds, postsOf, read, limitsOf, offFor, MOST, SWITCHED
      ANY, VOID              the type that limits a post to one member, and the type that takes a chain back
      Say, Refuse            the two refusals */
-const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {      // readAs(row, me): a post's words as this member may read them, or null (ai.js)      // threads: Thread Memory as ai.js reads and writes it (threadmemory.js): { list, shown, save, on }
+const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around = async () => ({ talk: [], leads: [] }), answered = async (me, id) => new Set([id]), ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {      // readAs(row, me): a post's words as this member may read them, or null; around(me, id): the conversation an answer was told, and the notes its question leads to; answered(me, id): the note itself, where an AI wrote it for this member (ai.js)      // threads: Thread Memory as ai.js reads and writes it (threadmemory.js): { list, shown, save, on }
   const ids = () => idsOf(q, Object.values(BORN));
   const named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null, named$ = named;
 
@@ -215,31 +215,40 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
       return { ok: true, chains: had.length + (value ? 1 : 0), post: item.hashtag, until: value ? untilRead(value).kind : null, at: value ? untilRead(value).at.toISOString() : null };
     });
   }
-  // Sources on an answer: what one answer written for this member was told, from the links noted as it was written. Each
-  // source that is still among what their AIs are told comes with its name and, where it is theirs to switch, its switch.
-  // One that is not (removed since, no longer theirs to read, a conversation's own memory) is counted and not named.
+  /* Sources on an answer: every note one answer written for this member was told, each with its name, how much of it, and where it is
+     theirs to switch, its switch.
+       context   the links noted as it was written: what their AIs are told (by its kind), the parts of a document (by the document's),
+                 what is kept of the conversation, and the notes about a source the question names
+       around    the conversation above the note it answers, and the notes that one leads to: read from their links as they stand now
+     A note that is gone since, or no longer theirs to read, is counted and not named (`more`). */
   async function sources(site, me, tag) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const at = await ids(), type = at[BORN.told], hub = await named(at[BORN.hub]);
+    const at = await idsOf(q, [...Object.values(BORN), 'threadmemoryof', 'aiconnectionsline']), type = at[BORN.told], hub = await named(at[BORN.hub]);
     const [p] = await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '').slice(0, 80)]);
     if (!p || !type) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer"));
+    const out = { ok: true, post: p.hashtag, hub: hub ? { handle: hub.handle, name: hub.name } : null, sources: [], more: 0 }, seen = new Set();
+    if (!(await answered(me, N(p.id))).has(N(p.id))) return out;      // written for somebody else: what it was told is theirs
     const told = await q(`SELECT l.post_out AS post, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id`, [type, me.id, N(p.id)]);
-    const out = { ok: true, post: p.hashtag, hub: hub ? { handle: hub.handle, name: hub.name } : null, sources: [], more: 0 };
     // told its member's connections, in a line for each (acts.js): the answer says how many on itself, as a reference to
     // the field of AI Settings that switches the line
-    { const lf = (await idsOf(q, ['aiconnectionsline'])).aiconnectionsline, [l] = lf ? await q(`SELECT l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+    { const lf = at.aiconnectionsline, [l] = lf ? await q(`SELECT l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
         WHERE l.post_in = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [N(p.id), lf]) : [];
       if (l && N(String(l.value || '').trim()) > 0) out.line = { n: N(String(l.value).trim()), name: l.name, handle: l.handle }; }
-    if (!told.length) return out;
-    const items = new Map((await itemsOf(site, me, await brief.projects(me).catch(() => []))).map(x => [N(x.id), x])), off = await brief.offFor(me), seen = new Set();
+    const items = told.length ? new Map((await itemsOf(site, me, await brief.projects(me).catch(() => []))).map(x => [N(x.id), x])) : new Map(), off = await brief.offFor(me);
+    const others = told.map(r => N(r.post)).filter(id => !items.has(id)), rest = new Map((others.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, EXISTS (SELECT 1 FROM mench.links t WHERE t.type = $2 AND t.num = p.id) AS kept,
+        ARRAY(SELECT l.post_in FROM mench.links l WHERE l.post_out = p.id AND l.type = 4228 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 20) AS of FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [others, N(at.threadmemoryof) || 0]) : []).map(r => [N(r.id), r]));
+    const thread = [...rest.values()].some(r => r.kept) ? await named(at[BORN.thread]) : null, kindOf = k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '' });
     for (const r of told) {
       const id = N(r.post); if (seen.has(id)) continue; seen.add(id);
-      const x = items.get(id), v = toldRead(r.value);
-      if (!x) { out.more++; continue; }
-      const mine = brief.SWITCHED.has(x.from);
-      out.sources.push({ post: x.hashtag, title: x.title || x.hashtag, kind: { handle: x.kindUser.handle, name: x.kindUser.name || x.kindUser.handle, cover: x.kindUser.cover || '' }, from: x.from,
-        project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined, tokens: tokensOf(v.chars), cost: v.cost === null ? null : Math.round(v.cost * 1e6) / 1e6, mine, on: !(mine && off.has(id)) });
+      const x = items.get(id), v = toldRead(r.value), size = { tokens: tokensOf(v.chars), cost: v.cost === null ? null : Math.round(v.cost * 1e6) / 1e6 };
+      if (x) { const mine = brief.SWITCHED.has(x.from);
+        out.sources.push({ post: x.hashtag, title: x.title || x.hashtag, kind: kindOf(x.kindUser), from: x.from, project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined, ...size, mine, on: !(mine && off.has(id)) }); continue; }
+      const row = rest.get(id), words = row && readAs ? await readAs(row, me) : null; if (words === null || words === undefined) { out.more++; continue; }
+      const whole = (row.of || []).map(o => items.get(N(o))).find(Boolean);      // a part of a document
+      out.sources.push({ post: row.hashtag, title: String(words).split('\n').find(l => l.trim()) || row.hashtag, kind: row.kept && thread ? kindOf(thread) : whole ? kindOf(whole.kindUser) : undefined, as: row.kept || whole ? undefined : 'named', ...size, mine: false, on: true });
     }
+    const near = await around(me, N(p.id)).catch(() => ({ talk: [], leads: [] }));
+    for (const as of ['leads', 'talk']) for (const x of near[as]) if (!seen.has(N(x.id))) { seen.add(N(x.id)); out.sources.push({ post: x.post, title: x.title || x.post, as, tokens: tokensOf(x.chars), cost: null, mine: false, on: true }); }
     return out;
   }
   // Add any post to your context. `open`: what can be done with this post, for this member, with nothing written.

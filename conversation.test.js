@@ -49,10 +49,10 @@ const own = body => talks.own(body, { quiet, says });
     if (/^WITH RECURSIVE up/.test(sql)) return args[0] === 5 ? [{ id: 4, how: 'answers' }, { id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : args[0] === 4 ? [{ id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : [];
     if (/^SELECT l\.post_out AS id/.test(sql)) return [{ id: 4 }];
     if (/^SELECT l\.post_in AS up/.test(sql)) return args[0].includes(2) ? [{ up: 2, id: 3 }, { up: 2, id: 4 }] : [];
-    if (/^SELECT b\.id, b\.hashtag/.test(sql)) return args[0].map(id => ({ id, hashtag: posts[id][0], body: posts[id][1], creator: posts[id][2], handle: posts[id][2] === 9 ? 'Claude' : 'Shervin', open: !shut.includes(id), seen: true }));
+    if (/^SELECT b\.id, b\.hashtag/.test(sql)) return args[0].map(id => ({ id, hashtag: posts[id][0], body: posts[id][1], creator: posts[id][2], handle: posts[id][2] === 9 ? 'Claude' : 'Shervin' }));
     throw new Error('not asked here: ' + sql);
   };
-  const talk = (shut = []) => talks({ q: q(shut), pub: { lookup: async () => new Map(), named: t => t }, openBody: async p => p.body, OPEN: 'true', LIMITS: [], GRANT: 5, filesOf: async id => (id === 1 ? [{ handle: 'Photo', kind: 'image' }] : []), quiet: async () => new Set(), says });
+  const talk = (shut = []) => talks({ q: q(shut), pub: { lookup: async () => new Map(), named: t => t }, openBody: async p => p.body, readers: { tells: async (them, ids) => new Set(ids.filter(id => !them.open || !shut.includes(id))) }, filesOf: async id => (id === 1 ? [{ handle: 'Photo', kind: 'image' }] : []), quiet: async () => new Set(), says });
   await test('a reply to one idea is told the question, the whole answer, and which of its ideas it is about', async () => {
     const r = await talk().read({ id: 100 }, 5);
     assert.deepStrictEqual(r.notes.map(x => [x.hashtag, x.by, x.answers, x.idea]), [['Q', 'Shervin', '', ''], ['A', 'Claude', 'Q', 'I2']]);
@@ -62,7 +62,7 @@ const own = body => talks.own(body, { quiet, says });
     assert.deepStrictEqual(r.ids.sort(), [1, 2, 3, 4], 'and none of them is offered a second time as a note near it');
   });
   await test('what a note with fewer readers says is not told to an answer everyone reads', async () => {
-    const open = await talk([1]).read({ id: 100 }, 5), kept = await talk([1]).read({ id: 100 }, 5, { limited: true });
+    const open = await talk([1]).read({ id: 100 }, 5), kept = await talk([1]).read({ id: 100 }, 5, { them: { who: [1] } });
     assert.ok(open.notes[0].hidden && open.notes[0].words === '' && !open.notes[0].files.length);
     assert.strictEqual(kept.notes[0].words.split('\n')[0], 'Which countertop?');
   });

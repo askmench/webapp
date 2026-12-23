@@ -2120,7 +2120,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // the cases and groups as the ledger names them today, by the handles they were born with
   tree: (handle, deep) => sources.tree(kept, handle, deep)
 });
-const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
+const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
@@ -2220,9 +2220,19 @@ const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...
   write: (site, me, body) => writeNote(site, me, body), still: (id, text) => readers.still(id, text), limits: LIMITS, log: line => console.log('[versions] ' + line) });
 // AI Edit (aiedit.js): from a note's dropdown, a member's models write new versions of it, and of the notes inside it
 const aiEdit = require('./aiedit')({ q, pub, versions, under: id => under(id), tree: (site, tag, me) => api.tree(site, tag, me, { own: true }), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
+// Of these links ({ type, user_in, user_out, creator, value }), the ones whose value everybody of `them` (readers.js, everyone) may read, as
+// they read. As on the page of a source: a value is an administrator's, the member's it is about and whoever's who wrote it; what a
+// connection brought in is read by whoever reads that connection, signed in on the site. What no list shows is told to nobody.
+async function valuesFor(rows, them, me) {
+  if (!rows.length || them.open || them.far || them.who.length > 12) return [];
+  await privateFields();
+  const unpack = require('./answers'), onSite = !!me && !me.viaKey && !me.viaLoop, others = them.who.map(Number).filter(id => !isAdmin(me && Number(me.id) === id ? me : { id })), brought = r => privateValues.imported.has(Number(r.user_in));
+  const keep = onSite && rows.some(brought) ? (await Promise.all(others.map(id => portfolio.keepersOf({ id }).catch(() => [])))).map(list => new Set(list.map(Number))) : null;
+  return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every(k => k.has(Number(r.creator))) : !hiddenValue(r) && others.every(id => id === Number(r.user_out) || id === Number(r.creator)))).map(r => ({ ...r, value: unpack.unpack(r.value) ? unpack.plain(r.value) : String(r.value) }));
+}
 // Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context
-const contextApp = require('./apps/7723776')({ pool, q, pub, under: id => under(id), LIMITS, site: () => HOME, projects: async me => (await teams.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
-  ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
+const contextApp = require('./apps/7723776')({ pool, q, pub, readers, values: valuesFor, seen: FILE_SEEN, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), under: id => under(id), LIMITS, site: () => HOME, projects: async me => (await teams.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
+  ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), treeTold: (...a) => ai.treeTold(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
@@ -2230,7 +2240,7 @@ const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs:
 // Context Store (apps/7694847.js): the open packs and skills, as a shelf. It reads what the ledger holds and writes nothing. `ai` and `social` are made further down, so they are read when they are used
 const storeApp = require('./apps/7694847')({ q, pub, ai: { readAs: (...a) => ai.readAs(...a), get brief() { return ai.brief; } }, social: { hidden: (...a) => social.hidden(...a) }, LIMITS, log: line => console.log('[store] ' + line) });
 // Context Server (apps/7694841.js): what an AI app connected from outside Mench is given of its member's context, kind by kind as they turned it on. `ai` is made further down, so it is read when it is used
-const ctxServer = require('./apps/7694841')({ q, pool, pub, ai: { contextFor: (...a) => ai.contextFor(...a), connectionsFor: (...a) => ai.connectionsFor(...a), get brief() { return ai.brief; } }, log: line => console.log('[contextserver] ' + line) });
+const ctxServer = require('./apps/7694841')({ q, pool, pub, teams: me => teams.told(me), keys: async me => (await keyList(me)).keys, giving: (...a) => contextApp.giving(...a), ai: { contextFor: (...a) => ai.contextFor(...a), connectionsFor: (...a) => ai.connectionsFor(...a), get brief() { return ai.brief; } }, log: line => console.log('[contextserver] ' + line) });
 const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
   const log = (dataKept.get(id) || []).filter(t => now - t < 86400000);
@@ -3260,7 +3270,7 @@ const READS = new Map(Object.entries({
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'project', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'project')) : payroll.page(me, some(arg, 'project', 'start', 'end')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')),
     loops: (site, me) => loopsOf(me), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
-    contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me)      // what a key of the member is given (give=1), or the member's own page
+    contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('post'))),
@@ -3320,7 +3330,7 @@ async function previewNote(site, me, body) {
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
   if (me && pv.refs.some(x => x.id)) { const of = (sign, is = () => true) => [...new Set(pv.refs.filter(x => x.sign === sign && x.id && is(x)).map(x => Number(x.id)))];      // how many pictures an AI it asks would be shown, none too (page/sendpreview.js, spvLine)
-    const shows = await ai.showsOf(me, { users: of('@'), replies: of('#', x => ANSWERS.includes(x.as)), leads: of('#', x => x.as === T.next), limits: pv.refs.some(x => x.limit) ? 'limited' : '' }).catch(() => null); if (shows !== null) pv.shows = shows; }
+    const shows = await ai.showsOf(me, { users: of('@'), replies: of('#', x => ANSWERS.includes(x.as)), leads: of('#', x => x.as === T.next), work: of('@', x => given.TYPES().includes(x.as)), limits: [...new Set(pv.refs.filter(x => x.limit).map(x => x.as + (x.sign === '@' ? ':' + x.id + ':' : '::' + x.id)))].sort().join(' ') }).catch(() => null); if (shows !== null) pv.shows = shows; }
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
   return { ok: true, ...pv };
 }
@@ -3519,11 +3529,17 @@ const serve = async (req, res) => {
     // /relaunch.md was once the briefing handed to an AI joining the work. About's plain text says all of it now, so whoever
     // still holds the old address is sent on to it.
     if (url === '/relaunch.md') { res.writeHead(301, { location: '/about.md', 'cache-control': 'public, max-age=86400', 'x-powered-by': PLATFORM }); return res.end(); }
+    // The context of a source, as an AI is told it, at the address of its page with .md after it (apps/7723776.js): what everyone may read of it
+    const ofOne = req.method === 'GET' && pool && state.ledger ? /^\/@([A-Za-z0-9_.]{1,120}?)\.md$/.exec(url) : null, context = ofOne ? await contextApp.asText(ofOne[1], whereOf(req)).catch(e => { console.error('[context] a source was not read as text: ' + quiet(e)); return null; }) : null;
+    if (context) {
+      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
+      return res.end(context.text);
+    }
     // An open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads About
     // (/about.md), a skill, or all the rules (#RunMenchFromTheLedger). /llms.txt is the index of About: each part, and where its text is
     const asText = req.method === 'GET' && pool && state.ledger ? url === '/llms.txt' ? ['', await explained()] : /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url) : null, read = asText && asText[1] ? await documents.read(site, asText[1], null) : null;
     if (read && !read.posts[0].closed) {
-      const text = url === '/llms.txt' ? documents.index(read, site.name, whereOf(req)) : documents.markdown(read);
+      const text = url === '/llms.txt' ? documents.index(read, site.name, whereOf(req)) : documents.markdown(read, whereOf(req));
       res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(text);
     }

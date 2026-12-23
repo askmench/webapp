@@ -5359,6 +5359,7 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 690px) { .refl li > .wsets.wsaib { grid-column: 1 / -1; } .wsaib .wsg { min-height: 32px; padding: 4px 11px; } .wsaib .wslist .wsrw { padding: 8px; } }
 .cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
 .cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
+.cvteams { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
 .cvh { margin: 12px 0 4px; font-size: 14px; } .cvit { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvit p {      /* (not .cvi: that is a cover drawn as a picture, everywhere) */ margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* AI Edit: the window from a post's dropdown. What can be asked, one press each; words of the member's own; then the
@@ -5460,9 +5461,10 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .cxuk label span { display: grid; gap: 2px; }
 .cxuq { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 
-/* Context (apps/7723776.page.js): any user's context. The find line and the users it suggests, the user's head, what an
-   AI is told of it (the card exactly as told), Optimize Context with the old and the new version of each post side by
-   side, the posts of context and the open posts as rows, and the linked users as chips. */
+/* Context (apps/7723776.page.js): the context of any source and any note. The find line and the sources it suggests, the
+   head of what is open, what an AI is told of it (the words exactly as told, for whom, how many and at which address),
+   Optimize Context with the old and the new version of each note side by side, the notes of context and the open notes as
+   rows, and the linked sources as chips. */
 .ctxp { display: grid; gap: 4px; }      /* (not .ctx, which is the line that says what a link is, on every page of a source) */
 .ctxfind { display: flex; gap: 8px; margin: 6px 0 2px; }
 .ctxfind .field { flex: 1; min-width: 0; }
@@ -5476,6 +5478,9 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
 .ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .ctxcard { margin: 6px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctxcard { max-height: 60vh; overflow-y: auto; }
+.ctxwho, .ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.ctxdo a { max-width: 100%; overflow-wrap: anywhere; }
 .ctxsw { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 14px; }
 .ctxl { list-style: none; margin: 6px 0 8px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .ctxr { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }

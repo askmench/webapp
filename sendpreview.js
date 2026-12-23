@@ -28,13 +28,13 @@ const tokensOf = chars => Math.ceil(N(chars || 0) / CHARS_A_TOKEN);
      limits    the types that limit who reads a post
    → { mentions (users named, as an AI app is), users (every user referenced), posts (every post referenced), replies,
        leads, limits (as brief.js compares them: 'type:user:post', sorted, joined by spaces) } */
-function refsOf(parsed, { mention = [], replies = [], next = 0, limits = [] } = {}) {
-  const out = { mentions: [], users: [], posts: [], replies: [], leads: [], limits: '' }, lim = new Set(), put = (list, id) => { if (id && !list.includes(id)) list.push(id); };
+function refsOf(parsed, { mention = [], replies = [], next = 0, limits = [], work = [] } = {}) {      // work: the links that give a note's work to somebody, who reads it
+  const out = { mentions: [], users: [], posts: [], replies: [], leads: [], limits: '', work: [] }, lim = new Set(), put = (list, id) => { if (id && !list.includes(id)) list.push(id); };
   for (const r of (parsed && parsed.refs) || []) {
     if (!r || r.creates || !r.as || !r.node) continue;
     const id = N(r.node.id), type = N(r.as.id); if (!id) continue;
     if (limits.map(N).includes(type)) lim.add(type + ':' + (r.sign === '@' ? id : '') + ':' + (r.sign === '#' ? id : ''));
-    if (r.sign === '@') { put(out.users, id); if (mention.map(N).includes(type)) put(out.mentions, id); }
+    if (r.sign === '@') { put(out.users, id); if (mention.map(N).includes(type)) put(out.mentions, id); if (work.map(N).includes(type)) put(out.work, id); }
     else if (r.sign === '#') { put(out.posts, id); if (replies.map(N).includes(type)) put(out.replies, id); else if (type === N(next)) put(out.leads, id); }
   }
   out.limits = [...lim].sort().join(' ');

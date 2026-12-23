@@ -16,7 +16,9 @@
    A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
    first (page/composer.js), and a program says so (`public: true`).
 
-   Three things read this: the one door a member's note is written through (server.js, /api/posts), so a reply from the site,
+   An AI is told a note by the same rule (everyone, tells): only what everybody who reads its answer may read.
+
+   Three things read who a reply is for: the one door a member's note is written through (server.js, /api/posts), so a reply from the site,
    from the API and from an agent all keep it; the window of a reply, which says who will read it before it is published; and
    the comments of a task (apps/3897375.js), which keep their task's readers.
 
@@ -113,7 +115,68 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its team; the window counts by it)
   }
-  return { of, due, to, within, still };
+  /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the note it answers.
+     So a note is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what
+     an AI is told (the conversation, the notes a note leads to, context, what is known of a source) asks here. */
+  const ASKED_MOST = 60, WHOLE = '27984:';                    // more readers than this are not asked one by one
+  /** The limits each of these notes has, as one text to compare: '' for a note anybody may read. */
+  async function limitsOf(ids, run = q) {
+    const out = new Map(ids.map(id => [N(id), []]));
+    if (ids.length) for (const r of await run(`SELECT post_in, type, user_in, post_out FROM mench.links WHERE post_in = ANY($1::bigint[]) AND type = ANY($2) AND user_out IS NULL`, [ids.map(N), LIMITS])) out.get(N(r.post_in)).push(r.type + ':' + (r.user_in || '') + ':' + (r.post_out || ''));
+    return new Map([...out].map(([id, list]) => [id, [...new Set(list)].sort().join(' ')]));
+  }
+  // how far each of these notes goes in the team it is kept to (teams.js): 1 no further than the team (a task, a skill), 2 to who runs it alone (payroll); none for a note that speaks to the teams under it too
+  const stopOf = about => { const { kept, own } = teams.held(); return about.some(id => own.includes(N(id))) ? 2 : about.some(id => kept.includes(N(id))) ? 1 : 0; };
+  async function noFurther(ids, run = q) {
+    const { kept, own } = teams.held(), out = new Map(); if (!ids.length || !(kept.length + own.length)) return out;
+    for (const r of await run(`SELECT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ids.map(N), [...kept, ...own]])) out.set(N(r.post_in), Math.max(out.get(N(r.post_in)) || 0, stopOf([r.user_in])));
+    return out;
+  }
+  /** Everybody who reads an answer. `ask`: { id }, the note that asks; { by, limits, work, about }, one still being written (its
+      writer, its limits as limitsOf says them, whom its work is given to, and the sources it references); or
+      { only: [members] }. Gives { open: true } where anybody may read it, else { who: [members], limits, stop, far: too many }.
+      Somebody more than those who may read it does no harm: less is told. */
+  async function everyone(ask, run = q) {
+    if (ask.only) return { who: ask.only.map(N).filter(Boolean), limits: '', stop: 0, far: false };
+    await teams.now();
+    let { by = 0, limits = '', work = [] } = ask, stop = stopOf(ask.about || []);
+    if (ask.id) {
+      const [p] = await run(`SELECT p.creator, ARRAY(SELECT l.user_in FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($2::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL) AS work FROM mench.posts p WHERE p.id = $1`, [ask.id, given.TYPES()]);
+      by = p ? N(p.creator) : 0; work = p ? p.work : []; limits = (await limitsOf([ask.id], run)).get(N(ask.id)) || ''; stop = (limits && (await noFurther([ask.id], run)).get(N(ask.id))) || 0;
+    }
+    if (!limits) return { open: true };
+    const named = [...new Set(limits.split(' ').map(x => N(x.split(':')[1])).filter(Boolean))], held = teams.held().byId, groups = named.filter(id => !held.has(id));
+    const under = groups.length ? await run(`SELECT DISTINCT user_out AS id FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL LIMIT 2000`, [groups, teams.IN]) : [];
+    const kept = named.filter(id => held.has(id)); let people = [...(await teams.readers(kept, { only: !!stop })).keys()];
+    if (stop === 2) { const run = kept.map(id => teams.runners(teams.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
+    const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople(may);
+    const who = [...new Set([N(by), ...may.filter(id => human.has(id))])].filter(Boolean);
+    return { who, limits, stop, far: who.length > ASKED_MOST };
+  }
+  /** Which of these notes all of them may read: a Set of ids. `them.teams`, for an app outside Mench that a member connected
+      (apps/7694841.js): of the notes that are not open, only those kept to these teams or to teams under them, and none that is
+      for who runs a team alone. */
+  async function tells(them, ids, run = q) {
+    const may = await readBy(them, ids, run); if (!them.teams || !may.size) return may;
+    const held = teams.held(), ok = new Set(them.teams.map(N).flatMap(id => [id, ...teams.under(held, id)])), lim = await limitsOf([...may], run), shut = await noFurther([...may], run);
+    return new Set([...may].filter(id => { const l = lim.get(id); return !l || (shut.get(id) !== 2 && l.split(' ').every(x => x.startsWith(WHOLE) && ok.has(N(x.split(':')[1])))); }));
+  }
+  async function readBy(them, ids, run) {
+    const want = [...new Set(ids.map(N).filter(Boolean))]; if (!want.length) return new Set();
+    const may = new Set((await run(`SELECT p.id FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND ${OPEN.replace('$L', '$2')}`, [want, LIMITS])).map(r => N(r.id))); let rest = want.filter(id => !may.has(id));
+    if (them.open || !rest.length || !(them.who || []).length) return may;
+    if (!them.far) {                                          // reader after reader, each with one question (whom a reader stands with is worked out once for a question: teams.js), until no note is left
+      for (const w of them.who) { if (!rest.length) break; rest = (await run(`SELECT p.id FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND (p.creator = $2 OR ${GRANTED('p', '$2')})`, [rest, w])).map(r => N(r.id)); }
+      for (const id of rest) may.add(id);
+      return may;
+    }
+    // too many to ask one by one: the notes with the same limits, and those kept to a team above the one this note is kept to, but none that goes no further than its team
+    const lim = await limitsOf(rest, run), shut = await noFurther(rest, run), [one, more] = them.limits.split(' '), team = !more && one.startsWith(WHOLE) ? teams.held().byId.get(N(one.split(':')[1])) : null;
+    const up = !team || team.site ? [] : teams.above(teams.held(), team.id).map(id => WHOLE + id + ':');      // (whoever signed up on a site reads the notes of its team, and none of the teams above it)
+    for (const id of rest) if (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : !shut.has(id) && up.includes(lim.get(id))) may.add(id);
+    return may;
+  }
+  return { of, due, to, within, still, limitsOf, everyone, tells };
 };
 /* In SQL, whether the note `p` is a choice of a question its own writer asked: a part of that note, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */

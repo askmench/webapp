@@ -139,6 +139,21 @@ Anthropic and OpenAI each answer for half their list price when the answer may t
 - **Let go.** A batch that comes back without an answer, or has not come back after 26 hours, or whose connection is gone, is voided and its member told on the app.
 - A post that acts through a connection is not sent this way (a batch cannot go round after round), and the web is not searched for it. A loop may reference `@Batch`: a nightly loop then costs half. A budget counts a batch when its answer is written, not while it is away.
 
+## Every source and every note is a context
+
+Mench is a context manager: every source is a context, by its references to other sources and notes, and every note is one, by its words, its pictures and the sources in it. The rule on the ledger is [#MakeEverySourceAndNoteAContext](https://mench.com/MakeEverySourceAndNoteAContext).
+
+| The context of | Is, at the moment it is asked for | Read by |
+| --- | --- | --- |
+| a source | its card (name, description, what it stands under), its values (each link that places it under a field: "Check-in: 4 pm"), what stands under it, the facts written of it (notes that name it and `@AIMemory`), and the notes that reference it, those about what is asked first | `ofSource` in `apps/7723776.js` |
+| a note | its words, the photos and videos it shows, the notes it leads to, all the way down, and a line for each source they name | `treeOf` in `ai.js`, `namedIn` in `apps/7723776.js` |
+| a reply | besides, the conversation above it from its first note on | `conversation.js` |
+
+- **Nothing is kept for it.** It is read from the links each time, so a change on the ledger is a change of the context. An agent, a team, a loop, a repository or a key gets no store of its own: it is a source, and what it knows is what is linked to it. What an AI learns goes back as notes and sources.
+- **An AI is told only what everybody who reads its answer may read** (`readers.js`: `everyone` says who reads the answer, `tells` which notes all of them may read). One rule for every part of what is told: context, the conversation, the notes a note leads to, what is known of a source. It holds through teams too: a member of a team may be told a note kept to the team, in an answer kept to it or to them.
+- **A value** is told only where the page of its source would show it to each reader: its administrators, the member it is about, who wrote it; what a connection brought in, to those who read that connection, signed in on the site (`valuesFor` in `server.js`). So an answer everyone reads is told no value. What a field for an email address or a phone number says is told to no AI at all.
+- **The same words everywhere.** The app Context (`/context/<handle>`, `/context/%23<hashtag>`) shows them as they are told, for an answer everyone reads and for one the member alone reads. `/@Handle.md` gives all of a source everyone may read, `/Hashtag.md` a note and what it leads to: an AI outside Mench reads the same context, at an address, from the chain as it is.
+
 ## What an AI is told: instructions, skills, memory, knowledge
 
 A harness is mostly what it puts in front of the model. On Mench all of that is posts, and what kind of thing a post is, is the user it mentions on a line of its own (`brief.js`). The four users are placed under `@AIContext`:
@@ -151,7 +166,7 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 | `@AIKnowledge` | a document; every post its tree leads to is a part of it | a part shares words with the post. Four parts at the most, each under its hashtag, and the answer references the parts it drew on |
 
 - **Whose.** A member's own posts, the posts of others they saved, and what a pack they wrote or saved leads to (see Packs): a skill somebody published works for whoever saves it.
-- **Who reads it.** A post that is limited is told to an AI only when the answer will be read by the same people: when the post that asks carries the same limits, or is limited to its writer alone (`;@` themselves and nothing else). So a private memory is used for a private question and never for an answer everyone reads.
+- **Who reads it.** A post that is limited is told to an AI only where everybody who reads the answer may read that post (`readers.js`). So a private memory is used for a private question and never for an answer everyone reads.
 - **Finding costs nothing.** What applies is found by fixed rules: the words two texts share, without their endings, in any script; the rarer a word is among the candidates the more it counts, and a word in a title counts twice. No AI is asked and no tokens are spent to choose what an AI is told. What is told is part of the question, so its tokens are counted with it.
 - **On the chain.** The answer says what it was told, kind by kind: a mention with the names of the posts as its value (`@AISkills Guest refund reply`), beside its token counts. So each kind's mentions list every answer that drew on it.
 - **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.

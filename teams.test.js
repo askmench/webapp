@@ -95,6 +95,18 @@ async function whole(url) {
     is(await opens(await kept(ANY, [T.list])), 'kim', 'a source that is no team opens to who is placed under it, as ever');
     is(await opens(await kept(ANY, [P.lou])), 'lou', 'and a member to themselves');
 
+    // an AI is told a note only where everybody who reads its answer may read it (readers.js, tells): asked of every pair of these notes, against what each member opens
+    { await q(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES (900, 900, $1, 'Open', 'x')`, [robot]);
+      const LIM = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793], rules = far => require('./readers')({ q, pub: {}, LIMITS: LIM, OPEN: 'NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))', GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => names.has(i))) }), most: far ? 0 : 60 });
+      const ids = (await q('SELECT id FROM mench.posts ORDER BY id')).map(r => N(r.id)), sees = new Map(), alls = new Set((await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1`, [ALL])).map(r => N(r.post_in))); for (const p of ids) sees.set(p, (await opens(p)).split(' ').filter(Boolean));
+      let told = 0, far = 0;
+      for (const p of ids) { const them = await rules().everyone({ id: p }), got = await rules().tells(them, ids), those = p === 900 ? { open: true } : { ...them, far: true }, got2 = await rules().tells(those, ids);
+        for (const x of ids) { const right = x === 900 || (p !== 900 && sees.get(p).every(m => sees.get(x).includes(m)));
+          assert.ok(right || !got.has(x), 'the answer to note ' + p + ' would tell note ' + x + ' to somebody who may not read it'); assert.ok(right || !got2.has(x), 'so would a note with too many readers to ask: ' + p + ', ' + x);
+          if (!alls.has(p)) assert.strictEqual(got.has(x), right, 'the answer to note ' + p + ' is not told note ' + x + ', which each of its readers reads'); told += got.has(x); far += got2.has(x); } }
+      n++; assert.ok(told > ids.length * 2 && far > ids.length && far <= told, told + ' told, ' + far + ' where there are too many to ask');
+      const alone = await rules().tells({ who: [P.kim] }, ids); is([...alone].every(x => x === 900 || sees.get(x).includes('kim')), true, 'an answer for one member alone is told what that member reads'); is((await rules().everyone({ by: P.maya, limits: ANY + ':' + T.canada + ':' })).who.map(i => names.get(i)).sort().join(' '), 'ana bo cy fay maya', 'a note still being written has the readers it will have'); }
+
     // moved, let in, taken out, opened again: what a member opens follows from where they stand now, and the ledger is asked again when it moved
     await drop(tree.canada); beat++; await teams.now();
     is([await opens(await kept(ANY, [T.canada])), said(teams.everyone(teams.held(), T.ops).keys())], ['bo cy fay maya', 'ana di fay gil hana maya'], 'taken out from under the company, Canada is read by its own people and those under it (maya runs a team there), and no more by ana');

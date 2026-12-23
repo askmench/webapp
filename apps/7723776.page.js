@@ -1,18 +1,20 @@
-  /* Context (apps/7723776.js): "Create a new app called Context where I can go and see the context per project ... the
-     input could be any user. If I have projects, it would also suggest those ... allows anyone to see the context that
-     gets passed to an AI ... Optimize Context ... on an entire context of a user."
-     Any user, by its handle: its card, what an AI is told when a post names it (with the member's switch), the posts of
-     context that name it, the users linked to it, and every open post that references it, a page at a time. Optimize
-     Context asks the member's model to rewrite the posts of it they wrote, one question a post, at their press; each new
-     version is read beside the old, changed if they want, and kept only when ticked and saved, as a new version of its
-     post. The lines of a post that begin with a reference are never sent and never changed. */
-  const ctx = { data: null, user: '', more: false, pick: new Set(), opt: 0, say: '', to: '', run: null, made: [], keep: new Set(), stop: false, said: '' };
+  /* Context (apps/7723776.js): what an AI is told of any source and of any note, in the very words it is told, and what that
+     is made of.
+       a source   by its handle: what a note that names it brings (with the member's switch), the notes of context that name it,
+                  the sources linked to it, and every open note that references it, a page at a time
+       a note     by its hashtag: what a note that leads to it brings: its words, the notes it leads to, their pictures and
+                  videos, and the sources they name
+     Told for an answer everyone reads, and for one the member alone reads, where that is more. Optimize Context asks the member's
+     model to rewrite the notes of it they wrote, one question a note, at their press; each new version is read beside the old,
+     changed if they want, and kept only when ticked and saved, as a new version of its note. The lines of a note that begin with
+     a reference are never sent and never changed. */
+  const ctx = { data: null, user: '', more: false, pick: new Set(), opt: 0, say: '', to: '', run: null, made: [], keep: new Set(), stop: false, said: '', reads: 'me' };      // reads: whose reading is shown, everyone's or theirs alone
   const ctxTokens = v => n(Math.round(v || 0));
   const ctxChip = (u, extra) => '<a class="ctxu" href="' + urlOf('context') + '/' + encodeURIComponent(u.handle) + '" title="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span>' + esc(u.name || u.handle) + '</span>' + (extra || '') + '</a>';
   function ctxFind(d) {
-    const s = d.suggest || [];
-    return '<form class="ctxfind" data-ctxfind novalidate role="search"><label class="vh" for="ctxuser">' + Hx('SayASourcesHandle11iv', "A source's handle") + '</label>'
-      + '<input class="field" id="ctxuser" name="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="61" placeholder="' + Hx('SayHandleOfAnySource1of8', "@Handle of any source") + '" value="' + esc(d.user ? '@' + d.user.handle : ctx.user ? '@' + ctx.user : '') + '">'
+    const s = d.user || d.note ? [] : d.suggest || [];                  // (one is open: the way to another is the field)
+    return '<form class="ctxfind" data-ctxfind novalidate role="search"><label class="vh" for="ctxuser">' + Hx('SayASourcesHandleOrANotesHashtag3hj6', "A source's handle or a note's hashtag") + '</label>'
+      + '<input class="field" id="ctxuser" name="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="61" placeholder="' + Hx('SayHandleOrHashtag17wa', "@Handle or #Hashtag") + '" value="' + esc(d.user ? '@' + d.user.handle : d.note ? '#' + d.note.post : ctx.user ? (/^#/.test(ctx.user) ? '' : '@') + ctx.user : '') + '">'
       + '<button class="btn">' + Hx('SayOpen', "Open") + '</button></form>'
       + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : u.project ? ' <small class="dim">' + Hx('SayTeam211d', "team") + '</small>' : '')).join('') + '</div>' : '');
   }
@@ -59,17 +61,35 @@
     return '<h3 class="sec">' + Hx('SayReadEachNewVersion', "Read each new version") + '</h3><p class="hint">' + Hx('SayChangeWhatYouWantTickTheOnesToKeepAndSaveEac8hfk', "Change what you want, tick the ones to keep, and save: each becomes a new version of its note, and the one before stays on the ledger. Its draft is kept for you alone.") + '</p>'
       + '<ol class="ctxrvs">' + rows + '</ol><div class="ctxgo"><button type="button" class="btn line" data-ctxdrop>' + Hx('SayPutThemAside', "Put them aside") + '</button><button type="button" class="btn" data-ctxsave' + (left ? '' : ' disabled') + '>' + Hx('SaySaveTicked6mg1', "Save {} ticked", n(left)) + '</button></div>';
   }
+  /* What an AI is told: its words as they are sent, how much that is, and what to do with them. Two readings where they differ: an answer
+     everyone reads is told less than one the member alone reads */
+  function ctxTold(d, title, rule) {
+    const t = d.told, both = !!(t.open && t.mine), reads = t.mine && (!t.open || ctx.reads === 'me') ? 'me' : 'all', now = reads === 'me' ? t.mine : t.open;
+    const who = both ? '<div class="ctxwho" role="group" aria-label="' + Hx('SayWhoReadsTheAnswer', "Who reads the answer") + '"><span class="dim">' + Hx('SayWhoReadsTheAnswer', "Who reads the answer") + '</span>' + menuChoices('ContextReaders').filter(e => e.key !== 'some').map(e => '<button type="button" class="pfchip" data-ctxreads="' + e.key + '" aria-pressed="' + (reads === e.key) + '" title="' + esc(e.about || '') + '">' + esc(e.name) + '</button>').join('') + '</div>' : '';
+    return '<section class="ctxtold"><h2 class="sec"><span>' + title + '</span></h2>'
+      + (t.machine ? '<p class="hint">' + Hx('SayItIsAPartOfTheSiteItselfSoItsContextIsNotTol7b17', "It is a part of the site itself, so its context is not told.") + '</p>'
+        : who + (now ? '<pre class="ctxcard" tabindex="0">' + esc(now.text) + '</pre><p class="ctxdo"><span class="dim">' + Hx('SayTokens9dz0', "~{} tokens", ctxTokens(now.tokens)) + '</span><button type="button" class="btn line small" data-ctxcopy>' + icon('copy') + ' ' + Hx('SayCopy', "Copy") + '</button>'
+            + (d.at ? '<a class="btn line small" href="' + esc(d.at) + '" target="_blank" rel="noopener" title="' + Hx('SayAllOfItThatEveryoneMayReadAtAnAddressAnyAICa1i9p', "All of it that everyone may read, at an address any AI can open") + '">' + icon('link') + ' ' + esc(d.at) + '</a>' : '') + '</p>'
+          : '<p class="hint">' + Hx('SayNothingOfItIsOpenToYou4zyo', "Nothing of it is open to you.") + '</p>') + '<p class="hint">' + rule + '</p>') + (t.machine || t.on === null || !d.user ? '' : '<p class="ctxsw"><button type="button" class="lmesw" role="switch" aria-checked="' + t.on + '" data-ctxtell aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", '@' + esc(d.user.handle)) + '"><i></i></button> ' + (t.on ? Hx('SayYourAIsAreToldItWhenANoteOfYoursNamesIt6rx1', "Your AIs are told it when a note of yours names it.") : Hx('SayYourAIsAreNotToldIt24gy', "Your AIs are not told it.")) + '</p>')
+      + '</section>';
+  }
+  const ctxTile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
+  // the context of a note
+  function ctxNote(d) {
+    const p = d.note, h = d.holds, t = d.told.mine || d.told.open;
+    return appHead('Context') + '<div class="ctxp">' + ctxFind(d)
+      + '<div class="ctxhead">' + coverIcon('', 'post') + '<div><b><a class="u" href="/' + encodeURIComponent(p.post) + '">' + esc(p.title) + '</a></b> <span class="dim">#' + esc(p.post) + ' · @' + esc(p.by.handle) + '</span></div></div>'
+      + '<div class="cxtiles">' + menuChoices('ContextOfANote').map(e => ctxTile(e.key === 'tokens' ? '~' + ctxTokens(t ? t.tokens : 0) : n(e.key === 'sources' ? h.sources.length : h[e.key]), e.name, e.about)).join('') + '</div>'
+      + ctxTold(d, Hx('SayWhatAnAIIsToldWhenANoteLeadsToIt7r3d', "What an AI is told when a note leads to it"), Hx('SayItsWordsTheNotesItLeadsToAndThePicturesAndVi2fi6', "Its words, the notes it leads to and the pictures and videos they show, as they are at that moment, and a line for each source they name. A note that not everybody who reads the answer may read is left out."))
+      + (h.sources.length ? '<section><h2 class="sec"><span>' + Hx('SayTheSourcesItNames', "The sources it names") + '</span><b>' + n(h.sources.length) + '</b></h2><div class="ctxg">' + h.sources.map(x => ctxChip(x)).join('') + '</div></section>' : '') + '</div>';
+  }
   function ctxHtml(d) {
+    if (d.note) return ctxNote(d);
     const head = appHead('Context');
     if (!d.user) return head + '<div class="ctxp">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '') + ctxFind(d)
-      + (d.missing ? empty(Tx('SayThereIsNoSource1jft', "There is no source @{}", d.missing), Tx('SayTypeTheHandleOfASourceThatExists4wnx', "Type the handle of a source that exists.")) : '') + '</div>';
-    const u = d.user, s = d.size, t = d.told, L = d.users;
-    const tile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
-    const told = '<section class="ctxtold"><h2 class="sec"><span>' + Hx('SayWhatAnAIIsToldWhenANoteNamesIt92uu', "What an AI is told when a note names it") + '</span></h2>'
-      + (t.machine ? '<p class="hint">' + Hx('SayItIsAPartOfTheSiteItselfSoItsContextIsNotTol7b17', "It is a part of the site itself, so its context is not told.") + '</p>'
-        : '<pre class="ctxcard">' + esc(t.card) + '</pre><p class="hint">' + Hx('SayFirstTheFactsAboutItThatTheReadersOfThatNote7w30', "First the facts about it that the readers of that note may read, up to {}. Then up to {} of its open notes below that share words with that note, each cut to {} characters. A note limited to some readers is told only to a note the same people read.", (esc(n(d.most.told.facts))), (esc(n(d.most.told.posts))), (esc(n(d.most.told.each)))) + '</p>'
-          + (t.on === null ? '' : '<p class="ctxsw"><button type="button" class="lmesw" role="switch" aria-checked="' + t.on + '" data-ctxtell aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", '@' + esc(u.handle)) + '"><i></i></button> ' + (t.on ? Hx('SayYourAIsAreToldItWhenANoteOfYoursNamesIt6rx1', "Your AIs are told it when a note of yours names it.") : Hx('SayYourAIsAreNotToldIt24gy', "Your AIs are not told it.")) + '</p>'))
-      + '</section>';
+      + (d.missing ? empty(Tx('SayThereIsNoOrItIsNotOpenToYou1fwl', "There is no {}, or it is not open to you", d.missing), Tx('SayTypeTheHandleOfASourceOrTheHashtagOfANote36zc', "Type the handle of a source, or the hashtag of a note.")) : '') + '</div>';
+    const u = d.user, s = d.size, L = d.users, tile = ctxTile;
+    const told = ctxTold(d, Hx('SayWhatAnAIIsToldWhenANoteNamesIt92uu', "What an AI is told when a note names it"), Hx('SayWhatItIsWhatStandsUnderItAndTheFactsAboutItA5mxm', "What it is, what stands under it and the facts about it, as they are at that moment. Of the notes that reference it, those about what is asked, up to {}. A value, a fact or a note that not everybody who reads the answer may read is left out.", esc(n(d.most.told.posts))));
     // Shared entity pages: a fact is added by writing a post that names the user and the kind of a memory. The press
     // opens the writing window with those two lines; nothing is written until its writer publishes
     const factBar = d.fact ? '<div class="ctxfact"><button type="button" class="btn small" data-ctxfact>' + icon('plus') + ' <span>' + Hx('SayAddAFact', "Add a fact") + '</span></button>'
@@ -87,7 +107,7 @@
       + '<div class="cxtiles">' + (big => menuChoices('ContextOfASource').filter(e => big[e.key] !== null).map(e => tile(big[e.key], e.name, e.key === 'tokens' ? Tx('SayTheirCharactersDividedByFour', "Their characters divided by four") : '')).join(''))({ posts: n(s.posts) + (s.more ? '+' : ''), tokens: '~' + ctxTokens(s.tokens), context: n(d.context.length), yours: d.signedIn ? n((d.mine || []).length) : null }) + '</div>'
       + told + ctxOptimize(d) + kinds + linked + posts + '</div>';
   }
-  const ctxDraw = () => { const box = document.querySelector('.ctxp'); if (!box || !ctx.data) return; ctxKeepInputs(); const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = ctxHtml(ctx.data); const next = tmp.querySelector('.ctx'); if (next) box.replaceWith(next); window.scrollTo(0, y); };
+  const ctxDraw = () => { const box = document.querySelector('.ctxp'); if (!box || !ctx.data) return; ctxKeepInputs(); const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = ctxHtml(ctx.data); const next = tmp.querySelector('.ctxp'); if (next) box.replaceWith(next); window.scrollTo(0, y); };
   function ctxKeepInputs() { const s = $('ctxsay'), t = $('ctxto'); if (s) ctx.say = s.value; if (t) ctx.to = t.value; document.querySelectorAll('[data-ctxtext]').forEach(a => { const m = ctx.made[Number(a.dataset.ctxtext)]; if (m) m.after = a.value; }); }
   views.context = async arg => {
     const want = String(arg || '').replace(/^@/, '');
@@ -97,12 +117,12 @@
     const r = await get('/api/context' + (want ? '?user=' + encodeURIComponent(want) : '')).catch(e => ({ ok: false, error: e.message }));
     if (!r || !r.ok) return appHead('Context') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     ctx.data = r; ctx.more = !!r.next;
-    if (r.user) document.title = W('Context') + ': ' + r.user.name + ' | ' + SITE.name;
+    if (r.user || r.note) document.title = W('Context') + ': ' + (r.user ? r.user.name : r.note.title) + ' | ' + SITE.name;
     return ctxHtml(r);
   };
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-ctxfind]'); if (!f) return;
-    e.preventDefault(); const v = String(f.user.value || '').trim().replace(/^@/, '');
+    e.preventDefault(); const v = String(f.user.value || '').trim().replace(/^@/, '');      // a #hashtag keeps its sign: it is what says that a note is meant
     go(urlOf('context') + (v ? '/' + encodeURIComponent(v) : ''));
   });
   document.addEventListener('change', e => {
@@ -146,6 +166,8 @@
     if (!ctx.data || !e.target.closest('.ctxp')) return;
     const opt = e.target.closest('[data-ctxopt]');
     if (opt) { ctxKeepInputs(); const id = Number(opt.dataset.ctxopt); ctx.opt = ctx.opt === id ? 0 : id; ctx.said = ''; return ctxDraw(); }
+    const reads = e.target.closest('[data-ctxreads]'); if (reads) { ctx.reads = reads.dataset.ctxreads; return ctxDraw(); }
+    if (e.target.closest('[data-ctxcopy]')) { const box = document.querySelector('.ctxcard'); return box ? copyText(box.textContent) : undefined; }
     if (e.target.closest('[data-ctxall]')) { const mine = ctx.data.mine || []; if (mine.every(m => ctx.pick.has(m.post))) ctx.pick.clear(); else mine.forEach(m => ctx.pick.add(m.post)); return ctxDraw(); }
     if (e.target.closest('[data-ctxgo]')) { ctxKeepInputs(); return ctxRun(); }
     if (e.target.closest('[data-ctxstop]')) { ctx.stop = true; return; }

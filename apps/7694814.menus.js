@@ -11,6 +11,8 @@ module.exports = {
   ContextSums: { _: 'tips', on: 'ContextSumsItemsSwitchedOn', tokens: 'ContextSumsTokensIfAllOfItWereTold', told: 'ContextSumsItemsToldLastDays',
     cost: 'ContextSumsTakenToHaveCost' },
   ContextOfASource: { posts: 'ContextOfASourceOpenNotes', tokens: 'ContextOfASourceTokensInThem', context: 'ContextOfASourceNotesOfContext', yours: 'ContextOfASourceYours' },
+  AnswerToldWhy: { _: 'names tips', named: 'AnswerToldWhyNamed', leads: 'AnswerToldWhyLeads', talk: 'AnswerToldWhyTalk' },
+  ContextOfANote: { _: 'tips', notes: 'ContextOfANoteNotesInIt', files: 'ContextOfANotePictures', sources: 'ContextOfANoteSources', tokens: 'ContextOfASourceTokensInThem' },
   ContextLinked: { above: 'ContextLinkedPlacedUnder', below: 'ContextLinkedUnderIt', beside: 'ContextLinkedNamedBesideIt' },
   ContextThatDay: { _: 'tips', expires: 'ContextThatDayItExpires', review: 'ContextThatDayAskMeIfItIsStillTrue' },
 };

@@ -9,7 +9,8 @@ in full, and how it sits on the ledger is in `apps/<id>.md`, beside its code; wh
 An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **Its About page,
 https://mench.com/about, is the full account**: a tree of notes on the ledger that says what Mench is, how the protocol
 works, how to use it and how to build on it, shown by the app Documents. A program or an AI model reads the same notes as
-plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Read it before the
+plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Any note has such a text (`/Hashtag.md`),
+and so has any source (`/@Handle.md`). Read it before the
 code; what follows here is only what someone changing the code needs on top of it.
 
 One Node.js process answers for many domains; each domain is a user on the ledger.
@@ -82,7 +83,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   `apps/5734145.js`.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given before. No note names its own writer as its admin.
 - `versions.js` the versions of a note: what of it a model may write again, a new one saved, the ones before read and brought back.
-- `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
+- `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise. And what an AI may be told for
+  it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
 - `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
 - `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
@@ -166,7 +168,7 @@ intention, and all of them stand under one note:
 A rule is changed there, by an administrator, and holds from then on. A new rule is a new note under one of these. What
 follows is only which rules there are, so that you know what to look for:
 
-- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEverySourceTheCodeNamesOnTheLedger`, `#TitleEveryNoteByItsIntention`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`.
+- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEverySourceTheCodeNamesOnTheLedger`, `#TitleEveryNoteByItsIntention`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEverySourceAndNoteAContext`.
 - **Write who did what on every chain, so it can always be traced** (`#WriteWhoDidWhatOnEveryChain`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryChain`, `#PublishOnlyWhatItsAuthorHasRead`.
 - **Let the ledger decide who may see and do what, never a setting on the server** (`#LetTheLedgerDecideWhoMay`): `#ReadAdministratorsFromTheLedger`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
 - **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextASource`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowANoteAsItWasWritten`.
