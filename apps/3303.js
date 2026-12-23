@@ -82,6 +82,8 @@ function repository(r) {
 const pathOf = p => { const s = String(p ?? '').replace(/^\/+/, ''); return s && s.length <= 300 && !/(^|\/)\.\.?(\/|$)/.test(s) && !/[\u0000-\u001f\\]/.test(s) && !/\/$/.test(s) && !/^\.git(\/|$)/.test(s) ? s : ''; };
 const branchOf = b => { const s = String(b ?? '').trim(); return s && s.length <= 200 && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s) && !/\.\.|\/\/|\/$|\.lock$|@\{/.test(s) ? s : ''; };
 const first = s => String(s || '').split('\n')[0].slice(0, 200);
+// The name git gives a commit, a tree or a file: 40 letters, or 64 in a repository made with SHA-256. Whole, and as somebody may shorten it
+const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, SHORT = /^[0-9a-f]{7,64}$/i;
 // What a file holds, as words: null for one that is not text.
 const wordsOf = b64 => { const buf = Buffer.from(String(b64 || ''), 'base64'); if (buf.includes(0)) return null; const s = buf.toString('utf8'); return Buffer.from(s, 'utf8').equals(buf) ? s : null; };
 // Which files are documents: words written to be read, by how such a file is called. None in a folder that a program made or that
@@ -173,7 +175,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
       return kept;
     }
     const one = full => call('GET', rp(full));
-    const head = async (full, branch) => { const r = await call('GET', rp(full) + '/git/ref/heads/' + branch.split('/').map(encodeURIComponent).join('/')); const sha = r && r.object && String(r.object.sha || ''); if (!/^[0-9a-f]{40}$/.test(sha)) throw new PmsError(Sx('SayGitHubDidNotSayWhereThatBranchIs7ps0', "GitHub did not say where that branch is"), { kind: 'error' }); return sha; };
+    const head = async (full, branch) => { const r = await call('GET', rp(full) + '/git/ref/heads/' + branch.split('/').map(encodeURIComponent).join('/')); const sha = r && r.object && String(r.object.sha || ''); if (!SHA.test(sha)) throw new PmsError(Sx('SayGitHubDidNotSayWhereThatBranchIs7ps0', "GitHub did not say where that branch is"), { kind: 'error' }); return sha; };
     const commitAt = (full, sha) => call('GET', rp(full) + '/git/commits/' + encodeURIComponent(sha));
     // Every file of a repository as it stands at a commit, a branch or a tag: Map(path → { sha, mode, size }), and whether GitHub cut the list short.
     async function tree(full, at) {
@@ -212,7 +214,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
     return r;
   }
   const told = r => { const x = repository(r), f = x.fields; return { repository: x.name, about: f.About || '', visibility: f.Visibility || '', language: f.CodeLanguage || '', default_branch: f.Branch || '', archived: f.Active === 'No', last_push: f.PushedAt || '', may_write: !(r.permissions && r.permissions.push === false) }; };
-  const refOf = (r, given) => { const b = given.branch === undefined || given.branch === '' ? r.default_branch : branchOf(given.branch) || (/^[0-9a-f]{7,40}$/i.test(String(given.branch)) ? String(given.branch) : ''); if (!b) throw new PmsError(Sx('SayThatIsNotTheNameOfABranch', "That is not the name of a branch"), { kind: 'asked' }); return b; };
+  const refOf = (r, given) => { const b = given.branch === undefined || given.branch === '' ? r.default_branch : branchOf(given.branch) || (SHORT.test(String(given.branch)) ? String(given.branch) : ''); if (!b) throw new PmsError(Sx('SayThatIsNotTheNameOfABranch', "That is not the name of a branch"), { kind: 'asked' }); return b; };
   const commitLine = c => ({ id: String(c.sha || ''), says: first(c.commit && c.commit.message), by: (c.commit && c.commit.author && String(c.commit.author.name || '')) || (c.author && String(c.author.login || '')) || '', at: when(c.commit && c.commit.author && c.commit.author.date) || '' });
   const fileLine = (f, patch) => ({ path: String(f.filename || ''), what: String(f.status || ''), added: N(f.additions) || 0, removed: N(f.deletions) || 0, ...(patch && typeof f.patch === 'string' ? { patch: f.patch.slice(0, 6000) } : {}) });
   const pullLine = p => ({ number: N(p.number), title: String(p.title || '').slice(0, 200), state: p.merged ? 'merged' : String(p.state || ''), draft: p.draft === true, by: (p.user && String(p.user.login || '')) || '', from: (p.head && String(p.head.ref || '')) || '', into: (p.base && String(p.base.ref || '')) || '', updated: when(p.updated_at) || '', address: String(p.html_url || '') });
@@ -277,7 +279,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         const got = await client.call('GET', client.rp(r.full_name) + '/commits?' + new URLSearchParams({ sha: at, per_page: String(Math.min(50, Math.max(1, Math.round(N(given.limit)) || 15))), ...(path ? { path } : {}) }).toString());
         return { repository: r.full_name, branch: at, commits: (Array.isArray(got) ? got : []).map(commitLine) }; } },
     { key: 'commit', kind: 'PMSRepositories', takes: ['repository', 'id'], run: async (client, given) => { const r = await found(client, given), id = String(given.id || '').trim();
-        if (!/^[0-9a-f]{7,40}$/i.test(id)) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
+        if (!SHORT.test(id)) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
         const got = await client.call('GET', client.rp(r.full_name) + '/commits/' + id), files = got && Array.isArray(got.files) ? got.files : [];
         return { repository: r.full_name, ...commitLine(got || {}), says_in_full: String((got && got.commit && got.commit.message) || '').slice(0, 2000), files: files.slice(0, 40).map(f => fileLine(f, true)), ...(files.length > 40 ? { files_left_out: files.length - 40 } : {}) }; } },
     { key: 'branches', kind: 'PMSRepositories', takes: ['repository'], run: async (client, given) => { const r = await found(client, given), got = await client.call('GET', client.rp(r.full_name) + '/branches?per_page=100');
@@ -311,9 +313,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (t) for (const [p, sha] of Object.entries(w.found)) if (((t.files.get(p) || {}).sha || '') !== sha) throw new PmsError(Sx('SayChangedAtGitHubSinceThisWasProposedItIsNotWr8j44', "{} changed at GitHub since this was proposed: it is not written over. Ask again", p), { kind: 'refused' });
         const done = await worked(client, w.full, at, w.changes);
         const tree = await client.call('POST', client.rp(w.full) + '/git/trees', { base_tree: done.tree, tree: done.touched.map(([p, f]) => f.now === null ? { path: p, mode: f.mode, type: 'blob', sha: null } : { path: p, mode: f.mode, type: 'blob', content: f.now }) });
-        if (!tree || !/^[0-9a-f]{40}$/.test(String(tree.sha || ''))) throw new PmsError(Sx('SayGitHubDidNotTakeTheChangedFiles5k1w', "GitHub did not take the changed files"), { kind: 'error' });
+        if (!tree || !SHA.test(String(tree.sha || ''))) throw new PmsError(Sx('SayGitHubDidNotTakeTheChangedFiles5k1w', "GitHub did not take the changed files"), { kind: 'error' });
         const commit = await client.call('POST', client.rp(w.full) + '/git/commits', { message: w.message, tree: tree.sha, parents: [at] });
-        if (!commit || !/^[0-9a-f]{40}$/.test(String(commit.sha || ''))) throw new PmsError(Sx('SayGitHubDidNotMakeTheCommit0i4g', "GitHub did not make the commit"), { kind: 'error' });
+        if (!commit || !SHA.test(String(commit.sha || ''))) throw new PmsError(Sx('SayGitHubDidNotMakeTheCommit0i4g', "GitHub did not make the commit"), { kind: 'error' });
         if (made) await client.call('POST', client.rp(w.full) + '/git/refs', { ref: 'refs/heads/' + w.branch, sha: commit.sha });
         else await client.call('PATCH', client.rp(w.full) + '/git/refs/heads/' + w.branch.split('/').map(encodeURIComponent).join('/'), { sha: commit.sha, force: false });
         return { said: Sx('SayGitHubTookCommitOnOf4jc5', "GitHub took commit {} on {} of {}", String(commit.sha).slice(0, 7), w.branch, w.full) }; } },

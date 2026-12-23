@@ -66,7 +66,8 @@ function pretend({ expires = false } = {}) {
   await test('the documents of a repository: where its branch stands, what is written to be read, and the words of one', async () => {
     const { A, state, client } = pretend(), D = A.documents, t = { full: 'askmench/webapp', branch: 'main' }; Object.assign(state.files, { 'docs/how.md': '# How', 'LICENSE.md': 'MIT', 'node_modules/x/README.md': '# x', 'docs/empty.md': '' });
     assert.strictEqual(D.kind, 'PMSRepositories'); assert.strictEqual(await D.at(client, t), hex(1)); const got = await D.list(client, t, hex(1));
-    assert.deepStrictEqual(got.files.map(f => [f.path, f.size, f.mark.length]), [['README.md', 12, 16], ['docs/how.md', 5, 16]]); assert.strictEqual(await D.read(client, t, got.files[1]), '# How');
+    assert.deepStrictEqual(got.files.map(f => [f.path, f.size, f.mark.length]), [['README.md', 12, 16], ['docs/how.md', 5, 16]]);
+    state.branches.main = 'ab'.repeat(32); assert.strictEqual(await D.at(client, t), 'ab'.repeat(32), 'a repository made with SHA-256 names its commits with 64 letters'); state.branches.main = 'nonsense'; await refused(() => D.at(client, t), /did not say where/); state.branches.main = hex(1); assert.strictEqual(await D.read(client, t, got.files[1]), '# How');
   });
 
   await test('the sign-in: where the member is sent, and the code exchanged for a token that is kept', async () => {
