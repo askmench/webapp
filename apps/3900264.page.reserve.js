@@ -12,7 +12,7 @@
     const say = text => dialog(title, icon('calendar'), '<p class="hint">' + text + '</p>' + dlgEnd());
     if (!r || !r.ok) return say(Hx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again."));
     if (r.loading) return say(Hx('SayYourListingsAreStillBeingReadTryAgainInAMome1byj', "Your listings are still being read. Try again in a moment."));
-    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeABookingYet9fot', "No connection of yours can make a booking yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('Connectors')) + '</a>');
+    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeABookingYet9fot', "No connection of yours can make a booking yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>');
     const src = r.from || null, first = (src && r.listings.find(x => x.h === src.listing)) || r.listings.find(x => x.h === r.start) || r.listings[0];
     pfn.form = r; pfn.seen = null; pfn.found = [];
     pfn.d = { kind: 'guest', listing: first.h, in: '', out: '', adults: src && src.guests ? String(Math.max(1, src.guests)) : '2', children: '0', infants: '0', pets: '0', gmode: src && src.guestOf ? 'same' : 'new', guest: '', guestName: '', gq: '',

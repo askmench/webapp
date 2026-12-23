@@ -48,5 +48,11 @@ const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt('
   const page = require('./pageparts').code(), lost = new Set(), elsewhere = /^(pulse$|media|mydata\/file|export\.(json|md)|ext\/|site$|v1\b)/, known = (table, path) => table.has(path) || table.has(path.split('/')[0]);
   for (const [, verb, path] of page.matchAll(/\b(get|peekAt|fetch|post|ask)\(\s*'\/api\/([a-z0-9/.]+)/g)) if (!elsewhere.test(path)) { const p = path.replace(/\/$/, ''); if (!(verb === 'post' ? known(all, p) : known(reads, p) || known(all, p))) lost.add(verb + ' ' + p); }
   assert.deepStrictEqual([...lost], [], 'the page asks for an address that nothing answers');
+
+  // every source the page names, by the handle it was born with, is sent to it: among WORDS, or as a menu. One that is not shows that
+  // handle for a name, and an app of it is not found at the handle it wears today
+  const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function(at('const WORDS = {', '\n// The fields of a chain') + '\nreturn WORDS;')()), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
+  const named = [...page.matchAll(/\b(?:H|W|pic|word)\('([A-Za-z][A-Za-z0-9]*)'/g), ...['APP_VIEWS', 'PAGE_APPS', 'RULE'].flatMap(t => [...new RegExp('const ' + t + ' = \\{([^}]*)\\}').exec(page)[1].matchAll(/: '([A-Za-z0-9]+)'/g)])].map(m => m[1]);
+  assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names a source the server does not send: add it to WORDS, server.js');
   console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
