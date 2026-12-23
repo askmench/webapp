@@ -178,7 +178,7 @@ a parser and wraps each text in a call that names its user. `Tx(handle, text, ..
 safe for HTML, `Mx` one that keeps a few tags of its own (`<b>`, `<i>`, `<code>`). A `{}` in the text is where a value
 goes. On the server, write `Sx('', "The text {}", value)` where a person will read it, then run
 `node tools/words.js --fix`, which gives the call its handle. At the next start the server writes a user for every new
-text (`[words]` in the log). `node tools/words.js` alone says what is still bare, and ends with an error when anything is.
+text, and takes off the ledger each one that is said no more (`[words]` in the log). `node tools/words.js` alone says what is still bare, and ends with an error when anything is.
 
 A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
 follow the ledger when its user is renamed.

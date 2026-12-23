@@ -123,7 +123,7 @@ const ENDPOINTS = [
       const r = (await readPost(c, tag, tab.key, cursor(c))).list || {};
       return { list: tab.key, name: tab.name, about: tab.about || undefined, posts: (r.posts || []).map(p => postOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
   { key: 'APIReadUser', group: 'read', needs: 'none', method: 'GET', path: '/users/{handle}',
-    params: [P.handle], answer: { handle: 'Shervin', name: 'Shervin Enayati', cover: 'https://…/photo.jpg', about: 'Founder of Mench', counts: { followers: 120, following: 80 }, lists: [{ list: 'posts', name: 'Prompts', count: 42 }] },
+    params: [P.handle], answer: { handle: 'Shervin', name: 'Shervin Enayati', cover: 'https://…/photo.jpg', about: 'Founder of Mench', counts: { followers: 120, following: 80 }, lists: [{ list: 'posts', name: 'Notes', count: 42 }] },
     run: async c => { const r = await readUser(c, handleOf(c.params.handle));
       return { ...userOf(r, c), counts: r.social ? { followers: num(r.social.followers), following: num(r.social.following) } : undefined, lists: listsOf(r.tabs) }; } },
   { key: 'APIUserList', group: 'read', needs: 'none', method: 'GET', path: '/users/{handle}/{list}',
