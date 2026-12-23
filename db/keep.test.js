@@ -3,7 +3,7 @@
 const assert = require('assert'), { keep, parts } = require('./keep');
 (async () => {
   const want = parts(), names = want.functions.map(f => f.name);
-  assert.deepStrictEqual(names, ['chains_guard', 'chains_app', 'words', 'bump', 'count_link', 'project', 'recount', 'append_via', 'append', 'takedown', 'tree', 'replay', 'compare', 'rebuild'], 'every function of the schema');
+  assert.deepStrictEqual(names, ['chains_guard', 'chains_app', 'words', 'bump', 'count_link', 'project', 'recount', 'kinded', 'typed', 'carried', 'types_carried', 'append_via', 'append', 'takedown', 'tree', 'replay', 'compare', 'rebuild'], 'every function of the schema');
   assert.ok(want.functions.every(f => f.sql.startsWith('CREATE OR REPLACE FUNCTION mench.' + f.name + '(') && /\$\w*\$$/.test(f.sql) && !f.body.includes('$$')));
   assert.ok(want.indexes.length > 20 && want.indexes.every(i => /^CREATE (UNIQUE )?INDEX CONCURRENTLY IF NOT EXISTS \w+ ON mench\.(chains|users|posts|links) /.test(i.sql) && !i.sql.includes('--')));
   // a database that has all of it but one function as it was, one index that is not there and one whose making was cut off

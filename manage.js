@@ -52,7 +52,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
   async function write(work) {
-    return together(pool, work);
+    return together(pool, work).catch(e => { throw e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo979x', "Links of that type stand, so it stays under one of the four kinds of link. Void them first")) : e; });      // (mench.append_via, db/schema.sql)
   }
   const voidAll = async (run, site, me, ids) => !ids.length ? 0
     : N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, ids]))[0].n);
@@ -338,22 +338,24 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       (SELECT count(*) FROM mench.links l WHERE (l.user_in = $1 OR l.user_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
     return c.member ? Sx('SayAMemberIsRemovedByAnAdministrator', "A member is removed by an administrator") : N(c.others) ? Sx('SayOthersHaveLinkedToSoOnlyAnAdministratorCanRe7kqc', "Others have linked to @{}, so only an administrator can remove it now", u.handle) : '';
   }
+  // Where the user is a type of link, the links of that type that stand go with it: no link is left without a type.
+  const OF_TYPE = `SELECT t.id FROM mench.chains t WHERE t.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = t.id)`;
   async function userRemoval(run, u, me) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE user_in = $1 OR user_out = $1) AS links, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.user_in = $2 AND d.user_out = $1 AND d.value ~ '[.]') AS site,
-        EXISTS (SELECT 1 FROM mench.chains t JOIN mench.links l ON l.id = t.id WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
-    const links = N(c.links), posts = N(c.posts);
+        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MOST + 1}) x) AS typed, $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
+    const typed = N(c.typed), links = N(c.links) + typed, posts = N(c.posts);
     const mine = await removerOf(run, u, me);
     if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveASourceSomebodyE3drj', "Only an administrator can remove a source somebody else made"));
     const why = N(u.id) === me.id ? Sx('SayYouCannotRemoveYourself', "You cannot remove yourself")
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsASourceTheSiteItselfReadsSoItStaysItCanSti4sez', "@{} is a source the site itself reads, so it stays. It can still be renamed", u.handle)
       : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is a site. Take its domain off it first", u.handle)
-      : c.typing ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that chains on the ledger carry, so it stays", u.handle)
+      : c.typing || typed > MOST || (typed && !me.admin) ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that chains on the ledger carry, so it stays", u.handle)
       : posts === 1 ? Sx('SayWrote1NoteRemoveItFirst8pco', "@{} wrote 1 note. Remove it first", u.handle)
       : posts ? Sx('SayWroteNotesRemoveThemFirst5ijt', "@{} wrote {} notes. Remove them first", u.handle, posts.toLocaleString('en'))
       : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} links, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
-    return { kind: 'user', id: N(u.id), name: '@' + u.handle, may: !why, why, links, posts, typed: links > TYPED };
+    return { kind: 'user', id: N(u.id), name: '@' + u.handle, may: !why, why, links, ofType: typed || undefined, posts, typed: links > TYPED };
   }
   async function postRemoval(run, p) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE post_in = $1 OR post_out = $1) AS links`, [p.id]);
@@ -375,7 +377,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   }
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
 
-  // Remove a user: every link that has it above or under is voided, then the user itself.
+  // Remove a user: every link of its type is voided, where it is one, and every link that has it above or under; then the user itself.
   // Nothing is removed on a bare request: the page asks first, and the request says that it did (`confirm`).
   async function removeUser(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -386,8 +388,9 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
       if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
-      const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1`, [u.id])).map(x => x.id);
-      const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [u.version]);
+      const typed = r.ofType ? (await run(OF_TYPE, [u.id])).map(x => x.id) : [];
+      const links = (await run(`SELECT id FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND id <> ALL($2::bigint[])`, [u.id, typed])).map(x => x.id);
+      const chains = await voidAll(run, site, me, typed) + await voidAll(run, site, me, links) + await voidAll(run, site, me, [u.version]);
       return { ok: true, name: r.name, chains };
     });
   }

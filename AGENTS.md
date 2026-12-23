@@ -20,7 +20,8 @@ One Node.js process answers for many domains; each domain is a user on the ledge
 Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). Three tables are
 caches of it (`mench.users`, `mench.posts`, `mench.links`), kept by the database. There is one way to write,
 `mench.append()`, defined in `db/schema.sql`. A user is an entity (`@handle`), a post is an intent (`#hashtag`), and what
-happens between them is a link of a type that is itself a user.
+happens between them is a link of a type that is itself a user, under one of the four kinds (`@Follows`, `@Views`,
+`@Mentions`, `@Ideas`). The database refuses a link of any other type.
 
 **Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is a user,
 read live with its own name, picture and description. A list is the users placed under another user, in the order of
@@ -54,7 +55,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
-| `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
+| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | What no app owns: `ledger.md` (how sources, notes and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
@@ -229,6 +230,7 @@ the handle it was born with, which never changes.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`sources.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
+   A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.
 

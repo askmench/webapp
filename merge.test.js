@@ -59,30 +59,28 @@ async function whole(url) {
   const pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
-    await q(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
-    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(3, $1, $2, p_user_in => $3, p_user_out => $4, p_post_in => $5, p_post_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
+    for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
+    const N = Number, USER = 12274, NOTE = 12273, VOID = 44395, INCLUDE = 4230;
+    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_user_in => $3, p_user_out => $4, p_post_in => $5, p_post_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
       [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
-    const N = Number;
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@users\\n@\\nUsers\\n')`);     // 1
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@posts\\n#\\nPosts\\n')`);     // 2
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@MENCH\\nM\\nMench\\n')`);     // 3
-    const user = (h, by = 3) => add(by, 1, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
-    const MENTION = await user('Mention'), INCLUDE = await user('Include'), FOLLOW = await user('Follow'), VOID = await user('chainvoid'), VIEW = await user('ViewUser');
-    await user('MergedInto');
-    const Guests = await user('Guests'), ana = await user('ana'), anna = await add(3, 1, { v: '@anna\n🌷\nAnna\n' }), bo = await user('bo'), cy = await user('cy'), boss = await user('boss');
-    const dog = await add(anna, 1, { v: '@annasdog\nD\nDog\n' });
-    const review = await add(anna, 2, { v: '#AnnaReview\nLoved it' });
-    const note = await add(bo, 2, { v: '#BoNote\nWelcome @' + anna });
+    const user = (h, by = USER) => add(by, USER, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
+    const typed = async (h, kind) => { const id = await user(h); await add(USER, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: a source under one of the four kinds
+    const FOLLOWS = 32292, MENTION = await typed('Mention', 13550), FOLLOW = await typed('Follow', FOLLOWS), VIEW = await typed('ViewUser', 31777);
+    await typed('MergedInto', FOLLOWS);
+    const Guests = await user('Guests'), ana = await user('ana'), anna = await add(USER, USER, { v: '@anna\n🌷\nAnna\n' }), bo = await user('bo'), cy = await user('cy'), boss = await user('boss');
+    const dog = await add(anna, USER, { v: '@annasdog\nD\nDog\n' });
+    const review = await add(anna, NOTE, { v: '#AnnaReview\nLoved it' });
+    const note = await add(bo, NOTE, { v: '#BoNote\nWelcome @' + anna });
     await add(bo, MENTION, { pi: note, ui: anna, num: 0 });
-    await add(3, INCLUDE, { ui: Guests, uo: ana, num: 1 }); await add(3, INCLUDE, { ui: Guests, uo: anna, num: 2 });
+    await add(USER, INCLUDE, { ui: Guests, uo: ana, num: 1 }); await add(USER, INCLUDE, { ui: Guests, uo: anna, num: 2 });
     await add(bo, FOLLOW, { ui: ana, uo: bo }); await add(cy, FOLLOW, { ui: anna, uo: cy }); await add(ana, FOLLOW, { ui: anna, uo: ana });
     await add(cy, VIEW, { ui: anna, uo: cy }); await add(cy, VIEW, { ui: ana, uo: cy });
     await add(anna, INCLUDE, { ui: anna, uo: dog, v: 'her dog' });
     class Say extends Error {} class Refuse extends Say {}
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
     const born = require('./born');
-    const m = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, superAdmin: async m => !!m.admin });
-    const site = { id: 3 }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
+    const m = make({ pool, q, pub, Refuse, born, USER, VOID, isAdmin: async id => id === boss, superAdmin: async who => !!who.admin });
+    const site = { id: USER }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
 
     // what the window shows
     const pv = await m.preview(site, other, 'anna', 'ana');
@@ -119,17 +117,26 @@ async function whole(url) {
     // once merged, never again
     assert.ok((await m.preview(site, other, 'cy', 'ana')).into, 'another merge into @ana can be planned');
     assert.strictEqual(await m.preview(site, other, 'anna', 'ana'), null, '@anna is no user any more');
+    // no chain names @anna any more; a follow of her is taken back, and her dog's link changed, as @ana's
+    await assert.rejects(add(bo, FOLLOW, { ui: anna, uo: bo }), new RegExp('user ' + anna + ' does not exist'));
+    const link = async (type, ui, uo) => N((await q(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3`, [type, ui, uo]))[0].id), counted = async () => (await q(`SELECT stats FROM mench.users WHERE id = $1`, [ana]))[0].stats;
+    await add(cy, VOID, { voids: await link(FOLLOW, ana, cy) }); assert.deepStrictEqual(await counted(), { [FOLLOW]: 1, [INCLUDE]: 1, [VIEW]: 2 });
+    await add(ana, INCLUDE, { ui: ana, uo: dog, v: 'our dog', voids: await link(INCLUDE, ana, dog) }); assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE user_out = $1`, [dog])).map(r => r.value), ['our dog']);
     // the caches come back the same from the chains
     const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.users u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.posts p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.links l) AS l`));
     const before = await snap();
     await q('SELECT mench.rebuild()');
     assert.strictEqual(await snap(), before, 'a rebuild comes to the same');
+    // a merge is never undone: with its chain voided the user merged away is as gone as before, and its id still leads to the one kept
+    const [{ id: was }] = await q(`SELECT id FROM mench.chains WHERE user_in = $1 AND user_out = $2 AND voids IS NOT NULL ORDER BY id DESC LIMIT 1`, [anna, ana]);
+    await add(ana, VOID, { voids: N(was) }); assert.strictEqual(await snap(), before); assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
+    await q('SELECT mench.rebuild()'); assert.strictEqual(await snap(), before);
     // two users that share an email, one merged into the other as an app of the site asks for it (Duplicate Contacts,
     // apps/7704966.js): the kept user holds the email once; a member who holds the superpower is refused, by name
-    const EMAIL = await user('EmailAddress'), dee = await user('dee'), dee2 = await add(3, 1, { v: '@dee2\n\nDee\nthe same Dee' });
-    await add(3, EMAIL, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, EMAIL, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
+    const EMAIL = await user('EmailAddress'), dee = await user('dee'), dee2 = await add(USER, USER, { v: '@dee2\n\nDee\nthe same Dee' });
+    await add(USER, INCLUDE, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, INCLUDE, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });
-    const mg = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, superAdmin: async m => !!m.admin, uniqueFields: async () => new Set([EMAIL]) });
+    const mg = make({ pool, q, pub, Refuse, born, USER, VOID, isAdmin: async id => id === boss, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([EMAIL]) });
     await assert.rejects(mg.into(site, { ...other, admin: false }, 'dee2', 'dee'), e => e instanceof Refuse, 'only an administrator');
     const r = await mg.into(site, other, 'dee2', 'dee');
     assert.strictEqual(r.into, 'dee');

@@ -208,21 +208,20 @@ async function whole(url) {
   const pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
-    await q(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
-    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(3, $1, $2, p_user_in => $3, p_user_out => $4, p_post_in => $5, p_post_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
+    for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    const USER = 12274, VOID = 44395, INCLUDE = 4230;
+    const add = async (creator, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_user_in => $3, p_user_out => $4, p_post_in => $5, p_post_out => $6, p_value => $7, p_voids => $8, p_num => $9) AS id`,
       [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@users\\n@\\nUsers\\n')`);
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@posts\\n#\\nPosts\\n')`);
-    await q(`SELECT mench.append(1, 1, 1, p_value => E'@MENCH\\nM\\nMench\\n')`);
-    const user = (h, by = 3) => add(by, 1, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
-    const FOLLOW = await user('Follow'), VOID = await user('chainvoid'), VIEW = await user('ViewUser'), FIELD = await user('EmailAddress');
-    await user('MergedInto');
+    const user = (h, by = USER) => add(by, USER, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
+    const typed = async (h, kind) => { const id = await user(h); await add(USER, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: a source under one of the four kinds
+    const FOLLOW = await typed('Follow', 32292), VIEW = await typed('ViewUser', 31777), FIELD = await user('EmailAddress');
+    await typed('MergedInto', 32292);
     const me = await user('me'), boss = await user('boss'), dee = await user('dee'), dee2 = await user('dee2'), sam = await user('sam'), sam2 = await user('sam2'), sam3 = await user('sam3');
-    for (const [u, v] of [[dee, 'Dee@Example.com'], [dee2, ' dee@example.com'], [sam, 'sam@example.com'], [sam2, 'sam@example.com'], [sam3, 'SAM@example.com'], [boss, 'sam@example.com']]) await add(3, FIELD, { ui: FIELD, uo: u, v });
-    await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 2, { v: '#DeeNote\nHello' });
+    for (const [u, v] of [[dee, 'Dee@Example.com'], [dee2, ' dee@example.com'], [sam, 'sam@example.com'], [sam2, 'sam@example.com'], [sam3, 'SAM@example.com'], [boss, 'sam@example.com']]) await add(USER, INCLUDE, { ui: FIELD, uo: u, v });
+    await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 12273, { v: '#DeeNote\nHello' });
     await add(sam2, FOLLOW, { ui: sam, uo: sam2 });
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), USER: 1, VOID, isAdmin: async id => id === boss || id === me, superAdmin: async m => !!m.admin, uniqueFields: async () => new Set([FIELD]) });
+    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), USER, VOID, isAdmin: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
     const read = async () => {                                 // what unique.js reads, on a ledger whose fields have other numbers
       const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.user_out) AS ids FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.user_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.user_out) > 1`, [FIELD, [...apart]]);
@@ -232,7 +231,7 @@ async function whole(url) {
     };
     const uniq = { overlaps: read, fields: async () => new Set([FIELD]), setApart: async (by, ids) => { for (const id of ids) apart.add(id); return ids.length; } };
     const a = make({ q, pub, uniq, merging, Refuse });
-    const site = { id: 3 }, I = { id: me, admin: true };
+    const site = { id: USER }, I = { id: me, admin: true };
     const page = await a.page(site, I);
     assert.deepStrictEqual(page.left, { groups: 2, users: 6, later: 0 });
     const [pair, four] = page.groups;

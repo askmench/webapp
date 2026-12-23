@@ -4,7 +4,7 @@
   const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
-    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; if (sec.other) v['o_' + sec.id] = sec.other; for (const t of sec.unlisted || []) v['u_' + t.id] = t.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
+    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
     for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
@@ -31,15 +31,7 @@
         : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" data-h="' + esc(k.handle) + '" id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
           + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
           + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
-      // a link type no kind lists, which should not be (every link type sits under one of the four kinds): named, type by
-      // type, so it is plain which one to place. A type whose user is gone since is named by its number.
-      const unkind = Tx('SayNotUnderAnyOfTheFourKindsOfLinkYet', "Not under any of the four kinds of link yet");
-      const other = !sec.other ? '' : sec.unlisted && sec.unlisted.length ? '<details class="kind" data-h="nokind" id="st-nokind' + sec.id + '"><summary><span class="ico">' + icon('triangle-exclamation') + '</span><span class="nm">'
-          + named({ name: Tx('SayLinkTypesWithNoKind', "Link types with no kind"), about: unkind }) + '</span>' + pc('o_' + sec.id, 's_' + sec.id) + b('o_' + sec.id) + '</summary><div class="kids">'
-          + sec.unlisted.map(t => t.handle ? row(coverIcon(t.cover), { handle: t.handle, name: t.name, about: unkind }, 'u_' + t.id, t.id)
-            : '<div class="leaf"><span class="st" title="' + esc(unkind) + '"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayTypeGoneSince0e3z', "Type {}, gone since", esc(t.id)) + '</span>' + b('u_' + t.id) + '</span></div>').join('') + '</div></details>'
-        : '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayOtherLinkTypes', "Other link types") + '</span>' + b('o_' + sec.id) + '</span></div>';
-      return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + other + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
+      return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
     return '<div class="stats' + (ME && ME.admin ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
       + '<nav class="stmap" aria-label="' + Hx('SayOpenOrCloseTheTree', "Open or close the tree") + '"><span class="stall"><button type="button" class="btn line small" data-stall="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-stall="0">' + Hx('SayCloseAll', "Close all") + '</button></span></nav>'

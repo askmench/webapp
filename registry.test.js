@@ -70,4 +70,8 @@ test('what waits to be written is whole: every source has a handle, a name and a
   const all = [...tray.sources, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
 });
+test('a type of link that waits stands under one of the four kinds: the database refuses a link of any other', () => {
+  const { KIND } = require('./publish'), kinds = [...Object.keys(KIND), ...Object.values(KIND).map(String)];
+  for (const u of tray.sources) { const under = (u.under || []).map(x => String(x[0]).toLowerCase()); if (under.includes('hiddentransaction')) assert.ok(under.some(h => kinds.includes(h)), '@' + u.handle + ' is a type of link: place it under Follows, Views, Mentions or Ideas too'); }
+});
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('registry: ' + passed + ' tests passed'); })();

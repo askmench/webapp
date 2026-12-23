@@ -170,12 +170,12 @@ test('every address of Spaces asks this file, and nothing of it is left in Conne
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   try {
-    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
-    const IN = spaces.IN, USER = 12274; await q(`SELECT setval('mench.chains_id_seq', 50000)`);
-    for (const [id, h] of [[1, 'Site'], [USER, 'User'], [IN, 'Include'], [44395, 'Void']]) await q(`INSERT INTO mench.users(id, version, creator, handle, name) VALUES ($1, $1, 1, $2::text, $2::text)`, [id, h]);
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    const IN = spaces.IN, USER = 12274; await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
     const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
     const user = async (handle, by) => { const id = await add(by, USER, { value: '@' + handle + '\n\n' + handle }); return id; };
     const L = {}; for (const h of ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await user(h, 1);
+    for (const h of ['subteam', 'teamorder']) await add(1, IN, { in: 32292, out: L[h] });      // the two of them that are types of link
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await user(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });

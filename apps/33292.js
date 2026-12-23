@@ -5,7 +5,6 @@ const pub = require('../publish');
 
 module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
   let statsMemo = { key: '', at: 0, data: null, busy: null };
-  let statsLoose = '';                                      // the link types no kind lists, as the log last said them
   // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
   // each part lists what it holds, and every name, cover and description shown is that user's own. Recounted only when
   // the pulse has moved.
@@ -26,6 +25,10 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
       const userChains = by.get(LEDGER.users) || 0, postChains = by.get(LEDGER.posts) || 0, voidChains = by.get(pub.VOID) || 0;
       const allChains = [...by.values()].reduce((sum, c) => sum + c, 0);      // the same reading, so the three parts make the whole
       for (const id of [LEDGER.users, LEDGER.posts, pub.VOID]) by.delete(id);      // those three are counted as their own parts, never as a link type
+      // A link's type stands under one of the four kinds for as long as a link of it stands (mench.append_via, db/schema.sql). What was
+      // written of a type that stands under none of them any more is voided, all of it, and is counted there
+      const listed = new Set(typeTree.kinds.flatMap(k => k.types.map(t => t.id))); let gone = 0;
+      for (const [id, c] of by) if (!listed.has(id)) { gone += c; by.delete(id); }
       const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
       const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
@@ -57,17 +60,7 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
           // while chains are being written (read apart, a link written in between came out as one of no kind)
           sec.count = [...by.values()].reduce((sum, c) => sum + c, 0);
           sec.live = Number(n.links);
-          // Every link type is to sit under one of the four kinds: a link chain of a type no kind lists is named here, type by
-          // type, so the one to place is plain to see, and the server log says it too
-          const listed = new Set(kinds.flatMap(k => k.types.map(t => t.id))), loose = [...by].filter(([id, c]) => c > 0 && !listed.has(id));
-          if (loose.length) {
-            sec.other = loose.reduce((sum, x) => sum + x[1], 0);
-            const who = new Map((loose.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1)`, [loose.map(x => x[0])]) : []).map(u => [Number(u.id), u]));
-            sec.unlisted = loose.sort((a, b) => b[1] - a[1]).map(([id, c]) => { const u = who.get(id); return { id, handle: u ? u.handle : '', name: u ? u.name || u.handle : '', cover: u ? u.cover : '', count: c }; });
-            const said = sec.unlisted.map(t => (t.handle ? '@' + t.handle : 'type ' + t.id) + ' ' + t.count).join(', ');
-            if (said !== statsLoose) { statsLoose = said; console.warn('[stats] link chains of a type no kind lists: ' + said); }
-          }
-        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = voidChains; }
+        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = voidChains + gone; }
         else sec.is = '';                                        // a part this code does not know how to count is still named
         sections.push(sec);
       }

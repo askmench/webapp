@@ -11,15 +11,17 @@
 -- Every value is written as it reads: nothing is encrypted and nothing is hashed. The
 -- database is private to whoever runs it; it is not published, so there is nothing to prove to anyone.
 --
--- The database knows nothing about types. Kind, limits and settings are read
--- from the type tree by the application, exactly as the memory cache does today.
--- The database only knows the shape of a chain, which is visible in its slots:
+-- A chain is one of four things. Its slots show which, and its type has to say the same (mench.typed):
 --
---   no slots, voids set ............ void
---   user_in only, value '@...' ..... a user (new, or a new version)
---   post_in only, value '#...' ..... a post (new, or a new version)
---   two or more slots .............. a link
+--   no slots, voids set ............ a void        type 44395 (Void)
+--   user_in only, value '@...' ..... a user (new, or a new version)      type 12274 (Sources)
+--   post_in only, value '#...' ..... a post (new, or a new version)      type 12273 (Notes)
+--   two or more slots .............. a link        a type that stands under one of the four kinds of link:
+--                                                  32292 (Follows), 31777 (Views), 13550 (Mentions), 4486 (Ideas)
 --   user_in and user_out only, voids the user_in's own version .... that user merged into the other (see mench.project)
+--
+-- Nothing else is written, and a type is neither removed nor taken out of its kind while a chain of it stands: what stands
+-- of it is voided first. What a type means, its limits and its settings are read from the type tree by the application.
 --
 -- Everything is written through mench.append(), or mench.append_via() which also names the app a chain
 -- was written through. The caches can be dropped and rebuilt from the ledger at any time with mench.rebuild().
@@ -255,6 +257,29 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 4. THE ONLY WRITE PATH
 -- ---------------------------------------------------------------------------
+-- Whether links are of this type: a user placed (type 4230, Include) under one of the four kinds
+CREATE FUNCTION mench.kinded(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in IN (32292, 31777, 13550, 4486) AND type = 4230 AND post_in IS NULL AND post_out IS NULL)
+$$;
+-- Whether a chain's type says what the chain is. The first link of a ledger is the one that places Include itself
+CREATE FUNCTION mench.typed(c mench.chains) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT CASE num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out)
+    WHEN 0 THEN c.type = 44395
+    WHEN 1 THEN c.type = CASE WHEN c.user_in IS NULL THEN 12273 ELSE 12274 END
+    ELSE mench.kinded(c.type) OR (c.type = 4230 AND c.user_in = 32292 AND c.user_out = 4230) END
+$$;
+-- Whether a chain of this type stands: one that nothing voids
+CREATE FUNCTION mench.carried(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM mench.chains c WHERE c.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id))
+$$;
+-- Every type that a link that stands is of, and whether it stands under one of the four kinds, as each of them has to. The
+-- types are read one after the other from the index, never chain by chain
+CREATE FUNCTION mench.types_carried() RETURNS TABLE (type bigint, ok boolean) LANGUAGE sql STABLE AS $$
+  WITH RECURSIVE t AS (SELECT min(c.type) AS type FROM mench.chains c
+    UNION ALL SELECT (SELECT min(c.type) FROM mench.chains c WHERE c.type > t.type) FROM t WHERE t.type IS NOT NULL)
+  SELECT t.type, mench.kinded(t.type) FROM t WHERE t.type NOT IN (12273, 12274, 44395) AND mench.carried(t.type)
+$$;
+
 -- New user or post:  append(domain, creator, type, p_value => '@handle...' or '#hashtag...')
 -- Edit one:          the same, with its id in p_user_in or p_post_in and p_voids => its current version
 -- New link:          append(domain, creator, type, two or more slots, p_num, p_value)
@@ -295,6 +320,7 @@ BEGIN
   -- everything a live chain names must exist (the first chain names itself)
   IF coalesce(current_setting('mench.bulk', true), '') <> 'on' THEN
     IF c.type <> c.id AND NOT EXISTS (SELECT 1 FROM mench.users WHERE id = c.type) THEN RAISE EXCEPTION 'type % is not a user', c.type; END IF;
+    IF NOT mench.typed(c) THEN RAISE EXCEPTION 'type % is not one a chain like this can have', c.type USING ERRCODE = 'MT001', HINT = 'A chain writes a source, writes a note, voids a chain, or is a link of a type that stands under Follows, Views, Mentions or Ideas'; END IF;
     IF c.creator <> c.id AND NOT EXISTS (SELECT 1 FROM mench.users WHERE id = c.creator) THEN RAISE EXCEPTION 'creator % is not a user', c.creator; END IF;
     IF c.user_in  IS NOT NULL AND c.user_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.users WHERE id = c.user_in)  THEN RAISE EXCEPTION 'user % does not exist', c.user_in;  END IF;
     IF c.user_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.users WHERE id = c.user_out) THEN RAISE EXCEPTION 'user % does not exist', c.user_out; END IF;
@@ -307,6 +333,14 @@ BEGIN
 
   INSERT INTO mench.chains SELECT c.*;
   PERFORM mench.project(c);
+
+  -- a type is not taken off the ledger, nor out of its kind, while a chain of it stands
+  IF c.voids IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND EXISTS (
+      SELECT 1 FROM mench.chains t WHERE t.id = c.voids AND t.post_in IS NULL AND t.post_out IS NULL AND CASE
+        WHEN t.user_out IS NULL THEN NOT EXISTS (SELECT 1 FROM mench.users WHERE id = t.user_in) AND mench.carried(t.user_in)
+        ELSE t.type = 4230 AND t.user_in IN (32292, 31777, 13550, 4486) AND NOT mench.kinded(t.user_out) AND mench.carried(t.user_out) END) THEN
+    RAISE EXCEPTION 'chain % holds a type that chains on the ledger carry, so it stays', c.voids USING ERRCODE = 'MT002', HINT = 'Void the chains of that type first';
+  END IF;
   RETURN c.id;
 END $$;
 
@@ -437,6 +471,8 @@ BEGIN
     FROM mench.links l FULL JOIN now_links n ON n.id = l.id;
   RETURN QUERY SELECT 'counts of users', count(*), count(*) FILTER (WHERE u.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE u.stats <> n.stats) FROM mench.users u JOIN now_users n ON n.id = u.id;
   RETURN QUERY SELECT 'counts of posts', count(*), count(*) FILTER (WHERE p.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE p.stats <> n.stats) FROM mench.posts p JOIN now_posts n ON n.id = p.id;
+  -- and the types of the links that stand: those under one of the four kinds, and any that is not
+  RETURN QUERY SELECT 'types of links', count(*), count(*) FILTER (WHERE x.ok), 0::bigint, count(*) FILTER (WHERE NOT x.ok), 0::bigint FROM mench.types_carried() x;
 END $$;
 
 -- Empty the three caches and fill them from the ledger alone. Nothing is written or read meanwhile.

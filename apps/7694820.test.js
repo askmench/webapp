@@ -153,9 +153,9 @@ test('a path and its mark as the value of a reference, and which documents are m
 async function whole(url) {
   const { Pool } = require('pg'), born = require('../born'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}; class Say extends Error {}
   try {
-    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
-    await q(`SET mench.bulk = 'on'`); for (const [id, h] of [[12274, 'UserType'], [4230, 'IncludeType'], [44395, 'VoidType'], [12273, 'PostType'], [4228, 'NextType'], [31835, 'MentionType'], [27984, 'AnyType']]) await q(`SELECT mench.append(1, 1, 12274, p_id => $1, p_value => $2)`, [id, '@' + h + '\n\n' + h]); await q(`SET mench.bulk = 'off'`);
-    for (const h of ['Shervin', 'MENCH', 'KnowledgeSources', 'AIKnowledge', 'PMSRepositories', 'PMSTitle', 'PMSBranch', 'PMSVisibility', 'Hub', 'Repo']) U[h] = N((await q(`SELECT mench.append(1, 1, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id);
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    for (const [id, h, kind] of [[4228, 'NextType', 4486], [31835, 'MentionType', 13550], [27984, 'AnyType', 13550]]) { await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => $2)`, [id, '@' + h + '\n\n' + h]); await q(`SELECT mench.append(12274, 12274, 4230, p_user_in => $1, p_user_out => $2)`, [kind, id]); }
+    for (const h of ['Shervin', 'MENCH', 'KnowledgeSources', 'AIKnowledge', 'PMSRepositories', 'PMSTitle', 'PMSBranch', 'PMSVisibility', 'Hub', 'Repo']) U[h] = N((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id);
     const link = (by, type, c) => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_num => $8, p_value => $9)`, [U.MENCH, by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null]);
     await link(U.Hub, 4230, { ui: U.PMSRepositories, uo: U.Repo, v: '99\nabc' }); for (const [f, v] of [['PMSTitle', 'ask/web'], ['PMSBranch', 'main'], ['PMSVisibility', 'Private']]) await link(U.Hub, 4230, { ui: U[f], uo: U.Repo, v });
     // a note written: its lines that reference become links, as publish.js makes them

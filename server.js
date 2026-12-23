@@ -2059,7 +2059,8 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   icons: async () => { const born = name => name === 'search' ? 'IconMagnifier' : 'Icon' + name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(''), code = pageparts.code();
     const w = (await legend()).words, want = [...new Set([...code.matchAll(/\bicon\('([a-z][a-z0-9-]*)'/g)].map(m => born(m[1].replace(/-on$/, ''))))]; return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
   names: async () => { const w = (await legend()).words, want = Object.keys(WORDS); return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]) }; },
-  types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')') }; },
+  types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
+    loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.users u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : 'type ' + r.type)) }; },
   menu: () => leftmenu.list(q),
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such a user under @apps
@@ -2786,6 +2787,12 @@ async function backgroundDo(site, me, body, what) {
   return { ok: true, job: u.handle, paused: want$ };
 }
 
+// One time: the link Stats still counted under no kind of link is voided, in the name of whoever asked for it. (It is the chain of a
+// merge, which holds without it: mench.project, db/schema.sql)
+async function noKindLeft() {
+  const by = await born.idOf(q, 'Shervin'), id = 7711775; if (!by || !(await q(`SELECT 1 FROM mench.chains c WHERE c.id = $1 AND c.type = 7688808 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`, [id])).length) return;
+  await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, by, pub.VOID, id]); beat.at = 0; console.log('[start] the link of no kind, voided as @Shervin: ' + id);
+}
 async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
@@ -2807,6 +2814,7 @@ async function start() {
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
+    await noKindLeft().catch(failed('start', 'the link of no kind was not voided: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there

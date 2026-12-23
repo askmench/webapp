@@ -17,14 +17,17 @@
                `refs` are sources, each on a line of its own; `leads` the notes it leads to; `after` the note that is to lead to it.
                In the words @@Name is a reference to a source and ##Name to a note; a sign written once is that sign and nothing more
 
+   A type of link stands under one of the four kinds (@Follows, @Views, @Mentions, @Ideas) from its first day, a hidden one
+   (@HiddenTransaction) too: the database refuses a link of any other type.
+
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[][]} */ his: [[32292, 'MergedInto'], [32292, 'TestCasesTold'], [4486, 'VersionFrom']],
+  /** @type {any[]} */ changes: [{ handle: 'TestTypesHeld', was: 'The types this code writes and reads are looked up.', now: 'The types this code writes and reads are looked up, and every link that stands has to be of a type under one of the four kinds of link.' }],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

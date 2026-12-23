@@ -156,7 +156,7 @@ const RUN = {
   },
   async TestTypesHeld(x) {
     const t = await x.types();
-    return t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no source on the ledger: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no source on the ledger: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASource5uj9', "{} types, each a source", t.want));
+    return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "Links stand of a type under none of the four kinds of link: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no source on the ledger: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no source on the ledger: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASourceAndEveryLinkThatStandsIsOfAT8oq0', "{} types, each a source, and every link that stands is of a type under one of the four kinds", t.want));
   },
   async TestMenuHeld(x) {
     const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;

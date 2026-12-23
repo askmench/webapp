@@ -37,10 +37,10 @@ A Mench of your own begins from a file of the basic sources and notes: [apps/570
 
 ```bash
 createdb mench_scratch
-psql -d mench_scratch -f db/schema.sql -f db/schema.test.sql
+MENCH_TEST_PG=postgres:///mench_scratch node db/schema.test.js
 ```
 
-The last block of the test must be refused twelve times, and the ledger must be unchanged afterwards.
+It empties that database first, writes a small ledger on it, and tries what must be refused. `npm test` with the same setting runs every test that writes on a ledger.
 
 ## Licence
 
