@@ -268,9 +268,9 @@ CREATE FUNCTION mench.typed(c mench.chains) RETURNS boolean LANGUAGE sql STABLE 
     WHEN 1 THEN c.type = CASE WHEN c.user_in IS NULL THEN 12273 ELSE 12274 END
     ELSE mench.kinded(c.type) OR (c.type = 4230 AND c.user_in = 32292 AND c.user_out = 4230) END
 $$;
--- Whether a chain of this type stands: one that nothing voids
+-- Whether a chain of this type stands: one that nothing voids. Looked for from the newest back, which finds one at once
 CREATE FUNCTION mench.carried(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM mench.chains c WHERE c.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id))
+  SELECT EXISTS (SELECT 1 FROM (SELECT c.id FROM mench.chains c WHERE c.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id) ORDER BY c.id DESC LIMIT 1) x)
 $$;
 -- Every type that a link that stands is of, and whether it stands under one of the four kinds, as each of them has to. The
 -- types are read one after the other from the index, never chain by chain

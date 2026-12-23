@@ -2787,12 +2787,6 @@ async function backgroundDo(site, me, body, what) {
   return { ok: true, job: u.handle, paused: want$ };
 }
 
-// One time: the link Stats still counted under no kind of link is voided, in the name of whoever asked for it. (It is the chain of a
-// merge, which holds without it: mench.project, db/schema.sql)
-async function noKindLeft() {
-  const by = await born.idOf(q, 'Shervin'), id = 7711775; if (!by || !(await q(`SELECT 1 FROM mench.chains c WHERE c.id = $1 AND c.type = 7688808 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`, [id])).length) return;
-  await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, by, pub.VOID, id]); beat.at = 0; console.log('[start] the link of no kind, voided as @Shervin: ' + id);
-}
 async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
@@ -2801,6 +2795,7 @@ async function start() {
     state.ledger = true;
     const [last] = await q(`SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: latest chain ' + last.id);
+    await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
     applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
@@ -2814,7 +2809,6 @@ async function start() {
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
-    await noKindLeft().catch(failed('start', 'the link of no kind was not voided: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there

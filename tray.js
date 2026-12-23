@@ -26,8 +26,8 @@ module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
   /** @type {any[][]} */ links: [],
-  /** @type {any[][]} */ his: [[32292, 'MergedInto'], [32292, 'TestCasesTold'], [4486, 'VersionFrom']],
-  /** @type {any[]} */ changes: [{ handle: 'TestTypesHeld', was: 'The types this code writes and reads are looked up.', now: 'The types this code writes and reads are looked up, and every link that stands has to be of a type under one of the four kinds of link.' }],
+  /** @type {any[][]} */ his: [],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

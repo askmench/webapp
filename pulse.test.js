@@ -38,4 +38,8 @@ test('a database that does not answer leaves it as it was, and is asked again; b
   const w = world([R(100), new Error('away'), R(101)]); await w.read(); assert.strictEqual(await w.read(), '100'); assert.strictEqual(await w.read(), '101');
   const off = world([R(1)], { on: () => false }); assert.strictEqual(await off.read(), '0'); assert.strictEqual(off.asked.length, 0);
 });
+test('a server begins to listen before it reads or writes anything at its start: what it writes itself is told as well', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), start = src.slice(src.indexOf('async function start() {')), at = start.indexOf('await pulse();');
+  assert.ok(at > 0 && ['await keys();', 'await engine.start(', 'await registry.write(', 'await seedWords()'].every(x => start.indexOf(x) > at));
+});
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('pulse: ' + passed + ' tests passed'); })();
