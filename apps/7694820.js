@@ -215,7 +215,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function act(site, me, body) {
     mayUse(me); body = body && typeof body === 'object' ? body : {};
     if (body.do === 'read') { await ready(); const got = await fetched(me, body.url); return { ok: true, ...got, sample: got.parts[0].slice(0, MOST.sample) }; }
-    if (body.do === 'holds') { await ready(); if (!within(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, service: h.service, folders: h.folders, cut: h.cut }; }
+    if (body.do === 'holds') { await ready(); if (!asked(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, service: h.service, folders: h.folders, cut: h.cut }; }
     if (body.do === 'follow') { await ready(); return said(async () => repos.add(site, me, body, await onlyFor(me, body))); }
     if (body.do === 'add') return add(site, me, body);
     if (body.do === 'refresh') return refresh(site, me, body);
