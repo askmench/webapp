@@ -57,8 +57,10 @@ if (process.env.DATABASE_URL) {
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
+const asking = () => { const { took } = reader.getStore() || {}; return took ? took.asks() : () => {}; };      // one more question of a page whose time an administrator asked for (timed.js)
 const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
-  try { return (await via.query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
+  const had = asking();
+  try { return (await via.query(sql, args)).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes:
 // each has four seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that
 // same count is then not tried again for ten minutes, so the next reader does not wait for it either.
@@ -66,10 +68,11 @@ const tooLong = new Map();
 async function counted(sql, args = []) {
   const key = crypto.createHash('sha256').update(sql + '\n' + JSON.stringify(args)).digest('hex');
   if (Date.now() - (tooLong.get(key) || 0) < 600000) return null;
+  const had = asking();
   try { return (await (countPool || pool).query(sql, args)).rows; }
   catch (e) { if (e.code !== '57014') throw e;                 // (57014: stopped by the limit)
     if (tooLong.size > 2000) tooLong.clear();
-    tooLong.set(key, Date.now()); slow(sql, COUNT_MOST); return null; }
+    tooLong.set(key, Date.now()); slow(sql, COUNT_MOST); return null; } finally { had(); }
 }
 const countOf = async (sql, args) => { const rows = await counted(sql, args); return rows ? Number(rows[0].n) : null; };      // how many, or null where it is not known
 // A question that took more than three seconds is named in the log, so it is found there and not by whoever waits for it: the
@@ -2854,7 +2857,8 @@ function squeeze(req, buf, quality) {
 }
 const json = (res, code, body) => {
   const send = () => {
-    const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' };
+    const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' }, took = (reader.getStore() || {}).took;
+    if (took) head['server-timing'] = took.says();
     if (code === 200 && req && req.method === 'GET' && !req.headers['x-asked']) {      // (an answer to typed words is kept by no browser)
       const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
       head.etag = tag;
@@ -3600,7 +3604,7 @@ const serve = async (req, res) => {
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
-      reader.enterWith({ me });                                                       // who is reading, for every limited post this request opens
+      reader.enterWith({ me, took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited post this request opens; and what took the time (timed.js)
       // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // a note on what gets written, never a permission: what the member may do is decided below as it always was.

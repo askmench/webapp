@@ -85,6 +85,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
 - `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
+- `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
+  the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it.
 - `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
 - `merge.js` Merge, from a user's dropdown: one user into another.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.

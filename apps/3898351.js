@@ -150,18 +150,20 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
   // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list. What
   // is read is the same either way: what is older than a full list is not on it.
+  const filled = new Map();                                  // which stretch filled a member's list last: the next reading begins there, and every ten minutes with the shortest again
   async function newest(me, seen, lines) {
-    const [tip] = await q(`SELECT max(id) AS id FROM mench.links`);
-    for (const far of NEAR) {
-      const from = N(tip && tip.id) - far; if (from <= 0) break;
-      const near = await rows(me, from);
+    const [tip] = await q(`SELECT max(id) AS id FROM mench.links`), had = filled.get(me.id), first = had && Date.now() - had.at < 600000 ? had.i : 0;
+    const fits = i => { if (filled.size > 5000) filled.clear(); filled.set(me.id, { i, at: first && first === i ? had.at : Date.now() }); };
+    for (let i = first; i < NEAR.length; i++) {
+      const from = N(tip && tip.id) - NEAR[i]; if (from <= 0) break;
+      // a line of tasks nobody has taken says how many wait in all, so they are counted in full; it is listed where its newest is within the stretch
+      const near = (await rows(me, from, MOST, 0)).filter(r => r.kind !== 'available' || N(r.id) > from);
       // full: as many rows as the whole ledger would be asked for, or as many lines as are shown (a chat is one line, and how
       // many of its messages are new is only known from what came since the last visit)
       if (near.length < MOST * 3 && !(lines(near).length >= MOST && (from < seen || !near.some(r => r.kind === 'message')))) continue;
-      // a line of tasks nobody has taken says how many wait in all, so they are counted in full, and only where such a line is listed
-      return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
+      fits(i); return near;
     }
-    return rows(me);
+    fits(NEAR.length); return rows(me);
   }
 
   async function list(site, me) {
