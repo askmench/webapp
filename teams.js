@@ -37,17 +37,16 @@ const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`)
 
 // What the server hands over at its start (use): how to ask the database, who administers the site, which lists hold the
 // members of Mench, and the pulse of the ledger
-const EMPTY = { ids: {}, byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], makers: [], kept: [], own: [], marks: { kept: '', own: '' } };
+const EMPTY = { ids: {}, byId: new Map(), tops: [], sites: [], down: [], up: [], runs: [], made: [], makers: [], kept: [], own: [], marks: { kept: '', own: '' } };
 let held = EMPTY, at = null, reading = null;
 const signed = { at: null, by: new Map() };                    // who signed up on a site (signedUp, below)
 const has = { q: null, idsOf: async () => ({}), admins: new Set(), members: async () => [], domains: 0, pulse: async () => '' };
 const use = given => { Object.assign(has, given); held = EMPTY; at = null; signed.at = null; };
 
 /* ---------- in SQL ---------- */
-// `x` is a team: a column, or an id
-const LISTS = () => [held.ids.workspaces, held.ids.workspace].map(N).filter(Boolean);
-const IS_TEAM = x => `(EXISTS (SELECT 1 FROM mench.links tl WHERE tl.user_out = ${x} AND tl.user_in = ANY(${list(LISTS())}) AND tl.type = ${IN} AND ${BARE('tl')})`
-  + (held.ids.pmscompanyof ? ` OR EXISTS (SELECT 1 FROM mench.links tk WHERE tk.user_in = ${N(held.ids.pmscompanyof)} AND tk.num = ${x} AND tk.type = ${IN} AND tk.num <> tk.creator AND ${BARE('tk')}))` : ')');
+// `x` is a team: a column, or an id. The database is handed the teams, which are few: asked to look each one up it would take
+// a question about who reads thirty notes for one about millions of rows, and go through every note kept to anybody
+const IS_TEAM = x => `${x} = ANY(${list(held.byId.keys())})`;
 // A site: the source a domain is served as, now or ever (one whose domain was taken away still holds everyone who signed up there)
 const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.user_in = ${N(has.domains)} AND sd.user_out = ${x} AND sd.value ~ '[.]')
     OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.user_out = ${x} AND sc.user_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
@@ -56,7 +55,7 @@ const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHE
    site administrator wrote it. */
 const NOT_IN = a => `coalesce(${a}.value, '') NOT IN ('join', 'out')`;      // asked to join, or left
 const PLACED = w => `SELECT gm.user_in AS id FROM mench.links gm WHERE gm.type = ${IN} AND gm.user_out = ${w} AND gm.user_in IS NOT NULL AND ${NOT_IN('gm')} AND ${BARE('gm')}
-    AND (gm.creator <> gm.user_out OR gm.creator = ANY(${list(has.admins)}) OR NOT ${IS_TEAM('gm.user_in')} OR EXISTS (SELECT 1 FROM mench.users gt WHERE gt.id = gm.user_in AND gt.creator = gm.user_out))`
+    AND (gm.creator <> gm.user_out OR gm.creator = ANY(${list(has.admins)}) OR NOT ${IS_TEAM('gm.user_in')}${held.made.length ? ` OR gm.user_in IN (SELECT mt.id FROM (VALUES ${pairs(held.made)}) mt(id, who) WHERE mt.who = ${w})` : ''})`
   + (held.sites.length ? ` AND (gm.user_in <> ALL(${list(held.sites)}) OR gm.value IN ('member', 'admin'))` : '')
   + (held.makers.length ? ` UNION ALL SELECT mk.id FROM (VALUES ${pairs(held.makers)}) mk(id, who) WHERE mk.who = ${w}` : '');
 // what they open: those, and the teams under them
@@ -89,7 +88,6 @@ const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.inclu
        people: Map(member → 'admin' | 'member'), others: [sources placed in it that have no account], asking: [members who asked to join] } */
 async function read() {
   const { q } = has, ids = await has.idsOf(q, BORN), lists = [ids.workspaces, ids.workspace].map(N).filter(Boolean);
-  held = { ...held, ids };      // (IS_TEAM reads the lists from it)
   const listed = await q(`SELECT l.user_out AS id, l.num, l.id AS link FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.user_out IS NOT NULL AND ${BARE('l')}`, [lists]);
   const for$ = ids.pmscompanyof ? await q(`SELECT DISTINCT k.num AS id FROM mench.links k WHERE k.user_in = $1 AND k.type = ${IN} AND k.num <> k.creator AND ${BARE('k')}`, [ids.pmscompanyof]) : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
@@ -140,8 +138,8 @@ async function read() {
 }
 // which team opens which, which are above which, and who runs which, as pairs: what a question to the ledger is asked with
 function whole(p) {
-  Object.assign(p, { down: [], up: [], runs: [] });
-  for (const t of p.byId.values()) { for (const b of under$(p, t.id)) p.down.push([t.id, b]); for (const a of above$(p, t.id)) p.up.push([t.id, a]);
+  Object.assign(p, { down: [], up: [], runs: [], made: [] });
+  for (const t of p.byId.values()) { if (t.creator) p.made.push([t.id, t.creator]); for (const b of under$(p, t.id)) p.down.push([t.id, b]); for (const a of above$(p, t.id)) p.up.push([t.id, a]);
     for (const [who, role] of t.people) if (role === 'admin') for (const b of [t.id, ...under$(p, t.id)]) p.runs.push([who, b]); }
   return p;
 }
@@ -233,4 +231,4 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, IS_TEAM, IS_SITE, held: () => held, stub };
+module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };

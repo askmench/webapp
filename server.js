@@ -132,15 +132,16 @@ const T = { seen: 1309378, next: 4228, mention: 31835, pin: 34513, start: 4235, 
   interactions: 3470619, adds: 39609, sheetPosts: 2108854, sheetUsers: 2108865, apps: 6287,
   blackFont: 30984 };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
 const LIMITS = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793];   // any of these on a post closes it to visitors who are not signed in
-const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))`;
-// Who may open a post behind a limit: its author, an administrator, and a member the post itself names with an
-// "Admin User" link (_@, a user permission on the ledger). An AI's answer to a limited post keeps its limits and names
-// the member who asked this way, so they can read it. `who` is a member's id, or a query parameter such as '$4'.
-const GRANT = 3453361, NAMED = 27984;                         // NAMED: Includes Any (;@). A member a post names this way, by their own user, may read it:
-// that is what a direct or group message is (see the messages part of the api). The members a group holds are not checked yet.
-// Who a limited post opens to, besides its author: a member it names with ;@ or _@, a member placed under a user it names
-// with ;@ (Includes Any), and a member placed under every user it names with :@ (Includes All). "Placed under" is an Include
-// link from the group to the member, which only the group's own side writes (an administrator), never a member's press.
+// Whether a note is open, and whom a closed one opens to, are asked of the notes a list shows, one by one, from the index of what each
+// references: OFFSET 0 has the database do that. Without it the database gathers every limit on the ledger first wherever it expects
+// many notes, a third of a second to show thirty of them.
+const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L) OFFSET 0)`;
+// Who may open a note behind a limit, besides its author and an administrator: a member its work is given to or whom it names with
+// ;@ (that is what a direct or a group message is, and an AI's answer to a limited note names whoever asked), a member placed under
+// a source it names with ;@ (Includes Any), and a member placed under every source it names with :@ (Includes All). "Placed under" is
+// an Include link from the group to the member, which only the group's own side writes, never a member's press. `who` is a member's
+// id, or a query parameter such as '$4'.
+const GRANT = 3453361, NAMED = 27984;
 const ALL_OF = 43513;
 // A source a note is kept to may be a team, and then the note also opens to the teams above and under it. Who is in which, and
 // what that opens, is teams.js. No note names a visitor, so nothing is asked for one.
@@ -148,7 +149,7 @@ const teams = require('./teams'), given = require('./given');      // and whom i
 const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0; if (!w) return 'false';
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
     (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${teams.READS('gr.user_in', alias, w)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND NOT ${teams.READS('ga.user_in', alias, w)}))))`; };
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND NOT ${teams.READS('ga.user_in', alias, w)}))) OFFSET 0)`; };
 
 // Who may see a file. A photo, a video or a voice note is a source of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open a note
