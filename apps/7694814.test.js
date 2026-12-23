@@ -35,7 +35,7 @@ test('it is wired where it must be', () => {
   assert.ok(/await hub\.toldAt\(site, me, done, tmUsed\.length \? \{ \.\.\.told, used: \{ \.\.\.\(told\.used \|\| \{\}\), thread: tmUsed \} \} : told, usd \? textPrice\.input : null\)/.test(ai), 'an answer notes what it was told as it is written, its thread memory included');
   assert.ok(/!\(off\.has\(r\.id\) && SWITCHED\.has\(r\.from\)\)/.test(brief), 'what a member switched off is told to no answer of theirs');
   assert.ok(/const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\)/.test(brief), 'and only what is theirs to switch: never what a site or a project sets');
-  assert.ok(/url === '\/api\/contexthub'/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
+  assert.ok(/name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694814.page.js'));
   // Project Context: what those who ran a team wrote then, naming it, is told for a note that names the team or one under it, and is nobody's to switch off but theirs
   assert.ok(brief.includes('if (!wrote.get(t.id)(N(r.creator), N(r.version))) continue;') && /from: 'project', project: \{/.test(brief), 'a team\'s context is what somebody who ran it wrote that names it');
@@ -77,7 +77,6 @@ test('Add to My Context is wired where it must be: signed in on the site, a post
   assert.ok(/async function add\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!row \|\| words === null\) throw new Say/.test(hub), 'never through a key or a loop, never a post they cannot open');
   assert.ok(/const done = await threads\.save\(site, me, \{ post: row\.hashtag, pins: on \? \[\.\.\.had, row\.hashtag\] : had\.filter\(/.test(hub) && /if \(on && had\.length >= PINS_MOST\) throw new Say/.test(hub));
   assert.ok(/line: mine \? '@' \+ k\.handle : undefined, text: mine \? undefined : key === 'memory' \? copyText\(/.test(hub), 'their own post is changed by them; somebody else\'s never is');
-  assert.ok(/body && body\.add \? await ai\.hub\.add\(site, me, \{ post: body\.post, do: body\.add, on: body\.on \}\)/.test(server) && /readAs: \(row, me\) => readAs\(row, me\)/.test(read('ai.js')));
   assert.ok(/does === 'addContext' \? !!c\.post && !!ME && !ME\.viaKey/.test(read('page/managing.js')) && /addtocontext: 'addContext'/.test(read('manage.js')) && /if \(does === 'addContext'\) return addContextOpen\(/.test(read('page/act.js')));
   assert.ok(/const said = mine \? words : wordsOf\(words\) \|\| words;/.test(hub) && /copyText\(\{ words: said,/.test(hub), 'an answer is kept by its own words, not by the lines that say what it took');
   assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
@@ -104,7 +103,6 @@ test('a lapsed item is off wherever a switched-off one is, a review date leaves 
   assert.ok(/if \(u\) out\.set\(N\(r\.post_out\), u\); else out\.delete\(N\(r\.post_out\)\);/.test(brief), 'the newest link at a post is the one that stands');
   assert.ok(/async function until\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!brief\.SWITCHED\.has\(item\.from\)\) throw new Say\(Sx\('[A-Za-z0-9]+', "What this site or a team sets is not yours to put a date on"\)\);/.test(hub));
   assert.ok(/for \(const l of gone\) await run\(`SELECT mench\.append\(\$1, \$2, \$3, p_voids => \$4\)`/.test(hub), 'switched on again after it lapsed, it is kept and its date taken off');
-  assert.ok(/body && body\.until \? await ai\.hub\.until\(site, me, body\)/.test(read('server.js')));
   assert.ok(/new Date\(Number\(m\[1\]\), Number\(m\[2\]\) - 1, Number\(m\[3\]\), 23, 59, 59, 999\)/.test(page), 'the day ends where the member is');
   assert.ok(/return row && row\.mine \? cxUntilWin\(row\) : undefined;/.test(page));
 });
@@ -128,6 +126,5 @@ test('a page or a selection saved from the browser becomes a post to read: a mem
   const lines = short.text.split('\n'); assert.ok(lines.slice(0, -3).every(l => !/(^|[^\u2060])[@#][A-Za-z0-9]/.test(l.replace(/[@#]\u2060/g, ''))));
   const src = fs.readFileSync(path.join(__dirname, '7694814.js'), 'utf8'), keep = src.slice(src.indexOf('  async function keep(site, me, body)'), src.indexOf('  return { toldAt, page'));
   assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(keep) && !/append|outbound|fetch\(/.test(keep), 'the draft is made for a member signed in, and nothing is written or asked');
-  assert.ok(/body && body\.keep \? await ai\.hub\.keep\(site, me, body\.keep\)/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
 });
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');

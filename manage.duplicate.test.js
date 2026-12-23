@@ -3,7 +3,7 @@
 // user that is gone. The ledger is stood in for: every query and every chain written is seen here.
 'use strict';
 const assert = require('assert');
-const { Say } = require('./publish');
+const { Say, Refuse } = require('./publish');
 let n = 0;
 const ANA = 10, BO = 12, CY = 13, GUESTS = 9, FOLLOW = 6, INCLUDE = 5, VIEW = 70, EMAIL = 3288, SECRETF = 30860, KEYF = 80, GONE = 404, CONN = 77;
 const LINKS = [
@@ -35,7 +35,7 @@ const waits = [(async () => {
   }, release: () => {} };
   const pool = { connect: async () => client };
   const q = async sql => { throw new Error('not stood in for: ' + sql.slice(0, 90)); };
-  const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }, { key: 'follows', types: [{ id: FOLLOW }, { id: INCLUDE }] }] }) };
+  const pub = { Say, Refuse, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }, { key: 'follows', types: [{ id: FOLLOW }, { id: INCLUDE }] }] }) };
   const manage = require('./manage')({ pool, q, pub, hidden: async l => Number(l.user_in) === KEYF, legend: async () => ({}), freeHandle: async (run, name) => 'anacopy' });
   const admin = { id: 1, admin: true };
 

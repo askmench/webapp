@@ -121,7 +121,7 @@ const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
 module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
   target = TARGET, now = Date.now, log = () => {} }) => {
-  const { Say } = pub; class Refuse extends Say {}
+  const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
   // (the list of teams was born @workspace; @Workspaces is Teams, the app)
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, teams: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
@@ -379,6 +379,6 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(); await write(async run => { for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
     await tell(c.creator, Sx('SayIsNotPointedAtMenchYet7da6', "{} is not pointed at Mench yet", c.host), [Sx('SayWeLookedForItsRecordsForTwoWeeksAndStoppedYo08v0', "We looked for its records for two weeks and stopped. Your site @{} is kept as you made it: open Domains and connect the domain again whenever you are ready.", c.handle)], c);
   }
-  return { Refuse, page, count, look, make, check, close, tick, claims, advance };
+  return { page, count, look, make, check, close, tick, claims, advance };
 };
 Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, MENU, TARGET });

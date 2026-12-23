@@ -14,7 +14,8 @@ const naming = require('./naming');                            // the hashtag a 
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
 const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, USER = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
-class Say extends Error {}                                  // something to tell the member, not a fault
+class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
+class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
 // hashtag (an AI's answer does) knows to, whatever words the ledger gives the refusal today.
 const taken = say => Object.assign(new Say(say), { taken: true });
@@ -409,4 +410,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, Refuse, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

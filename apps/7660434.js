@@ -89,8 +89,7 @@ function wayOf(walk) {
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
   // A title names a user or a post by its id, as the ledger keeps it: the name it goes by now is put back (Shervin, 14 December 2026)
   const nameTitles = async rows => { if (!pub || !pub.lookup || !rows.length) return rows; const names = await pub.lookup(q, rows.map(r => r.title || '')); for (const r of rows) if (r.title) r.title = pub.named(r.title, names); return rows; };
-  const { Say } = pub;
-  class Refuse extends Say {}
+  const { Say, Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
@@ -260,6 +259,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     });
   }
 
-  return { BORN, known, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one, Refuse };
+  return { BORN, known, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one };
 };
 Object.assign(module.exports, { BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });

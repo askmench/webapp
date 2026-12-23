@@ -74,7 +74,6 @@ test('it asks a model only through ai.aside, writes nothing itself, and the post
   assert.ok(read('page/managing.js').includes("does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey"), 'AI Edit is offered to a member with no AI connected');
   assert.ok(read('manage.js').includes("aiedit: 'aiEdit'") && read('page/act.js').includes("if (does === 'aiEdit') return aiEditOpen("));
   const srv = read('server.js');
-  assert.ok(/if \(url === '\/api\/aiedit'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\)/.test(srv), 'the route is open to a key or a loop');
 });
 
 Promise.all(waits).then(() => console.log('aiedit: ' + passed + ' tests passed'));

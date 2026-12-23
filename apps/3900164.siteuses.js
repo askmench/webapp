@@ -23,14 +23,13 @@ const Sx = require('../say');
 const { made } = require('../memory');
 const N = Number, FOLLOW = 3453406, VOID = 44395;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-class Refuse extends Error {}
-class Say extends Error {}
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
 // What a site's own work goes through: [what it is for, the app as its connector is born]
 const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal' };
 
-module.exports = ({ q, pool, pms, admins, home, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, log = () => {} }) => {
+  const { Say, Refuse } = pub;
   // Every connection of one app an administrator made, and the follows of sites at them that an administrator wrote, newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
     const conns = (await pms.ofApp(bornAs)).filter(c => c.company && admins.has(N(c.creator)));
@@ -86,6 +85,6 @@ module.exports = ({ q, pool, pms, admins, home, moved = () => {}, log = () => {}
     if (did !== 'same') log('[uses] site ' + site.id + (did === 'on' ? ' uses @' + found.handle + ' now' + (number ? ', texts from ' + number : '') : ' no longer uses @' + found.handle) + ', as member ' + me.id + ' said');
     return { ok: true, connection: found.handle, app, on: !!on };
   }
-  return { of, said, offered, set, USES, Refuse, Say };
+  return { of, said, offered, set, USES };
 };
 module.exports.USES = USES;

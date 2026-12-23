@@ -26,8 +26,7 @@ const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfId
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise = async () => null }) => {
-  const { Say } = pub;
-  class Refuse extends Say {}                                // not theirs to do: answered as 403
+  const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
     const client = await pool.connect();
     const run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -263,5 +262,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // shaped as a like is, from the member at the post.
   function extend(verbs, onUsers = {}) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); }
     for (const [verb, id] of Object.entries(onUsers)) if (id) { ON_USER[verb] = Number(id); TYPE[verb] = Number(id); } }
-  return { TYPE, extend, ON_POST, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, shut, report, reports };
+  return { TYPE, extend, ON_POST, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, around, hidden, guard, shut, report, reports };
 };

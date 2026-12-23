@@ -231,6 +231,9 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
    deploy; on a development copy the id differs, so use mench.com's).
 2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs
    (`module.exports = ({ pool, q, pub }) => ({ … })`) and is required once in `server.js`.
+   What a member writes through it goes through a door: one line in `DOORS` (`server.js`), its address under whom it opens to
+   (`member`, `here`: signed in on the site itself, `person`: and no loop). What it does gives back the answer, or throws what it has to
+   say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do.
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
 4. Its tests go in `apps/<id>.test.js`. Add the app's line to `apps/README.md`.
 

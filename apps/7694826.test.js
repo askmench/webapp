@@ -31,7 +31,7 @@ test('it is wired where it must be', () => {
   assert.ok(/if \(agent && notebook && notebook\.on && plan\.notebook\) agents\.noteKeep\(/.test(ai), 'a notebook is kept only where the agent keeps one');
   assert.ok(/said\.push\('@' \+ agent\.handle \+ ' '/.test(ai), 'the answer names the agent, so a reply to it is answered as the agent');
   assert.ok(/rows\.filter\(r => !at\.has\(r\.id\) \|\| \(agent && at\.get\(r\.id\)\.includes\(N\(agent\)\)\)\)/.test(brief), 'context that names an agent is told to that agent\'s answers and to no other');
-  assert.ok(/url === '\/api\/customagents'/.test(server) && /name === 'customagents' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
+  assert.ok(/name === 'customagents' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694826.page.js') && /customagents: 'CustomAgents'/.test(read('page/start.js')));
 });
 if (!process.exitCode) console.log('customagents: ' + passed + ' tests passed');

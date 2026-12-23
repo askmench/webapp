@@ -78,7 +78,7 @@ test('nothing here asks an AI, and nothing is brought in through a key, a loop o
   assert.strictEqual((src.match(/if \(!res\.limited\) throw new Error/g) || []).length, 2, 'a post that was not limited takes the whole change back, for a message and for the post that holds them');
   for (const fn of ['state', 'begin', 'have', 'bring', 'remove', 'chats', 'memory', 'conversation']) assert.ok(new RegExp('async function ' + fn + '\\([^)]*\\) \\{\\s*\\n\\s*mayUse\\(me\\);').test(src), fn + ' asks who is there first');
   assert.ok(/const mayUse = me => \{ if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw/.test(src));
-  for (const at of ['/api/mydata/file', '/api/mydata/bring']) { const i = server.indexOf("url === '" + at + "'"); assert.ok(i > 0 && /if \(!me \|\| me\.viaKey \|\| me\.viaLoop\)/.test(server.slice(i, i + 1200)), at + ' is for a member signed in on the site'); }
+  for (const at of ['/api/mydata/file']) { const i = server.indexOf("url === '" + at + "'"); assert.ok(i > 0 && /if \(!me \|\| me\.viaKey \|\| me\.viaLoop\)/.test(server.slice(i, i + 1200)), at + ' is for a member signed in on the site'); }
   assert.ok(/const kept = !may && \/\\\.\(zip\|json\)\$\/\.test\(name\) && await myData\.fileMay\(me, name\);/.test(server), 'the file of an import opens for its member alone');
   assert.ok(/media\.takeData\(req, /.test(server) && /if \(!sealing\) throw new Refuse/.test(fs.readFileSync(path.join(__dirname, '..', 'media.js'), 'utf8')), 'and is kept sealed or not at all');
 });

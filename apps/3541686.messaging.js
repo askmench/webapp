@@ -50,8 +50,7 @@ const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
 module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
-  const { Say } = pub;
-  class Refuse extends Say {}
+  const { Say, Refuse } = pub;
   const engine = pms.engine;
   const within = (map, id, most, span = 3600000) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < span); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
   const sent = new Map(), rung = new Map(), switched = new Map(), answered = new Map();      // what one member sent, rang and switched this hour; what the assistant answered one person
@@ -534,6 +533,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
   const health = () => ({ connections: stat.size, calls: [...stat.values()].reduce((n, x) => n + x.calls, 0), written: [...stat.values()].reduce((n, x) => n + x.written, 0), waiting: waiting.size });
 
-  return { Refuse, send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
+  return { send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
 };
 module.exports.realPhone = realPhone;

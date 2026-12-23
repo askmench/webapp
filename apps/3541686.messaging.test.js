@@ -12,6 +12,7 @@ const { PmsError } = require('./43017');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message).split('\n').slice(0, 4).join('\n  ')); process.exitCode = 1; } };
 class Say extends Error {}
+class Refuse extends Say {}
 const SID = 'AC' + '0123456789abcdef'.repeat(2), TOKEN = 'a1'.repeat(16), SECRET = 'ab12'.repeat(8), NUM = '106540352242922';
 const WORD = 'c'.repeat(48), WORD2 = 'd'.repeat(48), OUR = '+16045550100', WA = '+16045550300', THEM = '+16475550111';
 const NOW = Date.parse('2026-12-09T20:00:00Z');
@@ -51,7 +52,7 @@ function world(opts = {}) {
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
   const q = async (sql, args) => /FROM mench\.users WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'User ' + args[0], cover: '' }] : /JOIN mench\.posts p ON p\.id = l\.post_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.posts WHERE id = ANY/.test(sql) ? w.posts : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
-  w.m = messaging({ q, pool: null, pub: { Say }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
+  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
   w.run = async () => { let n = 0; for (let quiet = 0; quiet < 2;) { if (!timers.length) { quiet++; await new Promise(r => setTimeout(r, 5)); continue; } quiet = 0; const t = timers.shift(); if (!t.off) { await t.fn(); n++; await new Promise(r => setTimeout(r, 5)); } } return n; };
   w.timers = timers;

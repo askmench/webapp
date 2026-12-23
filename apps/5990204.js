@@ -45,8 +45,7 @@ const FOLDERS = [['users', 'users'], ['posts', 'posts'], ['media', 'files'], ['C
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
-  const { Say } = pub;
-  class Refuse extends Say {}
+  const { Say, Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
@@ -196,6 +195,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     });
   }
 
-  return { BORN, OPENS, KEEPS, known, opened, at, mine, total, remove, keep, unkeep, keptAt, Refuse };
+  return { BORN, OPENS, KEEPS, known, opened, at, mine, total, remove, keep, unkeep, keptAt };
 };
  module.exports.BORN = BORN; module.exports.OPENS = OPENS;

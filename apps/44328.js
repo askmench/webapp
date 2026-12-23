@@ -67,8 +67,7 @@ const clean = (input, raw) => {
 
 const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
 module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }) }) => {
-  const { Say } = pub;
-  class Refuse extends Say {}
+  const { Say, Refuse } = pub;
   const IS_OPEN = OPEN.replace('$L', '$2');
   const steps = new Map();                                   // 900 steps an hour for one member: a long tree walked twice, and then some
   function mayStep(id, now = Date.now()) {
@@ -210,5 +209,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { TYPE, ASKS, Refuse, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
+  return { TYPE, ASKS, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
 };

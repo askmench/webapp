@@ -2,7 +2,7 @@
 // Run: node apps/3900164.siteuses.test.js   (the ledger here is a list of links held in memory, written through the same calls)
 'use strict';
 const assert = require('assert');
-const siteuses = require('./3900164.siteuses');
+const siteuses = require('./3900164.siteuses'), pub = require('../publish');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
@@ -23,7 +23,7 @@ function world({ conns = {}, admins = [SHERVIN] } = {}) {
   const q = async (sql, args) => answer(sql, args);
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: answer(sql, args) }), release() {} }) };
   const pms = { ofApp: async born => conns[born] || [] };
-  const uses = siteuses({ q, pool, pms, admins: new Set(admins), home: HOME, version: async () => String(v) });
+  const uses = siteuses({ q, pool, pub, pms, admins: new Set(admins), home: HOME, version: async () => String(v) });
   return { uses, links, chains, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, user_in: conn, user_out: site, creator, value, live: true }); v++; } };
 }
 const TW = { id: 9001, handle: 'SuperhostTwilio', name: 'Superhost Twilio', creator: SHERVIN, company: 77 }, TW2 = { id: 9002, handle: 'OtherTwilio', name: 'Other Twilio', creator: SHERVIN, company: 77 };
@@ -92,8 +92,8 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
 
   await test('only an administrator says which connection a site uses, and only a follow an administrator wrote counts', async () => {
     const w = world({ conns: { twilio: [TW] } });
-    await fails(() => w.uses.set({ id: HOME }, null, { connection: 'SuperhostTwilio' }), w.uses.Refuse, /Sign in first/);
-    await fails(() => w.uses.set({ id: HOME }, { id: GUEST }, { connection: 'SuperhostTwilio' }), w.uses.Refuse, /administrator/);
+    await fails(() => w.uses.set({ id: HOME }, null, { connection: 'SuperhostTwilio' }), pub.Refuse, /Sign in first/);
+    await fails(() => w.uses.set({ id: HOME }, { id: GUEST }, { connection: 'SuperhostTwilio' }), pub.Refuse, /administrator/);
     assert.strictEqual(w.chains.length, 0);
     // a link written some other way, by a member who is no administrator, with the site as the follower: not read
     w.follow(TW.id, HOME, GUEST, '+19995550100');
@@ -107,19 +107,19 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
   await test('only a connection an administrator made, that imports for a workspace, serves a site', async () => {
     const theirs = { id: 9003, handle: 'GuestTwilio', name: 'Guest Twilio', creator: GUEST, company: 77 }, loose = { id: 9004, handle: 'LooseTwilio', name: 'Loose Twilio', creator: SHERVIN, company: 0 };
     const w = world({ conns: { twilio: [theirs, loose], AWS: [AWS] } });
-    for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), w.uses.Say, /an administrator made/);
+    for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), pub.Say, /an administrator made/);
     assert.deepStrictEqual(await w.uses.offered('twilio'), []);
     assert.deepStrictEqual((await w.uses.offered('AWS')).map(c => c.handle), ['MenchAWS']);
     // a connection that was removed from Connectors serves nobody, though the follow still stands on the ledger
     const gone = world({ conns: { twilio: [TW] } });
     await gone.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
-    const after = siteuses({ q: async () => [], pool: null, pms: { ofApp: async () => [] }, admins: new Set([SHERVIN]), home: HOME });
+    const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [] }, admins: new Set([SHERVIN]), home: HOME });
     assert.strictEqual(await after.of('twilio', HOME), null);
   });
 
   await test('the number texts go out from is written in full, and only a Twilio connection takes one', async () => {
     const w = world({ conns: { twilio: [TW], AWS: [AWS] } });
-    for (const from of ['7786523521', '+1778', 'the main line', '+0123456789']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio', from }), w.uses.Say, /country code/);
+    for (const from of ['7786523521', '+1778', 'the main line', '+0123456789']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio', from }), pub.Say, /country code/);
     assert.strictEqual(w.chains.length, 0);
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'MenchAWS', from: '+17786523521' });
     assert.strictEqual((await w.uses.of('AWS', HOME)).value, '', 'a number means nothing to another app, and is not kept');

@@ -4223,8 +4223,8 @@ async function sessionCookie(userId) {
 // makes it; who took it over, and when, is told to the server's log, and nothing of it is written on the ledger.
 const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
 async function loginAsMay(me) {
-  if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "Login As is for members who hold the superpower of Ideation"));
+  if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "Login As is for members who hold the superpower of Ideation"));
 }
 const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.user_out)) : []); };
 // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
@@ -4287,8 +4287,8 @@ async function loginAsRecord(site, by, as, said) {
 }
 async function loginAsBack(site, req, me) {
   const back = await backOf(req, me);
-  if (!back) throw new pub.Say(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this member with Login As, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
-  if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the superpower of Ideation: sign out, and in as yourself", back.handle));
+  if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this member with Login As, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
+  if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the superpower of Ideation: sign out, and in as yourself", back.handle));
   console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
   await loginAsRecord(site, back.id, me.id, 'back');
   return { ok: true, handle: back.handle, cookie: await sessionCookie(back.id) };
@@ -4525,7 +4525,7 @@ const commandRules = require('./commands');      // AI commands: what a note ref
 const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
 const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin: me => isAdmin(me), reader: readerNow });      // which of the notes a note leads on to show with it, and how open
-const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: social.Refuse });      // New Note: who read a member's last new note, where their next one starts
+const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: pub.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
 // A request for a connector that is not built yet, told to who decides and to who asked (Shervin, 12 December 2026, 4:28
@@ -4597,12 +4597,12 @@ const pms = require('./apps/3900164')({ pool, q, pub, sitekey: siteKey, keys, fr
     // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (apps/5707369.js, apps/5707369.a2aout.js; Shervin, 10 December)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
 // Teams (apps/5734145.js): the teams a member opens, and everything that is changed about one
-const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pms.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids),
+const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
 // connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,
 // sendText) and the file store (readFileStore).
-const uses = require('./apps/3900164.siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Assigning a connection to the home project is how Shervin says the whole platform uses it (12 December 2026, 2:47 and
 // 2:57 pm: "anything that's assigned to MENCH ... applicable to the entire website"). So when an administrator assigns a
 // Twilio, Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule
@@ -4950,9 +4950,9 @@ const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, C
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
 // Mass Edit Links (linkvalues.js; Shervin, 14 December 2026, 4:20 pm): on a user's page, the value of every line that gives
 // it one in the posts that reference it, changed in one window and saved as an edit of each post, by whoever may change both
-const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: manage.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
+const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: (me, u) => teamsApp.runsTeam(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
-const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, USER: 12274, VOID: pub.VOID,
+const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, USER: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
   uniqueFields: () => uniq.fields(),
@@ -4970,7 +4970,7 @@ async function settleBirths() {
 }
 // Duplicate Contacts (apps/7704966.js; Shervin, 16 December 2026, 4:07 am): the users that share an email address or a phone
 // number, ten groups a page; an administrator looks each group over and presses Merge (merge.js, unique.js)
-const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: manage.Refuse, log: line => console.log('[duplicate contacts] ' + line) });
+const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: pub.Refuse, log: line => console.log('[duplicate contacts] ' + line) });
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 // A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
 // that are pages of their own, then every app of @apps the member can open at an address of its own. An entry had by
@@ -5059,7 +5059,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const livepages = require('./apps/3900252.livepages');
-const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
+const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
@@ -5123,7 +5123,7 @@ const unassign = require('./apps/7703989')({ q, pool, pub, pms, teamsApp, portfo
 // administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
 if (pool) { const t = setTimeout(() => { for (const id of ADMINS) portfolio.warm({ id, admin: true }).catch(e => console.error('[portfolio] not read ahead for member ' + id + ': ' + quiet(e))); }, 25000); if (t.unref) t.unref(); }
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm)
-const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
+const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
@@ -5152,7 +5152,7 @@ if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => 
 const genieBillingRates = require('./apps/5733853.billing');                 // how a rate written on the ledger ("2.5%") is read
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
-const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
+const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -5878,6 +5878,293 @@ const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, read
   vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body), entries: me => vaultEntries(me) },
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
+/* ---------- the doors: what is written through each address (POST), and who may go through it ----------
+   By whom they open to:
+     anyone    whoever asks: what stands behind it sees for itself who that is
+     member    whoever is signed in, a program with a member's key, and a member's loop
+     here      whoever is signed in on the site itself, asking from its own pages
+     person    the same, and no loop
+   A door is an address after /api/ and what it does with (site, me, body, x), x being { req, res, from, rest }. What it gives back is the
+   answer. What it has to tell the member in its place it throws: pub.Say is answered as 400 or as the status it carries,
+   pub.Refuse as 403 (the end of serve). */
+const tell = (status, words) => Object.assign(new pub.Say(words), { status });
+const tooMany = () => tell(429, Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later"));
+const DOORS = new Map(Object.entries({
+  anyone: {
+    logout: (site, me, body, x) => { x.res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return { ok: true }; },
+    'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from)),
+    'login/verify': (site, me, body, x) => signingIn(() => loginVerify(body), x.res),
+    signup: (site, me, body, x) => signingIn(() => signup(site, body, x.from), x.res),
+    newnote: (site, me, body) => newNote.choose(site, me, body.who),      // who may read their last new note: where the next one begins
+    order: (site, me, body) => orderSave(site, me, body)                  // an administrator puts the sources under one in an order
+  },
+  member: {
+    // notes
+    preview: previewNote, posts: writeNote, messages: sendMessage, seen, drafts: (site, me, body) => draftSave(site, me, body),
+    naming: async (site, me, body) => ({ ok: true, ...(await api.naming(site, body, me)) }),      // a hashtag for the note about to be published, made from its title
+    shown: (site, me, body) => social.listed(site, me, body),             // suggestions of who to follow were listed to a member: written as List User
+    act: (site, me, body) => social.act(site, me, body), report: (site, me, body) => social.report(site, me, body), react: (site, me, body) => api.react(site, me, body),
+    step: stepOn, 'packs/copy': copyPack, 'skills/import': bringSkill, website: (site, me, body) => website(site, me, body),
+    'agreements/remove': (site, me, body) => agreements.remove(site, me, body.id), 'drive/remove': (site, me, body) => drive.remove(site, me, body.id),
+    invoices: (site, me, body) => asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)).catch(e => { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return []; }).then(list => ({ ok: true, invoices: list })),
+    'notifications/opened': (site, me) => notify.opened(site, me), menuwidth: (site, me, body) => widthSave(site, me, body),
+    mymenu: async (site, me, body) => { await mayCustomize(me); return mymenu.save(site, me, body); },
+    manage: managing,                                                     // changing the ledger by hand: manage/user/<id>, manage/link/<id>/remove ...
+    // tasks, loops and what the server does by itself
+    tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
+    'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
+    'tasks/time': (site, me, body) => (body.remove ? tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : tasks.addTime(site, me, body)),
+    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body),
+    'background/run': (site, me, body) => backgroundDo(site, me, body, 'run'), 'background/pause': (site, me, body) => backgroundDo(site, me, body, 'pause'),
+    // AI models, on the member's own connection
+    'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
+    'ai/feature': async (site, me, body) => ({ ...(await ai.setFeature(site, me, body)), autos: await ai.writingFeatures(me).catch(() => undefined) }), 'ai/limit': (site, me, body) => ai.setLimit(site, me, body), 'ai/best': (site, me, body) => ai.pickBest(site, me, body), 'ai/translate': (site, me, body) => ai.translate(site, me, body),
+    // (what an AI makes of a draft is a help while writing: where it could not be read, the draft goes on without it)
+    'ai/read': (site, me, body) => ai.readDraft(site, me, body).catch(draftUnread), 'ai/things': (site, me, body) => ai.draftThings(site, me, body).catch(draftUnread),
+    'ai/hashtag': (site, me, body) => ai.tagDraft(site, me, body).catch(e => { console.error('[ai] a hashtag for a draft: ' + quiet(e)); return { ok: true, none: 'answer' }; }),
+    'contextserver/remember': (site, me, body) => ctxServer.remember(site, me, body),
+    // connections, and what comes in through them
+    'pms/connect': (site, me, body, x) => pms.connect(site, me, { ...body, origin: cameAt(x.req) }), 'pms/signin': (site, me, body, x) => pms.signin(site, me, { ...body, origin: cameAt(x.req) }),      // (the address an app's maker sends the member back to is this site's own, never one the page names)
+    'pms/preview': (site, me, body) => pms.preview(site, me, body), 'pms/import': (site, me, body) => pms.importNow(site, me, body), 'pms/stop': (site, me, body) => pms.stop(site, me, body), 'pms/update': (site, me, body) => pms.update(site, me, body),
+    'pms/schedule': (site, me, body) => pms.schedule(site, me, body), 'pms/live': (site, me, body) => pms.live(site, me, body), 'pms/company': (site, me, body) => pms.setCompany(site, me, body), 'pms/permit': (site, me, body) => pms.permit(site, me, body),
+    'pms/mapcustom': (site, me, body) => pms.mapCustom(site, me, body), 'pms/customaudit': (site, me, body) => pms.auditCustom(site, me, body.listing, true), 'pms/settings': (site, me, body) => pms.settings(site, me, body),
+    'pms/remove': async (site, me, body) => { await messaging.leaving(site, me, body.connection); return pms.remove(site, me, body); },      // (a number still answered on Mench is given back first)
+    'reservations/new': (site, me, body) => reserve.make(site, me, body), 'inbox/done': (site, me, body) => inbox.mark(site, me, body),
+    'msg/send': async (site, me, body) => { const done = await messaging.send(site, me, body); if (done && done.ok && body.thread) inbox.act(site, me, { thread: body.thread, do: 'read' }).catch(() => {}); return done; },      // answering a conversation has read it
+    'msg/call': (site, me, body) => messaging.call(site, me, body), 'msg/line': (site, me, body) => messaging.line(site, me, body)
+  },
+  here: {
+    keys: keysDo, connect: agentAnswered, pins: async (site, me, body) => { await mayCustomize(me); return pinSet(site, me, body); }, vault: (site, me, body) => vaultDo(site, me, body),
+    teams: async (site, me, body) => {                                    // a team made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the team a person works in (payroll)
+      const r = body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body);
+      return body.list === true && r && r.ok ? { ...r, now: await teamsApp.list(me) } : r; },      // (Teams asks for the list with the answer, and draws one)
+    'domains/make': (site, me, body) => domains.make(site, me, body), 'domains/close': (site, me, body) => domains.close(site, me, body),
+    'domains/check': (site, me, body) => { if (!mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); return domains.check(me, body); },
+    'calendar/settings': (site, me, body) => calendar.choose(site, me, body), 'tasks/checkoutsync': checkoutSync,
+    payroll: async (site, me, body) => { const done = await (body.do === 'reimburse' ? payroll.reimburse(site, me, body) : payroll.act(site, me, body)); payroll.forget(me); return done; },
+    // an administrator's own
+    duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); report.memo.clear(); }),      // the groups a page confirmed, each merged as Merge does it
+    'pms/act': (site, me, body) => acts.decide(me, { post: Number(body.post), n: Number(body.n), approve: body.approve === true }),
+    'pms/serve': async (site, me, body) => { const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from }); awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
+    'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
+    // AI, in windows of the site
+    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.post), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, without: body.without }),
+    contexthub: (site, me, body) => (body.keep ? ai.hub.keep(site, me, body.keep) : body.until ? ai.hub.until(site, me, body) : body.add ? ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body.thread ? ai.hub.threadSet(site, me, body) : ai.hub.set(site, me, body)),
+    genieai: (site, me, body) => genie.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body),
+    'inbox/act': (site, me, body) => inbox.act(site, me, body), 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
+    // rentals
+    'listings/genie': (site, me, body) => portfolio.setGenie(site, me, body), 'people/genie': (site, me, body) => portfolio.setPeopleGenie(site, me, body), listingchannels: (site, me, body) => portfolio.setChannels(site, me, body),
+    licenses: (site, me, body) => (body.do === 'sync' ? portfolio.syncLicenses(site, me) : portfolio.setLicense(site, me, body)), unassign: (site, me, body) => unassign.act(site, me, body), supplyorders: (site, me, body) => supplyOrders.add(site, me, body),
+    'channels/read': async (site, me, body) => ({ ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }), 'channels/task': (site, me, body) => ratingsRead.task(site, me, body),
+    'geniebilling/card/start': (site, me, body, x) => stripe(genieBilling.cardStart(site, me, body, whereAsked(x.req))), 'geniebilling/card/done': (site, me, body) => stripe(genieBilling.cardDone(site, me, body)), 'geniebilling/card': (site, me, body) => stripe(genieBilling.card(site, me, body)),
+    'geniebilling/pay': (site, me, body) => stripe(genieBilling.pay(site, me, body)), 'geniebilling/admin': (site, me, body) => stripe(genieBilling.admin(site, me, body))
+  },
+  person: {
+    contextserver: (site, me, body, x) => ctxServer.act(site, me, body, whereOf(x.req)), shareresults: (site, me, body) => shareApp.act(site, me, body), context: (site, me, body) => contextApp.act(site, me, body),
+    aiedit: (site, me, body) => aiEdit.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
+    mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
+    'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
+    'fork/make': makeFork,
+    loginas: async (site, me, body, x) => { const r = await loginAs(site, me, body); x.res.setHeader('set-cookie', [r.cookie, r.back]); return { ok: true, handle: r.handle }; },
+    'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, BACK_GONE]); return { ok: true, handle: r.handle }; }
+  }
+}).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { name, who, run }])));
+const MORE = new Set(['manage', 'keys']);                    // the doors whose address goes on: x.rest
+const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body };      // the ones that take more than most
+const COUNTED = new Set(['inbox/done', 'inbox/act', 'inbox/summary', 'inbox/translate', 'inbox/primary', 'genieai', 'skills', 'unassign', 'domains/make', 'domains/check', 'domains/close', 'supplyorders', 'contextserver/remember', 'contextserver', 'shareresults', 'distill',
+  'knowledgesources', 'duplicatecontacts', 'payroll', 'licenses', 'listingchannels', 'vault']);      // after these the numbers of the member's left menu are counted anew
+const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day long: the log does not say each
+const doorOf = path => { if (DOORS.has(path)) return { ...DOORS.get(path), rest: [] }; const [first, ...rest] = path.split('/'); return MORE.has(first) ? { ...DOORS.get(first), rest } : null; };
+// Why a door stays shut for whoever asks: [status, words], or null
+function shut(who, me, req) {
+  if (who === 'anyone') return null;
+  const here = who !== 'member';
+  if (!me || (here && me.viaKey) || (who === 'person' && me.viaLoop)) return [401, here ? Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") : Sx('SaySignInFirst', "Sign in first")];
+  return here && req.headers['sec-fetch-site'] === 'cross-site' ? [400, Sx('SayAnswerFromThisSite', "Answer from this site")] : null;
+}
+async function through(door, req, res, site, me) {
+  const why = shut(door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
+  if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
+  const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), done = await door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) });
+  if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
+  beat.at = 0;                                               // the server's own write: the pulse is read again for the very next answer
+  if (COUNTED.has(door.name)) menuCount.forget(me);
+  if (done && done.chains && !UNSAID.has(door.name)) console.log('[' + door.name + '] member ' + me.id + (door.rest.length ? ' ' + door.rest.join(' ') : '') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + done.chains + ' chains');
+  return json(res, 200, done);
+}
+
+/* what stands behind the longer ones */
+const draftUnread = e => { if (e instanceof pub.Say) throw e; console.error('[ai] a draft was not read: ' + quiet(e)); return { ok: true, none: 'error', things: [], posts: [] }; };
+const mayCustomize = async me => { if (!(await customizes(me))) throw new pub.Refuse(await customizeNot()); };
+const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
+const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
+async function signingIn(work, res) {
+  const off = () => tell(503, Sx('SaySignInIsNotAvailableRightNowTryAgainInAFewMi2n3q', "Sign-in is not available right now. Try again in a few minutes"));
+  if (!state.ready) throw state.trouble ? off() : tell(503, Sx('SaySignInIsBeingPreparedTryAgainInAFewMinutes4cnb', "Sign-in is being prepared. Try again in a few minutes"));
+  const r = await work().catch(e => { console.error('[sign-in] ' + quiet(e)); throw off(); });
+  if (!res) return r;
+  if (r.cookie) res.setHeader('set-cookie', r.cookie);
+  return { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle };
+}
+const editOf = body => (/^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null);
+// what a text would publish
+async function previewNote(site, me, body) {
+  const edit = editOf(body), pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit);
+  if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => x.sign !== '#' || !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note that is not open to its writer: said, and nothing of it shown
+  const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
+  for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
+  pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
+  return { ok: true, ...pv };
+}
+// a note published, or changed (body.edit)
+async function writeNote(site, me, body) {
+  const edit = editOf(body), no = await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
+  if (!mayPost(me.id)) throw tooMany();
+  if (await isFresh(me)) {                                   // a new account: fewer posts an hour, and fewer people named in each, written or edited
+    if (namesIn(String(body.text || '')).size > 5) throw new pub.Say(Sx('SayANewAccountNamesFiveSourcesInANoteAtMostForI14fn', "A new account names five sources in a note at most, for its first {} days", FRESH_DAYS));
+    if (!edit && !mayFresh(me.id, 'post', 8)) throw tell(429, Sx('SayANewAccountWrites8NotesAnHourAtMostForItsFir3eyz', "A new account writes 8 notes an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+  }
+  await social.guard(me, body.text, edit);                   // nobody replies to, or references, a note that is not open to them, or one of somebody who blocked them
+  await loopCheck(me, body.text, !!edit);                    // a loop says when it runs
+  const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
+  // a reply that does not say who reads it is read by whoever may read the note it answers (readers.js), unless its writer made it public
+  // and a program that changes a note keeps it to its readers where its words leave them out
+  const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
+  if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
+  beat.at = 0;
+  // Send Preview: the posts of their context its writer left out for this one post, written before any AI is asked (sendpreview.js)
+  if (Array.isArray(body.without) && body.without.length && !me.viaKey) await ai.leaveOut(site, me, done, body.without).catch(e => console.error('[sendpreview] ' + quiet(e)));
+  // an AI app or agent the post references answers it; an edit asks only the ones it added (done.added). The reader does not wait
+  if (!edit || (done.added && (done.added.users.length || done.added.posts.length))) try {
+    const asks = done.asks = await ai.wake(site, me, done);
+    if (asks.batched && asks.batched.length) done.batched = asks.batched;
+    if (asks.stopped) done.stopped = asks.stopped;
+    if (asks.held && asks.held.length) done.held = asks.held;
+  } catch (e) { console.error('[ai] ' + quiet(e)); }
+  return { ok: true, ...done };
+}
+// a direct message to one or more members: a post limited to them and its writer
+async function sendMessage(site, me, body) {
+  if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of messages in one hour. Try again a little later"));
+  if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) throw tell(429, Sx('SayANewAccountSends12MessagesAnHourAtMostForIts8yy1', "A new account sends 12 messages an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+  const done = await api.sendMessage(site, me, body); beat.at = 0;
+  done.asks = await ai.wake(site, me, done).catch(e => { console.error('[ai] ' + quiet(e)); return done.asks; });      // a message to an AI app is answered as a post referencing it is
+  return { ok: true, ...done };
+}
+// a member opened a profile or a post: written as View User or View Post. `load`: the page or the window arrived, which is a view of its app
+// every time (View App); what it opened on is a view by the rule of a visit. Each chain says the app in hand, the one it was seen in
+async function seen(site, me, body) {
+  const done = body.user || body.post || !body.load ? await social.seen(site, me, body) : { ok: true, chains: 0 };
+  // a post opened as a sheet, a document or a presentation is kept in the member's Drive, and shows that shortcut under it from then on (apps/5990204.js).
+  // Written through that app, and on its own: a view that cannot be written never keeps it from being remembered.
+  if (body.load && body.post && drive.OPENS.includes(String(body.app || '').toLowerCase())) { const via = await appDir.find(body.app).catch(() => 0);
+    done.chains += (await applayer.as(via || applayer.now(), () => drive.opened(site, me, body.post, String(body.app).toLowerCase())).catch(e => { console.error('[drive] a shortcut was not written: ' + quiet(e)); return { chains: 0 }; })).chains; }
+  if (body.load) { const app = (await appDir.find(body.app).catch(() => 0)) || applayer.now(); if (app) done.chains += (await applayer.as(app, () => social.loaded(site, me, app))).chains; }
+  return done;
+}
+// one step through a tree: went through, answered, picked or passed
+async function stepOn(site, me, body) {
+  const done = await discover.step(site, me, body); beat.at = 0;
+  // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (apps/7660434.js)
+  if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
+  // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (apps/43758.js).
+  // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
+  const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
+  if (inv) done.invoice = inv;
+  // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
+  // asked only of administrators, and of a post chosen in as a form is (the post is its own start)
+  if (isAdmin(me) && !me.viaKey && String(body.root || '').toLowerCase() === String(body.post || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
+    const decided = await asApp('PMSImporter', () => pms.decide(site, me, done.post)).catch(e => { console.error('[pms] a choice was not read as a decision: ' + quiet(e)); return null; });
+    if (decided) {
+      done.decided = { app: decided.app.name, decision: decided.decision };
+      await tasks.setState(site, me, { task: done.post, state: 'Finished' }).catch(e => console.error('[pms] the task #' + done.post + ' was decided but not set to Finished: ' + quiet(e)));      // finished by the administrator who chose, as any task they finish is
+    }
+  }
+  return done;
+}
+// a pack copied (brief.js): each post it bundles written again as this member's own, joined to its original with a Post Copy link, then the pack itself leading to the copies
+async function copyPack(site, me, body) {
+  const t = (await pub.types(q)).byId.get(32247), mark = t && t.sign === '#' ? t.prefix + t.sign : '';
+  if (!mark) throw new pub.Say(Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This ledger has no link for a copy of a note, so a pack cannot be copied here"));
+  const plan = await ai.brief.packCopy(me, body.post, mark);
+  if (!plan) throw tell(404, Sx('SayThatPackDoesNotExistOrIsNotOpenToYou6yn7', "That pack does not exist, or is not open to you"));
+  if (plan.of.mine) throw new pub.Say(Sx('SayThatPackIsYoursAlready', "That pack is yours already"));
+  if (!plan.of.items.length) throw new pub.Say(Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, skills, memories or documents you can read"));
+  if (!mayPost(me.id)) throw tooMany();
+  const tags = new Map();
+  for (const x of plan.posts) { await social.guard(me, x.text, x.of); tags.set(x.of, (await pub.publish(pool, q, { site, me, text: x.text })).hashtag); }
+  // the pack itself, once: a copy this member made of it before is kept, and leads on to the new copies as well
+  const [had] = await q(`SELECT p.id, p.hashtag FROM mench.links c JOIN mench.posts p ON p.id = c.post_in WHERE c.type = 32247 AND c.post_out = $1 AND p.creator = $2 AND c.user_in IS NULL AND c.user_out IS NULL ORDER BY c.id LIMIT 1`, [plan.of.id, me.id]);
+  const text = plan.packText(tags);
+  await social.guard(me, text, plan.of.id);
+  const mine = await pub.publish(pool, q, { site, me, text, ...(had ? { edit: String(had.id) } : {}) });
+  console.log('[packs/copy] member ' + me.id + ' copied the pack #' + plan.of.post + ' as #' + mine.hashtag + ': ' + plan.posts.length + ' posts written, ' + plan.kept.length + ' theirs already');
+  return { ok: true, hashtag: mine.hashtag, wrote: plan.posts.length, kept: plan.kept.length };
+}
+// a SKILL.md brought in: written as a skill of this member's
+async function bringSkill(site, me, body) {
+  const text = await ai.brief.skillPost(me, body.md, body.private === true);
+  if (!text) throw new pub.Say(Sx('SayThatDoesNotReadAsASKILLMdItNeedsANameInItsHe70cl', "That does not read as a SKILL.md: it needs a name, in its head or as its first heading"));
+  if (!mayPost(me.id)) throw tooMany();
+  await social.guard(me, text);
+  const done = await pub.publish(pool, q, { site, me, text });
+  return { ok: true, hashtag: done.hashtag, id: done.id, chains: done.chains };
+}
+// changing the ledger by hand (manage.js): sources, notes, and the links between sources
+async function managing(site, me, body, { rest: [what, id, verb] }) {
+  const often = () => tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+  if (!me.admin && !mayEdit(me.id)) throw often();
+  if (what === 'user' && !id) {
+    if (await isFresh(me) && !mayFresh(me.id, 'source', 15)) throw often();      // a new account: as with its notes, fewer than later
+    // every member makes sources while the ledger keeps New Source under no superpower; placing one under another is still an administrator's
+    return manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), makesUsers: !(await underPower('NewSource')) }, body);
+  }
+  if (what === 'user' && !verb) { const done = await manage.saveUser(site, me, id, body); if (body.cover !== undefined) modelIcons().catch(() => {}); return done; }      // an AI app's new icon is its models' too (it writes only where one differs)
+  if (verb === 'remove') return what === 'user' ? manage.removeUser(site, me, id, body) : what === 'post' ? manage.removePost(site, me, id, body) : what === 'link' ? manage.unlink(site, me, id) : undefined;
+  if (!id) return what === 'bulk' ? manage.bulk(site, me, body) : what === 'link' ? manage.addLink(site, me, body) : undefined;
+  if (verb) return undefined;
+  if (what === 'linkvalues') return linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: each post edited once, as the member
+  if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); profileCounts.clear(); report.memo.clear(); return done; }      // Merge: one user into another, confirmed
+  return undefined;
+}
+// a member's API keys: one made, or taken back (keys/<id>/remove)
+async function keysDo(site, me, body, { rest: [id, verb, more] }) {
+  if (id && (!/^\d{1,18}$/.test(id) || verb !== 'remove' || more)) return undefined;
+  if (!mayEdit(me.id)) throw tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+  return id ? keyDrop(site, me, id) : keyMake(site, me, body);
+}
+// a member answers an agent that asks to be let in (oauth.js): it is sent back with what they said
+async function agentAnswered(site, me, body, { req }) {
+  const may = body.may === 'write' ? 'write' : body.may === 'read' ? 'read' : '';
+  if (may && (await keyList(me)).keys.filter(k => k.via === 'agent').length >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} connections, the most a member holds. End one first", agentsOf.MOST));
+  try {
+    const to = oauth.answer(await box(), String(body.r || ''), whereOf(req), me.id, may);
+    console.log('[connect] member ' + me.id + (may ? ' allowed an agent to ' + may : ' turned an agent down'));
+    return { ok: true, to };
+  } catch (e) { if (e instanceof oauth.Refuse) return { ok: false, gone: true, error: e.say }; throw e; }
+}
+// the checkouts of the Genie listings and their cleaning tasks brought in step (checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
+async function checkoutSync(site, me, body) {
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation"));
+  const tag = String(body.loop || '').replace(/^#/, '');
+  if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only a loop of your own"));
+  return checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days });
+}
+// the sources of All Models read again now
+async function modelsAgain(site, me) {
+  if (!me.admin) throw new pub.Refuse(Sx('SayOnlyAnAdministratorHasTheSourcesReadAgain', "Only an administrator has the sources read again"));
+  if (Date.now() - (models.readAt || 0) < 600000) throw new pub.Say(Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later"));
+  models.readAt = Date.now(); const done = await models.collect(site, me); return { ok: !done.error, ...done };
+}
+// a fork inside this database, for a domain that is not a site here yet
+async function makeFork(site, me, body) {
+  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by an administrator"));
+  const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
+  if (made.ok) console.log('[fork/make] made by member ' + me.id + ' under the postfix ' + made.postfix);
+  return made;
+}
+
 const serve = async (req, res) => {
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
@@ -6051,20 +6338,6 @@ const serve = async (req, res) => {
           return json(res, 200, { ok: true, bytes: kept.bytes });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
       }
-      if (req.method === 'POST' && url === '/api/knowledgesources') {                // Knowledge Sources: a document's parts, read in the member's own browser; a web address to read; one read again or removed. A larger body than most
-        if (!/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") }); }
-        if (!me || me.viaKey || me.viaLoop) { req.resume(); return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") }); }
-        if (req.headers['sec-fetch-site'] === 'cross-site') { req.resume(); return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") }); }
-        const body = await readJson(req, knowledge.MOST.body);
-        try { res.setHeader('cache-control', 'no-store'); const done = await knowledge.act(site, me, body); if (done.ok && body.do !== 'read') { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-        catch (e) { if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-      }
-      if (req.method === 'POST' && url === '/api/mydata/bring') {                     // My Data: a few conversations of an import, read in the member's own browser and written here. A larger body than most
-        if (!/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") }); }
-        if (!me || me.viaKey || me.viaLoop) { req.resume(); return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }); }
-        const body = await readJson(req, myData.MOST.body);
-        try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await myData.bring(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-      }
       if (req.method === 'POST' && url.startsWith('/api/pms/hook/')) {              // a call from a PMS (Guesty's webhooks): its own address for one connection, signed with that address's key. Nobody is signed in
         applayer.enter(await appDir.find('PMSImporter').catch(() => 0));      // what a connection's app sends in is the doing of Connectors
         let raw = ''; try { raw = await readRaw(req); } catch (e) { return json(res, e.status || 400, { ok: false }); }
@@ -6079,729 +6352,7 @@ const serve = async (req, res) => {
         try { out = await messaging.hooked(token, part, 'POST', req.headers, raw, {}); } catch (e) { console.error('[msg] a call was not taken: ' + quiet(e)); }
         res.writeHead(out.status, { 'content-type': out.type, 'cache-control': 'no-store' }); return res.end(out.body);
       }
-      if (req.method === 'POST') {
-        if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") });
-        const body = await readJson(req), from = callerOf(req);
-        if (url === '/api/logout') { res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return json(res, 200, { ok: true }); }
-        if (url === '/api/preview' || url === '/api/posts') {                         // writing: what a text would publish, and publishing it
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToWrite', "Sign in to write") });
-          try {
-            const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
-            if (url === '/api/posts') { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }      // a new post and an edit alike (Shervin, 13 December, 11:36 pm)
-            if (url === '/api/preview') {
-              const pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit); if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => x.sign !== '#' || !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note that is not open to them is not named by its number either
-              const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
-              for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
-              pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
-              return json(res, 200, { ok: true, ...pv });
-            }
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
-            if (await isFresh(me)) {                                                 // a new account: fewer posts an hour, and fewer people named in each, written or edited
-              if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: Sx('SayANewAccountNamesFiveSourcesInANoteAtMostForI14fn', "A new account names five sources in a note at most, for its first {} days", FRESH_DAYS) });
-              if (!edit && !mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountWrites8NotesAnHourAtMostForItsFir3eyz', "A new account writes 8 notes an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
-            }
-            await social.guard(me, body.text, edit);                                 // nobody replies to, or references, a note that is not open to them, or one of somebody who blocked them
-            await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
-            const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
-            // a reply that does not say who reads it is read by whoever may read the note it answers (readers.js), unless its writer made it public
-            // and a program that changes a note keeps it to its readers where its words leave them out
-            const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
-            const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
-            if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
-            beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
-            console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
-            // an AI app or agent the post references answers it, whether the post is new or edited (Shervin, 13 December, 11:36 pm:
-            // "make sure that everything works consistently whether in creation or in editing"); an edit asks only the ones it
-            // added (done.added), so a reference already there is not asked again
-            // Send Preview: the posts of their context its writer left out for this one post, written before any AI is asked (sendpreview.js)
-            if (Array.isArray(body.without) && body.without.length && !me.viaKey) { try { await ai.leaveOut(site, me, done, body.without); } catch (e) { console.error('[sendpreview] ' + quiet(e)); } }
-            if (!edit || (done.added && (done.added.users.length || done.added.posts.length))) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; if (done.asks.stopped) done.stopped = done.asks.stopped; if (done.asks.held && done.asks.held.length) done.held = done.asks.held; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
-            return json(res, 200, { ok: true, ...done });
-          } catch (e) {
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/messages') {                                               // a direct or group message: a post limited to the members of its chat
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          if (!mayMessage(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of messages in one hour. Try again a little later") });
-          if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) return json(res, 429, { ok: false, error: Sx('SayANewAccountSends12MessagesAnHourAtMostForIts8yy1', "A new account sends 12 messages an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
-          try {
-            const done = await api.sendMessage(site, me, body);
-            beat.at = 0;
-            console.log('[message] member ' + me.id + ' sent #' + done.hashtag + ' in ' + done.chains + ' chains' + (done.limited ? ', limited' : ''));
-            try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); }      // an AI a member of the chat is connected to, referenced in it, answers in the chat
-            return json(res, 200, { ok: true, ...done });
-          } catch (e) {
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/ai/read' || url === '/api/ai/things') {      // a post read before it is published, on its writer's own key: what it names; and what they chose of it, each a user to reference
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = url === '/api/ai/read' ? await ai.readDraft(site, me, body) : await ai.draftThings(site, me, body); if (done.made) beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] a draft was not read: ' + quiet(e)); return json(res, 200, { ok: true, none: 'error', things: [], posts: [] });
-          }
-        }
-        if (url === '/api/ai/translate') {                                            // a post put into another language by the member's own AI
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.translate(site, me, body); beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/inbox/done') {                                                  // a conversation a connection brought in is done, or pending again: said by a person signed in, never through a key
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await inbox.mark(site, me, body); if (done.changed) menuCount.forget(me); return json(res, 200, done); }      // the left menu's number for Messages counts the pending ones
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); console.error('[inbox] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }); }
-        }
-        if (url === '/api/inbox/act' || url === '/api/inbox/summary' || url === '/api/inbox/translate' || url === '/api/inbox/primary') {      // Messages (Shervin, 14 December 2026, 5:40 pm): read, priority, star, snooze, assign; a summary or a translation made with the member's own AI app; their primary language
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try {
-            const done = url === '/api/inbox/act' ? await inbox.act(site, me, body) : url === '/api/inbox/summary' ? await inbox.summarize(site, me, body) : url === '/api/inbox/translate' ? await inbox.translate(site, me, body) : await inbox.setPrimary(site, me, body);
-            if (done.changed) menuCount.forget(me);
-            return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof pub.Say || (ai.Refuse && e instanceof ai.Refuse)) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/msg/send' || url === '/api/msg/call' || url === '/api/msg/line') {      // a thread answered, a call placed, a number switched over or back: by a person signed in, never through a key
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = url === '/api/msg/send' ? await messaging.send(site, me, body) : url === '/api/msg/call' ? await messaging.call(site, me, body) : await messaging.line(site, me, body);
-            if (url === '/api/msg/send' && done && done.ok && body.thread) inbox.act(site, me, { thread: body.thread, do: 'read' }).catch(() => {});      // answered here: read
-            return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof messaging.Refuse || e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[msg] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/pms/serve') {      // an administrator sets the site they are on to use a connection for its own texts, email and files, or takes that back (apps/3900164.siteuses.js)
-          if (!me || me.viaKey) return json(res, me ? 403 : 401, { ok: false, error: me ? Sx('SayWhichConnectionASiteUsesIsSetByAPersonSigned08eq', "Which connection a site uses is set by a person signed in on the site, never through a key") : Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from });
-            awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {});
-            return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof uses.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof uses.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[uses] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/pms/act') {      // a member approves or declines what an AI app proposed through one of their connections: only a person signed in on the site, never a key or an agent
-          if (!me || me.viaKey) return json(res, me ? 403 : 401, { ok: false, error: me ? Sx('SayAProposalIsApprovedByAPersonSignedInOnTheSit5ddv', "A proposal is approved by a person signed in on the site, never through a key") : Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await acts.decide(me, { post: Number(body.post), n: Number(body.n), approve: body.approve === true }); beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[acts] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit' || url === '/api/pms/mapcustom' || url === '/api/pms/customaudit') {      // a member's connection to a PMS: its pair tried and kept, what it holds counted, brought in, the connection removed
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, { ...body, origin: cameAt(req) })      // (the address an app's maker sends the member back to is this site's own, never one the page names)
-            : url === '/api/pms/signin' ? await pms.signin(site, me, { ...body, origin: cameAt(req) })
-            : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
-            : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
-            : url === '/api/pms/customaudit' ? await pms.auditCustom(site, me, body.listing, true)      // one listing read again from its PMS where the two differ (15 December 2026)
-            : url === '/api/pms/mapcustom' ? await pms.mapCustom(site, me, body)      // a custom field mapped to another user, and its values moved with it (14 December 2026)
-            : url === '/api/pms/permit' ? await pms.permit(site, me, body)      // what a connection does with each kind its app holds: none, read, or read and write (Shervin, 9 December)
-            : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
-            : url === '/api/pms/settings' ? await pms.settings(site, me, body)      // a pricing tool's settings for one listing: asked for, shown old beside new, and sent once an administrator confirms
-            : (await messaging.leaving(site, me, body.connection), await pms.remove(site, me, body))); }      // (a number still answered on Mench is given back first)
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[pms] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/ai/share') {      // a member shares a connection of theirs with a workspace, or stops: signed in on the site, never through a key
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.share(site, me, body); beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/ai/hashtag') {      // a hashtag the member's own AI suggests for the post about to be published, where their AI feature for it is on (ai.js, tagDraft)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await ai.tagDraft(site, me, body)); }
-          catch (e) { console.error('[ai] a hashtag for a draft: ' + quiet(e)); return json(res, 200, { ok: true, none: 'answer' }); }      // the post is named from its title all the same
-        }
-        if (url === '/api/ai/feature') {      // AI Settings: a member's choice for one AI feature: who does it for them, or nobody (apps/3895805.js)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them'); return json(res, 200, { ...done, autos: await ai.writingFeatures(me).catch(() => undefined) }); }
-          catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/ai/limit') {      // AI Settings: a member's limit on one AI app or one model, set, changed or taken off (@AIAppBudget, @AIModelBudget)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.setLimit(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' set their limit on @' + done.to + ' to ' + (done.value ? 'US$' + done.value : 'none')); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/ai/again') {      // the AIs a note asked that did not answer, asked once more by whoever wrote it (ai.js, askOnceMore)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          try { return json(res, 200, await ai.askOnceMore(site, me, body && body.post)); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/ai/best') {      // the answer its asker picks as the best of those their post was given (@BestAnswer)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.pickBest(site, me, body); beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/packs/copy') {      // a pack copied (brief.js): each post it bundles written again as this member's own, joined to its original with a Post Copy link, then the pack itself leading to the copies
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const t = (await pub.types(q)).byId.get(32247), mark = t && t.sign === '#' ? t.prefix + t.sign : '';
-            if (!mark) return json(res, 400, { ok: false, error: Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This ledger has no link for a copy of a note, so a pack cannot be copied here") });
-            const plan = await ai.brief.packCopy(me, body.post, mark);
-            if (!plan) return json(res, 404, { ok: false, error: Sx('SayThatPackDoesNotExistOrIsNotOpenToYou6yn7', "That pack does not exist, or is not open to you") });
-            if (plan.of.mine) return json(res, 400, { ok: false, error: Sx('SayThatPackIsYoursAlready', "That pack is yours already") });
-            if (!plan.of.items.length) return json(res, 400, { ok: false, error: Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, skills, memories or documents you can read") });
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
-            const tags = new Map(), wrote = [];
-            for (const x of plan.posts) {
-              await social.guard(me, x.text, x.of);
-              const done = await pub.publish(pool, q, { site, me, text: x.text });
-              tags.set(x.of, done.hashtag); wrote.push(done.hashtag);
-            }
-            // the pack itself, once: a copy this member made of it before is kept, and leads on to the new copies as well
-            const [had] = await q(`SELECT p.id, p.hashtag FROM mench.links c JOIN mench.posts p ON p.id = c.post_in WHERE c.type = 32247 AND c.post_out = $1 AND p.creator = $2 AND c.user_in IS NULL AND c.user_out IS NULL ORDER BY c.id LIMIT 1`, [plan.of.id, me.id]);
-            const text = plan.packText(tags);
-            await social.guard(me, text, plan.of.id);
-            const mine = await pub.publish(pool, q, had ? { site, me, text, edit: String(had.id) } : { site, me, text });
-            beat.at = 0; console.log('[post] member ' + me.id + ' copied the pack #' + plan.of.post + ' as #' + mine.hashtag + ': ' + wrote.length + ' posts written, ' + plan.kept.length + ' theirs already');
-            return json(res, 200, { ok: true, hashtag: mine.hashtag, wrote: wrote.length, kept: plan.kept.length });
-          } catch (e) {
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/skills/import') {      // a SKILL.md somebody brings (brief.js): written as a post of theirs that mentions @AISkills, as if they had typed it
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const text = await ai.brief.skillPost(me, body.md, body.private === true);
-            if (!text) return json(res, 400, { ok: false, error: Sx('SayThatDoesNotReadAsASKILLMdItNeedsANameInItsHe70cl', "That does not read as a SKILL.md: it needs a name, in its head or as its first heading") });
-            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later") });
-            await social.guard(me, text);
-            const done = await pub.publish(pool, q, { site, me, text });
-            beat.at = 0; console.log('[post] member ' + me.id + ' brought in the skill #' + done.hashtag);
-            return json(res, 200, { ok: true, hashtag: done.hashtag, id: done.id });
-          } catch (e) {
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect') {      // a member's connection to an AI app: made with a key, given another, its model changed, removed
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : await ai.disconnect(site, me, body);
-            beat.at = 0; return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-          }
-        }
-        if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, made from its title
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          return json(res, 200, { ok: true, ...(await api.naming(site, body, me)) });
-        }
-        if (url === '/api/shown') {                                                   // suggestions of who to follow were listed to a member: written as List User
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          return json(res, 200, await social.listed(site, me, body));
-        }
-        if (url === '/api/agreements/remove') {                                       // a signature taken back, by the post's author, one of its administrators or the member who signed: voided
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await agreements.remove(site, me, body.id); beat.at = 0; return json(res, 200, done); }
-          catch (e) { if (e instanceof agreements.Refuse) return json(res, 403, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/drive/remove') {                                            // a shortcut taken out of the member's Drive: their own link is voided
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await drive.remove(site, me, body.id); beat.at = 0; return json(res, 200, done); }
-          catch (e) { if (e instanceof drive.Refuse) return json(res, 403, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          // `load` (Shervin, 12 December): the page or the window arrived, which is a view of its app every time (View App).
-          // What it opened on is a view by the rule of a visit, as before; each chain says the app in hand, the one it was seen in.
-          const done = body.user || body.post || !body.load ? await social.seen(site, me, body) : { ok: true, chains: 0 };
-          // a post opened as a sheet, a document or a presentation is kept in the member's Drive, and shows that shortcut under it from then on (apps/5990204.js).
-          // Written through that app, and on its own: a view that cannot be written never keeps it from being remembered.
-          if (body.load && body.post && drive.OPENS.includes(String(body.app || '').toLowerCase())) { const via = await appDir.find(body.app).catch(() => 0);
-            done.chains += (await applayer.as(via || applayer.now(), () => drive.opened(site, me, body.post, String(body.app).toLowerCase())).catch(e => { console.error('[drive] a shortcut was not written: ' + quiet(e)); return { chains: 0 }; })).chains; }
-          if (body.load) { const app = (await appDir.find(body.app).catch(() => 0)) || applayer.now(); if (app) done.chains += (await applayer.as(app, () => social.loaded(site, me, app))).chains; }
-          if (done.chains) beat.at = 0;
-          return json(res, 200, done);
-        }
-        if (url === '/api/website') {                                                 // proving a website is the member's own
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await website(site, me, body)); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/allmodels/key' || url === '/api/allmodels/read') {           // the index's sources: an administrator connects Artificial Analysis, or has them read again now
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try {
-            if (url === '/api/allmodels/key') { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); beat.at = 0; return json(res, 200, done); }
-            if (!me.admin) return json(res, 403, { ok: false, error: Sx('SayOnlyAnAdministratorHasTheSourcesReadAgain', "Only an administrator has the sources read again") });
-            if (Date.now() - (models.readAt || 0) < 600000) return json(res, 400, { ok: false, error: Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later") });
-            models.readAt = Date.now(); const done = await models.collect(site, me); beat.at = 0; return json(res, 200, { ok: !done.error, ...done });
-          } catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/calendar/settings') {                                         // Calendar: a member's choice for one of its settings (apps/44349.js; Shervin, 14 December 2026, 4:55 pm)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, await calendar.choose(site, me, body)); }
-          catch (e) { return json(res, 400, { ok: false, error: e.message }); }
-        }
-        if (url === '/api/tasks/checkoutsync') {                                       // the checkout cleaning tasks synced now, by hand, as the member (checkout.js); `loop`: one of theirs that the tasks answer; `dry`: what it would do
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          // by the writer's authority (Shervin, 12 December, 1:46 pm: "everything needs to be restricted to the SuperpowerOfIdeation unless stated otherwise")
-          if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return json(res, 403, { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") });
-          try {
-            const tag = String(body.loop || '').replace(/^#/, '');
-            if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) return json(res, 403, { ok: false, error: Sx('SayOnlyALoopOfYourOwn', "Only a loop of your own") });
-            return json(res, 200, await checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days }));
-          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/genieai') {                                                   // Genie AI: a turn of its chat, an answer sent or set aside, a project's switch (apps/7704294.js; Shervin, 16 December 2026, 1:44 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await genie.act(site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse || e instanceof ai.Refuse || e instanceof messaging.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/skills') {                                                    // Skills: one skill, written as the member, kept to its project (apps/7704290.js; Shervin, 16 December 2026, 1:44 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await skills.add(site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/unassign') {                                                  // Unassign: the check, run by hand (apps/7703989.js; Shervin, 16 December 2026, 1:48 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await unassign.act(site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/domains/make' || url === '/api/domains/check' || url === '/api/domains/close') {      // Domains: a member's own site under their own domain (apps/7763693.js; Shervin, 22 December 2026, 1:30 pm)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const verb = url.slice(13); if (verb === 'check' && !mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute"));
-            const done = verb === 'check' ? await domains.check(me, body) : await domains[verb](site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) { if (e instanceof domains.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/supplyorders') {                                              // Supply Orders: one order, written as the member (apps/7703601.js; Shervin, 16 December 2026, 12:56 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await supplyOrders.add(site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/contextserver/remember') {                                    // Context Server: one memory sent back by an app outside Mench, through a key that may write (apps/7694841.js)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ctxServer.remember(site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/contextserver') {                                             // Context Server: a kind turned on or off, what would be given for some words, the member's instructions and skills as a file. Only by the member signed in on the site
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await ctxServer.act(site, me, body, whereOf(req)); if (done.ok && body.do === 'set') { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/shareresults') {                                              // Share Results: what would be shared, a copy shared with whom its member chooses, one taken back (apps/7694844.js)
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await shareApp.act(site, me, body); if (done.ok && body.do !== 'read') { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-          catch (e) { if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/context') {                                                   // Context: a user's context switched on or off for the member's AIs, a post of theirs rewritten by their model, a new version kept (apps/7723776.js)
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await contextApp.act(site, me, body); if (done.ok && (body.do === 'make' || done.chains)) beat.at = 0; return json(res, 200, done); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/aiedit') {                                                    // AI Edit: the window as it opens, and a new version asked of the member's own model (aiedit.js); the reply itself is published through /api/posts
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await aiEdit.act(site, me, body); if (done.ok && body.do === 'make') beat.at = 0; return json(res, 200, done); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/distill') {                                                   // Distill: what would be read, a distillation asked of the member's own model, the pieces they tick kept, one taken off their list (apps/7694817.js)
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await distillApp.act(site, me, body); if (done.ok && body.do !== 'read') { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/customagents') {                                              // Custom Agents: a member makes an agent, chooses its model, turns its notebook on or rewrites it, removes it (apps/7694826.js)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await ai.agents.act(site, me, body); beat.at = 0; return json(res, 200, done); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/contexthub') {                                                // Context Hub: a member switches one post of context off, or on again (apps/7694814.js; Shervin, 15 December 2026)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, body && body.keep ? await ai.hub.keep(site, me, body.keep) : body && body.until ? await ai.hub.until(site, me, body) : body && body.add ? await ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body && body.thread ? await ai.hub.threadSet(site, me, body) : await ai.hub.set(site, me, body)); }      // (with `add`: what can be done to make a post context, or a pin written; apps/7694814.js)
-               // (with `thread`: their own words for a conversation's memory, or the posts pinned to it)
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/sendpreview') {                                               // Send Preview: what a draft would be answered with, before it is published (sendpreview.js; Shervin, 18 December 2026). No model is asked and nothing is written
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, await ai.previewDraft(site, me, { text: body && body.text, without: body && body.without })); }
-          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/duplicatecontacts') {                                         // Duplicate Contacts: the users an administrator chose are merged or set apart (apps/7704966.js; Shervin, 16 December 2026, 4:07 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, await dupes.submit(site, me, body)); }
-          catch (e) {
-            if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-          finally { beat.at = 0; profileCounts.clear(); report.memo.clear(); menuCount.forget(me); }      // whatever was written before it stopped is read afresh, as after any merge
-        }
-        if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          // a reimbursement a member adds is theirs to add, whoever runs the project (apps/7687070.reimburse.js; until 16 December 2026, 4:29 am the app Expenses)
-          try { const done = body && body.do === 'reimburse' ? await payroll.reimburse(site, me, body) : await payroll.act(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/teams') {                                                 // Teams: everything that is changed about one (apps/5734145.js), and which of them a connection belongs to (apps/3900164.js)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          // a team user added to a project or taken out of it is Payroll's (apps/7687070.js), as the team is who a payroll pays
-          // (list: the page asks for the teams as they then stand, in the same answer)
-          try { const r = body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body);
-            return json(res, 200, body.list === true && r && r.ok ? { ...r, now: await teamsApp.list(me) } : r); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url.startsWith('/api/geniebilling/')) {                                     // Genie Billing: a card added, ordered or removed, an invoice paid, an administrator's switch
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com', origin = (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host, what = url.slice(18);
-          try {
-            return json(res, 200, what === 'card/start' ? await genieBilling.cardStart(site, me, body, origin) : what === 'card/done' ? await genieBilling.cardDone(site, me, body) : what === 'card' ? await genieBilling.card(site, me, body)
-              : what === 'pay' ? await genieBilling.pay(site, me, body) : what === 'admin' ? await genieBilling.admin(site, me, body) : { ok: false, error: Sx('SayThereIsNothingAtThatAddress', "There is nothing at that address") });
-          } catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            if (e && e.kind) return json(res, 400, { ok: false, error: String(e.message || '').slice(0, 300) });      // what Stripe said, in its own words
-            throw e;
-          }
-        }
-        if (url === '/api/channels/read' || url === '/api/channels/task') {            // Ratings: read what lies behind them (a run on the member's own AI key), and what is done with a task it suggested
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, url === '/api/channels/task' ? await ratingsRead.task(site, me, body) : { ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/people/genie') {                                             // Genie on or off for team users, home owners and vendors (portfolio.js; Shervin, 13 December, 7:38 pm): by a member signed in on the site, never through a key
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await portfolio.setPeopleGenie(site, me, body); if (done.chains) beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/licenses') {                                                 // Licenses: a license changed where its PMS takes the change, or every license synchronized with the PMS (portfolio.js setLicense, syncLicenses; Shervin, 14 December 2026, 2:29 am): by a member signed in on the site
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = body.do === 'sync' ? await portfolio.syncLicenses(site, me) : await portfolio.setLicense(site, me, body); if (done.changed || (done.started && done.started.length)) { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/listingchannels') {                                          // Channels: a channel activated for the project, or a cell set N/A or counted (portfolio.js setChannels; Shervin, 13 December 2026, 10:37 pm): by a member signed in on the site, never through a key
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await portfolio.setChannels(site, me, body); if (done.changed) { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/listings/genie') {                                           // Genie on or off for listings (portfolio.js): by a member signed in on the site, never through a key
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await portfolio.setGenie(site, me, body); if (done.chains) beat.at = 0; return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/background/run' || url === '/api/background/pause') {      // a background job run once now, paused or set going again, by an administrator (apps/6172865.js)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await backgroundDo(site, me, body, url.endsWith('/run') ? 'run' : 'pause')); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/loops/run') {                                               // a loop run once now, by its writer
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await loopNow(me, body)); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/loops/pause') {                                             // a loop paused, or set going again, by its writer
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await loopPause(site, me, body)); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/drafts') {                                                  // keeping a post for later, setting its time, or taking a draft back
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await draftSave(site, me, body)); }
-          catch (e) { if (e instanceof pub.Say || (e && e.name === 'Say')) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/react') {                                                   // an emoji on a message of a chat
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await api.react(site, me, body)); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/menuwidth') {                                               // how wide the member keeps a second menu, kept on their profile
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await widthSave(site, me, body)); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/newnote') {      // who reads the note being written, chosen: where the member's next new note starts, on every device (apps/44403.js)
-          try { return json(res, 200, await newNote.choose(site, me, body.who)); }
-          catch (e) { if (e instanceof social.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/act' || url === '/api/report') {                            // one press: like, save, follow, subscribe, mute, block; and a report
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const done = url === '/api/act' ? await social.act(site, me, body) : await social.report(site, me, body);
-            beat.at = 0;
-            return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof social.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/fork/make') {                                              // a fork inside this database, under a postfix (apps/5705313.js): an administrator's, signed in on the site
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          if (!isAdmin(me)) return json(res, 403, { ok: false, error: Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by an administrator") });
-          const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
-          if (made.ok) console.log('[fork] made by member ' + me.id + ' under the postfix ' + made.postfix);
-          res.setHeader('cache-control', 'no-store'); return json(res, made.ok ? 200 : 400, made);
-        }
-        if (url === '/api/mydata') {                                                 // My Data: an import begun, what the ledger holds of it already, or one taken back (asked once more)
-          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { res.setHeader('cache-control', 'no-store');
-            return json(res, 200, body.begin ? await myData.begin(site, me, body.begin) : body.have ? await myData.have(site, me, body.have) : body.remove ? await myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") });
-          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/loginas') {                                                // Login As: sign out, and in as another member (Shervin, 13 December, 11:08 pm)
-          if (!me || viaKey || me.viaKey || me.viaLoop || req.headers['x-mench-ticket']) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site' || !/^application\/json/i.test(String(req.headers['content-type'] || ''))) return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { res.setHeader('cache-control', 'no-store'); const r = await loginAs(site, me, body); res.setHeader('set-cookie', [r.cookie, r.back]); return json(res, 200, { ok: true, handle: r.handle }); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 403, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/loginas/back') {                                           // Back to me: the member who signed in as this one, signed in again as themselves
-          if (!me || viaKey || me.viaKey || me.viaLoop || req.headers['x-mench-ticket']) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site' || !/^application\/json/i.test(String(req.headers['content-type'] || ''))) return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { res.setHeader('cache-control', 'no-store'); const r = await loginAsBack(site, req, me); res.setHeader('set-cookie', [r.cookie, BACK_GONE]); return json(res, 200, { ok: true, handle: r.handle }); }
-          catch (e) { if (e instanceof pub.Say) return json(res, 403, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { res.setHeader('cache-control', 'no-store'); const done = await vaultDo(site, me, body);
-            // a credential added, brought in, changed or removed: the number beside Credentials in the left menu is read again at once
-            // (Shervin, 14 December 2026, 12:40 am: "the current 54 credentials loaded do not show in the credentials counter in the left menu")
-            if (!body.reveal && typeof body.read !== 'string') { menuCount.forget(me); beat.at = 0; }
-            return json(res, 200, done); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/pins') {                                                   // a user or a post pinned in the member's own left menu, or taken out of it
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          if (!(await customizes(me))) return json(res, 403, { ok: false, error: await customizeNot() });
-          try { return json(res, 200, await pinSet(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/mymenu') {                                                 // the member's own left menu on this site: saved, or given up for the site's
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          if (!(await customizes(me))) return json(res, 403, { ok: false, error: await customizeNot() });
-          try { return json(res, 200, await mymenu.save(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/order') {                                                  // put who follows a user in order, or reset it
-          try { return json(res, 200, await orderSave(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url === '/api/notifications/opened') {                                  // the member opened @Notifications: what it lists is no longer new
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          beat.at = 0; return json(res, 200, await notify.opened(site, me));
-        }
-        if (url === '/api/tasks' || url.startsWith('/api/tasks/')) {                 // the task manager: a new task, a state set, a comment
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          const verb = url.slice('/api/tasks'.length).replace(/^\//, '');
-          try {
-            const done = verb === '' ? await tasks.create(site, me, body) : verb === 'state' ? await tasks.setState(site, me, body) : verb === 'answer' ? await tasks.answer(site, me, body) : verb === 'comment' ? await tasks.comment(site, me, body)
-              : verb === 'edit' ? await tasks.edit(site, me, body) : verb === 'assign' ? await tasks.assign(site, me, body) : verb === 'archive' ? await tasks.archive(site, me, body) : verb === 'duplicate' ? await tasks.duplicate(site, me, body) : verb === 'time' ? (body.remove ? await tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : await tasks.addTime(site, me, body)) : undefined;
-            if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
-            beat.at = 0;
-            console.log('[tasks] member ' + me.id + ' ' + (verb || 'new task') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + (done.chains || 0) + ' chains');
-            return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof tasks.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/reservations/new') {                                       // a booking made at the PMS: what would be made, and with `confirm` it is made (apps/3900264.reserve.js)
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, await reserve.make(site, me, body)); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/invoices') {                                               // a member's own invoices in a tree they walked: asked of PayPal again, so one paid there says so here
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, { ok: true, invoices: await asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)) }); }
-          catch (e) { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return json(res, 200, { ok: true, invoices: [] }); }
-        }
-        if (url === '/api/step') {                                                    // one step through a tree: went through, answered, picked or passed
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try {
-            const done = await discover.step(site, me, body); beat.at = 0;
-            // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (apps/7660434.js)
-            if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
-            // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (apps/43758.js).
-            // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
-            const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
-            if (inv) done.invoice = inv;
-            // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
-            // asked only of administrators, and of a post chosen in as a form is (the post is its own start)
-            if (isAdmin(me) && !me.viaKey && String(body.root || '').toLowerCase() === String(body.post || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
-              const decided = await asApp('PMSImporter', () => pms.decide(site, me, done.post)).catch(e => { console.error('[pms] a choice was not read as a decision: ' + quiet(e)); return null; });
-              if (decided) {
-                done.decided = { app: decided.app.name, decision: decided.decision };
-                // the task is done once it is decided: finished by the administrator who chose, as any task they finish is
-                await tasks.setState(site, me, { task: done.post, state: 'Finished' }).catch(e => console.error('[pms] the task #' + done.post + ' was decided but not set to Finished: ' + quiet(e)));
-              }
-            }
-            return json(res, 200, done);
-          }
-          catch (e) {
-            if (e instanceof discover.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url === '/api/connect') {                                                  // a member answers an agent that asked to connect: no, or what it may do
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          const may = body.may === 'write' ? 'write' : body.may === 'read' ? 'read' : '';
-          try {
-            if (may && (await keyList(me)).keys.filter(k => k.via === 'agent').length >= agentsOf.MOST) return json(res, 400, { ok: false, error: Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} connections, the most a member holds. End one first", agentsOf.MOST) });
-            const to = oauth.answer(await box(), String(body.r || ''), whereOf(req), me.id, may);
-            console.log('[agents] member ' + me.id + (may ? ' allowed an agent to ' + may : ' turned an agent down'));
-            return json(res, 200, { ok: true, to });
-          } catch (e) { if (e instanceof oauth.Refuse) return json(res, 400, { ok: false, gone: true, error: e.say }); throw e; }
-        }
-        if (url === '/api/keys' || /^\/api\/keys\/\d{1,18}\/remove$/.test(url)) {      // a member's own API keys: made and revoked here, signed in on the site, never with a key
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (!mayEdit(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });
-          try {
-            const done = url === '/api/keys' ? await keyMake(site, me, body) : await keyDrop(site, me, url.split('/')[3]), buf = Buffer.from(JSON.stringify(done));
-            beat.at = 0;
-            res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length });      // the one answer that carries a key: kept nowhere on the way
-            return res.end(buf);
-          }
-          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url.startsWith('/api/manage/')) {                                         // changing the ledger by hand: users, posts, and the links between users
-          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          const [, , , what, id, verb] = url.split('/');
-          if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });
-          if (what === 'user' && !id && await isFresh(me) && !mayFresh(me.id, 'source', 15)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });      // a new account: as with its notes, fewer than later
-          try {
-            const done = what === 'user' && !id ? await manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), makesUsers: !(await underPower('NewSource')) }, body)      // every member makes users while the ledger keeps New User under no superpower (Shervin, 18 December 2026); placing one under another is still an administrator's
-              : what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
-              : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
-              : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)
-              : what === 'bulk' && !id ? await manage.bulk(site, me, body)
-              : what === 'link' && !id ? await manage.addLink(site, me, body)
-              : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
-              : what === 'linkvalues' && id && !verb ? await linkValues.save(site, me, decodeURIComponent(id), body)      // Mass Edit Links: each post edited once, as the member
-              : what === 'merge' && id && !verb ? await merging.merge(site, me, decodeURIComponent(id), body)      // Merge: one user into another, confirmed
-              : undefined;
-            if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
-            beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
-            if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
-            if (what === 'merge') { profileCounts.clear(); report.memo.clear(); }
-            if (what !== 'linkvalues' && what !== 'merge') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
-              : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
-            return json(res, 200, done);
-          } catch (e) {
-            if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
-        if (url !== '/api/login/start' && url !== '/api/login/verify' && url !== '/api/signup') return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
-        if (!state.ready) return json(res, 503, { ok: false, error: state.trouble ? Sx('SaySignInIsNotAvailableRightNowTryAgainInAFewMi2n3q', "Sign-in is not available right now. Try again in a few minutes") : Sx('SaySignInIsBeingPreparedTryAgainInAFewMinutes4cnb', "Sign-in is being prepared. Try again in a few minutes") });
-        try {
-          if (url === '/api/login/start') return json(res, 200, await loginStart(site, body, from));
-          const r = url === '/api/signup' ? await signup(site, body, from) : await loginVerify(body);
-          if (r.cookie) res.setHeader('set-cookie', r.cookie);
-          return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
-        } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SaySignInIsNotAvailableRightNowTryAgainInAFewMi2n3q', "Sign-in is not available right now. Try again in a few minutes") }); }
-      }
+      if (req.method === 'POST') { const door = doorOf(url.slice(5)); return door ? await through(door, req, res, site, me) : json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }); }      // (see DOORS)
       if (url === '/api/export.json' || url === '/api/export.md') {                    // a member's own data, to keep
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
@@ -6813,17 +6364,11 @@ const serve = async (req, res) => {
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-        try {
-          const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
-            : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post'))
-            : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before'))
-            : rest[0] === 'merge' && arg('from') ? await merging.preview(site, me, arg('from'), arg('into')) : undefined;      // Merge: both users, and what a merge of one into the other would do      // Mass Edit Links: the posts that reference a user, and the value of each line
-          return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : got === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, got);
-        } catch (e) {
-          if (e instanceof manage.Refuse) return json(res, 403, { error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { error: e.message });
-          throw e;
-        }
+        const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
+          : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post'))
+          : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before'))
+          : rest[0] === 'merge' && arg('from') ? await merging.preview(site, me, arg('from'), arg('into')) : undefined;      // Merge: both users, and what a merge of one into the other would do      // Mass Edit Links: the posts that reference a user, and the value of each line
+        return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : got === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, got);
       }
       if (name === 'inbox' && rest[0] === 'languages') return json(res, 200, me ? await inbox.languages(me) : { signin: true });      // every language, and the member's primary one
       if (name === 'inbox' && rest[0] === 'translation') return json(res, 200, me ? await inbox.translationOf(me, { thread: arg('thread'), to: arg('to') }) : { signin: true });      // a thread's messages as they were translated already: no AI is asked
@@ -6835,13 +6380,8 @@ const serve = async (req, res) => {
       }
       if (name === 'msg') {                                                           // a messaging connection's numbers, what a thread can be answered with, and the numbers a new text can leave from
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        try { const got = rest[0] === 'lines' ? await messaging.lines(site, me, arg('connection')) : rest[0] === 'thread' ? await messaging.about(site, me, arg('thread')) : rest[0] === 'froms' ? await messaging.froms(site, me) : undefined;
-          return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : json(res, 200, got); }
-        catch (e) {
-          if (e instanceof messaging.Refuse || e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-          throw e;
-        }
+        const got = rest[0] === 'lines' ? await messaging.lines(site, me, arg('connection')) : rest[0] === 'thread' ? await messaging.about(site, me, arg('thread')) : rest[0] === 'froms' ? await messaging.froms(site, me) : undefined;
+          return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : json(res, 200, got);
       }
       if (name === 'mymenu') {                                                        // what the window of the member's own menu opens with
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
@@ -6858,40 +6398,24 @@ const serve = async (req, res) => {
       }
       if (name === 'customfields') {                                                  // Custom Fields: the Genie listings and the newest value of each custom field (portfolio.js customGrid; Shervin, 15 December 2026, 8:04 am)
         if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });      // values a connection brought in (door codes among them) are read by a member signed in on the site, as search reads them
-        try { return json(res, 200, await portfolio.customGrid(me)); }
-        catch (e) {
-          if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-          throw e;
-        }
+        return json(res, 200, await portfolio.customGrid(me));
       }
       if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        try { return json(res, 200, await taskMapper.page(site, me, { days: arg('days') })); }
-        catch (e) {
-          if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-          throw e;
-        }
+        return json(res, 200, await taskMapper.page(site, me, { days: arg('days') }));
       }
       if (name === 'listings' || name === 'people' || name === 'reservations' || name === 'channels' || name === 'listingchannels' || name === 'multicalendar' || name === 'licenses') {     // the apps over what PMS connections brought in (portfolio.js)
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        try {
-          const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
-            : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip'), genie: arg('genie'), source: arg('source') }))
-            : name === 'reservations' ? (rest[0] === 'new' ? await reserve.form(me, { from: arg('from'), listing: arg('listing') }) : rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
-            : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
-            : name === 'licenses' ? (rest[0] === 'holders' ? await portfolio.licenseHolders(me, { q: arg('q'), listing: arg('listing') }) : await portfolio.licenses(me, { day: arg('day') }))      // Licenses (Shervin, 14 December 2026, 12:30 am)
-            : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars (Shervin, 13 December, 7:23 pm)
-            : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
-            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
-          if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages (Shervin, 13 December, 7:23 pm)
-          return json(res, 200, got);
-        } catch (e) {
-          if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-          throw e;
-        }
+        const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
+          : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip'), genie: arg('genie'), source: arg('source') }))
+          : name === 'reservations' ? (rest[0] === 'new' ? await reserve.form(me, { from: arg('from'), listing: arg('listing') }) : rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
+          : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
+          : name === 'licenses' ? (rest[0] === 'holders' ? await portfolio.licenseHolders(me, { q: arg('q'), listing: arg('listing') }) : await portfolio.licenses(me, { day: arg('day') }))      // Licenses (Shervin, 14 December 2026, 12:30 am)
+          : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars (Shervin, 13 December, 7:23 pm)
+          : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
+          : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
+        if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages (Shervin, 13 December, 7:23 pm)
+        return json(res, 200, got);
       }
       if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
         // the maker sends everyone back to this server's one address; whoever started on another site of this server is sent
@@ -6906,25 +6430,20 @@ const serve = async (req, res) => {
         return res.end();
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'customaudit' ? await pms.auditCustom(site, me, arg('listing'), false)      // one listing's custom fields, the PMS beside Mench (15 December 2026)
+        return json(res, 200, rest[0] === 'customaudit' ? await pms.auditCustom(site, me, arg('listing'), false)      // one listing's custom fields, the PMS beside Mench (15 December 2026)
           : rest[0] === 'customfields' ? await pms.customFields(site, me, arg('connection'))      // a connection's custom fields and the users they are mapped to (14 December 2026)
           : rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator (14 December 2026)
-          : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }); }
-        catch (e) {
-          if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-          throw e;
-        }
+          : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) });
       }
       if (name === 'mine') return json(res, 200, await social.mine(me, String(arg('ids') || '').split(',')));
-      if (name === 'reports') { try { return json(res, 200, await social.reports(me, lookup, named, TITLE, bodiesFor)); } catch (e) { if (e instanceof social.Refuse) return json(res, 403, { error: e.message }); throw e; } }
+      if (name === 'reports') return json(res, 200, await social.reports(me, lookup, named, TITLE, bodiesFor));
       if (name === 'saved' && !me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
         : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say || e instanceof ai.Refuse ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
         : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'readers' ? await readers.to(rest.join('/'), me).then(async r => ({ ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }))      // who reads a reply to this note, and which AI answers it: its window says both before it is published
@@ -6946,7 +6465,7 @@ const serve = async (req, res) => {
         : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : (name === 'teams' || name === 'workspaces') ? (!me ? { signin: true } : await (rest[0] === 'project' ? payroll.projectView(me, arg('project')) : rest[0] === 'reach' ? teamsApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' }) : teamsApp.list(me, { find: arg('find'), reads: arg('reads') === '1' }))
-          .catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
+          .catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a project, its payroll (Shervin, 16 December 2026, 4:29 am)
         : name === 'payroll' ? (!me ? { signin: true } : arg('view') === 'mine' ? await payroll.history(me, { project: arg('project'), page: arg('page') })
           : arg('view') === 'form' ? await payroll.reimburseForm(me, { project: arg('project') }) : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
@@ -6962,8 +6481,8 @@ const serve = async (req, res) => {
         : name === 'duplicatecontacts' ? (!me || me.viaKey ? { signin: true } : await dupes.page(site, me, { later: arg('later') }))      // Duplicate Contacts: ten groups of users that share an email or a phone number (apps/7704966.js)
         : name === 'domains' ? (!me || me.viaKey ? { signin: true } : arg('look') !== null ? await domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() })
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
-        : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
-        : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
+        : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
+        : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'unassign' ? (!me || me.viaKey ? { signin: true } : await unassign.page(me))
         : name === 'geniebilling' ? (!me ? { signin: true } : rest[0] === 'would' ? await genieBilling.would(site, me, { from: arg('from'), to: arg('to') }) : await genieBilling.overview(site, me, { company: arg('company') }))
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
@@ -7047,11 +6566,12 @@ const serve = async (req, res) => {
       });
     });
   } catch (e) {
+    if (e instanceof pub.Say) return json(res, e.status || (e instanceof pub.Refuse ? 403 : 400), { ok: false, error: e.message });      // what is told in place of an answer
     if (e.status) return json(res, e.status, { ok: false, error: e.say });
     if (e instanceof URIError || e.code === '22021') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
     if (e.code === '57014' || /^timeout exceeded when trying to connect/.test(e.message)) return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a page's question after thirty seconds, or a read of the ledger itself after five
     console.error(String(req.url).split('?')[0], e.message);
-    json(res, 500, { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
+    json(res, 500, req.method === 'POST' ? { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") } : { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }
 };
 http.createServer((req, res) => reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res))).listen(process.env.PORT || 3000, () => { console.log('Mench is listening on port ' + (process.env.PORT || 3000) + (pool ? ', database connected' : ', no database')); start(); });

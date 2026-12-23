@@ -46,8 +46,7 @@ const N = Number;
 
 const born = require('./born');
 module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null }) => {
-  const { Say } = pub;
-  class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
+  const { Say, Refuse } = pub;
   const admin = me => { if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that")); };
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
@@ -496,5 +495,5 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     return out;
   }
 
-  return { Refuse, menus, userEditor, saveUser, createUser, addLink, unlink, removalOf, removeUser, removePost, bulk, MOST, TYPED, MANY };
+  return { menus, userEditor, saveUser, createUser, addLink, unlink, removalOf, removeUser, removePost, bulk, MOST, TYPED, MANY };
 };
