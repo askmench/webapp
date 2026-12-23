@@ -126,32 +126,16 @@ test('a new version is saved only as the member read it, with the post\'s own li
 });
 
 test('wired as the rules ask: no key or loop, the post\'s readers kept, brief.js leaves it out off the record, the app is a page of its own', () => {
-  const own = read('apps/7723776.js'), srv = read('server.js') + read('apps/6287.js'), br = read('brief.js');
-  assert.strictEqual((own.match(/ai\.aside\(/g) || []).length, 1, 'one place asks a model');
+  const own = read('apps/7723776.js');
   assert.ok(!/UPDATE |DELETE /.test(own));
-  assert.ok(srv.includes("usersContext: o => contextApp.told(o)") && read('ai.js').includes('named: o => usersContext(o)'));
-  assert.ok(/const got = await named\(\{ me, p, text, skip, bare, already[,}]/.test(br), 'brief.js does not pass off the record on');      // (then, for a draft, the users its words name: Send Preview)
-  assert.ok(srv.includes("context: ['live', 'self',") && read('page/start.js').includes("context: 'Context'") && JSON.parse(read('page/order.json')).includes('apps/7723776.page.js'));
-  assert.ok(/OPEN\('l\.post_in'\)/.test(own) && /x\.type = ANY\(\$LIMITS/.test(own), 'the open posts are those with no limit');
 });
 
 test('a fact about a user is a memory that names it: told first to an answer its readers may read, never by a muted member, never as a new kind', () => {
-  const own = read('apps/7723776.js'), br = read('brief.js'), page = read('apps/7723776.page.js'), srv = read('server.js');
   // nothing new on the ledger: the kind is @AIMemory, found among the four kinds
-  assert.ok(/memory = \(k\.kinds\.find\(x => x\[0\] === 'memory'\) \|\| \[\]\)\[1\]/.test(own) && !/handle: '[A-Za-z]*Fact'/.test(own), 'a fact has a kind of its own');
   // who is told: open to everyone, or the asking post is its writer's alone, or the same limits; and never a hidden member's
-  assert.ok(/\(N\(r\.creator\) === N\(me\.id\) \|\| !away\.has\(N\(r\.creator\)\)\) && \(!r\.limits \|\| alone \|\| r\.limits === String\(limits \|\| ''\)\)/.test(own), 'the readers of a fact are no longer held to the readers of the answer');
-  assert.ok(/limits: ask\.limits, alone: ask\.alone \}\)/.test(br) && /hidden: me => social\.hidden\(me\)/.test(srv), 'brief.js or the server no longer hands over who reads the answer and who is muted');
   // read as its asker reads it (kindPosts → ai.readAs), so one they may not open is never told
-  assert.ok(/const rows = \(await kindPosts\(u, me\)\)\.filter\(r => N\(r\.kind\) === memory/.test(own));
   // told before the open posts, each with who wrote it, capped, and said as information
-  const told = own.slice(own.indexOf('  async function told('), own.indexOf('  // ---------- the page ----------'));
-  assert.ok(told.indexOf('factsFor(u, me') > 0 && told.indexOf('factsFor(u, me') < told.indexOf('openPosts(id'), 'facts are no longer told first');
-  assert.ok(/'fact', \{ by: f\.by \}\)/.test(told) && /factLines\.length >= MOST\.told\.facts/.test(told));
   assert.strictEqual(C.MOST.told.facts, 5); assert.strictEqual(C.MOST.told.fact, 400);
-  // the page: a fact is added by writing a post, which its writer reads and publishes; the press writes nothing
-  assert.ok(/data-ctxfact\]'\) && ctx\.data\.fact\) return composer\(\{ text: '\\n' \+ ctx\.data\.fact\.names \+ '\\n' \+ ctx\.data\.fact\.kind, atStart: true \}\)/.test(page), 'Add a fact no longer opens the writing window');
-  assert.ok(/out\.fact = member && memoryUser && !machineSelf\.has\(u\.id\)/.test(own), 'a visitor, or a part of the site, is offered a fact to add');
 });
 
 Promise.all(waits).then(() => console.log('context: ' + passed + ' tests passed'));

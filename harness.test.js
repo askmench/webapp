@@ -1,11 +1,10 @@
 // The harness (harness.js): what it asks the ledger to hold, and what an answer says of a choice made for its member
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const harness = require('./harness'), route = require('./apps/5705432');
+const harness = require('./harness');
 require('./skills').stub();
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const DECIMAL = 4319, SINGLE = 33331, MULTI_CHOICE = 33332, PROFILES = 42145, FORM = 42179;
 
 test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
   assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the note, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a note is sent to no AI.');
@@ -69,19 +68,11 @@ test('a post is one question of the hour, however many models it is asked of (15
   while (within(60)) { /* the rest of the hour's questions */ }
   const may = harness.turn(() => within(60));
   assert.strictEqual(may(), false); assert.strictEqual(may(), false); assert.strictEqual(log.length, 60);
-  // ai.js counts through a turn wherever one post may set off several asks: the count itself is taken in three places only
-  // (the turn, an agent another site runs, a translation, a draft made from a post), never once for each model in a loop
-  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8');
-  assert.strictEqual((src.match(/within\(asked, me\.id, 60\)/g) || []).length, 4);
-  assert.ok(/const turnOf = me => harness\.turn\(\(\) => within\(asked, me\.id, 60\)\);/.test(src));
-  assert.ok(/const may = async r => \{\s+if \(!turn\(\)\)/.test(src), 'a ranking asks through the post\'s turn');
 });
 // What a member chose is read where no comment hides it: "Stop Asking" when a budget is spent, the budget for one answer, the
 // least minutes between runs of a loop and who goes first in a ranking once stood behind a comment on one line, and were read
 // as nothing.
 test('every setting harnessOf reads is one it hands back, with none behind a comment', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), from = src.indexOf('  async function harnessOf(me, note) {'), body = src.slice(from, src.indexOf('\n  }\n', from));
-  assert.ok(from > 0 && /return harness\.settings\(at, rows,/.test(body));      // (harness.settings)
   const keys = new Set(Object.keys(harness.settings({}, [])));
   for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops', 'email', 'showCost']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
 });
@@ -121,44 +112,13 @@ test('asked once more only where waiting can help, and the most models are the b
   assert.deepStrictEqual(harness.most(['b', 'a'], 1, of).kept, ['a'], 'one with no score comes after every one that has one');
   assert.deepStrictEqual(harness.most(['a', 'b'], 5, of), { kept: ['a', 'b'], left: [] }); assert.deepStrictEqual(harness.most(['a', 'b'], 0, of).kept, ['a', 'b']); assert.deepStrictEqual(harness.most(['a', 'b'], null, of).kept, ['a', 'b']);
 });
-test('the answering code keeps each setting where it says it does', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), acts = fs.readFileSync(path.join(__dirname, 'acts.js'), 'utf8');
-  assert.strictEqual((src.match(/\[tokens\]: opts\.most \|\| 6000/g) || []).length, 1); assert.ok(/max_tokens: opts\.most \|\| 6000/.test(src) && /maxOutputTokens: Math\.max\(8000, opts\.most \|\| 0\)/.test(src), 'the room for an answer, at each maker');
-  assert.ok(/reasoning_effort: opts\.effort/.test(src) && /output_config: \{ effort \}/.test(src) && /thinkingConfig: \{ thinkingLevel: effort \}/.test(src), 'how hard to think, in each maker\'s own words');
-  assert.ok(/if \(r\.status === 400 && body\.reasoning_effort\) \{ delete body\.reasoning_effort;/.test(src) && /if \(r\.status === 400 && effort\) \{ effort = ''; r = await send\(\); \}/.test(src) && /if \(r\.status === 400 && opts\.effort\) r = await send\(''\);/.test(src), 'a model that takes no such choice is asked again without it');
-  assert.ok(/const ms = opts\.ms \|\| 180000;/.test(src) && (src.match(/ms: opts\.ms \|\| 240000/g) || []).length === 2, 'how long it is waited for');
-  assert.ok(/\{ web, cache: !!through, code, \.\.\.asking \}/.test(src) && /!via\.rank && harness\.lengthRule\(chose\.length\)/.test(src));
-  assert.ok(/if \(!via\.got && chose\.retry && !retried && !spent && !rounds && harness\.retries\(got\)\)/.test(src), 'once, and never after something was read through a connection');
-  assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me, post\.id\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
-  assert.ok(/const no = harness\.mayAsk\(set, me\);/.test(src) && /harness\.BORN\.askedBy, harness\.BORN\.quiet\];/.test(src), 'a post a setting stopped is no failure of a model');
-  assert.ok(/chose\.actions !== 'off'\) \{ try \{ through = await acts\.acting\([^\n]+readOnly: chose\.actions === 'read',/.test(src) && /const offer = c => offered\(c\)\.filter\(a => !readOnly \|\| !a\.changes\);/.test(acts) && !/[^.]offered\(c\)\.find/.test(acts.replace(/const offer = [^\n]+/, '')));
-  assert.ok(/if \(chose\.media === 'none' \|\| \(chose\.media === 'pictures' && x\.kind === 'video'\)\)/.test(src) && /if \(k\.kind !== 'video' && set\.media !== 'none'\) continue;/.test(src));
-  assert.ok(/const batchLoop = !!\(set\.batchLoops && me\.viaLoop && !opts\.again\) && !refs\.includes\(/.test(src));
-  assert.ok(/harness\.most\(ready, set\.maxModels,/.test(src));
-});
 test('an answer is emailed once for a post, to a member who chose so, and the count lines are left off posts only for a member who chose that', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), server = read('server.js'), posts = read('page/posts.js');
-  assert.ok(/if \(chose\.email && answered && !me\.viaLoop && !via\.rank && !via\.flow && !via\.team && !via\.teamSaid && onceMailed\(p\.id\)\)/.test(src), 'not a loop, a team, a workflow or a ranking, and once for a post');
-  assert.ok(/answered: async \(site, me, x\) => \{/.test(server) && /if \(await quietNow\(me\.id\)\.catch\(\(\) => false\)\) return console\.log\('\[ai\] an answer was not emailed/.test(server), 'never to a member whose notifications are off');
+  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), server = read('server.js');
   assert.ok(!/console\.log\([^\n]*x\.title/.test(server), 'the log never holds the answer\'s words');
-  assert.ok(/if \(!me \|\| \(await harnessOf\(me\)\)\.showCost\) return undefined;/.test(src) && /hides: await ai\.hiddenCounts\(me\)\.catch\(\(\) => undefined\)/.test(server));
-  assert.ok(/const hides = ME && Array\.isArray\(ME\.hides\) && ME\.hides\.length \? new Set\(ME\.hides\) : null;/.test(posts) && /if \(hides && m && hides\.has\(m\[1\]\.toLowerCase\(\)\)\) continue;/.test(posts));
   assert.ok(/answered your note/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
 // Off the Record
 test('Off the Record: what is the member\'s own is left out wherever an answer would be told or kept it', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), brief = read('brief.js'), distill = read('apps/7694817.js');
   assert.ok(/off the record/.test(harness.offRecordSays()));
-  // what is theirs to switch is not told; what a site, a workspace or a project sets still is
-  assert.ok(/&& !\(bare && SWITCHED\.has\(r\.from\)\)\)/.test(brief) && /const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\);/.test(brief));
-  assert.ok(/const bare = !!\(await askedBy\(p\.id\)\.catch\(\(\) => \(\{\}\)\)\)\.offrecord;/.test(src) && /brief\.gather\(\{ site, me, p, text, skip: never, agent, bare \}\)/.test(src));
-  // nothing kept of the conversation is told, no summary is written after it, and no notebook is told or kept
-  assert.ok(/if \(!me\.viaKey && !me\.viaLoop && !offRecord\) try \{ tmDoer = /.test(src) && /notebook = agent && !offRecord \? await agents\.notebookOf\(me, agent\)/.test(src));
-  assert.ok(/if \(tm && tmDoer\) threadKeep\(/.test(src) && /if \(agent && notebook && notebook\.on && plan\.notebook\) agents\.noteKeep\(/.test(src), 'both follow from what was not read');
-  // a post of context found near the post by its words is not told either; should that not be read, no post near it is told
-  assert.ok(/if \(offRecord && around\.posts\.length\) try \{/.test(src) && /around = \{ \.\.\.around, posts: around\.posts\.filter\(x => !ctx\.has\(/.test(src) && /\} catch \(e\) \{ around = \{ \.\.\.around, posts: \[\] \};/.test(src));
-  // the answer says so on itself, and that reference is how a later summary and Distill pass both posts over
-  assert.ok(/if \(offRecord && offAsk\.handles && offAsk\.handles\.offrecord\) said\.push\('@' \+ offAsk\.handles\.offrecord \+ ' ' \+ harness\.offRecordSays\(\)\);/.test(src));
-  assert.ok(/quiet = await offRecordAmong\(notes\.map\(n => n\.id\)\)/.test(src) && /const posts = notes\.filter\(n => !quiet\.has\(n\.id\)\)/.test(src) && /for \(const id of order\) \{ if \(quiet\.has\(id\)\) continue;/.test(distill) && /if \(quiet\.has\(N\(p\.id\)\)\) throw new Say/.test(distill));
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

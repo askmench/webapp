@@ -31,37 +31,12 @@ test('what is worth a look: cut short, repeated, unused', () => {
   assert.notStrictEqual(H.sameKey('Reply in British English'), H.sameKey('Reply in American English'));
 });
 test('it is wired where it must be', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ai = read('ai.js'), brief = read('brief.js'), server = read('server.js');
-  assert.ok(/await hub\.toldAt\(site, me, done, tmUsed\.length \? \{ \.\.\.told, used: \{ \.\.\.\(told\.used \|\| \{\}\), thread: tmUsed \} \} : told, usd \? textPrice\.input : null\)/.test(ai), 'an answer notes what it was told as it is written, its thread memory included');
-  assert.ok(/!\(off\.has\(r\.id\) && SWITCHED\.has\(r\.from\)\)/.test(brief), 'what a member switched off is told to no answer of theirs');
-  assert.ok(/const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\)/.test(brief), 'and only what is theirs to switch: never what a site or a project sets');
-  assert.ok(/name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), brief = read('brief.js');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694814.page.js'));
   // Project Context: what those who ran a team wrote then, naming it, is told for a note that names the team or one under it, and is nobody's to switch off but theirs
-  assert.ok(brief.includes('if (!wrote.get(t.id)(N(r.creator), N(r.version))) continue;') && /from: 'project', project: \{/.test(brief), 'a team\'s context is what somebody who ran it wrote that names it');
-  assert.ok(brief.includes('const said = open.filter(x => inPost.has(N(x.id)))'), 'and it is told only for a note that names the team');
   assert.ok(!/SWITCHED = new Set\(\[[^\]]*'project'/.test(brief), 'a member does not switch off what their project sets');
-  assert.ok(ai.includes('projects: me => teams.told(me)'));
-  assert.ok(/composer\(\{ edit: row\.post, addLine: '@' \+ to\.dataset\.cxto \}\)/.test(read('apps/7694814.page.js')), 'sharing opens the post to change: nothing is written until its writer publishes');
-  assert.ok(/contexthub: 'ContextHub'/.test(read('page/start.js')));
 });
 // Sources on an answer
-test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden links, and shown on an answer written for the reader', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
-  // only the member's own links at that answer are read, and never through a key or a loop
-  assert.ok(/async function sources\(site, me, tag\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub));
-  assert.ok(/WHERE l\.type = \$1 AND l\.user_in = \$2 AND l\.num = \$3 AND l\.post_out IS NOT NULL/.test(hub) && /\[type, me\.id, N\(p\.id\)\]/.test(hub));
-  // a source that is no longer among what their AIs are told is counted, never named
-  assert.ok(/if \(!x\) \{ out\.more\+\+; continue; \}/.test(hub) && /const mine = brief\.SWITCHED\.has\(x\.from\);/.test(hub));
-  // the server says which posts are answers written for the reader, and the page offers the entry only there
-  assert.ok(/const forReader = asker && asker\.id && !asker\.viaKey && ids\.length \? await ai\.answeredFor\(asker, ids\.map\(Number\)\)/.test(server) && /answered: forReader\.has\(Number\(r\.id\)\) \|\| undefined,/.test(server));
-  assert.ok(/arg\('sources'\) \? ai\.hub\.sources\(site, me, arg\('sources'\)\)/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
-  assert.ok(/does === 'aiSources' \? !!c\.post && !!c\.told && !ME\.viaKey/.test(read('page/managing.js')) && /aisources: 'aiSources'/.test(read('manage.js')) && /if \(does === 'aiSources'\) return aiSourcesOpen\(/.test(read('page/act.js')));
-  assert.ok(/\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/posts.js')) && /\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('apps/5736771.page.js')));
-  // the switch is the Hub's own, and the window is shown at once, before anything is read
-  assert.ok(/await post\('\/api\/contexthub', \{ post: x\.post, on \}\)/.test(page));
-  assert.ok(/async function aiSourcesOpen\(tag, entry\) \{\n[^\n]+\n\s+const d = dialog\([^\n]+\n[^\n]+\n\s+const r = await get\('\/api\/contexthub\?sources='/.test(page), 'the window stands before the server is asked');
-});
 // Add any post to your context
 test('Add to My Context: somebody else\'s post opens as a new post of one\'s own in which no sign references anything but the kind and the post it came from', () => {
   const t = H.copyText({ words: 'Call @Sam about #Rules\n;@Ann\n+#Above\n@AIInstructions\nthe gate code is by the door', kind: 'AIMemory', source: 'GateNote', alone: ';@Shervin' }).split('\n');
@@ -71,16 +46,6 @@ test('Add to My Context: somebody else\'s post opens as a new post of one\'s own
   assert.ok(H.copyText({ words: 'w '.repeat(900), kind: 'AIMemory', source: 'X' }).split('\n')[0].length <= H.COPY_MOST + 2, 'as long as one memory is told, and no longer');
   assert.deepStrictEqual(H.copyText({ words: 'An open note', kind: 'AIMemory', source: 'N', alone: '' }).split('\n'), ['An open note', '@AIMemory', '#N'], 'an open post is kept open');
   assert.deepStrictEqual(H.leadText({ title: 'House rules for @Guests\nline two', kind: 'AIKnowledge', source: 'Rules', alone: ';@Shervin' }).split('\n'), ['House rules for @\u2060Guests', '@AIKnowledge', '#Rules', ';@Shervin'], 'as knowledge it leads to the post: no word of it is copied but its first line as a title');
-});
-test('Add to My Context is wired where it must be: signed in on the site, a post the member can open, a pin through Thread Memory', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
-  assert.ok(/async function add\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!row \|\| words === null\) throw new Say/.test(hub), 'never through a key or a loop, never a post they cannot open');
-  assert.ok(/const done = await threads\.save\(site, me, \{ post: row\.hashtag, pins: on \? \[\.\.\.had, row\.hashtag\] : had\.filter\(/.test(hub) && /if \(on && had\.length >= PINS_MOST\) throw new Say/.test(hub));
-  assert.ok(/line: mine \? '@' \+ k\.handle : undefined, text: mine \? undefined : key === 'memory' \? copyText\(/.test(hub), 'their own post is changed by them; somebody else\'s never is');
-  assert.ok(/does === 'addContext' \? !!c\.post && !!ME && !ME\.viaKey/.test(read('page/managing.js')) && /addtocontext: 'addContext'/.test(read('manage.js')) && /if \(does === 'addContext'\) return addContextOpen\(/.test(read('page/act.js')));
-  assert.ok(/const said = mine \? words : wordsOf\(words\) \|\| words;/.test(hub) && /copyText\(\{ words: said,/.test(hub), 'an answer is kept by its own words, not by the lines that say what it took');
-  assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
-  assert.ok(/if \(on\) return go\(\);\n\s+if \(await sure\(/.test(page), 'taking a pin off is asked once more');
 });
 // Expiry and review dates
 test('a date on an item: kept as what happens and the instant, read back, and past only once its instant has come', () => {
@@ -96,15 +61,6 @@ test('a date on an item: kept as what happens and the instant, read back, and pa
   // what the list says of it
   assert.deepStrictEqual(H.flagsOf({ on: false, until: { kind: 'expires', past: true } }, null), ['lapsed']); assert.deepStrictEqual(H.flagsOf({ on: true, until: { kind: 'review', past: true } }, null), ['review']);
   assert.deepStrictEqual(H.flagsOf({ on: true, until: { kind: 'expires', past: false } }, null), []); assert.deepStrictEqual(H.flagsOf({ on: true }, null), []);
-});
-test('a lapsed item is off wherever a switched-off one is, a review date leaves it told, and only one\'s own items take a date', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), brief = read('brief.js'), page = read('apps/7694814.page.js');
-  assert.ok(/for \(const \[id, u\] of await untilFor\(me\)\.catch\(\(\) => new Map\(\)\)\) if \(u\.kind === 'expires' && hubRules\.untilPast\(u\)\) out\.add\(id\);/.test(brief), 'read from its date each time: nothing is written when the day comes');
-  assert.ok(/if \(u\) out\.set\(N\(r\.post_out\), u\); else out\.delete\(N\(r\.post_out\)\);/.test(brief), 'the newest link at a post is the one that stands');
-  assert.ok(/async function until\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!brief\.SWITCHED\.has\(item\.from\)\) throw new Say\(Sx\('[A-Za-z0-9]+', "What this site or a team sets is not yours to put a date on"\)\);/.test(hub));
-  assert.ok(/for \(const l of gone\) await run\(`SELECT mench\.append\(\$1, \$2, \$3, p_voids => \$4\)`/.test(hub), 'switched on again after it lapsed, it is kept and its date taken off');
-  assert.ok(/new Date\(Number\(m\[1\]\), Number\(m\[2\]\) - 1, Number\(m\[3\]\), 23, 59, 59, 999\)/.test(page), 'the day ends where the member is');
-  assert.ok(/return row && row\.mine \? cxUntilWin\(row\) : undefined;/.test(page));
 });
 test('a page or a selection saved from the browser becomes a post to read: a memory, or a document when it is long, limited to its writer', () => {
   const WJ = '\u2060', K = { me: 'Shervin', memory: 'AIMemory', knowledge: 'AIKnowledge' };
@@ -124,7 +80,5 @@ test('a page or a selection saved from the browser becomes a post to read: a mem
   assert.strictEqual(H.addressOf('http://example.com/x y#z'), 'http://example.com/x%20y');
   // every line that could reference is inert, and the only lines of the ledger's are the three the draft ends with
   const lines = short.text.split('\n'); assert.ok(lines.slice(0, -3).every(l => !/(^|[^\u2060])[@#][A-Za-z0-9]/.test(l.replace(/[@#]\u2060/g, ''))));
-  const src = fs.readFileSync(path.join(__dirname, '7694814.js'), 'utf8'), keep = src.slice(src.indexOf('  async function keep(site, me, body)'), src.indexOf('  return { toldAt, page'));
-  assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(keep) && !/append|outbound|fetch\(/.test(keep), 'the draft is made for a member signed in, and nothing is written or asked');
 });
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');

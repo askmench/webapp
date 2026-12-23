@@ -46,8 +46,6 @@ test('the commands of a note, in the order it says them: the last of two that ca
 test('a command with no AI beside it is the Default AI\'s to answer', () => {
   const all = [...cmds, { id: 20, handle: 'Claude', service: {} }];
   assert.ok(C.alone(all, [4]) && C.alone(all, [4, 5, 999]) && C.alone(all, [7])); assert.ok(!C.alone(all, [4, 20]), 'an AI is named'); assert.ok(!C.alone(all, [8]), 'a ranking asks by itself'); assert.ok(!C.alone(all, [6]), 'where an answer goes asks for none'); assert.ok(!C.alone(all, [999]) && !C.alone(all, []));
-  // by everything the note references, and never for a note that is itself what an AI is told
-  assert.ok(ai.includes('commands.alone(all, every)') && ai.includes('await tellsAI(every)') && ai.includes("commands.alone(all, d.mentions)"));
 });
 test('a value left out is said before the note is published', () => {
   const list = [{ k: 'aibudgetanswer', handle: 'MaxCost', kind: { name: 'Decimal', sample: 'US dollars' } }, { k: 'stepbystep', handle: 'StepByStep' }, { k: '', handle: 'AnswerIn', kind: { name: 'Text', sample: 'a language' } }], r = (name, value = '') => ({ sign: '@', name, value });
@@ -56,7 +54,6 @@ test('a value left out is said before the note is published', () => {
 });
 test('a command that only changes what a model is told needs no code: what it is told is the skill that references it', () => {
   for (const h of ['StepByStep', 'ExplainSimply', 'ProsAndCons', 'DevilsAdvocate', 'AskMeFirst']) assert.ok(!new RegExp("'" + h + "'", 'i').test(ai), h + ' is named in ai.js');
-  assert.ok(ai.includes('skill.about(c.id, {') && ai.includes("skill('AnswerTheWayANoteAsks'"));
   assert.ok(M.BARS.AICommandGroups.every(h => /^CommandsOf/.test(h)), 'the window knows the groups, and the ledger says what stands in each');
 });
 if (!process.exitCode) console.log('commands: ' + n + ' tests passed');

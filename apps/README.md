@@ -107,7 +107,7 @@ So:
 | 3900242 | **Listings** `@Listings`<br>an app of the App Store | `3900242.page.js` its part of the page, and the window one listing opens in, from wherever it is named<br>`3900242.menus.js` its menus on the ledger |
 | 5699101 | **People** `@People`<br>an app of the App Store | `5699101.page.js` its part of the page, and the window one person opens in<br>`5699101.menus.js` its menus on the ledger |
 | 6287 | **App Store** `@apps`<br>the list every app stands under | `6287.js` every app, and how each stands<br>`6287.page.js` its page, the window an app that works on a note or a source opens, and the line that keeps the site on a phone |
-| 7268 | **Duplicate Sources** `@DuplicateSources`<br>a hidden app | `7268.page.js` its part of the page |
+| 7268 | **Duplicate Sources** `@DuplicateSources`<br>a hidden app | `7268.js` the sources that share a name<br>`7268.page.js` its part of the page |
 | 3901319 | **First Steps** `@FirstSteps`<br>a hidden app | `3901319.js` the steps, and which are done<br>`3901319.page.js` its part of the page |
 | 14565 | **Home** `@Home`<br>an app of the App Store | `14565.page.js` the first page of a site: its own notes as a tree, and what is new |
 | 4269 | **Login / Register** `@login`<br>a hidden app | `4269.js` a code by email or text, the signed cookie, and somebody new<br>`4269.page.js` signing in, and a new member's first profile<br>tests: `4269.test.js` |

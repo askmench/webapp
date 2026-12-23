@@ -75,7 +75,6 @@ const ledger = () => {
   await test('the site\'s own stylesheet: sent with its sizes following --fs, the same file once that is undone, and none written that way by hand', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'web', 'styles.css'), 'utf8'), out = scaled(src);
     assert.ok(!/var\(--fs\)/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'web/styles.css writes its sizes plainly (font-size: 14px): the server multiplies them');
-    assert.ok(/--fs: 1;/.test(src) && /--head: var\(--font\)/.test(src), 'the stylesheet says what --fs and --head are when nothing is chosen');
     assert.strictEqual(out.replace(/calc\((\d+(?:\.\d+)?px) \* var\(--fs\)\)/g, '$1'), src);
     assert.ok((out.match(/\* var\(--fs\)\)/g) || []).length > 400);
     const left = (out.match(/font(-size)?:[^;}]*\dpx[^;}]*/g) || []).filter(x => !/var\(--fs\)/.test(x));

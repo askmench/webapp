@@ -1207,7 +1207,6 @@ async function shapes(roots) {
   return new Map(roots.map(id => [String(id), shapeMemo.get(String(id))]));
 }
 const { measure } = require('./shape');
-const REPORT_KINDS = new Set(['sourceduplicates']);      // Duplicate Posts, Icon Search and Tree Lister left the ledger with their pages
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -1384,27 +1383,6 @@ const api = {
     return null;
   },
   mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL`,
-  // The apps of the old platform that read what the ledger already holds, built as one kind of page: a table read live
-  // from the ledger, with the app's own name and description. Posts behind a limit are never listed. { app, cols, rows:
-  // [[cell, ...]], note, input } where a cell is words, or { t, h } (words that lead to an address).
-  async report(site, kind, { post, q: words } = {}, me) {
-    const key = String(kind || '').toLowerCase(), at = h => ({ t: '@' + h, h: '/@' + h });
-    // Authority: a report reads the whole ledger, so it is for an administrator or a member who holds @SuperpowerOfIdeation,
-    // asked on the site. Nobody else is told a row, and an API key is not enough.
-    if (REPORT_KINDS.has(key) && !(isAdmin(me) || (!!me && !me.viaKey && !me.viaLoop && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))))
-      return { cols: [], rows: [], locked: true, note: Sx('SayThisReportReadsTheWholeLedgerItIsForMembersW02nf', "This report reads the whole ledger: it is for members who hold the superpower of Ideation") };
-    const memo = report.memo.get(key + ':' + (post || '') + ':' + (words || ''));
-    if (memo && memo.key === beat.v) return memo.data;
-    let data = null;
-    if (key === 'sourceduplicates') {                 // users with the same name
-      const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.users u
-        WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$'${quietUsers('u', '')} GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
-      data = { cols: [Sx('SayName', "Name"), Sx('SaySources', "Sources"), Sx('SayHandles', "Handles")], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: Sx('SaySourcesThatShareANameLetterForLetterCaseAsid1swo', "Sources that share a name, letter for letter (case aside): the 300 most repeated. Photos, videos and the site's own texts (@Words) are left out.") };
-    } else return null;
-    report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
-    if (report.memo.size > 300) report.memo.clear();
-    return data;
-  },
   // who a member takes messages from without being asked: the users they follow, and the ones they accepted
   async welcomeFrom(me) {
     const types = [social.TYPE.follow, ...(social.TYPE.acceptMessages ? [social.TYPE.acceptMessages] : [])];
@@ -2388,6 +2366,7 @@ async function widgetsFor(site, me) {
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
+const sourceTwins = require('./apps/7268')({ holds, isAdmin, pulse: () => beat.v, q, quietUsers });      // Duplicate Sources: the sources that share a name
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, isAdmin, pms, pool, portfolio, present,
@@ -2530,7 +2509,6 @@ Object.assign(api, require('./apps/5736774')({ CARD, COUNTS_ONLY, EMAIL, FILE_SE
   OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, teamsApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
-const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 const aiContext = (...a) => api.aiAround(...a);
 // A file's address as a page reads it: an encrypted one (a file of a limited post) is read from the site the reader is on (its address on the ledger names
@@ -2897,7 +2875,7 @@ function ticketed(req) {                                // null: no ticket · fa
   if (t && t.until > Date.now()) req.menchApp = t.app || 0;      // the app of the door it came through (the API): kept with the ticket, never read from the request
   return t && t.until > Date.now() ? t.me : false;
 }
-const { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs,
+const { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
   apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
   legend, made, mayEdit, pathOf, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
@@ -3141,7 +3119,7 @@ const DOORS = new Map(Object.entries({
     'calendar/settings': (site, me, body) => calendar.choose(site, me, body), 'tasks/checkoutsync': checkoutSync,
     payroll: async (site, me, body) => { const done = await (body.do === 'reimburse' ? payroll.reimburse(site, me, body) : payroll.act(site, me, body)); payroll.forget(me); return done; },
     // an administrator's own
-    duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); report.memo.clear(); }),      // the groups a page confirmed, each merged as Merge does it
+    duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); sourceTwins.forget(); }),      // the groups a page confirmed, each merged as Merge does it
     'pms/act': (site, me, body) => acts.decide(me, { post: Number(body.post), n: Number(body.n), approve: body.approve === true }),
     'pms/serve': async (site, me, body) => { const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from }); awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
     'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
@@ -3189,6 +3167,130 @@ async function through(door, req, res, site, me) {
   if (COUNTED.has(door.name)) menuCount.forget(me);
   if (done && done.chains && !UNSAID.has(door.name)) console.log('[' + door.name + '] member ' + me.id + (door.rest.length ? ' ' + door.rest.join(' ') : '') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + done.chains + ' chains');
   return json(res, 200, done);
+}
+/* ---------- the reads: what each address gives (GET), and whom it answers ----------
+   Whom it answers:
+     anyone    whoever asks, signed in or not
+     member    whoever is signed in, a program with a member's key, and a loop. Anybody else is told to sign in, and a page shows its sign-in
+     here      whoever is signed in on the site itself; anybody else as above
+     known     as member, but anybody else is refused
+   A read is an address after /api/ and what it gives for (site, me, arg, rest, req): arg(k) is what the address says after ?, rest
+   what it says after its name. null is "Not found", undefined "No such address". What it has to say in place of an answer it
+   throws, as a door does, or gives with the answer (told), where its page shows the words in their place. */
+const told = work => Promise.resolve(work).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; });
+const toldAnyhow = work => Promise.resolve(work).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }));      // (an AI's maker that does not answer is no trouble of this server)
+const some = (arg, ...keys) => Object.fromEntries(keys.map(k => [k, arg(k)]));
+const onSite = me => me && !me.viaKey ? me : null;
+const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); };
+const READS = new Map(Object.entries({
+  anyone: {
+    // the site, and who is reading it
+    me: async (site, me, arg, rest, req) => ({ user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
+      ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null),
+      kept: await keeps.of(me).catch(() => ({})), writes: await newNote.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
+    legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
+    ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me) => api.apps(site, me), forest: site => api.forest(site),
+    menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} },      // the left menu's numbers, for the entries the page drew
+    widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
+    fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. An administrator is also told the forks this database holds and the domains one can launch on
+      try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
+        return { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }; }
+      catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); throw tell(503, Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute")); }
+    },
+    // sources and notes
+    timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
+    post: (site, me, arg, rest) => api.post(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type')),
+    user: (site, me, arg, rest) => api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type')), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
+    tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
+    names: (site, me, arg) => api.names(site, some(arg, 'q', 'kind'), me), glance: (site, me, arg) => api.glance(site, some(arg, 'post', 'user'), me), peek: (site, me, arg) => api.peek(site, some(arg, 'post', 'user', 'what'), me),
+    mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), reports: (site, me) => social.reports(me, lookup, named, TITLE, bodiesFor), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
+    points: async (site, me, arg, rest) => { const [u] = rest[0] ? await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [rest[0].replace(/^@/, '')]) : me ? [me] : [];      // (a person's alone: an AI model and a site write notes too)
+      return (u && (await realPeople([u.id])).human.has(Number(u.id)) && await points.of(Number(u.id))) || { points: 0 }; },
+    duplicatesources: (site, me) => sourceTwins.read(me),
+    // looking for something
+    search: (site, me, arg, rest, req) => { looks(req); return api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }); },      // ('page': the search page, whose cards show the notes each leads on to)
+    searchguide: site => api.searchGuide(site),
+    // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for an administrator)
+    suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
+      const kind = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.user_out = u.id AND ml.user_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.post_in IS NULL AND ml.post_out IS NULL)`
+        + (of === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
+      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0) + kind); },
+    // writing
+    handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }),      // a handle made from a name, free on the ledger: what a new source is offered
+    formsettings: () => formSettings(), writemenu: () => writeMenu(),
+    readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this note, and which AI answers it: its window says both before it is published
+      return { ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
+    tasks: (site, me, arg, rest) => rest[0] ? tasks.one(site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
+    'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (checkout.js)
+    'calendar/count': async (site, me, arg) => ({ upcoming: me ? (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming : 0 }),      // the events still to come on the member's day (only=tasks: the number beside Calendar at the foot of Tasks' list)
+    // AI models
+    allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
+    skill: async (site, me, arg) => { const x = await ai.brief.skillMd(me, arg('post')); return x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }; },
+    context: (site, me, arg, rest) => told(contextApp.page(site, onSite(me), { user: rest[0] || arg('user') || '', before: arg('before') })),
+    agents: async (site, me, arg, rest, req) => ({ ...(await agents.list(onSite(me), whereOf(req))), signin: !onSite(me) || undefined }), connect: async (site, me, arg, rest, req) => onSite(me) ? connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true },
+    keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: KEY_MAX, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
+    apidocs: (site, me, arg, rest, req) => apiPage(req, site),
+    // connections (apps/3900164.js)
+    pms: async (site, me, arg, rest, req) => ({ ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }),
+    'pms/customaudit': (site, me, arg) => pms.auditCustom(site, me, arg('listing'), false), 'pms/customfields': (site, me, arg) => pms.customFields(site, me, arg('connection')), 'pms/licensefields': (site, me, arg) => pms.licenseFields(site, me, arg('connection')),
+    'pms/report': (site, me, arg) => pms.report(site, me, arg('connection')), 'pms/objects': (site, me, arg) => pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')), 'pms/occupancy': (site, me, arg) => pms.occupancy(site, me, some(arg, 'tag', 'syncing', 'fresh')),
+    'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
+  },
+  member: {
+    messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || '');
+      return /^ai:/i.test(who) ? api.aiThread(site, me, who.slice(3), arg('before')) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), arg('before')) : who ? api.conversation(site, me, rest[0], arg('before')) : api.conversations(site, me); },
+    inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee'), ids: arg('ids') === '1' }),      // the conversations the member's connections brought in, newest first
+    'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
+    notifications: (site, me) => notify.list(site, me), 'notifications/count': (site, me) => notify.count(me), drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))),
+    vault: (site, me) => told(vaultList(me)), pins: async (site, me) => await customizes(me) ? pinsOf(me) : { pins: [] }, created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
+    agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
+    // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own)
+    calendar: async (site, me, arg) => ({ ...(await told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 }),
+    teams: (site, me, arg) => told(teamsApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'teams/project': (site, me, arg) => told(payroll.projectView(me, arg('project'))), 'teams/reach': (site, me, arg) => told(teamsApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
+    // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a team, its payroll
+    payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'project', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'project')) : payroll.page(me, some(arg, 'project', 'start', 'end')),
+    geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')),
+    loops: (site, me) => loopsOf(me), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
+    contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me)      // what a key of the member is given (give=1), or the member's own page
+  },
+  here: {
+    mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('post'))),
+    contexthub: (site, me, arg) => arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me), contextstore: (site, me) => storeApp.page(site, me), shareresults: (site, me) => shareApp.page(site, me),
+    modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('post'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('post'))), knowledgesources: (site, me) => knowledge.page(site, me), customagents: (site, me) => ai.agents.page(site, me),
+    duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'project')),
+    skills: (site, me, arg) => told(skills.page(me, some(arg, 'project'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'project', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
+    'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'project')))
+  },
+  known: {
+    saved: (site, me, arg) => api.saved(me, arg('before')), mymenu: async (site, me) => await customizes(me) ? told(mymenu.read(site, me)) : { error: await customizeNot() },      // what the window of the member's own menu opens with
+    // what an editor opens with, and what a removal or a merge would do
+    'manage/removal': (site, me, arg) => arg('user') || arg('post') ? manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined, 'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
+    manage: (site, me, arg, rest) => rest[0] === 'user' && rest[1] ? manage.userEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined,
+    // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
+    'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
+    // what the connections brought in (portfolio.js)
+    listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: (site, me, arg) => portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'genie', 'source')), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
+    reservations: (site, me, arg) => portfolio.reservations(me, some(arg, 'view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days')), 'reservations/new': (site, me, arg) => reserve.form(me, some(arg, 'from', 'listing')),
+    'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []) } : got; },      // with its guest's conversations, to open in Messages
+    channels: async (site, me, arg) => ({ ...(await portfolio.ratings(me, some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'))), reading: ratingsRead.status(me) || undefined }), 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
+    listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
+    multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')),
+    customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)
+  }
+}).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));
+// A thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
+async function threadIn(site, me, tag, before) {
+  const t = await inbox.thread(site, me, tag, before);
+  return t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t;
+}
+// what an address reads: [status, the answer]
+async function readAt(path, site, me, arg, req) {
+  const [first, ...rest] = path.split('/'), exact = READS.get(path), read = exact || READS.get(first), none = [404, { error: Sx('SayNoSuchAddress', "No such address") }];
+  if (!read) return none;
+  if (read.who === 'known' && !me) return [401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }];
+  if ((read.who === 'member' && !me) || (read.who === 'here' && !onSite(me))) return [200, { signin: true }];
+  const out = await read.run(site, me, arg, exact ? [] : rest, req);
+  return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
 }
 const mayCustomize = async me => { if (!(await customizes(me))) throw new pub.Refuse(await customizeNot()); };
 const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
@@ -3320,7 +3422,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   if (!id) return what === 'bulk' ? manage.bulk(site, me, body) : what === 'link' ? manage.addLink(site, me, body) : undefined;
   if (verb) return undefined;
   if (what === 'linkvalues') return linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: each post edited once, as the member
-  if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); profileCounts.clear(); report.memo.clear(); return done; }      // Merge: one user into another, confirmed
+  if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); profileCounts.clear(); sourceTwins.forget(); return done; }      // Merge: one user into another, confirmed
   return undefined;
 }
 // a member answers an agent that asks to be let in (oauth.js): it is sent back with what they said
@@ -3546,68 +3648,14 @@ const serve = async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), kept: await keeps.of(me).catch(() => ({})), writes: await newNote.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me });
-      // (a page that asks without `menus` draws its menus from whole trees)
-      if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }); }
-      if ((url === '/api/search' || url === '/api/suggest') && !mayLook(callerOf(req))) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
-      const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
-      if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it
-        if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-        const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
-          : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post'))
-          : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before'))
-          : rest[0] === 'merge' && arg('from') ? await merging.preview(site, me, arg('from'), arg('into')) : undefined;      // Merge: both users, and what a merge of one into the other would do      // Mass Edit Links: the posts that reference a user, and the value of each line
-        return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : got === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, got);
-      }
-      if (name === 'inbox' && rest[0] === 'languages') return json(res, 200, me ? await inbox.languages(me) : { signin: true });      // every language, and the member's primary one
-      if (name === 'inbox' && rest[0] === 'translation') return json(res, 200, me ? await inbox.translationOf(me, { thread: arg('thread'), to: arg('to') }) : { signin: true });      // a thread's messages as they were translated already: no AI is asked
-      if (name === 'inbox') return json(res, 200, me ? await inbox.list(site, me, { source: arg('source'), state: arg('state'), before: arg('before'), from: arg('from'), to: arg('to'), kind: arg('kind'), listing: arg('listing'), group: arg('group'), tz: arg('tz'), ids: arg('ids') === '1', mark: arg('mark'), assignee: arg('assignee') }) : { signin: true });      // the conversations the member's connections brought in, newest first
-      if (name === 'msg' && rest[0] === 'hook') {                                     // Meta checks the address of a WhatsApp number before it calls it: answered with what it sent, when it names the word kept for it
+      const arg = k => u.searchParams.get(k);
+      if (url.startsWith('/api/msg/hook/')) {                                         // Meta checks the address of a WhatsApp number before it calls it: answered with what it sent, when it names the word kept for it
+        const [token, part = ''] = url.slice('/api/msg/hook/'.length).split('/');
         let out = { status: 404, type: 'text/plain; charset=utf-8', body: '' };
-        try { out = await messaging.hooked(rest[1] || '', rest[2] || '', 'GET', req.headers, '', Object.fromEntries(u.searchParams)); } catch (e) { console.error('[msg] a call was not taken: ' + quiet(e)); }
+        try { out = await messaging.hooked(token, part, 'GET', req.headers, '', Object.fromEntries(u.searchParams)); } catch (e) { console.error('[msg] a call was not taken: ' + quiet(e)); }
         res.writeHead(out.status, { 'content-type': out.type, 'cache-control': 'no-store' }); return res.end(out.body);
       }
-      if (name === 'msg') {                                                           // a messaging connection's numbers, what a thread can be answered with, and the numbers a new text can leave from
-        if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        const got = rest[0] === 'lines' ? await messaging.lines(site, me, arg('connection')) : rest[0] === 'thread' ? await messaging.about(site, me, arg('thread')) : rest[0] === 'froms' ? await messaging.froms(site, me) : rest[0] === 'phone' ? await keeps.phone(me) : undefined;
-          return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : json(res, 200, got);
-      }
-      if (name === 'mymenu') {                                                        // what the window of the member's own menu opens with
-        if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-        if (!(await customizes(me))) return json(res, 200, { error: await customizeNot() });
-        try { return json(res, 200, await mymenu.read(site, me)); } catch (e) { if (e instanceof pub.Say) return json(res, 200, { error: e.message }); throw e; }
-      }
-      if (name === 'menucounts') return json(res, 200, me && !me.viaKey ? await menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} });      // the left menu's numbers, for the entries the page drew
-      if (name === 'allmodels') return json(res, 200, await models.index(me));        // the index of every model: open to everyone, as its page is
-      if (name === 'fork') {                                                          // what the basic Mench holds, and where the code is: open to everyone, as its page is
-        // an administrator is also told the forks this database holds and the domains one can launch on (a fork inside this
-        // database)
-        try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
-          return json(res, 200, { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }); }
-        catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
-      }
-      if (name === 'customfields') {                                                  // Custom Fields: the Genie listings and the newest value of each custom field (portfolio.js customGrid)
-        if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });      // values a connection brought in (door codes among them) are read by a member signed in on the site, as search reads them
-        return json(res, 200, await portfolio.customGrid(me));
-      }
-      if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (apps/7691979.js)
-        if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        return json(res, 200, await taskMapper.page(site, me, { days: arg('days') }));
-      }
-      if (name === 'listings' || name === 'people' || name === 'reservations' || name === 'channels' || name === 'listingchannels' || name === 'multicalendar' || name === 'licenses') {     // the apps over what PMS connections brought in (portfolio.js)
-        if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-        const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
-          : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip'), genie: arg('genie'), source: arg('source') }))
-          : name === 'reservations' ? (rest[0] === 'new' ? await reserve.form(me, { from: arg('from'), listing: arg('listing') }) : rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
-          : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
-          : name === 'licenses' ? (rest[0] === 'holders' ? await portfolio.licenseHolders(me, { q: arg('q'), listing: arg('listing') }) : await portfolio.licenses(me, { day: arg('day') }))      // Licenses
-          : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars
-          : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
-          : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
-        if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages
-        return json(res, 200, got);
-      }
-      if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
+      if (url === '/api/pms/oauth') {                                                 // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
         // the maker sends everyone back to this server's one address; whoever started on another site of this server is sent
         // on to it once, with what the maker gave, and finishes there, where they are signed in. Only to a site this server serves.
         const from = arg('via') ? '' : await pms.startedAt(arg('state')).catch(() => ''), here = cameAt(req);
@@ -3619,95 +3667,7 @@ const serve = async (req, res) => {
         res.writeHead(302, { location: (await pathOf('PMSImporter')) + '?signed=' + encodeURIComponent(String(back.connection || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // what came of it is said with the list of connections, not in the address
         return res.end();
       }
-      if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        return json(res, 200, rest[0] === 'customaudit' ? await pms.auditCustom(site, me, arg('listing'), false)      // one listing's custom fields, the PMS beside Mench
-          : rest[0] === 'customfields' ? await pms.customFields(site, me, arg('connection'))      // a connection's custom fields and the users they are mapped to
-          : rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator
-          : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) });
-      }
-      if (name === 'mine') return json(res, 200, await social.mine(me, String(arg('ids') || '').split(',')));
-      if (name === 'reports') return json(res, 200, await social.reports(me, lookup, named, TITLE, bodiesFor));
-      if (name === 'saved' && !me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-      const out = url === '/ledger.json' ? await api.ledger()
-        : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'timeline' ? await api.timeline(site, me, arg)
-        : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
-        : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
-        : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'))
-        : name === 'source' ? await api.source(site, rest.join('/'), me)
-        : name === 'readers' ? await readers.to(rest.join('/'), me).then(async r => ({ ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }))      // who reads a reply to this note, and which AI answers it: its window says both before it is published
-        : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
-            : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')).then(async t => t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t)      // a thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
-            : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
-        : name === 'tasks' && rest[0] === 'checkoutsetup' ? (arg('listing') ? await listingCustom(site, me, arg('listing')) : await checkoutSetup(me))      // every Genie listing and its cleaning fields (checkout.js)
-        : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
-        : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
-        : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
-        : name === 'loginas' ? (!me ? { signin: true } : await loginAsList(me, arg('q')).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))      // Login As: the members one may sign in as
-        : name === 'vault' ? (!me ? { signin: true } : await vaultList(me).catch(e => { if (e instanceof pub.Say) return { error: e.message }; throw e; }))
-        : name === 'pins' ? (!me ? { signin: true } : await customizes(me) ? await pinsOf(me) : { pins: [] })
-        : name === 'widgets' ? await widgetsFor(site, me)
-        : name === 'agreements' ? (!me ? { signin: true } : rest.length ? await agreements.one(site, me, rest.join('/'), arg('by')) : await agreements.mine(site, me, { tab: arg('tab'), before: arg('before'), all: arg('all') === '1', n: arg('n') }))
-        : name === 'drive' ? (!me ? { signin: true } : await drive.mine(me, { tab: arg('tab'), before: arg('before'), n: arg('n') }))
-        : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))
-        : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
-        : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
-        : (name === 'teams' || name === 'workspaces') ? (!me ? { signin: true } : await (rest[0] === 'project' ? payroll.projectView(me, arg('project')) : rest[0] === 'reach' ? teamsApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' }) : teamsApp.list(me, { find: arg('find'), reads: arg('reads') === '1' }))
-          .catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
-        // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a
-        // project, its payroll
-        : name === 'payroll' ? (!me ? { signin: true } : arg('view') === 'mine' ? await payroll.history(me, { project: arg('project'), page: arg('page') })
-          : arg('view') === 'form' ? await payroll.reimburseForm(me, { project: arg('project') }) : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
- : name === 'contextserver' ? (!me ? { signin: true } : arg('give') ? await ctxServer.give(site, me, { for: arg('for') || '' }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }) : me.viaKey ? { signin: true } : await ctxServer.page(site, me))      // Context Server: what a key of the member is given (give=1), or the member's own page (apps/7694841.js)
- : name === 'contextstore' ? (!me || me.viaKey ? { signin: true } : await storeApp.page(site, me))      // Context Store: the open packs and skills (apps/7694847.js)
- : name === 'shareresults' ? (!me || me.viaKey ? { signin: true } : await shareApp.page(site, me))      // Share Results: the copies a member shared (apps/7694844.js)
- : name === 'modelarena' ? (!me || me.viaKey ? { signin: true } : await arenaApp.page(site, me, arg('post')).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))      // Model Arena: the posts several models answered, or one of them side by side (apps/7694832.js)
- : name === 'distill' ? (!me || me.viaKey ? { signin: true } : await distillApp.page(site, me, arg('post')).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))      // Distill: a member's distillations, or one of them with its pieces (apps/7694817.js)
- : name === 'knowledgesources' ? (!me || me.viaKey ? { signin: true } : await knowledge.page(site, me))      // Knowledge Sources: the documents a member keeps as knowledge (apps/7694820.js)
- : name === 'customagents' ? (!me || me.viaKey ? { signin: true } : await ai.agents.page(site, me))      // Custom Agents: the agents a member made (apps/7694826.js)
-        : name === 'context' ? await contextApp.page(site, me && !me.viaKey ? me : null, { user: rest[0] || arg('user') || '', before: arg('before') }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; })      // Context: any user's context (apps/7723776.js)
-        : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await (arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me)))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
-        : name === 'duplicatecontacts' ? (!me || me.viaKey ? { signin: true } : await dupes.page(site, me, { later: arg('later') }))      // Duplicate Contacts: ten groups of users that share an email or a phone number (apps/7704966.js)
-        : name === 'domains' ? (!me || me.viaKey ? { signin: true } : arg('look') !== null ? await domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() })
-        : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
-        : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
-        : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
-        : name === 'unassign' ? (!me || me.viaKey ? { signin: true } : await unassign.page(me))
-        : name === 'geniebilling' ? (!me ? { signin: true } : rest[0] === 'would' ? await genieBilling.would(site, me, { from: arg('from'), to: arg('to') }) : await genieBilling.overview(site, me, { company: arg('company') }))
-        : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
-        : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
-        : name === 'background' ? await backgroundOf(me)
-        // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own) how many
-        // events are still to come on the member's day, of one kind only (only=tasks: the number beside Calendar at the foot of
-        // Tasks' list, asked for after the list is drawn)
-        : name === 'calendar' && rest[0] === 'count' ? (me ? { upcoming: (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming } : { upcoming: 0 })
-        : name === 'calendar' ? (me ? { ...(await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')).catch(e => ({ error: e.message }))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 } : { signin: true })
-        : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
-        : name === 'formsettings' ? await formSettings()
-        : name === 'writemenu' ? await writeMenu()
-        : name === 'fonts' ? await fonts.offered()
-        : name === 'searchguide' ? await api.searchGuide(site)
-        : name === 'points' ? await (async () => { const [u] = rest[0] ? await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [rest[0].replace(/^@/, '')]) : me ? [me] : [];      // (a person's alone: an AI model and a site write notes too)
-            return (u && (await realPeople([u.id])).human.has(Number(u.id)) && await points.of(Number(u.id))) || { points: 0 }; })()
-        : name === 'stats' ? await api.stats() : name === 'document' ? await documents.read(site, rest.join('/'), me) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
-        : name === 'chains' ? await api.chains(site, me, arg)
-        : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
-        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0)
-          // of=members: who has an account; of=mine: what this member made that is nobody's account (anything of the kind, for an administrator)
-          + (!['members', 'mine'].includes(arg('of')) ? '' : ` AND ${arg('of') === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.user_out = u.id AND ml.user_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.post_in IS NULL AND ml.post_out IS NULL)`
-            + (arg('of') === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '')))
-        : name === 'keys' ? (me && !me.viaKey ? await keyList(me).then(r => ({ ...r, keys: r.keys.filter(k => !k.via) })) : { ok: true, keys: [], most: KEY_MAX, signin: true })      // the keys made by hand; an agent's connections are on All AI Agents
-        : name === 'agents' ? await agents.list(me && !me.viaKey ? me : null, whereOf(req)).then(r => ({ ...r, signin: !me || !!me.viaKey || undefined }))
-        : name === 'connect' ? (me && !me.viaKey ? await connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true })
-        : name === 'apidocs' ? await (async () => { const d = await apiDocs(req, site), n = d.named, user = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
-            return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(k => [k, n(k).name])),
-              app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
-              endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
-              scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...user(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => user(h)) }; })()
-        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }) : undefined;      // ('page': the search page, whose cards show the posts each leads on to)
-      return out === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : out === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, out);
+      return json(res, ...(await readAt(url === '/ledger.json' ? 'ledger' : url.slice(5), site, me, arg, req)));      // (see READS)
     }
     // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after
     if (!asset && pool && state.ledger && req.method === 'GET' && !(/mench_session=/.test(req.headers.cookie || '') && await whoIs(req).catch(() => null))) {

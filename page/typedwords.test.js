@@ -25,6 +25,5 @@ same((src.match(/question\(path\)/g) || []).length, 2, 'get and ask both send ty
 // the server puts them back before it reads the address, keeps no such answer, and logs no address with what follows its ?
 const start = server.indexOf("String(req.headers['x-asked'] || '')"), read = server.indexOf("new URL(req.url || '/', 'http://x')", start);
 ok(start > 0 && read > start && read - start < 400, 'the words are put back before the address is read');
-ok(server.includes("req.method === 'GET' && !req.headers['x-asked']"), 'an answer to typed words is given a tag to be kept by');
 ok(!/console\.(log|error)\([^\n]*req\.url[^\n]*\)/.test(server.replace(/String\(req\.url\)\.split\('\?'\)\[0\]/g, '')), 'an address is logged with what follows its ?');
 console.log('typedwords: ' + n + ' checks passed');

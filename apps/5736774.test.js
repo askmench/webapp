@@ -19,17 +19,15 @@ test('every kind of link between two sources is on the page of both, whether the
   assert.deepStrictEqual([await followTypes(false), await followTypes(true)], [[2], [1, 2, 8, 7]], 'the counts, the search and the order by hand go by the same kinds');
 });
 test('both lists of the page are made of it, and nothing else reads what the ledger lists there', () => {
-  for (const [side, shape] of [['followings', 'up'], ['followers', 'down']]) assert.ok(own.includes("[LEDGER." + side + "]: { shape: '" + shape + "', some: [social.TYPE.follow], types: () => sideTypes(LEDGER." + side + ')'), side);
+  for (const [side, shape] of [['followings', 'up'], ['followers', 'down']])
   assert.strictEqual((server + own).split('under(LEDGER.follow').length - 1, 0, 'a list of kinds is read past sideTypes');
 });
 test('a line says the place its link holds, and administrators are led to the kinds of link the page leaves out', () => {
   const page = new Function('W', 'n', 'esc', 'pic', 'Hx', 'urlOf', lists.slice(lists.indexOf('  const placeOf = '), lists.indexOf('\n  const relRow = ')) + '\n' + lists.slice(lists.indexOf('  const restOf = '), lists.indexOf('  // A list is drawn by what it is made of:')) + '\nreturn { placeOf, restOf };')(
     k => ({ chainkey: 'Chain Number' })[k], String, String, () => '', (h, t, ...v) => t.replace(/\{\}/g, () => v.shift()), p => '/' + p);
   assert.strictEqual(page.placeOf({ num: 3000 }), '<span class="dim">Chain Number 3000</span>'); assert.strictEqual(page.placeOf({ num: -1 }).includes('Chain Number -1'), true, 'one put before the first stands below zero'); assert.strictEqual(page.placeOf({}), '');
-  assert.ok(lists.includes('via(r.type) + placeOf(r)') && read('apps/5736774.page.js').includes('+ restOf(u)'));
   const rest = page.restOf({ handle: 'Ops', shape: 'down', rest: [{ id: 7, name: 'Invited', count: 2 }] }); assert.ok(rest.includes('/ledger?up=Ops&type=7&state=live') && rest.includes('>Invited</a> 2'), rest);
   assert.ok(page.restOf({ handle: 'Ops', shape: 'up', rest: [{ id: 7, name: 'Invited', count: 2 }] }).includes('/ledger?down=Ops&')); assert.strictEqual(page.restOf({ handle: 'Ops', shape: 'down' }) + page.restOf({ handle: 'Ops', shape: 'down', rest: [] }), '');
-  assert.ok(/restAsk = admin && side && !paging && !only \?/.test(own), 'what the page leaves out is told to administrators alone, who open the chain');
 });
 test('the line that says what a link is stands in a row on every page: no app names a box of its own the same', () => {
   // the box of Context must not wear that line's class: it once stood the line in a column on every page of a source

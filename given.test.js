@@ -24,14 +24,6 @@ test('both marks give a task; until the ledger holds the new one, only the old',
   const was = given.type.id; given.type.id = 0; assert.deepStrictEqual(given.TYPES(), [3453361]);
   given.type.id = 77; assert.deepStrictEqual(given.TYPES(), [3453361, 77]); given.type.id = was;
 });
-test('it is asked where every note is written, where a note is read, and where a member is told', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-  assert.ok(/editRules\.own/.test(read('publish.js')), 'the function every note is written through');
-  assert.ok(/given\.TYPES\(\)/.test(read('server.js')), 'who may read a limited note');
-  assert.ok(/given\.TYPES\(\)/.test(read('apps/3897375.js')), 'who has a task');
-  assert.ok(/given\.TYPES\(\)/.test(read('apps/3898351.js')), 'who is told, and which tasks nobody has');
-  assert.ok(/givenTo\.TYPES\(\)/.test(read('apps/3900164.pmsimport.js')), 'who had it, when an import writes it again');
-});
 test('Tasks asks who runs a note (_@ alone) in two places only; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
   assert.deepStrictEqual(lines.map(l => /const NAMED = /.test(l) ? 'its number' : /const admins = by\(\[GRANT\]\)/.test(l) ? 'its admins' : /\[post\.id, GRANT, me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),

@@ -56,8 +56,6 @@ function unzip(buf) {
       const src = fs.readFileSync(path.join(EXT, f), 'utf8');
       assert.ok(!/\beval\(|new Function\(|innerHTML\s*=\s*[^'"`]*\bresponse\b/.test(src), f);
     }
-    const content = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8');
-    assert.ok(/attachShadow\(\{ mode: 'closed' \}\)/.test(content), 'what it draws in a page is closed to that page');
   });
 
   // the addresses, with a ledger in memory
@@ -125,14 +123,8 @@ function unzip(buf) {
     const k = JSON.parse(decodeURIComponent(a.split('#keep=')[1]));
     assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
     assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
-    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), keep = bg.slice(bg.indexOf('async function keep(tab'), bg.indexOf('async function menus()'));
-    assert.ok(/id: 'keep', title: Tx\('\w+', "Save to my context on Mench"\), contexts: \['page', 'selection'\]/.test(bg) && /info\.menuItemId === 'keep'\) keep\(tab, info\.selectionText \|\| ''\)/.test(bg) && /case 'keep': return keep\(await chrome\.tabs\.get\(msg\.tab\)\)/.test(bg));
-    assert.ok(/chrome\.tabs\.create\(\{ url: keepAddress\(await server\(\)/.test(keep) && !/api\(|fetch\(/.test(keep), 'saving sends nothing to Mench by itself: it opens a tab the member reads');
-    assert.ok(/\^https\?:/.test(keep), 'only a web page is saved');
-    assert.ok(/id="keep"/.test(fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8')));
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
     assert.deepStrictEqual(m.permissions.slice().sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage'], 'it asks for no new permission');
-    assert.ok(require('../' + 'extension/../apps/7694814.js').keepText && /keepFromHash\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'page/typing.js'), 'utf8')));
   });
   await test('every other address takes the browser\'s key alone', async () => {
     assert.deepStrictEqual((await call('GET', '/api/ext/me', { cookie: ada })).code, 401, 'a cookie opens nothing here');

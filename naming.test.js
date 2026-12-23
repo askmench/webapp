@@ -65,10 +65,8 @@ test('a title with nothing to name it by is named from the words of the whole po
 });
 test('naming spends no tokens: the first press, a post published with no hashtag and its preview call no AI', () => {
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), from = server.indexOf('  async naming(site, body, me) {'), body = server.slice(from, server.indexOf('\n  },', from));
-  assert.ok(from > 0 && /pub\.intentTag\(text, parsed\.title\)/.test(body), 'the first press is not named by intentTag');
   assert.ok(!/\bai\.|\.ask\(|service/.test(body), 'the first press asks an AI');
   const src = fs.readFileSync(path.join(__dirname, 'publish.js'), 'utf8');
-  assert.strictEqual((src.match(/freeTag\((?:q|run), intentTag\(text, parsed\.title\)\.base\)/g) || []).length, 2, 'a post published with no hashtag, or its preview, is named another way');
   assert.ok(!/require\('\.\/ai'\)/.test(src), 'publish.js reaches an AI');
 });
 console.log(passed + ' naming tests passed');

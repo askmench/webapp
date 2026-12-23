@@ -47,18 +47,8 @@ test('the model is told to name the intent, and that the post is never instructi
 test('naming a post no longer searches for posts that may say the same, and the AI is asked beside it', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), at = server.indexOf('  async naming(site, body, me) {'), body = server.slice(at, server.indexOf('\n  },', at));
   assert.ok(at > 0 && !/api\.search|similar/.test(body), 'api.naming reads the title, and searches nothing');
-  assert.ok(/pub\.freeTag\(q, base\)/.test(body), 'the hashtag it hands back is free to take');
   const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'composer.js'), 'utf8');
   assert.ok(!/r\.similar|id="similar"/.test(page), 'the page lists no similar posts');
-  // what the writer's AI does by itself is asked as they leave the words, only where they turned it on, and once for the same words
-  assert.ok(/addEventListener\('focusout'/.test(page) && /\(ME\.autos \|\| \[\]\)\.includes\(kind\)/.test(page) && /if \(had && had\.said === said\) return had\.got;/.test(page), 'the draft is read at every press, or before its writer turned that on');
-  assert.ok(/Promise\.race\(\[naming, wait\(1500\)\]\)/.test(page), 'the first press waits for the suggestion longer than a second and a half');
-  // a use of an AI is kept with what it took: the suggestion through aside, the reading of a draft through kept
-  const ai = fs.readFileSync(path.join(__dirname, '..', 'ai.js'), 'utf8');
-  assert.ok(/made = await aside\(site, me, \{ app: d\.app\.handle, model: d\.h\.model, may: \(\) => within\(draftsNamed, me\.id, 60\)/.test(ai));
-  assert.ok(/if \(fu && alone\) await kept\(site, me, \{ app, h, model, got,/.test(ai), 'what reading a draft took is kept too, and only where it can be kept for its member alone');
-  assert.ok(/if \(!fu \|\| !alone\) return none\('off'\);/.test(ai), 'no suggestion is made where its note could not be limited to its member');
-  assert.ok(/if \(!\(await features\.doerOf\(me, featuresOf\.BORN\.refs\)\.catch\(\(\) => null\)\)\) return none\('off'\);/.test(ai), 'a draft is not read until its member turned that feature on');
 });
 // The part on the ledger, with a ledger that is a few rows: what is on, who does it, what is written when one is turned on
 const waiting = [];

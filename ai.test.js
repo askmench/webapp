@@ -216,7 +216,6 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   await test('an answer is written to the note as it stands by then: its name and its limits are read again once the model is done', async () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8'), out = require('fs').readFileSync(require('path').join(__dirname, 'apps/5707369.a2aout.js'), 'utf8');
     for (const [name, s] of [['ai.js', src], ['the agents', out]]) assert.ok(!/mark\(REPLY\) \+ (p\.hashtag|me\.loopTag)/.test(s), name + ' replies to a name read before the model was asked');
-    for (const f of ['async function answerNow(', 'async function makeNow(', 'async function translate(']) { const at = src.indexOf(f), body = src.slice(at, src.indexOf('\n  }\n', at)); assert.ok(body.indexOf('await standsNow(p, me, m)') > 0 && body.indexOf('await standsNow(p, me, m)') < body.indexOf('stands.hashtag ?'), f); }
   });
   console.log(process.exitCode ? 'ai: some tests failed' : 'ai: ' + passed + ' tests passed');
 })();

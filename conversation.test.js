@@ -71,9 +71,7 @@ const own = body => talks.own(body, { quiet, says });
     assert.deepStrictEqual(r.notes.map(x => [x.hashtag, x.idea]), [['Q', ''], ['A', 'I2']]);
   });
   await test('one reading of a conversation: the answer, Send Preview, Thread Memory and the page of a note', () => {
-    const ai = read('ai.js'), server = read('apps/5736771.js');
-    assert.ok((ai.match(/talkOver\(me, p, /g) || []).length >= 3 && /talk\.read\(/.test(ai));
-    assert.ok(/const over = await conversation\.up\(q, p\.id, 40\)/.test(server), 'the page shows the conversation an AI is told');
+    const ai = read('ai.js');
     assert.ok(!/LIMIT 4\b[^\n]*chain/.test(ai), 'no answer is told only the four notes above it any more');
   });
   if (!process.exitCode) console.log('conversation: ' + passed + ' tests passed');

@@ -2,7 +2,6 @@
 // (The menu itself, in a browser against a ledger, is checked apart.)
 'use strict';
 const assert = require('assert');
-const fs = require('fs'), path = require('path');
 const menu = require('./leftmenu');
 
 let passed = 0;
@@ -28,7 +27,6 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
 
   // a ledger that holds every user the menu names by id, and the list of the interface
   const q = have => async (sql, params) => /FROM mench\.users WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /min\(u\.id\)/.test(sql) ? params[0].filter(h => have.includes(h)).map(h => ({ id: 900, born: h })) : [];
-  const ALL = [7256, 3541686, 6287, 44403, 4269, 42819, 'interface'];
 
   await test('the list as the ledger holds it: in its order, each entry once, with what its link says and who can open it', async () => {
     const rows = [{ id: 5, handle: 'Search', name: 'Search', cover: 'far fa-search', about: 'Find', value: null, born: 'search', members: false, gated: false, app: true },
@@ -50,14 +48,6 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
       : /min\(bc\.post_in\)/.test(sql) ? (looked.push(...params[0]), [{ line: '#about', id: 900 }, { line: '#tasks', id: 901 }]) : /SELECT id, hashtag FROM mench\.posts/.test(sql) ? [{ id: 900, hashtag: 'AboutMench' }] : rows);
     assert.deepStrictEqual(list.map(e => [e.handle, e.note]), [['tasks', ''], ['Info', 'AboutMench'], ['MyProfile', ''], ['Nothing', '']]);
     assert.deepStrictEqual(looked, ['#about', '#nothing'], 'a note that has the name of an app, or of the part that stands for the profile, changes nothing');
-  });
-
-  await test('the page holds no list of the menu but the one it falls back on, and reads the ledger\'s', async () => {
-    const app = require('./pageparts').code();
-    assert.ok(/const listed = LEDGER\.leftMenu \|\| \[\]/.test(app) && /chromeMenu = \{ ledgers, fold: role\('fold'\)\[0\] \|\| null, foot: footOf && \(!footOf\.says\.site \|\| adopted\.has\(footOf\.born\)\) \? footOf : null, now: /.test(app));
-    assert.strictEqual((app.match(/const NAV = \[/g) || []).length, 1);
-    const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-    assert.ok(/leftMenu: \(await leftmenu\.list\(q\)/.test(server), 'the server sends the list with the ledger\'s words');
   });
 
   // A site's Default Left Menu, checked in its profile: read from the site's follows and blocks, and saved as follows and

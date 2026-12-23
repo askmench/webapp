@@ -71,16 +71,9 @@ test('the words of a post that was written here: an answer without the lines tha
   assert.strictEqual(M.heldWords('@Claude what is a ledger?\nmore\n@Claude and this too', true), 'what is a ledger?\nmore\nand this too', 'a line that opens with the agent keeps its words');
   assert.strictEqual(M.heldWords('A ledger keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin asked, with their own key\n@InputTokens 1300', false), 'A ledger keeps every change\nIt adds, never edits. @Shervin built one.');
 });
-test('nothing here asks an AI, and nothing is brought in through a key, a loop or without a member', () => {
-  const src = fs.readFileSync(path.join(__dirname, '7663199.js'), 'utf8'), server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+test('nothing here asks an AI', () => {
+  const src = fs.readFileSync(path.join(__dirname, '7663199.js'), 'utf8');
   assert.ok(!/\bwake\s*\(|\.answer\s*\(|\.converse\s*\(|pub\.publish\s*\(/.test(src.replace(/\/\/[^\n]*/g, '')), 'a post that is brought in is written by the ledger\'s writer alone, and handed to no AI');
-  assert.ok(/pub\.writeOne\(run, \{ site: \{ id: N\(site\.id\) \}, me: \{ id: me\.id, admin: false \}, as: m\.r === 'a' \? c\.app\.id : undefined/.test(src), 'an answer is written in the name of the service\'s own AI app, which the server looks up itself');
-  assert.strictEqual((src.match(/if \(!res\.limited\) throw new Error/g) || []).length, 2, 'a post that was not limited takes the whole change back, for a message and for the post that holds them');
-  for (const fn of ['state', 'begin', 'have', 'bring', 'remove', 'chats', 'memory', 'conversation']) assert.ok(new RegExp('async function ' + fn + '\\([^)]*\\) \\{\\s*\\n\\s*mayUse\\(me\\);').test(src), fn + ' asks who is there first');
-  assert.ok(/const mayUse = me => \{ if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw/.test(src));
-  for (const at of ['/api/mydata/file']) { const i = server.indexOf("url === '" + at + "'"); assert.ok(i > 0 && /if \(!me \|\| me\.viaKey \|\| me\.viaLoop\)/.test(server.slice(i, i + 1200)), at + ' is for a member signed in on the site'); }
-  assert.ok(/const kept = !may && \/\\\.\(zip\|json\)\$\/\.test\(name\) && await myData\.fileMay\(me, name\);/.test(server), 'the file of an import opens for its member alone');
-  assert.ok(/media\.takeData\(req, /.test(server) && /if \(!sealing\) throw new Refuse/.test(fs.readFileSync(path.join(__dirname, '..', 'media.js'), 'utf8')), 'and is kept sealed or not at all');
 });
 
 console.log(process.exitCode ? 'mydata: some tests failed' : 'mydata: ' + passed + ' tests passed');

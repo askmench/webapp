@@ -1,4 +1,5 @@
-// The doors: what may be written through each address, and who may go through it (server.js, DOORS). Run: node doors.test.js
+// The doors and the reads: what may be written through each address and what each gives, and to whom (server.js, DOORS and
+// READS). Run: node doors.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), acorn = require('acorn');
@@ -24,4 +25,24 @@ const who = { visitor: null, member: { id: 5 }, key: { id: 5, viaKey: 1 }, loop:
 assert.deepStrictEqual(Object.fromEntries(Object.keys(groups).map(g => [g, lets(g).join(' ')])), { anyone: 'visitor member key loop', member: 'member key loop', here: 'member loop', person: 'member' });
 assert.deepStrictEqual(['member', 'here', 'person'].map(g => (shut(g, who.member, req('cross-site')) || [200])[0]), [200, 400, 400], 'a page of another site opens no door that is for this one\'s own pages');
 assert.deepStrictEqual([shut('member', null, req())[0], shut('here', who.key, req())[1]], [401, 'Sign in on the site first']);
-console.log('doors: ' + all.size + ' addresses, each with who may write through it: 1 test passed');
+
+// The reads, as they are written: whom each group answers, and the ones that hold what is a member's own or came through a connection
+const readTable = acorn.parse('(' + at('const READS = new Map(Object.entries(', '\n}).flatMap(').slice('const READS = new Map(Object.entries('.length) + '\n})', { ecmaVersion: 'latest' }).body[0].expression, reads = new Map();
+for (const g of readTable.properties) for (const r of g.value.properties) { const name = r.key.name || r.key.value; assert.ok(!reads.has(name), name + ' is read in two ways'); reads.set(name, g.key.name); }
+assert.deepStrictEqual([...new Set(reads.values())], ['anyone', 'member', 'here', 'known']); assert.ok(reads.size > 120, 'every read is in the table');
+for (const name of ['mydata', 'mydata/chat', 'mydata/memory', 'contexthub', 'contextstore', 'shareresults', 'modelarena', 'distill', 'knowledgesources', 'customagents', 'duplicatecontacts', 'domains', 'genieai', 'genieai/facts', 'skills', 'unassign', 'supplyorders']) assert.strictEqual(reads.get(name), 'here', name + ' is read by a member on the site alone');
+for (const name of ['vault', 'inbox', 'messages', 'notifications', 'drafts', 'loginas', 'payroll', 'geniebilling', 'teams', 'loops']) assert.strictEqual(reads.get(name), 'member', name + ' is read by a member');
+for (const name of ['listings', 'people', 'reservations', 'channels', 'licenses', 'customfields', 'msg/lines', 'msg/thread', 'manage', 'saved']) assert.strictEqual(reads.get(name), 'known', name + ' refuses whoever is not signed in');
+const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt(', '\n}\n') + '\n}\nreturn readAt;')(new Map([['a', { who: 'anyone', run: (site, me, arg, rest) => rest.join('/') || 'all' }], ['a/b', { who: 'here', run: () => null }], ['m', { who: 'member', run: () => undefined }], ['k', { who: 'known', run: () => 1 }]]), (handle, text) => text, me => me && !me.viaKey ? me : null);
+(async () => {
+  const says = async (path, me) => { const [status, out] = await readAt(path, {}, me); return status + ' ' + (out && out.signin ? 'sign in' : out && out.error ? out.error : out); };
+  assert.deepStrictEqual([await says('a', null), await says('a/x/y', null), await says('nothing', who.member)], ['200 all', '200 x/y', '404 No such address'], 'what stands after a name is handed on, and an address nobody has is told as such');
+  assert.deepStrictEqual([await says('a/b', null), await says('a/b', who.key), await says('a/b', who.member)], ['200 sign in', '200 sign in', '404 Not found'], 'read on the site alone');
+  assert.deepStrictEqual([await says('m', null), await says('m', who.key), await says('k', null), await says('k', who.key)], ['200 sign in', '404 No such address', '401 Sign in first', '200 1']);
+
+  // every address the page asks for, or writes to, is there to answer
+  const page = require('./pageparts').code(), lost = new Set(), elsewhere = /^(pulse$|media|mydata\/file|export\.(json|md)|ext\/|site$|v1\b)/, known = (table, path) => table.has(path) || table.has(path.split('/')[0]);
+  for (const [, verb, path] of page.matchAll(/\b(get|peekAt|fetch|post|ask)\(\s*'\/api\/([a-z0-9/.]+)/g)) if (!elsewhere.test(path)) { const p = path.replace(/\/$/, ''); if (!(verb === 'post' ? known(all, p) : known(reads, p) || known(all, p))) lost.add(verb + ' ' + p); }
+  assert.deepStrictEqual([...lost], [], 'the page asks for an address that nothing answers');
+  console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
+})().catch(e => { console.error(e); process.exitCode = 1; });

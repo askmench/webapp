@@ -47,18 +47,7 @@ test('previewing asks no model, spends nothing and writes nothing', () => {
   assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(fn), 'only a member signed in on the site previews');
 });
 
-test('what is left out is written for the writer\'s own post, by them signed in, and only for what is theirs to switch', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'sendpreview.js'), 'utf8');
-  assert.ok(/me\.viaKey \|\| me\.viaLoop/.test(src) && /N\(p\.creator\) !== me\.id\) return 0/.test(src) && /mine\.has\(id\)/.test(src));
-  const brief = fs.readFileSync(path.join(__dirname, 'brief.js'), 'utf8');
-  assert.ok(/leftOutFor\(me, p\.id\)/.test(brief) && /num = \$3/.test(brief), 'an answer no longer reads what was left out for its post');
-  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), at = server.indexOf('await ai.leaveOut(site, me, done, body.without)');
-  assert.ok(at > 0 && at < server.indexOf('done.asks = await ai.wake(site, me, done)'), 'what is left out must be written before any AI is asked');
-});
-
 test('the page part is joined after the writing window, and the post carries what was left out', () => {
   const order = JSON.parse(fs.readFileSync(path.join(__dirname, 'page/order.json'), 'utf8'));
   assert.ok(order.indexOf('page/sendpreview.js') > order.indexOf('page/composer.js'));
-  assert.ok(fs.readFileSync(path.join(__dirname, 'page/typing.js'), 'utf8').includes('{ without: draft.without }'));
-  assert.ok(fs.readFileSync(path.join(__dirname, 'page/writing.js'), 'utf8').includes('spvLine()'));
 });

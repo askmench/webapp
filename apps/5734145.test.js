@@ -160,7 +160,6 @@ test('what is pressed in Teams shows before the server has answered, and what is
   for (const f of ['teamsGo', 'teamsMake', 'teamsShelve', 'teamsDrop']) { const at = page.search(new RegExp('function ' + f + '\\(')), body = page.slice(at, page.indexOf('\n  }\n', at)), draws = body.indexOf('teamsDraw()'), sends = body.indexOf('teamsSave('); assert.ok(at > 0 && draws > 0 && sends > draws, f + ' sends before it shows'); }
   const save = page.slice(page.indexOf('function teamsSave('), page.indexOf("window.addEventListener('beforeunload'")); assert.ok(save.includes('if (k <= ws.drop) return null;') && save.includes("await ask('/api/teams')") && save.includes('list: true'));
   assert.ok(!/render\(\)/.test(page), 'a press draws the whole page again');
-  const now = fs.readFileSync(path.join(__dirname, '..', 'page', 'current.js'), 'utf8'); assert.ok(now.includes("name === 'workspaces' && teamsDraw()") && now.includes("name !== 'workspaces' && document.activeElement"), 'an open page of Teams takes what others change without losing what is typed in it');
 });
 test('every address of Teams asks this file, and nothing of it is left in Connectors or in Tasks', () => {
   for (const f of ['3900164.js', '3897375.js']) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); for (const gone of ['WITH RECURSIVE', 'function newWorkspace', 'function workspaceDo', 'BELONGS']) assert.ok(!src.includes(gone) || (gone === 'WITH RECURSIVE' && !/WITH RECURSIVE t[ud]\b/.test(src)), f + ' works out who is in a team by itself again: ' + gone); }

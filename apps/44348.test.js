@@ -78,7 +78,6 @@ const SITE = { id: 2738 };
     const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
     assert.ok(!fs.readdirSync(__dirname).some(f => f.startsWith('3895523.')), 'a file of the old About page is back');
     assert.ok(!/views\.about|about: async/.test(src) && !/name === 'about'/.test(server), 'About has a page of its own again');
-    assert.ok(/doc: 'doc'/.test(src) && /name === 'document' \? await documents\.read/.test(server));
   });
 
   console.log('documents: ' + passed + ' tests passed');

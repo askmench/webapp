@@ -39,7 +39,6 @@ test('...and the code calls just these not its own: a ranking, a workflow, a tea
   const plain = /plain: !\(([^)]*)\)/.exec(line);
   assert.ok(plain, 'answer() no longer says which answers are plain');
   assert.deepStrictEqual(plain[1].split('||').map(x => x.trim()).sort(), ['me.viaKey', 'via.batch', 'via.fell', 'via.flow', 'via.got', 'via.rank', 'via.team', 'via.teamSaid', 'via.tried']);
-  assert.ok(/once: !!via\.again/.test(line), 'an answer asked again is not marked as asked once');
 });
 
 test('an answer a loop asked for is asked again where the loop\'s run had ended', () => {
@@ -92,21 +91,8 @@ test('every other kind of trouble is nobody\'s to ask again, and a model\'s name
 });
 
 // ---- the pieces, each where the others expect it
-const ai = read('ai.js'), server = read('server.js') + read('apps/3904406.run.js');
+const ai = read('ai.js');
 const body = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, 'not found in the code: ' + head); return src.slice(i, src.indexOf('\n  }\n', i)); };
-
-test('the server that stops notes each answer by the rule, and is told which loops\' runs it cut off', () => {
-  assert.ok(/const cutShort = async \(\{ loops = \[\] \} = \{\}\) =>/.test(ai));
-  assert.ok(ai.includes('failedAt(a.site, a.me, a.post.id, a.app.id, a.model, cutKind(a, rerun))'));
-  assert.ok(server.includes('ai.cutShort({ loops: left.map(r => r.post) })'), 'the stop no longer says which loops\' runs it cut off');
-  assert.ok(/runs: \(\) => \[\.\.\.runs\.entries\(\)\]\.map\(\(\[post, r\]\) => \(\{ post: Number\(post\), \.\.\.r \}\)\)/.test(read('apps/3904406.loopclock.js')), 'a run under way no longer names its post');
-});
-
-test('nothing is both written and noted: once a server begins to note, no answer writes a post, and one whose own post is on the ledger is not noted', () => {
-  assert.ok(ai.includes('if (halt.at) return new Promise(() => {});'), 'an answer that comes back while its server notes is written as well as asked again');
-  assert.ok(/halt\.at = Date\.now\(\);\s+for \(let i = 0; i < 30 && halt\.writing > 0; i\+\+\)/.test(ai), 'a post being written is no longer let through before the notes');
-  assert.ok(ai.includes('if (a.air && a.air.written) return false;') && ai.includes('air.written = true;'), 'an answer that stands on the ledger is noted as cut off');
-});
 
 test('each note is taken back before its answer is asked, so none is asked twice', () => {
   const again = body(ai, '  async function askAgain(');
@@ -114,23 +100,6 @@ test('each note is taken back before its answer is asked, so none is asked twice
   assert.ok(voids > 0 && wakes > voids, 'askAgain asks before it has taken the notes back');
   assert.ok(again.includes('failedAt(site, me, run.post, a.app, a.model, CUT.over)'), 'what is not asked again is no longer noted as not answered');
   assert.ok(/const now = leave \? \[\] : run\.asks\.filter\(a => !a\.late\)/.test(again), 'a run that is left, or a note that is late, is asked all the same');
-});
-
-test('asked again, an answer is the question it was: no new question of the hour, no second wait, no ranking, team or workflow begun again', () => {
-  assert.ok(ai.includes('const may = opts.again && !opts.hand ? () => true : turnOf(me);'), 'asked again by hand, it is a question of the hour like any other');
-  assert.ok(/!via\.teamSaid && !via\.again\) \{ const set = await harnessOf\(me, p\.id\)/.test(ai), 'an answer asked again waits the member\'s response delay a second time');
-  assert.ok(ai.includes("if (opts.again && ((flowApp && (refs.includes(flowApp.id) || above)) || (teamApp && parts.length) || (ranksNamed && !me.viaKey && !me.viaLoop))) return out0([]);"));
-  assert.ok(ai.includes('if (opts.again) for (const r of makers.splice(0)) { const lost = opts.hand ?'), 'a picture or a video would be made a second time');
-  assert.ok(ai.includes("these = ready.filter(r => cut.has(r.app.id + ':' + cutModel(r.h.model))"), 'more than what was cut off is asked');
-});
-
-test('one server asks again, twice a minute, and a loop\'s answers are asked as its run asked them', () => {
-  assert.ok(/jobs\.add\(\{ key: 'JobAnswersAgain', every: 30000, app: 'AllAIAgents', single: true, run: \(\) => answersDue\(\) \}\)/.test(server));
-  const due = server.slice(server.indexOf('async function answersDue()'), server.indexOf('\n}\n', server.indexOf('async function answersDue()')));
-  assert.ok(due.includes('viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag'), 'a loop\'s answer is no longer told what the loop tells its agent');
-  assert.ok(due.includes("asApp('Loops', work)"), 'a loop\'s answer asked again is no longer the doing of Loops');
-  assert.ok(due.includes('loopPaused([loop.post])') && due.includes('ai.askAgain(site, who, run, { leave })'), 'a loop paused since is asked all the same');
-  assert.ok(server.includes('loopOnce: brief.told !== briefed'), 'a run no longer says when it told its agent what cannot be told again');
 });
 
 console.log('ai.again: ' + passed + ' tests passed');

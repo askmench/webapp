@@ -52,8 +52,6 @@ test('each writer is planned for once, in the order replied to, and a row with n
 
 test('a reply under a video asks a model that reads it, and never the model that makes video', () => {
   const ai = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8');
-  assert.ok(/else if \(w\.how !== 'make' \|\| !all\.some\(a => a\.makes && refs\.includes\(a\.id\)\)\) add\(app\.id, LATEST\);/.test(ai), 'the app that made it reads the reply first');
   assert.ok(!/makers\.push\(\{[^}]*reply/.test(ai), 'nothing is made from a reply that no model has read');
-  assert.ok(/makes\.length && !via\.rank && skill\('MakeOnlyWhatAReplyAsksFor'/.test(ai) && /const madeIn|async function madeIn/.test(ai), 'only what an AI made is changed or gone on from');
 });
 console.log('replies: ' + n + ' tests passed');

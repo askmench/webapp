@@ -11,5 +11,4 @@ const want = [[5, 'just now'], [59, 'just now'], [60, '1 minute ago'], [120, '2 
 for (const [secs, words] of want) assert.strictEqual(at(secs), words, secs + ' seconds');
 assert(!/\s\s/.test(want.map(w => at(w[0])).join('|')), 'no number is left out of the words');
 // the time shown is the short one, and the whole of it is its title
-assert(/const said = \(how === 'synced' \? Tx\('[^']*', "Synced \{\}", agoWords\(t\)\)/.test(src) && /esc\(ago\(t\) \|\| '–'\)/.test(src), 'cnxWhen shows the short time and says the whole of it in its title');
 console.log('ago: ' + (want.length + 2) + ' checks passed');

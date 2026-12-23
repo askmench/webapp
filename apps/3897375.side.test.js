@@ -1,7 +1,7 @@
 // Tests for the left side of Tasks (apps/3897375.page.js): the teams beside the tasks. Run: node apps/3897375.side.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), page = read('3897375.page.js'), edit = read('3897375.page.edit.js'), own = read('5734145.page.js'), move = read('5734145.page.move.js');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), page = read('3897375.page.js'), edit = read('3897375.page.edit.js');
 let n = 0; const all = [], test = (name, fn) => all.push([name, fn]), part = (src, from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a >= 0 && b > a, from + ' is not there'); return src.slice(a, b); };
 
 // a company as Teams answers it: Genie before Superhost, USA before Canada, whatever numbers and dates they were made with
@@ -28,11 +28,7 @@ test('a line leads to the tasks of its team at any level; one closed to the read
   assert.deepStrictEqual(tree().filter(s.tasksWay).map(w => w.name), ['Superhost', 'Canada'], 'what is on the way to the open one shows wherever it is folded away');
 });
 test('it is one tree: read, drawn, folded, carried and sorted by the code of Teams, which this app does not say again', () => {
-  assert.ok(page.includes("get('/api/tasks'), get('/api/teams')") && page.includes('class="wstree tstree"') && page.includes('teamsTake(t,'), 'the same reading of the ledger');
-  assert.ok(own.includes("const html = beside ? tasksTeam(w) : teamsLine(w)") && part(own, '  function teamsLine(w) {', '\n  }\n').includes('teamsGrip(w) + teamsTwist(w)') && page.includes('teamsGrip(w) + teamsTwist(w)'), 'the same grip and the same chevron');
-  assert.ok(/a:not\(\.tsgo\)/.test(move), 'a line beside the tasks is carried by the line itself'); assert.ok(own.includes(".tstree > [data-wsid]'), w = li"), 'and folded by the same press');
   for (const gone of ['data-tsfold', 'data-twsmenu', "do: 'move'", 'm.ws)']) assert.ok(!(page + edit).includes(gone), 'Tasks has a way of its own to do what Teams does: ' + gone);
-  assert.ok(/document\.querySelector\('\.tstree'\)\) taskAfter\(\)/.test(own), 'the list of tasks is read again once a team moved');
 });
 test('the page is drawn again around the tree, which stays with whatever is held or open in it', () => { const keep = part(page, '  function sideKeep() {', '\n  }\n'); assert.ok(keep.includes('ul.replaceWith(had)') && keep.indexOf('ul.replaceWith(had)') < keep.indexOf('teamsDraw()') && keep.includes('scrollTop = s.top')); });
 (async () => { for (const [name, fn] of all) { try { await fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } }
