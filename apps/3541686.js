@@ -31,6 +31,7 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const teams = require('../teams');                  // who opens a team, those above it among them
 const M = require('./3900164.pmsmodel');
 const lang = require('../lang');                    // which language a text is in, told here with no service asked
 const N = Number;
@@ -65,10 +66,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     k.ready = !!(k.ConversationRead && k.ConversationPriority && k.ConversationStarred && k.ConversationSnoozed && k.ConversationAssigned);
     return k;
   }
-  // who may mark a thread: whoever made its connection, the members of the projects it is shared with, the administrators, and the member reading
+  // whose marks on a thread count: whoever made its connection, everyone who opens a team it is shared with, the administrators, and the member reading
   async function writersOf(me, sources) {
-    const ws = [...new Set(sources.flatMap(s => (s.workspaces || []).map(N)))];
-    const placed = ws.length ? (await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = 4230 AND user_in = ANY($1::bigint[]) AND value IN ('member', 'admin') AND post_in IS NULL AND post_out IS NULL`, [ws])).map(r => N(r.user_out)) : [];
+    const ws = [...new Set(sources.flatMap(s => (s.workspaces || []).map(N)))], placed = [...(await teams.readers(ws, { only: true })).keys()];
     return [...new Set([me.id, ...[...admins].map(N), ...sources.map(s => N(s.creator)).filter(Boolean), ...ws, ...placed])];
   }
   // each thread's marks, read from the links on its first post: read, priority, starred, snoozed until, assigned to

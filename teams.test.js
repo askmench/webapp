@@ -15,6 +15,13 @@ test('whom a reader stands with is worked out once for a question, not once for 
   for (const m of sql.matchAll(/\b([a-z]+)\.(?:id|user_in|user_out|post_in|post_out|type|value|creator|num|who|a|b)\b/g)) assert.ok(read.has(m[1]), 'it names ' + m[1] + ', which it does not read itself: the database would ask it again for every note');
   assert.ok(GRANTED('p', '$2').includes(sql), 'the reading rule does not go by it');
 });
+test('who is in a team is asked of teams.js and nowhere else, so what a member may do goes down to every team under theirs', () => {
+  // a check that reads the links itself knows the people placed in one team, and nobody of the teams above it
+  const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), own = /value IN \('(?:member|admin)', ?'(?:member|admin)'\)|value = '(?:member|admin)'/;
+  const asks = files.filter(f => f !== 'teams.js' && own.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  // Notifications tells a member of the link that placed them; Teams counts the administrators it is about to change; Connectors writes the standing teams
+  assert.deepStrictEqual(asks.sort(), ['apps/3898351.js', 'apps/3900164.js', 'apps/5734145.js'], 'ask teams.js (of, readers, runners) in these: ' + asks.join(', '));
+});
 test('no note names a visitor, so nothing is asked for one', () => { for (const who of [0, null, undefined, '']) assert.strictEqual(GRANTED('p', who), 'false'); });
 
 (async () => {

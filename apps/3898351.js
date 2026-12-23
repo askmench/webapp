@@ -61,7 +61,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
     const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = 4230 AND user_out = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [doneList, states])).map(r => Number(r.user_out)) : [];
     const done = listed.length ? listed : [fin, can].filter(Boolean);
-    const every = (await teams.now()).byId, placed = [...(await teams.of(me)).in.keys()];
+    // the teams whose untaken tasks they are told of: the ones they are in, and the ones under those they run
+    const shape = await teams.now(), every = shape.byId, placed = [...new Set([...teams.stand(shape, me.id).in].flatMap(([id, role]) => [id, ...(role === 'admin' ? teams.under(shape, id) : [])]))];
     const due = await born.idOf(q, 'DueDate');
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
@@ -104,7 +105,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         AND pl.creator <> $1 AND pl.post_in IS NULL AND pl.post_out IS NULL AND pl.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
-      -- the teams this member is placed in or follows, and in each the newest three hundred tasks: those nobody has taken
+      -- the teams this member is in, runs or follows, and in each the newest three hundred tasks: those nobody has taken
       spaces AS (SELECT unnest(${P(9)}::bigint[]) AS id UNION SELECT wm.user_in FROM mench.links wm WHERE wm.type = ${FOLLOW} AND wm.user_out = $1 AND wm.user_in = ANY(${P(20)}::bigint[]) AND wm.post_in IS NULL AND wm.post_out IS NULL),
       avail AS (SELECT c.id, c.post, p.creator AS by, c.ws FROM spaces s CROSS JOIN LATERAL (
           SELECT l.id, l.post_in AS post, l.user_in AS ws FROM mench.links l WHERE l.user_in = s.id AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY(${P(10)}::bigint[]) ORDER BY l.post_in DESC LIMIT 300) c

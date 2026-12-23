@@ -22,6 +22,13 @@ function world({ rows = [], seen = 0, firsts = {} }) {
     born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60, Finished: 71, Cancelled: 72 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageUsers: async ids => new Map(ids.map(i => [i, { id: i, handle: 'U' + i, name: i === 71 ? 'Finished' : 'User ' + i }])), noise: async () => '' });
 }
 (async () => {
+  await test('the tasks nobody has taken are told of in the teams they are in, and in every team under those they run', async () => {
+    const teams = require('../teams'), told = async people => { teams.stub([{ id: 21, handle: 'Top', people: people.top || {} }, { id: 22, handle: 'Mid', up: 21, people: people.mid || {} }, { id: 23, handle: 'Leaf', up: 22, people: {} }, { id: 24, handle: 'Shut', up: 21, closed: true, people: {} }]);
+      let args; const w = make({ q: async (sql, a) => { if (/^WITH named AS/.test(sql)) args = a; return []; }, pool: {}, LIMITS: [], OPEN: 'true', GRANTED: () => 'true', CARD: 'p.id', present: async () => [], social: { TYPE: { seenUser: 9 }, hidden: async () => new Set() },
+        born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageUsers: async () => new Map() }); await w.list(null, me); return args[11]; };
+    assert.deepStrictEqual(await told({ top: { 1: 'admin' } }), [21, 22, 23], 'whoever runs the top one, all but the closed one'); assert.deepStrictEqual(await told({ top: { 1: 'member' } }), [21], 'a member opens those under it, and is not told of each');
+    assert.deepStrictEqual(await told({ mid: { 1: 'admin' } }), [22, 23]); teams.stub();
+  });
   await test('a name that only moved in its note, and one a merge carried over, is told where it was first told, and is not new again', async () => {
     const w = world({ seen: 500, firsts: { 800: 400, 700: 650 }, rows: [{ id: 800, kind: 'mention', by: 2, post: 10 }, { id: 750, kind: 'mention', by: 2, post: 11 }, { id: 700, kind: 'mention', by: 2, post: 12 }] });
     const got = await w.list(null, me); assert.deepStrictEqual(got.items.map(x => [x.id, x.fresh, x.post.hashtag]), [['750', true, 'N11'], ['650', true, 'N12'], ['400', false, 'N10']]); assert.strictEqual(got.unread, 2);
