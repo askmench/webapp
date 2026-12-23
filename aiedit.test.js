@@ -29,7 +29,8 @@ function site({ says = '"A shorter plan. Ask @Ann and @Bob."', skillNotes = [], 
     noteOf: async (me, t) => { const tag = String(t).replace('#', ''), p = all[tag]; if (!p) throw new Say('There is no note'); return { row: { ...p, hashtag: tag, version: p.id }, text: p.body, ...V.laid(p.body), mine: p.creator === me.id }; } };
   const ai = { readAs, modelChoices: async () => [], resolveModel: async (me, to) => (to === 'None' ? null : { app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude' }),
     aside: async (s, me, o) => { asked.push(o); const kept = o.reshape(says); return { hashtag: 'Draft', by: { handle: 'ClaudeX', name: 'Claude X' }, text: kept, cost: 0.01 }; } };
-  const mod = A({ q, ai, pub, versions, under: async () => [{ id: 101, handle: 'AIEditShorten', name: 'Shorten', cover: 'c', about: 'less' }, { id: 999, handle: 'Stray', name: 'Stray' }, { id: 102, handle: 'AIEditReplies', name: 'Add What Replies Say' }],
+  const readers = { everyone: async () => ({ open: true }), tells: async (them, ids) => new Set(ids.map(Number)) };      // (who may be told what is readers.test.js's and teams.test.js's)
+  const mod = A({ q, ai, pub, versions, readers, under: async () => [{ id: 101, handle: 'AIEditShorten', name: 'Shorten', cover: 'c', about: 'less' }, { id: 999, handle: 'Stray', name: 'Stray' }, { id: 102, handle: 'AIEditReplies', name: 'Add What Replies Say' }],
     tree: async () => ({ posts: [{ hashtag: 'Plan' }, { hashtag: 'Step' }, { hashtag: 'Shut', closed: true }] }) });
   return { act: (me, b) => mod.act({ id: 1 }, me, b), asked, saved, mod };
 }

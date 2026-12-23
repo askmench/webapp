@@ -46,9 +46,10 @@ const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/
      readAs(row, me)                    a post's words as this member may read them, or null
      keep(site, me, { ... })            ai.js, kept: what a model wrote, kept as a post by that version
      forAlone(me)                       the line that limits a post to one member
+     madeFrom(id), fromLines(ids)       the closed notes something in a kept note came from, and the lines that say so (ai.js)
      publish(site, me, text)            a post of the member's own
      USER, VOID, Say, Refuse */
-const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, forAlone, publish, kindIds = async () => [], USER = 12274, VOID = 44395, Say, Refuse, log = () => {} }) => {
+const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], USER = 12274, VOID = 44395, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
 
@@ -73,13 +74,13 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     const at = await ids(), [l] = at[BORN.model] ? await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $3 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [at[BORN.model], agent.id, me.id]) : [];
     return features.resolve(me, l ? N(l.user_out) : 0);
   }
-  // an agent's notebook: { on, id, hashtag, text, mine, link } (on: it keeps one; id 0: nothing written in it yet)
+  // an agent's notebook: { on, id, hashtag, text, mine, link, from } (on: it keeps one; id 0: nothing written in it yet; from: the closed notes something in it came from)
   async function notebookOf(me, agent) {
-    const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0 }; if (!at[BORN.notebooks]) return off;
+    const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
     const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND creator = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at[BORN.notebooks], agent.id, me.id]);
     if (!l) return off;
     const [row] = N(l.num) ? await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [N(l.num)]) : [], text = row ? await readAs(row, me) : null;
-    return text === null ? { ...off, on: true, link: N(l.id) } : { on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
+    return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
   }
   // the notebook is this post from now on (0: on and empty; null: it keeps none): the link before is voided
   async function notebookSet(site, me, agent, postId) {
@@ -93,10 +94,11 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     });
   }
   // After an answer written as an agent: the notebook it handed back is kept, by the version that wrote it (ai.js)
-  async function noteKeep(site, me, agent, said, by) {
+  // It leads to each closed note it holds something of (`had`, and `id` where the question was closed): it is told where they may be (ai.js, notebookFor)
+  async function noteKeep(site, me, agent, said, by, { had = [], id = 0, closed = false } = {}) {
     const text = noteOf(said); if (!text) return null;
     const at = await ids(), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]), alone = await forAlone(me); if (!nu || !alone) return null;
-    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), body: text, refs: [nu.handle, agent.handle], limits: [alone] });
+    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), body: text, refs: [nu.handle, agent.handle], limits: [alone], more: fromLines([...had, ...(closed && id ? [id] : [])]) });
     await notebookSet(site, me, agent, made.id);
     return made;
   }
@@ -150,7 +152,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       if (!words) return { ok: true, agent: agent.handle, chains: await notebookSet(site, me, agent, 0) };
       if (nb.on && nb.id && words === nb.text) return { ok: true, agent: agent.handle, chains: 0 };
       const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
-      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone].join('\n'));
+      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone, ...fromLines(nb.from)].join('\n'));
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {

@@ -25,7 +25,7 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower: reports are limited to the users under it
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise = async () => null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this source, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
     const client = await pool.connect();
@@ -208,15 +208,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   /* Before a note is published: what it may name with a #. Not a note of somebody who blocked its writer, and not a note that is
      not open to its writer. A reply is such a reference, and it would stand among the replies its readers see. Named by its number whoever it is kept to, a note would tell its hashtag, and its first line where it is a choice of a task. `of`: the note the words are of already (one that is being changed, or copied): what that one names stays. */
   async function guard(me, text, of = null) { const [no] = await shut(me, text, of); if (no) throw new Say(no.why); }
-  /** The notes this text names and may not: [{ id, why }], one of somebody who blocked its writer first. Also what the preview of a note says before it is published. */
+  /** What this text names and its writer may not: [{ id, why }], a note of somebody who blocked them first, then a note that is not open to them,
+      and a photo, a video or a voice note that no note they may open shows. A note that shows a file opens it to its own readers, and a
+      source is found by its number as well: naming one would be all it takes. Also what the preview of a note says before it is published. */
   async function shut(me, text, of = null) {
-    const names = [...new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?#([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()))].slice(0, 500), ids = names.filter(n => /^[0-9]{1,15}$/.test(n));
-    if (!me || me.admin || !names.length) return [];
-    return (await q(`SELECT p.id, p.hashtag, u.handle FROM mench.posts p LEFT JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL LEFT JOIN mench.users u ON u.id = l.user_out
+    if (!me || me.admin) return [];
+    const names = sign => [...new Set([...String(text || '').matchAll(new RegExp('(?:^|[\\s(\\[{"\'])[+\\-!?:;.,|=_~^*]?' + sign + '([A-Za-z0-9]{1,60})', 'g'))].map(m => m[1].toLowerCase()))].slice(0, 500), numbers = list => list.filter(n => /^[0-9]{1,15}$/.test(n));
+    const said = (list, id, name) => (numbers(list).includes(String(id)) ? String(id) : name);      // as the text names it: what a number leads to is not said to who may not open it
+    const notes = names('#'), sources = names('@'), out = [];
+    if (notes.length) out.push(...(await q(`SELECT p.id, p.hashtag, u.handle FROM mench.posts p LEFT JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL LEFT JOIN mench.users u ON u.id = l.user_out
       WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1')})
-        AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.post_in = $6 AND had.post_out = p.id AND had.user_in IS NULL AND had.user_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, names, TYPE.block, ids, LIMITS, of ? N(of) : 0]))
+        AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.post_in = $6 AND had.post_out = p.id AND had.user_in IS NULL AND had.user_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, notes, TYPE.block, numbers(notes), LIMITS, of ? N(of) : 0]))
       .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirNotesCannotBeRepliedToOr3oqs', "@{} has blocked you, so their notes cannot be replied to or referenced", r.handle)
-        : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", ids.includes(String(r.id)) ? r.id : r.hashtag) }));
+        : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said(notes, r.id, r.hashtag)) })));
+    if (sources.length) out.push(...(await q(`SELECT a.id, a.handle FROM mench.users a WHERE (lower(a.handle) = ANY($1) OR a.id = ANY($2::bigint[])) AND NOT ${FILE_SEEN('a', me.id)} LIMIT 50`, [sources, numbers(sources)]))
+      .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoANoteOfY2hsf', "@{} is a photo or a video that is not open to you, so a note of yours cannot show it", said(sources, r.id, r.handle)) })));
+    return out;
   }
 
   // A report is a post: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line

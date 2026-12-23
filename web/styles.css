@@ -5520,6 +5520,7 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .spvc.warn { text-align: left; max-width: 340px; }
 .spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-bottom: 1px solid var(--line, #e3e3e3); }
 .spvp li.sum { border-bottom: 0; }
+.spvp li small { display: block; }
 .spvh li { font-size: .92em; }
 .spvoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; }
 @media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } }

@@ -45,9 +45,11 @@
       // what the writer ticked of the reading of their post is referenced in it, each on a line of its own (readIt)
       const add = draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
-      const words = add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value;
+      const kept = await sealFiles(add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value), words = kept.text;
+      if (kept.error) { msg.textContent = kept.error; btn.disabled = false; return; }
       const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(Array.isArray(draft.without) && draft.without.length ? { without: draft.without } : {}), ...(draft.reply && draft.pub ? { public: true } : {}) });      // without: the posts of their context left out of this one post (Send Preview). public: a reply its writer made public (readers.js)
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
+      sentOpen.clear();
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'), opens = saved || replied ? '' : draft.open || ''; draft = BLANK();
       // an agent the post names that was not sent it (apps/5707369.a2aout.js), and why: its connection may only be read, say
       const notAsked = x => (x.held || []).slice(0, 3).map(h => Tx('SayWasNotAsked712c', ". @{} was not asked: {}", String(h.handle || ''), String(h.why || ''))).join('');

@@ -483,7 +483,7 @@
       count.textContent = Tx('SaySendingOf4q4y', "Sending {} of {}…", i + 1, list.length);
       const blob = video ? file : await smaller(file);
       if (blob.size > (video ? lim.video : lim.photo)) { err.textContent = Tx('SayThatFileIsTooLargeUpTo1uv5', "That file is too large: up to {}", sizeOf(video ? lim.video : lim.photo)); continue; }
-      const r = await sendFile(blob, part => { count.textContent = Tx('SaySendingOf772h', "Sending {} of {}: {}%", i + 1, list.length, Math.round(part * 100)); });
+      const r = await sendFile(blob, part => { count.textContent = Tx('SaySendingOf772h', "Sending {} of {}: {}%", i + 1, list.length, Math.round(part * 100)); }, !!(tk.cur && tk.cur.private));      // (a photo of a task a few read is kept for them alone: page/media.js)
       if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); continue; }
       const url = video ? '' : URL.createObjectURL(blob);
       st.files.push({ handle: r.handle, url });

@@ -25,6 +25,16 @@
       x.send(blob);
     });
   }
+  /* Who reads a note decides how a file of it is kept. One a few read is kept encrypted, and handed to them alone, by this site
+     (server.js); one everyone reads has an address of its own. That is known as the file is sent, and where it changed since, the file is
+     sent once more as the note is published (sealFiles). */
+  const fewRead = text => { const w = whoOf(text); return w.mine || w.ps.length > 0 || w.others.length > 0; }, sentOpen = new Map();      // sentOpen: what this window sent to be read by everyone: the name it has → the file
+  async function sealFiles(text) {
+    if (fewRead(text)) for (const [name, blob] of sentOpen) { const at = '@' + name + '(?![A-Za-z0-9])'; if (!new RegExp(at, 'i').test(text)) continue;
+      const r = await sendFile(blob, () => {}, true); if (!r.ok) return { error: r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") };
+      text = text.replace(new RegExp(at, 'gi'), '@' + r.handle); }
+    return { text };
+  }
   async function upload(files) {
     const ta = $('ta'), bar = $('upbar'), lim = SITE.uploads;
     if (!ta || !bar || !lim || !files.length) return;
@@ -39,8 +49,9 @@
       say(Tx('SayPreparing1gz1', "Preparing {}…", label));
       const blob = video ? f : await smaller(f);
       if (blob.size > (video ? lim.video : lim.photo)) { failed = (video ? Tx('SayIsTooLargeAVideoCanBeUpTo9c8l', "{} is too large: a video can be up to {}", f.name || Tx('SayThatFile', "That file"), sizeOf(lim.video)) : Tx('SayIsTooLargeAPhotoCanBeUpTo4jhq', "{} is too large: a photo can be up to {}", f.name || Tx('SayThatFile', "That file"), sizeOf(lim.photo))); continue; }
-      const r = await sendFile(blob, part => say(Tx('SaySendingOf3ese', "Sending {}: {}% of {}", label, (Math.round(part * 100)), sizeOf(blob.size))));
+      const few = fewRead(ta.value), r = await sendFile(blob, part => say(Tx('SaySendingOf3ese', "Sending {}: {}% of {}", label, (Math.round(part * 100)), sizeOf(blob.size))), few);
       if (!r.ok) { failed = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); continue; }
+      if (!few) sentOpen.set(r.handle, blob);
       if (!$('ta')) break;                                   // the reader left the page while it was on its way
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
       ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the post references the user that stands for the file, on a line of its own

@@ -37,7 +37,8 @@
       : p.key === 'near' ? '<span>' + Hx('SaySourcesAndNotesMenchFindsNearYourWordsByName92dz', "Sources and notes Mench finds near your words, by name and title only: {}", (esc(n(p.users + p.posts)))) + '</span>'
       : p.key === 'asks' ? '<span>' + Hx('SayWhatItsCommandsSay25iv', "What its commands say: {}", (esc(p.list.join(', ')))) + '</span>'
       : p.key === 'shows' ? '<span>' + Hx('SayThePhotosAndVideosItShows96w6', "The photos and videos it shows: {}", (esc(n(p.n)))) + '</span>' : '<span>' + Hx('SayYourContextListedBelow97by', "Your context, listed below") + '</span>';
-    const sent = '<ul class="spvp">' + r.parts.map(p => '<li>' + part(p) + '<span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", (esc(tok(p.tokens !== undefined ? p.tokens : Math.ceil((p.chars || 0) / 4))))) + '</span></li>').join('')
+    const closed = p => (p.closed ? '<small class="dim">' + Hx('SayOfThemByNameAloneNotEveryoneWhoWillReadTheAn10mi', "{} of them by name alone: not everyone who will read the answer may read them", esc(n(p.closed))) + '</small>' : '');
+    const sent = '<ul class="spvp">' + r.parts.map(p => '<li><span>' + part(p) + closed(p) + '</span><span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", (esc(tok(p.tokens !== undefined ? p.tokens : Math.ceil((p.chars || 0) / 4))))) + '</span></li>').join('')
       + (r.total ? '<li class="sum"><span><b>' + Hx('SayInAll', "In all") + '</b></span><span class="asxn"><b>' + Hx('SayTokens9dz0', "~{} tokens", (esc(tok(r.total.tokens)))) + '</b></span></li>' : '') + '</ul>';
     const fixed = x => x.named ? '<span class="asxfix dim">' + Hx('SayOfASourceThisNoteNames', "Of a source this note names") + '</span>' : x.project ? '<span class="asxfix dim">' + esc(x.project) + '</span>' : '<span class="asxfix dim">' + Hx('SaySetByThisSite', "Set by this site") + '</span>';
     const crow = x => '<li class="asxr' + (x.out ? ' off' : '') + '"><span class="asxk"><span>' + esc(x.kindName) + '</span></span>'
@@ -68,7 +69,7 @@
   async function spvRead() {
     const ta = $('ta'); if (!ta) return;
     const mine = ++spv.turn; spv.busy = true;
-    const r = await post('/api/sendpreview', { text: fullText(ta.value), without: spvOut() }).catch(() => null);
+    const r = await post('/api/sendpreview', { text: fullText(ta.value), without: spvOut(), public: draft.pub || undefined }).catch(() => null);
     if (mine !== spv.turn) return;
     spv.busy = false;
     const d = $('dlg'); if (!d || !d.open || !d.classList.contains('spvdlg')) return;

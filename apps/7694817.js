@@ -86,7 +86,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = new Map();                                 // the distillations a member asked for this hour
   const within = id => { const now = Date.now(), list = (pressed.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (pressed.size > 5000) pressed.clear(); pressed.set(id, [...list, now]); return true; };
-  const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND type = ANY($2::bigint[]) AND post_out IS NULL`, [ids, LIMITS])).map(r => N(r.post_in)) : []);
+  const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND type = ANY($2::bigint[])`, [ids, LIMITS])).map(r => N(r.post_in)) : []);
 
   // What is to be read: { from, title, text, chars, cut, posts, limited, post, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
@@ -117,6 +117,8 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     if (!read) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
     return { from: 'p', post: root, title, text: parts.join('\n\n'), chars: size, cut, posts: read, limited };
   }
+  // is anything a distillation of this conversation read kept to a few? A reply can be, under a note that is open
+  const fewRead = async (me, post) => { const [p] = post ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [post]) : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => s.limited, () => true) : false; };
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
   const shownSource = src => ({ kind: src.from === 'p' ? 'post' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, posts: src.posts, limited: src.limited });
 
@@ -162,7 +164,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     if (!k.app || !k.type) return { ...base, connected: false, choices: [], dflt: null, list: [] };
     if (post) { const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(post).replace(/^#/, '')]), [one] = p ? await mine(me, k, N(p.id)) : [];
       if (!one) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
-      const limited = one.source.id ? (await limitedAmong([one.source.id])).has(one.source.id) : false;
+      const limited = await fewRead(me, one.source.id);
       return { ok: true, one: { ...one, id: undefined, link: undefined, limited } }; }
     const choices = await ai.modelChoices(me).catch(() => []), d = await ai.resolveModel(me, '').catch(() => null), list = await mine(me, k);
     return { ...base, connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null,
@@ -179,7 +181,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     const picks = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(N))].filter(n => d.pieces.some(x => x.n === n && !x.kept));
     if (!picks.length) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep"));
     const source = d.source.id && (await q(`SELECT 1 FROM mench.posts WHERE id = $1`, [d.source.id])).length ? d.source.id : 0;
-    const alone = body.alone !== false || (source ? (await limitedAmong([source])).has(source) : false);      // what only some may read is never opened by keeping a piece of it
+    const alone = body.alone !== false || await fewRead(me, source);      // what only some may read is never opened by keeping a piece of it
     const kindOf = { fact: k.memory, decision: k.memory, task: k.todo, question: 0 };
     const made = await write(async run => { const out = [];
       for (const n of picks) { const piece = d.pieces.find(x => x.n === n);

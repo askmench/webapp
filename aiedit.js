@@ -61,7 +61,7 @@ function asked(text) {
 /**
  * @param {any} at `versions`: versions.js, made; `tree`: a note and the notes it leads to on lines of their own; `under`: what stands under a source
  */
-module.exports = ({ q, ai, pub, under, versions, tree, log = () => {} }) => {
+module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the sources of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "AI Edit is not set up on this ledger yet")); return k; };
@@ -102,14 +102,14 @@ module.exports = ({ q, ai, pub, under, versions, tree, log = () => {} }) => {
     }
     return all;
   }
-  // what was replied to a note, and to those replies, as this member reads them: the oldest first. A version offered of it is no reply to it
+  // what was replied to a note, and to those replies, the oldest first: those whoever reads the note may read, since what they say goes into it. A version offered of it is no reply to it
   async function repliesTo(k, me, n) {
     const rows = await q(`WITH RECURSIVE d AS (SELECT l.post_in AS id, 1 AS deep FROM mench.links l WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NOT NULL
         UNION SELECT l.post_in, d.deep + 1 FROM d JOIN mench.links l ON l.post_out = d.id AND l.type = ANY($2::bigint[]) AND l.post_in IS NOT NULL WHERE d.deep < 3)
       SELECT p.id, p.hashtag, p.body, p.creator, coalesce(nullif(u.name, ''), u.handle) AS name FROM (SELECT DISTINCT id FROM d) x JOIN mench.posts p ON p.id = x.id JOIN mench.users u ON u.id = p.creator
        WHERE p.body IS NOT NULL AND p.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = p.id AND a.user_in = $3 AND a.user_out IS NULL AND a.post_out IS NULL) ORDER BY p.id DESC LIMIT ${MOST.replies}`, [n.row.id, ANSWERS, k.app]);
-    const out = []; let left = MOST.said;
-    for (const r of rows) { const t = await ai.readAs(r, me), words = t ? V.laid(t).words.trim().slice(0, MOST.reply) : ''; if (!words || words.length > left) continue; left -= words.length; out.unshift(oneLine(r.name, 60) + ': ' + words); }
+    const out = [], may = await readers.tells(await readers.everyone({ id: n.row.id }), rows.map(r => r.id)); let left = MOST.said;
+    for (const r of rows) if (may.has(N(r.id))) { const t = await ai.readAs(r, me), words = t ? V.laid(t).words.trim().slice(0, MOST.reply) : ''; if (!words || words.length > left) continue; left -= words.length; out.unshift(oneLine(r.name, 60) + ': ' + words); }
     return out;
   }
 

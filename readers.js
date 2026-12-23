@@ -134,10 +134,12 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
   }
   /** Everybody who reads an answer. `ask`: { id }, the note that asks; { by, limits, work, about }, one still being written (its
       writer, its limits as limitsOf says them, whom its work is given to, and the sources it references); or
-      { only: [members] }. Gives { open: true } where anybody may read it, else { who: [members], limits, stop, far: too many }.
+      { only: [members] }. `also`: who else reads it, whoever's key pays for it. Gives { open: true } where anybody may read it,
+      else { who: [members], limits, stop, far: too many }.
       Somebody more than those who may read it does no harm: less is told. */
   async function everyone(ask, run = q) {
-    if (ask.only) return { who: ask.only.map(N).filter(Boolean), limits: '', stop: 0, far: false };
+    const also = (ask.also || []).map(N);
+    if (ask.only) return { who: [...new Set([...ask.only.map(N), ...also])].filter(Boolean), limits: '', stop: 0, far: false };
     await teams.now();
     let { by = 0, limits = '', work = [] } = ask, stop = stopOf(ask.about || []);
     if (ask.id) {
@@ -150,7 +152,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     const kept = named.filter(id => held.has(id)); let people = [...(await teams.readers(kept, { only: !!stop })).keys()];
     if (stop === 2) { const run = kept.map(id => teams.runners(teams.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
     const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople(may);
-    const who = [...new Set([N(by), ...may.filter(id => human.has(id))])].filter(Boolean);
+    const who = [...new Set([N(by), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
     return { who, limits, stop, far: who.length > ASKED_MOST };
   }
   /** Which of these notes all of them may read: a Set of ids. `them.teams`, for an app outside Mench that a member connected

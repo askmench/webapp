@@ -1803,7 +1803,7 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
       follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => teamsApp.runsTeam(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
-const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
+const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
   legend, limitedOf, loadSites, lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }));      // History: the ledger, chain by chain
 const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social,
@@ -2144,7 +2144,7 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
     if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
     await sendEmail(address, subject, text, site); console.log('[ai] member ' + me.id + ' was emailed that #' + x.answer + ' answers their post');
   },
-  media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
+  media: { read: (url, most) => (media.SEALED_NAME.test(String(url).split('/').pop()) ? readSealed(String(url).split('/').pop(), most) : media.read(url, most)), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   filesAmong: ids => filesAmong(ids),                         // which of these users are files, for a post still being written
@@ -2219,7 +2219,7 @@ const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a)
 const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...a), owns: async (p, me) => !!me && (Number(p.creator) === me.id || (Number(p.creator) === HOME.id && isAdmin(me)) || !!(await tasks.adminOf(me, p).catch(() => false))),
   write: (site, me, body) => writeNote(site, me, body), still: (id, text) => readers.still(id, text), limits: LIMITS, log: line => console.log('[versions] ' + line) });
 // AI Edit (aiedit.js): from a note's dropdown, a member's models write new versions of it, and of the notes inside it
-const aiEdit = require('./aiedit')({ q, pub, versions, under: id => under(id), tree: (site, tag, me) => api.tree(site, tag, me, { own: true }), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
+const aiEdit = require('./aiedit')({ q, pub, versions, readers, under: id => under(id), tree: (site, tag, me) => api.tree(site, tag, me, { own: true }), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
 // Of these links ({ type, user_in, user_out, creator, value }), the ones whose value everybody of `them` (readers.js, everyone) may read, as
 // they read. As on the page of a source: a value is an administrator's, the member's it is about and whoever's who wrote it; what a
 // connection brought in is read by whoever reads that connection, signed in on the site. What no list shows is told to nobody.
@@ -2538,6 +2538,14 @@ async function filesAmong(ids) {
     FROM mench.users u WHERE u.id = ANY($1) AND u.cover ~ '^https://'`, [ids, Object.values(FILE_KIND), pub.INCLUDE]))
     if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: kindOfFile(r.kind), sealed: SEALED_FILE.test(r.cover) || undefined });
   return out;
+}
+// a sealed file as bytes, for a model shown the note it is in (ai.js): as media.read hands over one that is not sealed
+async function readSealed(name, most) {
+  await keys();
+  const got = await media.openSealedFile(name, '', b => siteKey.fileKey(keyring, b)).catch(() => null); if (!got) return null;
+  if (got.size > most) { got.stream.destroy(); return { big: true, size: got.size, type: got.type }; }
+  const parts = []; for await (const chunk of got.stream) parts.push(chunk);
+  return { bytes: Buffer.concat(parts), type: got.type, ext: name.split('.').pop() };
 }
 const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
 function mayEdit(id, now = Date.now()) {
@@ -3143,7 +3151,7 @@ const DOORS = new Map(Object.entries({
     'pms/serve': async (site, me, body) => { const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from }); awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
     'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
     // AI, in windows of the site
-    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.post), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, without: body.without }),
+    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.post), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, without: body.without, public: body.public }),
     contexthub: (site, me, body) => (body.keep ? ai.hub.keep(site, me, body.keep) : body.until ? ai.hub.until(site, me, body) : body.add ? ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body.thread ? ai.hub.threadSet(site, me, body) : ai.hub.set(site, me, body)),
     genieai: (site, me, body) => genie.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body),
     'inbox/act': (site, me, body) => inbox.act(site, me, body), 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
@@ -3326,7 +3334,7 @@ const editOf = body => (/^\d{1,18}$/.test(String(body.edit || '')) ? String(body
 // what a text would publish
 async function previewNote(site, me, body) {
   const edit = editOf(body), pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit);
-  if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => x.sign !== '#' || !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note that is not open to its writer: said, and nothing of it shown
+  if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note or a photo that is not open to its writer: said, and nothing of it shown
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
   if (me && pv.refs.some(x => x.id)) { const of = (sign, is = () => true) => [...new Set(pv.refs.filter(x => x.sign === sign && x.id && is(x)).map(x => Number(x.id)))];      // how many pictures an AI it asks would be shown, none too (page/sendpreview.js, spvLine)
@@ -3564,15 +3572,14 @@ const serve = async (req, res) => {
     // one-word address it was kept.
     const mediaName = (/^\/[A-Za-z0-9_-]{1,60}\/(s?[0-9a-f]{64}\.[a-z0-9]{2,5})$/.exec(url) || [])[1] || '';
     if (mediaName && media.SEALED_NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
-      // a sealed file: opened only for a member who sent it, or who may read a post that shows it
-      const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      // a sealed file: opened for who sent it, and for whoever may read a post that shows it or a source that wears it as its picture
+      const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null, mine = me ? me.id : 0;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
-      if (!me) return no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
-      const [f] = await q(`SELECT u.id, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
-      const may = f && (Number(f.creator) === me.id || (await q(`SELECT 1 FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
-        AND (p.creator = $2 OR ${GRANTED('p', '$2')} OR ${OPEN.replace('$L', '$3')}) LIMIT 1`, [f.id, me.id, LIMITS])).length > 0);
-      const kept = !may && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
-      if (!may && !kept) return no(404, Sx('SayNotFound', "Not found"));
+      const [f] = await q(`SELECT u.id, u.handle, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
+      const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
+        AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2')}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await q(`SELECT 1 FROM mench.users WHERE lower(cover) = lower($1) LIMIT 1`, ['@' + f.handle])).length > 0);
+      const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
+      if (!may && !kept) return me ? no(404, Sx('SayNotFound', "Not found")) : no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
       await keys();
       const got = await media.openSealedFile(name, req.headers.range, b => siteKey.fileKey(keyring, b)).catch(() => null);
       if (!got) return no(404, Sx('SayNotFound', "Not found"));

@@ -82,6 +82,19 @@ test('a program that changes a note and leaves out who reads it does not open it
   assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisTeam', { id: 70 })] }).still(50, 'New words\n@OnlyThisTeam'), [';@Superhost'], 'said once');
   assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open note stays open');
 });
+test('a note shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {
+  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.users a/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
+  await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@900'), /@900 is a photo or a video that is not open to you/, 'by its number, without the name it leads to');
+  await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@image12AB'), /@Image12ab is a photo/);
+  const { sql, args } = seen[seen.length - 1]; assert.match(sql, /NOT SEEN\(a,1\)/); assert.deepStrictEqual(args, [['image12ab'], []]);
+  await social([]).guard(me, 'With @Ana and @77, not mail@home'); assert.deepStrictEqual(seen[seen.length - 1].args, [['ana', '77'], ['77']]);
+});
+test('whoever\'s key pays for an answer reads it too, so what is told beside the question is what they may read as well', async () => {
+  const may = { 10: [1, 5], 11: [1] }, q = async (sql, args) => (/ AND OPEN\(\$2\)$/.test(sql) ? [] : /GRANTED\(p,\$2\)/.test(sql) ? args[0].filter(id => may[id].includes(args[1])).map(id => ({ id })) : []);
+  const rules = make({ q, pub: {}, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')', realPeople: async () => ({ human: new Set() }) });
+  assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1] }), [10, 11])], [10, 11]);
+  assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1], also: [5] }), [10, 11])], [10]);
+});
 test('a note names no note that is not open to its writer, by its hashtag or by its number', async () => {
   const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
   await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');

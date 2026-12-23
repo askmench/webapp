@@ -26,6 +26,8 @@ const skill = require('./skills').reads({ KeepAConversationInMemory: { needs: 'n
 // asked for the summary so far and the notes since. So nothing falls out of sight, and a conversation that is told whole
 // costs no summary.
 // What an answer is told: the summary where the conversation is not told whole, then the pinned notes, then the conversation.
+// Each only where everybody who will read the answer may read it (readers.js, tells): a summary leads to the closed notes it
+// holds something of, and goes by those.
 //
 // This file holds the rules that need no ledger. What the model is told is a skill on the ledger.
 const N = Number;
