@@ -1,5 +1,5 @@
   /* The ⋯ at the end of a task: Edit (the post itself), Duplicate, Workspace (set or change), Archive or bring back,
-     Delete. And at a workspace: Edit (its name, handle, picture), Duplicate, Archive or bring back, Delete. */
+     Delete. A team's ⋯, here and in Teams, is the one of apps/5734145.page.js. */
   function dotsMenu(btn, items) {
     taskMenuClose(); taskPopClose();
     const menu = document.createElement('div');
@@ -10,7 +10,7 @@
     menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
     menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
     btn.setAttribute('aria-expanded', 'true');
-    tk.menu = { btn, menu, tag: btn.dataset.trowmenu || '', ws: btn.dataset.twsmenu || '' };
+    tk.menu = { btn, menu, tag: btn.dataset.trowmenu || '' };
     menu.querySelector('button').focus({ preventScroll: true });
   }
   async function dotsDo(what, m) {
@@ -28,31 +28,16 @@
       if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
       if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
     }
-    if (m.team) return teamsDo(what, m.team);                  // the same menu, in Teams (apps/5734145.page.js)
-    if (m.ws) {
-      const w = wsBy(m.ws); if (!w) return;
-      if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
-      if (what === 'copyHandle') return copyText('@' + w.handle);
-      if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
-        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTeamIsTakenOffTheLedgersListsItsMembersAr6d5j', "The team is taken off the ledger's lists, its members are let go, and the teams under it go up to where it stood. Its tasks stay, without it. The ledger keeps the record.")))) return;
-        const r = await post('/api/teams', { do: what, workspace: w.handle, confirmed: what === 'delete' || undefined }).catch(() => null);
-        if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourTeams', "Back in your teams") : Tx('SayDeleted', "Deleted"));
-        return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
-      }
-    }
+    if (m.team) return teamsDo(what, m.team);
   }
   document.addEventListener('click', e => {
-    const rb = e.target.closest('[data-trowmenu]'), wb = e.target.closest('[data-twsmenu]'), item = e.target.closest('.tsmenu [data-tdo]');
+    const rb = e.target.closest('[data-trowmenu]'), item = e.target.closest('.tsmenu [data-tdo]');
     if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       // the entries are the ledger's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
       const can = { edit: t.edit, duplicate: true, copyHashtag: true, leave: t.forMe, workspace: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { workspace: t.workspace, start: t.start, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
-    if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
-      const w = wsBy(wb.dataset.twsmenu); if (!w) return;
-      return dotsMenu(wb, menuChoices('TaskTeamMenu').filter(x => x.key === 'unarchive' ? w.archived : x.key === 'archive' ? !w.archived : x.key !== 'add' && x.key !== 'move').map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {

@@ -6,7 +6,7 @@ const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder')
 module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
   TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
-  q, realPeople, social, teamsApp, typesNow, under, viaOf, websiteOf }) => {
+  q, realPeople, sideTypes, social, teamsApp, typesNow, under, viaOf, websiteOf }) => {
   // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
   //   @posts       the posts this user wrote                      @users       the users this user created
@@ -33,7 +33,6 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
     const typeTree = await typesNow();
     const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
-    const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser);      // an impression is not a place under a user: View User and List User links stay out of who is above and under
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
     const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
     // a link is read only where the reader can open the posts on its ends: a post with a limit keeps its links to itself
@@ -45,8 +44,8 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
       [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
-      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => listed(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
+      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
       [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
@@ -112,6 +111,9 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
     if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
     const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
+    // and what else the chain holds on this side of it, by the kinds this list leaves out, for who may open the chain: an administrator (an impression is no place under anybody: how often it was seen is in its views)
+    const side = k.shape === 'up' ? 'user_out' : k.shape === 'down' ? 'user_in' : '', restAsk = admin && side && !paging && !only ? counted(`SELECT l.type, count(*) AS n FROM mench.links l
+      WHERE l.${side} = $1 AND l.type <> ALL($2) AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenUser, social.TYPE.listedUser]]).catch(() => null) : null;
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -155,7 +157,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       // the time a follow began: a link written again to put it in order keeps the time of the first one
       const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS time`;
       const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', ...valueOf(r) }));
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', num: Number(r.num) || undefined, ...valueOf(r) }));      // (num: its place, as the link holds it)
     }
     if (['users', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
@@ -166,6 +168,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
     }
     if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
+    if (restAsk) out.rest = ((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })).filter(t => t.name);
     return out;
   }
   // Which of those values this reader may read where a list shows them (Shervin, 14 December 2026, 4:52 pm: "As the admin and

@@ -105,7 +105,7 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, hookBase = 'https://mench.com', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, teamOrder = async () => (await teams.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say, Refuse } = pub;
   const tries = new Map();                                   // pairs tried an hour by one member: a wrong pair is not guessed at
   const within = (map, id, most) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
@@ -327,8 +327,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const OPAQUE = `^S[0-9a-f]{14}$`;
   const COMPANY_OK = (u, me, conns) => `${u}.handle !~ '${OPAQUE}' AND ${u}.id <> ${me} AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = ${conns} AND cx.user_out = ${u}.id AND cx.type = ${INCLUDE})`;
   const searches = new Map();
-  // Teams by name, for the window that connects: with nothing typed, the ones the member opens, as they stand among
-  // themselves; typed, any source that can stand as a team, theirs first
+  // Teams by name, for the window that connects: with nothing typed, the ones the member opens, as they stand in Teams; typed, any source that can stand as a team, theirs first
   async function companies(site, me, text) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
@@ -336,7 +335,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
     const typed = oneLine(String(text || '').replace(/^@/, ''), 60), isAdmin = admins.has(me.id), p = await teams.now(), { opens } = await teams.of(me);
     const COLS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
-    const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(p.tops).slice(0, 30) : [];
+    const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(await teamOrder(me)).slice(0, 30) : [];
     const rows = typed.length < 2 ? (theirs.length ? await q(`SELECT ${COLS}, true AS belongs FROM mench.users u WHERE u.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], u.id)`, [theirs]) : [])
       : await q(`SELECT ${COLS}, (u.id = ANY($3::bigint[]) OR (u.creator = $1 AND u.id <> ALL($7::bigint[]))) AS belongs FROM mench.users u
         WHERE ${COMPANY_OK('u', '$1', '$2')} AND (lower(coalesce(u.name, '')) LIKE $4 OR lower(u.handle) LIKE $4)

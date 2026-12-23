@@ -163,6 +163,7 @@ async function whole(url) {
     // each member's own order of the teams at the top of their list
     await act('bo', { do: 'new', name: 'Mine' }); await act('bo', { do: 'new', name: 'Yours' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Yours 1', 'Mine 1', 'Canada 3'], 'the newest first until they are sorted');
     await act('bo', { do: 'move', workspace: 'Yours', before: '' }); await act('bo', { do: 'move', workspace: 'Canada', before: 'Mine' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Canada 3', 'Mine 1', 'Yours 1']);
+    is([(await a.brief(who.bo)).map(t => t.handle), (await a.order(who.bo)).length, await a.order(null)], [['Canada', 'Night', 'Mine', 'Yours'], 3, []], 'every other list of teams stands in that order too, Tasks\' among them');
     is(await tree('ada'), 'Company 3\n  Canada 3\n    Night 2\n  USA 1', 'and nobody else\'s');
     await act('bo', { do: 'new', name: 'Newest' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Newest 1', 'Canada 3', 'Mine 1', 'Yours 1'], 'a new team stands first, in a list that was sorted too'); await act('bo', { do: 'delete', workspace: 'Newest', confirmed: true });
     // asking to join opens nothing until it is answered

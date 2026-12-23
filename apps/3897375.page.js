@@ -12,7 +12,7 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
+  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null }, side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled (Shervin, 13 December 2026, 7:00 pm: "map the done to those two statuses and use that user as your logical
@@ -103,7 +103,6 @@
     taskFind = e.target.value; const q = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
     document.querySelectorAll('.tgroup').forEach(g => { let n = 0; g.querySelectorAll('.tlist > li').forEach(li => { const ok = q.every(w => li.textContent.toLowerCase().includes(w)); li.hidden = !ok; if (ok) n++; }); g.hidden = !n; const c = g.querySelector('h2 span'); if (c) c.textContent = n; });
   });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-tsfold]'); if (!b) return; e.preventDefault(); const id = Number(b.dataset.tsfold); teamsFold(id, !teamsShut().has(id)); render(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tgroup]'); if (!b) return;
     const key = b.dataset.tgroup, shut = !taskShut.has(key); if (shut) taskShut.add(key); else taskShut.delete(key);
@@ -145,6 +144,36 @@
       + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateReadOnlyByYouThePeopleYouPutOnItAndTh2o18', "Private: read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
+  /* The teams beside the tasks are the tree of Teams (apps/5734145.page.js): one reading of the ledger, one list, one way to carry,
+     sort and fold it, so the two cannot differ (Shervin, 22 December 2026, 5:57 pm: "My same exact hierarchical order in the Teams
+     app must be replicated in the Teams section of the Tasks app"). What is this app's own is what a line says: it leads to the
+     tasks of its team and of every team under it, and its number counts them all (5:50 pm: "click on every level of the
+     hierarchy to open up the aggregate tasks for that entire tree") */
+  const tasksGo = w => { const goes = !w.shut && !w.saving, tag = goes ? 'a' : 'span', name = esc(w.name);      // (shut: a team closed to the ones above it, of which its name is all they see)
+    return '<' + tag + ' class="tsgo" title="' + name + '"' + (goes ? ' href="' + esc(listHref(w.handle, tk.view === 'archived' ? 'archived' : '')) + '"' + (tk.ws.toLowerCase() === w.handle.toLowerCase() ? ' aria-current="page"' : '') : '') + '>' + wsIcon(w) + '<span>' + name + '</span>' + (w.shut ? icon('lock') : '<b>' + (tk.side.sum.get(w.id) || 0) + '</b>') + '</' + tag + '>'; };
+  const tasksTeam = w => '<div class="wsl1 tsrow">' + teamsGrip(w) + teamsTwist(w) + tasksGo(w)
+    + (w.saving ? '' : '<button type="button" class="tdots" data-wsmenu aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", esc(w.name)) + '">' + icon('ellipsis-h') + '</button>') + '</div>';
+  // on the way to the team that is open: it, and each team above it. These show wherever they are folded away
+  const tasksWay = w => { const cur = tk.ws ? wsBy(tk.ws) : null; return !!cur && [cur, ...wsAbove(cur)].some(x => x.id === w.id); };
+  // The teams of the tasks put where the tree has them, so that every list to choose a team from follows it too, and the tasks of each counted
+  function tasksTree() {
+    const r = tk.data, at = new Map(teamsList().map((w, i) => [w.id, i])), sum = tk.side.sum = new Map(); if (!r) return;
+    for (const w of r.workspaces) { const x = teamsBy(w.id), up = x && teamsBy(x.under); if (x) { w.under = up ? up.handle : ''; w.archived = !!x.archived; } }
+    r.workspaces.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
+    for (const t of r.tasks) { const w = t.workspace && wsBy(t.workspace.handle), shelf = tk.view === 'archived'; if (!w || (!!t.archived || !!w.archived) !== shelf || (!shelf && taskClosed(t))) continue;
+      for (const x of [w, ...wsAbove(w)]) sum.set(x.id, (sum.get(x.id) || 0) + 1); }
+  }
+  // The page is drawn again whenever the ledger moves. The tree on it stays, and only its lines that say something else are drawn,
+  // so nothing is lost of what the member is doing in it; the side keeps its place, and what was just opened is brought into sight
+  function sideKeep() {
+    const nav = document.querySelector('.tside'), s = tk.side, at = tk.ws + ' ' + tk.view, had = nav && nav.querySelector('.tstree'), row = nav && nav.querySelector('.tslists');
+    if (nav) { s.top = nav.scrollTop; s.left = row.scrollLeft; } if (s.at !== at) s.open = false;
+    return () => {
+      const now = document.querySelector('.tside'), ul = now && now.querySelector('.tstree'); if (!ul) return; if (had && had !== ul) ul.replaceWith(had);
+      teamsDraw(); now.scrollTop = s.top; now.querySelector('.tslists').scrollLeft = s.left;
+      const on = s.at !== at && now.querySelector('[aria-current]'); s.at = at; if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-tstog]'); if (!b) return; tk.side.open = !tk.side.open; b.setAttribute('aria-expanded', String(tk.side.open)); b.closest('.tside').classList.toggle('open', tk.side.open); });
   function tasksHtml(r) {
     const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.workspace && inside.has(t.workspace.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
     // Archived: tasks put away, and every task of a workspace put away. They leave TODO and DONE for a list of their own,
@@ -163,8 +192,10 @@
     // Cancelled, the latest first, and what was taken back since the page was loaded.
     const shown = shelf || free ? all : all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
     const openIn = list => list.filter(t => !taskClosed(t)).length, doneIn = list => list.filter(taskClosed).length;
-    const teamsHere = r.workspaces.filter(w => shelf ? w.archived : !w.archived);
-    const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks')
+    // the teams stand beside the tasks as the tree of Teams (tasksTeam, drawn by teamsDraw); under it the ones that are not in it: a
+    // team they only follow, or one a task of theirs is in
+    const others = r.workspaces.filter(w => (shelf ? w.archived : !w.archived) && !teamsBy(w.id));
+    const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
       // the four lists in the order of @tasks' followers on the ledger (Shervin, 13 December 2026, 6:30 pm), each where it has anything
       + inOrder('tasks', [
         ['PendingTasks', '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>'],
@@ -174,17 +205,17 @@
         // Calendar (Shervin, 18 December 2026, 11:11 am): the member's Calendar with only their tasks, those still to come, and
         // how many they are. It leads to another app, so it is never the list shown here, and it is always offered.
         ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>']
-      ], x => x[0]).map(x => x[1]).join('')
-      + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '" aria-label="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
-      // the teams, each under the one it stands under, folded as they are in Teams; a number holds the tasks of the teams under it too
-      + teamsHere.map(w => { const mineIn = wsWithin(w.handle), away = wsAbove(w).some(x => teamsHere.includes(x) && teamsShut().has(x.id)), kids = teamsHere.some(x => wsAbove(x)[0] === w), shut = teamsShut().has(w.id);
-        return '<div class="tsrow' + (away ? ' tsaway' : '') + '" style="--d:' + wsDeep(w, teamsHere) + '"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '" title="' + esc(w.name) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
-        + '<span>' + esc(w.name) + '</span><b>' + (shelf ? storedAll : liveAll).filter(t => t.workspace && mineIn.has(t.workspace.handle.toLowerCase()) && (shelf || !taskClosed(t))).length + '</b></a>'
-        + (kids ? '<button type="button" class="tsfold" data-tsfold="' + w.id + '" aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheTeamsUnder7pcp', "Show the teams under {}", esc(w.name)) : Hx('SayHideTheTeamsUnder0ivb', "Hide the teams under {}", esc(w.name))) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '')
-        + (w.runs ? '<button type="button" class="tdots" data-twsmenu="' + esc(w.handle) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", esc(w.name)) + '">' + icon('ellipsis-h') + '</button>' : '') + '</div>'; }).join('')
+      ], x => x[0]).map(x => x[1]).join('') + '</div>'
+      + '<div class="twshd"><h2><a href="' + esc(urlOf('workspaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
+      // where the lists are a row (a phone), one press opens the tree under them
+      + '<button type="button" class="tstog" data-tstog aria-expanded="' + !!tk.side.open + '"' + (cur ? ' data-on' : '') + '>' + pic('Workspaces', 'building') + '<span>' + esc(W('Workspaces')) + '</span>' + icon('chevron-down') + '</button>'
+      + '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '" aria-label="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
+      + '<ul class="wstree tstree" aria-label="' + esc(W('Workspaces')) + '"></ul>'
+      + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
       + '</nav>';
     // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
-    const wsHead = cur ? '<div class="twshead">' + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
+    const wsHead = cur ? '<div class="twshead">' + wsAbove(cur).reverse().map(x => '<a class="twsup" data-keep href="' + esc(listHref(x.handle, tk.view)) + '" title="' + Hx('SayTheTasksOfAndOfEveryTeamUnderIt4w2f', "The tasks of {} and of every team under it", esc(x.name)) + '">' + esc(x.name) + '</a><i class="twsin" aria-hidden="true">/</i>').join('')
+      + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
       + '<span class="twstabs">' + inOrder('tasks', [      // in the order of @tasks' followers, as the menu beside it
         ['PendingTasks', '<a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed || free ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a>'],
         ['UnassignedTasks', waiting.some(inWs) || free ? '<a data-keep href="' + esc(listHref(cur.handle, 'free')) + '"' + (free ? ' aria-current="page"' : '') + '>' + esc(freeName) + ' <i>' + waiting.filter(inWs).length + '</i></a>' : ''],
@@ -236,14 +267,15 @@
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
     tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : sp.get('view') === 'free' ? 'free' : '';      // free: the tasks nobody has taken
-    const r = await get('/api/tasks');
+    const n0 = ws.n, [r, t] = await Promise.all([get('/api/tasks'), get('/api/teams').catch(() => null)]);
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
     // a workspace that was renamed, or is no longer one of theirs: the whole list in its place
     if (tk.ws && !r.workspaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
-    tk.data = r;
+    tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) teamsTake(t, wsSeen ? n0 : ws.n); tasksTree();
+    const side = sideKeep();
     ready = () => {
-      taskCalCount(); massSync();
+      side(); taskCalCount(); massSync();
       if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
       const ta = $('tadd');
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }

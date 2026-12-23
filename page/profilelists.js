@@ -13,14 +13,20 @@
   // under the picture and the name the ledger gives that entry of the user menu.
   const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), n(count) + ' ' + W(key) + '. See them', true);
   const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
+  // where the link puts it in a list sorted by hand: the number the chain holds, whatever wrote it (Teams, a menu, Sort)
+  const placeOf = r => r.num ? '<span class="dim">' + esc(W('chainkey')) + ' ' + n(r.num) + '</span>' : '';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
+    + '<div class="ctx">' + via(r.type) + placeOf(r) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
     followIn(r) + (typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : ''));
   const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayANoteThatWasRemoved', "A note that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayLimited', "Limited") + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
     typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
   const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", total === null ? '' : '<i>' + n(total) + '</i>') + '</a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
+  // Who is above and under a source, by the kinds of link its page does not list (what an app keeps for itself, such as the AI a
+  // member chose): each leads to its links on the chain, which administrators read
+  const restOf = u => !(u.rest && u.rest.length) ? '' : '<p class="hint pad chainrest">' + pic('history') + ' ' + Hx('SayAlsoOnTheChain7b53', "Also on the chain:") + ' '
+    + u.rest.map(t => '<a class="at" href="' + esc(urlOf('ledger') + '?' + (u.shape === 'up' ? 'down' : 'up') + '=' + encodeURIComponent(u.handle) + '&type=' + t.id + '&state=live') + '">' + esc(t.name) + '</a> ' + n(t.count)).join(', ') + '</p>';
   // A list is drawn by what it is made of: posts as cards, links to a post as rows about that post, links to a user as rows about that user.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
   // on a post: its replies and references are posts, its mentions and views are users

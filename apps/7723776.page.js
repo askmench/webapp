@@ -61,7 +61,7 @@
   }
   function ctxHtml(d) {
     const head = appHead('Context');
-    if (!d.user) return head + '<div class="ctx">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '') + ctxFind(d)
+    if (!d.user) return head + '<div class="ctxp">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '') + ctxFind(d)
       + (d.missing ? empty(Tx('SayThereIsNoSource1jft', "There is no source @{}", d.missing), Tx('SayTypeTheHandleOfASourceThatExists4wnx', "Type the handle of a source that exists.")) : '') + '</div>';
     const u = d.user, s = d.size, t = d.told, L = d.users;
     const tile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
@@ -82,12 +82,12 @@
     const posts = '<section><h2 class="sec"><span>' + Hx('SayOpenNotesThatReferenceIt', "Open notes that reference it") + '</span><b>' + n(s.posts) + (s.more ? '+' : '') + '</b></h2>'
       + (d.posts.length ? '<ul class="ctxl" data-ctxposts>' + d.posts.map(r => ctxRow(r)).join('') + '</ul>' + (ctx.more ? '<button type="button" class="btn line small" data-ctxmore>' + Hx('SayLoadMore', "Load more") + '</button>' : '<p class="xend dim">' + Hx('SayAllShown5c9o', "All {} shown", n(d.posts.length)) + '</p>')
         : '<p class="hint">' + Hx('SayNoOpenNoteReferencesItYet53fj', "No open note references it yet.") + '</p>') + '</section>';
-    return head + '<div class="ctx">' + ctxFind(d)
+    return head + '<div class="ctxp">' + ctxFind(d)
       + '<div class="ctxhead">' + coverIcon(u.cover, 'user') + '<div><b><a class="u" href="/@' + encodeURIComponent(u.handle) + '">' + esc(u.name) + '</a></b> <span class="dim">@' + esc(u.handle) + (u.project ? ' · ' + Hx('SayATeamYouBelongTo618g', "a team you belong to") : '') + '</span>' + (u.about ? '<p class="dim">' + esc(u.about) + '</p>' : '') + '</div></div>'
       + '<div class="cxtiles">' + (big => menuChoices('ContextOfASource').filter(e => big[e.key] !== null).map(e => tile(big[e.key], e.name, e.key === 'tokens' ? Tx('SayTheirCharactersDividedByFour', "Their characters divided by four") : '')).join(''))({ posts: n(s.posts) + (s.more ? '+' : ''), tokens: '~' + ctxTokens(s.tokens), context: n(d.context.length), yours: d.signedIn ? n((d.mine || []).length) : null }) + '</div>'
       + told + ctxOptimize(d) + kinds + linked + posts + '</div>';
   }
-  const ctxDraw = () => { const box = document.querySelector('.ctx'); if (!box || !ctx.data) return; ctxKeepInputs(); const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = ctxHtml(ctx.data); const next = tmp.querySelector('.ctx'); if (next) box.replaceWith(next); window.scrollTo(0, y); };
+  const ctxDraw = () => { const box = document.querySelector('.ctxp'); if (!box || !ctx.data) return; ctxKeepInputs(); const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = ctxHtml(ctx.data); const next = tmp.querySelector('.ctx'); if (next) box.replaceWith(next); window.scrollTo(0, y); };
   function ctxKeepInputs() { const s = $('ctxsay'), t = $('ctxto'); if (s) ctx.say = s.value; if (t) ctx.to = t.value; document.querySelectorAll('[data-ctxtext]').forEach(a => { const m = ctx.made[Number(a.dataset.ctxtext)]; if (m) m.after = a.value; }); }
   views.context = async arg => {
     const want = String(arg || '').replace(/^@/, '');
@@ -143,7 +143,7 @@
     ctxDraw();
   }
   document.addEventListener('click', async e => {
-    if (!ctx.data || !e.target.closest('.ctx')) return;
+    if (!ctx.data || !e.target.closest('.ctxp')) return;
     const opt = e.target.closest('[data-ctxopt]');
     if (opt) { ctxKeepInputs(); const id = Number(opt.dataset.ctxopt); ctx.opt = ctx.opt === id ? 0 : id; ctx.said = ''; return ctxDraw(); }
     if (e.target.closest('[data-ctxall]')) { const mine = ctx.data.mine || []; if (mine.every(m => ctx.pick.has(m.post))) ctx.pick.clear(); else mine.forEach(m => ctx.pick.add(m.post)); return ctxDraw(); }

@@ -340,6 +340,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .chips i { font-style: normal; opacity: .62; } .chips code { margin-right: 5px; font: 500 12px var(--mono); }
 .rel { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .rel:hover { background: var(--soft); }
+.chainrest { margin: 0; padding-top: 12px; }
 .rel .who { margin-bottom: 3px; }
 .rel .val { margin-top: 3px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .mine { display: flex; gap: 8px; align-items: baseline; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
@@ -1455,13 +1456,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 /* ---------- tasks: the app @tasks ---------- */
 /* the workspaces down the left, the list beside them; on a narrower screen the workspaces become a row of chips */
 .tasks { display: grid; grid-template-columns: 216px minmax(0, 1fr); align-items: start; }
-.tside { position: sticky; top: 61px; display: grid; gap: 2px; align-content: start; padding: 12px 10px 24px; border-right: 1px solid var(--line); min-height: calc(100vh - 61px); }
-.tside a { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 15px; text-align: left; }
-.tside a:hover { background: var(--hover); }
-.tside a[aria-current] { background: var(--soft); font-weight: 700; }
-.tside a > span:not(.wsi) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tside a b { padding-right: 2px; font: 500 12px var(--mono); color: var(--muted); }
-.tside h2 { margin: 16px 10px 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .tadd .err, .tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
 .twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
@@ -1702,12 +1696,6 @@ dd .tterm b { font-weight: 600; }
 @container (max-width: 580px) { .thead, .trow { grid-template-columns: 30px minmax(0, 1fr) 112px 116px; } .thead .tti, .trow .tti { display: none; } }
 @media (max-width: 860px) {
   .tasks { grid-template-columns: minmax(0, 1fr); }
-  .tside { position: static; display: flex; gap: 6px; min-height: 0; padding: 10px 16px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-  .tside h2 { display: none; }
-  .tside a { flex: none; width: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
-  .tside a > span:not(.wsi) { flex: none; max-width: 180px; }
-  .tside a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-  .tside a[aria-current] b { color: inherit; }
 }
 @media (max-width: 600px) {
   .thead { display: none; }
@@ -1793,12 +1781,6 @@ body.folded .railtools button { padding: 12px; }
 @media (max-width: 960px) { .railtools [data-fold] { display: none; } .railtools span { display: none; } .railtools button { padding: 12px; } }
 .mtheme { margin-left: auto; padding: 8px; border-radius: 999px; color: var(--muted); }
 .mtheme .ic { width: 20px; height: 20px; }
-/* tasks: the workspaces' heading and its + New, on one line */
-.twshd { display: flex; align-items: center; justify-content: space-between; margin: 16px 10px 4px; }
-.twshd h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
-.twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
-.twsplus:hover { background: var(--hover); color: var(--ink); }
-.twsplus .ic { width: 11px; height: 11px; }
 .tdescsec h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tdescsec .tdesc { white-space: normal; }
 
@@ -1875,13 +1857,9 @@ body.folded .railtools button { padding: 12px; }
 .thead, .trow { padding-right: 44px; position: relative; }
 .trdots { position: absolute; right: 8px; top: 50%; margin-top: -15px; opacity: .35; }
 .trow:hover .trdots, .trdots:focus-visible, .trdots[aria-expanded="true"] { opacity: 1; }
-.tsrow { display: flex; align-items: center; gap: 2px; }
-.tsrow > a { flex: 1; min-width: 0; }
-.tsrow .tdots { width: 26px; height: 26px; opacity: 0; }
-.tsrow:hover .tdots, .tsrow .tdots:focus-visible, .tsrow .tdots[aria-expanded="true"] { opacity: 1; }
 .tsmenu button.bad { color: var(--red); }
 .tsmenu button.bad .ic { color: var(--red); }
-@media (hover: none) { .trdots, .tsrow .tdots { opacity: 1; } }
+@media (hover: none) { .trdots { opacity: 1; } }
 
 /* a site's home page: each post its title and its words, whole and larger, the whole post a link */
 .hpost { display: block; padding: 18px 20px; cursor: pointer; }
@@ -1982,27 +1960,7 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .dpmon .dpmi.dpmnew { animation: none; background: var(--yellow-soft, #fde68a); } }
 @media (max-width: 690px) { .dpmg { grid-template-columns: minmax(0, 1fr); } .dpmlist { max-height: 40dvh; } .dpmon .lmegrip { width: 24px; } .dpmon .lmegrip::before { left: 8px; } .dpmon .dpmi label { padding-left: 26px; } }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
-/* a workspace's row in the tasks menu stays inside its column: the link takes what the ⋯ leaves, the name ends in … */
-.tside { min-width: 0; }
-.tsrow { min-width: 0; width: 100%; }
-.tsrow > a { width: auto; flex: 1 1 auto; min-width: 0; }
-.tsrow > a > b { flex: none; }
-@media (max-width: 690px) { .tsrow { width: auto; flex: none; } }
-/* A workspace's ⋯ takes no room of its own (Shervin, 8 December): the name and its count run to the column's edge, and
-   on hover the ⋯ shows over the line between the workspaces and the tasks. */
-.tsrow { position: relative; }
-.tsrow > a { width: 100%; }
-.tsrow .tdots { position: absolute; top: 50%; right: -23px; margin-top: -13px; z-index: 3; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
-.tsrow .tdots:hover, .tsrow .tdots[aria-expanded="true"] { background: var(--bg); border-color: var(--muted); }
-@media (hover: none) { .tsrow .tdots { opacity: 0; } .tsrow:focus-within .tdots, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } }
-@media (max-width: 690px) { .tsrow .tdots { position: static; margin: 0; border: 0; box-shadow: none; opacity: 1; } }
-/* a team under another stands in from it, beside the tasks and in the menus that put a task in one; its chevron folds the teams under it */
-.tside:has(.tsfold) .tsrow > a { padding-left: calc(18px + var(--d, 0) * 14px); }
-.tsfold { position: absolute; left: calc(1px + var(--d, 0) * 14px); top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 17px; height: 26px; margin-top: -13px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.tsfold:hover, .tsfold:focus-visible { color: var(--ink); }
-.tsfold svg, .tsfold i { width: 9px; height: 9px; font-size: 9px; }
-.tsrow.tsaway { display: none; }
-@media (max-width: 860px) { .tsfold { display: none; } .tsrow.tsaway { display: flex; } .tside.tside .tsrow > a { padding-left: 12px; } }      /* a row of chips on a narrow window: every team, side by side */
+/* a team under another stands in from it in the menus that put a task in one */
 .tpop.ddmenu [data-tpws], .tmws [data-tmws] { padding-left: calc(10px + var(--d, 0) * 16px); }
 
 /* Sort followers: a window as tall as the screen, one thin line a follower, to drag or move with its arrows (Shervin, 10 December) */
@@ -2044,20 +2002,11 @@ body.full .main { border: 0; max-width: none; }
 .f2btn:hover { background: var(--hover); color: var(--ink); }
 .f2btn .ic { width: 13px; height: 13px; }
 .mside .f2btn { margin: 8px 10px 0 auto; display: flex; }
-.tasks.f2 { grid-template-columns: 62px minmax(0, 1fr); }
-.tasks.f2 .tside { padding-inline: 6px; justify-items: center; }
-.tasks.f2 .tside a { position: relative; justify-content: center; padding: 9px 6px; width: 44px; }
-.tasks.f2 .tside a > span:not(.wsi), .tasks.f2 .twshd h2, .tasks.f2 .twsplus { display: none; }
-.tasks.f2 .tside a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); font-size: 10.5px; line-height: 15px; text-align: center; }
-.tasks.f2 .twshd { margin: 10px 0 2px; justify-content: center; border-top: 1px solid var(--line); padding-top: 8px; width: 44px; }
-.tasks.f2 .tsrow { width: auto; }
-.tasks.f2 .tsrow .tdots, .tasks.f2 .tsfold { display: none; }
-.tasks.f2 .tside .tsrow > a { padding-left: 6px; }
 .mcols.f2 { grid-template-columns: 76px minmax(0, 1fr); }
 .mcols.f2 .chatmid, .mcols.f2 .chatwhen, .mcols.f2 .chatnew { display: none; }
 .mcols.f2 .mside .chats a { justify-content: center; padding: 10px 6px; }
 .mcols.f2 .chatav.many .av:nth-child(2) { display: none; }
-@media (max-width: 690px) { .f2btn { display: none !important; } .tasks.f2, .mcols.f2 { grid-template-columns: minmax(0, 1fr); } .tasks.f2 .tside a > span:not(.wsi) { display: inline; } .tasks.f2 .tside a { width: auto; } .tasks.f2 .tside a > b { position: static; background: none; border: 0; } }
+@media (max-width: 690px) { .f2btn { display: none !important; } .mcols.f2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- a task in two lines (Shervin, 8 December): the check and the title across the first, the rest beneath ---------- */
 .tmain .trow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; grid-template-areas: "c t m" ". i i"; row-gap: 5px; column-gap: 10px; align-items: center; padding: 10px 12px 10px 16px; }
@@ -2451,7 +2400,6 @@ button.pmschip { cursor: pointer; }
 @media (min-width: 861px) {
   .tasks:not(.f2) { grid-template-columns: var(--side-w, 216px) minmax(0, 1fr); }
   .tasks:not(.f2) > .sgrip { display: block; left: calc(var(--side-w, 216px) - 4px); }
-  .tside { height: calc(100vh - 61px); min-height: 0; max-height: calc(100vh - 61px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
 @media (min-width: 901px) {
   .mcols:not(.f2) { grid-template-columns: var(--side-w, 340px) minmax(0, 1fr); }
@@ -5451,7 +5399,7 @@ dialog.cxtdlg .fl small { display: block; }
 /* Context (apps/7723776.page.js; Shervin, 18 December 2026): any user's context. The find line and the users it suggests,
    the user's head, what an AI is told of it (the card exactly as told), Optimize Context with the old and the new version
    of each post side by side, the posts of context and the open posts as rows, and the linked users as chips. */
-.ctx { display: grid; gap: 4px; }
+.ctxp { display: grid; gap: 4px; }      /* (not .ctx, which is the line that says what a link is, on every page of a source: from 18 to 22 December 2026 this rule stood it in a column) */
 .ctxfind { display: flex; gap: 8px; margin: 6px 0 2px; }
 .ctxfind .field { flex: 1; min-width: 0; }
 .ctxsug, .ctxg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
@@ -5488,7 +5436,7 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 690px) {
   .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
   .ctxfind .field { font-size: 16px; }
-  .ctx .cxtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctxp .cxtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ctxgo .btn:last-child { margin-left: 0; }
 }
 /* Send Preview (page/sendpreview.js): the line under the words of the writing window, and its window */
@@ -5602,6 +5550,51 @@ body.wscarry .toast { visibility: hidden; }
 /* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
 @media (hover: none) { .wsl1 { min-height: 42px; } .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover:not(:has(:checked)) > :not(input) { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
 @media (max-width: 690px) { .ws { --step: 16px; } .wsh, .wscount > span, .wsunder { display: none; } .wscount i { display: inline-block; } .wsbody { padding-left: 0; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople select { max-width: 128px; } }
+/* The left side of Tasks (apps/3897375.page.js): its lists, then the teams, which are the tree of Teams itself, drawn, folded,
+   carried and sorted by the same code (Shervin, 22 December 2026, 5:57 pm: "I should be able to organize that hierarchy from
+   either the Tasks app or the Teams app"). A line leads to its tasks and those of every team under it, and its ⋯ shows in the
+   place of its number, so a name has all the room there is. The side is as wide as the member keeps it and scrolls by itself */
+.tside { position: sticky; top: 61px; min-width: 0; height: calc(100vh - 61px); padding: 12px 10px 24px; border-right: 1px solid var(--line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.tside > .f2btn { display: flex; margin-left: auto; }
+.tslists { display: grid; gap: 2px; }
+.tslists a, .tsgo { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 15px; }
+.tslists a:hover, a.tsgo:hover { background: var(--hover); } .tslists a[aria-current], .tsgo[aria-current] { background: var(--soft); font-weight: 700; }
+.tslists a > span, .tsgo > span:not(.wsi) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tslists a > b, .tsgo > b { flex: none; padding-right: 2px; color: var(--muted); font: 500 12px var(--mono); } .tsgo > svg { flex: none; width: 12px; height: 12px; color: var(--muted); }
+.twshd { display: flex; align-items: center; justify-content: space-between; margin: 16px 10px 4px; }
+.twshd h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; } .twshd h2 a:hover { color: var(--ink); text-decoration: underline; }
+.twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; } .twsplus:hover { background: var(--hover); color: var(--ink); } .twsplus .ic { width: 11px; height: 11px; }
+.tstog { display: none; }
+.tstree { --step: 14px; list-style: none; margin: 0; padding: 0; } .tstree > .wsr { border: 0; }
+.tsrow { position: relative; display: flex; align-items: center; } .tsrow > .tsgo { flex: 1; }
+.tstree .tsrow { gap: 0; min-height: 0; padding: 0 0 0 calc(var(--d, 0) * var(--step)); border-radius: 10px; } .tstree .tsgo { padding-left: 3px; }
+.tstree .wstw { width: 17px; } .tstree:not(:has(button.wstw)) .wstw { width: 7px; }
+.tstree .wsgrip { position: absolute; left: calc(var(--d, 0) * var(--step) - 11px); }
+.tsrow .tdots { position: absolute; right: 3px; width: 26px; height: 26px; opacity: 0; }
+.tsrow:hover .tdots, .tsrow .tdots:focus-visible, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } .tsrow:has(.tdots):hover .tsgo > b, .tsrow:has(.tdots[aria-expanded="true"], .tdots:focus-visible) .tsgo > b { visibility: hidden; }
+.tstree .wsaddr .wsbox { margin: 4px 0 4px 4px; }
+/* folded to its icons: the same tree, each level under another a little smaller and further in; a team folded away shows once the one above it is open */
+@media (min-width: 861px) {
+  .tasks.f2 { grid-template-columns: 62px minmax(0, 1fr); }
+  .f2 > .tside { padding-inline: 9px; }
+  .f2 > .tside > .f2btn { margin-right: 6px; }
+  .f2 .tslists a, .f2 .tsrow > .tsgo { position: relative; justify-content: center; padding: 9px 6px; }
+  .f2 .tslists a > span, .f2 .tsgo > span:not(.wsi), .f2 > .tside .twshd > *, .f2 .tsrow > :not(.tsgo), .f2 .tsgo > svg { display: none; }
+  .f2 .tslists a > b, .f2 .tsgo > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); font-size: 10.5px; line-height: 15px; text-align: center; visibility: visible !important; }
+  .f2 > .tside .twshd { margin: 10px 0 8px; border-top: 1px solid var(--line); }
+  .f2 .tstree { --step: 4px; } .f2 .tstree .tsrow { padding: 0; } .f2 .tsgo > .wsi { translate: calc(var(--d, 0) * var(--step)) 0; scale: calc(1 - var(--d, 0) * .11); } .f2 .tstree > .tsnear[hidden] { display: list-item; }
+}
+/* a narrow window: the lists are a row, and one press opens the tree under it */
+@media (max-width: 860px) {
+  .tside { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; height: auto; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; } .tside > .f2btn { display: none; }
+  .tslists { flex: 1 1 0; display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tslists a, .tstog { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; } .tstog svg, .tstog i { width: 14px; height: 14px; font-size: 14px; } .tstog > :last-child { width: 10px; height: 10px; font-size: 10px; }
+  .tslists a[aria-current], .tstog[data-on] { background: var(--ink); border-color: var(--ink); color: var(--bg); } .tslists a[aria-current] b { color: inherit; }
+  .twshd { order: -1; margin: 0; gap: 6px; } .twshd h2, .tside:not(.open) .twsplus, .tside:not(.open) > .tstree, .tside:not(.open) > .tsrow { display: none; }
+  .tside.open > .tstree, .tside.open > .tsrow { flex: 1 1 100%; min-width: 0; } .tside.open > .tstree { margin-top: 10px; --step: 18px; } .tstree > .wsr + .wsr { border-top: 1px solid var(--line); } .tside.open .tstog > :last-child { rotate: 180deg; }
+  .tstree .tsrow { min-height: 42px; padding-right: 32px; border-radius: 0; } .tstree .wsgrip { position: relative; left: auto; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
+}
+@media (hover: none) and (min-width: 861px) { .tstree .wsgrip { left: calc(var(--d, 0) * var(--step) - 13px); width: 14px; margin: 0; } .tstree .wsgrip::before { left: 3px !important; } .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
 /* who can read a note: a team's box adds it to the ones chosen, the rest of its line keeps the note to it alone; its number is of
    everyone who can open the note. Under the bar, a line says who they are, and stands out where most are in none of the teams chosen */
 .wdrop .wai > .wtick { flex: none; width: 26px; padding: 0; justify-content: center; } .wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 4px; }

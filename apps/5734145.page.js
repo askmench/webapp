@@ -7,6 +7,11 @@
      other (teamsSave), and the answer to the last brings the tree as the ledger has it. One that is refused says why, and the
      tree is read again. A move is undone from the line at the foot of the window, or with Ctrl or Cmd and Z (teamsUndo).
 
+     The same tree stands beside the tasks (Shervin, 22 December 2026, 5:57 pm: "I should be able to organize that hierarchy from
+     either the Tasks app or the Teams app. On both apps, it should show the same hierarchical structure of my teams"). It is this
+     code there too, from the same reading of the ledger: teamsDraw draws whichever of the two is on the page, and only what a
+     line says differs (teamsLine here, tasksTeam in apps/3897375.page.js).
+
        this file                     the tree, the box that finds and adds, a team's line and its menu
        apps/5734145.page.move.js     carrying teams, choosing several, "Move under", the arrow keys
        apps/5734145.page.team.js     what a line opens: a team's people and its settings */
@@ -55,7 +60,7 @@
       const n = ws.drop = ws.n; ws.undo = []; if (!no) teamsSaid(r);
       if (teamsTake(await ask('/api/teams'), n)) teamsDraw();
       return null; };
-    return (ws.line = ws.line.then(run, run).finally(() => { ws.busy--; }));
+    return (ws.line = ws.line.then(run, run).finally(() => { if (!--ws.busy && !pressed && !tk.menu && document.querySelector('.tstree')) taskAfter(); }));      // beside the tasks, their list is read again once all is saved (at the next beat, where the member goes on meanwhile: page/current.js)
   }
   window.addEventListener('beforeunload', e => { if (ws.busy) { e.preventDefault(); e.returnValue = ''; } });
   // Teams put where they go, one after the other: [{ w, to, before }], `to` null for the top, `before` null for the last place
@@ -121,11 +126,11 @@
     if (what === 'delete') return teamsDrop(w);
     if (what === 'duplicate') { let id = 0; return teamsSave(() => ({ do: 'duplicate', workspace: w.handle }), r => { id = r.id; toast(Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle)); }).then(() => { const made = teamsBy(id); if (made) teamsShow(made); }); }
   }
-  const teamsAdd = w => { ws.add = ws.add === w.id ? 0 : w.id; if (ws.add) teamsFold(w.id, false); teamsDraw(); const i = document.querySelector('.wsaddr input'); if (ws.add && i) { i.focus({ preventScroll: true }); i.scrollIntoView({ block: 'nearest' }); } };
+  const teamsAdd = w => { ws.add = ws.add === w.id ? 0 : w.id; if (ws.add) teamsFold(w.id, false); if (ws.add && document.querySelector('.tasks.f2')) fold2Set('tasks', false); teamsDraw(); const i = document.querySelector('.wsaddr input'); if (ws.add && i) { i.focus({ preventScroll: true }); i.scrollIntoView({ block: 'nearest' }); } };
   // a team brought to where it is seen, whatever is folded above it
   function teamsShow(w) {
     for (const x of teamsAbove(w)) teamsFold(x.id, false); if ([w, ...teamsAbove(w)].some(x => x.archived)) ws.away = true; ws.lit = new Set([w.id]); teamsDraw();
-    const li = document.querySelector('.ws [data-wsid="' + w.id + '"]'); if (!li) return;
+    const li = document.querySelector('.wstree > [data-wsid="' + w.id + '"], .wsaways > [data-wsid="' + w.id + '"]'); if (!li) return;
     const r = li.getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight - 90) li.scrollIntoView({ block: 'center' });
     const b = li.querySelector('[data-wsopen]'); if (b) b.focus({ preventScroll: true });
   }
@@ -191,11 +196,13 @@
   const teamsPeople = w => (w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members))) + (w.staff ? ', ' + Tx('SayStaff5km7', "{} staff", n(w.staff)) : '');
   // One line a team: its picture, which chooses it, its name, which opens it, how many are in it, and for who runs it a plus, a
   // pen and a menu. On a phone the menu alone, so that a name keeps its room
+  const teamsGrip = w => !teamsAway(w) && (teamsMoves(w) || teamsSits(w, teamsBy(w.under))) ? '<button type="button" class="wsgrip" data-wsgrip aria-label="' + Hx('SayMoveDragItOrUseTheArrowKeys941v', "Move {}: drag it, or use the arrow keys", esc(w.name)) + '"></button>' : '<span class="wsgrip"></span>';
+  function teamsTwist(w) { const shut = teamsShut().has(w.id), name = esc(w.name);
+    return w.kids ? '<button type="button" class="wstw" data-wsfold aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheTeamsUnder1htd', "Show the {} teams under {}", n(w.kids), name) : Hx('SayHideTheTeamsUnder0ivb', "Hide the teams under {}", name)) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '<span class="wstw"></span>'; }
   function teamsLine(w) {
-    const can = teamsCan(w), carries = !teamsAway(w) && (teamsMoves(w) || teamsSits(w, teamsBy(w.under))), shut = teamsShut().has(w.id), asks = w.asking || 0, name = esc(w.name), glyph = coverIcon(w.cover, 'building'), sel = ws.sel.has(w.id);
+    const can = teamsCan(w), shut = teamsShut().has(w.id), asks = w.asking || 0, name = esc(w.name), glyph = coverIcon(w.cover, 'building'), sel = ws.sel.has(w.id);
     const but = (attr, ic, say, cls = '') => '<button type="button" class="pmsib ' + cls + '" ' + attr + ' title="' + say + '" aria-label="' + say + '">' + ic + '</button>', mark = (ic, say) => '<span class="wsglobe" title="' + say + '">' + icon(ic) + '</span>';
-    return '<div class="wsl1">' + (carries ? '<button type="button" class="wsgrip" data-wsgrip aria-label="' + Hx('SayMoveDragItOrUseTheArrowKeys941v', "Move {}: drag it, or use the arrow keys", name) + '"></button>' : '<span class="wsgrip"></span>')
-      + (w.kids ? '<button type="button" class="wstw" data-wsfold aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheTeamsUnder1htd', "Show the {} teams under {}", n(w.kids), name) : Hx('SayHideTheTeamsUnder0ivb', "Hide the teams under {}", name)) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '<span class="wstw"></span>')
+    return '<div class="wsl1">' + teamsGrip(w) + teamsTwist(w)
       + (can.move ? '<label class="wsic wstick" title="' + Hx('SayChoose4co8', "Choose {}", name) + '"><input type="checkbox" data-wstick' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SayChoose4co8', "Choose {}", name) + '">' + glyph + '</label>' : '<span class="wsic">' + glyph + '</span>')
       + (w.shut || w.saving ? '<span class="wst"><b>' + name + '</b></span>' : '<button type="button" class="wst" data-wsopen aria-expanded="' + (ws.open === w.id) + '"><b>' + name + '</b><small class="dim wsh">@' + esc(w.handle) + '</small></button>')
       + (shut && w.kids ? '<small class="wsunder">' + (w.kids === 1 ? Hx('Say1TeamUnderIt0i8a', "1 team under it") : Hx('SayTeamsUnderIt4rq7', "{} teams under it", n(w.kids))) + '</small>' : '')
@@ -206,30 +213,32 @@
       + (w.saving ? '<span class="wsdos"></span>' : '<span class="wsdos">' + (can.add ? but('data-wsadd1', icon('plus'), Hx('SayAddATeamUnder83lz', "Add a team under {}", name), 'wsdo') : '') + (can.edit ? but('data-wsedit', icon('pen') || '✎', Hx('SayEdit9u9z', "Edit {}", name), 'wsdo') : '') + but('data-wsmenu aria-haspopup="menu"', icon('ellipsis') || '⋯', Hx('SayMoreFor5o70', "More for {}", name)) + '</span>') + '</div>';
   }
   /* The list as it now stands. A line is kept as long as its team is, and drawn again only where it says something else, so what is
-     open or being typed under it stays, and so does the caret. Answers whether the list is on the page */
+     open or being typed under it stays, and so does the caret. Answers whether the list is on the page. Beside the tasks (.tstree)
+     a line leads to its tasks and opens nothing under it, and the archived ones stand in the place of the others in Archived */
   function teamsDraw() {
     const ul = document.querySelector('.wstree'); if (!ul || !wsSeen) return false;
+    const beside = ul.matches('.tstree'), shelf = beside && tk.view === 'archived'; if (beside) tasksTree();
     const on = document.activeElement, own = on && ul.contains(on) ? on : null, at = own && { id: own.closest('[data-wsid]') && own.closest('[data-wsid]').dataset.wsid, by: [...own.attributes].map(a => a.name).find(a => a.startsWith('data-ws')) }, caret = own && own.selectionStart !== undefined && own.type === 'text' ? [own.selectionStart, own.selectionEnd] : null;
     for (const id of ws.sel) if (!teamsBy(id)) ws.sel.delete(id); if (!teamsBy(ws.open)) ws.open = 0; if (!teamsBy(ws.add)) ws.add = 0;
-    const had = new Map([...document.querySelectorAll('.ws [data-wsid]')].map(li => [Number(li.dataset.wsid), li])), away = teamsList().filter(teamsAway), rows = teamsList().filter(w => !away.includes(w)), add = teamsBy(ws.add), foot = add && teamsWith(add).filter(w => rows.includes(w)).pop();
+    const had = new Map([...document.querySelectorAll('.wstree > [data-wsid], .wsaways > [data-wsid]')].map(li => [Number(li.dataset.wsid), li])), away = teamsList().filter(teamsAway), rows = shelf ? away : teamsList().filter(w => !away.includes(w)), add = teamsBy(ws.add), foot = add && teamsWith(add).filter(w => rows.includes(w)).pop();
     const draw = (w, deep, hid) => {
       let li = had.get(w.id); if (!li) { li = document.createElement('li'); li.dataset.wsid = w.id; li.innerHTML = '<div></div>'; li.addEventListener('animationend', e => { if (e.target === li.firstElementChild) li.classList.remove('wslit'); }); }
-      const html = teamsLine(w); if (li.wsHtml !== html && !(teamsHeld && teamsHeld.li === li)) { li.wsHtml = html; li.firstElementChild.outerHTML = html; }
+      const html = beside ? tasksTeam(w) : teamsLine(w); if (li.wsHtml !== html && !(teamsHeld && teamsHeld.li === li)) { li.wsHtml = html; li.firstElementChild.outerHTML = html; }
       li.classList.add('wsr'); for (const [c, is] of [['open', ws.open === w.id], ['wspicked', ws.sel.has(w.id)], ['wsghost', !!w.saving], ['wsmine', !!li.querySelector('button.wsgrip')]]) li.classList.toggle(c, is);
       if (ws.lit.has(w.id)) { li.classList.remove('wslit'); void li.offsetWidth; li.classList.add('wslit'); }
-      li.hidden = hid; li.style.setProperty('--d', deep); teamDraw(w, li); return li; };
+      li.hidden = hid; li.style.setProperty('--d', deep); if (beside) li.classList.toggle('tsnear', hid && tasksWay(teamsBy(w.under))); else teamDraw(w, li); return li; };
     const lay = (list, box) => { let next = box.firstElementChild; for (const li of list) if (li === next) next = next.nextElementSibling; else box.insertBefore(li, next); while (next) { const x = next.nextElementSibling; next.remove(); next = x; } };
-    const lines = []; for (const w of rows) { lines.push(draw(w, w.depth, teamsHid(w))); if (w === foot) { let li = ws.boxes.get(add.id); if (!li) { li = document.createElement('li'); li.className = 'wsr wsaddr'; li.innerHTML = teamsBox(add); ws.boxes = new Map([[add.id, li]]); } li.style.setProperty('--d', add.depth + 1); li.hidden = teamsHid(add) || teamsShut().has(add.id); lines.push(li); } }
+    const tops = away.filter(w => w.archived && !teamsAbove(w).some(x => x.archived)), inAway = w => w.depth - [w, ...teamsAbove(w)].find(x => tops.includes(x)).depth, box = document.querySelector('.wsaways');
+    const lines = []; for (const w of rows) { lines.push(shelf ? draw(w, inAway(w), false) : draw(w, w.depth, teamsHid(w) && !(beside && tasksWay(w)))); if (w === foot) { let li = ws.boxes.get(add.id); if (!li) { li = document.createElement('li'); li.className = 'wsr wsaddr'; li.innerHTML = teamsBox(add); ws.boxes = new Map([[add.id, li]]); } li.style.setProperty('--d', add.depth + 1); li.hidden = teamsHid(add) || teamsShut().has(add.id); lines.push(li); } }
     lay(lines, ul); ul.classList.toggle('wsany', ws.sel.size > 0);
-    const tops = away.filter(w => w.archived && !teamsAbove(w).some(x => x.archived)), box = document.querySelector('[data-wsaway]');
-    lay(ws.away ? away.map(w => draw(w, w.depth - [w, ...teamsAbove(w)].find(x => tops.includes(x)).depth, false)) : [], box);
+    if (box) lay(ws.away ? away.map(w => draw(w, inAway(w), false)) : [], box);
     const say = (sel, html) => { const el = document.querySelector(sel); if (el && el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } }, kin = rows.filter(w => w.kids), some = kin.some(w => !teamsShut().has(w.id));
     say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Team5zko', "1 team") : Hx('SayTeams5qh1', "{} teams", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : ''));
     say('[data-wsawayh]', tops.length ? '<button type="button" class="linkbtn" data-wsaways aria-expanded="' + ws.away + '">' + icon(ws.away ? 'chevron-down' : 'chevron-right') + ' ' + Hx('SayArchived4p37', "Archived ({})", n(tops.length)) + '</button>' : '');
     say('[data-wsfoot]', (wsSeen.asked || []).length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", wsSeen.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '');
     teamsBar(); ws.lit = new Set();
     // what had the focus has it still
-    if (at) { const again = own.isConnected ? own : at.id && at.by ? document.querySelector('.ws [data-wsid="' + at.id + '"] [' + at.by + ']') : null; if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (caret && again === own) own.setSelectionRange(...caret); } }
+    if (at) { const again = own.isConnected ? own : at.id && at.by ? document.querySelector('[data-wsid="' + at.id + '"] [' + at.by + ']') : null; if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (caret && again === own) own.setSelectionRange(...caret); } }
     return true;
   }
   views.workspaces = async () => {
@@ -253,12 +262,12 @@
     if (on('[data-wsaddx]')) { ws.add = 0; return teamsDraw(); }
     if (on('[data-wsaways]')) { ws.away = !ws.away; return teamsDraw(); }
     const all = on('[data-wsfolds]'); if (all) { for (const w of teamsList()) if (w.kids) teamsFold(w.id, !!all.dataset.wsfolds); return teamsDraw(); }
-    const li = on('.ws [data-wsid]'), w = li && teamsBy(li.dataset.wsid); if (!w || e.defaultPrevented) return;
+    const li = on('.ws [data-wsid], .tstree > [data-wsid]'), w = li && teamsBy(li.dataset.wsid); if (!w || e.defaultPrevented) return;
     if (on('[data-wsfold]')) { teamsFold(w.id, !teamsShut().has(w.id)); return teamsDraw(); }
     if (on('[data-wsadd1]')) return teamsAdd(w);
     if (on('[data-wsedit]')) return teamsDo('edit', w);
-    // anywhere else on the line opens it
-    if (on('.wsl1') && !on('label, input, a, button:not([data-wsopen])') && !w.shut && !w.saving) { ws.open = ws.open === w.id ? 0 : w.id; if (ws.open) teamLook(w); teamsDraw(); }
+    // anywhere else on the line opens it, in Teams
+    if (on('.ws .wsl1') && !on('label, input, a, button:not([data-wsopen])') && !w.shut && !w.saving) { ws.open = ws.open === w.id ? 0 : w.id; if (ws.open) teamLook(w); teamsDraw(); }
   });
   // its menu, before anything else hears the press (as the ones of Tasks: a press beside an open menu closes it)
   document.addEventListener('click', e => {

@@ -101,12 +101,15 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     return [...order(sorted, t => ({ id: own(t).link, num: own(t).num })), ...order(rest, t => t.place || { id: t.id, num: 0 })];
   }
 
-  // The teams a member opens, lightly, each team before the teams under it: what the shape already says (role: placed in the
-  // team itself, and as what)
+  // the same as ids alone, for a list drawn elsewhere: Tasks (apps/3897375.js)
+  const order = async me => !me ? [] : top(await teams.now(), await teams.of(me), await sorted(me)).map(x => x.id);
+
+  // The teams a member opens, lightly, in that order, each team before the teams under it: what the shape already says (role:
+  // placed in the team itself, and as what)
   async function brief(me) {
     if (!me) return [];
     const p = await teams.now(), how = await teams.of(me), out = [], walk = id => { const t = p.byId.get(id); if (how.opens.has(id)) out.push({ ...shown(t), runs: how.runs.has(id), role: how.in.get(id) || '', direct: t.people.size, archived: t.archived }); t.kids.forEach(walk); };
-    p.tops.forEach(walk);
+    (await order(me)).forEach(walk);
     return out;
   }
   /* The same, each with its own people and its connections, in one reading: what Reimbursements, Supplies, Skills and Unassign
@@ -354,6 +357,6 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     kept = { at: now(), currencies: await under(cur ? N(cur.id) : 0, 60), languages: await under(pub.LANGUAGES || 0, 300) };
     return kept;
   }
-  return { Refuse, list, brief, mine, one, act, among, runsTeam, count, reach, choices };
+  return { Refuse, list, order, brief, mine, one, act, among, runsTeam, count, reach, choices };
 };
 module.exports.seat = seat;

@@ -52,7 +52,10 @@ module.exports = {
     ['BookingIn', 'PMSReservationCheckedIn', 1], ['BookingOver', 'PMSReservationCheckedOut', 1], ['BookingOver', 'PMSReservationCompleted', 2],
     ['BookingOff', 'PMSReservationCanceled', 1], ['BookingOff', 'PMSReservationDeclined', 2], ['BookingOff', 'PMSReservationExpired', 3], ['BookingOff', 'PMSReservationClosed', 4],
     ['ChannelsFirst', 19976, 1], ['ChannelsFirst', 30372, 2], ['ChannelsFirst', 30373, 3], ['LicenseChannels', 19976, 1], ['LicenseChannels', 30373, 2], ['LicenseChannels', 30372, 3],      // Airbnb, Booking.com and Vrbo
-    ['NumberUnits', 26661, 2], ['UnitMinutes', 'EstimatedMinutes', 1], [26092, 'FixedPayoutCAD'], [26091, 'FixedPayoutUSD']      // Currency, and Canadian and US dollars under it
+    ['NumberUnits', 26661, 2], ['UnitMinutes', 'EstimatedMinutes', 1], [26092, 'FixedPayoutCAD'], [26091, 'FixedPayoutUSD'],      // Currency, and Canadian and US dollars under it
+    // the order a member gave the teams at the top of their list is said on their own page and on the team's, to them and to administrators
+    // (it stays under @HiddenTransaction; Shervin, 22 December 2026, 5:48 pm: "to see if ... those orders are recorded on-chain")
+    ['Followers', 'TeamOrder'], ['Followings', 'TeamOrder']
   ],
   /** @type {{ handle: string, was: string, now: string }[]} */ changes: [
     { handle: 'LoopViewKinds', was: "The filters of a loop's views in Loops: what each run of it came to.", now: "What each run of a loop came to: the filters of its views in Loops, and what a view says of its run." },

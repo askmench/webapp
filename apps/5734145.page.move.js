@@ -46,7 +46,7 @@
   document.addEventListener('pointerdown', e => {
     if (teamsHeld || !e.target.closest || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const line = e.target.closest('.wstree > .wsmine > .wsl1'), grip = e.target.closest('[data-wsgrip]'); if (!line) return;
-    if (!grip && (e.pointerType !== 'mouse' || e.target.closest('input, a, .wsdos, .wstw'))) return;
+    if (!grip && (e.pointerType !== 'mouse' || e.target.closest('input, a:not(.tsgo), .wsdos, .wstw, .tdots'))) return;      // (.tsgo: the line itself, beside the tasks)
     const li = line.parentNode, list = teamsCarried(li); if (!list.length) return;
     if (grip && grip.hasPointerCapture && grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
     teamsHeld = { li, list, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, spot: null, over: 0, since: 0, raf: 0 };

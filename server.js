@@ -1182,7 +1182,15 @@ const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersSt
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
-const followTypes = async full => full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser, social.TYPE.listedUser].includes(t)) : [social.TYPE.follow];
+/* The kinds of link a source's page lists above it and under it: what the ledger lists under @Followings and @Followers, and every
+   other kind of link between two sources (@Follows) that it does not hide, so that none is on the chain with no page that says so
+   (Shervin, 22 December 2026, 5:48 pm, who had put his teams under each other: "I went on-chain to see if those relationships are
+   made ... I didn't see them there". They were, as @SubTeam, a kind four days old that stood in neither list). An impression is no
+   place under anybody: View Source and List Source stay out. */
+const sideTypes = async id => {
+  const [own, tree, hide] = await Promise.all([under(id), pub.types(q), hiddenTypes()]);
+  return [...new Set([...own.map(x => x.id), ...tree.kinds.find(k => k.key === 'follows').types.map(t => t.id).filter(t => !hide.has(t))])].filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser); };
+const followTypes = async full => full ? (await sideTypes(LEDGER.followers)).filter(t => t !== social.TYPE.mute && t !== social.TYPE.block) : [social.TYPE.follow];
 async function countsOf(ids, full) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = new Map();
   if (!list.length) return out;
@@ -1915,7 +1923,7 @@ const connectorTell = {
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -2290,6 +2298,7 @@ const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD,
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
+  teamOrder: me => teamsApp.order(me),      // the teams at the top of a member's list, in the order they gave them in Teams
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named,
@@ -2531,7 +2540,7 @@ Object.assign(api, require('./apps/5736771')({ APPS_HOME, CARD, COUNTS_ONLY, GRA
 Object.assign(api, require('./apps/5736774')({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
   OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
-  privateValues, profileCounts, q, realPeople, social, teamsApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
+  privateValues, profileCounts, q, realPeople, sideTypes, social, teamsApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
 const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 const aiContext = (...a) => api.aiAround(...a);

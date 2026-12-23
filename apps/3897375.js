@@ -56,7 +56,7 @@ const given = require('../given');      // who the work of a note is given to: =
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, teamOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
   const INCLUDE = 4230, FOLLOW = 3453406, USER = 12274, VOID = 44395, NEXT = 4228, POST = 12273, REPLY = 31834;
@@ -465,12 +465,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const child = tasks[at.get(String(e.post_out))], parent = tasks[at.get(String(e.post_in))];
       if (child && parent && child !== parent && !child.under) child.under = { hashtag: parent.hashtag, title: parent.title };
     }
-    // the teams to filter by, as the tree they are: the member's own, and every other one their tasks are in. `under`: the
-    // nearest team above it that is listed too, whose own list holds this one's tasks as well. Who is in each is offered
-    // when a task of it is given to someone
-    const onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase())), p = teams.held(), left = [];
-    const walk = (id, up) => { const w = spaces.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of p.byId.get(id).kids) walk(x, on ? w : up); };
-    for (const id of p.tops) walk(id, null);
+    // the teams to filter by, as the tree they are in Teams, level by level in the same order (Shervin, 22 December 2026, 5:50 pm:
+    // "I want the same hierarchical structure to show up in the left menu of tasks"): the member's own, and then every other one
+    // their tasks are in. `under`: the nearest team above it that is listed too, whose own list holds this one's tasks as well.
+    // Who is in each is offered when a task of it is given to someone
+    const first = await teamOrder(me).catch(() => []), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase())), p = teams.held(), left = [], been = new Set();
+    const walk = (id, up) => { const t = p.byId.get(id); if (!t || been.has(id)) return; been.add(id);
+      const w = spaces.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
+    for (const id of [...first, ...p.tops]) walk(id, null);
     const folk = await folkOf(left.map(w => w.id));
     return { tasks, more: rows.length > MOST || undefined,
       workspaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
