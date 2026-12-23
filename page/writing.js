@@ -338,7 +338,7 @@
   const insLine = line => { const ta = $('ta'); if (!ta) return; const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd), lead = before && !before.endsWith('\n') ? '\n' : '';
     ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
     if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
-    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); };
+    ta.dispatchEvent(new Event('input', { bubbles: true })); if (!/ $/.test(line)) { clearTimeout(sg.timer); closeSug(); } ta.focus(); };      // (chosen from a menu: no names are offered for it, they would cover the window)
   // these references, taken out of the words of the post: the line goes with one that stood alone on it
   const refTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart;
     let lines = ta.value.split('\n');

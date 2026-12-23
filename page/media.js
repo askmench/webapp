@@ -55,7 +55,7 @@
       if (!$('ta')) break;                                   // the reader left the page while it was on its way
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
       ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the post references the user that stands for the file, on a line of its own
-      ta.dispatchEvent(new Event('input', { bubbles: true })); plan();
+      ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); plan();
     }
     UP.busy = 0; if ($('pub')) $('pub').disabled = false;
     say(failed, true);
