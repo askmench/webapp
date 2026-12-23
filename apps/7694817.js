@@ -2,6 +2,7 @@
 'use strict';
 // Distill: "Point it at a conversation, a document, a web page or an import. One of your models breaks it into ... facts,
 // decisions, tasks, open questions. You tick what to keep; each kept piece links back to its source."
+// And it names the people, places and things the pieces are about, for its member to tick too (apps/7694817.about.js).
 //
 // It spends tokens, so: only at its member's own press, signed in on the site, never through a key, an agent or a loop; with
 // their own key, on the model they choose (their Default AI unless they say another); within their budget and their guardrails
@@ -9,62 +10,65 @@
 // many tokens that is, is said before anything is asked.
 //
 // On the ledger, and nowhere else:
-//   a distillation   the post the model wrote (ai.js, kept): its pieces, one a line, numbered. Written by the exact version
-//                    that read, limited to the member who asked, ending with what it took.
+//   a distillation   the post the model wrote (ai.js, kept): its pieces, one a line, numbered, and under them the names they
+//                    are about, each with what it is and the pieces that are. Written by the exact version that read,
+//                    limited to the member who asked, ending with what it took.
 //   @Distilled       a hidden type of link, a view: the member at a distillation of theirs. Its value says what was read
 //                    and what kind each piece is: `p:<kinds>:<the post's id>`, `w:<kinds>:<the address>` or `t:<kinds>:`
 //                    (pasted words). <kinds> is one letter a piece, in their order: f a fact, d a decision, t a task,
-//                    q an open question. Voided when the member takes the distillation off their list.
+//                    q an open question; and after a ~ one letter a name: p a person, l a place, t a thing. Voided when the
+//                    member takes the distillation off their list. With `s:<n>`: the source chosen for one of its names.
 //   a kept piece     a post its member wrote by ticking it: the piece's words; @AIMemory for a fact or a decision (so
 //                    their AIs are told it), @todo for a task, nothing more for an open question; a reference to
-//                    @Distill whose value is `k:<the distillation's id>:<the piece's number>`; and, where what was read
-//                    is a post, that post on a line of its own, so the piece leads back to its source.
+//                    @Distill whose value is `k:<the distillation's id>:<the piece's number>`; the sources chosen for the
+//                    names it is about, each on a line of its own; and, where what was read is a post, that post, so the
+//                    piece leads back to its source.
 //
 // Who reads a kept piece is its member's to choose, only they or everyone, but a piece taken from words only some may
 // read is always limited to its member: nothing private is opened by keeping it.
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
-//
-// Not built: a piece does not yet reference the users it is about (the entities), and none is made for it.
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
-const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true } });      // what a model is told, as the ledger has it
+const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true },
+  NameWhoAndWhatATextIsAbout: { may: 'most names', holds: ['"about"', '"n"', '"k"', '"w"', '"a"', '"p"', '"l"', '"t"'] } });      // what a model is told, as the ledger has it
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
+const aboutOf = require('./7694817.about');
 
 const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = [31834, 42337, 1734047];
 const BORN = { app: 'Distill', type: 'Distilled', memory: 'AIMemory', todo: 'todo' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
-const MOST = { pieces: 40, piece: 400, read: 60000, each: 4000, posts: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
+const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, posts: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
 
 /* ---------- what needs no ledger ---------- */
 // What the model is told and shown: { system, text }
-const askFor = src => skill.both('DistillWhatIsWorthKeeping', { 'most pieces': MOST.pieces, title: String(src.title || '').replace(/"/g, "'"), words: src.text });
-// What came back, read: { pieces: [{ kind, text }] }. Anything that is not the object asked for gives none.
-function piecesOf(raw) {
+const askFor = src => { const ask = skill.both('DistillWhatIsWorthKeeping', { 'most pieces': MOST.pieces, title: String(src.title || '').replace(/"/g, "'"), words: src.text }); return { ...ask, system: ask.system + '\n' + skill('NameWhoAndWhatATextIsAbout', { 'most names': aboutOf.MOST.names }) }; };
+// What came back, read: { pieces: [{ kind, text }], about: [{ kind, name, says, pieces }] }. Anything that is not the object asked for gives none.
+function answerOf(raw) {
   const s = String(raw || ''), from = s.indexOf('{'), to = s.lastIndexOf('}'); let o = null;
   try { o = from >= 0 && to > from ? JSON.parse(s.slice(from, to + 1)) : null; } catch (e) { o = null; }
-  const list = o && Array.isArray(o.pieces) ? o.pieces : [], out = [], had = new Set();
+  const list = o && Array.isArray(o.pieces) ? o.pieces : [], out = [], had = new Set(); let size = 0;
   for (const p of list) {
     const kind = p && typeof p.k === 'string' && KINDS[p.k.trim().toLowerCase().slice(0, 1)] ? p.k.trim().toLowerCase().slice(0, 1) : '', text = oneLine(whole(p && typeof p.t === 'string' ? p.t : ''), MOST.piece);
     if (!kind || text.length < 3 || had.has(text.toLowerCase())) continue;
-    had.add(text.toLowerCase()); out.push({ kind, text }); if (out.length >= MOST.pieces) break;
+    had.add(text.toLowerCase()); size += text.length + 5; if (size > MOST.body) break; out.push({ kind, text, about: Array.isArray(p.a) ? p.a.map(N).filter(Boolean) : [] }); if (out.length >= MOST.pieces) break;
   }
-  return out;
+  return { pieces: out.map(({ kind, text }) => ({ kind, text })), about: aboutOf.joined(out, aboutOf.namesOf(o && o.about)) };
 }
-// The pieces as the distillation's words (one a line, numbered), and read back from them
-const bodyOf = pieces => pieces.map((p, i) => (i + 1) + '. ' + p.text).join('\n');
+// The pieces as the distillation's words (one a line, numbered) and the names they are about under them, and the pieces read back
+const bodyOf = (pieces, about = []) => [...pieces.map((p, i) => (i + 1) + '. ' + p.text), ...(about.length ? ['', Sx('SayPeoplePlacesAndThingsInIt0h79', "People, places and things in it:"), ...aboutOf.linesOf(about)] : [])].join('\n');
 function bodyRead(words, kinds) {
   const out = [];
   for (const l of String(words || '').split('\n')) { const m = /^(\d{1,3})\. (.+)$/.exec(l.trim()); if (m && N(m[1]) === out.length + 1 && kinds[out.length]) out.push({ n: out.length + 1, kind: kinds[out.length], text: m[2].trim() }); }
   return out;
 }
-// The value of a member's link to a distillation, and the same read back: { from: 'p' | 'w' | 't', kinds, post, url }
-const valueOf = (src, pieces) => src.from + ':' + pieces.map(p => p.kind).join('') + ':' + (src.from === 'p' ? N(src.post) : src.from === 'w' ? String(src.url).slice(0, MOST.address) : '');
-const valueRead = v => { const m = /^([pwt]):([fdtq]{0,60}):(.*)$/.exec(String(v || '')); return m ? { from: m[1], kinds: m[2], post: m[1] === 'p' ? N(m[3]) || 0 : 0, url: m[1] === 'w' ? m[3] : '' } : null; };
-// A kept piece as its member's post: its words, its limit right under them, what it is, where it was distilled, and the post it leads back to
-const keptText = ({ me, text, alone, kind, app, of, n, source }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' k:' + N(of) + ':' + N(n), ...(source ? ['#' + N(source)] : [])].join('\n');
+// The value of a member's link to a distillation, and the same read back: { from: 'p' | 'w' | 't', kinds, names, post, url }
+const valueOf = (src, pieces, about = []) => src.from + ':' + pieces.map(p => p.kind).join('') + (about.length ? '~' + about.map(x => x.kind).join('') : '') + ':' + (src.from === 'p' ? N(src.post) : src.from === 'w' ? String(src.url).slice(0, MOST.address) : '');
+const valueRead = v => { const m = /^([pwt]):([fdtq]{0,60})(?:~([plt]{0,40}))?:(.*)$/.exec(String(v || '')); return m ? { from: m[1], kinds: m[2], names: m[3] || '', post: m[1] === 'p' ? N(m[4]) || 0 : 0, url: m[1] === 'w' ? m[4] : '' } : null; };
+// A kept piece as its member's post: its words, its limit right under them, what it is, where it was distilled, the sources it is about, and the post it leads back to
+const keptText = ({ me, text, alone, kind, app, of, n, about = [], source }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' k:' + N(of) + ':' + N(n), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : [])].join('\n');
 // what a member typed to point at: a #hashtag, a web address, or words of their own
 function pointed(from) {
   const s = String(from || '').trim();
@@ -73,8 +77,8 @@ function pointed(from) {
   return { from: 't', text: s };
 }
 
-module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) => {
-  const { Say } = pub;
+module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle, sources, log = () => {} }) => {
+  const { Say } = pub, whoAndWhat = aboutOf({ q, pub, quiet, freeHandle, may: sources });
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
   }
@@ -114,10 +118,10 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
       if (size + piece.length > MOST.read) { cut++; continue; }
       parts.push(piece); size += piece.length + 2; read++; if (lim.has(id)) limited = true; }
     if (!read) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
-    return { from: 'p', post: root, title, text: parts.join('\n\n'), chars: size, cut, posts: read, limited };
+    return { from: 'p', post: root, title, text: parts.join('\n\n'), chars: size, cut, posts: read, limited, notes: order };
   }
-  // is anything a distillation of this conversation read kept to a few? A reply can be, under a note that is open
-  const fewRead = async (me, post) => { const [p] = post ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [post]) : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => s.limited, () => true) : false; };
+  // The conversation a distillation read, as it stands: the notes in it, and whether anything in it is kept to a few (a reply can be, under a note that is open)
+  const wasRead = async (me, post) => { const [p] = post ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [post]) : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => ({ limited: s.limited, notes: s.notes }), () => ({ limited: true, notes: [] })) : { limited: false, notes: [] }; };
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
   const shownSource = src => ({ kind: src.from === 'p' ? 'post' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, posts: src.posts, limited: src.limited });
 
@@ -132,18 +136,18 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     mayUse(me);
     const k = await ready(), src = await sourceOf(me, body.from), d = await modelOf(me, body.to);
     const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [k.app]);      // what the post says it is: a distillation, by the handle the app wears today
-    let pieces = [];
+    let pieces = [], about = [];
     const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...askFor(src), limits: [';@' + me.id],
       title: Sx('SayDistilled5idp', "Distilled: {}", src.title || '-'), refs: [au.handle],
-      reshape: raw => { pieces = piecesOf(raw); return pieces.length ? bodyOf(pieces) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
-    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, k.type, me.id, N(made.id), pieces.length, valueOf(src, pieces)]);
-    log('member ' + me.id + ' had ' + (src.from === 'p' ? 'a conversation of ' + src.posts + ' posts' : src.from === 'w' ? 'a web page' : 'pasted words') + ' distilled into ' + pieces.length + ' pieces');
-    return { ok: true, post: made.hashtag, pieces: pieces.length, by: made.by };
+      reshape: raw => { ({ pieces, about } = answerOf(raw)); return pieces.length ? bodyOf(pieces, about) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
+    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, k.type, me.id, N(made.id), pieces.length, valueOf(src, pieces, about)]);
+    log('member ' + me.id + ' had ' + (src.from === 'p' ? 'a conversation of ' + src.posts + ' posts' : src.from === 'w' ? 'a web page' : 'pasted words') + ' distilled into ' + pieces.length + ' pieces about ' + about.length + ' names');
+    return { ok: true, post: made.hashtag, pieces: pieces.length, names: about.length, by: made.by };
   }
   // A member's distillations, the newest first: each with what was read, its pieces, and which of them they kept
   async function mine(me, k, only = 0) {
     const rows = await q(`SELECT l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname FROM mench.links l JOIN mench.posts p ON p.id = l.post_out JOIN mench.users u ON u.id = p.creator
-      WHERE l.type = $1 AND l.user_in = $2 AND l.creator = $2 AND l.user_out IS NULL AND l.post_in IS NULL AND ($3 = 0 OR p.id = $3) ORDER BY l.id DESC LIMIT $4`, [k.type, me.id, only, MOST.list]);
+      WHERE l.type = $1 AND l.user_in = $2 AND l.creator = $2 AND l.user_out IS NULL AND l.post_in IS NULL AND l.value NOT LIKE 's:%' AND ($3 = 0 OR p.id = $3) ORDER BY l.id DESC LIMIT $4`, [k.type, me.id, only, MOST.list]);
     if (!rows.length) return [];
     const kept = await q(`SELECT m.value, p.hashtag FROM mench.links m JOIN mench.posts p ON p.id = m.post_in WHERE m.user_in = $1 AND m.type = $2 AND m.user_out IS NULL AND m.post_out IS NULL AND p.creator = $3 AND m.value LIKE 'k:%'`, [k.app, MENTION, me.id]);
     const keptAt = new Map(); for (const r of kept) { const m = /^k:(\d+):(\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
@@ -153,7 +157,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
       const words = await ai.readAs(r, me), lines = String(words || '').split('\n'), pieces = bodyRead(lines.slice(1).join('\n'), src.kinds);
       out.push({ id: N(r.id), link: N(r.link), post: r.hashtag, title: oneLine((lines[0] || '').replace(/[@#]/g, ''), 140), by: { handle: r.by, name: r.byname },
         source: { kind: src.from === 'p' ? 'post' : src.from === 'w' ? 'web' : 'text', post: src.post ? names.get(src.post) || '' : '', id: src.post, url: src.url },
-        pieces: pieces.map(p => ({ n: p.n, kind: KINDS[p.kind], text: p.text, kept: keptAt.get(N(r.id) + ':' + p.n) || '' })) }); }
+        pieces: pieces.map(p => ({ n: p.n, kind: KINDS[p.kind], text: p.text, kept: keptAt.get(N(r.id) + ':' + p.n) || '' })), about: aboutOf.linesRead(lines.slice(1).join('\n'), src.names) }); }
     return out;
   }
   async function page(site, me, post = '') {
@@ -163,33 +167,39 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     if (!k.app || !k.type) return { ...base, connected: false, choices: [], dflt: null, list: [] };
     if (post) { const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(post).replace(/^#/, '')]), [one] = p ? await mine(me, k, N(p.id)) : [];
       if (!one) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
-      const limited = await fewRead(me, one.source.id);
-      return { ok: true, one: { ...one, id: undefined, link: undefined, limited } }; }
+      const { limited, notes } = await wasRead(me, one.source.id), at = one.about.length ? await whoAndWhat.kinds() : {}, had = one.about.length ? await whoAndWhat.chosen(me, k.type, one.id) : new Map(), found = await whoAndWhat.found(me, one.about.filter(x => !had.has(x.n)).map(x => x.name), notes);
+      const names = new Map(had.size ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...had.values()]])).map(u => [N(u.id), u.handle]) : []);
+      const about = one.about.filter(x => at[x.kind]).map(x => ({ n: x.n, kind: { name: at[x.kind].name, cover: at[x.kind].cover }, name: x.name, says: x.says, pieces: x.pieces.length, kept: names.get(had.get(x.n)) || '', found: (found.get(x.name) || []).map(({ handle, name, cover, says, named }) => ({ handle, name, cover, says, named })) }));
+      return { ok: true, one: { ...one, id: undefined, link: undefined, limited, about, mayMake: about.length ? await whoAndWhat.mayMake(me) : false } }; }
     const choices = await ai.modelChoices(me).catch(() => []), d = await ai.resolveModel(me, '').catch(() => null), list = await mine(me, k);
     return { ...base, connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null,
       list: list.map(x => ({ post: x.post, title: x.title, by: x.by, source: { kind: x.source.kind, post: x.source.post, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.type) return 0;
-    return N((await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $2 AND post_out IS NOT NULL`, [k.type, me.id]))[0].n); };
+    return N((await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $2 AND post_out IS NOT NULL AND value NOT LIKE 's:%'`, [k.type, me.id]))[0].n); };
 
-  // Keep the pieces its member ticked: each a post of theirs. One already kept is passed over.
+  // Keep what its member ticked: each piece a post of theirs, each name a source, found or made, that the pieces about it reference. What is kept already is passed over.
   async function keep(site, me, body) {
     mayUse(me);
     const k = await ready(), [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, '')]), [d] = p ? await mine(me, k, N(p.id)) : [];
     if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
     const picks = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(N))].filter(n => d.pieces.some(x => x.n === n && !x.kept));
-    if (!picks.length) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep"));
+    const ticked = new Map((Array.isArray(body.about) ? body.about : []).filter(x => x && typeof x === 'object').map(x => [N(x.n), x])), names = d.about.filter(x => ticked.has(x.n));
+    if (!picks.length && !names.length) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep"));
     const source = d.source.id && (await q(`SELECT 1 FROM mench.posts WHERE id = $1`, [d.source.id])).length ? d.source.id : 0;
-    const alone = body.alone !== false || await fewRead(me, source);      // what only some may read is never opened by keeping a piece of it
+    const read = await wasRead(me, source), alone = body.alone !== false || read.limited;      // what only some may read is never opened by keeping a piece of it
+    // a name is one of the sources it was found as, or a new one with the line its member wrote: never with words of the model they did not send back themselves
+    const found = names.length ? await whoAndWhat.found(me, names.map(x => x.name), read.notes) : new Map(), chosen = names.map(x => { const t = ticked.get(x.n), use = String(t.use || '').replace(/^@/, '').toLowerCase(), hit = use ? (found.get(x.name) || []).find(f => f.handle.toLowerCase() === use) : null;
+      if (use && !hit) throw new Say(Sx('SayIsNotASourceOfThatNameChooseAgain8eld', "@{} is not a source of that name. Choose again", use)); return { n: x.n, kind: x.kind, name: x.name, use: hit ? hit.id : 0, says: String(t.says || '') }; });
     const kindOf = { fact: k.memory, decision: k.memory, task: k.todo, question: 0 };
-    const made = await write(async run => { const out = [];
+    const made = await write(async run => { const out = [], at = d.about.length ? await whoAndWhat.settle(run, site, me, k.type, d.id, chosen) : { at: new Map(), made: 0, linked: 0 };
       for (const n of picks) { const piece = d.pieces.find(x => x.n === n);
-        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: kindOf[piece.kind], app: k.app, of: d.id, n, source }) });
+        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: kindOf[piece.kind], app: k.app, of: d.id, n, about: [...new Set(d.about.filter(x => x.pieces.includes(n) && at.at.has(x.n)).map(x => at.at.get(x.n)))], source }) });
         if (alone && !res.limited) throw new Error('A kept piece was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         out.push(res.hashtag); }
-      return out; });
-    log('member ' + me.id + ' kept ' + made.length + ' pieces of a distillation, ' + (alone ? 'limited to them' : 'open'));
-    return { ok: true, kept: made.length, posts: made, alone };
+      return { posts: out, made: at.made, linked: at.linked }; });
+    log('member ' + me.id + ' kept ' + made.posts.length + ' pieces of a distillation, ' + (alone ? 'limited to them' : 'open') + (names.length ? ', with ' + made.made + ' sources made and ' + made.linked + ' found' : ''));
+    return { ok: true, kept: made.posts.length, posts: made.posts, sources: made.made + made.linked, alone };
   }
   // Take a distillation off its member's list: asked once more. The post its model wrote stays, with what it took; what was kept stays
   async function remove(site, me, body) {
@@ -210,4 +220,4 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
   }
   return { page, count, act, sourceOf, MOST };
 };
-Object.assign(module.exports, { BORN, KINDS, MOST, askFor, piecesOf, bodyOf, bodyRead, valueOf, valueRead, keptText, pointed });
+Object.assign(module.exports, { BORN, KINDS, MOST, askFor, answerOf, bodyOf, bodyRead, valueOf, valueRead, keptText, pointed });

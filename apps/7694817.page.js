@@ -1,8 +1,10 @@
   /* Distill (apps/7694817.js): one of a member's models reads what they point at (a post by its #hashtag, with the
      conversation or the document it is in; a web address; words they paste) and breaks it into facts, decisions, tasks and
-     open questions. It is asked only at their press: what would be read, about how many tokens that is and which model is
-     asked are shown first. The pieces are theirs to tick, and each one kept is a post of theirs. Everything the page shows
-     is drawn from `ds`, since the page is drawn again each time the ledger moves. */
+     open questions, with the people, places and things they are about. It is asked only at their press: what would be read,
+     about how many tokens that is and which model is asked are shown first. All of it is theirs to tick: a piece kept is a
+     post of theirs, a name kept is a source that is on Mench already or one of their own, and what is kept references the
+     sources it is about. Everything the page shows is drawn from `ds`, since the page is drawn again each time the ledger
+     moves. */
   const ds = { data: null, pre: null, one: null, busy: '', said: '', from: '', to: '' };
   const dsKind = k => k === 'fact' ? Tx('SayFact', "Fact") : k === 'decision' ? Tx('SayDecision', "Decision") : k === 'task' ? Tx('SayTask', "Task") : Tx('SayOpenQuestion', "Open question");
   const dsFrom = s => s.kind === 'post' ? (s.post ? '<a class="u" href="/' + esc(s.post) + '">#' + esc(s.post) + '</a>' : Hx('SayANoteThatIsGone', "A note that is gone")) : s.kind === 'web' ? '<span>' + esc(s.url) + '</span>' : Hx('SayWordsYouPasted', "Words you pasted");
@@ -17,17 +19,28 @@
       + '<p class="err" data-msg role="alert">' + esc(ds.said) + '</p>' + (ds.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ds.busy) + '</p>' : '')
       + '<div class="dlgbtns"><button type="button" class="btn line" data-dscancel' + (ds.busy ? ' disabled' : '') + '>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn" data-dsgo' + (ds.busy ? ' disabled' : '') + '>' + Hx('SayDistillIt', "Distill it") + '</button></div></div>';
   }
+  // One of the people, places and things the pieces are about: which source it is, or a new one with a line of its member's own. What a model said of
+  // it stands beside the empty line where the words it read are not open to everyone, since a source is
+  function dsWho(o, x) {
+    const sure = x.found.length === 1 || (x.found[0] && x.found[0].named && !(x.found[1] && x.found[1].named)), may = x.found.length || o.mayMake;
+    const pick = x.found.length ? '<select class="field" name="use-' + x.n + '" aria-label="' + esc(W('WhichSourceItIs')) + '">' + (sure ? '' : '<option value="?">' + esc(menuSay('WhichSourceItIs', 'ask')) + '</option>') + x.found.map((f, i) => '<option value="' + esc(f.handle) + '"' + (sure && !i ? ' selected' : '') + '>@' + esc(f.handle) + (f.says ? ' · ' + esc(f.says.slice(0, 70)) : '') + '</option>').join('') + (o.mayMake ? '<option value="">' + esc(menuSay('WhichSourceItIs', 'make')) + '</option>' : '') + '</select>' : '';
+    return '<li class="dsp dswho' + (x.kept ? ' kept' : '') + '"><label><input type="checkbox" name="who" value="' + x.n + '"' + (x.kept ? ' checked disabled' : may ? '' : ' disabled') + '><span class="dsk">' + esc(x.kind.name) + '</span><span class="dst"><b>' + esc(x.name) + '</b>' + (x.says && (x.kept || x.found.length || o.limited || !o.mayMake) ? ' <span class="dim">' + esc(x.says) + '</span>' : '') + '</span></label>'
+      + (x.kept ? '<a class="u dskept" href="/@' + esc(x.kept) + '">@' + esc(x.kept) + '</a>'
+        : '<div class="dsas">' + pick + (o.mayMake ? '<input class="field" name="says-' + x.n + '" maxlength="140" autocomplete="off" value="' + (o.limited ? '' : esc(x.says)) + '" placeholder="' + Hx('SayWhatItIsForEveryoneToRead5av3', "What it is, for everyone to read") + '"' + (x.found.length ? ' hidden' : '') + '>' : x.found.length ? '' : '<span class="dim">' + Hx('SayNotOnMenchYetNewSourcesAreMadeByAdministrato0az1', "Not on Mench yet. New sources are made by administrators here.") + '</span>') + '</div>') + '</li>';
+  }
   function dsOne(o) {
-    const open = o.pieces.filter(p => !p.kept).length;
+    const open = o.pieces.filter(p => !p.kept).length + o.about.filter(x => !x.kept).length;
     return '<form class="agnew kspre dsone" data-dskeep="' + esc(o.post) + '" novalidate><h2 class="sec"><span>' + esc(o.title) + '</span></h2>'
       + '<p class="dim ksfrom">' + icon(o.source.kind === 'web' ? 'globe' : o.source.kind === 'post' ? 'comments' : 'paste') + ' ' + dsFrom(o.source) + ' · ' + Hx('SayReadBy4n9h', "read by {}", '<a class="u" href="/@' + esc(o.by.handle) + '">' + esc(o.by.name) + '</a>') + ' · <a class="u" href="/' + esc(o.post) + '">' + Hx('SayWhatItTook50cb', "what it took") + '</a></p>'
       + (o.pieces.length ? '<ul class="dsps">' + o.pieces.map(p => '<li class="dsp' + (p.kept ? ' kept' : '') + '"><label><input type="checkbox" name="pick" value="' + p.n + '"' + (p.kept ? ' checked disabled' : '') + '><span class="dsk dsk-' + esc(p.kind) + '">' + esc(dsKind(p.kind)) + '</span><span class="dst">' + esc(p.text) + '</span></label>'
           + (p.kept ? '<a class="u dskept" href="/' + esc(p.kept) + '">' + Hx('SayKept', "Kept") + '</a>' : '') + '</li>').join('') + '</ul>'
         : '<p class="dim">' + Hx('SayItFoundNothingWorthKeepingInWhatItRead8fve', "It found nothing worth keeping in what it read.") + '</p>')
+      + (o.about.length ? '<h3 class="dsh">' + Hx('SayPeoplePlacesAndThingsInIt2d2h', "People, places and things in it") + '</h3><ul class="dsps">' + o.about.map(x => dsWho(o, x)).join('') + '</ul>'
+        + (o.about.some(x => !x.kept) ? '<p class="hint">' + (o.limited ? icon('lock') + ' ' + Hx('SayASourceIsOpenToEveryoneAndWhatWasReadHereIsN8nro', "A source is open to everyone, and what was read here is not. Tick only who and what may be named. The line beside it is written only as you type it.") : Hx('SayASourceIsOpenToEveryoneItsNameAndTheLineBesi1w4q', "A source is open to everyone: its name, and the line beside it. What you keep about it is a note, read by whom you choose below.")) + '</p>' : '') : '')
       + (open ? (o.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatItReadIsNotOpenToEveryoneSoWhatYouKeepIs15f8', "What it read is not open to everyone, so what you keep is limited to you.") + '</p>'
           : fl('dsalone', W('WhoCanReadIt'), '<select class="field" id="dsalone" name="alone">' + menuOpts('WhoCanReadIt', '1') + '</select>',
             Hx('SayOnlyYouYourAIsAreToldAKeptFactForNotesOnlyYo8opz', "Only you: your AIs are told a kept fact for notes only you can read. Everyone: it is told for any note of yours, and anyone can open it.")))
-        + '<p class="hint">' + Hx('SayAFactOrADecisionIsKeptAsMemoryYourAIsAreTold66q0', "A fact or a decision is kept as memory your AIs are told. A task is kept as a task. An open question is kept as a note.") + (o.source.kind === 'post' ? ' ' + Hx('SayEachLeadsBackToTheNoteThatWasRead84qv', "Each leads back to the note that was read.") : '') + '</p>' : '')
+        + '<p class="hint">' + Hx('SayAFactOrADecisionIsKeptAsMemoryYourAIsAreTold66q0', "A fact or a decision is kept as memory your AIs are told. A task is kept as a task. An open question is kept as a note.") + (o.about.length ? ' ' + Hx('SayEachReferencesThePeoplePlacesAndThingsItIsAb4s4i', "Each references the people, places and things it is about, if you ticked them now or before.") : '') + (o.source.kind === 'post' ? ' ' + Hx('SayEachLeadsBackToTheNoteThatWasRead84qv', "Each leads back to the note that was read.") : '') + '</p>' : '')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-dsclose>' + Hx('SayClose', "Close") + '</button>' + (open ? '<button class="btn">' + Hx('SayKeepWhatIsTicked', "Keep what is ticked") + '</button>' : '') + '</div></form>';
   }
   function dsHtml(d) {
@@ -45,7 +58,7 @@
           + '<div class="agr aga"><span class="dim">' + (x.pieces === 1 ? Hx('Say1Piece2sqq', "1 piece") : Hx('SayPieces4b90', "{} pieces", n(x.pieces))) + ' · ' + Hx('SayKept5zx5', "{} kept", n(x.kept)) + ' · ' + esc(x.by.name) + '</span><span>'
           + '<button type="button" class="btn small line" data-dsopen="' + esc(x.post) + '">' + icon('list-check') + ' ' + Hx('SayOpen', "Open") + '</button> <button type="button" class="btn small line" data-dsremove="' + esc(x.post) + '">' + icon('xmark') + ' ' + Hx('SayTakeOffTheList', "Take off the list") + '</button></span></div></article>').join('')
         : empty(Tx('SayYouHaveDistilledNothingYet', "You have distilled nothing yet"), Tx('SayPointItAtANoteAWebPageOrWordsAboveOneOfYourM6fn1', "Point it at a note, a web page or words above. One of your models reads it and hands you the pieces worth keeping.")))
-      + '<p class="hint">' + Hx('SayNotBuiltYetAPieceDoesNotReferenceThePeoplePl34rf', "Not built yet: a piece does not reference the people, places and things it is about as sources, and a file is distilled once it is a document in {}.", '<a class="u" href="' + urlOf('knowledgesources') + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
+      + '<p class="hint">' + Hx('SayAFileIsDistilledOnceItIsADocumentIn752o', "A file is distilled once it is a document in {}.", '<a class="u" href="' + urlOf('knowledgesources') + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
   }
   views.distill = async () => {
     if (!ME) return signInFirst();
@@ -79,7 +92,9 @@
     if (ds.one && ds.one.post === rm.dataset.dsremove) ds.one = null;
     toast(r.ok ? Tx('SayTakenOffYourList', "Taken off your list") : r.error); return dsAgain();
   });
-  document.addEventListener('change', e => { const f = e.target.closest && e.target.name === 'pick' ? e.target.closest('form[data-dskeep]') : null, msg = f ? f.querySelector('[data-msg]') : null; if (msg) msg.textContent = ''; });      // a tick answers "tick the pieces to keep"
+  document.addEventListener('change', e => { const f = e.target.closest ? e.target.closest('form[data-dskeep]') : null; if (!f) return;
+    const msg = f.querySelector('[data-msg]'), use = /^use-(\d+)$/.exec(e.target.name || ''); if (msg) msg.textContent = '';      // a tick answers "tick the pieces to keep"
+    if (use) { const says = f.elements['says-' + use[1]], tick = [...f.querySelectorAll('input[name="who"]')].find(i => i.value === use[1]); if (says) says.hidden = e.target.value !== ''; if (tick) tick.checked = e.target.value !== '?'; } });      // which source it is said: ticked with it, and a new one asks for its line
   document.addEventListener('submit', async e => {
     const read = e.target.matches && e.target.matches('form[data-dsread]') ? e.target : null, keep = e.target.matches && e.target.matches('form[data-dskeep]') ? e.target : null;
     if (!read && !keep) return;
@@ -92,10 +107,12 @@
       return dsAgain();
     }
     const msg = keep.querySelector('[data-msg]'), btn = keep.querySelector('button.btn:not(.line)'), picks = [...keep.querySelectorAll('input[name="pick"]:checked:not(:disabled)')].map(i => Number(i.value));
+    const about = [...keep.querySelectorAll('input[name="who"]:checked:not(:disabled)')].map(i => { const use = keep.elements['use-' + i.value], says = keep.elements['says-' + i.value]; return { n: Number(i.value), use: use ? use.value : '', says: says ? says.value.trim() : '' }; }), which = about.find(x => x.use === '?');
     if (!btn || btn.disabled) return;
-    if (!picks.length) { msg.textContent = Tx('SayTickThePiecesToKeep', "Tick the pieces to keep"); return; }
+    if (which) { msg.textContent = Tx('SayChooseWhichItIs8foo', "Choose which {} it is", ds.one.about.find(x => x.n === which.n).name); return; }
+    if (!picks.length && !about.length) { msg.textContent = Tx('SayTickThePiecesToKeep', "Tick the pieces to keep"); return; }
     btn.disabled = true; msg.textContent = '';
-    const r = await dsSend({ do: 'keep', post: keep.dataset.dskeep, picks, alone: keep.elements.alone ? keep.elements.alone.value === '1' : true });
+    const r = await dsSend({ do: 'keep', post: keep.dataset.dskeep, picks, about, alone: keep.elements.alone ? keep.elements.alone.value === '1' : true });
     if (!r.ok) { btn.disabled = false; msg.textContent = r.error; return; }
-    toast(r.kept === 1 ? Tx('Say1PieceKept6tus', "1 piece kept") : Tx('SayPiecesKept860e', "{} pieces kept", n(r.kept))); await dsOpen(keep.dataset.dskeep); return dsAgain();
+    toast([r.kept || !r.sources ? (r.kept === 1 ? Tx('Say1PieceKept6tus', "1 piece kept") : Tx('SayPiecesKept860e', "{} pieces kept", n(r.kept))) : '', r.sources ? (r.sources === 1 ? Tx('Say1SourceKept34e0', "1 source kept") : Tx('SaySourcesKept1j2i', "{} sources kept", n(r.sources))) : ''].filter(Boolean).join(', ')); await dsOpen(keep.dataset.dskeep); return dsAgain();
   });

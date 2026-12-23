@@ -22,14 +22,19 @@
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
-    // Share Results: a copy opened to whoever has its link (apps/7694844.outside.js)
-    { handle: 'SharedLink', name: 'Shared Link', cover: 'far fa-link', bio: 'A hidden link from a member to a copy they shared with Share Results: while it stands, whoever has its address reads the copy with no account, and can keep it as a file. Taken back, that address opens nothing.', under: [['Views', null], ['HiddenTransaction', null]] },
-    { handle: 'ShareWithAnyoneWithItsLink', name: 'Anyone with its link', cover: 'far fa-link', bio: 'Whoever has the link reads the copy, with no account, until you take the link back. On Mench it is yours alone, and no search engine lists it.', under: [['ShareWith', 4]] },
+    // Distill: what a source it names is, and what a new one stands under (apps/7694817.about.js)
+    { handle: 'Person', name: 'Person', cover: 'far fa-user', bio: 'Somebody by name. Distill proposes those that what it read is about: the ones you tick are sources, and what you keep about somebody references their source.', under: [['Distill', 1]] },
+    { handle: 'Place', name: 'Place', cover: 'far fa-location-dot', bio: 'A place by name: a town, a street, a building, a property. Distill proposes those that what it read is about, and the ones you tick are sources.', under: [['Distill', 2]] },
+    { handle: 'Thing', name: 'Thing', cover: 'far fa-cube', bio: 'Anything else with a name of its own: a company, a product, an event, a document. Distill proposes those that what it read is about, and the ones you tick are sources.', under: [['Distill', 3]] },
+    { handle: 'DistillMenus', name: 'Distill menus', cover: 'far fa-list-tree', bio: 'Every menu, filter, column and name that Distill shows as a list of sources. Each says the names of the sources under it, in their order.', under: [['Menus', null]] },
+    { handle: 'WhichSourceItIs', name: 'Which source it is', cover: 'far fa-at', bio: 'Beside a person, a place or a thing in what Distill read: the sources of that name on Mench, between these two.', under: [['DistillMenus', 1]] },
+    { handle: 'WhichSourceItIsAsk', name: 'Which one?', cover: 'far fa-at', bio: 'Several sources go by that name.', under: [['WhichSourceItIs', 1]] },
+    { handle: 'WhichSourceItIsNew', name: 'Make a new source', cover: 'far fa-plus', bio: 'None of them is it: a source of your own is made.', under: [['WhichSourceItIs', 2]] },
   ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'ShareResults', was: 'with only you, a team, named people or everyone, with or without the context behind it.', now: 'with only you, a team, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF.' },
+    { handle: 'Distill', was: 'and a fact or a decision is told to your AIs as memory.', now: 'and a fact or a decision is told to your AIs as memory. It also names the people, places and things in it: tick one, and it is the source Mench has of it already or a new one, and what you keep references it.' },
     { note: 'SeeWhatWorksToday', was: 'What this page describes is live, and Test Cases checks every fifteen minutes that it still works.',
       now: 'What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing a note, giving a task. When something stops working, the administrators get an email.' },
     { note: 'SayHowItAnswers', was: 'It holds for that one note, over your AI Settings.',
@@ -38,6 +43,14 @@ module.exports = {
       now: 'Only this team leaves out the people of the teams under it. With Public, for a team, everyone can read it and it belongs to that team. Your next note starts with the same choice, on every device.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [
+    { key: 'NameWhoAndWhatATextIsAbout', title: 'Name the people, places and things a text is about', when: 'Whenever Distill breaks a text into pieces. It is told right after the skill that says what a piece is, and answered in the same JSON object.', refs: ['Distill', 'Person', 'Place', 'Thing'], words: `
+Put a second list beside "pieces" in the same JSON object: "about", the people, places and things the pieces are about, each once. And give each piece "a", the places of those it is about in that list, counted from 1:
+{"pieces":[{"k":"t","t":"...","a":[1,2]}],"about":[{"n":"...","k":"p","w":"..."}]}
+"n" is the name alone, as full as the text gives it. Where the text names it with an @ in front, write that word without the @.
+"k" is "p" for a person, "l" for a place (a town, a street, a building, a property), "t" for anything else with a name of its own (a company, a product, an event, a document).
+"w" is what it is in at most 12 words, for a reader who never saw the text, and only if the text says it; otherwise "". Of a person say only what they do here: never an address, a phone number, an email, an age, health, money, belief or anything else private.
+Leave out what has no name of its own ("the gate", "a guest"), whoever is only mentioned in passing, and the AI models that wrote parts of the text. At most {{most names}} names. If there are none, "about" is [].` },
+  ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
 };
