@@ -84,6 +84,10 @@ const branchOf = b => { const s = String(b ?? '').trim(); return s && s.length <
 const first = s => String(s || '').split('\n')[0].slice(0, 200);
 // What a file holds, as words: null for one that is not text.
 const wordsOf = b64 => { const buf = Buffer.from(String(b64 || ''), 'base64'); if (buf.includes(0)) return null; const s = buf.toString('utf8'); return Buffer.from(s, 'utf8').equals(buf) ? s : null; };
+// Which files are documents: words written to be read, by how such a file is called. None in a folder that a program made or that
+// holds what others wrote, none in one whose name begins with a dot, and not a license or a list for a machine
+const DOCUMENT = /\.(md|mdx|markdown|mdown|txt|rst|adoc|asciidoc|org|textile)$|(^|\/)readme$/i, MADE = /(^|\/)(\.[^/]+|node_modules|bower_components|vendor|third_party|dist|build|out|target|coverage|venv|site-packages)\//i, MACHINE = /(^|\/)(licen[cs]e|copying|notice|robots|humans|requirements[\w.-]*|cmakelists)(\.[a-z]+)?$/i;
+const isDocument = path => DOCUMENT.test(path) && !MADE.test(path) && !MACHINE.test(path);
 // How often one passage is found in another.
 const times = (hay, needle) => { let n = 0; for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) n++; return n; };
 // A change to a file, as the lines that go and the lines that come: for the member who has to approve it.
@@ -326,10 +330,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (p.draft === true) throw new PmsError(Sx('SayPullRequestOfIsADraftItIsMarkedReadyAtGitHub0xh4', "Pull request {} of {} is a draft: it is marked ready at GitHub first", '#' + n, r.full_name), { kind: 'asked' });
         return { on: r.full_name, with: { full: r.full_name, number: n, method, sha: String((p.head && p.head.sha) || '') }, says: Sx('SayMergePullRequestOfInto8nah', "Merge pull request {} of {} into {}: {}", '#' + n, r.full_name, (p.base && String(p.base.ref)) || '', String(p.title || '').slice(0, 160)) }; },
       run: async (client, w) => { const m = await client.call('PUT', client.rp(w.full) + '/pulls/' + w.number + '/merge', { merge_method: w.method, ...(w.sha ? { sha: w.sha } : {}) }); return { said: m && m.merged ? Sx('SayGitHubMergedPullRequestOf9k8b', "GitHub merged pull request {} of {}", '#' + w.number, w.full) : Sx('SayGitHubDidNotMergePullRequestOf152t', "GitHub did not merge pull request {} of {}", '#' + w.number, w.full) }; } }];
+  // The documents of one repository, for Knowledge Sources (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as the
+  // ledger holds them. One request says where its branch stands, one more what every file is, and one each file its words
+  const documents = { kind: 'PMSRepositories', at: (client, t) => client.head(t.full, t.branch), read: (client, t, f) => client.blob(t.full, f.sha),
+    list: async (client, t, at) => { const got = await client.tree(t.full, at); return { cut: got.cut, files: [...got.files].filter(([p, f]) => isDocument(p) && f.size > 0 && f.size <= MOST.file).map(([path, f]) => ({ path, mark: f.sha.slice(0, 16), sha: f.sha, size: f.size })) }; } };
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
   const holds = async client => (await client.repos()).slice(0, 60).map(r => { const t = told(r); return t.repository + ' (' + [t.visibility.toLowerCase(), t.language, 'default branch ' + t.default_branch, t.archived ? 'archived' : '', t.may_write ? '' : 'read only'].filter(Boolean).join(', ') + ')'; });
 
-  return { born: 'GitHub', who: 'GitHub', skill: 'WorkInGitHub', sizes: { lines: MOST.lines }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
+  return { born: 'GitHub', who: 'GitHub', skill: 'WorkInGitHub', sizes: { lines: MOST.lines }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, documents, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayAtGitHubSettingsThenDeveloperSettingsThenOAu5v2q', "At GitHub: Settings, then Developer settings, then OAuth Apps, then New OAuth App. Give it any name, your site's address as its homepage, and the return address shown below as its Authorization callback URL. Copy its client ID and a new client secret here. You then sign in at GitHub and agree to what it may reach. To reach chosen repositories only, make a GitHub App instead, with Contents and Pull requests set to read and write, install it on those repositories, and give its client ID and secret here the same way."); } };      // read when it is said, never at load
 };
 module.exports.repository = repository;
@@ -337,4 +345,5 @@ module.exports.pathOf = pathOf;
 module.exports.branchOf = branchOf;
 module.exports.wordsOf = wordsOf;
 module.exports.goes = goes;
+module.exports.isDocument = isDocument;
 module.exports.times = times;

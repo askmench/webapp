@@ -9,17 +9,17 @@
 //                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.
-//   who reads it   its member chooses when adding it: only they (every post of it is limited to them, and an answer is
-//                  told it only for a post limited the same way, as brief.js holds for all limited context), or everyone.
+//   who reads it   its member chooses when adding it: only they, a team they open (every post of it is limited to them, and an
+//                  answer is told it only where everybody who reads that answer may read it: readers.js), or everyone.
 //
 // A file is read in the member's own browser (apps/7694820.browser.js): only its words are sent here, already cut into
 // parts, and what is in it is shown before anything is written. A web address is read here (outbound.js: https, a
 // public host, never an address of this site's own network), by the member signed in on the site, never through a
 // key, an agent or a loop. No model is asked anything: the words are taken out, and cut, by fixed rules.
 //
-// Not built: a source that stays current by itself (a Google Drive folder, a GitHub repository). A page from a web
-// address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
-// those takes a model.
+// A repository of a connection its member made is kept in step by itself: apps/7694820.step.js. A page from a web address is
+// read again when its member presses for it. Not built: a Google Drive folder, which waits for a connector. A scan is not
+// read: it holds pictures of pages, and reading those takes a model.
 const together = require('../together');
 const crypto = require('crypto');
 const { made } = require('../memory');
@@ -28,6 +28,7 @@ const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
 const reader = require('./7694820.browser.js');                // a page of HTML as its title and its words
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
+const step = require('./7694820.step'), teams = require('../teams');
 
 const N = Number, NEXT = 4228, MENTION = 31835;
 const BORN = { app: 'KnowledgeSources', knowledge: 'AIKnowledge' };
@@ -47,9 +48,9 @@ function partsFrom(list) {
   return out;
 }
 // One part as a post: its name first, its limit right under it (before a block of code can open), then its words, made inert
-const partText = (me, name, text, alone) => inert(oneLine(name, 140)).replace(/^[\s`~]+/, '') + (alone ? '\n;@' + N(me) : '') + '\n\n' + inert(text).replace(/^\n+|\s+$/g, '');
+const partText = (only, name, text) => inert(oneLine(name, 140)).replace(/^[\s`~]+/, '') + (only ? '\n;@' + N(only) : '') + '\n\n' + inert(text).replace(/^\n+|\s+$/g, '');
 // The post that holds a document together: its name, its limit, what makes it knowledge, where it came from, its parts in their order, and a line in words
-const rootText = ({ me, title, alone, knowledge, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), '@' + N(knowledge), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
+const rootText = ({ only, title, knowledge, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(only ? [';@' + N(only)] : []), '@' + N(knowledge), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
 // An address as it is asked: https, nothing after a #. Null when it is not one
 function addressOf(typed) {
   let s = String(typed || '').trim(); if (!s || s.length > MOST.address || /\s/.test(s)) return null;
@@ -59,7 +60,7 @@ function addressOf(typed) {
   u.hash = ''; return u.href;
 }
 
-module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async () => new Map(), most = { docs: 12, parts: 600 }, log = () => {} }) => {
+module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => null, claims = null, told = async () => new Map(), most = { docs: 12, parts: 600 }, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -68,6 +69,13 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
     const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0, knowledge: N(at[BORN.knowledge.toLowerCase()]) || 0 };
     return v;
   });
+  const repos = step({ q, pub, write, known, pms, claims, LIMITS, log });
+  // whom a document is kept to: its member (0 would be everyone), or a team they open. body.who: '1' only they, '0' everyone, or the team's handle
+  async function onlyFor(me, body) {
+    const typed = body.who === undefined ? (body.alone !== false ? '1' : '0') : String(body.who); if (typed === '1') return me.id; if (typed === '0') return 0;
+    const t = teams.find(await teams.now(), typed); if (!t || !(await teams.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToATeamYouAreIn', "Keep it to a team you are in"));
+    return N(t.id);
+  }
   const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "Knowledge Sources is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
@@ -84,18 +92,22 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
         (SELECT m.value FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $3 AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
         (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = $4 AND n.post_out IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL) AS parts,
         (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = p.id AND n.type = $4 AND n.user_in IS NULL AND n.user_out IS NULL) AS chars,
-        EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($5::bigint[]) AND x.post_out IS NULL) AS alone
+        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($5::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only
       FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $6 AND l.user_out IS NULL AND l.post_out IS NULL)
       ORDER BY p.id DESC LIMIT $7`, [me.id, k.knowledge, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
-    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, alone: !!r.alone, source: sourceRead(r.source) }));
+    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, source: sourceRead(r.source) }));
   }
   async function page(site, me) {
     mayUse(me);
     const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [k.app]) : [];
-    const list = k.app && k.knowledge ? await docs(me, k) : [], used = await told(me, list.map(d => d.id)).catch(() => new Map());
+    const on = !!(k.app && k.knowledge), list = on ? await docs(me, k) : [], used = await told(me, list.map(d => d.id)).catch(() => new Map());
+    const kept = new Map(); for (const r of on ? await repos.roots(k, { me }) : []) kept.set(r.id, { ...await repos.said(r), name: r.name });
+    const open = (await teams.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address, read: most },
-      docs: list.map(d => ({ post: d.post, title: d.title, parts: d.parts, chars: d.chars, tokens: Math.ceil(d.chars / 4), alone: d.alone, told: used.get(d.id) || 0,
-        source: d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null })) };
+      // the repositories of the member's own connections, and the teams a document can be kept to
+      repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), teams: open.map(t => ({ handle: t.handle, name: t.name })),
+      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), team: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
+        source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app || !k.knowledge) return 0;
     return N((await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $3 AND l.user_out IS NULL AND l.post_out IS NULL)`, [me.id, k.knowledge, MENTION]))[0].n); };
@@ -127,7 +139,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
   // Add a document: its parts as posts, then the post that leads to them. body: { title, parts, alone, file: { name } | url }
   async function add(site, me, body) {
     mayUse(me);
-    const k = await ready(), title = oneLine(body.title, MOST.title), alone = body.alone !== false;
+    const k = await ready(), title = oneLine(body.title, MOST.title), only = await onlyFor(me, body);
     let parts; try { parts = partsFrom(body.parts); } catch (e) { throw refusal(e); }
     if (!title) throw new Say(Sx('SayGiveTheDocumentAName', "Give the document a name"));
     const url = body.url ? addressOf(body.url) : null, name = url || oneLine((body.file || {}).name, MOST.name);
@@ -138,14 +150,14 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
       const same = (await docs(me, k, run)).find(d => d.source && d.source.mark === mark);
       if (same) throw new Say(Sx('SayThoseWordsAreInYourKnowledgeAlreadyAs815p', "Those words are in your knowledge already, as #{}", same.post));
       const ids = []; let chains = 0;
-      for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(me.id, partName(title, i), parts[i], alone) });
-        if (alone && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
+      for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(only, partName(title, i), parts[i]) });
+        if (only && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         ids.push(res.id); chains += res.chains; }
-      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ me: me.id, title, alone, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
-      if (alone && !res.limited) throw new Error('A document was not limited to its member');
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ only, title, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
+      if (only && !res.limited) throw new Error('A document was not limited to its member');
       return { post: res.hashtag, parts: ids.length, chains: chains + res.chains };
     });
-    log('member ' + me.id + ' added a document from ' + (url ? 'a web address' : 'a file') + ': ' + done.parts + ' parts, ' + (alone ? 'limited to them' : 'open'));
+    log('member ' + me.id + ' added a document from ' + (url ? 'a web address' : 'a file') + ': ' + done.parts + ' parts, ' + (only ? 'limited' : 'open'));
     return { ok: true, ...done };
   }
   // one of the member's own documents that this app added, by its hashtag: with its parts in their order
@@ -155,10 +167,14 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
     d.leads = await run(`SELECT b.id, b.hashtag, b.body FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND b.creator = $3 ORDER BY n.num NULLS LAST, n.id`, [d.id, NEXT, me.id]);
     return d;
   }
+  // a repository of the member's, by its note's hashtag, or null
+  const repoOf = async (me, k, tag) => (await repos.roots(k, { me })).find(r => r.hashtag.toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase()) || null;
   // Read a page again: a part whose words stand is left as it is, one that changed is rewritten in place (its #hashtag stays), what is new is added, what is gone removed
   async function refresh(site, me, body) {
     mayUse(me);
-    const k = await ready(), d = await mine(me, k, body.post);
+    const k = await ready(), root = await repoOf(me, k, body.post);
+    if (root) { await repos.look(site, k, root); const s = repos.stand.get(root.id) || {}; if (s.why) throw new Say(s.why); return { ok: true, looked: true }; }      // a repository asked now, before its turn
+    const d = await mine(me, k, body.post);
     if (d.source.kind !== 'w') throw new Say(Sx('SayOnlyAPageFromAWebAddressIsReadAgainAddTheFil5jey', "Only a page from a web address is read again. Add the file again when it has changed"));
     const got = await fetched(me, d.source.name.replace(/%40/g, '@')), mark = markOf(got.parts);
     if (mark === d.source.mark) return { ok: true, same: true, post: d.post, parts: d.parts };
@@ -166,16 +182,16 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
     const done = await write(async run => {
       const now = await mine(me, k, d.post, run), ids = []; let changed = 0, added = 0;
       for (let i = 0; i < got.parts.length; i++) {
-        const text = partText(me.id, partName(d.title, i), got.parts[i], d.alone), old = now.leads[i];
+        const text = partText(d.only, partName(d.title, i), got.parts[i]), old = now.leads[i];
         if (old && pub.clean(String(old.body || '')) === pub.clean(text)) { ids.push(N(old.id)); continue; }
         const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text, edit: old ? N(old.id) : undefined });
-        if (d.alone && !res.limited) throw new Error('A part of a document was not limited to its member');
+        if (d.only && !res.limited) throw new Error('A part of a document was not limited to its member');
         ids.push(res.id); if (old) changed++; else added++;
       }
       for (const old of now.leads.slice(got.parts.length)) gone.push(old);
       const value = sourceValue('w', mark, got.url);
-      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ me: me.id, title: d.title, alone: d.alone, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
-      if (d.alone && !res.limited) throw new Error('A document was not limited to its member');
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ only: d.only, title: d.title, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
+      if (d.only && !res.limited) throw new Error('A document was not limited to its member');
       return { post: res.hashtag, parts: ids.length, changed, added };
     });
     for (const old of gone) await manage.removePost(site, { id: me.id, admin: false }, String(old.id), { confirm: '#' + old.hashtag }).catch(e => log('a part that is gone from its page was not removed: ' + e.message));
@@ -185,7 +201,9 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
   // Remove a document this app added: asked once more, then every part and the document itself
   async function remove(site, me, body) {
     mayUse(me);
-    const k = await ready(), d = await mine(me, k, body.post);
+    const k = await ready(), root = await repoOf(me, k, body.post);
+    if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIsAreToldNoneOfItA452b', "Remove {} and its documents? Your AIs are told none of it after that, and it is followed no longer. The repository itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
+    const d = await mine(me, k, body.post);
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIsAreToldNoneOfItAfter5a3s', "Remove {} and its {} parts? Your AIs are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
     let chains = 0;
     for (const p of d.leads) chains += (await manage.removePost(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
@@ -193,14 +211,17 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
     log('member ' + me.id + ' removed a document of ' + d.leads.length + ' parts');
     return { ok: true, removed: true, parts: d.leads.length, chains };
   }
+  const said = async work => { try { return await work(); } catch (e) { throw e && e.kind && !(e instanceof Say) ? new Say(e.message) : e; } };      // what a connection's app answers, as something to tell the member
   async function act(site, me, body) {
     mayUse(me); body = body && typeof body === 'object' ? body : {};
     if (body.do === 'read') { await ready(); const got = await fetched(me, body.url); return { ok: true, ...got, sample: got.parts[0].slice(0, MOST.sample) }; }
+    if (body.do === 'holds') { await ready(); if (!within(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, service: h.service, folders: h.folders, cut: h.cut }; }
+    if (body.do === 'follow') { await ready(); return said(async () => repos.add(site, me, body, await onlyFor(me, body))); }
     if (body.do === 'add') return add(site, me, body);
     if (body.do === 'refresh') return refresh(site, me, body);
     if (body.do === 'remove') return remove(site, me, body);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  return { page, count, act, add, refresh, remove, fetched, docs, MOST };
+  return { page, count, act, add, refresh, remove, fetched, docs, follow: site => repos.follow(site), MOST };
 };
 Object.assign(module.exports, { BORN, MOST, markOf, sourceValue, sourceRead, partsFrom, partText, rootText, addressOf });

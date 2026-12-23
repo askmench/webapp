@@ -164,7 +164,7 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 | `@AIInstructions` | instructions: how to write, what to keep to | always. One that also mentions a workspace, written by the workspace's maker, for every post that names that workspace; one that mentions the site, written by an administrator, for every post on that site |
 | `@AISkills` | a skill: its first line the name, the lines up to the first empty line when to use it, the rest how | the post shares words with the skill's name and when to use it (two words, or one that stands in its name), or the post references the skill. Told whole, two at the most besides those referenced |
 | `@AIMemory` | something its writer asked AIs to remember | it shares a word with the post. Six at the most |
-| `@AIKnowledge` | a document; every post its tree leads to is a part of it | a part shares words with the post. Four parts at the most, each under its hashtag, and the answer references the parts it drew on |
+| `@AIKnowledge` | a document; every post its tree leads to is a part of it | a part shares words with the post. Four parts at the most, each under its hashtag, and the answer references the parts it drew on. The parts of a document about a source the note names come first, for one shared word |
 
 - **Whose.** A member's own posts, the posts of others they saved, and what a pack they wrote or saved leads to (see Packs): a skill somebody published works for whoever saves it.
 - **Who reads it.** A post that is limited is told to an AI only where everybody who reads the answer may read that post (`readers.js`). So a private memory is used for a private question and never for an answer everyone reads.

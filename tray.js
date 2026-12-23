@@ -21,10 +21,15 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
+    // the repositories somebody added to their knowledge (apps/7694820.step.js)
+    { handle: 'JobKnowledge', name: 'Keep Knowledge in Step', cover: 'far fa-file-import', bio: 'Every minute, each repository somebody added to their knowledge is asked whether it changed. The documents that did are read again. No AI is asked.', under: [['BackgroundJobs', 12]] }
+  ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { handle: 'KnowledgeSources', was: 'A page from a web address is read again when you ask for it.', now: 'A page from a web address is read again when you ask for it. The documents of a GitHub repository you connected stay in step by themselves.' }
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

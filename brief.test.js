@@ -18,6 +18,10 @@ test('the words of a text: any script, no marks, no endings, no words that say n
   assert.deepStrictEqual(brief.wordsOf('@Shervin #StudioCleaning 2026'), ['shervin', 'studioclean', '2026']);
   assert.deepStrictEqual(brief.wordsOf(''), []);
 });
+test('the same words as the ledger\'s own search asks for them: each as it stands and without its ending, and nothing a search would trip over', () => {
+  assert.strictEqual(brief.findIn('How are guests refunded?'), "'guest':* | 'guests':* | 'refund':* | 'refunded':*"); assert.strictEqual(brief.findIn('the & of it?!'), '');
+  assert.ok(/'cafe':\* \| 'café':\*/.test(brief.findIn("Café's key")) && !/[&!()\\]/.test(brief.findIn("a'b & !(c) | \\d refund:* 'x'")));
+});
 test('what bears on a question is found by the words it shares, rarer words counting more', () => {
   const docs = [D(1, 'Refund policy', 'A guest who cancels a week before arrival is refunded in full.'), D(2, 'Studio cleaning checklist', 'Kitchen, bathroom, linens. Photos after each area.'),
     D(3, 'Late check-out', 'A guest may stay until 1 pm when the calendar is free the next night.'), D(4, 'Guest messages', 'Answer every guest within the hour, warmly, in their language.')];

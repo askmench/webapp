@@ -5139,10 +5139,10 @@ dialog.cxtdlg .fl small { display: block; }
 .lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; } .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
 .agu details { flex: 1 1 260px; min-width: 0; } .agu summary { cursor: pointer; min-height: 24px; } .agt { display: flex; align-items: center; gap: 8px; min-height: 30px; } .agcs { margin: 0 0 8px 4px; } .agcs[hidden] { display: none; }
 .agr.aga { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
-.agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; gap: 12px; }
+.agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .agnew .sec { padding: 0; } .agnew .dlgbtns { position: static; margin: 0; padding: 0; border: 0; }
 .agnew .field { width: 100%; }
 @media (max-width: 560px) { .agl { width: 100%; } }
-.ksadd { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.ksadd { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; } .ksadd .ksrepo { flex: 1 1 220px; min-width: 0; width: auto; }
 .ksfile { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; }
 .ksurl { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; } .ksurl .field { flex: 1; min-width: 0; width: auto; }
 .ksfrom { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; min-width: 0; } .ksfrom span { overflow-wrap: anywhere; min-width: 0; } .ksfrom svg, .ksfrom i { width: 13px; height: 13px; font-size: 13px; flex: none; }

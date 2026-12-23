@@ -41,7 +41,7 @@ const N = Number;
 const BORN = { instructions: 'aiinstructions', skills: 'aiskills', memory: 'aimemory', knowledge: 'aiknowledge' };
 const PACK = 'aipacks', OFF = 'aicontextoff', UNTIL = 'aicontextuntil', OUT = 'aicontextleftout', COPY_MOST = 24;                      // the user a pack mentions, and how many posts one copy writes at most
 // how much of each kind one answer is told: how many posts, and how many characters of each
-const MOST = { instructions: { posts: 6, each: 4000 }, skills: { posts: 2, each: 6000, named: 3 }, memory: { posts: 6, each: 600 }, knowledge: { posts: 4, each: 2000, roots: 12, parts: 600 } };
+const MOST = { instructions: { posts: 6, each: 4000 }, skills: { posts: 2, each: 6000, named: 3 }, memory: { posts: 6, each: 600 }, knowledge: { posts: 4, each: 2000, roots: 12, parts: 600, walk: 6000 } };
 
 /* ---------- the rules: pure, no ledger ---------- */
 // words that say nothing of what a text is about (English; a word of any other language is kept)
@@ -71,6 +71,8 @@ function wordsOf(text) {
   }
   return [...out];
 }
+// The same words as the ledger's own search asks for them: any of them, by how each begins ('' where there is none)
+const findIn = text => { const out = new Set(); for (const raw of String(text ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []) for (const w of wordsOf(raw)) { out.add(w); out.add(raw); } return [...out].slice(0, 80).map(w => "'" + w + "':*").join(' | '); };
 // The texts that bear on a question, best first: [{ doc, score, shared }]. docs: [{ id, title, text }]. A text is kept when
 // it shares `least` words with the question, or one word that stands in its title. The rarer a word is among the texts,
 // the more it counts; a word in a title counts twice. Equal scores: the newer text first.
@@ -196,20 +198,18 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     // (a line that only joins a copy to its original, =#, says where the post came from, not what it says: left out too)
     return rows.filter(r => bodies.has(r.id)).map(r => { const text = pub.named(bodies.get(r.id), names).replace(drop, '').replace(/^[ \t]*=#[A-Za-z0-9]+[ \t]*$/gim, '').replace(/\n{3,}/g, '\n\n').trim(); return { ...r, text, title: titleOf(text) }; });
   }
-  // every post a document's tree leads to, as parts: [{ id, hashtag, body, creator, by, root }]
-  async function partsOf(roots, most) {
-    const out = [], seen = new Set(roots.map(r => r.id));
-    let level = roots.map(r => ({ id: r.id, root: r }));
-    for (let depth = 0; depth < 5 && level.length && out.length < most; depth++) {
-      const rootOf = new Map(level.map(x => [x.id, x.root]));
-      const got = await q(`SELECT l.post_in AS up, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
-        WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [[...rootOf.keys()], NEXT]);
-      const next = [];
-      for (const r of got) { const id = N(r.id); if (seen.has(id) || out.length >= most) continue; seen.add(id);
-        const part = { id, hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from: rootOf.get(N(r.up)).from, root: rootOf.get(N(r.up)) }; out.push(part); next.push({ id, root: part.root }); }
-      level = next;
+  // Every post a document's tree leads to, as parts: [{ id, hashtag, body, creator, by, root }]. Which they are is asked first, and then their
+  // words: of more than `most`, only those that share a word with what is asked, so a document of thousands of parts is looked through whole
+  async function partsOf(roots, most, asked = '') {
+    const rootOf = new Map(roots.map(r => [r.id, r])), order = new Map(); let level = roots.map(r => r.id);
+    for (let depth = 0; depth < 5 && level.length && order.size < MOST.knowledge.walk; depth++) {
+      const got = await q(`SELECT l.post_in AS up, l.post_out AS id FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [level, NEXT]); level = [];
+      for (const r of got) { const id = N(r.id); if (rootOf.has(id) || order.size >= MOST.knowledge.walk) continue; rootOf.set(id, rootOf.get(N(r.up))); order.set(id, order.size); level.push(id); }
     }
-    return out;
+    const words = order.size > most ? findIn(asked) : '';
+    const got = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])
+      ${words ? `AND to_tsvector('simple', coalesce(b.body, '')) @@ to_tsquery('simple', $2) ORDER BY ts_rank(to_tsvector('simple', coalesce(b.body, '')), to_tsquery('simple', $2)) DESC, b.id DESC LIMIT ${most}` : ''}`, words ? [[...order.keys()], words] : [[...order.keys()].slice(0, most)]);
+    return got.map(r => ({ id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from: rootOf.get(N(r.id)).from, root: rootOf.get(N(r.id)) })).sort((a, b) => order.get(a.id) - order.get(b.id));
   }
 
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
@@ -261,9 +261,12 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     }
     // 4. knowledge: the parts of their documents that share words with the post
     if (K.knowledge) {
-      const roots = (await usable(K.knowledge, MOST.knowledge.roots)), raw = await partsOf(roots, MOST.knowledge.parts), lim = await limitsOf(raw.map(r => r.id)), may = await tells(them, raw.map(r => r.id));
+      // (the documents about a source the post names come first: a repository of theirs, a home)
+      const roots = (await usable(K.knowledge, MOST.knowledge.roots)), near = roots.length ? new Set((await q(`SELECT DISTINCT r.post_in FROM mench.links r WHERE r.post_in = ANY($1::bigint[]) AND r.user_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL AND ${draft ? 'r.user_in = ANY($2::bigint[])' : 'r.user_in IN (SELECT x.user_in FROM mench.links x WHERE x.post_in = $2 AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL)'} AND r.user_in <> ALL($3::bigint[])`, [roots.map(r => r.id), draft ? (draft.users || []).map(N) : p.id, [...Object.values(K).map(x => N(x.id)), N(me.id)]])).map(r => N(r.post_in))) : new Set();
+      const raw = await partsOf(roots, MOST.knowledge.parts, text), lim = await limitsOf(raw.map(r => r.id)), may = await tells(them, raw.map(r => r.id));
       const rest = (await read(me, raw.filter(r => may.has(r.id)), handles, lim)).filter(x => !skip || !skip(x.text)), docs = [...roots.map(r => ({ ...r, root: r })), ...rest];
-      const list = rank(text, docs.map(x => ({ id: x.id, title: x.title, text: x.text, x })), { most: MOST.knowledge.posts, least: 2 }).map(r => r.doc.x);
+      const by = (of, least) => rank(text, of.map(x => ({ id: x.id, title: x.title, text: x.text, x })), { most: MOST.knowledge.posts, least }).map(r => r.doc.x), about = docs.filter(x => near.has(x.root.id));
+      const list = [...new Set([...by(about, 1), ...by(docs, 2)])].slice(0, MOST.knowledge.posts);
       for (const x of list) x.sent = cut(x.text, MOST.knowledge.each).length;
       if (list.length) { used.knowledge = list; say.documents = list.map(x => ({ note: x.hashtag, 'part of': x.root && x.root.id !== x.id ? saidName(x.root.title) : '', words: cut(x.text, MOST.knowledge.each) })); }
     }
@@ -361,4 +364,4 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
 
   return { kinds, gather, lines, postsOf, limitsOf, read, offFor, untilFor, leftOutFor, projects, agents, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
 };
-Object.assign(module.exports, { BORN, PACK, COPY_MOST, MOST, wordsOf, rank, skillOf, toSkillMd, fromSkillMd, titleOf, told });
+Object.assign(module.exports, { BORN, PACK, COPY_MOST, MOST, wordsOf, findIn, rank, skillOf, toSkillMd, fromSkillMd, titleOf, told });
