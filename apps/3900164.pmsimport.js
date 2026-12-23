@@ -967,7 +967,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // thousands. Who wants them there follows the team.
   async function spaceOf(c) {
     if (c.space) return c.space;
-    const ws = c.at.extra.workspace, whose = [c.by, ...c.kin], had = [...(await teams.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
+    const ws = c.at.extra.workspaces, whose = [c.by, ...c.kin], had = [...(await teams.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)) + ' Tasks';
@@ -985,7 +985,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     row.posts = row.posts || 0;
     if (spec.task) {
-      if (!c.at.extra.todo || !c.at.extra.workspace) throw new Error('The ledger does not hold the task engine\'s users yet');
+      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s users yet');
       await spaceOf(c);
     }
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));

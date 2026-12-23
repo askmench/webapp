@@ -286,5 +286,11 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.strictEqual(shape({ id: 1, mustFinishBefore: '2026-12-12T22:00:00.000Z' }, {}).due, '2026-12-12 22:00');
   });
 
+  // (from 22 December 2026, 3:22 pm, no task came in for two hours: the team was asked for by its new birth name and read by the old one)
+  await test('what the import reads of the task engine is what it asked the ledger for', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.workspace, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
+    assert.deepStrictEqual([...new Set([...src.matchAll(/\bat\.extra\.(\w+)/g)].map(m => m[1]))].filter(k => !asked.includes(k)), []);
+  });
+
   console.log(passed + ' PMS import tests passed' + (process.exitCode ? ', some failed' : ''));
 })();
