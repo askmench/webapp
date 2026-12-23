@@ -216,6 +216,9 @@ function quietOf(value, at = new Date()) {
   const two = n => String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   return { from, until, zone, now: from < until ? minute >= from && minute < until : minute >= from || minute < until, says: two(from) + '\u2013' + two(until) + ' ' + zone };
 }
+// What is wrong with quiet hours as they were typed, said where they are typed (profiles.js), so none are kept that do nothing
+const quietWrong = (value, name) => { const zone = (/\s([A-Za-z][A-Za-z0-9_+\-/]{1,60})\s*$/.exec(String(value ?? '')) || [])[1];
+  return !quietOf(value) ? Sx('SayIsTwoTimesOfTheDayAndATimeZoneSuchAs2200070052se', "{} is two times of the day and a time zone, such as 22:00-07:00 America/Vancouver", name) : zone && !zoneOk(zone) ? Sx('SayNamesATimeZoneNobodyKnowsWriteOneSuchAsAmeri63rs', "{} names a time zone nobody knows, {}: write one such as America/Vancouver", name, zone) : ''; };
 /* ---- a member's settings, and what one note says over them ----
    A setting is its member's link to a source and holds for every note. A note that references the same source says it for
    that note alone, and what the note says holds over the setting: of two choices of one field it references, the one it
@@ -262,8 +265,8 @@ const number = v => { const m = /^\s*(?:US)?\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|
 const amountOf = (born, v) => born === BORN.answerCap && !/^\s*(?:US)?\$?\s*[\d.,]+\s*$/i.test(String(v ?? '')) ? null : number(v);
 // What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
 // given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
-// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it did.
-const ROOM = 12000, WAITS = { 120: 120000, 60: 60000, 30: 30000 };
+// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (ai.js, ROOM).
+const ROOM = 32000, WAITS = { 120: 120000, 60: 60000, 30: 30000 };
 const asking = set => { const s = set || {}, out = {};
   if (s.length === 'long' || s.effort === 'high') out.most = ROOM;
   if (['low', 'medium', 'high'].includes(s.effort)) out.effort = s.effort;
@@ -275,6 +278,12 @@ const lengthRule = length => length === 'short' ? skill('KeepTheAnswerShort') : 
 // more requests just then, or its service failed. Never a refused key, an account out of credit or a model it does not offer.
 const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.trouble && (got.how === 'no reply in time' || /^status 5\d\d$/.test(String(got.how || '')))));
 const RETRY_WAIT = 5000;
+/* What a @FailedAnswer link says, in its value: the model, the kind of
+   trouble, and, where its service had begun, what that took: the tokens read, the tokens written, and what they cost in US
+   dollars ("-" where the ledger has no price for that model). `took`: { input, output, cost }. */
+const stopSays = (model, kind, took = null) => [String(model || '').replace(/\s+/g, '') || '-', kind, ...(took ? [Math.round(Number(took.input) || 0), Math.round(Number(took.output) || 0), took.cost === null || took.cost === undefined ? '-' : String(Math.round(took.cost * 1e6) / 1e6)] : [])].join(' ').slice(0, 200);
+const stopRead = value => { const v = String(value || '').trim(), m = /^(?:(.*) )?(\S+) (\d+) (\d+) ([\d.]+|-)$/.exec(v) || /^(?:(.*) )?(\S*)$/.exec(v) || [];
+  return { model: m[1] && m[1] !== '-' ? m[1] : '', why: m[2] || '', took: m[3] === undefined ? null : { input: Number(m[3]), output: Number(m[4]), cost: m[5] === '-' ? null : Number(m[5]) } }; };
 // The most models one post is answered by (@AIMaxModels): the best scored among those asked, in the order they were asked
 // among equals; one with no score after every one that has one. `scoreOf(item)` is a number or null.
 const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };
@@ -294,4 +303,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyANoteYouWriteY3yka', "Not asked: it is inside your {} ({}), when only a note you write yourself asks an AI model.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inNote) => (inNote ? Sx('SayOfTheModelsThisNoteAsksAnsweredTheBestScored4o1c', "{} of the {} models this note asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisNoteAsksAnsweredTheBestScored4wd2', "{} of the {} models this note asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your profile says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your profile says none is.", plainName(field))).slice(0, 300);
-module.exports = { settings, number, amountOf, ANY_NOTE, CHOSEN, FIELD_OF, TWINS, AMOUNTS, offRecordSays, answerMailTitle, answerMailFoot, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_NOTE, CHOSEN, FIELD_OF, TWINS, AMOUNTS, offRecordSays, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

@@ -65,9 +65,8 @@
     const now = $('pfpchips').querySelector('.fline'); if (now) now.scrollLeft = left;
   }
   // one person in a window: what they are, then their bookings, the tasks given to them and the listings they own
+  pfPersonOpen = windowOnce(pfPersonOpen);                  // read before its window opens (page/onewindow.js)
   async function pfPersonOpen(h) {
-    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningWhatYourConnectionsHoldOnThisPerson0zfe', "Opening what your connections hold on this person…") + '</p>');
-    dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
     const r = await ask('/api/people/one?person=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.person) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatPersonCouldNotBeOpened9ztd', "That person could not be opened.")) + '</p>');
     const p = r.person, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
@@ -84,6 +83,7 @@
         tasks: tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(esc(menuSay('PersonSections', 'tasks')), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.workspace].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No task names them. Tasks a PMS keeps show here once its tasks are brought in.") + '</p>') : '',
         owns: r.owns.length && !(r.listings && r.listings.length) ? sec(esc(menuSay('PersonSections', 'owns')), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : '' }));
+    dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
   }
   document.addEventListener('input', e => {
     if (e.target.id === 'pfpq') { pf.p.q = e.target.value; clearTimeout(pf.p.timer); pf.p.timer = setTimeout(() => pfPeopleLoad(false), 220); }

@@ -8,10 +8,12 @@
   const spvName = () => W('SendPreview');
   const spvPic = () => coverIcon((word('SendPreview') || {}).cover, 'eye');
   // the line under the words (writing.js, plan)
-  function spvLine() {
-    const left = spvOut().length;
-    return '<p class="spvgo"><button type="button" class="linkish" data-sendpreview>' + spvPic() + ' ' + esc(spvName()) + '</button>'
-      + (left ? '<span class="dim">' + Hx('SayOfYourContextLeftOutOfThisNote6e3f', "{} of your context left out of this note", (esc(n(left)))) + '</span>' : '<span class="dim">' + Hx('SayWhatAnAIWouldBeSentForThisNoteAndWhatThatIsT0sdq', "what an AI would be sent for this note, and what that is taken to cost") + '</span>') + '</p>';
+  // (`r.shows`: how many photos and videos an AI it asks would be shown, said when there is none too, since "attached" in the
+  // words attaches nothing)
+  function spvLine(r) {
+    const left = spvOut().length, shows = r && r.shows !== undefined ? (r.shows ? '<span class="dim" data-spvshows>' + Hx('SayPicturesAndVideosTheAIIsShown5u7r', "Pictures and videos the AI is shown: {}", n(r.shows)) : '<span data-spvshows>' + Hx('SayTheAIIsShownNoPicture29lh', "The AI is shown no picture")) + '</span>' : '';
+    return '<p class="spvgo"><button type="button" class="linkish" data-sendpreview>' + spvPic() + ' ' + esc(spvName()) + '</button>' + shows
+      + (left ? '<span class="dim">' + Hx('SayOfYourContextLeftOutOfThisNote6e3f', "{} of your context left out of this note", (esc(n(left)))) + '</span>' : shows ? '' : '<span class="dim">' + Hx('SayWhatAnAIWouldBeSentForThisNoteAndWhatThatIsT0sdq', "what an AI would be sent for this note, and what that is taken to cost") + '</span>') + '</p>';
   }
   function spvDraw() {
     const r = spv.data; if (!r) return null;
@@ -58,7 +60,7 @@
         + '<h3 class="spvt">' + Hx('SayWhatEachIsSent', "What each is sent") + '</h3>' + sent
         + '<h3 class="spvt">' + Hx('SayYourContextForThisNote', "Your context for this note") + '</h3>' + ctx
         + '<p class="dim small">' + Hx('SayWhatYouSwitchOffHereIsLeftOutOfThisNoteOnlyA41dp', "What you switch off here is left out of this note only, and written when you publish. A part of a document switches its whole document.") + (hub ? ' ' + Hx('SayToSwitchSomethingOffForEveryNoteUse4ku8', "To switch something off for every note, use {}.", hub) : '') + '</p>'
-        + '<p class="dim small">' + Hx('SayATokenIsCountedAsFourCharactersAndEachMakerC80ds', "A token is counted as four characters, and each maker counts in its own way. A cost is that count at the list price the ledger holds for the model, with an answer taken at its longest: what an answer did cost is said on the answer. What Mench finds near your words is found again as you publish, so it can differ.") + '</p>';
+        + '<p class="dim small">' + Hx('SayTheSizesOfThePartsCountATokenAsFourCharacter3n2c', "The sizes of the parts count a token as four characters. A model whose maker makes more tokens of the same text is said with its own count. A cost is that count at the list price the ledger holds for the model, with an answer taken at its usual length: what an answer did cost is said on the answer. What Mench finds near your words is found again as you publish, so it can differ.") + '</p>';
     const d = dialog(spvName(), spvPic(), body + '<p class="err" data-msg role="alert">' + esc(spv.said) + '</p>' + dlgEnd(''), {});
     d.classList.add('wide', 'spvdlg');
     return d;

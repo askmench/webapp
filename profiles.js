@@ -45,7 +45,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', menu = null }) => {
+module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menu = null }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -240,7 +240,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           const was = v.link ? f.values.find(x => x.link === v.link) : null;
           if (v.link && !was) continue;                        // not a link of this field and this user
           if (was && was.fixed) continue;
-          if (v.value) { const no = fits(f.type.id, v.value, f.name); if (no) throw new Say(no); }
+          if (v.value) { const no = fits(f.type.id, v.value, f.name) || await wrong(f.id, v.value, f.name); if (no) throw new Say(no); }
           if (was && v.value === was.value) continue;
           if (was && !v.value) { gone.push(was.link); lost.push(f.name + ': ' + was.value.slice(0, 60)); left.delete(was.value); }
           else if (was) { add.push({ user_in: f.id, value: v.value, voids: was.link }); left.delete(was.value); left.add(v.value); }

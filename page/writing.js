@@ -66,7 +66,7 @@
       + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
-      + (ME && (draft.reply || r.refs.some(x => !x.creates)) ? spvLine() : '')      // Send Preview (sendpreview.js): what an AI would be sent for this post, before it is published
+      + (ME && (draft.reply || r.refs.some(x => !x.creates)) ? spvLine(r) : '')      // Send Preview (sendpreview.js): what an AI would be sent for this post, before it is published
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL5itf', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the note.") + '</p>' : '');

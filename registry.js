@@ -13,7 +13,7 @@ const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains 
 
 /* sources   [{ handle, name, cover, bio, under: [[parent, place, value]] }]: each written once, as `by` (the site itself where it names nobody), under those
    links     [[parent, child, place, value]]: each placed once
-   changes   [{ handle, was, now }]: words of a description that a change of the code makes untrue, said anew. Only where the source
+   changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the source
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do
    A parent or a child is the handle a source was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
@@ -29,7 +29,7 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the sources whose description still says what is no longer so, each with what it is to say
   const untrue = async run => (changes.length ? await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1::bigint[])`, [changes.map(c => idOf(c.handle)).filter(Boolean)]) : [])
-    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? t.split(c.was).join(c.now) : t, u.bio) })).filter(u => u.says !== u.bio);
+    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   if (!sources.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { users: 0, links: 0, changes: 0 };      // the usual start
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows, made = { users: 0, links: 0, changes: 0 };
@@ -50,7 +50,7 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such source');
       else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value); ever.add(p + ':' + c); }
     }
-    for (const u of await untrue(run)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, author, USER, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + u.name + (u.says.trim() ? '\n' + u.says.trim() : '')]); made.changes++; }
+    for (const u of await untrue(run)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, author, USER, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim()]); made.changes++; }
     await client.query('COMMIT'); for (const u of sources) heard(u.handle);      // looked for and not there a moment ago: it is now
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   return made;

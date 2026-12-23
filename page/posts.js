@@ -248,9 +248,9 @@
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
-    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'batch', 'restart', 'again'].includes(x.why) ? x.why : 'error'));
+    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again'].includes(x.why) ? x.why : 'error'));
     return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsAnswering5qcj', "{} is answering…", who(x)) + '</span></p>').join('')
-      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + '</span></p>').join('')
+      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another model") + '</button>' : '') + '</span></p>').join('')
       + (a.lost.some(x => x.again) ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
   }
   document.addEventListener('click', async e => {

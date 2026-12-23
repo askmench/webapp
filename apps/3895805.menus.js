@@ -10,7 +10,7 @@ module.exports = {
   AIUsageSplitColumns: { _: 'names', who: 'AIUsageSplitColumnsWhoItWasFor', asked: 'AIUsageSplitColumnsWhoAsked', answers: 'AIUsageSplitColumnsAnswers',
     cost: 'AIUsageSplitColumnsCost' },
   AIAnswerTroubles: { _: 'names', credit: 'AIAnswerTroublesOutOfCredit', busy: 'AIAnswerTroublesTakingNoMoreRequests', key: 'AIAnswerTroublesItsKeyWasRefused',
-    empty: 'AIAnswerTroublesAnEmptyAnswer', batch: 'AIAnswerTroublesItsBatchDidNotComeBack', error: 'AIAnswerTroublesAnError',
+    empty: 'AIAnswerTroublesAnEmptyAnswer', gone: 'AIAnswerTroublesOffersItNoMore', batch: 'AIAnswerTroublesItsBatchDidNotComeBack', error: 'AIAnswerTroublesAnError',
     restart: 'AIAnswerTroublesTheServerRestartedBeforeItAnswered', again: 'AIAnswerTroublesTheServerRestartedBeforeItAnsweredItIsB' },
   AnswerFacts: { in: 'AnswerFactsTokensIn', out: 'AnswerFactsTokensOut', cost: 'AnswerFactsCost', seconds: 'AnswerFactsSeconds' },
   RankingColumns: { _: 'names', thing: 'RankedThings', place: 'RankingColumnsPlace', mean: 'RankingColumnsAverage' },

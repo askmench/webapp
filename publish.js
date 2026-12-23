@@ -205,7 +205,7 @@ async function preview(q, text, me, edit) {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
     const same = want && before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
     if (same) kept.add(same.id);
-    return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, creates: !!s.creates, value: s.value || '',
+    return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, as: s.as.id, creates: !!s.creates, value: s.value || '',
       id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
       hidden: !!parsed.lines[s.line].bare && s.sign === '#', state: !current ? '' : same ? 'kept' : 'new',
       limit: !!(limiter && !s.creates && s.as && limiter.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the post: the writer's lock shuts on it

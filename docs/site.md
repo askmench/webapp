@@ -121,7 +121,7 @@ File: `applayer.js`.
 ## One window at a time, asked for once
 
 - `page/onewindow.js` holds the rule for every window over the page (each is a `<dialog>` shown with `showModal()`).
-- A window that reads from the server first (the Left Menu Editor, the user editor, changing a post, an AI app's connection, sorting followers, removing a user or a post, a rating, a connection's objects, occupancy and settings) shows the loading window, with its bar, the moment it is asked for. The page behind cannot be pressed meanwhile, and a second request is dropped.
+- A window that reads from the server first (the Left Menu Editor, the user editor, changing a post, an AI app's connection, sorting followers, removing a user or a post, a rating, a listing, a booking, a person, a connection's objects, occupancy and settings) shows the loading window, with its bar, the moment it is asked for. Asked for from inside a window, that window shows the same bar along its top edge. The page behind cannot be pressed meanwhile, and a second request is dropped.
 - A window shown while another is open closes the other. A confirmation, a choice or a window asked for from inside the open one stays above it, so answering it returns to where the member was.
 - The same window asked for twice is shown once.
 

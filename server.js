@@ -1790,6 +1790,7 @@ const uniqueOr = (run, field, user, value) => uniq.refuse(run, field, user, valu
 const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
+  wrong: async (field, value, name) => { const harness = require('./harness'); return field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : ''; },      // a value its field cannot be read by, beyond its type
   // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js
   // checklist)
   menu: { type: async () => born.idOf(q, leftmenu.MENU_TYPE),
@@ -1812,7 +1813,7 @@ const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DE
   pool, q, quiet, sendEmail, sendText, sessionCookie, sign, social, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
-const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
+const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
 const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin: me => isAdmin(me), reader: readerNow });      // which of the notes a note leads on to show with it, and how open
 const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKey.phone(v) || '', own: id => contactOf(id, PHONE), Say: pub.Say, Refuse: pub.Refuse });      // what a member keeps for themselves, on every device
@@ -2117,7 +2118,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // the cases and groups as the ledger names them today, by the handles they were born with
   tree: (handle, deep) => sources.tree(kept, handle, deep)
 });
-const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
+const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
@@ -2761,6 +2762,7 @@ async function start() {
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: tray.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
@@ -3310,6 +3312,8 @@ async function previewNote(site, me, body) {
   if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => x.sign !== '#' || !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note that is not open to its writer: said, and nothing of it shown
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
+  if (me && pv.refs.some(x => x.id)) { const of = (sign, is = () => true) => [...new Set(pv.refs.filter(x => x.sign === sign && x.id && is(x)).map(x => Number(x.id)))];      // how many pictures an AI it asks would be shown, none too (page/sendpreview.js, spvLine)
+    const shows = await ai.showsOf(me, { users: of('@'), replies: of('#', x => ANSWERS.includes(x.as)), leads: of('#', x => x.as === T.next), limits: pv.refs.some(x => x.limit) ? 'limited' : '' }).catch(() => null); if (shows !== null) pv.shows = shows; }
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
   return { ok: true, ...pv };
 }

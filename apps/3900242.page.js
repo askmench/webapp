@@ -104,11 +104,10 @@
     else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();
   });
+  pfListingOpen = windowOnce(pfListingOpen);                // read before its window opens (page/onewindow.js)
   async function pfListingOpen(h) {
-    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheListing0lgk', "Opening the listing…") + '</p>');
-    dlgApp('Listings');      // its app's window, wherever it was opened from (a search result, another window)
-    const r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
-    if (r && r.loading) { setTimeout(() => { if ($('dlg') && $('dlg').open) pfListingOpen(h); }, 1500); return; }
+    let r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
+    for (let turn = 0; r && r.loading && turn < 40; turn++) { await new Promise(go => setTimeout(go, 1500)); r = await ask('/api/listings/one?listing=' + encodeURIComponent(h)); }      // the server is still reading them all
     if (!r || !r.ok || !r.listing) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatListingCouldNotBeOpened4pow', "That listing could not be opened.")) + '</p>');
     const pfAgo$ = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", a); };
     const act = (on, name, says) => '<li><span class="pfon' + (on ? ' on' : '') + '">' + icon(on ? 'circle-check' : 'circle-xmark') + '</span><b>' + name + '</b><span>' + says + '</span></li>';
@@ -125,6 +124,7 @@
             c.sync === null && c.active === null ? Hx('SayOnIt', "On it") : '', c.at ? Hx('SayRecorded5lwn', "recorded {}", esc(pfAgo$(c.at))) : ''].filter(Boolean).join(' · '))).join('') + '</ul>')
       + (r.units.length ? sec(Hx('SayItsUnits', "Its units"), '<ul class="pftk">' + r.units.map(u => '<li><button type="button" class="pflink" data-pfone="' + esc(u.h) + '">' + esc(u.t || '@' + u.h) + '</button><small class="dim">' + (u.active === false ? Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") : '') + '</small></li>').join('') + '</ul>') : '')
       + (r.fields.length ? sec(Hx('SayEverythingItsProfileHolds', "Everything its profile holds"), pfFields(r.fields)) : ''));
+    dlgApp('Listings');      // its app's window, wherever it was opened from (a search result, another window)
   }
   document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
     const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');

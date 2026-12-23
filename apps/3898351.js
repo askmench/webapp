@@ -21,6 +21,7 @@
 //   a reply                              a public reply, community note or private reply to one of their posts, or a comment on
 //                                        a task whose work is given to them. One that also names them is told once, as a reply
 //   a follow                             a Follow link to them
+//   a model offered no more              an AI they connected could not answer because its maker withdrew the model it answers with (@FailedAnswer)
 // Each is told by the first chain that made it (`firsts`): a name that only moved in its note, and one a merge carried over, are
 // written again under a new number, and nobody is told of them twice.
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
@@ -100,6 +101,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       moved AS (SELECT d.id, d.post_in AS post, d.creator AS by, d.value AS day FROM tasks k JOIN mench.links d ON d.post_in = k.id
         JOIN LATERAL (SELECT o.value FROM mench.chains o WHERE o.post_in = d.post_in AND o.user_in = d.user_in AND o.user_out IS NULL AND o.post_out IS NULL AND o.id < d.id ORDER BY o.id DESC LIMIT 1) was ON was.value IS DISTINCT FROM d.value
         WHERE d.user_in = ${P(21)}::bigint AND d.creator <> $1 AND d.user_out IS NULL AND d.post_out IS NULL AND d.value ~ '^\\d{4}-\\d\\d-\\d\\d' AND d.id > ${P(5)}),
+      -- a model of theirs that its maker offers no more: told once, by the first note it could not answer for that reason (ai.js, failedAt)
+      gone AS (SELECT min(l.id) AS id, l.num AS by, split_part(l.value, ' ', 1) AS model FROM mench.links l WHERE l.user_in = $1 AND l.type = ${P(22)}::bigint AND l.post_in IS NULL AND split_part(l.value, ' ', 2) = 'gone' GROUP BY 2, 3 HAVING min(l.id) > ${P(5)}),
       placed AS (SELECT pl.id, pl.creator AS by, pl.user_in AS ws, pl.value AS role FROM mench.links pl WHERE pl.type = ${INCLUDE} AND pl.user_out = $1 AND pl.user_in = ANY(${P(20)}::bigint[]) AND pl.value IN ('member', 'admin')
         AND pl.creator <> $1 AND pl.post_in IS NULL AND pl.post_out IS NULL AND pl.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
@@ -128,9 +131,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT hd.id, 'handed', hd.by, hd.post, NULL, NULL, hd.whom, NULL, NULL FROM handed hd
         UNION ALL SELECT mv.id, 'moved', mv.by, mv.post, NULL, NULL, NULL, NULL, mv.day FROM moved mv
         UNION ALL SELECT pd.id, 'placed', pd.by, NULL, NULL, NULL, pd.ws, NULL, pd.role FROM placed pd
+        UNION ALL SELECT gn.id, 'gone', gn.by, NULL, NULL, NULL, NULL, NULL, gn.model FROM gone gn
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a team: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, [...every.keys()], due || null]), since);
+    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, [...every.keys()], due || null, await born.idOf(q, 'FailedAnswer') || null]), since);
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of a note's references), and a merge writes every link of the one it takes in: both told
@@ -175,7 +179,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       items: all.map(r => ({ id: String(r.id), kind: r.kind, at: time.get(String(r.id)) || null, by: people.get(N(r.by)) || null, post: r.post ? card(r.post) : null, yours: r.mine ? card(r.mine) : null,
         chat: r.kind === 'message' ? (r.who || []).map(N).filter(x => x !== me.id).map(x => (people.get(x) || {}).handle).filter(Boolean).sort((a, b) => a.localeCompare(b)).join('+') : undefined,
         state: r.kind === 'closed' ? (s => (s ? s.name || s.handle : ''))(people.get(N(r.ws))) : undefined,      // what their task was set to, by the name the state has today
-        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the team
+        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the team
         ws: r.kind === 'available' || r.kind === 'placed' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
         more: (r.kind === 'available' ? N(r.n) - 1 : r.more) || undefined, fresh: N(r.id) > seen })),
       unread: all.filter(r => N(r.id) > seen).length };

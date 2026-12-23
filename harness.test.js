@@ -99,7 +99,7 @@ test('what may ask: a loop and a key are held by What May Ask My AI and by quiet
 test('what a model is asked with: nothing where nothing is chosen, room for a long answer or hard thinking, and a wait that is only ever shorter', () => {
   assert.deepStrictEqual(harness.asking({}), {}); assert.deepStrictEqual(harness.asking(null), {}); assert.deepStrictEqual(harness.asking({ length: 'standard', effort: '', timeout: 0 }), {});
   assert.deepStrictEqual(harness.asking({ length: 'short' }), {}, 'a short answer is asked for in words: the room stays, since a model\'s thinking is counted in it');
-  assert.deepStrictEqual(harness.asking({ length: 'long' }), { most: 12000 }); assert.deepStrictEqual(harness.asking({ effort: 'high' }), { most: 12000, effort: 'high' });
+  assert.deepStrictEqual(harness.asking({ length: 'long' }), { most: 32000 }); assert.deepStrictEqual(harness.asking({ effort: 'high' }), { most: 32000, effort: 'high' });
   assert.deepStrictEqual(harness.asking({ effort: 'low', timeout: 30 }), { effort: 'low', ms: 30000 }); assert.deepStrictEqual(harness.asking({ effort: 'extreme', timeout: 999 }), {});
   for (const ms of Object.values({ a: harness.asking({ timeout: 120 }).ms, b: harness.asking({ timeout: 60 }).ms })) assert.ok(ms < 180000, 'shorter than any service is given');
   assert.strictEqual(harness.lengthRule('standard'), ''); assert.strictEqual(harness.lengthRule(undefined), ''); assert.ok(/KeepTheAnswerShort/.test(harness.lengthRule('short')) && /GiveTheAnswerRoom/.test(harness.lengthRule('long')));
@@ -120,5 +120,14 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
 // Off the Record
 test('Off the Record: what is the member\'s own is left out wherever an answer would be told or kept it', () => {
   assert.ok(/off the record/.test(harness.offRecordSays()));
+});
+test('quiet hours nobody can read are said where they are typed', () => {
+  assert.strictEqual(harness.quietWrong('22:00-07:00 America/Vancouver', 'AI Quiet Hours'), ''); assert.strictEqual(harness.quietWrong('22-7', 'AI Quiet Hours'), '');
+  assert.ok(/two times of the day/.test(harness.quietWrong('at night', 'AI Quiet Hours'))); assert.ok(/time zone nobody knows, Vancouver/.test(harness.quietWrong('22:00-07:00 Vancouver', 'AI Quiet Hours')));
+});
+test('what a failed answer took is said on its link, and read back', () => {
+  assert.strictEqual(harness.stopSays('claude fable 5', 'error', { input: 3200, output: 16000, cost: 0.66561234 }), 'claudefable5 error 3200 16000 0.665612'); assert.strictEqual(harness.stopSays('', 'busy'), '- busy');
+  assert.deepStrictEqual(harness.stopRead('claude-fable-5-2 error 3200 16000 0.6656'), { model: 'claude-fable-5-2', why: 'error', took: { input: 3200, output: 16000, cost: 0.6656 } });
+  assert.deepStrictEqual(harness.stopRead('x trial 40 12 -').took, { input: 40, output: 12, cost: null }); assert.deepStrictEqual(harness.stopRead('- aineversend'), { model: '', why: 'aineversend', took: null }); assert.strictEqual(harness.stopRead('a model with spaces again').model, 'a model with spaces');
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

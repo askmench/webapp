@@ -124,4 +124,9 @@ test('a budget for one answer leaves out the models that would cost more, and ch
   const unpriced = route.choose([{ id: 'x', app: 9, name: 'No price', price: null, score: null }], { policy: 'balanced', est, cap: 0.000001 });
   assert.strictEqual(unpriced.pick.id, 'x', 'a model with no price cannot be checked, and stays');
 });
+test('a maker that makes more tokens of the same text is counted that way, in the size and in the cost', () => {
+  const est = route.estimate('standard', 40000), price = { input: 4, output: 20 }, newer = { ...price, per: 3 };
+  assert.strictEqual(route.reads(price, est), est.input); assert.strictEqual(route.reads(null, est), est.input); assert.strictEqual(route.reads(newer, est), Math.ceil(est.input * 4 / 3));
+  assert.ok(Math.abs(route.costOf(newer, est) - (route.reads(newer, est) * 4 + est.output * 20) / 1e6) < 1e-12 && route.costOf(newer, est) > route.costOf(price, est));
+});
 console.log('route: ' + passed + ' tests passed');

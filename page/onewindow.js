@@ -9,7 +9,8 @@
        windowOnce(open)   wraps a function that reads from the server before it shows its window. The press that asks
                           for it shows the loading window at once, which also keeps the page behind it from being pressed
                           again; a second request while one is on its way is dropped. The loading window goes the moment
-                          the real one is shown, or when there turns out to be nothing to show.
+                          the real one is shown, or when there turns out to be nothing to show. Asked for from inside a
+                          window, that window shows the same bar along its top edge.
        showModal()        of a window: any other window still open is closed first, unless the new one was asked for from
                           inside it (a step of that window, such as a confirmation, which stays above it until answered).
                           The same window asked for twice is shown once.
@@ -32,11 +33,12 @@
     if (!d.open) oneWin.show.call(d);
     return d;
   }
-  const winWaitEnd = () => { const d = $('winwait'); if (d && d.open) d.close(); };
+  const winWaitEnd = () => { const d = $('winwait'); if (d && d.open) d.close(); for (const b of document.querySelectorAll('.winbar.over')) b.remove(); };
+  function winBusy(d) { const b = document.createElement('div'); b.className = 'winbar over'; b.setAttribute('role', 'progressbar'); b.setAttribute('aria-label', Tx('SayLoading7x3t', "Loading…")); b.innerHTML = '<i></i>'; d.prepend(b); }
   async function opening(open) {
     if (oneWin.busy) return undefined;                        // already asked for, and on its way
     const turn = ++oneWin.turn; oneWin.busy = true;
-    if (!winsOpen().length) winWait();                        // asked from inside a window, that window says it is working
+    const over = winsOpen().pop(); if (over) winBusy(over); else winWait();
     try { return await open(); } finally { if (oneWin.turn === turn) { oneWin.busy = false; winWaitEnd(); } }
   }
   const windowOnce = (open, when) => function (...args) { return when && !when(...args) ? open.apply(this, args) : opening(() => open.apply(this, args)); };

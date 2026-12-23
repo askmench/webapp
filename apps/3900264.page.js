@@ -217,9 +217,8 @@
   });
   // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
   document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editUser', { k: 'user', user: ME.handle, own: true, open: b.dataset.uharness }); });
+  pfBookOpen = windowOnce(pfBookOpen);                      // read before its window opens (page/onewindow.js)
   async function pfBookOpen(h) {
-    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheBooking7s89', "Opening the booking…") + '</p>');
-    dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
     const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
@@ -229,4 +228,5 @@
       + (b.listing ? '<button type="button" class="btn small line" data-pfone="' + esc(b.listing.h) + '">' + pic('Listings', 'house') + '<span>' + Hx('SayOpenTheProperty', "Open the property") + '</span></button>' : '')
       + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '') + pfEditBtn(b.h)
       + '<button type="button" class="btn small line" data-pfnew data-from="' + esc(b.h) + '">' + icon('copy') + '<span>' + Hx('SayDuplicate', "Duplicate") + '</span></button></p>' + pfFields(r.fields));
+    dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
   }

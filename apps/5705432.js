@@ -48,8 +48,10 @@ function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, threa
 
 // The tokens one answer is taken to use: the rules, the question by its length (four characters a token), what it shows, and what an answer of its weight writes.
 const estimate = (weight, chars, files = 0) => ({ input: RULES + Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * EACH_FILE, output: WRITES[weight] || WRITES.standard });
+// What a model reads of it in its own tokens. Its maker may count more tokens in the same text than one for every four characters: `per`, how many characters one of its tokens is (@CharactersPerToken on the ledger).
+const reads = (price, est) => Math.ceil(est.input * 4 / (N((price || {}).per) || 4));
 // What that costs at a model's prices (dollars a million tokens): null where it has none.
-const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (est.input * N(price.input) + est.output * N(price.output)) / 1e6 : null;
+const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (reads(price, est) * N(price.input) + est.output * N(price.output)) / 1e6 : null;
 
 // A model with no score yet is taken to be as good as the scored model nearest its price (of its own app first); where
 // nothing is scored, the dearer a model writes, the better it is taken to be.
@@ -106,4 +108,4 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
 // The kind of post a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
 const kindOf = hashtag => { const m = /^[A-Z]?[a-z]+|^[A-Z]+(?![a-z])|^\d+/.exec(String(hashtag || '')); return m ? m[0][0].toUpperCase() + m[0].slice(1).toLowerCase() : ''; };
 
-module.exports = { needs, weigh, estimate, costOf, choose, scored, kindOf, SHARE, WRITES };
+module.exports = { needs, weigh, estimate, reads, costOf, choose, scored, kindOf, SHARE, WRITES };

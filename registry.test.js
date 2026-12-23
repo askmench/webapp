@@ -48,6 +48,7 @@ test('a description that a change of the code makes untrue is said anew, once, a
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { users: 0, links: 0, changes: 1 });
   assert.deepStrictEqual(w.wrote, [[7, OWNER, USER, 70, 700, '@AIFeatures\nfar fa-wand\nAI Features\nWhat your AI does. None is on until you turn it on. It costs you.']], 'a new version of the one source, which names the version it replaces');
   held[0].bio = 'What your AI does. None is on until you turn it on. It costs you.'; const locks = w.locks;
+  const n = w.wrote.length; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: [{ handle: 'AIFeatures', was: 'AI Features', now: 'What AI does by itself' }] })).changes, 1); assert.strictEqual(w.wrote[n][5].split('\n')[2], 'What AI does by itself', 'a name is said anew the same way'); w.wrote.length = n; w.locks = locks;
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { users: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
