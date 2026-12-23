@@ -20,8 +20,9 @@ const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains 
    a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
    is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, sources?: any[], links?: any[], changes?: { handle: string, was: string, now: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
-/** @param {any} pool @param {Wanted} wanted */
+/** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
+/** @param {any} pool @param {Wanted} wanted */
 async function put(pool, { domain, creator, by = 'Shervin', sources = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!sources.length && !links.length && !changes.length) return { users: 0, links: 0, changes: 0 };
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
