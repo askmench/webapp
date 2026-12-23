@@ -71,15 +71,12 @@ const NEVER = new Set(['Mench', 'MENCH']);
 const LATER = [];
 
 /* ---------- the terms of a text (terms.js) ---------- */
-// the words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new,
-// and from then on its writer's to decide
-const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'chain']);
 const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = s => s.slice(s.lastIndexOf(' ') + 1);
 const SAID = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{])(?:an? )?(' + Object.keys(terms.TERMS).flatMap(k => [k, k.slice(0, k.length - lastOf(k).length) + terms.many(lastOf(k))]).sort((a, b) => b.length - a.length).map(escaped).join('|') + ')(?![A-Za-z0-9_/@}]|-[A-Za-z]|\\.[A-Za-z])', 'gi');
 // A text with its terms in braces. `sure`: only the words that hardly ever mean anything else
 function mark(text, sure = false) {
   const shut = [...terms.apart(text), ...[/\{[^{}]*\}/g, /`[^`]*`/g, /https?:\/\/\S+/g].flatMap(re => [...text.matchAll(re)].map(m => [m.index, m.index + m[0].length]))];
-  return text.replace(SAID, (all, word, at) => shut.some(([a, b]) => at < b && at + all.length > a) || /^[A-Z]{2,}$/.test(word) || (sure && OFTEN.has(terms.one(word).toLowerCase())) ? all : '{' + all + '}');
+  return text.replace(SAID, (all, word, at) => shut.some(([a, b]) => at < b && at + all.length > a) || /^[A-Z]{2,}$/.test(word) || (sure && terms.OFTEN.has(terms.one(word).toLowerCase())) ? all : '{' + all + '}');
 }
 // what a source's calls say bare that they should not, and the same source with it put right. A call with no handle yet is new
 const bareTerms = src => words.calls(src).filter(c => mark(c.text, true) !== c.text);

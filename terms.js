@@ -38,6 +38,9 @@ const TERMS = {
 /** @type {Record<string, string>} */
 const NAMES = { 'New Note': 'NewIdea', 'Note Editor': 'IdeaEditor', 'AI Settings': 'AIUsage', 'Genie Skills': 'Skill', 'Mench for Chrome': 'ChromeExtension', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite' };
 
+// The words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new, and
+// from then on its writer's to decide; and among the hints of a form, which speak of other companies' screens, offered and not ticked
+const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'chain']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (related.js)
 const APART = ['voice note', 'reservation note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
@@ -122,4 +125,4 @@ function swaps(was, now) {
     if (!out.has(form)) out.set(form, form === a ? b : /^[A-Z][a-z]/.test(form) && / [a-z]/.test(form) ? b[0].toUpperCase() + worn('x', b).slice(1) : /^[A-Z][a-z]/.test(form) ? b : worn('x', b));
   return /** @type {[string, string][]} */ ([...out].filter(([a, b]) => a !== b).sort((x, y) => y[0].length - x[0].length));
 }
-module.exports = { TERMS, NAMES, LOW, apart, say, fill, plain, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };
+module.exports = { TERMS, NAMES, LOW, OFTEN, apart, say, fill, plain, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };

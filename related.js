@@ -14,7 +14,7 @@
      write(run, …)            the sources and links whose keys were ticked, in the transaction of the rename itself
      notes(site, me, …)       the notes that were, each saved as an edit of it once the rename is written */
 const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
-const N = Number, USER = 12274, INCLUDE = 4230, APPS = 6287, MOST = 3000, NEAR = 46;
+const N = Number, USER = 12274, INCLUDE = 4230, APPS = 6287, FIELDS = 42179, MOST = 3000, NEAR = 46;
 
 /* ---------- words ---------- */
 const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1);
@@ -86,7 +86,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
   const birthOf = async (/** @type {any} */ id) => { const [r] = await q(`SELECT ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [id]); return r ? String(r.born || '') : ''; };
   // a word for a kind of thing, which the texts say in every form, and one they also say by its last word
   const isTerm = (/** @type {string} */ birth) => [...terms.LOW.values()].some(t => t.born.toLowerCase() === birth);
-  const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth) });
+  const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth), often: [...terms.LOW].some(([k, t]) => t.born.toLowerCase() === birth && terms.OFTEN.has(k)) });
   const isOurs = async (/** @type {any} */ id) => (await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${OURS}`, [id])).length > 0;
 
   /** what stands with this source before anything is typed @param {any} u */
@@ -124,10 +124,10 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
       }
       if (bio.spots.length && !people.has(id)) about.push({ key: 'a' + id, handle: r.handle, name: r.name || r.handle, say: glimpse(r.bio, bio.spots), n: bio.spots.length, sure: plainly });
     }
-    // the words on the links that place one source under another: a hint in a list of settings, and as often what a person or another service
-    // says in words of its own (a biography, where to find a key), so none is ticked
-    const links = [];
-    for (const l of placed) { const t = said(l.value, w); if (t.spots.length && !people.has(N(l.user_out)) && !(await hidden(l))) links.push({ key: 'l' + l.id, handle: l.handle, name: l.name || l.handle, under: l.up, say: glimpse(l.value, t.spots), n: t.spots.length, sure: false }); }
+    // the words on the links that place one source under another. The hint of a question in a form (its field under the app that asks it) is the
+    // platform's, and ticked, unless the word is one that other companies' screens say too; any other is often a person's own (a biography)
+    const asks = [FIELDS, N(await born.idOf(q, 'PMSCredentials')) || 0], links = [], hints = new Set(plainly && !as.often && placed.length ? (await q(`SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out = ANY($2::bigint[]) AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL`, [asks, placed.map(l => l.user_out)])).map(r => N(r.user_out)) : []);
+    for (const l of placed) { const t = said(l.value, w); if (t.spots.length && !people.has(N(l.user_out)) && !(await hidden(l))) links.push({ key: 'l' + l.id, handle: l.handle, name: l.name || l.handle, under: l.up, say: glimpse(l.value, t.spots), n: t.spots.length, sure: hints.has(N(l.user_out)) }); }
     const told = new Set(names.map(r => r.key));
     return { texts: saying(birth), root: root ? { handle: root.handle, name: root.name } : undefined, others: [...mine.values()].filter(r => !told.has('n' + N(r.id))).map(r => ({ handle: r.handle, name: r.name || r.handle })),
       groups: [{ is: 'names', rows: names }, { is: 'about', rows: about }, { is: 'links', rows: links }, { is: 'notes', rows: platform }, { is: 'maybe', rows: [...loose, ...other] }].filter(g => g.rows.length) };
