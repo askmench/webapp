@@ -1,4 +1,4 @@
-// App 7694826 on mench.com: Custom Agents (@CustomAgents), with Agent Notebooks (@AgentNotebooks).
+// App 7694826 on mench.com: Custom Agents (@CustomAgents), with Agent Notebooks (@AgentAndLoopNotebooks).
 // What Mench is, in full: https://mench.com/about
 //
 // An agent is a source its member makes: a model, its instructions, skills and knowledge, referenced anywhere. Each keeps
@@ -13,14 +13,14 @@
 //   its context        the posts of its maker that mention @AIInstructions, @AISkills, @AIMemory or @AIKnowledge and name
 //                      the agent. They are told when the agent answers, and to no other answer (brief.js)
 //   @AgentConnections  a hidden type of link: from an agent to a connection of its maker's it may use, one for each. With a link
-//                      to @PMSConnections, the list of all of them, it may use those alone; without, whichever its member may
+//                      to @Connections, the list of all of them, it may use those alone; without, whichever its member may
 //   @AIAgentBudget     a hidden type of link: from its maker to the agent, its value the most the answers written as it may cost
 //                      in any 30 days, in US dollars, whoever asked and whoever paid. Past it, it answers nobody
-//   a space             placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
+//   a space            placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
 //                      that space, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
 //                      shared with the space, and told of its context what everybody who reads the answer may read. Each has a
 //                      notebook with it of their own. What the agent is stays its maker's to change
-//   @AgentNotebooks    a hidden type of link: from an agent to its maker (or to another who asks it), its number the post that
+//   @AgentAndLoopNotebooks  a hidden type of link: from an agent to its maker (or to another who asks it), its number the post that
 //                      holds the notebook the agent keeps for them (none yet: no number). While it stands the agent keeps a
 //                      notebook; voided, it keeps none.
 //                      A loop keeps one the same way: a link from its writer at the loop's note says that it does, and one for each

@@ -85,7 +85,7 @@ When a signed-in member opens a profile or a post's page, the visit is written t
 | --- | --- |
 | `@UserSeen` View User | the viewer placed under the user seen (`user_in` the user, `user_out` the viewer) |
 | `@CreatorView` View Post | the member on the post (`user_in` the member, `post_in` the post) |
-| `@AppViewed` View App | the member placed under the app (`user_in` the app, `user_out` the member) |
+| `@ViewApp` View App | the member placed under the app (`user_in` the app, `user_out` the member) |
 
 The same profile or post opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Post counts among a post's views, as the ledger lists it under `@Views`. View User is kept out of the lists of who is above and under a user.
 
@@ -101,7 +101,7 @@ A user's picture is one line on the ledger: an emoji, icon classes (`far fa-unic
 
 A handle is checked against every handle on the ledger while it is typed, in the new-user window and in the editor.
 
-**Organisations are square.** A user placed under one of the kinds `@OrganizationType` lists (For-Profit Incorporations, Limited Liability Company LLCs, Partnerships, Sole Proprietorships, Non-Profit Organizations, Government Organization) is drawn with a square picture; every other user, a person above all, keeps a round one. The profile, the lists and the cards are the same for both: only the shape of the picture says which it is. To make a user an organisation, place it under one of those kinds (it then takes on the Organization Profile too); a kind placed under `@OrganizationType` counts at once. The server sends the organisations' handles with the ledger's words (`orgs` in `/api/legend`), so a change shows on the next beat of the pulse.
+**Organisations are square.** A user placed under one of the kinds `@OrganizationTypes` lists (For-Profit Incorporations, Limited Liability Company LLCs, Partnerships, Sole Proprietorships, Non-Profit Organizations, Government Organization) is drawn with a square picture; every other user, a person above all, keeps a round one. The profile, the lists and the cards are the same for both: only the shape of the picture says which it is. To make a user an organisation, place it under one of those kinds (it then takes on the Organization Profile too); a kind placed under `@OrganizationTypes` counts at once. The server sends the organisations' handles with the ledger's words (`orgs` in `/api/legend`), so a change shows on the next beat of the pulse.
 
 ## Dynamic profiles
 
@@ -169,7 +169,7 @@ On a user's page: every post that references the user, each with the value writt
 
 The number beside each button, and each number on a user's row, opens the first eight of what it counts, there in the list, with the way to the whole list (`GET /api/peek?post=|user=&what=`). Replies, followers, followings and a user's posts are for everyone. Who liked, saved or viewed a post is for its author and administrators; anyone else is told the number alone.
 
-Under every post there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the user, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown. **In a list of users, Follow stands beside each real person the reader does not follow yet**, just left of the row's menu: a real person is a member of the group `@ActiveSubscriber`, that is, placed under one of the lists it holds (`@ActiveUsers`, `@EmailOnlyNoSMS`). One press follows in place; a visitor is taken to sign in.
+Under every post there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the user, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown. **In a list of users, Follow stands beside each real person the reader does not follow yet**, just left of the row's menu: a real person is a member of the group `@ActiveHumans`, that is, placed under one of the lists it holds (`@ActiveUsers`, `@EmailOnlyNoSMS`). One press follows in place; a visitor is taken to sign in.
 
 | Press | What is written |
 |---|---|

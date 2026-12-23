@@ -1,4 +1,4 @@
-// App 44328 on mench.com: Discovery Tree (@tree). Walking a tree of posts, one post at a time, and what the ledger keeps of it.
+// App 44328 on mench.com: Discovery Tree (@DiscoveryTree). Walking a tree of posts, one post at a time, and what the ledger keeps of it.
 //
 // A member who walks a tree leaves the links the ledger has always kept for it, written by the member:
 //

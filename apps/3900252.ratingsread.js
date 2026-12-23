@@ -10,11 +10,11 @@
 //   a reason                 a link of the hidden type @RatingReason from the rating's post to a pattern (a user under
 //                            @RatingPatterns), written by the member: 1 praised, -1 lacking, and why as a private value.
 //                            A rating is read once it has one, so a run that stops goes on from where it was.
-//   a suggested task         a post written by the Ratings app that answers the rating (+#), references @RatingTask and
+//   a suggested task         a post written by the Ratings app that answers the rating (+#), references @SuggestedTask and
 //                            its pattern, names the rating's property, reservation and guest, and is limited to the
 //                            rating's connection, as the rating is. It is not a task until a member makes it one: that
 //                            adds @todo and gives it to them. One set aside carries a link of the hidden type
-//                            @RatingTaskDismissed, voided to bring it back.
+//                            @SuggestionDismissed, voided to bring it back.
 //   what it took             a post of the model that read them, private to the member: how many ratings it read and
 //                            the tokens and cost, as every AI answer says its own. So a budget counts it.
 // Nothing a guest wrote is logged.

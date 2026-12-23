@@ -8,7 +8,7 @@
 //                     it was born with: apps/43017.js for @Guesty. The others keep their credentials, as private values, until theirs is built
 //   @PMSCredentials   what a PMS asks for. A PMS lists the fields it needs under itself, in the order they are asked; the
 //                     value of that link is the question in that PMS's own words, and where its answer is found
-//   a connection      a user the member makes ("Guesty Canada"), placed under @PMSConnections and under its PMS. A member
+//   a connection      a user the member makes ("Guesty Canada"), placed under @Connections and under its PMS. A member
 //                     has as many as they like, several of one PMS or of different ones
 //   its credentials   the value of the link that places the connection under each field, a private value
 //                     (@PrivateValues). Never sent to a browser, never logged
@@ -607,7 +607,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // What an administrator chose in such a task: asked after every choice an administrator makes anywhere (the server's
   // /api/step), so it answers null at once for a post that reviews no request. Yes places the app under
-  // @ConnectorApproved; No places it under @ConnectorDeclined and takes its request back, so the next request for it is
+  // @ApprovedConnectors; No places it under @DeclinedConnectors and takes its request back, so the next request for it is
   // reviewed anew. A choice changed is followed: the other placement is voided. Written as the administrator who chose.
   async function decide(site, me, post) {
     const at = await ids(), tagOf = String(post || '').replace(/^#/, '');
@@ -1769,7 +1769,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      connection ends, when a loop names the connection, and every few minutes; one that refuses it leaves it as 3 (not
      taken) with what the PMS said. Sent by a member signed in on the site who made the connection, never through a key.
      The PMS to Mench. Its member switches live updates on: the PMS is given an address of this connection's own to call,
-     and the key it signs its calls with is kept on the connection, a private value, under @PMSWebhook. A call that is signed
+     and the key it signs its calls with is kept on the connection, a private value, under @LiveUpdates. A call that is signed
      right is answered at once; the record it names is then read from the PMS and written as an import writes it, so a
      call that comes twice, or late, changes nothing. A loop that names the connection still reads everything again. */
   const CH = { waiting: 1, taken: 2, refused: 3 };

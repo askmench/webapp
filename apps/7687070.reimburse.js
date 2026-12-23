@@ -15,7 +15,7 @@
    receipt, sent first as a sealed file (it opens only for those who may read the post that shows it).
    What it writes, as them, one post:
        <title>
-       @PayrollExpense <amount>
+       @Reimbursement <amount>
        @<the space's currency>
        @<the listing>
        @<the receipt's file>
@@ -45,9 +45,9 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
     return out;
   }
 
-  // The member's reimbursements in a space, newest first: every post of theirs that references @PayrollExpense and the
+  // The member's reimbursements in a space, newest first: every post of theirs that references @Reimbursement and the
   // space (those they added), and every one whoever ran it then added for them to one of its payrolls (`periods`, the
-  // ids of their posts): a reply to it that references @PayrollExpense and them
+  // ids of their posts): a reply to it that references @Reimbursement and them
   async function mine(me, k, currencies = new Set(), { space = 0, periods = [] } = {}) {
     if (!k.expense) return [];
     const by = space ? await spaces.ran(space) : () => false;

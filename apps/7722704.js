@@ -8,9 +8,9 @@
 // and posts".
 //
 // The extension itself is in extension/ at the root of the repository; this is the server's half of it (apps/7722704.js,
-// @ChromeExtension).
+// @MenchForChrome).
 //
-//   a browser connection   A member signed in on the site presses Connect on the app's page (/chromeextension), which the
+//   a browser connection   A member signed in on the site presses Connect on the app's page (/menchforchrome), which the
 //                          extension opened with a word of its own (?pair=); the page hands the browser a key of its own
 //                          (menchx_ and 43 characters). The key is never written: its link, from @BrowserConnections to
 //                          the member, keeps a fingerprint of it (as an API key's does, apiv1.js), and Disconnect voids it.

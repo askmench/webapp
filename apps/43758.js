@@ -10,9 +10,9 @@
 //
 //   @PayPalInvoice (43758)        a post that references it starts the part of a tree an invoice is made from: that post
 //                                 and everything it leads to. It may reference a currency (a user under @PaymentCurrency,
-//                                 such as @CanadianDollars), @InvoiceDueDate with a day after it, @InvoiceMinPayment with
+//                                 such as @CanadianDollars), @InvoiceFullPaymentDueBy with a day after it, @InvoiceMinPaymentDueNow with
 //                                 an amount after it, and @NoRefunds
-//   @PaymentAmount (26562)        "Price": a post that references it with a number after it has a price. Picked as an
+//   @Price (26562)                "Price": a post that references it with a number after it has a price. Picked as an
 //                                 answer, or gone through, it is a line of the invoice. A post that asks for a number and
 //                                 has a price is that many of it. A price below zero is a discount
 //   @Invoice (44245)              the type of the link that says an invoice was sent: from the member, at the post that

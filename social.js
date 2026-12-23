@@ -16,7 +16,7 @@ const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270, seenApp: 14067 };      // @UserSeen "View User", @CreatorView "View Post" and @AppViewed "View App"
+  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270, seenApp: 14067 };      // @UserSeen "View User", @CreatorView "View Post" and @ViewApp "View App"
 // followPost: a member follows a #hashtag as they follow a person: a Follow link from the member at the post, shaped as a
 // like is. The posts that reference it then come into their Following.
 const ON_POST = { like: TYPE.like, save: TYPE.save, followPost: TYPE.follow }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };

@@ -27,9 +27,9 @@
 // (pins.js).
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
-// the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
+// the ledger keeps the app for members (@ForSignedInMembersOnly). An entry had by following is in the menu of the member who
 // follows it, and on a site that follows it of everyone there who may open the app: members where it is under
-// @RequireMemberApps, administrators alone where it is under a superpower. (Being under a superpower does not take an
+// @ForSignedInMembersOnly, administrators alone where it is under a superpower. (Being under a superpower does not take an
 // entry out of everyone's menu: @apps itself sits under one on the ledger.) A site or a member that blocks an app
 // leaves it out of their menu, as before.
 'use strict';
@@ -52,7 +52,7 @@ function says(value) {
 
 // The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }].
 // `born` is the handle the entry was born with, in lower case: what a site's or a member's follows and blocks are
-// matched by. `members` and `gated`: placed under @RequireMemberApps, placed under a superpower.
+// matched by. `members` and `gated`: placed under @ForSignedInMembersOnly, placed under a superpower.
 async function list(q) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];

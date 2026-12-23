@@ -17,7 +17,7 @@
                `refs` are sources, each on a line of its own; `leads` the notes it leads to; `after` the note that is to lead to it.
                In the words @@Name is a reference to a source and ##Name to a note; a sign written once is that sign and nothing more
 
-   A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @RequireMemberApps where it is
+   A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',

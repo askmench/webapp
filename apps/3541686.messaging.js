@@ -9,7 +9,7 @@
 //   a new text        to a phone number, through one of a Twilio account's numbers: its thread starts, or goes on
 //   a call            Twilio rings the member's own phone first, then the other side, who is shown the number the thread
 //                     runs through and never the member's. The call is a line of the thread once it has ended
-//   answered on Mench a number is answered here only once its member switches it over (@PMSLines): then its service
+//   answered on Mench a number is answered here only once its member switches it over (@AnsweredOnMench): then its service
 //                     calls Mench the moment a text, a call or a chat message arrives, and it is written at once.
 //                     Before that nothing at the service is changed: connecting, previewing and importing only read.
 //                     Switching a number over says where it answered until then and has to be confirmed; for Twilio
@@ -60,7 +60,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const hookAt = (token, part = '') => base() + '/api/msg/hook/' + token + (part ? '/' + part : '');
   const isOurs = url => { try { const u = new URL(String(url || '')); return u.origin === new URL(base()).origin && u.pathname.startsWith('/api/msg/hook/'); } catch (e) { return false; } };
 
-  /* ---------- what a connection keeps of its numbers (@PMSLines) ---------- */
+  /* ---------- what a connection keeps of its numbers (@AnsweredOnMench) ---------- */
   // { t: the word its address is made of, v: the word Meta is to repeat when it checks the address,
   //   n: { '+16045551234': { sms, smsWas, voice, voiceTo, voiceWas, wa, waWas, ai, app, about } } }
   async function keptOf(connId) {

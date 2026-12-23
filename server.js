@@ -117,7 +117,7 @@ const fontsOf = require('./fonts');                          // the header font,
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./apps/3467947');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 // Administrators, as the ledger says. An administrator is a member who holds @SuperpowerOfIdeation (placed under it or
-// following it) and is an active human: placed under @ActiveUsers, or under another list @ActiveSubscriber ("Active
+// following it) and is an active human: placed under @ActiveUsers, or under another list @ActiveHumans ("Active
 // Humans") holds. There is no setting for it. This one set, shared by every module, is filled from the ledger before
 // sign-in opens and read again every minute, and a member is checked afresh as they sign in or join, so their session is
 // given what the chain says they are (readAdmins, checkAdmin below).
@@ -183,7 +183,7 @@ async function fresh() {
 const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains: 4341, users: 12274, posts: 12273,
   forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under posts and under users, and the groups counted through their members
   mentionOf: 42252, placedBy: 13548,                          // the types that count as "a post of this form" and "a user of this group"
-  orgTypes: 7315,                                             // @OrganizationType: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
+  orgTypes: 7315,                                             // @OrganizationTypes: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
   defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
   emailUs: 28614,                                             // each site's own address is the value of the link that places it under @EmailUs
   userMenu: 31916, postMenu: 31890, userOrder: 32596, postOrder: 26005,      // the two menus, and which of their entries opens first
@@ -397,7 +397,7 @@ const { vaultList, vaultDo, vaultEntries } = require('./apps/5840354.keep')({ be
 // ---- pins in the left menu ----
 // A member pins any user, or any post they can read, in their own left menu. A user is shown by its name with the number
 // of posts it wrote; a post by its hashtag alone, with the number of posts in the tree it leads to (itself counted). A pin
-// is a link of the type @MenuPin: user_in the user and user_out the member, or user_in the member at post_in.
+// is a link of the type @PinnedInMenu: user_in the user and user_out the member, or user_in the member at post_in.
 const PINS_MOST = 24;
 async function pinType() { return Number(await born.idOf(q, 'MenuPin').catch(() => 0)) || 0; }
 async function pinsOf(me) {
@@ -824,9 +824,9 @@ const saidNow = () => made('the texts renamed', async () => {
   return out;
 });
 
-// The organisations: every user placed under one of the kinds @OrganizationType lists (a company, an LLC, a partnership,
+// The organisations: every user placed under one of the kinds @OrganizationTypes lists (a company, an LLC, a partnership,
 // a non-profit, a government body...). The page draws their pictures square and everyone else's round, so the same
-// profile and the same lists serve both. A kind placed under @OrganizationType counts at once; placing a user under a
+// profile and the same lists serve both. A kind placed under @OrganizationTypes counts at once; placing a user under a
 // kind makes it one. Lower-case handles, so the page can tell any user it is handed by its handle.
 async function orgHandles() {
   return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.links k JOIN mench.links m ON m.user_in = k.user_out JOIN mench.users u ON u.id = m.user_out
@@ -970,7 +970,7 @@ function tabIcon(site) {
 
 // Which of these users are real people, and which of them the reader follows already (a list of users offers Follow beside
 // each real person the reader does not follow yet). A real person is a member of the group the ledger calls
-// @ActiveSubscriber ("Active Humans"): placed under one of the lists it holds (@ActiveUsers, @EmailOnlyNoSMS). The lists
+// @ActiveHumans ("Active Humans"): placed under one of the lists it holds (@ActiveUsers, @EmailOnlyNoSMS). The lists
 // themselves are not people. On a ledger without that group, a user placed under @ActiveUsers.
 async function realPeople(ids, reader) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
@@ -1753,7 +1753,7 @@ const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDG
 // ledger's own @AnimalIcons and a handle made from the name; the address they proved, under @EmailAddress or
 // @Phone; their place under @ActiveUsers; and their place under the site they joined on. The user is created by @Guest,
 // as before, and the links are the member's own.
-const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveSubscriber ("Active Humans"), the group that holds @ActiveUsers and @EmailOnlyNoSMS
+const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveHumans ("Active Humans"), the group that holds @ActiveUsers and @EmailOnlyNoSMS
 // A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveUsers, where every
 // member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
 // again). So a member is a user placed under any of them, not only under @ActiveUsers.
@@ -2130,7 +2130,7 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
     if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
     await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
   },
-  // an answer, emailed to the member who asked (AI Settings, @AIAnswerEmail): who answered, the answer's title and its address.
+  // an answer, emailed to the member who asked (AI Settings, @AIAnswerNotifications): who answered, the answer's title and its address.
   // Not to a member whose notifications are snoozed. The log says who, never the words
   answered: async (site, me, x) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');

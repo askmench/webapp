@@ -1272,12 +1272,12 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      it means that it's missing, so that missing is going to count towards the stats, but the N/A would not ... automatically,
      the listing should apply N/A to, for example, VRBO listings that are not entire homes". Three hidden types and one rule,
      each a user on the ledger (registry.js):
-       @ChannelDeactivated    a link from the space the member is in (their own user for their personal one) to a
+       @ChannelNotCounted     a link from the space the member is in (their own user for their personal one) to a
                               channel it does not count, written by a member who reads that space's connections. Every
                               channel the connections brought in counts until it is unticked
        @ChannelNotApplicable  a link from a property to a channel: N/A there, whatever the rule says
        @ChannelApplicable     a link from a property to a channel: it counts there, whatever the rule says
-       @ChannelAccepts        a link from a channel to each room type it takes. A property whose room type (its own, else
+       @ChannelTakesOnly      a link from a channel to each room type it takes. A property whose room type (its own, else
                               its units') is none of them is N/A there by itself. Vrbo takes Entire Home/Apt.
      A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
      space's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from

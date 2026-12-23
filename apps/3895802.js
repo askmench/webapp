@@ -10,7 +10,7 @@
      @ReleasedOn          the day it came out: from Artificial Analysis, else the day its maker's list says it was made
      @IntelligenceIndex   Artificial Analysis's Intelligence Index (0 to 100)
      @CostPerTask         what one Intelligence Index task cost to run, in US dollars (Artificial Analysis)
-     @FirstTokenSeconds   seconds to the first token, the mean Artificial Analysis measured (its latency)
+     @Latency             seconds to the first token, the mean Artificial Analysis measured (its latency)
      @OutputSpeed         output tokens a second, the mean Artificial Analysis measured
      @ArenaScore          its score on Arena's text leaderboard, with style control (arena.ai)
      @ModelPromo          a free period or a promotion, in words: written by hand on the ledger, or "Free" where a

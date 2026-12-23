@@ -3,7 +3,7 @@
   const secs = x => { const d = Math.round(Number(x || 0) * 10) / 10; return d < 60 ? d + ' s' : Math.floor(d / 60) + ' min ' + Math.round(d % 60) + ' s'; };      // seconds of video
   const cash = x => { const d = Number(x || 0); return '$' + (d && d < 1 ? d.toFixed(4).replace(/0{1,2}$/, '') : d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };      // an amount of money: under a dollar, to as many as four places
   const num = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
-  // Is this user an organisation? The ledger says (LEDGER.orgs: the users placed under a kind of @OrganizationType), by handle.
+  // Is this user an organisation? The ledger says (LEDGER.orgs: the users placed under a kind of @OrganizationTypes), by handle.
   let orgsOf = null, orgSet = new Set();
   const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.user || '').toLowerCase(); return !!h && orgSet.has(h); };
   // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter. An

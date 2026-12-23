@@ -11,8 +11,8 @@
 //                           AI apps work for them. Its fields, each answered in the editor that draws every profile:
 //     @AIRouting            one choice: @RouteBalanced, @RouteLowestCost, @RouteBestQuality. The member is placed under one
 //     @AIFallback           one choice: @FallbackOn, @FallbackOff. Whether another connected app answers when one cannot
-//     @AIBudgetDaily        a number: US dollars their answers may cost in any 24 hours. The value of their link under it
-//     @AIBudgetMonthly      a number: US dollars their answers may cost in any 30 days
+//     @AIBudgetFor24Hours   a number: US dollars their answers may cost in any 24 hours. The value of their link under it
+//     @AIBudgetFor30Days    a number: US dollars their answers may cost in any 30 days
 //     @AIBudgetSpent        one choice: @BudgetStop, @BudgetCheapest. What happens once a budget is spent
 //
 //   @OpenRouter             a user under @AIApps: the models of every maker through one key (ai.js)
@@ -288,14 +288,14 @@ const stopRead = value => { const v = String(value || '').trim(), m = /^(?:(.*) 
 const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };
   const ranked = list.map((x, i) => ({ x, i, s: scoreOf(x) })).sort((a, b) => (b.s === null || b.s === undefined ? -Infinity : Number(b.s)) - (a.s === null || a.s === undefined ? -Infinity : Number(a.s)) || a.i - b.i);
   const keep = new Set(ranked.slice(0, cap).map(r => r.i)); return { kept: list.filter((x, i) => keep.has(i)), left: list.filter((x, i) => !keep.has(i)) }; };
-// Whether a post asks its member's AI apps at all, by how it was written (@AIAskedBy; a loop asks with its own post at
+// Whether a post asks its member's AI apps at all, by how it was written (@WhatMayAskMyAI; a loop asks with its own post at
 // each run, ai.js is handed `viaLoop` for it) and by their quiet hours:
 // '' where it does, else the handle, as it was born, of the field that says it does not
 const mayAsk = (set, me, at = new Date()) => { const s = set || {}, key = !!(me && me.viaKey), loop = !!(me && me.viaLoop);
   if ((key && (s.askedBy === 'loops' || s.askedBy === 'site')) || (loop && s.askedBy === 'site')) return BORN.askedBy;
   if (key || loop) { const quiet = quietOf(s.quiet, at); if (quiet && quiet.now) return BORN.quiet; }
   return ''; };
-// the email an answer sends its asker (@AIAnswerEmail): who answered, the answer's title, where it is, and why they were written to
+// the email an answer sends its asker (@AIAnswerNotifications): who answered, the answer's title, where it is, and why they were written to
 const answerMailTitle = by => Sx('SayAnsweredYourNote5s6q', "{} answered your note", plainName(by)).slice(0, 150);
 const answerMailFoot = (field, app, at) => Sx('SayYouGetThisEmailBecauseYouChoseOnChooseOtherw0iek', "You get this email because you chose {} on {}: {}. Choose otherwise there and nothing more is sent.", plainName(field), plainName(app), at);
 const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARunOfALoopAsksNoAI9s2a', "Not asked: {} in your profile says a run of a loop asks no AI model.", plainName(field)) : Sx('SayNotAskedInYourProfileSaysANoteWrittenThrough8z5r', "Not asked: {} in your profile says a note written through a key or by an agent asks no AI model.", plainName(field))).slice(0, 300);

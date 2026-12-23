@@ -19,7 +19,7 @@
 // the card and the open values of whoever asks; and a line for each source that the conversation above it and the notes it leads
 // to name. All of it capped. Never the site's own parts (apps, AI apps and their versions, commands, the kinds, types of links,
 // the fields of profiles). Never off the record (@OffTheRecord). A member switches a source's context off for their own AIs here:
-// a hidden link of the type @ContextUntold from them to the source. No model is asked to decide any of it, and no token is
+// a hidden link of the type @ContextNotTold from them to the source. No model is asked to decide any of it, and no token is
 // spent but the words told.
 //
 // Optimize Context spends tokens, so: only at its member's press, signed in on the site, never through a key, an agent or a loop;

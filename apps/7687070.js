@@ -18,9 +18,9 @@
      a task with no fixed payout ("custom"): the time logged on it in the period (each stretch that ended in it), at the
        person's hourly rate in the space's currency, shared the same way (or, naming none of them, paid to who logged it);
      a reimbursement or an adjustment written for them in this payroll (a reply to the period's post that references
-       @PayrollExpense or @PayrollAdjustment with its amount, and them);
+       @Reimbursement or @PayrollAdjustment with its amount, and them);
      a reimbursement they added themselves in the period (Reimbursements, apps/7687070.reimburse.js: a post of theirs that
-       references the space and @PayrollExpense with its amount);
+       references the space and @Reimbursement with its amount);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
    On the ledger, all of it written by whoever runs the space, and read only where it was (spaces.js, ran: what an administrator
@@ -33,7 +33,7 @@
      notes                  @PayrollNotes, its value the words
      a person's rate, rent  links from the space to them under @PayrollHourlyRate and @PayrollRent, the amount as the value
      a period               a post, limited to the space, that references @Payroll and the space, with @PayrollStart,
-                            @PayrollEnd and @PayrollPayDate and their days: added by hand, or by a loop that references
+                            @PayrollEnd and @PayrollPaidOn and their days: added by hand, or by a loop that references
                             @PayrollNextPeriod (it then answers the loop in a public reply, as everything a loop writes does)
 
    What each member sees: `history`, every space they are one of the people of whose payroll is set, its payrolls (the periods
@@ -273,7 +273,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
     }
     // the reimbursements its people added themselves (apps/7687070.reimburse.js): a post one of its members wrote that references
-    // the space and @PayrollExpense with its amount, paid back to them in the period it was written in (Vancouver time). One
+    // the space and @Reimbursement with its amount, paid back to them in the period it was written in (Vancouver time). One
     // that answers a post is an expense whoever runs the space added to a payroll, counted above.
     const members = people.filter(x => x.kind === 'member').map(x => x.id);
     const own = k.PayrollExpense && members.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, c.time,

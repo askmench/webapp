@@ -975,7 +975,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return v ? v.model : GENERIC(h.model) && vs[0] ? vs[0].model : h.model;      // a shortcut the member once chose is routed to the app's first version
   }
   /* A member's connection to an AI app. A user of its own that its member names, made as every connection in Connectors
-     is: placed under @PMSConnections (Connections), under the AI app and under the site it was made on. Its key is the
+     is: placed under @Connections (Connections), under the AI app and under the site it was made on. Its key is the
      value of its link under @AIAPIKey, a private value; the model it answers with, the value of its link under the app.
      One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be. */
   const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
@@ -1284,7 +1284,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // taken off the route's list, as `me`, and the route follows the maker's user instead, under the id it knew the model by.
   // The user taken off stays on the ledger with the answers it wrote; nothing lists it any more. Returns what was done.
   // A model wears the icon of its AI app. The app's own picture or icon where it has one; else that of the company the app
-  // is placed under (a user under one of the kinds @OrganizationType lists); else the robot every model had.
+  // is placed under (a user under one of the kinds @OrganizationTypes lists); else the robot every model had.
   const PLAIN = new Set(['', 'far fa-robot', 'far fa-circle', 'far fa-at', 'far fa-image', 'far fa-film']);      // what a model was given when nobody chose: the robot, a circle, the earlier platform's @, a picture, a film
   async function iconOf(app, run = q) {
     const own = String(app.cover || '').trim();
@@ -2233,7 +2233,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       // a value a command of the note cannot be read by ("@MaxCost ten cents"): nobody is asked, rather than asked without it
       { const unread = (await askedBy(p.id)).unread; if (unread.length) { for (const u of unread) unasked.push({ handle: u.handle, why: commands.unreadSays(u) });
         log('[ai] nothing was asked for #' + p.hashtag + ': the value of @' + unread[0].handle + ' could not be read'); return out0([]); } }
-      // @AIAskedBy and @AIQuietHours: a post written by a loop, through a key or by an agent asks nothing where its member
+      // @WhatMayAskMyAI and @AIQuietHours: a post written by a loop, through a key or by an agent asks nothing where its member
       // chose so, or inside the hours they keep quiet. Said on each app it names, and noted at the post like any rule of theirs.
       const no = harness.mayAsk(set, me);
       if (no) {
@@ -2244,7 +2244,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' chose that a post written this way, or at this hour, asks no AI app');
         return [];
       }
-      // @AIMedia: no video, or neither picture nor video, is made, whatever the post references. Whoever published is told.
+      // @AIPicturesAndVideo: no video, or neither picture nor video, is made, whatever the post references. Whoever published is told.
       if (set.media !== 'all' && makers.length) {
         const field = (await titles([harness.BORN.media]))[harness.BORN.media] || '';
         for (let i = makers.length - 1; i >= 0; i--) { const k = makers[i]; if (k.kind !== 'video' && set.media !== 'none') continue;
@@ -2324,7 +2324,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     }
     if (!ready.length && !makers.length) return out0([]);
     // @Batch: a post that can wait is sent to the batch service of each maker that has one, for less, and answered when the
-    // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIPreferBatch: where the member
+    // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIBatchForLoops: where the member
     // chose so, what a loop of theirs asks at each run goes through a batch as if the loop referenced @Batch. Not a loop that
     // emails its answer (@EmailAnswer): its email is sent as the run ends.
     const batchLoop = !!(set.batchLoops && me.viaLoop && !opts.again) && !refs.includes((await idsOf(q, ['emailanswer']).catch(() => ({}))).emailanswer || -1);
@@ -2520,7 +2520,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       .map(r => ({ question: r.hashtag, at: r.time, app: (all.find(a => a.id === N(r.app)) || {}).handle || '', appName: (all.find(a => a.id === N(r.app)) || {}).name || '', ...harness.stopRead(r.value) })) : [];
     return { answers, failed };
   }
-  // a post whose answer was emailed to its asker (@AIAnswerEmail): once for a post, as far as this server remembers (the last 2,000)
+  // a post whose answer was emailed to its asker (@AIAnswerNotifications): once for a post, as far as this server remembers (the last 2,000)
   // is this the first answer an AI wrote this member to the note? Read from the ledger, so a restart between two answers sends no second email
   const firstToStand = async (me, asked, answer) => !(await q(`SELECT 1 FROM mench.links r JOIN mench.links k ON k.post_in = r.post_in AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($5)
     WHERE r.post_out = $1 AND r.type = $4 AND r.user_in IS NULL AND r.user_out IS NULL AND r.post_in < $2 LIMIT 1`, [N(asked), N(answer), me.id, REPLY, ASKS])).length;
@@ -2679,7 +2679,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
   async function budgetOf(me, f, set, always = false, kinds = PAYS) {
-    const caps = { day: set.day, week: set.week || null, month: set.month };      // the week (@AIBudgetWeekly)
+    const caps = { day: set.day, week: set.week || null, month: set.month };      // the week (@AIBudgetFor7Days)
     if (!caps.day && !caps.week && !caps.month && !always) return { caps, spent: { day: 0, week: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
     const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, week: (had.week || 0) + air, month: had.month + air };
     if (!caps.day && !caps.week && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
@@ -3540,7 +3540,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const many = plan.ideas.length > 1, pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
     const wanted = [...plan.pictures.map(x => ({ ...x, kind: 'image' })), ...(plan.videos || []).map(x => ({ ...x, kind: 'video' }))], chosen = {};
     const go = [];
-    // @AIMedia: where the member chose that no video, or neither, is made, what the answer asked for is not made, and it says so
+    // @AIPicturesAndVideo: where the member chose that no video, or neither, is made, what the answer asked for is not made, and it says so
     const mediaField = chose.media && chose.media !== 'all' && wanted.length ? (await titles([harness.BORN.media]).catch(() => ({})))[harness.BORN.media] || '' : '';
     for (const x of wanted) {
       const can = x.kind === 'video' ? app.service.films : app.service.draws, what = x.kind === 'video' ? 'video' : 'pictures';
@@ -3641,7 +3641,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (agent && notebook && notebook.on && plan.notebook) agents.noteKeep(site, me, agent, plan.notebook, { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     // the thread memory is written again where it is due: after the answer, and never waited for by it
     if (tm && tmDoer) threadKeep(site, me, done, tm, tmDoer, heard.chars + say(p.body).length + leadText.length + plan.ideas.reduce((a, x) => a + x.title.length + x.text.length, 0)).catch(e => log('[ai] the thread memory of #' + p.hashtag + ' was not written: ' + String(e && e.message).slice(0, 160)));
-    // @AIAnswerEmail: where the member chose so, one email for a post of theirs that is answered: the first answer to stand. Not
+    // @AIAnswerNotifications: where the member chose so, one email for a post of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
     if (chose.email && answered && !me.viaLoop && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
       Promise.resolve(titleOf(app, h.model)).then(who => answered(site, me, { answer: done.hashtag, title: String(plan.title || '').slice(0, 200), by: who })).catch(e => log('[ai] member ' + me.id + ' was not emailed of an answer: ' + String(e && e.message).slice(0, 160)));
