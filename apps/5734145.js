@@ -13,6 +13,8 @@
      moving a team       takes who runs the team it leaves (at the top, the team itself) and the team it joins
      closing a team      takes an administrator of the team itself
      whoever made it     is its first administrator, and steps down or leaves like any other. Somebody always runs a team
+     adding somebody     who is placed in teams under it asks whether those places go, since they open all of these from here
+
 
    Until that day a parent's administrator could change nothing in the teams under it, a subteam's could take it out with nobody's
    word, whoever made a team ran it for ever, and nobody could leave one by themselves. */
@@ -39,8 +41,9 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
 
 /* freeHandle  a handle nobody has, made from a name            isMember     has this source an account?
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these teams: Map(team → [ids]), null while they are read
+   paying      which of these teams have a payroll set (apps/7687070.js): a Set
    changed     told when who reads which connections changed    home         the home site's own team, which stands for the whole platform */
-module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), isMember = async () => true, connections = async () => [], staff = async () => null, moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = new Map();                                      // changes an hour by one member
   const within = (id, most) => { const t = now(), had = (made.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (made.size > 5000) made.clear(); made.set(id, [...had, t]); return true; };
@@ -126,17 +129,23 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: set.get(N(at.projectcurrency) + ':' + t.id) || null, language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       connections: conns.filter(c => (c.workspaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
-  // One team as whoever opens it sees it: its people with their roles, the teams under it and their people, each with the team they are in
+  /* One team as whoever opens it sees it (Shervin, 22 December 2026, 6:21 pm: "show me who is able to access that team because they
+     already have access to the parent team. Also, show me who doesn't have access to that team that belongs to a child team"):
+       members   placed in it, each with their role. `also`: a team above it they are in too; `places`: how many teams under it
+       above     who opens it from a team above it (`via`), for whoever runs it
+       below     who is only in teams under it, and so does not open it: `via` the first of them, and `places` how many */
   async function one(me, handle) {
     signIn(me);
     const p = await teams.now(), t = find(p, handle), how = await teams.of(me);
     if (!t) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
     if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
-    const [w] = await mine(me, t.id), all = teams.everyone(p, t.id), who = await named([...all.keys(), ...t.others, ...t.asking]), lists = await choices();
+    const [w] = await mine(me, t.id), all = teams.everyone(p, t.id), over = teams.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), lists = await choices();
+    const at = id => shown(p.byId.get(id)), places = id => teams.placed(p, t.id, id).length || undefined;
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: teams.everyone(p, k.id).size, closed: k.closed || undefined }));
-    const below = [...all].filter(([id, at]) => at !== t.id && who.has(id)).map(([id, at]) => ({ ...who.get(id), via: shown(p.byId.get(at)) }));
+    const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));
+    const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
     return { ok: true, project: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
-      members: w.members, below, subteams: under, sources: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
+      members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subteams: under, sources: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
       currency: w.currency, language: w.language, currencies: lists.currencies, languages: lists.languages, connections: w.connections };
   }
   // (sources: what is placed in it that has no account, and so is in no team: `others` is Payroll's, the staff it could take)
@@ -165,7 +174,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
      left out for the place the ledger's own order has it at. Worked out on a copy of the shape, so that each step stands on the
      ones before it, and nothing at all is written where one of them may not be. Under a team the order is everyone's, and who
      runs that team sets it; at the top of a member's list it is their own.
-     Answers { hang: [the teams under another, or taken out from under one: { id, up, num, moved }], own: [the places in their own list] } */
+     Answers { hang: [the teams under another, or taken out from under one: { id, up, num, moved }], own: [the places in their own list],
+     gone: [the links that gave a place at the top to a team that now stands under one they open] } */
   function arrange(p, how, mine, steps) {
     const s = { byId: new Map([...p.byId].map(([id, t]) => [id, { ...t, kids: [...t.kids], hung: { num: 0, ...t.hung } }])) }, runs = t => how.runs.has(t.id);
     const tops = top(p, how, mine).map(x => ({ ...x }));
@@ -188,9 +198,10 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       const me = up ? x : tops.find(o => o.id === x.id), put = seat(list.map(o => slot(o).num), i); list.forEach((o, k) => { slot(o).num = put.nums[k]; }); slot(me).num = put.num; list.splice(i, 0, me);
       if (up) up.kids = list.map(o => o.id); else tops.splice(0, tops.length, ...list);
     }
-    return { hang: [...s.byId.values()].map(x => ({ id: x.id, up: x.up, num: x.hung.num, moved: x.up !== p.byId.get(x.id).up })).filter(x => x.moved || (x.up && x.num !== p.byId.get(x.id).hung.num)), own: tops.filter(x => x.num && x.num !== (mine.get(x.id) || {}).num) };
+    return { hang: [...s.byId.values()].map(x => ({ id: x.id, up: x.up, num: x.hung.num, moved: x.up !== p.byId.get(x.id).up })).filter(x => x.moved || (x.up && x.num !== p.byId.get(x.id).hung.num)), own: tops.filter(x => x.num && x.num !== (mine.get(x.id) || {}).num),
+      gone: [...mine.values()].filter(x => x.link && s.byId.has(x.id) && teams.above(s, x.id).some(a => how.opens.has(a))).map(x => x.link) };
   }
-  async function place(run, site, me, at, { hang, own }) {
+  async function place(run, site, me, at, { hang, own, gone = [] }) {
     if ((hang.length && !at.subteam) || (own.length && !at.teamorder)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     const had = new Map(); for (const l of hang.length ? await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_out = ANY($2::bigint[]) AND user_in IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.subteam, hang.map(x => x.id)]) : []) had.set(N(l.user_out), [...(had.get(N(l.user_out)) || []), N(l.id)]);
     let n = 0;
@@ -198,6 +209,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       for (const l of x.up ? old.slice(0, -1) : old) { await take(run, site, me, l); n++; }
       if (x.up) { await add(run, site, me, at.subteam, { user_in: x.up, user_out: x.id, num: x.num, voids: old[old.length - 1] || null }); n++; } }
     for (const x of own) { await add(run, site, me, at.teamorder, { user_in: me.id, user_out: x.id, num: x.num, voids: x.link || null }); n++; }
+    for (const l of gone) { await take(run, site, me, l); n++; }
     return n;
   }
   async function act(site, me, body = {}) {
@@ -311,8 +323,14 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
         if (had.length === 1 && N(had[0].user_out) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, type, { user_in: t.id, user_out: to }); } });
       return done('set the currency or the language of team ' + t.id);
     }
-    /* Its people. add { member, role }, role { member, role }, letin { member }, decline { member, confirmed }, remove { member, confirmed }, and
-       leave, which is remove of oneself. Every link is written by who does it; the newest word on somebody replaces the ones before */
+    /* Its people. add { member, role, below }, role { member, role }, letin { member, below }, decline { member, confirmed }, remove { member, confirmed }, and
+       leave, which is remove of oneself. Every link is written by who does it; the newest word on somebody replaces the ones before.
+
+       Whoever is added opens every team under this one from here, so a place of theirs in one of those opens nothing more. Whoever
+       adds them says whether these places go: `below` is 'out' or 'keep', and without it nothing is written and the answer is the
+       places, to be asked about (Shervin, 22 December 2026, 6:21 pm: "explicitly ask me if I want to remove that person from all the
+       child ... If yes then you need to recursively go through that entire team tree ... count the total number of child
+       references"). A team closed to the ones above it is not opened from here, so a place there always stays */
     if (['add', 'role', 'letin', 'decline', 'remove', 'leave'].includes(what)) {
       const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No member has that handle"));
@@ -322,25 +340,34 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisTeam', "That member is not in this team"));
       if ((what === 'decline' || out) && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
       if (what === 'add' && !(await isMember(id))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToATeam2nkq', "Only a member of Mench can be added to a team"));
-      if (what === 'add' && has && has === role) return { ok: true, already: true };
+      const places = what === 'add' || what === 'letin' ? teams.placed(p, t.id, id) : [], go = places.filter(x => !x.shut);
+      if (go.length && !['out', 'keep'].includes(body.below)) { const pays = await paying(places.map(x => x.id)).catch(() => new Set());
+        return { ok: false, name: u.name, places: places.map(x => ({ ...shown(p.byId.get(x.id)), role: x.role, ...(x.shut ? { shut: true } : {}), ...(pays.has(x.id) ? { pays: true } : {}) })),
+          ask: go.length === 1 ? Sx('SayIsPlacedIn1TeamUnderAndOpensItFromTooSayWhet80de', "{} is placed in 1 team under {}, {}, and opens it from {} too. Say whether that place goes.", u.name, t.name, p.byId.get(go[0].id).name, t.name) : Sx('SayIsPlacedInTeamsUnderAndOpensThemAllFromTooSa1xdv', "{} is placed in {} teams under {}, and opens them all from {} too. Say whether those places go.", u.name, go.length, t.name, t.name) }; }
+      const out$ = body.below === 'out' ? go.map(x => p.byId.get(x.id)) : [];
+      if (what === 'add' && has && has === role && !out$.length) return { ok: true, already: true };
       // a team keeps somebody who runs it: another administrator of its own, or whoever runs a team above it
       const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), over = !!t.up && !t.closed && [...teams.runners(p, t.up)].some(x => !admins.has(x));
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else an administrator first: somebody has to run {}", t.name));
+      // what a team says of them, said anew: a role, or nothing; whoever made a team and leaves it is said to be out of it, or it would be theirs again
+      const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? null : 'out');
+        const old = (await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ${IN} AND ${BARE('mench.links')} ORDER BY id`, [x.id, id])).filter(l => (!x.site || ['member', 'admin', 'join', 'out'].includes(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Teams' to take)
+        for (const l of value ? old.slice(0, -1) : old) await take(run, site, me, l);
+        if (value) await add(run, site, me, IN, { user_in: x.id, user_out: id, value, voids: old[old.length - 1] || null }); };
       await write(async run => {
-        const said = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ${IN} AND ${BARE('mench.links')} ORDER BY id`, [t.id, id]), site$ = l => t.site && !['member', 'admin', 'join', 'out'].includes(l.value);      // (a site's own links to who signed up are not Teams' to take)
         // whoever made a team runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
         const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await run(`SELECT count(*) FILTER (WHERE value = 'admin') AS said FROM mench.links WHERE user_in = $1 AND type = ${IN} AND user_out IS NOT NULL AND ${BARE('mench.links')}`, [t.id]) : [];
         if (mk && !N(mk.said)) await add(run, site, me, IN, { user_in: t.id, user_out: t.creator, value: 'admin' });
-        const value = what === 'decline' ? null : out ? (id === t.creator ? 'out' : null) : what === 'letin' ? 'member' : role, old = said.filter(l => !site$(l) && (what !== 'decline' || l.value === 'join')).map(l => N(l.id));
-        for (const l of value ? old.slice(0, -1) : old) await take(run, site, me, l);
-        if (value) await add(run, site, me, IN, { user_in: t.id, user_out: id, value, voids: old[old.length - 1] || null });
+        if (what === 'decline') await say(run, t, null, ASKED); else if (!(has === role && what === 'add')) await say(run, t, out ? null : what === 'letin' ? 'member' : role);
+        for (const x of out$) await say(run, x, null);
       });
       // taken out of the team itself, they may still open it from a team above, and still be listed from one under it
       const left = out ? [...teams.above(p, t.id), ...teams.under(p, t.id, true)].map(x => p.byId.get(x)).filter(x => x.people.has(id)).map(shown) : undefined;
-      return done({ add: 'added', role: 'changed the role of', letin: 'let in', decline: 'declined', remove: 'took out', leave: 'took out' }[what] + ' member ' + id + (value$(what, role)) + ': team ' + t.id, { name: u.name, still: left && left.length ? left : undefined });
+      return done({ add: 'added', role: 'changed the role of', letin: 'let in', decline: 'declined', remove: 'took out', leave: 'took out' }[what] + ' member ' + id + (value$(what, role)) + ': team ' + t.id + (out$.length ? ', and out of ' + out$.length + ' under it' : ''), { name: u.name, still: left && left.length ? left : undefined, out: out$.length || undefined });
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
   }
+  const ASKED = l => l.value === 'join';
   const value$ = (what, role) => what === 'add' || what === 'role' ? ' as ' + role : '';
   // its picture: an emoji, icon classes, the https address of an image, or @ and the handle of a photo on Mench
   async function coverOf(run, wanted, none = 'far fa-building') {

@@ -48,14 +48,14 @@
     if (!r || !Array.isArray(r.list) || n !== ws.n) return false;
     wsSeen = r; proj.at = 0; if (teamsHeld) teamsHeld.list = teamsHeld.list.map(w => teamsBy(w.id)).filter(Boolean); return true; }
   /* Sent once the ones before it are saved, so a team is named by the handle it has by then: `body` makes what is sent, `done` is
-     told the answer. A question the server asks first is put to the member (`words`: the question, and its button). Where one is
-     refused, the ones made after it are not sent */
+     told the answer. A question the server asks first is put to the member (`words`: the question, and its button; or what asks it, given
+     the answer, and gives back what is sent with it, or nothing). Where one is refused, the ones made after it are not sent */
   function teamsSave(body, done, words) {
     const k = ++ws.n; ws.busy++;
     const run = async () => {
       if (k <= ws.drop) return null;
       const send = more => post('/api/teams', { ...body(), ...more, list: true }).catch(() => null);
-      let r = await send(), no = false; if (r && r.ask) { no = !(await sure(words[0], words[1], r.ask)); r = no ? null : await send({ confirmed: true }); }
+      let r = await send(), no = false; if (r && r.ask) { const yes = typeof words === 'function' ? await words(r) : (await sure(words[0], words[1], r.ask)) && { confirmed: true }; no = !yes; r = no ? null : await send(yes); }
       if (r && r.ok) { if (done) done(r); if (teamsTake(r.now, k)) teamsDraw(); else proj.at = 0; return r; }
       const n = ws.drop = ws.n; ws.undo = []; if (!no) teamsSaid(r);
       if (teamsTake(await ask('/api/teams'), n)) teamsDraw();
@@ -193,24 +193,29 @@
   /* ---------- a line, and the list of them ---------- */
   const teamsHid = w => teamsAbove(w).some(x => teamsShut().has(x.id));      // folded away with a team above it
   const teamsAway = w => !!w.archived || teamsAbove(w).some(x => x.archived);
-  const teamsPeople = w => (w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members))) + (w.staff ? ', ' + Tx('SayStaff5km7', "{} staff", n(w.staff)) : '');
-  // One line a team: its picture, which chooses it, its name, which opens it, how many are in it, and for who runs it a plus, a
-  // pen and a menu. On a phone the menu alone, so that a name keeps its room
+  /* At the end of a line, two numbers, each under its picture at the head of the list: the people, and the teams under it (Shervin,
+     22 December 2026, 6:22 pm: "two icons for a member and a team icon at the very top, and then below those icons, you just put a
+     number"). Resting on one says what it counts */
+  const teamsPeople = w => { const all = w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)), own = w.direct === undefined ? w.members : w.direct;
+    return (own < w.members ? Tx('SayInItOnlyInTeamsUnderIt70wa', "{}: {} in it, {} only in teams under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayStaffOfItsConnections1ycz', "{} staff of its connections", n(w.staff)) : ''); };
+  const teamsNums = w => { const put = teamsAway(w), under = teamsWith(w).slice(1).filter(x => put || !teamsAway(x)), k = under.length, near = under.filter(x => x.under === w.id).length;
+    const cell = (num, say) => '<span class="wsnum" title="' + esc(say) + '">' + (num ? n(num) : '') + (num ? '<span class="vh"> ' + esc(say) + '</span>' : '') + '</span>';
+    return cell(w.members, teamsPeople(w)) + cell(k, !k ? Tx('SayNoTeamUnderIt', "No team under it") : k === near ? (k === 1 ? Tx('Say1TeamUnderIt0i8a', "1 team under it") : Tx('SayTeamsUnderIt4rq7', "{} teams under it", n(k))) : Tx('SayTeamsUnderItOfThemRightUnderIt8ebq', "{} teams under it, {} of them right under it", n(k), n(near))); };
+  // One line a team: its picture, which chooses it, its name, which opens it and says by its mark whether it is open, for who runs it
+  // a plus, a pen and a menu (on a phone the menu alone, so that a name keeps its room), and at the end its two numbers
   const teamsGrip = w => !teamsAway(w) && (teamsMoves(w) || teamsSits(w, teamsBy(w.under))) ? '<button type="button" class="wsgrip" data-wsgrip aria-label="' + Hx('SayMoveDragItOrUseTheArrowKeys941v', "Move {}: drag it, or use the arrow keys", esc(w.name)) + '"></button>' : '<span class="wsgrip"></span>';
   function teamsTwist(w) { const shut = teamsShut().has(w.id), name = esc(w.name);
     return w.kids ? '<button type="button" class="wstw" data-wsfold aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheTeamsUnder1htd', "Show the {} teams under {}", n(w.kids), name) : Hx('SayHideTheTeamsUnder0ivb', "Hide the teams under {}", name)) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '<span class="wstw"></span>'; }
   function teamsLine(w) {
-    const can = teamsCan(w), shut = teamsShut().has(w.id), asks = w.asking || 0, name = esc(w.name), glyph = coverIcon(w.cover, 'building'), sel = ws.sel.has(w.id);
+    const can = teamsCan(w), open = ws.open === w.id, asks = w.asking || 0, name = esc(w.name), glyph = coverIcon(w.cover, 'building'), sel = ws.sel.has(w.id);
     const but = (attr, ic, say, cls = '') => '<button type="button" class="pmsib ' + cls + '" ' + attr + ' title="' + say + '" aria-label="' + say + '">' + ic + '</button>', mark = (ic, say) => '<span class="wsglobe" title="' + say + '">' + icon(ic) + '</span>';
     return '<div class="wsl1">' + teamsGrip(w) + teamsTwist(w)
       + (can.move ? '<label class="wsic wstick" title="' + Hx('SayChoose4co8', "Choose {}", name) + '"><input type="checkbox" data-wstick' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SayChoose4co8', "Choose {}", name) + '">' + glyph + '</label>' : '<span class="wsic">' + glyph + '</span>')
-      + (w.shut || w.saving ? '<span class="wst"><b>' + name + '</b></span>' : '<button type="button" class="wst" data-wsopen aria-expanded="' + (ws.open === w.id) + '"><b>' + name + '</b><small class="dim wsh">@' + esc(w.handle) + '</small></button>')
-      + (shut && w.kids ? '<small class="wsunder">' + (w.kids === 1 ? Hx('Say1TeamUnderIt0i8a', "1 team under it") : Hx('SayTeamsUnderIt4rq7', "{} teams under it", n(w.kids))) + '</small>' : '')
+      + (w.shut || w.saving ? '<span class="wst"><b>' + name + '</b></span>' : '<button type="button" class="wst" data-wsopen aria-expanded="' + open + '" title="' + (open ? Hx('SayCloseItsPeopleAndSettings', "Close its people and settings") : Hx('SayOpenItsPeopleAndSettings', "Open its people and settings")) + '"><b>' + name + '</b><i class="wscar" aria-hidden="true">' + icon('chevron-down') + '</i><small class="dim wsh">@' + esc(w.handle) + '</small></button>')
       + (w.everywhere ? mark('globe', Hx('SayThisOneStandsForTheWholePlatform', "This one stands for the whole platform")) : '')
       + (w.closed ? mark('lock', w.shut ? Hx('SayClosedToTheTeamsAboveItAndSoToYou2w03', "Closed to the teams above it, and so to you") : Hx('SayClosedToTheTeamsAboveIt', "Closed to the teams above it")) : '')
       + (asks ? '<span class="wsasks">' + (asks === 1 ? Hx('Say1AsksToJoin5xvo', "1 asks to join") : Hx('SayAskToJoin7lqy', "{} ask to join", n(asks))) + '</span>' : '')
-      + '<small class="wscount" title="' + esc(teamsPeople(w)) + '"><span>' + esc(teamsPeople(w)) + '</span><i aria-hidden="true">' + n(w.members) + icon('user') + '</i></small>'
-      + (w.saving ? '<span class="wsdos"></span>' : '<span class="wsdos">' + (can.add ? but('data-wsadd1', icon('plus'), Hx('SayAddATeamUnder83lz', "Add a team under {}", name), 'wsdo') : '') + (can.edit ? but('data-wsedit', icon('pen') || '✎', Hx('SayEdit9u9z', "Edit {}", name), 'wsdo') : '') + but('data-wsmenu aria-haspopup="menu"', icon('ellipsis') || '⋯', Hx('SayMoreFor5o70', "More for {}", name)) + '</span>') + '</div>';
+      + (w.saving ? '<span class="wsdos"></span>' : '<span class="wsdos">' + (can.add ? but('data-wsadd1', icon('plus'), Hx('SayAddATeamUnder83lz', "Add a team under {}", name), 'wsdo') : '') + (can.edit ? but('data-wsedit', icon('pen') || '✎', Hx('SayEdit9u9z', "Edit {}", name), 'wsdo') : '') + but('data-wsmenu aria-haspopup="menu"', icon('ellipsis') || '⋯', Hx('SayMoreFor5o70', "More for {}", name)) + '</span>') + teamsNums(w) + '</div>';
   }
   /* The list as it now stands. A line is kept as long as its team is, and drawn again only where it says something else, so what is
      open or being typed under it stays, and so does the caret. Answers whether the list is on the page. Beside the tasks (.tstree)
@@ -233,7 +238,8 @@
     lay(lines, ul); ul.classList.toggle('wsany', ws.sel.size > 0);
     if (box) lay(ws.away ? away.map(w => draw(w, inAway(w), false)) : [], box);
     const say = (sel, html) => { const el = document.querySelector(sel); if (el && el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } }, kin = rows.filter(w => w.kids), some = kin.some(w => !teamsShut().has(w.id));
-    say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Team5zko', "1 team") : Hx('SayTeams5qh1', "{} teams", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : ''));
+    say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Team5zko', "1 team") : Hx('SayTeams5qh1', "{} teams", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : '') + '<span class="wsgrow"></span>'
+      + '<span class="wsnum" title="' + Hx('SayMembersWhoIsInATeamOrInATeamUnderItEachCount07n6', "Members: who is in a team or in a team under it, each counted once") + '">' + icon('user') + '</span><span class="wsnum" title="' + Hx('SayTeamsHowManyStandUnderItAtEveryLevel3oir', "Teams: how many stand under it, at every level") + '">' + pic('Workspaces', 'building') + '</span>');
     say('[data-wsawayh]', tops.length ? '<button type="button" class="linkbtn" data-wsaways aria-expanded="' + ws.away + '">' + icon(ws.away ? 'chevron-down' : 'chevron-right') + ' ' + Hx('SayArchived4p37', "Archived ({})", n(tops.length)) + '</button>' : '');
     say('[data-wsfoot]', (wsSeen.asked || []).length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", wsSeen.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '');
     teamsBar(); ws.lit = new Set();

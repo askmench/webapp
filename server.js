@@ -1944,7 +1944,7 @@ const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.
     // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (apps/5707369.js, apps/5707369.a2aout.js; Shervin, 10 December)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
 // Teams (apps/5734145.js): the teams a member opens, and everything that is changed about one
-const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids),
+const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
 // connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,

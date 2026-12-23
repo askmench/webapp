@@ -208,6 +208,11 @@ async function told(me) {
   for (const id of how.opens) { put(id); above$(p, id).forEach(put); }
   return [...out.values()];
 }
+/* Who opens a team without a place in it: placed in a team above it, up to a closed one. Map(member → the nearest such team) */
+const over = (p, id) => { const out = new Map(); for (let t = p.byId.get(N(id)); t && t.up && !t.closed;) { t = p.byId.get(t.up); for (const who of t.people.keys()) if (!out.has(who)) out.set(who, t.id); } return out; };
+/* Where somebody is placed under a team, at every level: [{ id, role, shut }]. Whoever is in the team opens all of these from
+   there, but the ones that are closed to it (`shut`) */
+const placed = (p, id, who) => { const opens = new Set(under$(p, id)); return under$(p, id, true).filter(b => p.byId.get(b).people.has(N(who))).map(b => ({ id: b, role: p.byId.get(b).people.get(N(who)), shut: !opens.has(b) })); };
 // everyone in a team and in the teams under it, closed ones too, each once: what a team counts
 const everyone = (p, id) => { const out = new Map(); for (const t of [id, ...under$(p, id, true)]) for (const who of p.byId.get(N(t)).people.keys()) if (!out.has(who)) out.set(who, N(t)); return out; };
 
@@ -232,4 +237,4 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, readers, signedUp, READS, stops, stopOf, OPENS, IS_TEAM, IS_SITE, held: () => held, stub };
+module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, IS_TEAM, IS_SITE, held: () => held, stub };

@@ -26,6 +26,7 @@ function app(more = {}) {
   const run = async (sql, args = []) => {
     if (/mench\.append\(/.test(sql)) { wrote.push({ by: args[1], type: args[2], from: args[3], to: args[4], num: args[5], value: args[6], voids: args[7] }); return [{ id: ++last }]; }
     if (/FROM mench\.users WHERE lower\(handle\) = lower\(\$1\)/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
+    if (/^SELECT id, handle, .* FROM mench\.users WHERE id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.users/.test(sql)) return [{ name: 'Team', cover: '', bio: '' }];
     if (/u\.name LIMIT/.test(sql)) return [{ id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '' }];
     if (/^SELECT id FROM mench\.users WHERE lower\(handle\) = 'currency'/.test(sql)) return [{ id: 76 }];
@@ -41,7 +42,7 @@ test('who may do what: every action, for each kind of person, and nothing is wri
   // Shervin, 22 December 2026, 1:28 pm: "Show me the result as a table: each role, each action, and whether it applies to subteams. Then build it."
   const may = [
     ['new', { name: 'New one', under: 'Canada' }, 'boss eve fay'], ['add', { workspace: 'Canada', member: 'lou' }, 'boss eve fay'], ['role', { workspace: 'Cleaning', member: 'dee', role: 'admin' }, 'boss eve fay'],
-    ['letin', { workspace: 'Cleaning', member: 'lou' }, 'boss eve fay'], ['decline', { workspace: 'Cleaning', member: 'lou', confirmed: true }, 'boss eve fay'], ['remove', { workspace: 'Cleaning', member: 'dee', confirmed: true }, 'boss dee eve fay'],
+    ['add', { workspace: 'Ops', member: 'dee', below: 'out' }, 'boss fay'], ['add', { workspace: 'Canada', member: 'dee', below: 'keep' }, 'boss eve fay'], ['letin', { workspace: 'Cleaning', member: 'lou' }, 'boss eve fay'], ['decline', { workspace: 'Cleaning', member: 'lou', confirmed: true }, 'boss eve fay'], ['remove', { workspace: 'Cleaning', member: 'dee', confirmed: true }, 'boss dee eve fay'],
     ['settings', { workspace: 'Canada', currency: 'CAD' }, 'boss eve fay'], ['archive', { workspace: 'Canada' }, 'boss eve fay'], ['duplicate', { workspace: 'Canada' }, 'boss eve fay'], ['delete', { workspace: 'Canada', confirmed: true }, 'boss eve fay'],
     // who runs the team it leaves, and the one it joins: a subteam's own administrator does not take it out of the company
     ['move', { workspace: 'Canada', under: '', confirmed: true }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'Ops' }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'USA' }, 'boss'], ['move', { workspace: 'USA', under: 'Ops' }, 'boss'],
@@ -69,6 +70,30 @@ test('nobody in a team above does anything in a closed team, and somebody always
   assert.match(await says('gil', { do: 'leave', workspace: 'HR', confirmed: true }), /somebody has to run HR/, 'nobody above runs a closed team');
   assert.match(await says('dee', { do: 'leave', workspace: 'Cleaning' }), /Confirm first/);
   assert.match(await says('fay', { do: 'move', workspace: 'Cleaning', under: '' }), /Give Cleaning an administrator first/, 'at the top nobody would run it');
+});
+// Shervin, 22 December 2026, 6:21 pm: "you need to open up a modal and explicitly ask me if I want to remove that person from all the child [teams] ... recursively go
+// through that entire team tree and remove that person ... If no, then you keep the child link relations as is ... count the total number of child references"
+test('whoever is added to a team and is placed in teams under it is asked about first: how many, which, and what goes with them', async () => {
+  const spread = () => teams.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin' } }, { id: 2, handle: 'Canada', up: 1, hung: { id: 201, num: 1000 }, people: { 52: 'admin', 56: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, hung: { id: 202, num: 1000 }, creator: 56, people: { 56: 'member' } },
+    { id: 4, handle: 'HR', up: 1, hung: { id: 203, num: 2000 }, closed: true, people: { 53: 'admin', 56: 'member' } }, { id: 5, handle: 'USA', up: 1, hung: { id: 204, num: 3000 }, people: { 54: 'admin' } }], { admins: [99] });
+  const go = async (body, who = 'fay') => { const a = app({ paying: async ids => new Set(ids.filter(id => id === 3)) }); spread(); const r = await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'add', workspace: 'Ops', ...body }).catch(e => e); return [r, a.wrote.map(w => [w.type, w.from, w.to, w.value, w.voids])]; };
+  const [ask, none] = await go({ member: 'dee' }); assert.deepStrictEqual([ask.ok, none, ask.name], [false, [], 'dee'], 'nothing is written until it is answered');
+  assert.deepStrictEqual(ask.places.map(x => [x.handle, x.role, x.shut || false, x.pays || false]), [['Canada', 'admin', false, false], ['Cleaning', 'member', false, true], ['HR', 'member', true, false]], 'every level under it; the closed one apart, since Ops does not open it; and which has a payroll');
+  assert.match(ask.ask, /dee is placed in 2 teams under Ops/);
+  const IN = 4230, VOID = 44395; assert.deepStrictEqual((await go({ member: 'dee', below: 'keep' })), [{ ok: true, name: 'dee', still: undefined, out: undefined }, [[IN, 1, P.dee, 'member', 4000]]], 'no: added, and their places stay');
+  const [yes, wrote] = await go({ member: 'dee', below: 'out' }); assert.strictEqual(yes.out, 2);
+  assert.deepStrictEqual(wrote, [[IN, 1, P.dee, 'member', 4000], [VOID, null, null, null, 4000], [IN, 3, P.dee, 'out', 4000]], 'yes: out of Canada; out of Cleaning, which they made, said as such, or it would be theirs again; and HR is not touched');
+  assert.deepStrictEqual((await go({ member: 'uma' }))[0].places.map(x => x.handle), ['USA']); assert.strictEqual((await go({ member: 'gil' }))[0].ok, true, 'only in a closed team: there is nothing to ask'); assert.strictEqual((await go({ member: 'cal' }))[0].ok, true);
+  // a place kept then, taken off later: somebody who is in the team already
+  const a = app(); spread(); teams.held().byId.get(1).people.set(P.uma, 'member'); const [r, w] = [await a.act({ id: 1 }, { id: P.fay, handle: 'fay' }, { do: 'add', workspace: 'Ops', member: 'uma', role: 'member', below: 'out' }), a.wrote.map(x => [x.type, x.voids])]; assert.deepStrictEqual([r.out, w], [1, [[VOID, 4000]]], 'their place in the team itself is not written again');
+});
+// 6:21 pm: "show me who is able to access that team because they already have access to the parent team. Also, show me who doesn't have access to that team that belongs to a child team"
+test('a team shows who has access from a team above it, and who is only in a team under it and has none', async () => {
+  const says = async (who, team) => { const t = await app().one({ id: P[who], handle: who }, team); return [t.members.map(m => m.handle + (m.also ? ' also ' + m.also.handle : '') + (m.places ? ' +' + m.places : '')), t.above.map(m => m.handle + ' ' + m.role + ' ' + m.via.handle), t.below.map(m => m.handle + ' ' + m.via.handle + ' ' + m.places)]; };
+  assert.deepStrictEqual(await says('fay', 'Canada'), [['eve'], ['fay admin Ops', 'cal member Ops'], ['dee Cleaning 1']]);
+  assert.deepStrictEqual(await says('fay', 'Ops'), [['fay', 'cal'], [], ['eve Canada 1', 'dee Cleaning 1', 'gil HR 1']], 'at the top there is nobody above');
+  assert.deepStrictEqual(await says('gil', 'HR'), [['gil'], [], []], 'a closed team is opened by nobody above it');
+  assert.deepStrictEqual((await says('dee', 'Cleaning'))[1], [], 'who is above is for whoever runs the team to know');
 });
 test('a team goes under no team of its own, and no deeper than five', async () => {
   const says = async (body) => { const r = await app().act({ id: 1 }, { id: 99, handle: 'boss' }, { do: 'move', ...body }).catch(e => e); return r instanceof Error ? r.message : r.already ? 'there already' : 'done'; };
@@ -123,6 +148,20 @@ test('the page moves a team only where the server would, and keeps its own tree'
   t.teamsPut(t.teamsBy(5), null, t.teamsBy(1)); t.teamsPut(t.teamsBy(3), null, t.teamsBy(4)); assert.strictEqual(says(), '5:0:0:1:1:1 2:5:1:2:0:0 1:0:0:1:0:0 3:0:0:1:0:0 4:0:0:1:1:1 6:4:1:2:0:0');
   assert.strictEqual(t.teamsNext(t.teamsBy(5)).id, 1); assert.strictEqual(t.teamsNext(t.teamsBy(6)), null);
 });
+// Shervin, 22 December 2026, 6:22 pm: "having two icons for a member and a team icon at the very top, and then below those icons, you just put a number that reflects it ... If they
+// hover on that number, they see what that reflects, and if they hover on that icon, they see what it is"; 6:21 pm: "make that toggle's open and close more clear"
+test('a line ends in two numbers under their two pictures, each saying what it counts, and its title says whether it is open', () => {
+  const seen = [[1, 0, 0, 6, 1, 3], [2, 1, 1, 3, 2], [3, 2, 2, 1, 1], [4, 1, 1, 1, 1, 0, true], [5, 0, 0, 2]].map(([id, under, depth, members, direct, staff, archived]) => ({ id, under, depth, members, direct, staff, archived, handle: 'T' + id, name: 'T' + id })), fill = (h, t, ...v) => t.replace(/\{\}/g, () => v.shift());
+  const nums = new Function('teamsList', 'teamsBy', 'esc', 'n', 'Tx', page.slice(page.indexOf('  const teamsAbove = '), page.indexOf('  function teamsCount()')) + page.slice(page.indexOf('  const teamsAway = '), page.indexOf('  // One line a team:')) + 'return teamsNums;')(() => seen, id => seen.find(w => w.id === id) || null, String, String, fill);
+  const says = id => [...nums(seen.find(w => w.id === id)).matchAll(/<span class="wsnum" title="([^"]*)">(\d*)/g)].map(m => m[2] + ': ' + m[1]);
+  assert.deepStrictEqual(says(1), ['6: 6 members: 1 in it, 5 only in teams under it. 3 staff of its connections', '2: 2 teams under it, 1 of them right under it'], 'an archived one is not counted'); assert.deepStrictEqual(says(3), ['1: 1 member', ': No team under it']); assert.deepStrictEqual(says(5), ['2: 2 members', ': No team under it'], 'a team the server said no more of');
+  const line = page.slice(page.indexOf('  function teamsLine(w) {'), page.indexOf('\n  }\n', page.indexOf('  function teamsLine(w) {'))); assert.ok(line.endsWith("'</span>') + teamsNums(w) + '</div>';"), 'the numbers are the last of the line'); assert.ok(line.includes('class="wscar"') && line.includes("aria-expanded=\"' + open + '\""));
+  assert.strictEqual((page.slice(page.indexOf("say('[data-wshead]'"), page.indexOf("say('[data-wsawayh]'")).match(/class="wsnum"/g) || []).length, 2, 'and the two pictures stand over them');
+});
+test('whoever adds somebody on the page is asked in a window about their places in the teams under it: yes, no, or not at all', () => {
+  const add = page.slice(page.indexOf('  function teamAdd(w, o)'), page.indexOf('  document.addEventListener', page.indexOf('  function teamAdd(w, o)')));
+  assert.ok(add.includes('r => teamPlaces(w, o, r)') && add.includes('data-below="out"') && add.includes('data-below="keep"') && add.includes('data-no') && add.includes('r.places.filter(x => !x.shut)')); assert.ok(page.includes("typeof words === 'function' ? await words(r)"), 'what the server asks first is asked by the page in its own window'); assert.ok(page.includes("{ do: 'letin', workspace: w.handle, member: d.wsletin }), () => toast(Tx('SayLetIn', \"Let in\")), r => teamPlaces("), 'letting somebody in asks the same');
+});
 test('what is pressed in Teams shows before the server has answered, and what is refused is read again', () => {
   // Shervin, 22 December 2026, 1:28 pm: "Every press waits for the server to send the whole list again ... It should respond at once and save in the background"
   for (const f of ['teamsGo', 'teamsMake', 'teamsShelve', 'teamsDrop']) { const at = page.search(new RegExp('function ' + f + '\\(')), body = page.slice(at, page.indexOf('\n  }\n', at)), draws = body.indexOf('teamsDraw()'), sends = body.indexOf('teamsSave('); assert.ok(at > 0 && draws > 0 && sends > draws, f + ' sends before it shows'); }
@@ -176,6 +215,14 @@ async function whole(url) {
     await no('ada', { do: 'move', workspace: 'Night', under: 'USA' }, /Only who runs Canada/); await act('bo', { do: 'open', workspace: 'Canada' }); is(await tree('ada'), 'Company 4\n  Canada 4\n    Night 3\n  USA 1');
     // whoever made a team leaves it for good, while somebody runs it from above
     is((await a.one(who.bo, 'Canada')).members.map(m => m.handle), ['bo'], 'ada made Canada, left it, and is not put back');
+    // somebody placed in several teams under one, added to the one above: asked first, then kept there or taken out of every one of them
+    const placed = async h => { const p = await teams.now(); return [...p.byId.values()].filter(t => t.people.has(who[h].id)).map(t => t.handle).sort(); }, was = [await tree('ada'), await placed('cy')];
+    const said = await act('ada', { do: 'add', workspace: 'Company', member: 'cy' }); is([said.ok, said.places.map(x => x.handle), await placed('cy')], [false, ['Night'], was[1]], 'asked, and nothing written');
+    is((await act('ada', { do: 'add', workspace: 'Company', member: 'cy', below: 'keep' })).out, undefined); is(await placed('cy'), ['Company', 'Night']);
+    is((await act('ada', { do: 'add', workspace: 'Company', member: 'cy', below: 'out' })).out, 1); is([await placed('cy'), (await a.one(who.ada, 'Night')).above.map(m => m.handle).includes('cy'), (await a.list(who.cy)).list.some(w => w.handle === 'Night')], [['Company'], true, true], 'out of the one under it, which they open from above');
+    await act('ada', { do: 'add', workspace: 'Night', member: 'cy' }); await act('ada', { do: 'remove', workspace: 'Company', member: 'cy', confirmed: true }); is([await tree('ada'), await placed('cy')], was, 'and back as it was');
+    // a place at the top of a member's own list goes when the team goes under another they open
+    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND user_in = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', workspace: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', workspace: 'Yours', under: '', before: '', confirmed: true });
     // taken out of the company, a team is its own again; and deleted, the teams under it go up to where it stood
     await no('bo', { do: 'move', workspace: 'Canada', under: '' }, /Only who runs Company/); await act('ada', { do: 'delete', workspace: 'Canada', confirmed: true }); is(await tree('ada'), 'Company 3\n  Night 3\n  USA 1');
     // what somebody wrote while they ran a team is the team's after they left; what they write afterwards is not

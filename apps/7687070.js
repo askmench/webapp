@@ -514,6 +514,8 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
     for (const pid of out.keys()) out.set(pid, team.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.projects.includes(pid) && mark !== 'out')); }).map(t => t.id));
     return out;
   }
+  // Which of these teams have a payroll set: whoever is taken out of one is no longer paid by it (apps/5734145.js says so first)
+  const paying = async list => { const k = await ids(); return new Set(!k.PayrollFrequency || !list.length ? [] : (await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency, list])).map(r => N(r.user_in))); };
   // the left menu's number for Payroll: the people of the first payroll the member runs, once one is set
   const counted = new Map();
   async function count(me) {
@@ -534,6 +536,6 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRAN
   }
   const forget = me => counted.delete(me.id);
 
-  return { page, history, reimburseForm, reimburse, act, loopRun, projectView, staffIn, count, forget, ids, Say };
+  return { page, history, reimburseForm, reimburse, act, loopRun, projectView, staffIn, paying, count, forget, ids, Say };
 };
 Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS, breakdown, PER_PAGE });
