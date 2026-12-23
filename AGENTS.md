@@ -309,13 +309,13 @@ click after an `await` without it.
 
 ### Taking an app out of the shared files
 
-`server.js` and `page/screens.js` still hold much that belongs to single apps. Moving it is ordinary work, one app at
+`server.js` still holds much that belongs to single apps. Moving it is ordinary work, one app at
 a time, with no change in what the site does:
 
 - **On the page**, a run of statements that only one app uses moves to `apps/<id>.page.js` by cutting the file at
   statement boundaries and listing the new part in `page/order.json` at the same place in the order. The joined
-  program must stay the same, statement for statement. A screen written inside the table `views` in `page/screens.js`
-  becomes `views.<name> = …` in the app's part.
+  program must stay the same, statement for statement. A screen is `views.<name> = async () => { … }` in its app's part
+  (`views` is made in `page/start.js`).
 - **On the server**, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js`
   (see `apps/44348.js`). `docs/layout.md` lists the sections of `server.js` by how much each
   needs from the rest, cheapest first.

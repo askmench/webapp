@@ -283,3 +283,4 @@
     }, 160);
   });
 
+  views.ledger = async id => { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); };

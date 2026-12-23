@@ -267,3 +267,4 @@
     const can = teamsCan(w), or = { add: 'plus', move: 'arrow-right' };
     dotsMenu(b, menuChoices('TaskTeamMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, or[x.key] || 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); tk.menu.team = w;
   }, true);
+  let wsSeen = null;

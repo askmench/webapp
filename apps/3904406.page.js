@@ -1,3 +1,6 @@
+  /* Loops (Shervin, 9 December): the posts that run again and again. A member's own loops (every loop, for an
+     administrator), each with when it runs, when next, who it asks, and the log of its last runs. A new loop is a post
+     like any other, begun here with its @Loops line in place. */
   // The views of a loop (Shervin, 11 December): every run leaves one. A blank one found nothing to add or change; one with
   // words says what was added or changed, or why the run was not done. They are filtered by which of those they are.
   let loopsNow = { app: null, open: {}, asked: 0 };
@@ -111,3 +114,59 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); if (route()[0] === 'loops') render();
   });
+  views.loops = async () => {
+    document.title = W('Loops') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/loops'), h = H('Loops') || 'Loops';
+    loopsNow = { app: r.app, open: {}, asked: loopsNow.asked };
+    const asked = new URLSearchParams(location.search).get('loop'); if (asked) loopWide.add(asked.replace(/^#/, '').toLowerCase());      // /loops?loop=… opens that one
+    const paused = r.loops.filter(l => l.paused).length;
+    // One line a loop (Shervin, 11 December, 5:45 pm), as Live Connections are: what its last run came to, its name and
+    // when it runs, when it runs next and when it last ran. Its line opens on its views, what it asks, and what can be done with it.
+    const one = l => {
+      const key = l.hashtag.toLowerCase(), open = loopWide.has(key), last = l.views[0], st = last ? last.state : 'never', tag = esc(l.hashtag);
+      const lastSaid = !last ? Tx('SayItHasNotRunYet', "It has not run yet") : Tx('SayLastRun63t5', "Last run {}", agoWords(last.at)) + ' · ' + new Date(last.at).toLocaleString() + ': ' + (st === 'none' && !last.said ? Tx('SayNothingToAddOrChange3v3k', "nothing to add or change") : st === 'trouble' ? Tx('SayNotDone8zc0', "not done: {}", last.said) : st === 'open' ? Tx('SayUnderWay6dc1', "under way: {}", last.said) : last.said);
+      const dotSaid = st === 'found' ? Tx('SayItsLastRunAddedOrChangedSomething', "Its last run added or changed something") : st === 'trouble' ? Tx('SayItsLastRunWasNotDone', "Its last run was not done") : st === 'open' ? Tx('SayItsLastRunIsUnderWay', "Its last run is under way") : st === 'none' ? Tx('SayItsLastRunFoundNothingToAddOrChange', "Its last run found nothing to add or change") : Tx('SayItHasNotRunYet', "It has not run yet");
+      const next = !l.ok ? '<span class="lpnext bad" title="' + esc(Tx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) + '">' + Hx('SayNotSet', "Not set") + '</span>'
+        : l.paused ? '<span class="lpnext paused" title="' + esc(Tx('SayPausedBy6sxo', "Paused {} by @{}", loopWhen(l.paused.at), l.paused.by)) + '">' + icon('pause') + '<span>' + Hx('SayPaused', "Paused") + '</span></span>'
+        : l.next ? '<span class="lpnext" tabindex="0" title="' + esc(Tx('SayNextRun5qa7', "Next run {}", loopWhen(l.next))) + '">' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + '</span>' : '<span class="lpnext dim">–</span>';
+      // who is asked, and how often, each in a column of its own and said shortly (Shervin, 12 December, 2:34 pm)
+      const agents = l.asks || [], agentSaid = agents.map(a => a.name).join(', ');
+      const agent = agents.length ? '<span class="lpag" title="' + esc(agentSaid) + '">' + coverIcon(agents[0].cover, 'robot') + '<span>' + esc(agents[0].name) + (agents.length > 1 ? ' +' + (agents.length - 1) : '') + '</span></span>' : '<span class="lpag dim" title="' + esc(Tx('SayItNamesNoAgentSoNobodyIsAsked734r', "It names no agent, so nobody is asked")) + '">–</span>';
+      // Two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row; under it, in gray, the agent the loop
+      // references, when it last ran (an arrow back) and when it runs next (an arrow on). How often it runs is in the opened loop.
+      const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
+      // its writer edits it, as any post of theirs; an administrator may too. On the gray line too, after when it runs next:
+      // Edit opens the post in the writing window (Shervin, 15 December 2026, 8:08 am)
+      const edit = !l.limited && (l.mine || ME.admin);
+      const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
+          + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
+          + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span>'
+          + '<span class="lpm">' + agent
+            + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + icon('arrow-left') + '<span>' + esc(lastAt) + '</span></span>'
+            + next.replace('<span class="lpnext', '<span class="lpnext lpgo').replace(/^(<span[^>]*>)/, '$1' + icon('arrow-right'))
+            + (edit ? '<button type="button" class="lpedit" data-loopedit="' + tag + '" title="' + esc(Tx('SayEditLoop', "Edit loop")) + '">' + pic('IdeaEditor', 'feather') + '<span>' + Hx('SayEdit', "Edit") + '</span></button>' : '')
+            + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div>';
+      const details = '<div class="lpd"' + (open ? '' : ' hidden') + '>'
+        + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.ok ? '<span class="dim">' + esc(loopOften(l)) + '</span>' : '')
+            + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
+              : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
+          : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>')
+          + (l.mine ? '' : '<a class="lby" href="/@' + esc(l.author.handle) + '">' + Hx('SayBy0l3o', "by {}", '@' + esc(l.author.handle)) + '</a>') + '</p>'
+        + '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no AI model, so a run asks nobody.") + '</span>') + '</p>'
+        + '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'
+        + '<div class="lbtns">' + (edit ? '<button type="button" class="btn small" data-loopedit="' + tag + '">' + pic('IdeaEditor', 'feather') + '<span>' + Hx('SayEditLoop', "Edit loop") + '</span></button>' : '')
+        + (l.ok ? '<button type="button" class="btn small line" data-looprun="' + tag + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' : '')
+        + (l.ok ? l.paused ? '<button type="button" class="btn small line" data-loopgo="' + tag + '">' + pic('ResumeLoop', 'play') + '<span>' + esc(W('ResumeLoop')) + '</span></button>'
+            : '<button type="button" class="btn small line" data-looppause="' + tag + '">' + pic('PauseLoop', 'pause') + '<span>' + esc(W('PauseLoop')) + '</span></button>' : '')
+        + '<a class="btn small line" href="/' + tag + '">' + Hx('SayOpenTheNoteAndItsAnswers', "Open the note and its answers") + '</a></div></div>';
+      return '<article class="loop' + (open ? ' open' : '') + (l.ok ? '' : ' bad') + (l.paused ? ' paused' : '') + '" data-loop="' + tag + '">' + line + details + '</article>';
+    };
+    return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
+      + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its loop, written by who started it: {} when its time came, or the member who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
+      + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
+      + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 loop") : Hx('SayLoops0o5x', "{} loops", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
+          + '</div>'
+          + '<div class="lps0">' + r.loops.map(one).join('') + '</div>'
+        : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No loops yet") + '</b>' + Hx('SayStartOneANoteWithALineSuchAsAndTheAIModelsTo45or', "Start one: a note with a line such as {} and the AI models to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
+  };

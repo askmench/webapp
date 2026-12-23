@@ -1,14 +1,5 @@
-  const recentView = async () => {
-    if (!ME) return signInFirst();
-    document.title = W('RecentlyCreated') + ' | ' + SITE.name;
-    const r = await get('/api/created?n=50');
-    if (!r || !r.rows) return appHead('RecentlyCreated') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    const off = ((ME.menu && ME.menu.hide) || []).includes('recentlycreated');
-    return appHead('RecentlyCreated', '<b class="hnum">' + n(r.total) + '</b>')
-      + '<p class="sample">' + Hx('SaySourcesAndNotesYouCreatedNewestFirst4kb7', "{} sources and {} notes you created, newest first.", n(r.users), n(r.posts)) + (off ? ' <button type="button" class="u" data-recenton>' + Hx('SayShowTheLatestTenInMyLeftMenu', "Show the latest ten in my left menu") + '</button>' : ' <span class="dim">' + Hx('SayTheLatestTenStandAtTheFootOfYourLeftMenu0fpk', "The latest ten stand at the foot of your left menu.") + '</span>') + '</p>'
-      + (r.rows.length ? '<ul class="rclist" id="rclist">' + r.rows.map(rcLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-recentmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayASourceOrANoteYouCreateShowsHere84kn', "A source or a note you create shows here.")));
-  };
+  /* Who to Follow: the sources a member does not follow yet, best first. A few of them stand at the foot of the left menu
+     (page/menufoot.js); this is its page. */
   async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
      the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
@@ -49,4 +40,4 @@
     if (b.hasAttribute('data-ai')) aiOpen(handle, true);
     else if (route()[0] === 'user') render();
   }, true);
-
+  views.suggest = async () => { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; };

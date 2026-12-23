@@ -200,3 +200,20 @@
   // A thread a connection brought in: what it is about, then every message in the order they were sent. What came from the
   // other side stands on the left, what our side sent on the right, a note of the team's between them. The words are shown
   // as they were written and name nobody: an @ a guest typed is not a reference.
+  // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
+  // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
+  views.messages = async arg => {
+    document.title = W('Messages') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other). Opening
+    // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
+    const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
+    if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every source, newest first
+    // what the member's connections brought in is asked for too (Shervin, 9 December): one inbox for every source
+    const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
+    msgSide.at = at; msgSide.main = main || msgNone();
+    ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);
+    return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New message") + '</button>')
+      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
+      + msgSide.main + '</section></div>';
+  };

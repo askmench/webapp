@@ -47,3 +47,4 @@
         : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInANoteOrPressTheButtonAbo7azj', "Reference an AI agent in a note, or press the button above, and the conversation shows here.")))
       + (threads.length ? '<h2 class="sec"><span>' + Hx('SayByAgent', "By agent") + '</span><b>' + n(threads.length) + '</b></h2><ul class="rclist aclist">' + threads.map(t => '<li><a href="' + chatHref('ai:' + t.app.handle) + '">' + avatar(t.app, 's') + '<span class="acl">' + esc(t.app.name) + '</span><b class="dim">' + n(t.count) + '</b><time class="dim">' + (t.last && t.last.time ? ago(t.last.time) : '') + '</time></a></li>').join('') + '</ul>' : '');
   };
+ views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)

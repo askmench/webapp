@@ -1,14 +1,4 @@
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
-  // the words of a search that a result is marked for: what is in quotes and what stands alone, not what was excluded or what narrows it
-  const wordsOf = text => (String(text).toLowerCase().replace(/^[@#]\s*/, '').replace(/(^|\s)-"[^"]*"/g, ' ').replace(/(^|\s)-\S+/g, ' ').replace(/(^|\s)[:;.,][@#][a-z0-9]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
-  function mark(text, words) {                              // the typed words, marked where a word of the text starts with one
-    text = String(text || '');
-    if (!words.length) return esc(text);
-    const re = new RegExp('(^|[^\\p{L}\\p{N}])(' + words.join('|') + ')', 'giu');
-    let out = '', at = 0, m;
-    while ((m = re.exec(text))) { const from = m.index + m[1].length; out += esc(text.slice(at, from)) + '<mark>' + esc(m[2]) + '</mark>'; at = from + m[2].length; if (!m[0]) re.lastIndex++; }
-    return out + esc(text.slice(at));
-  }
   let xs = 0, xt = 0;
   /* The guide to searching: what the box understands, each line an example to press. It shows while the box is empty,
      and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
@@ -125,4 +115,41 @@
       + xPage(r, words)
       + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the ledger, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
   }
-
+  views.explore = async () => {
+    const text = searchWords();
+    ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
+    document.title = W('Search') + ' | ' + SITE.name;
+    // Search has nothing of its own to load, so it never waits (Shervin, 10 December, 4:18 pm): its box is there at once,
+    // with the guide under it. An address that carries a search shows the box at once too, and what it finds is filled in
+    // when it is read (the same search opened again shows what it found last time meanwhile).
+    const idle = searchIdle(text), again = !idle && xkept.text === text;
+    if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) xShow(html); }).catch(err => { const box = $('xq'); if (mine === xs && box && box.value === text) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); }); }; }
+    return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
+      + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
+      + '<div id="xguide" hidden></div><div id="xstate" class="xstate" role="status" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : xWaiting(text)) + '</div>';
+  };
+  document.addEventListener('click', async e => {
+    const tryIt = e.target.closest('[data-try]'), help = e.target.closest('[data-sguide]');
+    if (tryIt) { const box = $('xq'); if (!box) return; e.preventDefault(); box.value = tryIt.dataset.try; const g = $('xguide'); if (g) { g.hidden = true; const b = document.querySelector('[data-sguide]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); return; }
+    if (help) { const g = $('xguide'); if (!g) return; e.preventDefault(); if (g.hidden && !g.innerHTML) g.innerHTML = await searchGuide(); g.hidden = !g.hidden; help.setAttribute('aria-expanded', String(!g.hidden)); }
+  });
+  document.addEventListener('submit', e => {
+    if (!e.target.matches('[data-search]')) return;
+    e.preventDefault();
+    const text = String(new FormData(e.target).get('q') || '');
+    if (e.target.querySelector('#xq')) return;              // on Explore the results already follow the typing
+    go(searchAt(text));
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'xq') {
+      const text = e.target.value; clearTimeout(xt);
+      xTyping(text);                                        // at once: the searching block in place of the guide, or the guide again
+      if (searchIdle(text)) { history.replaceState(null, '', searchAt(text)); return; }
+      xt = setTimeout(async () => {
+        const mine = ++xs; history.replaceState(null, '', searchAt(text));
+        let html; try { html = await exploreHtml(text); } catch (err) { if (mine === xs) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); return; }
+        if (mine === xs && $('xres')) { xShow(html); xkept = { text: text.trim(), html }; }
+      }, 180);
+    }
+  });

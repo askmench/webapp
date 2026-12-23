@@ -76,25 +76,16 @@
     e.preventDefault(); e.stopPropagation();
     zoomOpen(JSON.parse(host.dataset.media), Number(b.dataset.zoom));
   }, true);
-  // A post's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
-  // (a pointer resting on it shows that user or post). A line that references a photo or video is that photo or video,
-  // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
-  async function reportPage(app, arg) {
-    const sp = new URLSearchParams(location.search), post = arg || sp.get('post') || '', words = sp.get('q') || '';
-    document.title = W(app) + ' | ' + SITE.name;
-    const r = await get('/api/report/' + app.toLowerCase() + '?post=' + encodeURIComponent(post) + '&q=' + encodeURIComponent(words));
-    if (!r) return appHead(app) + empty(Tx('SayThisAppCouldNotBeRead', "This app could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    const cell = c => Array.isArray(c) ? c.map(cell).join(' ') : c && typeof c === 'object' ? (c.icon !== undefined ? '<span class="ico">' + coverIcon(c.icon, 'circle') + '</span>' : '<a class="' + (String(c.t)[0] === '@' ? 'at' : 'tag') + '" href="' + esc(c.h) + '">' + esc(c.t) + '</a>') : esc(typeof c === 'number' ? n(c) : c);
-    const form = r.input ? '<form class="rpin" data-report="' + esc(app.toLowerCase()) + '" data-field="' + esc(r.input.name) + '"><input name="v" value="' + esc(r.input.value) + '" placeholder="' + esc(r.input.placeholder) + '" aria-label="' + esc(r.input.placeholder) + '" autocomplete="off"><button class="btn small">' + (r.input.name === 'q' ? Hx('SaySearch', "Search") : Hx('SayOpen', "Open")) + '</button></form>' : '';
-    return appHead(app) + ((word(app) || {}).about ? '<p class="note dim">' + esc(word(app).about) + '</p>' : '') + form + (r.note ? '<p class="hint pad">' + esc(r.note) + '</p>' : '')
-      + (r.rows.length ? '<div class="utw"><table class="utab rtab">' + (r.cols.some(Boolean) ? '<thead><tr>' + r.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>'
-        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty(Tx('SayNothingHere', "Nothing here"), Tx('SayTheLedgerHoldsNothingOfThisKindRightNow3vgs', "The ledger holds nothing of this kind right now.")) : ''));
+  // the words of a search that a result is marked for: what is in quotes and what stands alone, not what was excluded or what narrows it
+  const wordsOf = text => (String(text).toLowerCase().replace(/^[@#]\s*/, '').replace(/(^|\s)-"[^"]*"/g, ' ').replace(/(^|\s)-\S+/g, ' ').replace(/(^|\s)[:;.,][@#][a-z0-9]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
+  function mark(text, words) {                              // the typed words, marked where a word of the text starts with one
+    text = String(text || '');
+    if (!words.length) return esc(text);
+    const re = new RegExp('(^|[^\\p{L}\\p{N}])(' + words.join('|') + ')', 'giu');
+    let out = '', at = 0, m;
+    while ((m = re.exec(text))) { const from = m.index + m[1].length; out += esc(text.slice(at, from)) + '<mark>' + esc(m[2]) + '</mark>'; at = from + m[2].length; if (!m[0]) re.lastIndex++; }
+    return out + esc(text.slice(at));
   }
-  document.addEventListener('submit', e => {
-    const f = e.target; if (!f.matches('[data-report]')) return;
-    e.preventDefault();
-    const v = f.v.value.trim().replace(/^#/, '');
-    go(f.dataset.field === 'post' ? '/' + f.dataset.report + (v ? '/' + encodeURIComponent(v) : '') : '/' + f.dataset.report + (v ? '?q=' + encodeURIComponent(v) : ''));
-  });
-  // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
-  // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
+  // the icon of a type of link: its mark where it has one
+  const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : coverIcon(t.icon);
+  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page

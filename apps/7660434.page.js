@@ -81,3 +81,4 @@
       if (!r || !r.rows) { m.disabled = false; return; }
       $('agrlist').insertAdjacentHTML('beforeend', r.rows.map(agrRow).join('')); if (r.more) { m.dataset.agrmore = r.more; m.disabled = false; } else m.parentNode.remove(); } });
 
+  views.agreements = agreementsView;

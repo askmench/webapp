@@ -98,7 +98,7 @@
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
-    asBar();                                                 // signed in as someone else through Login As: the bar that says so (page/loginas.js)
+    asBar();                                                 // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
     // Every page is an app, and arriving at one is a view of it (Shervin, 12 December): written to the ledger once per
     // arrival, with the user or the post the page opened on. Drawing the same page again (the ledger moved, a tab of it
     // was chosen) is not another arrival. The app is set before anything is asked, so every answer below is asked as it.

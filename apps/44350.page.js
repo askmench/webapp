@@ -29,3 +29,4 @@
       + '<button type="button" class="btn line small" data-pfull>' + Hx('SayFullScreen', "Full screen") + '</button></div>'
       + (t.more ? '<p class="hint">' + Hx('SayTheSequenceGoesOnBeyondTheSlidesShownHere5kem', "The sequence goes on beyond the slides shown here.") + '</p>' : '') + '</div>';
   };
+ views.presentation = presView;

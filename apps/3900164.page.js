@@ -125,3 +125,66 @@
       + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };
+  views.pms = async () => {
+    document.title = W('PMSImporter') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (Shervin, 10 December:
+    // agents are connected in Connectors, under AI Models, no longer in All AI Agents)
+    const at = new URLSearchParams(location.search), asking = at.get('connect') || '';      // (not `word`: that reads the ledger's words here)
+    const fresh = !$('cnq'), typing = !fresh && document.activeElement === $('cnq'); if (fresh) { cnQ = ''; cnG = ''; cnP = 0; }      // arriving starts on every connector; a page drawn again keeps what was chosen
+    if (asking) return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
+    const [r, ag] = await Promise.all([get('/api/pms'), get('/api/agents').catch(() => null)]);
+    // AI Models, the first group, for every member: what the ledger names it, and every AI app as its models
+    const aiG = ((r && r.groups) || []).find(g => g.born === 'aimodels') || { handle: 'AIModels', name: Tx('SayAIModels9f7d', "AI Models"), cover: '', about: '', apps: [] };
+    agSeen = ag && ag.agents ? ag : null;
+    // Live Connections (Shervin, 11 December): one list of every connection, whatever its app, the latest active first.
+    // Each is live, so no column says so. One with something wrong (a sign-in to finish, a key refused, a reading that
+    // failed) stands in a list of its own above, Connection Errors, which is not there when nothing is wrong.
+    const why = agentRefused(at.get('refused') || ''), refused = why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '';
+    // One whose app has no connector yet is not live: it is Initiating, in a list of its own between the two, there
+    // only while something waits (Shervin, 11 December, 5:55 pm: "it would show the user that it is initiating").
+    // Live Connections stand group by group (Shervin, 12 December, 2:38 pm): each group of connectors that has a
+    // connection, in the order of the filter above, under its name in grey. The name is not a control of the list; pressing
+    // it sets the filter above to that group, so its connectors can be browsed. Within a group, the latest active first.
+    const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, group: cnGroupOf('p:' + (c.pms ? c.pms.handle : '')) })), ...(agSeen ? agentRows(agSeen).map(x => ({ ...x, group: aiG.handle })) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
+      const wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
+      return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
+        // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
+        + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
+        + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
+        + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
+        + (agSeen ? agentAddress(agSeen) : ''); };
+    // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
+    const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
+    const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
+    // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
+    const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite0p1a', "You are on {}. A connection made here belongs to this site for good, and imports for a team you choose when you make it. The connection is placed under three sources: this site ({}), that team, and you ({}). Everything it brings in is placed under the connection alone. The members of the team read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
+    // what the companies this member belongs to brought in through other members' connections: read here, nothing else
+    const sharedCard = c => pmsCard(c, r, true);
+    const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourTeams', "From your teams") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
+    if (r && r.ready) pmsSeen = r;
+    if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
+    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
+      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo5v4a', "Connecting and importing are for administrators for now. What your teams brought in is yours to read.") + '</p>' : '');
+    pmsSeen = r;
+    for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
+    // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
+    if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
+    if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
+    cnSet(r, agSeen, aiG);
+    const shelfReady = cnReady(fresh || typing);
+    ready = () => { shelfReady(); for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); }
+      if (oq.get('add') && pmsAdded !== oq.get('add') && !(d && d.open)) { pmsAdded = oq.get('add'); const b = document.createElement('button'); b.dataset.pmsopen = pmsAdded; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } };      // ?add=Stripe opens that app's window once (Genie Billing sends an administrator here)
+    // Every connector on one shelf, as the apps are (Shervin, 11 December): mixed together whatever their group, a filter
+    // that opens on All Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
+    const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
+    return appHead('PMSImporter') + about
+      + cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>'
+      + '<p class="hint pad">' + Hx('SayChooseAConnectorToAddAConnectionFromThenOnIt78sq', "Choose a connector to add a connection: from then on it stays in sync by itself. Add as many connections as you like, of the same connector or of another.")
+        + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreCanBeRequestedTheFirstRequestForOneSends9zdn', "{} more can be requested: the first request for one sends it to an administrator to have its connector built.", n(waits)) : '')
+        + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
+      + refused + list(r.connections)
+      + shared
+      + here
+      + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the ledger as private values, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
+  };

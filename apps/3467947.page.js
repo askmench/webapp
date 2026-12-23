@@ -105,3 +105,15 @@
     try { await navigator.clipboard.writeText(copy.dataset.agcopy); toast(copy.dataset.said); }
     catch (err) { const c = copy.parentNode.querySelector('code'), sel = window.getSelection(); if (c && sel) { const range = document.createRange(); range.selectNodeContents(c); sel.removeAllRanges(); sel.addRange(range); } }      // copying is blocked here: the address is selected instead
   });
+  // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
+  // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
+  // ticked there. A connection's credentials are typed into a window and sent once, and the server keeps them as private values: nothing here
+  // keeps them, and nothing the server answers holds one.
+  /* All AI Agents (Shervin, 8 December; a dashboard since 10 December, 2:16 pm: "simplified to just the view-only dashboard
+     that links to the Connectors app for managing those AI agents"). How many AI agents there are, which this member has
+     connected and how, and the way to Connectors, where every key is added, changed and removed and agents are let in.
+     Referenced in a post, @AllAIAgents still has every agent the member connected answer it (ai.js). */
+  views.agents = async () => {      // off the App Store on 12 December (Shervin): the AI apps are in Connectors, so its address leads there, an agent's sign-in included
+    location.replace(urlOf('pms') + location.search + '#aimodels');
+    return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>';
+  };

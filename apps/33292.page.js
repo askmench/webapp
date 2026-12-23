@@ -1,7 +1,6 @@
   /* ---------- the ledger in numbers ----------
      Laid out as the ledger lays it out. @stats lists its parts, each part lists what it holds, and every name, icon and
      description on the page is that user's own on the ledger. Nothing here is named by this code. */
-  const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : coverIcon(t.icon);
   const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
@@ -55,33 +54,9 @@
   // Opening one of the kinds (users, posts, follows, views, mentions, ideas) opens everything under it, down to the last
   // type, each level set in from the one above with its own count and share. Closing it closes only that one.
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('.stats details.kind') && d.open) d.querySelectorAll('details').forEach(x => { x.open = true; }); }, true);
-  let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
     s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
   let statsDrawn = '';
-  // The Apps page's search: every word typed must be in an app's name, handle or description. A heading whose apps are
-  // all hidden goes with them; Enter opens the first app left, Escape empties the box.
-  let appsQuery = '';
-  function appsFilter() {
-    const box = $('appq'); if (!box) return;
-    appsQuery = box.value; const words = appsQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    let any = 0;
-    for (const a of document.querySelectorAll('#main .shelf [data-appq]')) { const hit = words.every(w => a.dataset.appq.includes(w)); a.hidden = !hit; if (hit) any++; }
-    for (const sh of document.querySelectorAll('#main .shelf')) { const vis = !!sh.querySelector('[data-appq]:not([hidden])'); sh.hidden = !vis;
-      let h = sh.previousElementSibling; while (h && (h.matches('.sec') || h.matches('.hint'))) { h.hidden = !vis; h = h.previousElementSibling; } }
-    const none = $('appnone'); if (none) none.hidden = any > 0;
-  }
-  document.addEventListener('input', e => { if (e.target.id === 'appq') appsFilter(); });
-  document.addEventListener('keydown', e => {
-    if (e.target.id !== 'appq') return;
-    if (e.key === 'Enter') { const first = document.querySelector('#main .shelf a[data-appq]:not([hidden])'); if (first) { e.preventDefault(); first.click(); } }
-    else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; appsFilter(); }
-  });
-  /* (A chip beside Listings, Reservations, Channels, Genie Billing and People switched the project a member was in. There is
-     none any more: Shervin, 14 December 2026, 1:37 am, "we set a default project, which is not really needed. Remove that
-     functionality entirely". Apps read every connection the member reads; a connection belongs to its projects.) */
-  let wsSeen = null;
-  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
     return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a></h1></div>' + statsHtml(s); };
   async function tick() {
@@ -101,4 +76,8 @@
     }
     for (const el of document.querySelectorAll('.stats [data-pc]')) { const [k, of] = el.dataset.pc.split('|'), text = shareOf(v[k], v[of]); if (text && el.textContent !== text) el.textContent = text; }
   }
-
+  views.stats = async () => {
+    const s = await get('/api/stats');
+    ready = () => { live = setInterval(tick, s.every || 8000); };      // how often is the ledger's to say (@PlatformDefault lists it for @stats)
+    return statsPage(s);
+  };

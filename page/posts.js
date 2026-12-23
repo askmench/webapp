@@ -69,7 +69,7 @@
        each    how much of a note inside it that is open is shown before Show more, and of the ones inside those
        trail   the notes this one stands in, so none is ever shown inside itself
        said    the lines the note it stands in says of itself (@ToDo, who asked an AI): not said again in each note inside it
-       pick    what a press on Choose does, where the notes inside are what a question offers (screens.js) */
+       pick    what a press on Choose does, where the notes inside are what a question offers (apps/5736771.page.js) */
   const EMB_CARD = 280, EMB_PAGE = 1500, bodies = new Map(); let bodyNo = 0;
   const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
@@ -179,6 +179,11 @@
     const head = document.querySelector('.head'), least = head ? head.offsetHeight + 8 : 8, to = up < least && !shut ? least : up;      // what was pressed stays where it was; closed from far below its top, its line comes into view
     window.scrollBy(0, now.getBoundingClientRect().top - to); if (!e.detail) now.querySelector('[data-embt]').focus({ preventScroll: true });
   }, true);
+  // A post's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
+  // (a pointer resting on it shows that user or post). A line that references a photo or video is that photo or video,
+  // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
+  // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
+  // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
   function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the notes inside it (embedsOf); shown: those shown already
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
     let group = [], firstIn = -1, lastIn = -1;

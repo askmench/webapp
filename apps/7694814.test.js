@@ -57,7 +57,7 @@ test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden
   assert.ok(/const forReader = asker && asker\.id && !asker\.viaKey && ids\.length \? await ai\.answeredFor\(asker, ids\.map\(Number\)\)/.test(server) && /answered: forReader\.has\(Number\(r\.id\)\) \|\| undefined,/.test(server));
   assert.ok(/arg\('sources'\) \? ai\.hub\.sources\(site, me, arg\('sources'\)\)/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
   assert.ok(/does === 'aiSources' \? !!c\.post && !!c\.told && !ME\.viaKey/.test(read('page/managing.js')) && /aisources: 'aiSources'/.test(read('manage.js')) && /if \(does === 'aiSources'\) return aiSourcesOpen\(/.test(read('page/act.js')));
-  assert.ok(/\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/posts.js')) && /\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/screens.js')));
+  assert.ok(/\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/posts.js')) && /\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('apps/5736771.page.js')));
   // the switch is the Hub's own, and the window is shown at once, before anything is read
   assert.ok(/await post\('\/api\/contexthub', \{ post: x\.post, on \}\)/.test(page));
   assert.ok(/async function aiSourcesOpen\(tag, entry\) \{\n[^\n]+\n\s+const d = dialog\([^\n]+\n[^\n]+\n\s+const r = await get\('\/api\/contexthub\?sources='/.test(page), 'the window stands before the server is asked');

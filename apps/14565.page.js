@@ -149,4 +149,13 @@
     grove.stop = () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); if (seen) seen.disconnect(); grove.stop = null; };
     fit(); draw(!grove.grown); grove.grown = true;
   }
-
+  views.home = async () => {
+    const bg = SITE.background || '';
+    const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + '</div></div>';
+    // a site the ledger lists under @HomeTree opens on its own posts as a tree; with nothing to walk it opens as any other
+    const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
+    const walk = !!forest && !!forest.roots && forest.roots.length > 0;
+    if (walk) ready = () => groveStart(forest, $('grove'), grove);
+    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayNotesThatStartASequenceOnWillAppearHere1hdj', "Notes that start a sequence on {} will appear here.", SITE.name))) + '</div>'
+      + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
+  };

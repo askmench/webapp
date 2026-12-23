@@ -129,3 +129,4 @@
       const r = await sendFile(/^image\//.test(f.type) ? await smaller(f) : f, () => {}); if (r && r.ok) sent++; else bad = (r && r.error) || bad; }
     if (bad && say) { say.textContent = bad; setTimeout(render, 2500); } else render(); });
 
+ views.drive = driveView;

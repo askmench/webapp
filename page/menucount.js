@@ -1,4 +1,3 @@
-  views.tasks = tasksView;
   /* ---------- Notifications (@Notifications) ----------
      What others did that concerns the member, as the ledger holds it: tasks that name them, messages, mentions, replies to
      their posts, new followers. Opening the page marks them seen (a View User of @Notifications); the bell counts the rest. */

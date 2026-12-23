@@ -81,7 +81,7 @@ So:
 | 43017 | **Guesty** `@Guesty`<br>a PMS of Connectors | `43017.js` how Guesty is asked (was `guesty.js`)<br>tests: `43017.test.js` |
 | 3445693 | **History** `@history`<br>an app of the App Store | `3445693.page.js` its part of the page<br>`3445693.menus.js` its menus on the ledger |
 | 7676676 | **Licenses** `@Licenses`<br>an app of the App Store | `7676676.page.js` its part of the page<br>`7676676.menus.js` its menus on the ledger |
-| 3904406 | **Loops** `@Loops`<br>an app of the App Store | `3904406.js` the view written for every run of a loop (was `loops.js`)<br>`3904406.cron.js` reading the five fields of a cron expression (was `cron.js`)<br>`3904406.loopclock.js` which loops are owed a run this minute (was `loopclock.js`)<br>tests: `3904406.test.js`, `3904406.cron.test.js`, `3904406.loopclock.test.js` |
+| 3904406 | **Loops** `@Loops`<br>an app of the App Store | `3904406.js` the view written for every run of a loop (was `loops.js`)<br>`3904406.cron.js` reading the five fields of a cron expression (was `cron.js`)<br>`3904406.loopclock.js` which loops are owed a run this minute (was `loopclock.js`)<br>`3904406.page.js` its part of the page: each loop, and the views its runs left<br>tests: `3904406.test.js`, `3904406.cron.test.js`, `3904406.loopclock.test.js` |
 | 5707023 | **MCP Server** `@MCPServer`<br>an AI tool app of Connectors | `5707023.js` how an MCP server is asked (was `mcpserver.js`)<br>tests: `5707023.test.js` |
 | 3541686 | **Messages** `@Messages`<br>an app of the App Store | `3541686.js` every conversation a connection brought in (was `inbox.js`)<br>`3541686.messaging.js` what is said through a connected Twilio or WhatsApp number (was `messaging.js`)<br>`3541686.page.js` its part of the page<br>`3541686.page.conversation.js` a conversation: its menu, the thread, reactions and files<br>`3541686.menus.js` its menus on the ledger<br>tests: `3541686.test.js`, `3541686.messaging.test.js` |
 | 7664904 | **Multi Calendar** `@MultiCalendar`<br>an app of the App Store | `7664904.page.js` its part of the page |
@@ -100,20 +100,34 @@ So:
 | 20326 | **Stripe** `@Stripe`<br>a payment app of Connectors | `20326.js` how Stripe is asked (was `stripe.js`) |
 | 7691979 | **Task Mapper** `@TaskMapper`<br>an app of the App Store | `7691979.js` checkout cleaning tasks mapped to reservations (was `taskmapper.js`)<br>`7691979.page.js` its part of the page<br>`7691979.menus.js` its menus on the ledger<br>tests: `7691979.test.js` |
 | 3897375 | **Tasks** `@tasks`<br>an app of the App Store | `3897375.js` the task manager (was `tasks.js`)<br>`3897375.page.js` its part of the page<br>`3897375.page.add.js` the box that adds a task, and who a project's tasks are open to<br>`3897375.page.mass.js` several tasks chosen with their checks and changed at once<br>`3897375.page.edit.js` changing a task: its ⋯ menu and its fields<br>`3897375.menus.js` its menus on the ledger<br>tests: `3897375.answer.test.js` what a step asks for, answered on a phone<br>`3897375.dates.test.js` (was `tasksdates.test.js`) |
-| 3904955 | **Test Cases** `@TestCases`<br>an app of the App Store | `3904955.js` everything that has to hold for Mench to work, checked each time the app is opened (was `health.js`)<br>tests: `3904955.test.js` |
+| 3904955 | **Test Cases** `@TestCases`<br>an app of the App Store | `3904955.js` everything that has to hold for Mench to work, checked each time the app is opened (was `health.js`)<br>`3904955.page.js` its part of the page<br>tests: `3904955.test.js` |
 | 42935 | **Twilio** `@twilio`<br>a messaging app of Connectors | `42935.js` how Twilio is asked (was `twilio.js`)<br>tests: `42935.test.js` |
 | 20382 | **WhatsApp** `@WhatsApp`<br>a messaging app of Connectors | `20382.js` how WhatsApp is asked (was `whatsapp.js`)<br>tests: `20382.test.js` |
 | 7723776 | **Context** `@Context`<br>an app of the App Store, with Optimize Context `@OptimizeContext` | `7723776.js` any user's context: its card, the posts of context that name it, its open posts, the users linked to it; what an AI is told of it when a post names it (read by `brief.js`), the member's switch (`@ContextUntold`), and Optimize Context: a member's own posts in it rewritten by their model, read, and kept as new versions<br>`7723776.page.js` its page<br>`7723776.test.js` |
-| 3900242 | **Listings** `@Listings`<br>an app of the App Store | `3900242.menus.js` its menus on the ledger (its page is in `page/portfolio.js`) |
-| 5699101 | **People** `@People`<br>an app of the App Store | `5699101.menus.js` its menus on the ledger (its page is in `page/portfolio.js`) |
+| 3900242 | **Listings** `@Listings`<br>an app of the App Store | `3900242.page.js` its part of the page, and the window one listing opens in, from wherever it is named<br>`3900242.menus.js` its menus on the ledger |
+| 5699101 | **People** `@People`<br>an app of the App Store | `5699101.page.js` its part of the page, and the window one person opens in<br>`5699101.menus.js` its menus on the ledger |
+| 6287 | **App Store** `@apps`<br>the list every app stands under | `6287.page.js` its page, the window an app that works on a note or a source opens, and the line that keeps the site on a phone |
+| 7268 | **Duplicate Sources** `@DuplicateSources`<br>a hidden app | `7268.page.js` its part of the page |
+| 3901319 | **First Steps** `@FirstSteps`<br>a hidden app | `3901319.page.js` its part of the page |
+| 14565 | **Home** `@Home`<br>an app of the App Store | `14565.page.js` the first page of a site: its own notes as a tree, and what is new |
+| 4269 | **Login / Register** `@login`<br>a hidden app | `4269.page.js` signing in, and a new member's first profile |
+| 27238 | **Login As** `@LoginAs`<br>a hidden app | `27238.page.js` its part of the page |
+| 3895567 | **Moderation** `@moderation`<br>an app of the App Store | `3895567.page.js` its part of the page |
+| 5736771 | **Note** `@Note`, born `@Post`<br>a hidden app | `5736771.page.js` the page of a note |
+| 5736774 | **Profile** `@Profile`<br>a hidden app | `5736774.page.js` the page of a source, and the points under it |
+| 5736954 | **Recently Created** `@RecentlyCreated`<br>a hidden app | `5736954.page.js` its part of the page |
+| 3895562 | **Saved** `@saved`<br>a hidden app | `3895562.page.js` its part of the page |
+| 7256 | **Search** `@Search`<br>an app of the App Store | `7256.page.js` the box, its guide and its results |
+| 33292 | **Stats** `@stats`<br>an app of the App Store | `33292.page.js` the ledger in numbers |
+| 3895642 | **Who to Follow** `@WhoToFollow`<br>a hidden app | `3895642.page.js` its part of the page |
 
 ## Apps with no file of their own yet
 
-Their code is in the shared files: their screens in `page/screens.js` and the parts of `page/`, what the server answers
-for them in `server.js` and `portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
+Their code is in the shared files: the parts of `page/`, and what the server answers for them in `server.js` and
+`portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
 one app at a time (see "Taking an app out of the shared files" in `AGENTS.md`).
 
-`1727532` Check My · `1637076` Community · `7268` Duplicate Users · `3901319` First Steps · `14565` Home · `44184` JSON · `4269` Login / Register · `7291` Logout · `3895567` Moderation · `42819` New User · `5736771` Post · `31911` Post Editor · `5736774` Profile · `5736954` Recently Created · `3895562` Saved · `7256` Search · `33292` Stats · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` User Editor · `3895642` Who to Follow
+`1727532` Check My · `1637076` Community · `44184` JSON · `7291` Logout · `42819` New User · `31911` Post Editor · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` User Editor
 
 ## From an id to its app
 

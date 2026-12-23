@@ -554,3 +554,4 @@
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-tno]').focus();
     });
   }
+  views.tasks = tasksView;
