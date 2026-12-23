@@ -11,8 +11,9 @@ const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();       
 const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c${again ? ' JOIN mench.users u ON u.id = c.user_in' : ''} WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${USER} AND c.user_in IS NOT NULL`;
 const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`;
 
-/* sources   [{ handle, name, cover, bio, under: [[parent, place, value]] }]: each written once, as `by` (the site itself where it names nobody), under those
-   links     [[parent, child, place, value]]: each placed once
+/* sources   [{ handle, name, cover, bio, under: [[parent, place, value]], by }]: each written once, as `by` (its own, else that of them all; the site itself where it names nobody), under those
+   links     [[parent, child, place, value, instead]]: each placed once. `instead`, a source that stands under that parent now:
+             the link takes the place of its link, in one chain, and where it no longer stands there nothing is written
    changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the source
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do
    A parent or a child is the handle a source was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
@@ -24,9 +25,9 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   if (!sources.length && !links.length && !changes.length) return { users: 0, links: 0, changes: 0 };
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const heldNow = async run => new Set(sources.length ? (await run(HELD(again), [[...new Set(sources.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.by, u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], x[4]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1], x[4]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
-  const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
+  const placed = links.map(([p, c, num, value, instead]) => ({ p, c, num, value, instead })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the sources whose description still says what is no longer so, each with what it is to say
   const untrue = async run => (changes.length ? await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1::bigint[])`, [changes.map(c => idOf(c.handle)).filter(Boolean)]) : [])
     .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
@@ -36,19 +37,23 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   try {
     await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
     const have = await heldNow(run), author = idOf(by) || creator;
-    const place = async (parent, child, num, value) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, parent, child, num ?? null, value ?? null]); made.links++; };
+    const place = async (parent, child, num, value, as = author) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, as, INCLUDE, parent, child, num ?? null, value ?? null]); made.links++; };
+    const moved = async (parent, was, child, num, value) => {      // written over the link that is there, whose place it keeps where none is given
+      const [l] = await run(`SELECT l.id, l.num FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [parent, was, INCLUDE]);
+      if (!l) return;
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, author, INCLUDE, parent, child, num ?? l.num ?? null, value ?? null, l.id]); made.links++; };
     const later = [];                                        // a parent that is itself written further down the list
     for (const u of sources) {
       if (have.has(low(u.handle))) continue;
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+      const as = (u.by && idOf(u.by)) || author, [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, as, USER, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
       known[low(u.handle)] = N(id); have.add(low(u.handle)); made.users++;
-      for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
+      for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value, as); else later.push({ p, c: N(id), num, value, says: u.handle, as });
     }
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {
       const p = idOf(x.p), c = idOf(x.c);
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such source');
-      else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value); ever.add(p + ':' + c); }
+      else if (!ever.has(p + ':' + c)) { if (x.instead) await moved(p, idOf(x.instead), c, x.num, x.value); else await place(p, c, x.num, x.value, x.as); ever.add(p + ':' + c); }
     }
     for (const u of await untrue(run)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, author, USER, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim()]); made.changes++; }
     await client.query('COMMIT'); for (const u of sources) heard(u.handle);      // looked for and not there a moment ago: it is now

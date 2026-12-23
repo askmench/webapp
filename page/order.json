@@ -110,6 +110,7 @@
  "apps/3900164.page.connections.js",
  "page/words.js",
  "page/shell.js",
+ "page/wholemenu.js",
  "page/inview.js",
  "page/current.js",
  "page/lists.js",

@@ -20,29 +20,12 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* Pins: the users and posts a member pinned in their own left menu, under its apps. A user is its picture, its name and
-     the number of posts it wrote; a post is its hashtag alone and the number of posts in the tree it leads to. A press
-     opens it. They are added and taken out in the menu's own window (the cog). */
-  const pins = { rows: null, at: '' };
-  const pinRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
-    : '<li><a href="/' + esc(x.hashtag) + '" title="#' + esc(x.hashtag) + '">' + icon('hashtag') + '<span>' + esc(x.hashtag) + '</span><b>' + n(x.count) + '</b></a></li>';
-  function pinsDraw() {
-    let box = $('pins');
-    if (box) box.hidden = true;
-    return;                                                   // (pins stand among the menu's entries, in the one order)
-    if (!ME) { if (box) box.hidden = true; return; }
-    if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'pins'; box.className = 'sugg recent pins'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
-    const key = pulseSeen + ':' + ME.handle;
-    if (pins.at !== key) { pins.at = key; get('/api/pins').then(r => { if (r && r.pins) { pins.rows = r.pins; pinsDraw(); } }).catch(() => {}); }
-    box.setAttribute('aria-label', Tx('SayPinned', "Pinned"));
-    box.innerHTML = pins.rows && pins.rows.length ? '<h2><a href="#" data-menuedit>' + icon('thumbtack') + '<span>' + Hx('SayPinned', "Pinned") + '</span></a></h2><ul>' + pins.rows.map(pinRow).join('') + '</ul>' : '';
-    box.hidden = !box.innerHTML;
-  }
   /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
      site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
      here, a few lines each, after everything else in the menu. */
-  const wdg = { at: '', list: null };
-  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
+  const wdg = { at: '', list: null, read: null };      // `read`: the widgets on their way, for a page that says which are on
+  // (until the list has come, and for a visitor, who has none, Who to Follow is as the site has it: SITE.menu.foot)
+  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : key !== 'whotofollow' || !SITE.menu || !!SITE.menu.foot; };
   // Each widget stands where this member put it in the Left Menu Editor: the three drawn by their own code and the
   // ones drawn here are all boxes of the menu's one column, so each is given its place there, after everything
   // else in the menu.
@@ -53,12 +36,11 @@
     if (!box) { box = document.createElement('div'); box.id = 'wdg'; box.className = 'wdg'; }
     if (rail.lastElementChild !== box) rail.appendChild(box);      // after everything else in the menu
     const key = pulseSeen + ':' + ME.handle + ':' + location.host;
-    if (wdg.at !== key) { wdg.at = key; get('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }).catch(() => {}); }
+    if (wdg.at !== key) { wdg.at = key; wdg.read = get('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); if (!sug.all && wdgOn('whotofollow')) sugLoad(); else sugDraw(); widgetsDraw(); } }).catch(() => {}); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
     box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + esc(w.name) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
     box.hidden = !box.innerHTML;
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
      picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
      all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number ends the line, at
@@ -77,11 +59,7 @@
     box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span></a><b>' + n(rc.total) + '</b></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
     box.hidden = !box.innerHTML;
   }
-  const recentSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('RecentlyCreated'), on: !show }).catch(() => null);
-    if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
   document.addEventListener('click', async e => {
-    if (e.target.closest('[data-recenton]')) { e.preventDefault(); return recentSet(true); }
     const more = e.target.closest('[data-recentmore]');
     if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/created?n=50&before=' + encodeURIComponent(more.dataset.recentmore)).catch(() => null);
       if (!r || !r.rows) { more.disabled = false; return; }

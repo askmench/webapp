@@ -102,6 +102,8 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     inAfter(tag, what, snooze ? new Date(Date.now() + Number(snooze.dataset.insnooze) * 36e5).toISOString() : '');
   });
+  // a conversation marked done or snoozed waits for no reply any more: the count beside Waiting follows at once
+  const noWait = (row, bx) => { if (row && row.waits) { row.waits = undefined; if (bx) bx.waits = Math.max(0, (bx.waits || 0) - 1); } };
   // what a mark changes in the list beside, at once, then the conversation drawn again
   function inAfter(tag, what, until) {
     const row = msgSide.rows.get(tag), bx = msgSide.box;
@@ -109,7 +111,7 @@
       if (what === 'read' || what === 'unread') row.read = what === 'read';
       if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
       if (what === 'star' || what === 'unstar') row.starred = what === 'star';
-      if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
+      if (what === 'snooze') { row.snoozed = until; row.done = false; noWait(row, bx); if ((chatState.status === 'pending' || chatState.status === 'waiting') && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
       if (what === 'unsnooze') row.snoozed = undefined;
     }
     toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
@@ -347,6 +349,7 @@
       toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
       // shown at once: its row leaves the list it was in (or stays, marked, where the list holds both), and the counts follow
       const tag = done.dataset.indone, row = msgSide.rows.get(tag), bx = msgSide.box;
+      if (on) noWait(row, bx);
       if (row) { if (chatState.status === 'all') row.done = on; else msgSide.rows.delete(tag); }
       if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); if (chatState.status !== 'all') bx.matching = Math.max(0, (bx.matching || 0) - 1); }
       sideDraw(true, true);
@@ -363,6 +366,7 @@
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
     const row = msgSide.rows.get(tag), bx = msgSide.box;
+    if (on) noWait(row, bx);
     if (row) { row.snoozed = undefined; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
     if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); }
     sideDraw(true, true); menuNumsAt = 0; menuNums(true); render();

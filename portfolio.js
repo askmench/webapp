@@ -1787,12 +1787,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     log('[portfolio] member ' + me.id + ' made ' + made + ' Channels tasks in @' + ws + ' (' + had + ' open already)');
     return { ok: true, made, had, fine, workspace: ws };
   }
-  // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
+  // The counts of an app, for the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
-    if (!st) return 0;
+    if (!st) return ['licenses', 'exposure', 'ratings'].includes(what) ? null : 0;      // (a share of nothing is no number)
     if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing
-    if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license
+    // Licenses: the share of the listings that count with a license, and how many of them have none, or one that has expired
+    if (what === 'licenses' || what === 'unlicensed') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? (what === 'licenses' ? r.percent : r.missing + r.expired) : null; }
     if (what === 'reservations') {
       // Confirmed reservations that will check out in the future: every guest staying now and every guest still to arrive, of the
       // listings Genie is on for. A guest checking out today has left by the count's reckoning, as a night count has it; a stay

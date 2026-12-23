@@ -45,7 +45,7 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('./born');
-module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null }) => {
+module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, leftMenus = null }) => {
   const { Say, Refuse } = pub;
   const admin = me => { if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that")); };
 
@@ -166,7 +166,8 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       if (!me.admin && born.kept(handle)) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", handle));
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' })]);
       const out = { ok: true, id: N(id), handle, chains: 1 };
-      if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.chains += c.copied; }
+      if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.chains += c.copied;
+        if (leftMenus) out.chains += await leftMenus.copy(run, { domain: site.id, by: me.id, from: N(from.id), to: { id: N(id), name: typed.name } }); }      // a site's copy has a left menu of its own, that says the same (leftmenu.js copy)
       return out;
     });
     const u = body.under;
@@ -192,9 +193,11 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherSourcesTooManyToCopyA44ej', "@{} has more than {} links to other sources: too many to copy at once", fromHandle, COPY_MOST));
     const swap = x => (N(x) === from ? to : N(x));
     const live = new Set((await run(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.type, l.user_in, l.user_out]).map(N))]])).map(r => N(r.id)));
+    const held = leftMenus ? await leftMenus.sources(run) : new Set();      // the sources that keep a left menu: each belongs to one site
     const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
     for (const l of links) {
       if (views.has(N(l.type))) { out.notCopied.views++; continue; }
+      if (N(l.user_in) === from && held.has(N(l.user_out))) continue;
       if (![l.type, l.user_in, l.user_out].map(N).every(x => x === from || live.has(x))) { out.notCopied.gone++; continue; }      // its other end, or its type, is no longer a user
       if (CONTACT.includes(N(l.user_in)) && N(l.user_out) === from) { out.notCopied.contact++; continue; }
       if (SECRET.includes(N(l.user_in)) || (l.value && await hidden(l))) { out.notCopied.private++; continue; }

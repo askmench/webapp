@@ -19,9 +19,8 @@
 //   @Uneditable              a field that is shown and not changed here
 //   @HTMLInputTypes          how each data type is typed in: the value of the link that lists the type there
 //   @UniversalDynamicInputs  fields every user has
-//   @DataMenuApps            a field answered by checking apps: the site's default left menu (leftmenu.js checklist),
-//                            kept as the follows and blocks of the user whose profile it is, and changed by holders of
-//                            the superpower of Ideation alone
+//   @DataMenuApps            a site's left menu: said here, how much it holds, and changed in a window of its own
+//                            (leftmenu.js, page/leftmenueditor.js: one editor for every menu)
 //
 // Who reads and writes a profile: the user itself and administrators, as with the rest of the editor. A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
@@ -99,19 +98,16 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
     const most = Math.max(10, Math.min(MOST, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MOST));
     const kept$ = new Set([...contact, ...kept].map(N)), called = await made('every name of the fields ' + fids.join(' '), () => sources.called(q, fids)), secret = f => kept$.has(f.id) || SECRETISH.test([f.name, f.handle, ...(called.get(f.id) || [])].join(' '));
-    const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a field answered by checking apps
+    const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a site's left menu
     const ready = [];
     for (const f of fields) {
       const ts = typed.filter(t => N(t.field) === f.id), t = ts.find(x => [SINGLE, MULTI].includes(N(x.type))) || ts[0];
       if (!t) continue;                                        // not placed under a data type: the ledger has not said how it is answered
       if (ready.length >= most) break;
       const type = N(t.type), choice = type === SINGLE || type === MULTI;
-      if (menuType && type === menuType) {                       // the apps of a left menu, each checked or not (leftmenu.js checklist)
-        const got = await menu.options(run, me, u, site).catch(e => { console.error('[profiles] the menu\'s apps were not read: ' + e.message); return null; });
-        if (!got) continue;
-        const options = Array.isArray(got) ? got : got.apps, widgets = Array.isArray(got) ? [] : got.widgets || [];      // the apps, and the widgets, each in the site's order
-        ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: true, input: '', hint: '', required: false, locked: !me.admin, kept: false,
-          options, widgets, values: [], on: options.some(o => o.on), links: [] });
+      if (menuType && type === menuType) {                       // a site's left menu: what it holds, for whoever may change it to open its window
+        const holds = await menu.of(run, me, u).catch(e => { console.error('[profiles] the left menu was not read: ' + e.message); return null; });
+        if (holds) ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: false, input: '', hint: '', required: false, locked: !holds.may, kept: false, options: [], values: [], on: holds.apps > 0, links: [], holds: { site: holds.site, apps: holds.apps, widgets: holds.widgets } });
         continue;
       }
       if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
@@ -179,8 +175,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // what the page is sent: the profile without the ids of its links to options (those are the server's to find again)
   const shown = p => ({ count: p.count, kept: p.kept || undefined, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
     fields: x.fields.map(f => ({ id: f.id, handle: f.handle, name: f.name, cover: f.cover, about: f.about, type: f.type, kind: f.kind, multi: f.multi || undefined, input: f.input, hint: f.hint, required: f.required || undefined,
-      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })),
-      widgets: f.kind === 'menu' ? (f.widgets || []).map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })) : undefined })) })) });
+      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })), holds: f.holds })) })) });
 
   // Whether a value fits its data type: said in words when it does not.
   function fits(type, value, name) {
@@ -203,20 +198,9 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const id = N(u.id), now = await of(run, me, u, site), fields = new Map(now.profiles.flatMap(p => p.fields).map(f => [f.id, f]));
     const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
     const toPms = [];                                          // what is changed of something a PMS keeps: sent there
-    const menus = [];                                          // a left menu's apps checked or not: written once nothing is left to ask
     for (const [key, got] of Object.entries(body.fields).slice(0, MOST)) {
       const f = fields.get(N(key));
-      if (!f || f.locked || !got || typeof got !== 'object') continue;
-      if (f.kind === 'menu') {
-        // the apps checked, in the order the page has them, and the widgets on, in theirs
-        const order = [...new Set((Array.isArray(got.options) ? got.options : []).map(N))].filter(o => f.options.some(x => x.id === o)), want = new Set(order);
-        const widgetsOn = Array.isArray(got.widgets) ? [...new Set(got.widgets.map(N))].filter(o => (f.widgets || []).some(x => x.id === o)) : (f.widgets || []).filter(w => w.on).map(w => w.id);
-        if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one app", f.name));
-        for (const o of f.options) if (o.on && !want.has(o.id)) lost.push(f.name + ': ' + o.name);      // an app taken out of the menu is asked about once more
-        for (const w of f.widgets || []) if (w.on && !widgetsOn.includes(w.id)) lost.push(f.name + ': ' + w.name);      // and so is a widget turned off
-        menus.push({ f, want, order, widgetsOn });
-        continue;
-      }
+      if (!f || f.locked || f.kind === 'menu' || !got || typeof got !== 'object') continue;
       if (f.kind === 'choice') {
         const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
         if (!f.multi && want.size > 1) throw new Say(Sx('SayTakesOneAnswer984o', "{} takes one answer", f.name));
@@ -256,9 +240,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
     const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;
-    let menued = 0;
-    for (const m of menus) menued += await menu.save(run, site, me, u, m.f.options, m.want, { order: m.order, widgets: m.f.widgets || [], widgetsOn: m.widgetsOn });
-    return add.length + new Set(gone).size + sent + menued;
+    return add.length + new Set(gone).size + sent;
   }
 
   // What the ledger holds of all this, said once when the server starts: each profile, the dynamic users it is for, its
@@ -271,7 +253,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         (SELECT string_agg(tu.handle || ':' || t.user_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.users tu ON tu.id = t.user_in WHERE t.user_out = c.user_out AND t.user_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.users pu ON pu.id = p.user_out JOIN mench.links c ON c.user_in = p.user_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.users cu ON cu.id = c.user_out
       WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('p')}, ${ledgerOrder.UNDER('c')}`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
-    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // a site's Default Left Menu is a list of apps to check
+    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;
     for (const r of rows) { const e = by.get(r.profile) || { users: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.users.push('@' + r.handle); continue; }
       if (!r.field) continue;

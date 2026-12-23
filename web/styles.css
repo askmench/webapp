@@ -151,7 +151,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); font-weight: 500; z-index: 30; }      /* a long one wraps as a card, a short one is the pill it was */
 .tabbar, .mhead { display: none; }
 
-@media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, var(--page)); } .rail { align-items: center; padding-inline: 6px; } .nav a > span:last-child, .rail .brand > span:not(.av), .me div, .btn.big span { display: none; } .nav a { padding: 12px; } .btn.big { width: 50px; padding: 0; } }
+@media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, var(--page)); } }      /* here the menu is its icons whatever the member keeps: minimized (body.folded), below */
 @media (max-width: 690px) {
   .shell { display: block; } .rail { display: none; } .main { border: 0; padding-bottom: 120px; }
   .mhead { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 6; height: 50px; padding: 0 14px; background: var(--bg); }
@@ -175,7 +175,6 @@ i.far, i.fas { width: 1.25em; text-align: center; }
   .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / 5.5); scroll-snap-align: start; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
   .tabbar .cvi { width: 24px; height: 24px; }
-  #tabbar .mnum:not(.new) { display: none; }      /* in the bar only what is new is counted: a pin's own number stays in the wide menu */
   .now .text { font-size: 20px; }
 }
 @media (min-width: 480px) and (max-width: 690px) { .tabstrip > a, .tabstrip > .tabcog { flex-basis: calc(100% / 7.5); } }
@@ -465,8 +464,6 @@ body.at-home .rail .brand { visibility: hidden; }
 
 /* ---------- the sheet of a post ---------- */
 /* a sheet takes all the room beside the menu; the table scrolls inside its own box, so its first row and first column stay in sight */
-body.wide .shell { grid-template-columns: var(--menu) minmax(0, 1fr); justify-content: stretch; }
-@media (max-width: 960px) { body.wide .shell { grid-template-columns: 76px minmax(0, 1fr); } }
 .sheethead { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .sheethead h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
 .sheethead p { margin: 0 0 6px; max-width: 70ch; }
@@ -1146,7 +1143,6 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .sugg b, .sugg small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sugg .btn.small { flex: none; min-height: 28px; padding: 0 12px; font-size: 12.5px; }
 .sugg.page { margin: 0; padding: 4px 16px 30px; border: 0; max-width: 520px; } .sugg.page h2 { display: none; } .sugg.page .av { width: 40px; height: 40px; font-size: 15px; } .sugg.page b { font-size: 15px; } .sugg.page small { font-size: 13px; } .sugg.page li a { padding: 8px 6px; } .sugg.page .btn.small { min-height: 34px; padding: 0 16px; font-size: 14px; }
-@media (max-width: 960px) { .rail .sugg { display: none; } }
 body.lit .rail .sugg { display: none; }
 
 /* The notes inside a note (posts.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
@@ -1454,7 +1450,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 
 /* ---------- tasks: the app @tasks ---------- */
 /* the workspaces down the left, the list beside them; on a narrower screen the workspaces become a row of chips */
-.tasks { display: grid; grid-template-columns: 216px minmax(0, 1fr); align-items: start; }
+.tasks { display: grid; grid-template-columns: 241px minmax(0, 1fr); align-items: start; }
 .tadd .err, .tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
 .twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
@@ -1770,13 +1766,11 @@ body.folded .railtools .foldic { transform: scaleX(-1); }      /* the fold's pic
 .railtools button:hover { background: var(--hover); color: var(--ink); }
 .railtools .ic { width: 20px; height: 20px; }
 body.folded .shell { grid-template-columns: 76px minmax(0, var(--page)); }
-body.folded.wide .shell { grid-template-columns: 76px minmax(0, 1fr); }
 body.folded .rail { align-items: center; padding-inline: 6px; }
 body.folded .nav a > span:last-child, body.folded .rail .brand > span:not(.av), body.folded .me div, body.folded .btn.big span, body.folded .rail .sugg, body.folded .railtools span { display: none; }
 body.folded .nav a { padding: 12px; }
 body.folded .btn.big { width: 50px; padding: 0; }
 body.folded .railtools button { padding: 12px; }
-@media (max-width: 960px) { .railtools [data-fold] { display: none; } .railtools span { display: none; } .railtools button { padding: 12px; } }
 .mtheme { margin-left: auto; padding: 8px; border-radius: 999px; color: var(--muted); }
 .mtheme .ic { width: 20px; height: 20px; }
 .tdescsec h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1826,11 +1820,11 @@ body.folded .railtools button { padding: 12px; }
 }
 
 /* ---------- messages in two columns, as tasks: every conversation, and the open one ---------- */
-.mcols { display: grid; grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
-.mside { position: sticky; top: 61px; max-height: calc(100vh - 61px); overflow-y: auto; border-right: 1px solid var(--line); }
+.mcols { display: grid; grid-template-columns: 365px minmax(0, 1fr); align-items: start; }
+.mside { position: sticky; top: 61px; max-height: calc(100dvh - 61px); overflow-y: auto; border-right: 1px solid var(--line); }
 .mside .chats a { padding: 10px 14px; }
 .mside .chats a[aria-current="page"] { background: var(--soft); }
-.mmain { min-width: 0; min-height: calc(100vh - 61px); display: flex; flex-direction: column; }
+.mmain { min-width: 0; min-height: calc(100dvh - 61px); display: flex; flex-direction: column; }
 .mmain .chatsend { margin-top: auto; }
 .mnone { margin: auto; max-width: 380px; padding: 40px 20px; display: grid; justify-items: center; gap: 8px; text-align: center; }
 .mnone > .ic { width: 34px; height: 34px; color: var(--muted); }
@@ -1838,7 +1832,6 @@ body.folded .railtools button { padding: 12px; }
 .mback { display: none; }
 .aitag { display: inline-block; padding: 0 5px; border-radius: 4px; font: 600 10.5px/16px var(--font); font-style: normal; color: var(--muted); border: 1px solid var(--line); vertical-align: 2px; }
 .msgwhen .ic { width: 11px; height: 11px; vertical-align: -1px; }
-@media (max-width: 900px) { .mcols { grid-template-columns: 280px minmax(0, 1fr); } }
 @media (max-width: 690px) {
   .mcols { grid-template-columns: minmax(0, 1fr); }
   .mcols.open .mside, .mcols:not(.open) .mmain { display: none; }
@@ -1889,6 +1882,7 @@ body.bare .main { border: 0; padding-bottom: 0; min-height: 100vh; }
 .lonely .powered { margin-top: 28px; }
 .signin.solo .btn.big { width: 100%; padding: 0 18px; }
 body.lit .railtools button { color: inherit; opacity: .9; }
+body.lit .railtools button:hover, body.lit .railtools button:focus-visible { background: rgba(255, 255, 255, .16); color: inherit; opacity: 1; }      /* a veil, as an entry of the menu has: its words are white here */
 
 /* a cover that is a picture or an emoji, where an icon would stand */
 .cvi { width: 1.15em; height: 1.15em; border-radius: 4px; object-fit: cover; vertical-align: -0.2em; }
@@ -1911,6 +1905,9 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .dph { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .dph .dpn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .dph .dpn b { font-weight: 500; }
+/* a site's left menu, in its settings: what it holds, and the button that opens its window */
+.dpmenu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+.dpmenu .btn { white-space: nowrap; }
 .dph .dpm { color: var(--muted); font-size: 11px; display: inline-flex; }
 .dph .dpm .ic { width: 11px; height: 11px; }
 .dpf > small { color: var(--muted); font-size: 13px; line-height: 1.4; }
@@ -1923,40 +1920,6 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .dpo input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .dpo input:disabled + span { opacity: .55; cursor: default; }
 .dpf .field[disabled] { background: var(--soft); color: var(--muted); }
-/* a site's Default Left Menu, in its profile: one app a line, with a box to check, two columns, in a box that scrolls */
-/* A site's Default Left Menu: the apps, then the widgets, each in two lists side by side, what is in the menu (in its
-   order, dragged by the grip at a row's left edge) and what can be added; one under the other on a phone */
-.dpmenu { display: grid; gap: 10px; min-width: 0; }
-.dpmc { margin: 0; font-size: 12.5px; }
-.dpmg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
-.dpmcol { display: grid; grid-template-rows: auto 1fr; gap: 4px; min-width: 0; }
-.dpmh { font-size: 12.5px; font-weight: 600; }
-.dpmh .dim { font-weight: 400; }
-.dpmlist { list-style: none; margin: 0; padding: 4px; min-height: 38px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; }
-.dpmi { position: relative; height: 30px; border-radius: 6px; font-size: 13.5px; }
-.dpmi label { display: flex; align-items: center; gap: 8px; height: 100%; min-width: 0; padding: 0 8px; cursor: pointer; }
-.dpmon .dpmi label { padding-left: 18px; }
-.dpmi:hover { background: var(--hover); }
-.dpmi input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
-.dpmi input:disabled, .dpmi:has(input:disabled) label { cursor: default; }
-.dpmi:has(input:disabled) { opacity: .7; }
-.dpmic { flex: none; width: 18px; display: grid; place-items: center; color: var(--muted); }
-.dpmic .ic, .dpmic i { width: 14px; height: 14px; font-size: 14px; }
-.dpmic img, .dpmic .cvi, .dpmic .av { width: 16px; height: 16px; border-radius: 4px; font-size: 9px; }
-.dpmn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dpmnone { padding: 6px 8px; font-size: 12.5px; }
-/* a row in the menu can be moved: a mouse takes hold anywhere on it, and the dots at its left edge say so (as in the Left Menu Editor) */
-.dpmon .dpmi:not(:has(input:disabled)) { cursor: grab; user-select: none; -webkit-user-select: none; }
-.dpmon .lmegrip { position: absolute; left: 0; top: 0; z-index: 1; width: 16px; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
-.dpmon .lmegrip::before { content: ""; position: absolute; left: 4px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
-.dpmon .dpmi:hover .lmegrip, .dpmon .lmegrip:focus-visible, .dpmon .dpmi.dragging .lmegrip { opacity: .8; }
-@media (hover: none) { .dpmon .lmegrip { opacity: .55; } }
-.dpmon .dpmi.dragging { background: var(--soft); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgba(0, 0, 0, .14); z-index: 2; }
-.dpmdrag, .dpmdrag .dpmon .dpmi, .dpmdrag .dpmon .dpmi label, .dpmdrag .lmegrip { cursor: grabbing; }
-.dpmdrag .dpmon .dpmi:not(.dragging) { background: none; }
-.dpmon .dpmi.dpmnew { animation: lmeblink .8s ease-in-out 3; }
-@media (prefers-reduced-motion: reduce) { .dpmon .dpmi.dpmnew { animation: none; background: var(--yellow-soft, #fde68a); } }
-@media (max-width: 690px) { .dpmg { grid-template-columns: minmax(0, 1fr); } .dpmlist { max-height: 40dvh; } .dpmon .lmegrip { width: 24px; } .dpmon .lmegrip::before { left: 8px; } .dpmon .dpmi label { padding-left: 26px; } }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
 /* a team under another stands in from it in the menus that put a task in one */
 .tpop.ddmenu [data-tpws], .tmws [data-tmws] { padding-left: calc(10px + var(--d, 0) * 16px); }
@@ -1984,6 +1947,13 @@ dialog.sortdlg { width: min(520px, calc(100vw - 24px)); height: calc(100dvh - 24
    sheet alone takes the whole screen, over the menu, with its back arrow. */
 body.folded .shell { grid-template-columns: 76px minmax(0, calc(var(--menu) + var(--page) - 76px)); }
 @media (max-width: 960px) { body.folded .shell { grid-template-columns: 76px minmax(0, var(--page)); } }
+/* Messages and Tasks go on into the empty space at their right : the menu and the page's
+   left edge stand where they do on every page, and the page grows to 24px from the window's edge, or to 1180px. */
+@media (min-width: 961px) {
+  body.roomy .shell { justify-content: start; margin-left: max(0px, calc((100% - var(--menu) - var(--page)) / 2)); grid-template-columns: var(--menu) minmax(0, min(1180px, 100% - var(--menu) - 24px)); }
+  body.roomy.folded .shell { grid-template-columns: 76px minmax(0, min(1104px + var(--menu), 100% - 100px)); }
+}
+@media (min-width: 810px) and (max-width: 960px) { body.roomy .shell, body.roomy.folded .shell { justify-content: start; margin-left: calc((100% - 76px - var(--page)) / 2); grid-template-columns: 76px minmax(0, calc(100% - 100px)); } }
 body.full .rail, body.full .tabbar, body.full .mhead { display: none; }
 body.full .shell { display: block; }
 body.full .main { border: 0; max-width: none; }
@@ -2415,17 +2385,21 @@ details.tcg[open] { margin-bottom: 18px; }
 .rlock .ic, .rlock i { width: 11px; height: 11px; font-size: 11px; }
 .rlockbub { position: fixed; z-index: 80; max-width: 300px; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13.5px; line-height: 1.4; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 
-/* The second menu: as wide as the member keeps it, and scrolling on its own when it is taller than the window */
+/* The second menu: as wide as the member keeps it, and scrolling on its own when it is taller than the window.
+   Until a member drags its edge it is 241px in Tasks and 365px in Messages, and there it gives way, down to 240px, while the
+   conversation beside it has less than 480px. A width of the member's own leaves the page 360px. */
 .tasks, .mcols { position: relative; }
 .sgrip { display: none; }
 @media (min-width: 861px) {
-  .tasks:not(.f2) { grid-template-columns: var(--side-w, 216px) minmax(0, 1fr); }
-  .tasks:not(.f2) > .sgrip { display: block; left: calc(var(--side-w, 216px) - 4px); }
+  .tasks { --side: min(var(--side-w, 241px), 100% - 360px); }
+  .tasks:not(.f2) { grid-template-columns: var(--side) minmax(0, 1fr); }
+  .tasks:not(.f2) > .sgrip { display: block; left: calc(var(--side) - 4px); }
 }
-@media (min-width: 901px) {
-  .mcols:not(.f2) { grid-template-columns: var(--side-w, 340px) minmax(0, 1fr); }
-  .mcols:not(.f2) > .sgrip { display: block; left: calc(var(--side-w, 340px) - 4px); }
+@media (min-width: 691px) {
+  .mcols { --side: min(var(--side-w, max(240px, min(365px, 100% - 480px))), 100% - 360px); }
+  .mcols:not(.f2) { grid-template-columns: var(--side) minmax(0, 1fr); }
 }
+@media (min-width: 901px) { .mcols:not(.f2) > .sgrip { display: block; left: calc(var(--side) - 4px); } }
 .sgrip { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; touch-action: none; }
 .sgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
 .sgrip:hover::after, .sgrip.on::after, .sgrip:focus-visible::after { background: var(--blue, #1d9bf0); }
@@ -3002,28 +2976,32 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .pfl[data-pfone] { cursor: pointer; }
 
-/* ---------- the number beside each entry of the left menu ----------
-   Open, each entry takes the menu's whole width and its number stands at the right edge, plain and gray; what is new
-   (notifications, messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
-   icon (below). In a phone's bar only what is new is shown. The bell's own badge on the icon is the folded menu's and the bar's. */
+/* ---------- the number beside an entry of the left menu: what waits there ----------
+   Open, each entry takes the menu's whole width and its number stands at the right edge, plain and in the ink of the names;
+   an entry with nothing waiting has none. Folded to its icons, the number stands just right of the icon (below). In a phone's
+   bar it stands on the icon. The bell's own badge on the icon is the bar's. */
 #nav a { width: 100%; }
 #nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned user's picture is the size of the icons around it, so its row is as tall as the others */
-.mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* Every number in the menu is the same quiet gray, a count of what is new included */
+.mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mnum[hidden] { display: none; }
 #nav .nbadge { display: none; }
-/* Minimized, the number stands just right of the icon, on the icon's own line, in the open menu's gray. Until then it
-   was a pill on the icon's top corner. The entries take the minimized menu's whole width, so an entry's hover holds its
-   number as the open menu's does, and each icon stays where it stood, centred under the logo. The numbers start at one
-   place, in a column, and a 0 shows as it does open. They are a little smaller than open, 10.5 of the row's 15 (.7em),
-   grow no larger than 10.5px with a larger text size, and use the font's own digits, a little narrower than the open
-   menu's even ones (they stand in no column to the right), so the widest four characters (888K) end before the page's
-   border line. They are out of the line's flow, so a row is as tall as ever. */
+/* Minimized, the number stands just right of the icon, on the icon's own line, as the open menu has it. The entries take the minimized menu's whole width, so an
+   entry's hover holds its number as the open menu's does, and each icon stays where it stood, centred under the logo.
+   The numbers start at one place, in a column. They are a little smaller than open,
+   10.5 of the row's 15 (.7em), grow no larger than 10.5px with a larger text size, and use the font's own digits, a
+   little narrower than the open menu's even ones (they stand in no column to the right), so the widest four
+   characters (888K) end before the page's border line. They are out of the line's flow, so a row is as tall as ever. */
 body.folded #nav { align-self: stretch; }
 body.folded #nav a { width: 100%; padding-left: 22px; }
 body.folded #nav .mnum { position: absolute; top: 0; bottom: 0; left: 42.5px; margin: 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
 body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
-#tabbar .mnum.new { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; box-sizing: border-box; }
+#tabbar .mnum { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; box-sizing: border-box; }
+
+/* resting on an entry: its name where the menu shows none, what waits there, and how many there are in all */
+.railtip { position: fixed; z-index: 60; display: grid; gap: 2px; max-width: 290px; padding: 9px 13px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, .14); font-size: 13.5px; line-height: 1.35; pointer-events: none; animation: railtip .12s ease-out; }
+.railtip > b { font-size: 14.5px; }
+@keyframes railtip { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .railtip { animation: none; } }
 
 /* ---------- the left menu, tighter ----------
    Open, an entry is 15px with a 17px icon and five pixels of air above and below (32px a row where it was 39px), so the
@@ -3094,7 +3072,7 @@ body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #f
 /* On a site with a picture behind it, the menu's numbers are white like its words, with the same light shadow: not the rail's
    heavy glow, which sat around them like a dark patch. Folded, on an icon's corner, a white chip */
 body.lit #nav .mnum { color: var(--menu-ink); text-shadow: var(--menu-edge); }
-body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
+body.lit #tabbar .mnum { background: #fff; color: #000; text-shadow: none; }
 .pageload.small { min-height: 30vh; }
 /* Search, while it reads: a block in place of the guide that says what is looked for, and, above results already shown, one
    line saying the same while those results wait, dimmed. Its spinner shows at once. */
@@ -3301,10 +3279,6 @@ dialog.dlg.fdlg { width: min(440px, calc(100vw - 24px)); }
 .railtools .mcog .ic { width: 17px; height: 17px; }
 .railtools .mcog i { font-size: 17px; }
 body.folded .railtools .mcog { display: none; }
-@media (max-width: 960px) { .railtools .mcog { display: none; } }
-.mmic { display: inline-flex; width: 20px; justify-content: center; flex: none; }
-.mmic .ic { width: 15px; height: 15px; }
-.mmic .cvi { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; }
 .mmnone { padding: 8px; color: var(--muted); font-size: 13.5px; cursor: default !important; display: block !important; height: auto !important; }
 
 /* ---------- Channels: each listing with the channels it is on, and each channel over every listing ---------- */
@@ -3670,10 +3644,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rclist time { flex: none; font-size: 13px; }
 .head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* Pins in the left menu: one line a user or a post, its number at the right; and their part of the menu's window */
-.pins li a b { margin-left: auto; padding-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pins li a > svg, .pins li a > i { width: 14px; height: 14px; font-size: 13px; flex: none; color: var(--muted); margin: 0 3px; }
-
 /* Credentials: the vault's list, one line a credential, and its two windows */
 .vbar { display: flex; align-items: center; gap: 8px; padding: 0 16px 10px; }
 .vbar .tfind { flex: 1; min-width: 0; }
@@ -3958,95 +3928,188 @@ the panel before the setting is added */
 .pfrow .pffind[hidden] { display: none; }
 .pfrow .pffind[hidden] + .pfchips { margin-right: auto; }
 
-/* ---------- the Left Menu Editor ----------
-   1:44 pm: everything in the menu in short rows. 2:49 pm: what is in the menu beside what can be added, the search on
-   top of that. 3:50 pm: three columns on a wide screen (in your menu, apps you can add, the widgets) and one on a phone.
-   Every row of the three is one line of the same height: a picture, a name, an "i" that says what it is and, last,
-   what its column does with it (an x, a plus, a switch). No arrows: a row of the menu or of the widgets is put in order
-   by dragging it, and the dots at its left edge say so when the pointer is on the row. Where there is nothing to hover
-   with the dots are always there, and are where a finger takes the row. */
-dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, calc(100dvh - 24px)); max-height: none; }      /* one size, whatever its lists hold: nothing moves as rows come and go */
-.lme form.sortform { display: flex; flex-direction: column; gap: 0; height: 100%; max-height: none; }      /* (.dlg form is a grid: as one, the body would not give way and the buttons at the foot were pushed out of the window) */
-.lme .dhead { padding: 14px 16px 10px; }
-.lme .lmesite { font-weight: 400; font-size: 13.5px; margin-left: 6px; }
-.lme .lmebody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px 10px; border-top: 1px solid var(--line); }
-.lme .lmecols { flex: 1 1 auto; min-height: 150px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); padding-top: 8px; }      /* the columns take the window's height */
-.lme .lmecol { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 14px; border-left: 1px solid var(--line); }
-.lme .lmecol:first-child { padding-left: 0; border-left: 0; }
-.lme .lmecol:last-child { padding-right: 0; }
-/* the line on top of a column: its name, or the search, and an "i" that says how the column works. One height in all
-   three, so their rows start level */
-.lme .lmecolh { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 0 0 6px; font-size: 13.5px; }
-.lme .lmecolh > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lme .lmecolh .lmeavail { margin-left: 4px; font-weight: 500; }      /* how many apps can be added */
-/* the middle column's search stands under its title: its rows start one line lower than the other two's */
-.lme .lmefind { flex: none; margin: 0 0 4px; }
-.lme .lmefind .field { padding-block: 6px; font-size: 13.5px; }
-/* at the foot of what is drawn: the next batch, loaded as it scrolls into view or when pressed; past 250, the search */
-.lme .lmemore { padding: 6px 0 8px 16px; font-size: 13px; }
-.lme .lmemore .linkish { padding: 0; border: 0; background: none; cursor: pointer; color: var(--muted); }
-.lme .lmemore .linkish:hover, .lme .lmemore .linkish:focus-visible { color: var(--ink); }
-.lme .lmeend { padding-top: 8px; font-size: 12.5px; }
-.lme .lmehelp { flex: none; margin: 2px 0 4px; padding: 8px 10px; border-radius: 8px; background: var(--soft); font-size: 13px; }
-/* a column's rows: each list takes what is left of its column and scrolls by itself, so the three stay side by side */
-.lme .lmerows { flex: 1 1 0; min-height: 0; list-style: none; margin: 0; padding: 4px 0 0; overflow-y: auto; overscroll-behavior: contain; }
-.lme .lmer { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 20px auto; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 16px; border-radius: 5px; font-size: 13.5px; line-height: 22px; }
-.lme .lmer:hover { background: var(--hover); }
-.lme .lmer .mmic { width: 18px; }
-.lme .lmer .mmic .ic, .lme .lmer .mmic i { width: 13px; height: 13px; font-size: 13px; }
-.lme .lmer .mmic .av, .lme .lmer .mmic .cvi { width: 16px; height: 16px; font-size: 9px; }
-.lme .lmer .mmic .cve { font-size: 13px; line-height: 1; }
-.lme .lmer img { pointer-events: none; }
-.lme .lmer .sname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.lme .lmer .sname b { font-weight: 500; color: var(--ink); }
-.lme .lmer .winfo, .lme .lmer .tdots { width: 20px; height: 20px; padding: 0; }
-.lme .lmer .winfo svg, .lme .lmer .winfo i { width: 13px; height: 13px; font-size: 13px; }
-.lme .lmer .tdots .ic, .lme .lmer .tdots i { width: 12px; height: 12px; font-size: 12px; }
-.lme .lmer .tdots { opacity: .55; }
-.lme .lmer:hover .tdots, .lme .lmer .tdots:focus-visible { opacity: 1; }
-.lme .lmer:hover .winfo { opacity: .85; }
-.lme .lmer .winfo:hover, .lme .lmer .winfo:focus-visible, .lme .lmer .winfo[aria-expanded="true"] { opacity: 1; }
-.lme .mmfound .lmer { cursor: pointer; }      /* a press anywhere on the row adds it, as its plus does */
-/* a row that can be moved: a mouse takes hold anywhere on it, and the dots at its left edge say that it can */
-.lme .lmelist .lmer, .lme .lmewl .lmer { cursor: grab; user-select: none; -webkit-user-select: none; }
-.lme .lmegrip { position: absolute; left: 0; top: 0; width: 16px; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
-.lme .lmegrip::before { content: ""; position: absolute; left: 4px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
-.lme .lmer:hover .lmegrip, .lme .lmegrip:focus-visible, .lme .lmer.dragging .lmegrip { opacity: .8; }
-@media (hover: none) { .lme .lmegrip { opacity: .55; } }
-.lme .lmer.dragging { background: var(--soft); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgba(0, 0, 0, .14); z-index: 1; }
-.lme.lmedrag, .lme.lmedrag .lmer, .lme.lmedrag .lmegrip { cursor: grabbing; }
-.lme.lmedrag .lmer:not(.dragging) { background: none; }      /* while one row is held no other lights up */
+/* ---------- the Left Menu window (page/leftmenueditor.js) ----------
+   One editor for every left menu: whose it is at the top, the menu itself at the left, as wide and with rows as tall as the
+   real one, and at the right everything it can hold, by kind. On a phone it is one column, with the library in a sheet. */
+dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min(880px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; border-radius: 18px; }
+.lm form.lmf { position: relative; display: flex; flex-direction: column; gap: 0; height: 100%; padding: 0; }
+.lmh { flex: none; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 14px 8px 22px; border-bottom: 1px solid var(--line); }
+.lmh > b { font-size: 18px; white-space: nowrap; }
+.lmwhose { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--soft); }
+.lmwhose button, .lmwhose label { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 32px; max-width: 280px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14.5px; white-space: nowrap; cursor: pointer; }
+.lmwhose button:hover, .lmwhose label:hover { color: var(--ink); }
+.lmwhose [aria-pressed="true"], .lmwhose .on { background: var(--bg); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.lmwhose .av { width: 18px; height: 18px; font-size: 10px; }
+.lmwhose label > span, .lmwhose button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lmwhose label .ic, .lmwhose label i { flex: none; width: 11px; height: 11px; font-size: 11px; }
+.lmwhose select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }      /* the whole of it is the list to choose from */
+.lmwhose label:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.lmwhose option { color: #000; background: #fff; }
+.lmsays { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lmh > .tdots { margin-left: auto; }
+.lmb { flex: 1; min-height: 0; display: flex; }
+.lml { flex: none; width: 306px; display: flex; flex-direction: column; min-height: 0; padding: 12px 14px 0; background: var(--soft); border-right: 1px solid var(--line); }
+.lmtop { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.lmas { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.lmas[hidden] + .lmviews { margin-left: auto; }
+.lmas > span { flex: none; }
+.lmtop select, .lmtop .field { min-width: 0; width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 13px; }
+.lmtop [hidden] { display: none; }
+.lmviews { flex: none; display: flex; padding: 1px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.lmviews button { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 999px; color: var(--muted); }
+.lmviews .ic, .lmviews i { width: 13px; height: 13px; font-size: 13px; }
+.lmviews [aria-pressed="true"] { background: var(--hover); color: var(--ink); }
+.lmper { position: relative; flex-basis: 100%; }
+.lmpeople { position: absolute; z-index: 5; inset: 34px 0 auto; margin: 0; padding: 0; list-style: none; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, .18); overflow: hidden; }
+.lmpeople button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; font-size: 13.5px; text-align: left; }
+.lmpeople button:hover, .lmpeople button:focus-visible { background: var(--hover); }
+.lmpeople .av { width: 22px; height: 22px; font-size: 11px; flex: none; }
+.lmpeople span:not(.av), .lmpeople small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmm { flex: 1; min-height: 0; overflow: hidden auto; padding: 6px 12px 16px; border-radius: 16px 16px 0 0; background: var(--bg); box-shadow: 0 0 0 1px var(--line); scrollbar-width: thin; }
+.lmwhy { margin: 4px 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: 13px; line-height: 1.35; }
+.lmbrand { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; font: 700 19px/1.2 var(--head); }
+.lmbrand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmbrand .av { width: 32px; height: 32px; flex: none; }
+.lmrows { list-style: none; margin: 0; padding: 0; }
+.lmi { position: relative; display: flex; align-items: center; gap: 11px; height: 33px; padding: 0 4px 0 12px; border-radius: 999px; font-size: 15px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.lmi[data-held], .lmread .lmi { cursor: default; }
+.lmi:hover { background: var(--hover); }
+.lmp { flex: none; display: inline-flex; justify-content: center; align-items: center; width: 20px; }
+.lmp .ic, .lmp i { width: 17px; height: 17px; font-size: 17px; }
+.lmp .av, .lmp .cvi { width: 20px; height: 20px; font-size: 10px; }
+.lm img { pointer-events: none; }
+.lmn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmi .lmn { flex: 1; }
+.lmk { flex: none; display: inline-flex; color: var(--muted); }
+.lmk .ic, .lmk i { width: 12px; height: 12px; font-size: 12px; }
+.lm .winfo { flex: none; width: 24px; height: 24px; }
+.lm .winfo .ic, .lm .winfo i { width: 14px; height: 14px; font-size: 14px; }
+.lmi .winfo, .lmi .lmx { opacity: 0; }
+.lmi:hover .winfo, .lmi:hover .lmx, .lmi:focus-within .winfo, .lmi:focus-within .lmx { opacity: 1; }
+.lmi .lmx { flex: none; width: 26px; height: 26px; margin-left: -9px; padding: 0; }
+.lmi .lmx .ic, .lmi .lmx i { width: 13px; height: 13px; font-size: 13px; }
+.lm .lmegrip { position: absolute; left: -6px; top: 0; z-index: 1; width: 18px; height: 100%; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; opacity: 0; touch-action: none; }
+.lm .lmegrip::before { content: ""; position: absolute; left: 5px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.lmi:hover .lmegrip, .lm .lmegrip:focus-visible, .lmi.dragging .lmegrip { opacity: .85; }
+.lmi.dragging { z-index: 2; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18); cursor: grabbing; }
+.lm.lmedrag, .lm.lmedrag * { cursor: grabbing; }
+.lm.lmedrag .lmi:not(.dragging) { background: none; }
+.lmi.lmnew { animation: lmeblink .8s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .lmi.lmnew { animation: none; background: var(--yellow-soft, #fde68a); } }
+.lmline { list-style: none; position: relative; height: 0; }
+.lmline::before { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: -1px; height: 2px; border-radius: 2px; background: var(--blue); }
+.lmline::after { content: ""; position: absolute; z-index: 3; left: -3px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+.lmghost { position: fixed; z-index: 9; left: 0; top: 0; display: flex; align-items: center; gap: 10px; min-width: 150px; padding: 8px 14px 8px 12px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 10px 28px rgba(0, 0, 0, .24); font-size: 15px; pointer-events: none; }
+.lm.lmcarry, .lm.lmcarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.lmwl { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lmwi { height: auto; min-height: 33px; flex-wrap: wrap; margin-bottom: 6px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.lmwi::after { content: ""; flex-basis: 100%; height: 26px; margin: -4px 40px 6px 31px; background: linear-gradient(var(--line), var(--line)) 0 4px / 88% 6px no-repeat, linear-gradient(var(--line), var(--line)) 0 17px / 64% 6px no-repeat; }
+.lmnone { padding: 10px 12px; color: var(--muted); font-size: 13.5px; }
+/* minimized, as the real one is: a column of icons, each where it was */
+.lmm[data-view="slim"] { flex: 1; align-self: flex-start; width: 78px; padding-inline: 6px; }
+.lmm[data-view="slim"] .lmbrand { justify-content: center; padding-inline: 0; }
+.lmm[data-view="slim"] .lmbrand > span:last-child, .lmm[data-view="slim"] .lmn, .lmm[data-view="slim"] .lmk, .lmm[data-view="slim"] .winfo, .lmm[data-view="slim"] .lmx, .lmm[data-view="slim"] .lmwl { display: none; }
+.lmm[data-view="slim"] .lmi { justify-content: center; padding: 0; }
+.lmm[data-view="slim"] .lmegrip { left: 0; width: 14px; }
+/* on a phone: the bar, and the whole menu pulled up from it */
+.lmm[data-view="phone"] { display: grid; place-items: start center; padding: 14px 10px; border-radius: 16px; margin-bottom: 14px; }
+.lmphone { width: 100%; max-width: 262px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 26px; overflow: hidden; }
+.lmpage { height: 62px; opacity: .5; background: var(--soft); }
+.lmsheet { position: relative; margin-top: -14px; padding: 16px 8px 8px; border-radius: 16px 16px 0 0; background: var(--bg); box-shadow: 0 -2px 14px rgba(0, 0, 0, .12); }
+.lmsheet > i { position: absolute; top: 6px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: var(--line); }
+.lmsheet ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4px; margin: 0; padding: 0; list-style: none; }
+.lmsheet li { display: flex; align-items: center; gap: 7px; min-width: 0; height: 29px; padding: 0 6px; font-size: 12.5px; }
+.lmsheet .lmp { width: 15px; } .lmsheet .lmp .ic, .lmsheet .lmp i { width: 14px; height: 14px; font-size: 14px; } .lmsheet .lmp .av { width: 16px; height: 16px; font-size: 8px; }
+.lmbar { display: flex; align-items: center; gap: 8px; height: 46px; padding-left: 8px; border-top: 1px solid var(--line); }
+.lmbar b { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); }
+.lmbar > span { flex: none; padding-right: 9px; border-right: 1px solid var(--line); }
+.lmbar div { flex: 1; display: flex; gap: 16px; overflow: hidden; } .lmbar .ic, .lmbar i { width: 16px; height: 16px; font-size: 16px; }
+/* the library */
+.lmr { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; padding: 14px 0 0 22px; }
+.lmfind { flex: none; display: flex; align-items: center; gap: 10px; height: 42px; margin-right: 20px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; }
+.lmfind:focus-within { border-color: var(--ink); }
+.lmfind .ic, .lmfind > i { flex: none; width: 16px; height: 16px; font-size: 16px; color: var(--muted); }
+.lmfind input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font-family: inherit; font-size: 15px; }
+.lmfind .dim { flex: none; font-size: 13px; }
+.lmchips { flex: none; display: flex; flex-wrap: wrap; gap: 7px; margin: 11px 20px 8px 0; }
+.lmchips:empty { margin: 4px 0; }
+.lmchips button { flex: none; height: 30px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.lmchips button:hover { background: var(--hover); }
+.lmchips em { margin-left: 3px; color: var(--muted); font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; }
+.lmchips [aria-pressed="true"], .lmchips [aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.lmchips [aria-pressed="true"] em { color: inherit; opacity: .7; }
+.lmlib { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 20px 18px 0; }
+.lmcols { display: flex; gap: 22px; }
+.lmcols > div, .lmcols.one > section, .lmcols.one { flex: 1; min-width: 0; }
+.lmcols.one { display: block; }
+.lmg h3 { margin: 10px 0 2px; padding: 0 4px; color: var(--muted); font: 600 13px/1.4 var(--font); }
+.lmg h3 small { font-size: 13px; font-weight: 400; }
+.lmcols ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.lma { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 4px 0 6px; border-radius: 9px; font-size: 14.5px; cursor: pointer; }
+.lma:hover { background: var(--hover); }
+.lma > .lmn { flex: 1; } .lma > .lmn .lmk { margin-left: 7px; vertical-align: -1px; }
+.lmfound .lma { height: 40px; } .lmfound .lma > .lmn { flex: 0 0 168px; font-weight: 600; }
+.lmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13.5px; }
+.lmd mark { padding: 1px 1px; border-radius: 3px; background: #ffe9a8; color: #000; }
+.lma .winfo { opacity: .6; } .lma .winfo:hover, .lma .winfo:focus-visible { opacity: 1; }
+.lmadd { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
+.lmadd .ic, .lmadd i { width: 11px; height: 11px; font-size: 11px; }
+.lma:hover .lmadd:not([aria-pressed="true"]) { border-color: var(--muted); color: var(--ink); }
+.lmadd[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.lmadd:disabled { opacity: .45; }
+.lma .lmesw { margin-left: 2px; }
+.lm .err { flex: none; margin: 0; padding: 8px 22px; border-top: 1px solid var(--line); } .lm .err:empty { display: none; }
+.lmfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px 14px; border-top: 1px solid var(--line); }
+.lmfoot > span { display: flex; align-items: center; gap: 8px; }
+.lmchanges { font-size: 13.5px; white-space: nowrap; margin-right: 4px; }
+.lm .linkish { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.lm .linkish:disabled, .lm .btn:disabled { opacity: .45; cursor: default; }
+.lmsave1, .lmmore, .lmgrab, .lmsmall { display: none; }
+@media (hover: none) { .lmi .winfo, .lmi .lmx { opacity: 1; } .lm .lmegrip { opacity: .7; } }
+@media (max-width: 1000px) { .lmsays { display: none; } .lml { width: 282px; } .lmas > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (min-width: 691px) and (max-width: 820px) { .lml { width: 262px; } .lmh > b { font-size: 16px; } }
+/* a tablet: rows a finger can press */
+@media (hover: none) and (min-width: 691px) {
+  .lml { width: 312px; } .lmi { height: 40px; padding-left: 20px; } .lmwi { height: auto; min-height: 40px; } .lm .lmegrip { left: -4px; width: 26px; } .lm .lmegrip::before { left: 9px; } .lmi .winfo { width: 32px; height: 38px; } .lmi .lmx { width: 34px; height: 38px; margin-left: -11px; }
+  .lma { height: 42px; } .lma .winfo { width: 34px; height: 40px; } .lmadd { width: 30px; height: 30px; } .lmviews button { width: 36px; height: 32px; } .lmtop select, .lmtop .field { height: 36px; } .lmchips button { height: 34px; }
+}
+/* a window with little height, such as a phone on its side: all of it is used, and the kinds keep to one line */
+@media (min-width: 691px) and (max-height: 520px) {
+  dialog.lm { width: 100vw; height: 100dvh; border: 0; border-radius: 0; } .lmh { min-height: 46px; padding-block: 4px; } .lmfoot { padding-block: 6px 8px; } .lml { padding-top: 8px; } .lmtop { margin-bottom: 6px; } .lmr { padding-top: 8px; }
+  .lmfind { height: 36px; } .lmchips { flex-wrap: nowrap; margin: 7px 0 4px; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
+}
+/* on a phone: the menu alone, and the library in a sheet over it */
+@media (max-width: 690px) {
+  dialog.lm { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  .lmh { flex-wrap: wrap; gap: 8px 6px; min-height: 0; padding: 8px 8px 10px 16px; }
+  .lmh > b { flex: 1; font-size: 19px; }
+  .lmsave1 { display: inline-flex; min-height: 34px; padding: 0 16px; }
+  .lmh > .tdots { margin: 0; width: 40px; height: 40px; }
+  .lmwhose { order: 9; flex: 1 0 100%; margin-right: 8px; } .lmwhose > *, .lmwhose button, .lmwhose label { flex: 1 1 auto; justify-content: center; min-width: 0; height: 36px; padding: 0 10px; } .lmsn { display: none; } .lmwhose button > span:last-child { display: inline-block; } .lmwhose button > span::first-letter { text-transform: uppercase; }
+  .lmsays { order: 10; flex: 1 0 100%; display: block; font-size: 13px; }
+  .lmb { display: block; overflow: hidden; } .lml { width: 100%; height: 100%; padding: 0; border: 0; background: none; } .lmtop, .lmfoot, .lmbrand { display: none; }
+  .lmm { padding: 4px 8px 12px 4px; border-radius: 0; box-shadow: none; }
+  .lmi { height: 44px; gap: 14px; padding: 0 0 0 36px; border-radius: 12px; font-size: 16.5px; } .lm .lmegrip { left: 0; width: 34px; } .lm .lmegrip::before { left: 13px; }
+  .lmp { width: 24px; } .lmp .ic, .lmp i { width: 20px; height: 20px; font-size: 20px; } .lmp .av, .lmp .cvi { width: 24px; height: 24px; }
+  .lm .winfo { width: 40px; height: 40px; } .lm .winfo .ic, .lm .winfo i { width: 17px; height: 17px; font-size: 17px; } .lmi .lmx { width: 40px; height: 40px; margin-left: -12px; }
+  .lmwi::after { display: none; } .lmwi { height: 44px; min-height: 44px; flex-wrap: nowrap; margin: 0; font-size: 16.5px; font-weight: 400; }
+  .lmsmall { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  .lmmore { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; margin: 4px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .lmr { position: absolute; z-index: 4; inset: 76px 0 0; padding: 4px 0 0 14px; border-radius: 20px 20px 0 0; background: var(--bg); box-shadow: 0 0 0 100vh rgba(0, 0, 0, .36); transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+  .lmlibon .lmr { transform: none; visibility: visible; transition: transform .22s ease; }
+  .lmgrab { flex: none; display: block; align-self: center; width: 90px; height: 22px; margin-left: -14px; } .lmgrab::before { content: ""; display: block; width: 38px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--muted); opacity: .45; }
+  .lmfind { height: 44px; margin-right: 14px; } .lmchips { flex-wrap: nowrap; margin-right: 0; padding-right: 14px; overflow-x: auto; scrollbar-width: none; } .lmchips button { height: 32px; }
+  .lmlib { padding: 0 10px calc(14px + env(safe-area-inset-bottom)) 0; } .lma, .lmfound .lma { height: 44px; font-size: 16px; gap: 14px; } .lmadd { width: 30px; height: 30px; }
+  .lmfound .lma > .lmn { flex: 0 1 auto; max-width: 60%; }
+}
+@media (max-width: 345px) { .lmwhose .av { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lmr { transition: none !important; } }
+/* a switch: on or off */
 .lmesw { flex: none; position: relative; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background .15s; }
 .lmesw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
 .lmesw[aria-checked="true"] { background: var(--green, #16a34a); }
 .lmesw[aria-checked="true"] i { transform: translateX(14px); }
-.lme .mmsay { flex: none; margin: 6px 0 0; padding: 0 6px; font-size: 12.5px; overflow-wrap: anywhere; }      /* under the menu's own list: what it holds, and the user that keeps it */
-.lme .err:empty { display: none; }
-.lme .err { margin: 0; padding: 6px 16px 0; }
-/* what was just added blinks a few times in the first column */
 @keyframes lmeblink { 0%, 100% { background: transparent; } 50% { background: var(--yellow-soft, #fde68a); } }
-.lme .lmelist li.lmenew { animation: lmeblink .8s ease-in-out 3; }
-@media (prefers-reduced-motion: reduce) { .lme .lmelist li.lmenew { animation: none; background: var(--yellow-soft, #fde68a); } }
-/* a phone: one column, the three parts one under the other, in a window that takes the whole screen as every window does */
-@media (max-width: 690px) {
-  dialog.sortdlg.lme { width: 100vw; height: 100dvh; }
-  .lme .lmecols { flex: none; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .lme .lmecol, .lme .lmecol:last-child { margin-top: 10px; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .lme .lmecol:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-  .lme .lmerows { flex: none; max-height: 32dvh; }      /* the menu and what can be added each scroll in a third of the screen; the page itself scrolls through the three */
-  .lme .lmewl { max-height: none; }
-  .lme .dfoot { gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }      /* the three buttons on one line */
-  .lme .dfoot > span { display: flex; gap: 6px; }
-  .lme .dfoot .btn { min-height: 36px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
-}
-/* under a finger a row is taller, the same in all three columns, and its grip and its buttons are large enough to press */
-@media (pointer: coarse) {
-  .lme .lmer { grid-template-columns: 20px minmax(0, 1fr) 28px auto; height: 32px; padding-left: 24px; font-size: 14.5px; line-height: 32px; }
-  .lme .lmegrip { width: 24px; }
-  .lme .lmegrip::before { left: 8px; }
-  .lme .lmer .winfo, .lme .lmer .tdots { width: 28px; height: 28px; }
-  .lme .lmer .mmic .av, .lme .lmer .mmic .cvi { width: 18px; height: 18px; }
-}
 /* the widgets under the menu */
 .wdg { display: contents; }
 .wdg .sugg small { font-size: 11.5px; }
@@ -4078,16 +4141,6 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
      each side, the 34px picture and the 10px between), so it takes as many lines as it does open, and the row as much height */
   body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
-/* a window of 960 and under shows the menu as its icons whatever the member keeps: the same rows, numbers and logo's row as minimized */
-@media (min-width: 691px) and (max-width: 960px) {
-  #nav { align-self: stretch; }
-  #nav a { width: 100%; gap: 0; padding-left: 22px; }
-  #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
-  #nav .mnum { position: absolute; top: 0; bottom: 0; left: 42.5px; margin: 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
-  #nav .mnum:not([hidden]) { display: flex; align-items: center; }
-  .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
-}
-
 /* Fork: a fork inside this database */
 .forkin { margin: 0 0 22px; padding: 0 0 18px; border-bottom: 1px solid var(--line); }
 .forkform { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; margin: 12px 0 4px; }
@@ -4418,8 +4471,8 @@ dialog.chneeddlg .col .btn { gap: 6px; }
    filters, grouping, and picking many at once */
 .mside .intop { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
 @media (max-width: 690px) { .mside .intop { position: static; } }
-.mside .intop .inbar .inst { flex: 1 1 100%; display: flex; }
-.mside .intop .inbar .inst button { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+.mside .intop .inbar .inst { flex: 1 1 100%; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }      /* five of them: where they do not all fit, the row moves sideways */
+.mside .intop .inbar .inst button { flex: 1 0 auto; justify-content: center; gap: 4px; padding-inline: 7px; font-size: 13px; white-space: nowrap; }
 .intools { display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
 .intools > .btn { flex: none; }
 .intools .btn { gap: 5px; }
@@ -5624,7 +5677,7 @@ body.wscarry .toast { visibility: hidden; }
 /* The left side of Tasks (apps/3897375.page.js): its lists, then the teams, which are the tree of Teams itself, drawn, folded,
    carried and sorted by the same code. A line leads to its tasks and those of every team under it, and its ⋯ shows in the place
    of its number, so a name has all the room there is. The side is as wide as the member keeps it and scrolls by itself */
-.tside { position: sticky; top: 61px; min-width: 0; height: calc(100vh - 61px); padding: 12px 10px 24px; border-right: 1px solid var(--line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.tside { position: sticky; top: 61px; min-width: 0; height: calc(100dvh - 61px); padding: 12px 10px 24px; border-right: 1px solid var(--line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .tside > .f2btn { display: flex; margin-left: auto; }
 .tslists { display: grid; gap: 2px; }
 .tslists a, .tsgo { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 15px; }
@@ -5725,3 +5778,99 @@ button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:ho
 .pmstm > .ic, .pmstm > i, .pmstm > svg { flex: none; font-size: 13px; } .pmstm > svg.ic { width: 13px; height: 13px; }
 @media (max-width: 700px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto 48px 32px; } .pmstm b, .pmstm small { display: none; } .pmstm .pmstn { display: inline; } }
 @media (max-width: 480px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; row-gap: 0; } .pmslt > * { grid-row: 1 / 3; } .pmslt > .pmsst { grid-area: 1 / 2; } .pmslt > .pmstm { grid-area: 2 / 2; justify-self: end; height: 24px; } .pmslt:has(> .pmsst > .pmsok) > .pmstm { grid-area: 1 / 2 / 3; } }
+
+/* ---------- a left menu taller than the window ----------
+   Only the entries scroll, and New Note, New Source, Minimize Menu and the gear always stay in view. The logo stays
+   at its top, and the four (.railkeep) stand after the last entry, as ever, or at the window's foot while there are
+   entries past it. Both hold the same place minimized, so the menu is as tall minimized as open here too. The widgets
+   come after the four; one with four lines or more scrolls within itself, and is never less than its heading and three
+   of them. An edge with entries past it fades (over, under: railFit in page/shell.js). Over a site's own picture the
+   menu has no colour of its own to hide an entry behind, so there the entries scroll in a box of their own. */
+@media (min-width: 691px) {
+  .rail { height: 100dvh; padding-block: 0; overflow: hidden auto; scrollbar-width: none; scroll-padding: 62px 0 150px; }
+  .rail::-webkit-scrollbar, #nav::-webkit-scrollbar { display: none; }
+  .rail::after { content: ""; flex: none; order: 9999; height: 13px; }      /* the air under the last widget */
+  .rail > .brand, .rail > .nav, .railkeep { flex: none; }
+  .rail > .brand { position: sticky; top: 0; z-index: 2; padding-top: 18px; }
+  .railkeep { position: sticky; top: var(--logo, 60px); bottom: 0; z-index: 2; align-self: stretch; display: flex; flex-direction: column; align-items: inherit; gap: 1px; padding-bottom: 14px; margin-bottom: -14px; }
+  .rail > .brand::before, .railkeep::before, .rail > .brand::after, .railkeep::after { content: ""; position: absolute; inset: 0 -12px; z-index: -1; background: var(--bg); pointer-events: none; }
+  .rail > .brand::after { inset-block: 100% auto; height: 26px; opacity: 0; background: linear-gradient(var(--bg), transparent); }
+  .railkeep::after { inset-block: auto 100%; height: 26px; opacity: 0; background: linear-gradient(transparent, var(--bg)); }
+  .rail.over > .brand::after, .rail.under > .railkeep::after { opacity: 1; }
+  .rail .sugg { min-height: min-content; }
+  .rail .sugg:has(li:nth-child(4)) { min-height: 118px; }
+  #nav a:focus-visible { outline-offset: -2px; }
+  body.lit .rail { overflow: hidden; }
+  body.lit .rail > .nav { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  body.lit .rail > .brand::before, body.lit .railkeep::before, body.lit .rail > .brand::after, body.lit .railkeep::after { content: none; }
+  body.lit .rail.under > .nav { mask-image: linear-gradient(to top, transparent, #000 26px); }
+  body.lit .rail.over > .nav { mask-image: linear-gradient(transparent, #000 26px); }
+  body.lit .rail.over.under > .nav { mask-image: linear-gradient(transparent, #000 26px calc(100% - 26px), transparent); }
+}
+
+/* on a tablet, the whole menu opened over the page (railOverSet, page/shell.js): its icons stay where they stand, the page keeps its place and is dimmed */
+@media (min-width: 691px) and (max-width: 960px) {
+  body.railover .main { grid-column: 2; }
+  body.railover .rail { position: fixed; z-index: 41; inset: 0 auto 0 0; width: calc(var(--rail-x, 0px) + var(--menu) + 6px); padding-inline: calc(var(--rail-x, 0px) + 16px) 14px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 40px rgba(0, 0, 0, .18); animation: railover .16s ease-out; }
+  body.railover .rail > .brand::before, body.railover .railkeep::before, body.railover .rail > .brand::after, body.railover .railkeep::after { inset-inline: -12px; }
+  body.lit.railover .rail { background: color-mix(in srgb, var(--menu-back) 78%, transparent); backdrop-filter: blur(16px); }
+}
+.railshade { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .32); animation: railtip .16s ease-out; }
+@keyframes railover { from { transform: translateX(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.railover .rail, .railshade { animation: none; } }
+
+/* getting around: the two buttons of the minimized menu are one size, and the Tab key's first stop leads past the menu */
+body.folded #userbtn { width: 50px; }
+.skip { position: fixed; left: 12px; top: 10px; z-index: 90; padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 600; transform: translateY(-80px); }
+.skip:focus { transform: none; }
+#main:focus { outline: 0; }
+/* the head of a conversation: the first picture keeps its place (only a second face lies over the first), and the buttons go under a name they leave no room for */
+.chathead > .mback + a { margin-left: 0; }
+.inhead > div:not(.inmenu) { flex: 1 1 150px; }
+.inhead > div:not(.inmenu) > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- on a phone, the whole menu pulls up from the bar (page/wholemenu.js) ----------
+   The bar stays as it was. On its middle stands a small handle; what it brings up stands on the bar, over the page, which is
+   dimmed: every entry two side by side, each a finger high (a little less on a low screen, so that twenty-four fit without
+   scrolling), and at the foot the field that goes anywhere. */
+.tabpull, .mswrap { display: none; }
+@media (max-width: 690px) {
+  .tabbar, .tabstrip { touch-action: pan-x; }                /* a swipe up on the bar is the menu's, one sideways the strip's own */
+  .tabpull { position: fixed; left: 50%; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 9; display: grid; place-items: center; width: 76px; height: 19px; margin-left: -38px; padding: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--bg); touch-action: none; }
+  .tabpull::before { content: ''; position: absolute; inset: -7px -16px 0; }      /* a finger is wider than the line */
+  .tabpull i, .msgrab i { width: 34px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+  .tabpull[aria-expanded="true"] { visibility: hidden; }
+  body.full .tabpull, body.bare .tabpull { display: none; }
+  .mswrap { position: fixed; inset: 0 0 calc(56px + env(safe-area-inset-bottom)) 0; z-index: 41; display: block; overflow: hidden; overflow: clip; pointer-events: none; }
+  .mswrap.on { pointer-events: auto; }
+  .msshade { position: absolute; inset: 0; background: rgba(0, 0, 0, .32); opacity: 0; touch-action: none; transition: opacity .24s ease-out; }
+  .msheet { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; max-height: calc(100% - 24px); border-radius: 20px 20px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 -10px 40px rgba(0, 0, 0, .18); visibility: hidden; transform: translateY(100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s .24s; }
+  .mswrap.on .msshade { opacity: 1; } .mswrap.on .msheet { visibility: visible; transform: none; transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+  .mswrap.pulling .msheet { visibility: visible; transition: none; } .mswrap.pulling .msshade { transition: none; }
+  .msgrab { flex: none; display: grid; place-items: center; width: 100%; height: 24px; border-radius: 20px 20px 0 0; touch-action: none; }
+  .msgrab i { width: 38px; }
+  .mslist { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 12px; }
+  .mslist.under { mask-image: linear-gradient(to top, transparent, #000 26px); } .mslist.over { mask-image: linear-gradient(transparent, #000 26px); } .mslist.over.under { mask-image: linear-gradient(transparent, #000 26px calc(100% - 26px), transparent); }
+  .msgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  .msgrid > *, .msfound > a { display: flex; align-items: center; gap: 11px; width: 100%; min-height: clamp(40px, (100dvh - 172px) / 12, 44px); padding: 4px 8px; border-radius: 10px; color: var(--ink); font-size: 15px; line-height: 1.2; text-align: left; }
+  .mslist a > :first-child, .mslist button > :first-child { flex: none; width: 22px; height: 22px; font-size: 19px; line-height: 22px; text-align: center; }
+  .mslist svg.ic { padding: 1px; }
+  .msgrid > * > span:last-child { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }      /* a long name takes a second line */
+  .msfound > a > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .msfound small { margin-left: 4px; font-size: 13px; }
+  .msgrid + .msfound, .msfound + .msfound { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .mslist [aria-current="page"], .mslist .first { background: var(--soft); font-weight: 600; } .mslist .mnum { padding-left: 0; } .mslist .nbadge { display: none; }
+  .mslist a:active, .mslist button:active { background: var(--hover); }
+  .msfoot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; }
+  .msgo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--soft); color: var(--muted); cursor: text; }
+  .msgo:focus-within { outline: 2px solid var(--ink); outline-offset: -2px; } .msgo .ic { flex: none; width: 17px; height: 17px; }
+  .msgo input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-overflow: ellipsis; }      /* 16px: a phone does not zoom in on it */
+  .msgear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted); font-size: 17px; } .msgear[hidden] { display: none; }
+  .mswrap.typing .msheet { max-height: calc(100% - 12px); }
+  /* what a page keeps at its foot ends above the handle */
+  body:has(#tabpull) .chatsend, body:has(#tabpull) .dc .dcgo, body:has(#tabpull) .aisave, body:has(#tabpull) .spo .spobar, body:has(#tabpull) .ga .gaask { padding-bottom: 24px; }
+  body:has(#tabpull) .selbar { bottom: 80px; } body:has(#tabpull) .tmass { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  body.lit .tabpull { background: rgba(0, 0, 0, .46); border-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); } body.lit .tabpull i { background: rgba(255, 255, 255, .8); }
+}
+@media (min-width: 480px) and (max-width: 690px) { .msgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 345px) { .mslist { padding: 0 8px; } .msgrid { gap: 0 4px; } .msgrid > * { gap: 9px; padding-inline: 5px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .mswrap .msheet, .mswrap.on .msheet, .mswrap .msshade { transition: none; } }

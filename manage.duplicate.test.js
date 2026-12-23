@@ -55,6 +55,15 @@ const waits = [(async () => {
   assert.ok(!links.some(w => w.out === GONE), 'nothing at a user that is gone');
   n++;
 
+  // the source that keeps a site's left menu is never the copy's too: the copy is given one of its own, or
+  // saving a copied site's menu would change the original's
+  wrote.length = 0;
+  const asked = [], withMenus = require('./manage')({ pool, q, pub, hidden: async l => Number(l.user_in) === KEYF, legend: async () => ({}), freeHandle: async () => 'anacopy', leftMenus: { sources: async () => new Set([BO]), copy: async (run, o) => { asked.push(o); return 7; } } });
+  const own = await withMenus.createUser({ id: 3 }, admin, { name: 'Ana copy', copyOf: '@ana' });
+  assert.deepStrictEqual([own.copied, own.chains], [4, 1 + 4 + 7]); assert.ok(!wrote.some(w => w.type && w.out === BO), 'the copy was placed over the original\'s menu');
+  assert.deepStrictEqual(asked, [{ domain: 3, by: 1, from: ANA, to: { id: 500, name: 'Ana copy' } }]);
+  n++;
+
   // who may: an administrator; a member who makes users but is not one may not copy another's links
   await assert.rejects(manage.createUser({ id: 3 }, { id: 2, ideation: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say);
   await assert.rejects(manage.createUser({ id: 3 }, admin, { name: 'Ana copy', copyOf: 'nobody' }), e => e instanceof Say && /no longer exists/.test(e.message));

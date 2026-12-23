@@ -189,7 +189,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, ContextHub: 0, ContextCosts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextStore: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, ThreadMemory: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, ContextHub: 0, ContextCosts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextStore: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, ThreadMemory: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesWaiting: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -321,18 +321,6 @@ function cleanCut(text, most) {
   for (const [from, to] of spans) if (at > from && at < to) at = from;
   return t.slice(0, at).trimEnd() + '…';
 }
-const menuOf = async uid => !uid ? { hide: [], add: [] } : made('the menu of ' + uid, async () => {
-  const rows = await q(`SELECT l.type, u.handle, u.name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born,
-      EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $5 AND m.user_out = u.id AND m.type = $4 AND m.post_in IS NULL AND m.post_out IS NULL) AS members,
-      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $4 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_in
-    WHERE l.user_out = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $3 AND a.user_out = u.id AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL) ORDER BY l.id`, [uid, [social.TYPE.follow, social.TYPE.block], APPS_HOME, pub.INCLUDE, Number(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0]);
-  const page = r => { const st = APP_STATE[r.born]; return st && st[0] === 'live' && st[1] === 'self'; };
-  const data = { hide: [...new Set(rows.filter(r => Number(r.type) === social.TYPE.block).map(r => r.born))],
-    add: rows.filter(r => Number(r.type) === social.TYPE.follow && page(r)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase(), members: !!r.members, gated: !!r.gated })) };
-  return data;
-});
 // Putting in order who follows a user. A list of 55 or fewer can be sorted by hand by the user itself, whoever made it, or an
 // administrator: each link gets the num of its place, 1, 2, 3 ... (a link is changed by writing it again with the new num,
 // voiding the old one, oldest first). Reset writes every num back to 0, the order of a list never sorted, in which the newest
@@ -343,7 +331,9 @@ async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
   const [u] = await q(`SELECT id, handle, name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
   if (!u) throw new pub.Say(Sx('SayNoSourceIsCalled8p7x', "No source is called @{}", handle));
-  if (!(me.admin || me.id === Number(u.id) || Number(u.creator) === me.id)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrAnAdministratorPutsItsLis7org', "Only @{}, whoever made it, or an administrator puts its list in order", u.handle));
+  // (whoever first saved the menu of a site or a team made the source that keeps it, which gives them no say over it later)
+  const madeIt = Number(u.creator) === me.id && !(await leftmenu.sources(q, [leftmenu.KINDS.site, leftmenu.KINDS.team])).has(Number(u.id));
+  if (!(me.admin || me.id === Number(u.id) || madeIt)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrAnAdministratorPutsItsLis7org', "Only @{}, whoever made it, or an administrator puts its list in order", u.handle));
   const types = await followTypes(true);
   const rows = await q(`SELECT l.id, l.type, l.num, l.user_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
       (SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS since
@@ -483,76 +473,92 @@ async function genieCommission() {
     beat.at = 0; console.log('[genie] #' + p.hashtag + ' says the rates on the ledger: ' + r + '% and ' + t + '%');
   }
 }
-// The number beside each entry of the left menu (menucount.js): where each one is read
+// The numbers of the left menu (menucount.js): where each is read. `waits`, what waits for the member, is what a menu shows;
+// `totals`, how many an app holds, is said where the pointer rests on its entry
+// a member's open tasks: theirs, not finished (a status @CompletedTasks lists: apps/3897375.js), of no team that was put away
+const openTasks = async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
+  const away = new Set((r.workspaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
+  return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && !t.done); };
 const menuCount = require('./menucount')({
-  search: async () => { const l = await api.ledger(); return Number(l.users || 0) + Number(l.posts || 0); },
-  saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-      WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
-  tasks: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
-    const away = new Set((r.workspaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
-    return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (apps/3897375.js)
-  apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
-  allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
-  myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
-  // Connectors: every connection the member has, of every kind, as its page lists them
-  pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
-    return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
-  listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for
-  people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today
-  geniebilling: async (site, me) => genieBilling.unpaid(me),
-  credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,
-  chromeextension: async (site, me) => (await browserExt.list(me)).total,      // Mench for Chrome: the browsers the member connected
-  loginas: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,      // Login As: the members one may sign in as      // Credentials: how many the member keeps
-  agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
-  drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
-  calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
-  contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the kinds of context the member turned on for connected apps (apps/7694841.js)
-  contextstore: async (site, me) => storeApp.count(me),   // Context Store: the open packs and skills on the shelf (apps/7694847.js)
-  shareresults: async (site, me) => shareApp.count(me),   // Share Results: the copies the member shared (apps/7694844.js)
-  modelarena: async (site, me) => arenaApp.count(me),   // Model Arena: the posts several models answered for the member (apps/7694832.js)
-  distill: async (site, me) => distillApp.count(me),   // Distill: the distillations on the member's list (apps/7694817.js)
-  knowledgesources: async (site, me) => knowledge.count(me),   // Knowledge Sources: the documents the member keeps as knowledge (apps/7694820.js)
-  customagents: async (site, me) => ai.agents.count(me),   // Custom Agents: the agents the member made (apps/7694826.js)
-  contexthub: async (site, me) => ai.hub.count(me),      // Context Hub: the posts of context the member has switched on (apps/7694814.js)
-  mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
-  aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
-  recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
-  workspaces: async (site, me) => teamsApp.count(me),      // Teams: the teams they open, without those put away
-  duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of users that share an email or a phone number, still to look over
-  domains: async (site, me) => domains.count(me),
-  supplyorders: async (site, me) => supplyOrders.count(me),
-  genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
-  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects
-  unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
-  payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
-  multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
-  licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license
-  customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for
-  taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look
-  listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up
-  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10
-  loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
-  allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
-  testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
-  // Background View: how many background jobs the server runs, for an administrator (one that is late, stuck or failing fails a test case)
-  backgroundview: async (site, me) => (isAdmin(me) ? jobs.keys().length : null),
-  // the chats where someone else wrote since the member last wrote there or saw it: a message is seen when it came on screen
-  // before them, on any device (their View Post of it, page/inview.js). Requests, talk with AI apps and imported conversations are left out.
-  messages: async (site, me) => {
-    const m = await api.messageSql(me);
-    const chats = await q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, (array_agg(p.id ORDER BY p.id DESC) FILTER (WHERE p.creator <> $1))[1:30] AS others,
-        bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
-      FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(p.id) DESC LIMIT 100`, m.args);
-    const welcome = await api.welcomeFrom(me), aiApps = new Set((await api.aiSets()).map(x => x.app.id));
-    const open = chats.filter(c => (c.wrote || Number(c.starter) === me.id || welcome.has(Number(c.starter))) && !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id))));
-    const people = await api.messageUsers([...new Set(open.flatMap(c => c.who.map(Number)))]), theirs = open.flatMap(c => (c.others || []).map(Number));
-    const saw = new Set(theirs.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = ANY($3::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [social.TYPE.seenPost, me.id, theirs])).map(r => Number(r.post_in)) : []);
-    const upTo = c => Math.max(Number(c.mine) || 0, ...(c.others || []).map(Number).filter(id => saw.has(id)));
-    return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
-      ids: (c.others || []).map(String).filter(id => Number(id) > upTo(c)) })).filter(c => c.key && c.ids.length),
-      // and every conversation a connection brought in that is still pending
-      pending: await inbox.pending(me).catch(() => null) };
+  waits: {
+    // the chats where someone else wrote since the member last wrote there or saw it: a message is seen when it came on screen
+    // before them, on any device (their View Post of it, page/inview.js). Requests, talk with AI apps and imported conversations are left out.
+    messages: async (site, me) => {
+      const m = await api.messageSql(me);
+      const chats = await q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, (array_agg(p.id ORDER BY p.id DESC) FILTER (WHERE p.creator <> $1))[1:30] AS others,
+          bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
+        FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(p.id) DESC LIMIT 100`, m.args);
+      const welcome = await api.welcomeFrom(me), aiApps = new Set((await api.aiSets()).map(x => x.app.id));
+      const open = chats.filter(c => (c.wrote || Number(c.starter) === me.id || welcome.has(Number(c.starter))) && !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id))));
+      const people = await api.messageUsers([...new Set(open.flatMap(c => c.who.map(Number)))]), theirs = open.flatMap(c => (c.others || []).map(Number));
+      const saw = new Set(theirs.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = ANY($3::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [social.TYPE.seenPost, me.id, theirs])).map(r => Number(r.post_in)) : []);
+      const upTo = c => Math.max(Number(c.mine) || 0, ...(c.others || []).map(Number).filter(id => saw.has(id)));
+      return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
+        ids: (c.others || []).map(String).filter(id => Number(id) > upTo(c)) })).filter(c => c.key && c.ids.length),
+        // and every guest who waits for a reply
+        pending: await inbox.waiting(me).catch(() => null) };
+    },
+    genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
+    tasks: async (site, me, { day } = {}) => { const today = /^\d{4}-\d\d-\d\d$/.test(String(day || '')) ? day : new Date().toISOString().slice(0, 10), open = await openTasks(site, me); return open && open.filter(t => t.due && String(t.due).slice(0, 10) <= today).length; },
+    reservations: async (site, me) => unassign.count(me),                            // the bookings parked on a multi-unit, among those the member reads
+    unassign: async (site, me) => unassign.count(me),
+    licenses: async (site, me) => portfolio.counts(me, 'unlicensed'),
+    taskmapper: async (site, me) => taskMapper.count(site, me),                      // the checkouts and changed cleaning tasks that need a look
+    workspaces: async (site, me) => teamsApp.asking(me),
+    payroll: async (site, me) => payroll.due(me),
+    geniebilling: async (site, me) => genieBilling.unpaid(me),
+    pmsimporter: async (site, me) => (((await pms.state(site, me)) || {}).connections || []).filter(c => c.cut || (c.last && c.last.state === 'failed')).length,
+    drive: async (site, me) => agreements.toSign(me),
+    agreements: async (site, me) => agreements.toSign(me),
+    loops: async (site, me) => loopsFailed(me),
+    duplicatecontacts: async (site, me) => dupes.count(me),                          // the groups of users that share an email or a phone number, still to look over
+    testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
+  },
+  totals: {
+    search: async () => { const l = await api.ledger(); return Number(l.users || 0) + Number(l.posts || 0); },
+    saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+        WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
+    tasks: async (site, me) => { const open = await openTasks(site, me); return open && open.length; },
+    apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
+    allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
+    myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
+    // Connectors: every connection the member has, of every kind, as its page lists them
+    pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
+      return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
+    listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for
+    people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
+    reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today
+    credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,
+    chromeextension: async (site, me) => (await browserExt.list(me)).total,      // Mench for Chrome: the browsers the member connected
+    loginas: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,      // Login As: the members one may sign in as
+    agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
+    drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
+    calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
+    contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the kinds of context the member turned on for connected apps (apps/7694841.js)
+    contextstore: async (site, me) => storeApp.count(me),   // Context Store: the open packs and skills on the shelf (apps/7694847.js)
+    shareresults: async (site, me) => shareApp.count(me),   // Share Results: the copies the member shared (apps/7694844.js)
+    modelarena: async (site, me) => arenaApp.count(me),   // Model Arena: the posts several models answered for the member (apps/7694832.js)
+    distill: async (site, me) => distillApp.count(me),   // Distill: the distillations on the member's list (apps/7694817.js)
+    knowledgesources: async (site, me) => knowledge.count(me),   // Knowledge Sources: the documents the member keeps as knowledge (apps/7694820.js)
+    customagents: async (site, me) => ai.agents.count(me),   // Custom Agents: the agents the member made (apps/7694826.js)
+    contexthub: async (site, me) => ai.hub.count(me),      // Context Hub: the posts of context the member has switched on (apps/7694814.js)
+    mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
+    aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
+    recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
+    workspaces: async (site, me) => teamsApp.count(me),      // Teams: the teams they open, without those put away
+    domains: async (site, me) => domains.count(me),
+    supplyorders: async (site, me) => supplyOrders.count(me),
+    skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects
+    payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
+    multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
+    licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license
+    customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for
+    listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up
+    channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10
+    loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
+    allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
+    // Background View: how many background jobs the server runs, for an administrator (one that is late, stuck or failing fails a test case)
+    backgroundview: async (site, me) => (isAdmin(me) ? jobs.keys().length : null),
   },
 });
 // The fork (apps/5705313.js): one file with the schema and the basic users, for anyone to start a Mench of their own from. Made
@@ -1792,15 +1798,10 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
   wrong: async (field, value, name) => { const harness = require('./harness'); return field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : ''; },      // a value its field cannot be read by, beyond its type
-  // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js
-  // checklist)
-  menu: { type: async () => born.idOf(q, leftmenu.MENU_TYPE),
-    // the apps, and the widgets as this site has them
-    options: async (run, me, u, site) => ({ apps: await leftmenu.checklist(run, Number(u.id), await menuOffer(site, { ...me, admin: true }), { follow: social.TYPE.follow, block: social.TYPE.block }),
-      widgets: leftmenu.siteWidgets(await widgetsApp.list(), (await leftmenu.siteDefault(run, Number(u.id))).widgets) }),
-    save: async (run, site, me, u, options, want, { order = null, widgets = [], widgetsOn = [] } = {}) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), siteName: u.name || u.handle, options, want, order, widgets, widgetsOn,
-      follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
-const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => teamsApp.runsTeam(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+  // a site's left menu, in its profile: whether the reader may change it, and what it holds. It is changed in the Left Menu window (leftmenu.js), not here
+  menu: { type: async () => born.idOf(q, 'DataMenuApps'), of: (run, me, u) => siteMenuSaid(me, u) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
+const manage = require('./manage')({ leftMenus: { sources: run => leftmenu.sources(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the sources that keep a left menu, and a copied site's own
+  idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => teamsApp.runsTeam(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
@@ -2157,7 +2158,7 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHa
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
-const { appsOnPost, APP_STATE, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
+const { appsOnPost, APP_STATE, appsRead, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
 Object.assign(api, require('./apps/3541686.chats')({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf,
   made, pathOf, pool, present, q, quiet, quietNow, sendEmail, social }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
@@ -2291,41 +2292,61 @@ async function settleBirths() {
 // administrator looks each group over and presses Merge (merge.js, unique.js)
 const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: pub.Refuse, log: line => console.log('[duplicate contacts] ' + line) });
 // Listings, People, Reservations and Channels: what a member's PMS connections brought in, opened for them A member's own left
-// menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu that are pages of their own,
-// then every app of @apps the member can open at an address of its own. An entry had by following that sits under a superpower is
-// an administrator's alone, as in the menu itself.
-async function menuOffer(site, me) {
-  const out = new Map(), page = b => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && st[1] === 'self'; };
-  for (const e of await leftmenu.list(q).catch(() => [])) {
-    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !(e.note || page(e.born)) || (e.says.follow && e.gated && !me.admin)) continue;
-    out.set(e.id, { id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: menuHref(e, (await legend().catch(() => ({}))).words?.doc) });
-  }
-  const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && (!a.power || me.admin) && !out.has(a.id));
-  const borns = new Map((apps.length ? await q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [apps.map(a => a.id)]) : []).map(r => [Number(r.id), r.born]));
-  for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', href: a.href, featured: a.featured || 0 });
-  return [...out.values()];
-}
-const widgetsApp = require('./widgets')({ q });      // the widgets of the left menu, and its editor
-/* A site's own order and widgets, from its Default Left Menu (leftmenu.js siteDefault), read once a beat for each site */
-const siteDefaultOf = async siteId => !siteId || !pool ? { apps: [], widgets: new Map() } : made('the menu of site ' + siteId, () => leftmenu.siteDefault(q, siteId)).catch(e => { console.error('[menu] a site\'s order was not read: ' + e.message); return { apps: [], widgets: new Map() }; });
-// the widgets as a site has them: everyone's list, with the site's choice of which are on and in what order
-async function widgetsHere(site) { return leftmenu.siteWidgets(await widgetsApp.list(), site ? (await siteDefaultOf(Number(site.id))).widgets : new Map()); }
-const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, moved: () => { beat.at = 0; }, log: m => console.log(m), widgets: site => widgetsHere(site), pins: pinsPlace });
-// A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
-// their own they have the site's, and their pins come after it.
-const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.handle : '', hashtag: p.kind === 'post' ? p.hashtag : undefined, name: p.kind === 'user' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'user' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
-/* Customizing the left menu is for holders of the superpower of Ideation, for now. Anyone else sees the site's own
-   menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
-   pins or widget choices they saved before stay on the ledger and are not applied while this holds. */
-async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
+// The left menus (leftmenu.js): everyone's, a site's, a team's and a member's. What can stand in one: the entries the ledger
+// lists under @LeftMenu, a note among them (About), then every app of @apps, where it has a page of its own. Read once for everybody, as sources are; who
+// is shown which is asked of `members` and `gated`. Two pages are not offered: where one signs in, and a site's home, where its
+// logo leads.
+const menuOffer = () => made('what a left menu can hold', async () => {
+  const apps = new Map((await appsRead()).map(a => [a.id, a])), doc = ((await legend()).words || {}).doc, list = (await leftmenu.list(q)).filter(e => !leftmenu.framed(e.says)), out = [], NOT = ['login', 'home'], own = b => !NOT.includes(b) && !!APP_STATE[b] && APP_STATE[b][0] === 'live' && APP_STATE[b][1] === 'self';
+  const put = (e, more) => { const a = apps.get(e.id) || {}; out.push({ id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: a.href || menuHref(e, doc), members: !!e.members, hidden: !!a.hidden, featured: a.featured || 0, ...more }); };
+  let place = 0; const seen = new Set();
+  for (const e of list) if (own(e.born) || e.note) { seen.add(e.id); put(e, { gated: e.says.follow && e.gated, everyone: e.says.follow ? 0 : ++place, offered: true }); }
+  for (const a of apps.values()) if (!seen.has(a.id) && a.status === 'live' && a.href && a.href !== '/' && !NOT.includes(a.born)) put(a, { gated: !!a.power, everyone: 0, offered: !a.hidden });      // (one hidden from Apps stays in the menus that have it, and is offered to none)
+  return out;
+});
+/* Changing the left menu is for holders of the superpower of Ideation, and for whoever the ledger opens a step to
+   (leftmenu.js access, @LeftMenuAccess). To anyone else the cog is not drawn and the server refuses; a menu or pins they
+   saved before stay on the ledger, and are not applied while the step is closed. */
+const menuAccess = leftmenu.access({ q, block: social.TYPE.block, everyone: HUMANS, human: async id => (await realPeople([id])).human.has(id),
+  stands: async id => { const p = await teams.now(); return [...teams.stand(p, id).in.keys()].flatMap(t => [t, ...teams.above(p, t)]); } });      // the teams they are in, and those above: what is given to a team goes down to the teams under it
+const ideates = me => holds(me.id, 'SuperpowerOfIdeation').catch(() => false), stepOpen = (step, siteId, me) => menuAccess.open(step, siteId, me).catch(e => { console.error('[menu] who may change it was not read: ' + e.message); return false; });
+const menuMay = async (step, siteId, me) => !!me && !me.viaKey && (await ideates(me) || await stepOpen(step, siteId, me));
 const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only members who hold {} customize the left menu", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
-async function menuWhole(site, me) {
-  if (!(await customizes(me))) return { own: null, pins: [] };
-  const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
-  const pins = ((await pinsOf(me).catch(() => null)) || { pins: [] }).pins;
-  if (!own) return { own: null, pins: pins.map(pinEntry) };
-  const all = [...own.map((a, i) => ({ at: a.num ?? i + 1, e: a })), ...pins.map((p, i) => ({ at: p.num ?? 1e9 + i, e: pinEntry(p) }))].sort((x, y) => x.at - y.at);
-  return { own: all.map(x => x.e), pins: [] };
+const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, boss: ideates, may: stepOpen, runs: (me, site) => teamsApp.runsTeam(me, site).catch(() => false), admin: id => ADMINS.has(id),
+  // the notes pinned in these menus that this reader may open, asked each time: who reads a note is never kept
+  notes: async (menus, me) => (await q(`SELECT l.id, l.user_in, l.num, p.id AS post, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = ${T.pin} AND l.user_out IS NULL AND l.post_in IS NULL
+      AND (${OPEN.replace('$L', '$2')}${me && me.id ? ` OR p.creator = ${Number(me.id)} OR ${GRANTED('p', me.id)}` : ''}) ORDER BY ${ledgerOrder.LEADS('l')}`, [menus, LIMITS])).map(r => ({ link: Number(r.id), menu: Number(r.user_in), num: r.num === null ? null : Number(r.num), of: Number(r.post), hashtag: r.hashtag })),
+  noteOf: async (tag, me) => { const [p] = await q(`SELECT p.id, p.hashtag, ${OPEN.replace('$L', '$2')} AS open FROM mench.posts p WHERE lower(p.hashtag) = $1 AND (p.creator = $3 OR ${OPEN.replace('$L', '$2')} OR ${GRANTED('p', '$3')})`, [tag, LIMITS, me.id]); return p ? { id: Number(p.id), hashtag: p.hashtag, open: p.open } : null; },
+  pins: { of: async me => (await pinsOf(me)).pins, place: pinsPlace }, moved: () => { beat.at = 0; }, log: m => console.log(m) });
+// what the profile of a site says of its left menu: { site, may, apps, widgets }, how many it holds. Null for a source that is no site
+async function siteMenuSaid(me, u) {
+  const site = (await loadSites()).find(x => Number(x.id) === Number(u.id)); if (!site) return null;
+  const at = { ...site, id: Number(site.id), host: hostsOf(site)[0] || '' }, h = await leftMenus.has(at, { me: 'all' });
+  return { site: site.handle, may: (await leftMenus.rights(at, me)).site, apps: h.rows.filter(r => r.what !== 'note').length, widgets: h.widgets.filter(w => w.on).length };
+}
+// What there is to go to by its name, of what a search finds: the people, the teams, and the listings, guests and reservations of the
+// booking systems its reader connected; then notes. The other sources (the site's own words, types of link, fields) stay with
+// Search, and with whoever types a leading "@".
+async function placesNamed(site, me, text) {
+  const r = await api.search(site, text, me, true), every = String(text).trim()[0] === '@', p = await teams.now(), real = (await realPeople(r.users.map(u => u.id))).human, team = u => p.byId.get(Number(u.id));
+  return { apps: r.apps || [], posts: r.posts.filter(x => x.hashtag), every, team, users: r.users.filter(u => every || u.opens || real.has(Number(u.id)) || team(u)) };
+}
+// What the search of the Left Menu window finds beside apps: people, teams and notes; and any source at all once it starts with @
+async function menuFind(site, me, text) {
+  const r = await placesNamed(site, me, text);
+  return { ok: true, found: [...r.users.filter(u => r.every || !u.opens).slice(0, 8).map(u => ({ key: '@' + u.handle, name: u.name || u.handle, cover: u.cover || '', pin: 'user', team: r.team(u) ? r.team(u).people.size : undefined })),
+    ...r.posts.slice(0, 6).map(x => ({ key: '#' + x.hashtag, name: x.hashtag, pin: 'post', about: x.title || '' }))] };
+}
+// What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, teams and listings, then notes
+async function menuGo(site, me, text) {
+  const r = await placesNamed(site, me, text);
+  return { apps: r.apps.slice(0, 5).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, href: a.href })), users: r.users.slice(0, 6).map(u => ({ id: u.id, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', opens: u.opens })), posts: r.posts.slice(0, 4).map(x => ({ hashtag: x.hashtag, title: x.title || '' })) };
+}
+// The site whose menu is meant: the one asked for by its handle, or the one the member is on
+async function menuSite(site, handle) {
+  const h = String(handle || '').replace(/^@/, '').toLowerCase(); if (!h || h === String(site.handle).toLowerCase()) return site;
+  const found = (await loadSites()).find(x => String(x.handle).toLowerCase() === h); if (!found) throw new pub.Say(Sx('SayIsNotASite4dx1', "@{} is not a site", String(handle).replace(/^@/, '')));
+  return { id: Number(found.id), handle: found.handle, name: found.name, host: hostsOf(found)[0] || '', logo: Number(found.id) === HOME.id ? '/logo.svg' : found.cover || '' };
 }
 /* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }. The three the menu had
    before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the others. Each is read from the ledger as that member may read it. */
@@ -2355,19 +2376,17 @@ const widgetRows = {
     return ((r && r.items) || []).filter(x => x.kind === 'date' && x.post && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).slice(0, 8)
       .map(x => ({ href: '/' + x.post.hashtag, title: x.post.title || '#' + x.post.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })); },
   // what the answers this member's keys paid for cost today and this month (the days and months of UTC)
-  aiusage: async (site, me, href = '/aiusage') => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  aispend: async (site, me, href) => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
     const money = r => ((r && r.currencies) || []).map(c => ((c.currency && c.currency.name) || c.name || '') + ' ' + (Math.round((r.total.cost[c.cost] || 0) * 100) / 100).toFixed(2)).join(', ') || '0.00';
     const line = (title, r) => ({ href, title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });
     return [line(Sx('SayToday', "Today"), d), line(Sx('SayThisMonth', "This month"), m)]; } };
-const widgetMore = { saved: '/saved', aiusage: '/aiusage', mytasksdue: '/tasks', upcomingevents: '/calendar' };
+const widgetMore = { saved: '/saved', mytasksdue: '/tasks', upcomingevents: '/calendar' };
 async function widgetsFor(site, me) {
   if (!me || me.viaKey) return { ok: true, widgets: [] };
-  // in the member's own order where they sorted them (the Left Menu Editor), else as the ledger lists them
-  const mayChoose = await customizes(me);      // the widgets a member turned on or off, and where they put them, count while they may customize the menu
-  const all = mymenu.inOrder(widgetsApp.forMember(await widgetsHere(site), mayChoose ? await mymenu.chosen(site, me).catch(() => new Map()) : new Map()), mayChoose ? await mymenu.placed(site, me).catch(() => new Map()) : new Map()), out = [];
+  const out = [], all = await leftMenus.widgetsOf(site, me);      // as the menus closest to them have them (leftmenu.js)
   for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
-    const href = key === 'aiusage' ? '/' + String(w.handle || 'aiusage').toLowerCase() : widgetMore[key];      // AI Settings: at the handle it goes by today
+    const href = key === 'aispend' ? ((await menuOffer()).find(a => a.born === 'aiusage') || {}).href : widgetMore[key];      // AI Spend leads to AI Settings, by the handle it goes by today
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
@@ -2403,7 +2422,7 @@ async function listingCustom(site, me, handle) {
 // Checkout cleaning tasks kept in step with the reservations (checkout.js), by a loop that references @CheckoutCleaningSync, or
 // by hand Domains (apps/7763693.js): a member's own domain, from typed to live with nobody in between
 const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
-const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
+const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, menu: (run, o) => leftMenus.begin(run, o), token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
   choices: async (menu, key) => { await legend(); const t = (legendHeld.trees || {})[String(menu).toLowerCase()], e = t && [...t.kids, ...(t.off || [])].find(k => k.key === key); return e ? e.name : key; },
   email: async (id, subject, text) => { const to = await contactOf(Number(id), EMAIL).catch(() => ''); if (!to) return false; if (DEV) { console.log('[dev] email to member ' + id + ': ' + subject + '\n' + text); return true; } await sendEmail(to, subject, text, HOME); return true; },
   Resolver: require('dns').promises.Resolver, service: async () => process.env.RENDER_SERVICE_ID || '', target: { ...require('./apps/7763693').TARGET, ...(process.env.RENDER_EXTERNAL_HOSTNAME ? { host: process.env.RENDER_EXTERNAL_HOSTNAME.toLowerCase() } : {}) },
@@ -2411,11 +2430,11 @@ const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks
   log: line => console.log('[domains] ' + line), ...domainLab });
 // What a domain is, asked while it is typed: a few times a second at the most for one member, since each question goes out to name servers
 async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return { ok: false, bad: 'busy', say: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") }; return domains.look(me, String(typed).slice(0, 300)); }
-// The left menu each kind of site starts with, for the preview: everyone's, then what that kind has beside it
+// The left menu each kind of site starts with, for the preview: the one it is given when it is made (leftmenu.js begin)
 async function domainMenus() {
-  const everyone = ['Search', 'Notifications', 'Messages', 'tasks', 'apps'], M$ = require('./apps/7763693').MENU, all = [...new Set([...everyone, ...Object.values(M$).flat()])], at = await born.idsOf(q, all);
-  const named = new Map((await q(`SELECT id, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at).map(Number).filter(Boolean)])).map(u => [Number(u.id), { name: u.name, cover: u.cover }]));
-  return Object.fromEntries(Object.entries(M$).map(([k, more]) => [k, [...everyone.slice(0, 4), ...more, ...everyone.slice(4)].map(h => named.get(Number(at[h.toLowerCase()]))).filter(Boolean)]));
+  const M$ = require('./apps/7763693').MENU, at = await born.idsOf(q, [...new Set(Object.values(M$).flat())]), out = {};
+  for (const [k, more] of Object.entries(M$)) out[k] = (await leftMenus.first(more.map(h => Number(at[h.toLowerCase()])).filter(Boolean))).map(({ name, cover }) => ({ name, cover }));
+  return out;
 }
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
@@ -2555,7 +2574,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
-const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
+const { loopLinks, loopPaused, loopsFailed, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
   LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, inNameOf, isFresh, lookup,
   made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, quietNow,
@@ -2763,8 +2782,12 @@ async function start() {
     console.log('[start] sign-in is open');
     await searchReady().catch(failed('search'));
     await settleBirths().catch(failed('merge', 'the births merged users answer to were not read: '));      // which user each birth the code knows is now, merges followed, before anything is looked for by its birth
+    // once: each site's left menu, carried to the one source that holds it (leftmenu.carry.js). To be taken out, with the line below that goes on with it
+    const carry = require('./leftmenu.carry'), toCarry = { q, pool, by: HOME.id, offer: menuOffer, freeHandle, log: line => console.log('[menu] carried: ' + line) };
+    const carried = await (async () => carry.sites({ ...toCarry, sites: (await loadSites()).map(x => ({ id: Number(x.id), handle: x.handle, name: x.name, host: hostsOf(x)[0] || '' })) }))().then(n => { if (n) beat.at = 0; return true; }, e => { failed('menu', 'the menus of the sites were not carried, and are at the next start: ')(e); return false; });
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: carried ? tray.sources : tray.sources.filter(x => x.handle !== 'TeamLeftMenus'), links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget(); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await carry.widget(toCarry).then(n => { if (n) { kept.forget(); beat.at = 0; } }, failed('menu', 'not carried: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
@@ -3092,7 +3115,6 @@ const DOORS = new Map(Object.entries({
     'agreements/remove': (site, me, body) => agreements.remove(site, me, body.id), 'drive/remove': (site, me, body) => drive.remove(site, me, body.id),
     invoices: (site, me, body) => asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)).catch(e => { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return []; }).then(list => ({ ok: true, invoices: list })),
     'notifications/opened': (site, me) => notify.opened(site, me), keep: (site, me, body) => keeps.keep(site, me, String(body.what || ''), body.value),      // a width, the emoji used last ...: what a member keeps for themselves
-    mymenu: async (site, me, body) => { await mayCustomize(me); return mymenu.save(site, me, body); },
     manage: managing,                                                     // changing the ledger by hand: manage/user/<id>, manage/link/<id>/remove ...
     // tasks, loops and what the server does by itself
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
@@ -3118,7 +3140,9 @@ const DOORS = new Map(Object.entries({
     'msg/call': async (site, me, body) => { const done = await messaging.call(site, me, body); if (done && done.ok) await keeps.keep(site, me, 'phone', body.my).catch(e => console.error('[msg] the phone for calls was not kept: ' + quiet(e))); return done; }, 'msg/line': (site, me, body) => messaging.line(site, me, body)
   },
   here: {
-    keys: keysDo, connect: agentAnswered, pins: async (site, me, body) => { await mayCustomize(me); return pinSet(site, me, body); }, vault: (site, me, body) => vaultDo(site, me, body),
+    keys: keysDo, connect: agentAnswered, pins: async (site, me, body) => { if (!(await menuMay('pins', site.id, me))) throw new pub.Refuse(await customizeNot()); return pinSet(site, me, body); },
+    leftmenu: async (site, me, body) => { const at = await menuSite(site, body.site); return body.as ? leftMenus.seen(at, me, body) : leftMenus.save(at, me, body); },      // a left menu, saved or reset: a member's own, a team's or a site's; or, with `as`, what somebody would have with it
+    vault: (site, me, body) => vaultDo(site, me, body),
     teams: async (site, me, body) => {                                    // a team made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the team a person works in (payroll)
       const r = body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body);
       return body.list === true && r && r.ok ? { ...r, now: await teamsApp.list(me) } : r; },      // (Teams asks for the list with the answer, and draws one)
@@ -3194,11 +3218,11 @@ const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
     me: async (site, me, arg, rest, req) => ({ user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
-      ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null),
+      ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + e.message); return { pins: [] }; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null),
       kept: await keeps.of(me).catch(() => ({})), writes: await newNote.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me) => api.apps(site, me), forest: site => api.forest(site),
-    menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} },      // the left menu's numbers, for the entries the page drew
+    menucounts: async (site, me, arg) => !onSite(me) ? { counts: {} } : arg('total') ? menuCount.total(site, me, arg('total'), arg('day')) : menuCount.read(site, me, arg('for'), arg('day')),      // the left menu's numbers: what waits, for the entries the page drew; or how many one app holds, for the entry the pointer rests on
     widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. An administrator is also told the forks this database holds and the domains one can launch on
       try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
@@ -3216,7 +3240,7 @@ const READS = new Map(Object.entries({
       return (u && (await realPeople([u.id])).human.has(Number(u.id)) && await points.of(Number(u.id))) || { points: 0 }; },
     duplicatesources: (site, me) => sourceTwins.read(me),
     // looking for something
-    search: (site, me, arg, rest, req) => { looks(req); return api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }); },      // ('page': the search page, whose cards show the notes each leads on to)
+    search: (site, me, arg, rest, req) => { looks(req); return arg('go') === '1' ? menuGo(site, me, arg('q')) : api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }); },      // ('page': the search page, whose cards show the notes each leads on to)
     searchguide: site => api.searchGuide(site),
     // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for an administrator)
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
@@ -3250,7 +3274,7 @@ const READS = new Map(Object.entries({
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee'), ids: arg('ids') === '1' }),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     notifications: (site, me) => notify.list(site, me), 'notifications/count': (site, me) => notify.count(me), drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))),
-    vault: (site, me) => told(vaultList(me)), pins: async (site, me) => await customizes(me) ? pinsOf(me) : { pins: [] }, created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
+    vault: (site, me) => told(vaultList(me)), pins: async (site, me) => await menuMay('pins', site.id, me) ? pinsOf(me) : { pins: [] }, created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
     // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own)
     calendar: async (site, me, arg) => ({ ...(await told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 }),
@@ -3270,7 +3294,8 @@ const READS = new Map(Object.entries({
     'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'project')))
   },
   known: {
-    saved: (site, me, arg) => api.saved(me, arg('before')), mymenu: async (site, me) => await customizes(me) ? told(mymenu.read(site, me)) : { error: await customizeNot() },      // what the window of the member's own menu opens with
+    saved: (site, me, arg) => api.saved(me, arg('before')),
+    leftmenu: (site, me, arg) => told((async () => arg('find') ? menuFind(site, me, arg('find')) : leftMenus.open(await menuSite(site, arg('site')), me, some(arg, 'of', 'team')))()),      // what the Left Menu window opens with, and turns to when another menu is chosen in it
     // what an editor opens with, and what a removal or a merge would do
     'manage/removal': (site, me, arg) => arg('user') || arg('post') ? manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined, 'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
     manage: (site, me, arg, rest) => rest[0] === 'user' && rest[1] ? manage.userEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined,
@@ -3300,7 +3325,6 @@ async function readAt(path, site, me, arg, req) {
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
 }
-const mayCustomize = async me => { if (!(await customizes(me))) throw new pub.Refuse(await customizeNot()); };
 const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
 const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
 async function signingIn(work, res) {
@@ -3485,7 +3509,7 @@ const serve = async (req, res) => {
     // and lists (legend), so the page reads that again only when it holds another
     if (url === '/api/pulse') return json(res, 200, { v: beat.v, l: pool && state.ledger ? ((await legend().catch(() => null)) || {}).mark || '' : '' });
     const site = await siteFor(req);
-    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).then(async m => { const own = await siteDefaultOf(Number(site.id)); return own.apps.length ? { ...m, order: own.apps.map(a => a.born) } : m; }).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
+    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await leftMenus.ofSite(site).catch(e => { console.error('[menu] ' + e.message); return {}; });      // the left menu of this site, where it has one of its own
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
     if (url === '/manifest.webmanifest') {                                         // what a phone needs to keep this site as an app of its own
       res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });

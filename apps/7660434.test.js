@@ -56,4 +56,11 @@ test('one post that asks for a signature is whole when signed; a second signatur
   assert.strictEqual(wayOf(two).complete, false); two.done.B = { value: 'Ada' }; assert.strictEqual(wayOf(two).complete, true);
   assert.deepStrictEqual(wayOf(null), { signed: false, complete: false, steps: [] });
 });
-console.log('agreements: ' + n + ' tests passed');
+// The number beside Drive: agreements of somebody else's that name the member, that they may open, and have not signed
+(async () => {
+  let asked = ''; const a = require('./7660434')({ pool: null, pub: { Say: class extends Error {} }, LIMITS: [7], OPEN: 'OPEN($L)', GRANTED: (p, me) => 'GRANTED(' + p + ',' + me + ')', TITLE: x => x,
+    q: async (sql, args) => { if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return args[0].map((h, i) => ({ id: 900 + i, born: h.slice(1), live: true })); asked = sql.replace(/\s+/g, ' '); return [{ n: 2 }]; } });
+  assert.strictEqual(await a.toSign({ id: 5 }), 2); assert.match(asked, /p\.creator <> \$1 AND NOT EXISTS \(SELECT 1 FROM mench\.links l WHERE l\.post_in = p\.id AND l\.user_in = \$1/); assert.match(asked, /OPEN\(\$2\)\) OR GRANTED\(p,5\)/);
+  assert.strictEqual(await a.toSign(null), 0); n++;
+  console.log('agreements: ' + n + ' tests passed');
+})().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

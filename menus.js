@@ -31,7 +31,11 @@ const MENUS = Object.assign({
   FirstStepsList: { _: 'tips', people: 'FirstStepsListFollowThreePeople', tags: 'FirstStepsListFollowAHashtag', ai: 'FirstStepsListConnectAnAIModel',
     photo: 'FirstStepsListAddYourPhoto', posts: 'FirstStepsListWriteYourFirstNote' },
   AppStoreGroups: { _: 'tips', live: 'AppStoreGroupsLive', ready: 'AppStoreGroupsReadyToBuild', waiting: 'AppStoreGroupsWaiting', retire: 'AppStoreGroupsToRetire' },
-  SiteMenuParts: { _: 'names', apps: 'SiteMenuPartsInTheMenu', appsadd: 'SiteMenuPartsAppsToAdd', widgets: 'SiteMenuPartsWidgetsShown', widgetsadd: 'SiteMenuPartsWidgetsToAdd' },
+  // the Left Menu window (page/leftmenueditor.js): whose menu it changes, who it is seen as, how it is shown, and the parts of its library beside the kinds of apps (@AppKinds)
+  LeftMenuWhose: { _: 'names tips', own: 'LeftMenuWhoseMine', site: 'LeftMenuWhoseEveryone', team: 'LeftMenuWhoseATeam' },
+  LeftMenuSeenAs: { it: 'LeftMenuSeenAsWhoItIsFor', visitor: 'LeftMenuSeenAsAVisitor', member: 'LeftMenuSeenAsAMember', team: 'LeftMenuSeenAsATeam', person: 'LeftMenuSeenAsAPerson' },
+  LeftMenuViews: { open: 'LeftMenuViewsOpen', slim: 'LeftMenuViewsMinimized', phone: 'LeftMenuViewsOnAPhone' },
+  LeftMenuLibrary: { _: 'names tips', all: 'LeftMenuLibraryAll', rest: 'LeftMenuLibraryMoreApps', widgets: 'LeftMenuLibraryWidgets', found: 'LeftMenuLibraryAppsByWhatTheyDo', people: 'LeftMenuLibraryPeopleTeamsAndNotes' },
   Months: { _: 'names', '1': 'MonthsJan', '2': 'MonthsFeb', '3': 'MonthsMar', '4': 'MonthsApr', '5': 'MonthsMay', '6': 'MonthsJun', '7': 'MonthsJul', '8': 'MonthsAug',
     '9': 'MonthsSep', '10': 'MonthsOct', '11': 'MonthsNov', '12': 'MonthsDec' },
   DaysOfTheWeek: { _: 'names', '0': 'DaysOfTheWeekSundays', '1': 'DaysOfTheWeekMondays', '2': 'DaysOfTheWeekTuesdays', '3': 'DaysOfTheWeekWednesdays',

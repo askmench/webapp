@@ -149,6 +149,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   // Which of these sources are teams; whether a member runs one; how many a member has (the number beside Teams in the left menu)
   const among = async list => { const p = await teams.now(); return new Set((list || []).map(N).filter(id => p.byId.has(id))); };
   const runsTeam = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await teams.of(me)).runs.has(N(u.id));
+  // how many people wait to be let into a team they run: the number beside Teams in the left menu
+  const asking = async me => { if (!me) return 0; const p = await teams.now(); return [...(await teams.of(me)).runs].reduce((n, id) => n + (p.byId.get(id).archived ? 0 : p.byId.get(id).asking.length), 0); };
   const count = async me => { if (!me) return 0; const p = await teams.now(); return [...(await teams.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
   /* Who can read a note kept to these teams (New Note): how many, and who they are: placed in one of them, only in a team under,
      in a team above, signed up on its site, or an administrator of the whole site (`site`), who can open any note. `only`: the
@@ -380,6 +382,6 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     kept = { at: now(), currencies: await under(cur ? N(cur.id) : 0, 60), languages: await under(pub.LANGUAGES || 0, 300) };
     return kept;
   }
-  return { Refuse, list, order, brief, mine, one, act, among, runsTeam, count, reach, choices };
+  return { Refuse, list, order, brief, mine, one, act, among, runsTeam, count, asking, reach, choices };
 };
 module.exports.seat = seat;

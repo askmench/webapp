@@ -162,7 +162,7 @@
     const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourTeams', "From your teams") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
     if (r && r.ready) pmsSeen = r;
     if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
-    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
+    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayBookingSystemsAreConnectedByAdministratorsFo5mk6', "Booking systems are connected by administrators, for now"), Tx('SayYourAIModelsAreYoursToConnectAboveTheOtherCo3yb0', "Your AI models are yours to connect, above. The other connectors open to every member once their first imports are checked.")))
       + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo5v4a', "Connecting and importing are for administrators for now. What your teams brought in is yours to read.") + '</p>' : '');
     pmsSeen = r;
     for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());

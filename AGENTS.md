@@ -112,10 +112,11 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 **Menus and looks**
 
-- `leftmenu.js` the left menu: the users the ledger places under `@LeftMenu`.
-- `mymenu.js` a member's own left menu on a site.
-- `widgets.js` the widgets of the left menu, and the window that edits the menu.
-- `menucount.js` the number beside each entry of the left menu.
+- `leftmenu.js` the left menus: everyone's, a site's, a team's and a member's, each one source on the ledger; which one somebody
+  has, and who may change it. The window that changes them is `page/leftmenueditor.js`.
+- `leftmenu.carry.js` once: each site's menu carried to the one source that keeps it. To be taken out once
+  mench.com holds `@TeamLeftMenus`, with its test and its lines in `server.js`.
+- `menucount.js` the numbers of the left menu: what waits for the member in an app, which is drawn, and how many it holds, which is said on resting.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New Note window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".

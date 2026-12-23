@@ -275,6 +275,11 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4')} ORDER BY l.post_out, l.id DESC`, [type, posts, states.of.cut || 0, loops.CUT + '%'])) out.set(Number(r.post_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.user_out)) || '' });
     return out;
   }
+  // how many of a member's own loops could not do their work the last time they ran, without the paused ones: the number beside Loops (menucount.js)
+  async function loopsFailed(me) {
+    const posts = (await loopLinks(me.id)).map(l => l.post), last = await loopLast(posts), paused = await loopPaused(posts);
+    return posts.filter(p => last.has(p) && !paused.has(p) && loops.read(last.get(p).value, last.get(p).state).state === 'trouble').length;
+  }
   // the minute up to which a loop is owed nothing: when its post was last written, or when it was last set going again
   async function loopFloor(loop) {
     const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
@@ -414,5 +419,5 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.post)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopCheck, loopsStand };
+  return { loopLinks, loopPaused, loopsFailed, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopCheck, loopsStand };
 };

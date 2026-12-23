@@ -23,7 +23,7 @@
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
-const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406;
+const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, SITES = 14870, PIN = 34513;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
 /* ---------- a domain as it is typed ---------- */
@@ -115,7 +115,7 @@ const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
-module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
+module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, menu = async () => 0, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
   target = TARGET, now = Date.now, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
@@ -269,7 +269,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
       const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
       await add(run, site.id, me.id, INCLUDE, { user_in: k.teams, user_out: id });                 // a team, whose first member is its maker
       await add(run, site.id, me.id, INCLUDE, { user_in: id, user_out: me.id });
-      for (const a of apps) await add(run, site.id, me.id, FOLLOW, { user_in: a, user_out: id });     // its left menu: what the site itself follows (leftmenu.js)
+      await menu(run, { domain: site.id, by: me.id, site: { id, handle, name, host: t.host }, add: apps });      // its left menu: a source of its own, which says what is in it (leftmenu.js)
       await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: id, value: t.host });
       if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: id, value: t.host });
       return { id, handle };
