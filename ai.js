@@ -720,7 +720,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), USER, VOID, Say, Refuse,
     kindIds: async () => Object.values(await brief.kinds()).map(k => k.id), log: line => log('[agents] ' + line) });
   const featuresOf = require('./apps/3895805');
-  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, weight) => autoPick(me, weight), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
+  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, weight) => autoPick(me, weight, { ask: false }), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
   // the line that limits a post to one member (;@Handle, as a private post is written), or '' on a ledger that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
   const forAlone = async me => { const mark = (await marks()).mark(27984); return mark ? mark + me.handle : ''; };
@@ -739,10 +739,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { app: d.app, h: { key: h.key, model: d.model && (!can || has(can, d.model)) ? d.model : await latest(me, d.app, h), conn: h.conn }, how: d.how };
   }
   // Who does a feature its member left to @Auto: by its rules (apps/5705432.js), the lowest cost of the models their keys offer
-  // that is good enough for work of that weight. { app, h, name, cost: what one use is taken to cost } or null where none can
-  async function autoPick(me, weight, { chars = 0, files = 0, videos = 0 } = {}) {
+  // that is good enough for work of that weight. { app, h, name, cost: what one use is taken to cost } or null where none can.
+  // `ask` false (AI Settings, which only says who it would be): no maker is asked what a key offers, so the page does not wait for six of them
+  async function autoPick(me, weight, { chars = 0, files = 0, videos = 0, ask = true } = {}) {
     const f = await fields(), set = await harnessOf(me);
-    const r = route.choose(await candidates(me, f), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight, need: route.needs({}, { videos }), est: route.estimate(weight, chars, files), cap: set.answer });
+    const r = route.choose(await candidates(me, f, new Set(), null, ask), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight, need: route.needs({}, { videos }), est: route.estimate(weight, chars, files), cap: set.answer });
     return r && r.pick ? { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: r.cost, how: 'auto' } : null;
   }
   // What each of these features did for a member in the last 30 days, from the notes it left: Map(the feature's id → { times, cost: US dollars, last })
@@ -896,15 +897,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       ORDER BY c.user_out, c.user_in, c.id DESC`, [ids, of, INCLUDE]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
   }
-  // The models a member's key can use with an app, asked of the service at most every ten minutes. Null when it did not say.
+  // The models a member's key can use with an app, asked of the service at most every ten minutes, and once however many ask
+  // meanwhile. Null when it did not say. `ask` false: what it said last, and null where it was not asked yet: nobody waits
   const offers = new Map();
-  async function offered(me, app, key) {
-    const k = me.id + ':' + app.id + ':' + key, had = offers.get(k);
-    if (had && Date.now() - had.at < 600000 && had.key === key) return had.models;
-    let got = null; try { got = await app.service.models(key); } catch (e) { /* said as unknown */ }
-    const models = got && !got.error ? got.models : null;
+  async function offered(me, app, key, ask = true) {
+    const k = me.id + ':' + app.id + ':' + key, had = offers.get(k), fresh = had && had.key === key && (had.asking || Date.now() - had.at < 600000);
+    if (!ask) return had && had.key === key && had.models || null;
+    if (fresh) return had.asking || had.models;
+    const asking = Promise.resolve().then(() => app.service.models(key)).then(got => (got && !got.error ? got.models : null), () => null);
     if (offers.size > 5000) offers.clear();
-    offers.set(k, { at: Date.now(), key, models });
+    offers.set(k, { at: Date.now(), key, asking, models: had && had.key === key ? had.models : null });
+    const models = await asking; offers.set(k, { at: Date.now(), key, models });
     return models;
   }
   // The latest version for this key: the first on the app's list the key can use. Without a list, or when the service
@@ -2791,18 +2794,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // key can use, each with its price and score. An app that refused a moment ago (its credit, its key) is left out
   // until that clears; `skip`: apps left out besides.
   // `shared`: the connections shared with a workspace the post names (sharedFor): each stands in place of the member's own for its app
-  async function candidates(me, f, skip = new Set(), shared = null) {
+  async function candidates(me, f, skip = new Set(), shared = null, ask = true) {
     const all = await apps(), by = await ratings(), out = [], boxed = await sandboxOf();
     const conns = shared && shared.size ? [...shared.values(), ...(await connections(q, me)).filter(c => !shared.has(c.app))] : await connections(q, me);
     // the limits the member set on one app or one model (AI Settings): one past its limit is not among those chosen from. A key shared with them answers under its workspace's budgets
     const lim = await limitsOf(me), each = lim.apps.size || lim.models.size ? await paidEach(me, f) : null, past = (map, spent, id) => !!(each && id && map.get(id) && (spent.get(id) || 0) >= map.get(id));
+    if (ask) await Promise.all(conns.map(c => { const app = all.find(a => a.id === c.app); return app && app.service && !skip.has(app.id) ? offered(me, app, c.key) : null; }));      // every maker at once: one after the other, a first question waited for the sum of them
     for (const c of conns) {
       const app = all.find(a => a.id === c.app);
       if (!app || !app.service || skip.has(app.id)) continue;
       if (!c.shared && past(lim.apps, each ? each.apps : null, app.id)) continue;
       const l = last.get(me.id + ':' + app.id);
       if (l && !l.ok && l.trouble && Date.now() - l.at < 600000) continue;
-      const can = await offered(me, app, c.key), vs = (await versions(app)).filter(v => !can || has(can, v.model));
+      const can = await offered(me, app, c.key, ask), vs = (await versions(app)).filter(v => !can || has(can, v.model));
       // a key whose models the ledger does not list answers with the one its member chose; a service the ledger does not mirror offers that one beside the versions that have answered
       if (c.model && !vs.some(v => v.model === c.model) && (!vs.length || app.service.open)) vs.push({ id: 0, handle: '', name: c.model, model: c.model });
       for (const v of vs) if (c.shared || !past(lim.models, each ? each.models : null, N(v.id)))
