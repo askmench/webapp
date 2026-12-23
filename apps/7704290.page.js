@@ -13,7 +13,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/skills' + (sk.space ? '?space=' + encodeURIComponent(sk.space) : ''));
     if (!r || !r.ok) return appHead('Skill') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    if (!r.ready) return appHead('Skill') + empty(Tx('SaySkillsIsNotOnThisSiteYet', "{Skills} is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
+    if (!r.ready) return appHead('Skill') + empty(Tx('SayGenieSkillsIsNotOnThisSiteYet896s', "{Genie Skills} is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
     sk.data = r; sk.space = r.space;
     if (r.loading) setTimeout(() => { if (route()[0] === 'skills' && !sk.busy && !sk.form) render(); }, 4000);
     const none = !r.spaces.some(x => !x.core);      // no space of theirs with a property Genie is on for: what Mench itself works by is still theirs to read

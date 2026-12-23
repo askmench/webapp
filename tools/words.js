@@ -71,8 +71,6 @@ const NEVER = new Set(['Mench', 'MENCH']);
 const LATER = [];
 
 /* ---------- the terms of a text (terms.js) ---------- */
-// where one of these words is no term of ours: a remark, a character of the keyboard, what another company calls its own
-const OTHER = [/\bvoice notes?\b/i, /\breservation notes?\b/i, /\bNote the answer\b/, /\bwith(?:out| a) spaces?\b/i, /\bopen source\b/i, /\bsource code\b/i, /\bGuest Reviews?\b/, /\bApps & Credentials\b/, /\bModel Context Protocol\b/, /\bAgent (?:Cards?|Skills?)\b/, /\bTravel agents?\b/i, /\bCleaning Task (?:Template|Group)\b/, /\b(?:protocol|PostgreSQL) versions?\b/i, /\binvite links?\b/i, /\bSKILL\.md\b/];
 // the words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new,
 // and from then on its writer's to decide
 const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'chain']);
@@ -80,7 +78,7 @@ const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = s => s.s
 const SAID = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{])(?:an? )?(' + Object.keys(terms.TERMS).flatMap(k => [k, k.slice(0, k.length - lastOf(k).length) + terms.many(lastOf(k))]).sort((a, b) => b.length - a.length).map(escaped).join('|') + ')(?![A-Za-z0-9_/@}]|-[A-Za-z]|\\.[A-Za-z])', 'gi');
 // A text with its terms in braces. `sure`: only the words that hardly ever mean anything else
 function mark(text, sure = false) {
-  const shut = [/\{[^{}]*\}/g, /`[^`]*`/g, /https?:\/\/\S+/g, ...OTHER.map(re => new RegExp(re.source, 'g' + re.flags))].flatMap(re => [...text.matchAll(re)].map(m => [m.index, m.index + m[0].length]));
+  const shut = [...terms.apart(text), ...[/\{[^{}]*\}/g, /`[^`]*`/g, /https?:\/\/\S+/g].flatMap(re => [...text.matchAll(re)].map(m => [m.index, m.index + m[0].length]))];
   return text.replace(SAID, (all, word, at) => shut.some(([a, b]) => at < b && at + all.length > a) || /^[A-Z]{2,}$/.test(word) || (sure && OFTEN.has(terms.one(word).toLowerCase())) ? all : '{' + all + '}');
 }
 // what a source's calls say bare that they should not, and the same source with it put right. A call with no handle yet is new

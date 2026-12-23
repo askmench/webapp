@@ -256,7 +256,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the site adds {a skill}"));
     const K = await kinds();
-    if (!K.own) throw new Say(Sx('SaySkillsIsNotReadyOnThisSiteYet', "{Skills} is not ready on this site yet"));
+    if (!K.own) throw new Say(Sx('SayGenieSkillsIsNotReadyOnThisSiteYet946s', "{Genie Skills} is not ready on this site yet"));
     forget(me);
     const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));

@@ -14,7 +14,7 @@
      write(run, …)            the sources and links whose keys were ticked, in the transaction of the rename itself
      notes(site, me, …)       the notes that were, each saved as an edit of it once the rename is written */
 const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
-const N = Number, USER = 12274, INCLUDE = 4230, MOST = 3000, NEAR = 46;
+const N = Number, USER = 12274, INCLUDE = 4230, APPS = 6287, MOST = 3000, NEAR = 46;
 
 /* ---------- words ---------- */
 const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1);
@@ -31,7 +31,7 @@ function wordsOf(was, now, { term = true, short = false } = {}) {
   if (term && short && a !== was && a.toLowerCase() !== b.toLowerCase()) for (const p of terms.swaps(a, b)) if (!pairs.some(x => x[0] === p[0])) pairs.push(p);
   if (!pairs.length) return null;
   const to = new Map(pairs), forms = pairs.map(p => p[0]).sort((x, y) => y.length - x.length).map(escaped).join('|');
-  const inText = new RegExp('(' + KEPT + ')|(?<![A-Za-z0-9])(?:([Aa])n? )?([Ss]ub)?(' + forms + ')(?![A-Za-z0-9])', 'g');
+  const inText = new RegExp('(' + KEPT + ')|(?<![A-Za-z0-9]|[A-Za-z]-)(?:([Aa])n? )?([Ss]ub)?(' + forms + ')(?![A-Za-z0-9]|-[A-Za-z])', 'g');      // (never a part of a compound: space-separated)
   const run = (/** @type {string} */ s) => s.replace(/[^A-Za-z0-9]/g, ''), camel = new Map(pairs.filter(p => p[0].split(' ').every(w => /^[A-Z]/.test(w))).map(p => [run(p[0]), run(p[1])]));
   if (!term && !camel.size) camel.set(run(was), run(now));
   const inHandle = camel.size ? new RegExp('(' + [...camel.keys()].sort((x, y) => y.length - x.length).join('|') + ')(?![a-z])', 'g') : null;
@@ -40,9 +40,9 @@ function wordsOf(was, now, { term = true, short = false } = {}) {
 /** @typedef {NonNullable<ReturnType<typeof wordsOf>>} Words */
 /** a text in the new words, and where it changed: [where, what it said, what it says] @param {string} text @param {Words} w */
 function said(text, w) {
-  /** @type {[number, string, string][]} */ const spots = [];
+  /** @type {[number, string, string][]} */ const spots = [], shut = terms.apart(String(text || ''));
   const now = String(text || '').replace(w.inText, (all, kept, art, sub, form, at) => {
-    if (kept !== undefined) return all;
+    if (kept !== undefined || shut.some(([a, b]) => at < b && at + all.length > a)) return all;
     let word = w.to.get(form) || form; if (sub) word = sub + word[0].toLowerCase() + word.slice(1);
     const out = (art ? (art === 'A' ? 'A' : 'a') + terms.article(word).slice(1) + ' ' : '') + word;
     spots.push([at, all, out]); return out; });
@@ -98,7 +98,8 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
 
   /**
    * What would change if `u` were called `to.name`, at `to.handle`. A line is { key, handle | hashtag, name, … }: `to` for a name, `say` for a text
-   * (what stands around the first place it changes, and how many places). `sure`: it is ticked until somebody unticks it.
+   * (what stands around the first place it changes, and how many places). `sure`: it is ticked until somebody unticks it. `others`: what is
+   * named after it too and does not hold its words (Genie Billing, for Genie AI), which nobody can say but a person.
    * @param {any} u @param {{ name: string, handle: string }} to
    */
   async function plan(u, to) {
@@ -106,7 +107,9 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
     if (!w) return { texts: 0, groups: [] };
     const plainly = as.term || /\s/.test(u.name || '');          // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
-    const found = await q(`SELECT ${COLS} FROM mench.users u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${OURS} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]);
+    const [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.users u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${OURS} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
+      q(`SELECT l.id, l.type, l.user_in, l.user_out, l.post_in, l.post_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.users u ON u.id = l.user_out JOIN mench.users x ON x.id = l.user_in
+        WHERE l.type = ${INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND l.value ~ $1 AND ${OURS} ORDER BY l.id LIMIT ${MOST}`, [w.pattern]), notesSaying(w, plainly)]);
     const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no note's
     const next = new Map([...all.values()].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), moves ? tagged(r.handle, w) : r.handle])), want = [...new Set([...next].filter(([id, h]) => h !== all.get(id).handle).map(([, h]) => h.toLowerCase()))];
@@ -121,25 +124,25 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
       }
       if (bio.spots.length && !people.has(id)) about.push({ key: 'a' + id, handle: r.handle, name: r.name || r.handle, say: glimpse(r.bio, bio.spots), n: bio.spots.length, sure: plainly });
     }
-    // the words on the links that place one source of the platform under another (what a setting says, a hint in a form)
+    // the words on the links that place one source under another: a hint in a list of settings, and as often what a person or another service
+    // says in words of its own (a biography, where to find a key), so none is ticked
     const links = [];
-    for (const l of await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.post_in, l.post_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.users u ON u.id = l.user_out JOIN mench.users x ON x.id = l.user_in
-      WHERE l.type = ${INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND l.value ~ $1 AND ${OURS} ORDER BY l.id LIMIT ${MOST}`, [w.pattern])) {
-      const t = said(l.value, w); if (t.spots.length && !(await hidden(l)) && !people.has(N(l.user_out))) links.push({ key: 'l' + l.id, handle: l.handle, name: (l.name || l.handle), under: l.up, say: glimpse(l.value, t.spots), n: t.spots.length, sure: plainly }); }
-    const { platform, other } = await notesSaying(w, plainly);
-    return { texts: saying(birth), root: root ? { handle: root.handle, name: root.name } : undefined,
+    for (const l of placed) { const t = said(l.value, w); if (t.spots.length && !people.has(N(l.user_out)) && !(await hidden(l))) links.push({ key: 'l' + l.id, handle: l.handle, name: l.name || l.handle, under: l.up, say: glimpse(l.value, t.spots), n: t.spots.length, sure: false }); }
+    const told = new Set(names.map(r => r.key));
+    return { texts: saying(birth), root: root ? { handle: root.handle, name: root.name } : undefined, others: [...mine.values()].filter(r => !told.has('n' + N(r.id))).map(r => ({ handle: r.handle, name: r.name || r.handle })),
       groups: [{ is: 'names', rows: names }, { is: 'about', rows: about }, { is: 'links', rows: links }, { is: 'notes', rows: platform }, { is: 'maybe', rows: [...loose, ...other] }].filter(g => g.rows.length) };
   }
-  const isApp = async (/** @type {number} */ id) => (await q(`SELECT 1 FROM mench.links WHERE user_in = 6287 AND user_out = $1 AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [id])).length > 0;
+  const isApp = async (/** @type {number} */ id) => (await q(`SELECT 1 FROM mench.links WHERE user_in = ${APPS} AND user_out = $1 AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [id])).length > 0;
 
-  // The notes that say it, among those the platform or its administrators wrote on its own site. Its own (a skill, a rule: what references
-  // @MENCH; and About, the tree under #about) are ticked; any other may mean something else by the word, and is only offered.
+  // The notes that say it, among those the platform or its administrators wrote on its own site. Those that speak of the site are ticked: what
+  // references it (@MENCH: a skill, a rule) or one of its apps, and About, the tree under #about. Any other may mean something else by the word, and is only offered.
   async function notesSaying(/** @type {Words} */ w, /** @type {boolean} */ plainly) {
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE p.body ~ $1 AND c.domain = $2 AND (p.creator = $2 OR p.creator IN (SELECT user_out FROM mench.links WHERE user_in = $3 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL)) ORDER BY p.id LIMIT ${MOST}`, [w.pattern, home, N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0]);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.notesOf(q, ['about'])).get('about') || 0;
     const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.post_out, t.deep + 1 FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = 4228 AND l.post_out IS NOT NULL WHERE t.deep < 8)
-      SELECT id FROM t UNION SELECT l.post_in FROM mench.links l WHERE l.user_in = $1 AND l.post_in = ANY($3::bigint[]) AND l.user_out IS NULL`, [home, top, rows.map(r => r.id)])).map(r => N(r.id)));
+      SELECT id FROM t UNION SELECT l.post_in FROM mench.links l WHERE l.post_in = ANY($3::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL
+        AND (l.user_in = $1 OR l.user_in IN (SELECT user_out FROM mench.links WHERE user_in = ${APPS} AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL))`, [home, top, rows.map(r => r.id)])).map(r => N(r.id)));
     const platform = [], other = [];
     for (const p of rows) { const t = said(p.body, w), tag = tagged(p.hashtag, w); if (!t.spots.length) continue; const sure = plainly && own.has(N(p.id));
       (sure ? platform : other).push({ key: 'p' + p.id, hashtag: p.hashtag, name: String(p.body).split('\n').map(l => l.trim()).find(l => l && !/^[@#]\d+$/.test(l)) || '#' + p.hashtag, to: tag !== p.hashtag ? { hashtag: tag } : undefined, say: glimpse(p.body, t.spots), n: t.spots.length, sure }); }
@@ -178,7 +181,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
     if (!w || !ids.length) return out;
     for (const p of await q(`SELECT id, hashtag, body FROM mench.posts WHERE id = ANY($1::bigint[]) ORDER BY id`, [ids])) {
       const t = said(p.body, w); if (!t.spots.length) continue; const tag = tagged(p.hashtag, w);
-      try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = 6287 AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
+      try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ${APPS} AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
         const r = await pub.publish(pool, q, { site, me, text: t.now, edit: N(p.id), hashtag: free ? tag : p.hashtag, language: 'en', trusted: true }); out.chains += r.chains || 0; out.notes++; }
       catch (e) { out.left.push('#' + p.hashtag); log('#' + p.hashtag + ' was not written in the new words: ' + String(e && e.message).slice(0, 200)); }
     }
