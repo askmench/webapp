@@ -14,13 +14,13 @@
 //             looks, once. Never a minute from before its post was last written or before it was last set going again:
 //             a schedule changed at three does not fire for nine that morning, and a loop that is resumed does not run
 //             for what it skipped.
-//   cut off   A run that begins when its time came leaves a view at once, "Under way: started", which its end replaces. A
+//   cut off   A run that begins when its time came leaves a view at once, under way, which its end replaces. A
 //             loop whose newest view is still under way while nobody holds its claim was cut off: the server running it
 //             stopped, as every deploy stops one. That is written in place of the unfinished view, and the run is made
 //             again, at most AGAIN times for one minute: a run that stops its server every time is left for its next
 //             time, and says so.
-//   cut off late  A run past its first view had done what it asks: "Under way: asked @Claude; updating @GuestyCanada"
-//             (only its connections were still being updated) or "Under way: asked @Claude; emailed 7 members: …" (its
+//   cut off late  A run past its first view had done what it asks: "asked @Claude; updating @GuestyCanada"
+//             (only its connections were still being updated) or "asked @Claude; emailed 7 members: …" (its
 //             email had gone out). It is not made again: the AI apps would answer twice and the email would go out
 //             twice. Its view is closed with what it had done and what was not seen, and an update is taken up again
 //             by Connectors itself (pms.resume).
@@ -41,11 +41,11 @@ const took = ms => (ms < 1000 ? Math.max(0, Math.round(ms)) + ' ms' : ms < 90000
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
 // started. stopping(): was it asked to stop. And how the ledger is read and written:
 //   loopsOf()            → [{ post, hashtag, spec, creator, version }]: every loop with a schedule that reads
-//   lastOf(posts)        → Map post → { id, num, value }: its newest view that says how a run stands or ended
+//   lastOf(posts)        → Map post → { id, num, value, state }: its newest view that says how a run stands or ended
 //   pausedOf(posts)      → Map or Set of the posts that are paused
 //   floorOf(loop)        → the minute up to which the loop is owed nothing
 //   cutsOf(loop, num)    → how many times the run of that minute was already found cut off
-//   writeCut(loop, view, value)  writes what became of an unfinished view, in its place
+//   writeCut(loop, view, { state, value })  writes what became of an unfinished view, in its place
 //   run(loop, minute, { done })  makes the run → null (not made: another server had), or { open } (open: it goes on after
 //                        this returns, and calls done() when it ends)
 module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => String((e && e.message) || e).slice(0, 240), claims, cron, loops, open: OPEN = 190,
@@ -66,7 +66,7 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     const list = [];
     for (const loop of all) {
       if (paused.has(loop.post) || runs.has(loop.post)) continue;
-      const v = last.get(loop.post), open = !!v && loops.read(v.value).state === 'open' && minute - v.num <= OPEN;      // (an unfinished view older than a run can last is a leftover: its minute is long past)
+      const v = last.get(loop.post), open = !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= OPEN;      // (an unfinished view older than a run can last is a leftover: its minute is long past)
       let owed = 0;
       try {
         if (!open) {
@@ -95,12 +95,12 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
             // under way, and nobody has it. Looked at once more now that it is ours: its server may just have ended it
             const fresh = (await lastOf([loop.post])).get(loop.post);
             if (!fresh || fresh.id !== v.id) continue;
-            if (!loops.isStarted(v.value)) {
+            if (!loops.isStarted(v)) {
               // Past its first view: what the loop asks was asked (its connections were being updated when the server
               // stopped, or its email had gone out). Asking again would have every AI answer twice and the email go out
               // twice, and an update is taken up again by Connectors itself: the view is closed with what the run had
               // done, and the run is not made again.
-              await writeCut(loop, v, loops.cutLate(v.value));
+              await writeCut(loop, v, loops.cutLate(v));
               state.cut++; state.did.push('closed #' + loop.hashtag + ', cut off after it had done its part');
               log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off after its first part was done, the server running it stopped: not run again (what it asks was asked), and an update that was cut short goes on by itself');
               continue;

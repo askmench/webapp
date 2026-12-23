@@ -208,18 +208,23 @@
       const r = await post('/api/msg/call', { thread: f.dataset.incallform, my }).catch(() => null);
       btn.disabled = false;
       if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      try { localStorage.setItem('menchMyPhone', my); } catch (err) { /* asked for again next time */ }
+      try { localStorage.removeItem('menchMyPhone'); } catch (err) { /* a browser that keeps nothing */ }
       $('dlg').close(); toast(Tx('SayYourPhoneRingsFirstAnswerItAndTheCallGoesOnT8tvc', "Your phone rings first. Answer it, and the call goes on to them"));
     }
   });
+  // The window that calls somebody. The phone that rings first is the one the member called with last, else the one in their
+  // profile (keeps.js). One that this browser alone kept until 22 December 2026 comes before both, until they call with it
+  const callRead = async (chat, whom) => {
+    let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { /* a browser that keeps nothing */ }
+    if (!mine) mine = ((await get('/api/msg/phone').catch(() => null)) || {}).phone || '';
+    return dialog(W('PMSCall') + (whom ? ' ' + whom : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc((word('PMSCall') || {}).about || '') + '</p>'
+      + fl('incallmy', Tx('SayYourOwnPhoneNumber', "Your own phone number"), '<input class="field" id="incallmy" name="my" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" value="' + esc(mine) + '" required>', Hx('SayWithItsCountryCodeItIsKeptForYourNextCallAnd7f49', "With its country code. It is kept for your next call, and never shown to them."))
+      + dlgEnd(W('PMSCall')), { incallform: chat });
+  };
+  const callAsk = (chat, whom) => windowOnce(callRead)(chat, whom);      // (read before its window opens: page/onewindow.js, which is joined after this part)
   document.addEventListener('click', async e => {
     const ring = e.target.closest('[data-incall]'), fresh = e.target.closest('[data-innewtext]');
-    if (ring) {
-      let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { mine = ''; }
-      return dialog(W('PMSCall') + (ring.dataset.with ? ' ' + ring.dataset.with : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc((word('PMSCall') || {}).about || '') + '</p>'
-        + fl('incallmy', Tx('SayYourOwnPhoneNumber', "Your own phone number"), '<input class="field" id="incallmy" name="my" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" value="' + esc(mine) + '" required>', Hx('SayWithItsCountryCodeItIsKeptInThisBrowserAlone8gmw', "With its country code. It is kept in this browser alone, and never shown to them."))
-        + dlgEnd(W('PMSCall')), { incallform: ring.dataset.incall });
-    }
+    if (ring) return callAsk(ring.dataset.incall, ring.dataset.with);
     if (fresh) {
       if (fresh.disabled) return; fresh.disabled = true;
       const r = await get('/api/msg/froms').catch(() => null), srcs = (r && r.sources) || [];

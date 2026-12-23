@@ -12,22 +12,19 @@
      stop before   where a title goes on to a second thought: "…in the world, and which ones do you think" ends at World
      say little    words too common to tell what a whole note is about (wordsOf)
      any other     an opening said in one word: "find: anyone know" makes "Anyone know a reliable cleaner" FindReliableCleaner
-   In a phrase a/b is either word, [a] a word that may be missing, and ... a few words of any kind. */
+   How a phrase is written is in phrases.js. */
+const { listOf, pattern, plain } = require('./phrases');
 const KEY = 'NameANoteFromItsTitle', OWN = ['leave out', 'pass over', 'stop before', 'say little'], MOST = 40;
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(OWN.map(k => [k, ''])) } });
 
-const GAP = '[\\s,:;.!?()–—-]+', listOf = s => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-const either = w => '(?:' + w.split('/').map(x => x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|') + ')' + GAP;
-const phrase = p => p.split(/\s+/).map(w => w === '...' ? '(?:\\S+\\s+){0,14}?' : /^\[.+\]$/.test(w) ? '(?:' + either(w.slice(1, -1)) + ')?' : either(w)).join('');
-const opening = list => list.length ? new RegExp('^(?:' + list.map(phrase).join('|') + ')') : null;
 let read = { said: '', small: new Set(), little: new Set(), stop: /** @type {RegExp | null} */ (null), opens: /** @type {[RegExp | null, string][]} */ ([]) };
 // the lists as the ledger has them now, made into patterns once for each change of the note; with no such note every word counts
 function lists() {
   const said = skill.has(KEY) ? skill(KEY) : '';
   if (said === read.said) return read;
   const lines = skill.entries(KEY), of = k => listOf((lines.get(k) || {}).words);
-  read = { said, small: new Set(of('leave out')), little: new Set(of('say little')), stop: opening(of('stop before')),
-    opens: [...[...lines.keys()].filter(k => !OWN.includes(k)).map(k => /** @type {[RegExp | null, string]} */ ([opening(of(k)), k])), [opening(of('pass over')), '']] };
+  read = { said, small: new Set(of('leave out')), little: new Set(of('say little')), stop: pattern(of('stop before')),
+    opens: [...[...lines.keys()].filter(k => !OWN.includes(k)).map(k => /** @type {[RegExp | null, string]} */ ([pattern(of(k)), k])), [pattern(of('pass over')), '']] };
   return read;
 }
 // no addresses and no references, which say who is asked and not what
@@ -37,7 +34,7 @@ const joined = (tag, w) => { const next = tag + w[0].toUpperCase() + w.slice(1);
 /** The hashtag a title makes, '' where it holds nothing to name it by @param {string} title */
 function titleTag(title) {
   const { small, stop, opens } = lists();
-  let t = bare(String(title || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')).replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();      // café is cafe
+  let t = bare(plain(title)).replace(/\s+/g, ' ').trim();      // café is cafe
   for (let turn = 0; turn < 5; turn++) {                    // "Hi all, does anyone know…": the greeting, then the asking
     const low = t.toLowerCase() + ' ', hit = opens.map(([re, say]) => ({ m: re && re.exec(low), say })).find(x => x.m), rest = hit && hit.m ? t.slice(hit.m[0].length) : '';
     if (!hit || !/[A-Za-z0-9]{2}/.test(rest)) break;

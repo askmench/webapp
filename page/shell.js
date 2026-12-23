@@ -111,16 +111,16 @@
   // The second menu's width (Shervin, 8 December): dragged by its edge, or moved with the arrow keys there, and kept on the
   // member's profile (@SecondMenuWidth), one width for each app.
   const SIDE_DEFAULT = { tasks: 216, messages: 340 };
-  const sideWidth = kind => (ME && ME.widths && ME.widths[kind]) || SIDE_DEFAULT[kind];
-  const sideStyle = kind => ME && ME.widths && ME.widths[kind] ? ' style="--side-w:' + ME.widths[kind] + 'px"' : '';
+  const sideKept = kind => ((ME && ME.kept && ME.kept.widths) || {})[kind], sideWidth = kind => sideKept(kind) || SIDE_DEFAULT[kind];
+  const sideStyle = kind => sideKept(kind) ? ' style="--side-w:' + sideKept(kind) + 'px"' : '';
   const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + Hx('SayDragOrUseTheArrowKeys1kil', "{}: drag, or use the arrow keys", (esc((word('SecondMenuWidth') || {}).name || Tx('SayWidthOfThisList', "Width of this list")))) + '" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
   let sideSave = 0;
   function sideSet(grip, w, keep) {
     const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, Math.round(w)));
     box.style.setProperty('--side-w', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
     if (!keep) return;
-    ME.widths = { ...(ME.widths || {}), [kind]: w };
-    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/menuwidth', { kind, width: w }).then(r => { if (!r || !r.ok) toast((r && r.error) || Tx('SayTheWidthWasNotSaved', "The width was not saved")); }).catch(() => toast(Tx('SayTheWidthDidNotReachTheServer', "The width did not reach the server"))), 400);
+    ME.kept = { ...(ME.kept || {}), widths: { ...((ME.kept || {}).widths || {}), [kind]: w } };
+    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/keep', { what: 'widths', value: { [kind]: w } }).then(r => { if (!r || !r.ok) toast((r && r.error) || Tx('SayTheWidthWasNotSaved', "The width was not saved")); }).catch(() => toast(Tx('SayTheWidthDidNotReachTheServer', "The width did not reach the server"))), 400);
   }
   document.addEventListener('pointerdown', e => {
     const grip = e.target.closest('[data-sgrip]'); if (!grip || e.button !== 0) return;

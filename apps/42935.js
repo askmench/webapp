@@ -59,6 +59,13 @@ const channel = a => /^whatsapp:/i.test(a) ? 'WhatsApp' : /^messenger:/i.test(a)
 const hostOf = url => { try { return new URL(String(url)).hostname.toLowerCase().slice(0, 120); } catch (e) { return ''; } };
 const lasted = s => { s = Math.max(0, Math.round(N(s) || 0)); return s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s'; };
 const CODE = /^\s*(?:[A-Za-z]{1,3}-)?\d{4,8} is your\b/i;          // a text that opens with a code and says so: "482913 is your sign-in code for Mench"
+// This site's own text with a sign-in code, in the words the ledger has for it today (server.js, loginStart): whoever words it anew hides it as well
+let own = { said: '', re: CODE };
+const isCode = body => {
+  const said = Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", '\u0001', '\u0001', '\u0001', '\u0001');
+  if (said !== own.said) own = { said, re: new RegExp('^\\s*' + said.split('\u0001').map(t => t.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('.{1,80}?') + '\\s*$', 's') };
+  return CODE.test(body) || (said.includes('\u0001') && own.re.test(body));
+};
 const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
 const LOST = new Set(['failed', 'undelivered']), UNSENT = new Set(['scheduled', 'canceled']);
 
@@ -118,7 +125,7 @@ function callWords(c) {
 // address. `all`: a text a person sent from Mench is kept whatever it opens with.
 function textOf(m, their, all = false) {
   const inbound = m.direction === 'inbound', at = when(m.date_sent) || when(m.date_created), media = N(m.num_media) || 0, body = String(m.body ?? '').replace(/\r/g, '').trim(), tel = phoneOf(their);
-  if (!m.sid || (!inbound && (UNSENT.has(m.status) || (!all && CODE.test(body))))) return [];
+  if (!m.sid || (!inbound && (UNSENT.has(m.status) || (!all && isCode(body))))) return [];
   const how = channel(their) || (media ? 'Picture message' : 'Text');
   const out = [{ id: String(m.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
     text: '[' + [stamped(at), inbound ? their : 'To ' + their, how].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (media ? '\n(' + media + (media === 1 ? ' picture or file)' : ' pictures or files)') : '') }];

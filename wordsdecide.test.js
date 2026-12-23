@@ -1,0 +1,75 @@
+// No word decides anything: what the site does hangs on a source or a note, and never on the words something is called by.
+// Run: node wordsdecide.test.js. What Mench is: https://mench.com/about
+//
+// Shervin, 13 December 2026: "Every time you have done this assignment of a logic to a keyword or a phrase without
+// indicating it as a Mench user, I want you to reconsider". 22 December, 1:27 pm: "Add a test that fails when a new one is typed."
+//
+// A word that decides fails in two ways, and nobody sees either: somebody renames the source on the ledger ("Canceled" to
+// "Annulée") and its bookings hold their nights again; or the text comes in another language and is taken for something else.
+// So this reads every file of the server and of the page with a parser, and finds what looks for words of a language in a text:
+// a pattern with words in it, a text that begins or ends with a phrase, one held to be a phrase. Each has to stand below with the
+// reason it is no word of ours. A new one is answered in one of these ways, best first:
+//   - what is meant is a source or a list of them: sources.js, bookings.js, a menu (menus.js), a reference in a note
+//   - another service says it in words of its own: a line of the skill #KnowWhatOtherServicesMean (theirwords.js)
+//   - it is a format, a word this code writes itself, or how something was written long ago: say so below
+// The files under OUTSIDE read what another service sends, as it sends it, and hand on sources and fields: they are left out.
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|3303|3900252\.livepages|3900252\.ratings|3904529|3904545|5840354|5700030)|ai|guard|lang|media|outbound|oauth|a2a|mail|registry)\.js$/;
+// words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
+const FORMAT = new Set(`http https html json javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench chains links with begin
+  image video audio plain markdown application bearer basic textarea button input arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr
+  render github gitlab bitbucket cloudflare googledomains squarespacedns hostinger local localhost internal corp invalid example onion arpa node_modules coverage extension access secret signature password token auth test page browser each else const import public private include auto scroll session menchx fbclid gclid dclid msclkid igshid airbnb booking homeaway expediapartnercentral guesty`.split(/\s+/));
+const REASONS = {
+  own: 'a word this code writes itself, on no source and in no text of the ledger',
+  born: 'the handle a source was born with, which never changes',
+  old: 'how a view or a note was written before a source said it: nothing written since is read by it',
+  sent: 'what another service, a browser or the database sends, as it sends it',
+  shown: 'it changes how a thing looks and nothing it does, and an unknown word shows it as it is',
+  lock: 'it can only hide more: what is private is said by @PrivateValues'
+};
+const ACCEPTED = {
+  own: ['/^(0|none)$/i', '/server (\\w+)/', '/\\{\\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse)\\}\\}/g', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(words|say)\\.js$/',
+    '/^summary:/', '/^translation:([a-z-]{2,8}):/', '/^(me|project|people|everyone)(:c)?$/', '/^(anyone|confirmed|near):(Listings|Reservations)$/', '/^chat:([a-f0-9]{12})$/', '/^genie:(read|sent|auto|dismissed):(\\d+)$/', '/^thread:(\\d+)$/', '/^@?personal$/i', '/^last (\\d{1,4})$/', '/^remove/',      // keys the code gives a thing, and reads again
+    "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
+    '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
+    '/^(yes|true|1)$/i',                                       // as the import writes a yes
+    '/^updating (@\\S+(?: @\\S+)*)$/', '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
+  born: ['/^hiddenapps?$/', '/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/'],
+  old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
+  sent: ['/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/', '/licen[cs]|permit|regulat|registr|complian|legal/i', '/^(PAID|MARKED_AS_PAID)$/', '/REFUND/', '/\\.(dns-parking|hostinger)\\.com$/', '/flags|symbols/i', '/skin tone/', '/smileys/i',
+    '/@(guest\\.airbnb\\.com|guest\\.booking\\.com|.*\\bhomeaway\\.com|.*\\bvrbo\\.com|.*expediapartnercentral\\.com|.*\\.guesty\\.com|example\\.(com|org|net)|.*\\binvalid)$/i', '/^(no-?reply|no-?email|none|unknown|test|null|na|n\\/a)@/i', '/relay|noreply/i'],      // an address a booking site lends a guest, or none at all
+  shown: ['/, a menu of the site\\.$/', '/^Data\\s+/i'],
+  lock: ['/(secret|token|password|passcode|api ?key|\\bauth\\b|credential|private ?key|\\bsid\\b)/i']
+};
+const acorn = require('./tools/words.js').findAcorn(), files = [];
+if (!acorn) { console.log('wordsdecide: not read (no parser here: npm install brings acorn)'); process.exit(0); }
+for (const dir of ['.', 'apps', 'page']) for (const f of fs.readdirSync(path.join(__dirname, dir)).sort()) if (/\.js$/.test(f) && !/\.test\.js$|^tray\.js$/.test(f)) files.push(dir === '.' ? f : dir + '/' + f);
+
+// the words of a language a pattern looks for: its runs of four letters and more, with classes, escapes and the names of groups left out
+const wordsIn = src => (src.replace(/\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[a-zA-Z]|\(\?<[^>]+>|\[[^\]]*\]/g, ' ').match(/[A-Za-z]{4,}/g) || []).filter(w => !FORMAT.has(w.toLowerCase()));
+const deciding = src => { const bare = src.replace(/\\[bsw]/g, ''); return wordsIn(src).length > 0 && (/[A-Za-z]{3,}\??\)?\|\(?[A-Za-z]{3,}/.test(bare) || /[A-Za-z]{3,}(\\s[+*]?| )[A-Za-z]{2,}/.test(src) || /[a-z]{4,}\)?\$$/.test(src) || /^\^?[a-z]{4,}/i.test(src)); };
+function found(src) {
+  const out = []; let ast;
+  try { ast = acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, allowHashBang: true, locations: true }); }
+  catch (e) { ast = acorn.parse('(async function(){' + src + '\n})', { ecmaVersion: 'latest', locations: true }); }
+  const says = n => n && n.type === 'Literal' && typeof n.value === 'string' && /[A-Za-z]{3,} [A-Za-z]{2,}/.test(n.value), text = n => src.slice(n.start, n.end);
+  const visit = n => {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'Literal' && n.regex && deciding(n.regex.pattern)) out.push([n.loc.start.line, '/' + n.regex.pattern + '/' + n.regex.flags]);
+    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && ['startsWith', 'endsWith', 'includes', 'indexOf'].includes(n.callee.property.name) && says(n.arguments[0]) && n.callee.object.type !== 'ArrayExpression') out.push([n.loc.start.line, text(n)]);
+    if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator) && (says(n.left) || says(n.right))) out.push([n.loc.start.line, text(n)]);
+    for (const k of Object.keys(n)) { const v = n[k]; if (k === 'loc') continue; if (Array.isArray(v)) v.forEach(visit); else if (v && typeof v.type === 'string') visit(v); }
+  };
+  visit(ast); return out;
+}
+// what it is there to find, as this code held it until 22 December 2026, and what it leaves alone
+for (const was of ["/finish|cancel/i.test(t.state)", "/minutes$/.test(handle)", "/^\\s*(stop|unsubscribe|cancel)\\s*$/i.test(last.words)", "value.startsWith('Under way: started')", "say === 'Suggested from the name'"]) assert.strictEqual(found(was).length, 1, was);
+for (const fine of ["/^[a-z0-9]+$/.test(x)", "/\\.(png|jpe?g|webp)$/.test(name)", "/^(INPUT|TEXTAREA)$/.test(el.tagName)", "['a b', 'c d'].includes(x)", "x === 'canceled'", "'one text'"]) assert.strictEqual(found(fine).length, 0, fine);
+
+const fresh = [], met = new Set(), known = new Set(Object.entries(ACCEPTED).flatMap(([why, list]) => { assert.ok(REASONS[why], why + ' is no reason'); return list; }));
+for (const f of files) if (!OUTSIDE.test(f)) for (const [line, what] of found(fs.readFileSync(path.join(__dirname, f), 'utf8'))) if (known.has(what)) met.add(what); else fresh.push(f + ':' + line + '  ' + what);
+const gone = [...known].filter(x => !met.has(x));
+assert.deepStrictEqual(fresh, [], 'a word decides here. Hang it on a source, or on a line of #KnowWhatOtherServicesMean, or say at the top of wordsdecide.test.js why it is no word of ours:\n  ' + fresh.join('\n  '));
+assert.deepStrictEqual(gone, [], 'no longer in the code: take it off the list in wordsdecide.test.js:\n  ' + gone.join('\n  '));
+console.log('wordsdecide: ' + files.length + ' files, ' + met.size + ' patterns with a reason, no word that decides: 1 test passed');

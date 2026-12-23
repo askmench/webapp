@@ -6,14 +6,14 @@ const make = require('./7691979');
 
 const L = [{ id: 101, handle: 'R201h', title: 'R201', parent: '5658 Elizabeth', template: '#CADClean', group: '@CleanA' },
   { id: 102, handle: 'R203h', title: 'R203', parent: '', template: '', group: '' }];
-const B = (id, listing, out, extra = {}) => ({ id, h: 'res' + id, code: 'C' + id, guest: 'Guest ' + id, gid: 40 + id, in: '2026-12-10', out, status: 'confirmed', ch: 'Airbnb', listing, ...extra });
+const B = (id, listing, out, extra = {}) => ({ id, h: 'res' + id, code: 'C' + id, guest: 'Guest ' + id, gid: 40 + id, in: '2026-12-10', out, status: 'confirmed', taken: true, ch: 'Airbnb', listing, ...extra });
 const bookings = [
   B(1, 101, '2026-12-16'),                                  // linked
   B(2, 101, '2026-12-18'),                                  // missing
   B(3, 102, '2026-12-17'),                                  // no template
   B(4, 101, '2026-12-20', { gid: 50 }),                     // extended, its task still open
   B(5, 101, '2026-12-25', { gid: 50, in: '2026-12-20' }),   // the stay it runs on into: missing
-  B(6, 101, '2026-12-19', { status: 'canceled' }),          // cancelled, its task cancelled
+  B(6, 101, '2026-12-19', { status: 'canceled', taken: false }),          // cancelled, its task cancelled
   B(7, 101, '2027-01-10'),                                  // beyond 14 days: later (with 30 days)
   B(8, 101, '2026-12-22'),                                  // its task due another day, moved by the sync before
   B(9, 101, '2026-12-21'),                                  // a task made by hand for that room that day

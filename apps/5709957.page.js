@@ -41,10 +41,9 @@
   // reservation for a while), red connected and not live, a dash where the listing is not on that channel; beside it the
   // listing's rating there out of 10, with how many ratings made it. Each line says how many of its channels are live
   // and how many need attention, and the first line adds every listing up.
-  const CH_FIRST = ['airbnb', 'bookingcom', 'vrbo', 'direct'], chKey = name => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');      // by what each is called with its marks taken out
-  const chRank = name => CH_FIRST.indexOf(chKey(name));
-  const chOrder = r => [...r.channels].sort((a, b) => { const i = chRank(a.name), j = chRank(b.name); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || b.listings - a.listings || a.name.localeCompare(b.name); }).map(c => c.name);
-  const chName = c => chKey(c) === CH_FIRST[3] ? Tx('SayOwnWebsite', "Own website") : c;
+  // Which come first is the ledger's list @ChannelsFirst; `own` is a channel that is the listing's own website, as the server says.
+  const chOrder = r => [...r.channels].sort((a, b) => (chOf(a.name).first || 99) - (chOf(b.name).first || 99) || b.listings - a.listings || a.name.localeCompare(b.name)).map(c => c.name);
+  const chName = c => chOf(c).own ? Tx('SayOwnWebsite', "Own website") : c;
   // The live rating (Shervin, 13 December 2026, 11:34 pm): what the channel's own page shows, out of its own scale, as a share
   // of a perfect rating ("normalize to 100%"), with how many reviews make it. A listing with none yet is the dot alone.
   const chLivePct = l => l && l.n && l.rating !== null && l.of ? Math.round(l.rating / l.of * 100) : null;

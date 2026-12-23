@@ -1,10 +1,9 @@
   /* Model Arena (apps/7694832.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): the posts several
      models answered for a member, each opened side by side: the answer, its tokens, its cost and its seconds, and the star
      that picks the best (@BestAnswer, as on AI Usage). The names can be hidden until the best is picked: that is the
-     member's own choice on this page, kept in their browser and nowhere else. A review or a consensus is asked by a post
+     member's own choice, kept for them on the ledger (keeps.js). A review or a consensus is asked by a post
      the member publishes: the buttons only open the writing window with the reference in place. */
-  const ma = { data: null, one: null, blind: false };
-  try { ma.blind = localStorage.getItem('mench.arena.blind') === '1'; } catch (e) { /* a browser that keeps nothing: names are shown */ }
+  const ma = { data: null, one: null, get blind() { return !!(ME && ME.kept && ME.kept.blind); } };
   const maCost = c => Object.values(c || {}).map(v => cash(v)).join(', ');      // what it cost, as AI Usage writes an amount
   const maLetter = i => String.fromCharCode(65 + (i % 26));
   function maOne(o, d) {
@@ -45,7 +44,7 @@
     if (!ma.data || !(open || close || blind || best || review || consensus)) return;
     e.preventDefault();
     if (close) { ma.one = null; return maAgain(); }
-    if (blind) { ma.blind = !ma.blind; try { localStorage.setItem('mench.arena.blind', ma.blind ? '1' : '0'); } catch (err) { /* kept for this visit only */ } return maAgain(); }
+    if (blind) { if (!ME) return; const on = !ma.blind; ME.kept = { ...(ME.kept || {}), blind: on }; post('/api/keep', { what: 'blind', value: on }).catch(() => {}); return maAgain(); }
     if (open) { if (open.disabled) return; open.disabled = true; const r = await get('/api/modelarena?post=' + encodeURIComponent(open.dataset.maopen)).catch(() => null);
       if (!r || !r.ok || !r.one) { open.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       ma.one = r.one; await maAgain(); return window.scrollTo(0, 0); }

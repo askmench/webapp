@@ -411,9 +411,9 @@
     if (tk.open && $('tdlg') && $('tdlg').open) { await taskOpen(tk.open); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'nearest' }); }      // the next thing to do stays in sight
   }
   // what a term of a task says: its value, and for minutes the hours they make
-  const termSays = x => { const v = String(x.value || '').trim(), n = Number(v), h = String(x.handle || '').toLowerCase();
-    if (/minutes$/.test(h) && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
-    const cur = /payout(cad|usd)$/.exec(h); return cur && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur[1].toUpperCase() : v; };
+  const termSays = x => { const v = String(x.value || '').trim(), n = Number(v);
+    if (x.unit === 'min' && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
+    return x.unit && x.unit !== 'min' && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + x.unit : v; };
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. A task is finished after its steps") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. A task is finished after its steps", n));
   // A step that asks something (photos, a choice, words), answered right in the checklist (Shervin, 14 December 2026, 3:15 pm:
   // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what

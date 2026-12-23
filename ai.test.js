@@ -3,6 +3,8 @@
 'use strict';
 const assert = require('assert'), http = require('http');
 const { call, drawModel, why, connsOf } = require('./ai');
+// the words makers have for being out of credit, asked too often and a small version, as the ledger lists them (theirwords.js)
+require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na small version: mini, flash, luna, terra, ember, hydrogen, haiku\nout of credit: credit*, billing, prepaid, insufficient quota, spend/spending limit*, per day\nasked too often: per minute/second, rate limit*, too many requests');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };

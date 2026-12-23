@@ -48,6 +48,7 @@
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const sources = require('../sources');
 
 const teams = require('../teams');      // which teams there are, who is in each and what they open
 const given = require('../given');      // who the work of a note is given to: =@, and _@ as until 22 December 2026
@@ -123,10 +124,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The terms of a task (Shervin, 10 December: what it pays, how long it should take): the users placed under @TaskTerms,
   // in its order. A task or a step names one on a line of its own, with its value after
   // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a private task reads too.
+  // `unit`: what the number counts, by the unit the term stands under (@NumberUnits): 'min' for minutes, else a currency's
+  // three letters, as the link that places the currency says them. Read from how its handle ended until 22 December 2026.
   const termsList = () => made('the terms of a task', async () => {
-    const got = await idsOf(q, ['TaskTerms']).catch(() => ({})), list = got.taskterms ? await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.type = ${INCLUDE} AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [got.taskterms]) : [];
-    return list.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover }));
+    const list = ((await sources.tree(q, 'TaskTerms')) || {}).kids || [], units = ((await sources.tree(q, 'NumberUnits', 2)) || {}).kids || [], codes = new Map();
+    for (const u of units) if (u.born === 'unitminutes') codes.set(u.id, 'min'); else for (const c of u.kids || []) codes.set(c.id, String(c.value || '').trim().toUpperCase());
+    const under = new Map(); if (list.length && codes.size) for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.type = ${INCLUDE} AND l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL`, [[...codes.keys()], list.map(u => u.id)])) under.set(Number(r.user_out), codes.get(Number(r.user_in)));
+    return list.map(u => ({ handle: u.handle, name: u.name, cover: u.cover, unit: under.get(u.id) }));
   });
   const termsIn = (list, text) => {
     if (!list.length || !text) return undefined;

@@ -28,6 +28,7 @@
 // is a link like any other, so it is read as the ledger's links are read.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const { made } = require('./memory'), sources = require('./sources');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number;
 // Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
@@ -41,7 +42,7 @@ const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, ph
 const KNOWN = new Set(Object.values(TYPE));
 const PLACED = [INCLUDE, PIN];                                 // the two links that place one user under another
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
+const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
 module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', menu = null }) => {
@@ -97,7 +98,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const required = marked(REQUIRED), locked = marked(UNEDITABLE);
     const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
     const most = Math.max(10, Math.min(MOST, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MOST));
-    const kept$ = new Set([...contact, ...kept].map(N));
+    const kept$ = new Set([...contact, ...kept].map(N)), called = await made('every name of the fields ' + fids.join(' '), () => sources.called(q, fids)), secret = f => kept$.has(f.id) || SECRETISH.test([f.name, f.handle, ...(called.get(f.id) || [])].join(' '));
     const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a field answered by checking apps
     const ready = [];
     for (const f of fields) {
@@ -117,7 +118,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
         : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
       ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input,
-        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), kept: kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), options: [], values: [], on: false });
+        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || secret(f), kept: secret(f), options: [], values: [], on: false });
     }
     // what a choice offers: the users under the field, in its order. An option placed under a superpower is offered to administrators only
     const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);

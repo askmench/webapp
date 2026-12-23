@@ -1,10 +1,16 @@
   /* ---------- emoji: every one of them, by group or by a word ---------- */
-  const EMO = { data: null, recent: [] };
-  try { EMO.recent = JSON.parse(localStorage.getItem('mench.emoji') || '[]').filter(x => typeof x === 'string').slice(0, 24); } catch (e) { /* no storage here: recents last for this visit */ }
+  // The ones a member used last are kept on the ledger (keeps.js), a few seconds after the last pick, so that a row of them is written once
+  const EMO = { data: null, recent: [], read: false, save: 0 };
+  const emoKeep = () => { clearTimeout(EMO.save); if (ME) EMO.save = setTimeout(() => { ME.kept = { ...(ME.kept || {}), emoji: EMO.recent }; post('/api/keep', { what: 'emoji', value: EMO.recent }).catch(() => {}); }, 4000); };
+  function emoRead() {
+    if (EMO.read || !ME) return; EMO.read = true;
+    EMO.recent = (ME.kept && ME.kept.emoji) || [];
+    try { const was = JSON.parse(localStorage.getItem('mench.emoji') || 'null'); localStorage.removeItem('mench.emoji'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* a browser that keeps nothing */ }      // kept by this browser alone until 22 December 2026: carried over once
+  }
   async function emojiOpen(btn) {
     const box = $('emo'); if (!box) return;
     if (!box.hidden) { box.hidden = true; return; }
-    box.hidden = false;
+    box.hidden = false; emoRead();
     if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
     // (it is opened from the plus menu of the writing window since 17 December 2026, which closes as it does: so it carries its own way to close)
     box.innerHTML = '<div class="emohead"><input class="field" id="emoq" type="search" placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off">'
@@ -53,7 +59,7 @@
     const ta = $('ta'), c = pick.dataset.e; if (!ta) return;
     ta.setRangeText(c, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true }));      // where the cursor is; the list stays open for the next one
     EMO.recent = [c, ...EMO.recent.filter(x => x !== c)].slice(0, 24);
-    try { localStorage.setItem('mench.emoji', JSON.stringify(EMO.recent)); } catch (err) { /* kept for this visit only */ }
+    emoKeep();
   });
   document.addEventListener('input', e => { if (e.target.id === 'emoq') emojiList(e.target.value); });
   document.addEventListener('keydown', e => { const box = $('emo'); if (e.key === 'Escape' && box && !box.hidden && e.target.closest && e.target.closest('#emo')) { e.preventDefault(); e.stopPropagation(); box.hidden = true; const b = document.querySelector('[data-wdrop="add"]'); if (b) b.focus(); } }, true);

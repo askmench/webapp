@@ -4,14 +4,14 @@ const { plan, times, clock, addDays, managersOf } = require('./checkout');
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
-const b = (id, o) => ({ id, listing: 1, guest: 10, in: '2026-12-10', out: '2026-12-15', status: 'confirmed', leaves: '', ...o });
+const b = (id, o) => ({ id, listing: 1, guest: 10, in: '2026-12-10', out: '2026-12-15', taken: true, leaves: '', ...o });      // taken: its status holds its nights (bookings.js)
 
 t('a confirmed checkout needs a cleaning from 11:00 to 16:00', () => {
   const [x] = plan([b(1)]);
   assert.strictEqual(x.need, true); assert.strictEqual(x.start, '2026-12-15 11:00'); assert.strictEqual(x.due, '2026-12-15 16:00'); assert.strictEqual(x.late, '');
 });
-t('a cancelled, declined, expired or inquiry reservation needs none', () => {
-  for (const s of ['canceled', 'Cancelled', 'declined', 'expired', 'inquiry']) { const [x] = plan([b(1, { status: s })]); assert.strictEqual(x.need, false); assert.strictEqual(x.why, 'cancelled'); }
+t('a reservation whose status holds no nights needs none', () => {
+  const [x] = plan([b(1, { taken: false })]); assert.strictEqual(x.need, false); assert.strictEqual(x.why, 'cancelled');
 });
 t('the same guest checking in again at the same listing that day is an extension', () => {
   const xs = plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20' })]);
@@ -20,7 +20,7 @@ t('the same guest checking in again at the same listing that day is an extension
 t('another guest that day, another listing, or a cancelled next stay is no extension', () => {
   assert.strictEqual(plan([b(1), b(2, { guest: 11, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
   assert.strictEqual(plan([b(1), b(2, { listing: 2, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
-  assert.strictEqual(plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20', status: 'canceled' })])[0].need, true);
+  assert.strictEqual(plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20', taken: false })])[0].need, true);
 });
 t('a late checkout moves the start; the end stays at 16:00', () => {
   const x = times(b(1, { leaves: '1:30 pm' }));

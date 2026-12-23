@@ -71,6 +71,7 @@
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const sources = require('../sources');
 const crypto = require('crypto');
 const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
@@ -324,6 +325,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       o.ids.add(N(r.id)); if (N(r.creator) === c.by) o.mine.add(N(r.id));
       if (N(r.maker) === c.by) o.made.add(N(r.id));          // an option this connection wrote itself, which its site holds; one that was there already is nobody's to place
     }
+    // and by every name it was ever called: a source renamed on the ledger ("Canceled", a tag, a channel) is the one a PMS's word still means, and is not written a second time
+    for (const [id, names] of await sources.called(q, [...o.ids])) for (const n of names) if (!o.byName.has(low(n))) o.byName.set(low(n), id);
     c.opts.set(choiceKey, o);
     return o;
   }

@@ -190,8 +190,8 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
       FROM mench.posts p WHERE p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links u WHERE u.post_in = p.id AND u.user_in = $1 AND u.post_out IS NULL AND u.user_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = p.id AND s.user_in = $2 AND s.post_out IS NULL) ORDER BY p.id LIMIT 5`, [k.list, k.loops]);
     return Promise.all(rows.map(async r => {
-      const [last] = run ? await q(`SELECT c.time, l.value FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [r.id, run]) : [];
-      return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: String(last.value || '').slice(0, 300) } : null };
+      const [last] = run ? await q(`SELECT c.time, l.value, u.name AS state FROM mench.links l JOIN mench.chains c ON c.id = l.id LEFT JOIN mench.users u ON u.id = l.user_out WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [r.id, run]) : [];      // (how the run stands, by the name of the source its view names)
+      return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: [last.state, last.value].filter(Boolean).join(': ').slice(0, 300) } : null };
     }));
   }
   // POST /api/unassign { do: 'check' }: the check, now, by hand

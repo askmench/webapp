@@ -3,6 +3,9 @@
 // people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000 and 600 objects).
 const assert = require('assert'), teams = require('./teams');
 teams.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
+// what the ledger says where a booking stands, how a listing is built and what a booking site means by its words (bookings.js, theirwords.js)
+require('./bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
+require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na listing is live: active, live, listed, completed, connected\na listing is off: inactive, unlist*, not listed, notlisted, error*, disconnect*, reject*, paus*');
 const KIND = { Listings: 1, Reservations: 2, Guests: 3, TeamUsers: 4, HomeOwners: 5, Vendors: 6, PhoneBook: 7 }, SLOW = { 1: 5, 2: 120, 3: 80 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function make() {

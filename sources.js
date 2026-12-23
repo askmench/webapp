@@ -9,6 +9,7 @@
      named(q, handles)     { "taskstatus": source } by the handle each was born with, in lower case
      under(q, id)          the sources under one, in the order of its followers, each with `value`, what the link that places it says
      tree(q, handle, deep) a source with `kids`, what stands under it, and under those, `deep` levels down
+     called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
    A source: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
 const born = require('./born'), { UNDER } = require('./ledgerorder');
 const N = Number, INCLUDE = 4230;
@@ -35,4 +36,11 @@ async function tree(q, handle, deep = 1) {
   for (let level = [root], d = 0; d < deep && level.length; d++) { const got = await lists(q, level.map(x => x.id)); for (const x of level) x.kids = got.get(x.id); level = level.flatMap(x => x.kids); }
   return root;
 }
-module.exports = { named, lists, under, tree, shaped };
+/** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
+async function called(q, ids) {
+  const out = new Map(ids.map(id => [N(id), []]));
+  if (ids.length) for (const r of await q(`SELECT DISTINCT c.user_in AS id, split_part(c.value, E'\n', 3) AS name FROM mench.chains c WHERE c.user_in = ANY($1::bigint[]) AND c.type = 12274 AND c.user_out IS NULL AND c.post_in IS NULL AND c.value IS NOT NULL`, [ids])) {
+    const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
+  return out;
+}
+module.exports = { named, lists, under, tree, called, shaped };

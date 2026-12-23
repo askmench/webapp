@@ -1,0 +1,57 @@
+// What a member keeps for themselves and finds again on every device (keeps.js). Run: node keeps.test.js
+// What Mench is: https://mench.com/about
+'use strict';
+const assert = require('assert');
+class Say extends Error {} class Refuse extends Error {}
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4 };
+// a stand-in ledger: links that are written and taken back, and never changed
+function world(fields = FIELD) {
+  const links = []; let id = 100;
+  const run = async (sql, args) => {
+    if (/^BEGIN|^COMMIT|^ROLLBACK|advisory/.test(sql)) return { rows: [] };
+    if (/p_voids/.test(sql)) { links.find(l => l.id === args[3]).gone = true; return { rows: [] }; }
+    if (/mench\.append/.test(sql)) { links.push({ id: ++id, by: args[1], user_in: args[3], user_out: args[4], value: args[5] }); return { rows: [] }; }
+    return { rows: links.filter(l => !l.gone && args[0].includes(l.user_in) && l.user_out === args[1]).map(l => ({ ...l })) };
+  };
+  const at = require('./keeps')({ q: async (sql, args) => (await run(sql, args)).rows, pool: { connect: async () => ({ query: run, release() {} }) }, idsOf: async (q, handles) => Object.fromEntries(handles.map(h => [h.toLowerCase(), fields[h.toLowerCase()]]).filter(x => x[1])),
+    tidy: v => /^\+\d{8,15}$/.test(String(v || '').replace(/[\s()-]/g, '')) ? String(v).replace(/[\s()-]/g, '') : '', own: async () => '+16045550100', Say, Refuse });
+  return { at, links, live: () => links.filter(l => !l.gone) };
+}
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
+(async () => {
+  await test('the width of each menu is kept beside the others, and one that is no width is refused', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'widths', { tasks: 260 }); await w.at.keep(SITE, ME, 'widths', { messages: 319.6 });
+    assert.deepStrictEqual((await w.at.of(ME)).widths, { tasks: 260, messages: 320 }); assert.strictEqual(w.live()[0].value, 'tasks=260 messages=320');
+    for (const bad of [{ tasks: 20 }, { tasks: 'wide' }, { other: 300 }]) await assert.rejects(w.at.keep(SITE, ME, 'widths', bad), Say);
+    assert.strictEqual(w.live().length, 1, 'one link, whatever was tried');
+  });
+  await test('the emoji used last are kept once each, 24 at the most, and nothing else is', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'emoji', ['🎉', '😀', '🎉', '<b>', 'word', '🇨🇦', '1️⃣']);
+    assert.deepStrictEqual((await w.at.of(ME)).emoji, ['🎉', '😀', '🇨🇦', '1️⃣']);
+    await w.at.keep(SITE, ME, 'emoji', Array.from({ length: 40 }, (x, i) => String.fromCodePoint(0x1F600 + i))); assert.strictEqual((await w.at.of(ME)).emoji.length, 24);
+  });
+  await test('the same again writes nothing, and what is given up leaves no link', async () => {
+    const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 0);
+    assert.strictEqual((await w.at.of(ME)).blind, true); assert.strictEqual((await w.at.of(OTHER)).blind, undefined, 'each for themselves');
+    await w.at.keep(SITE, ME, 'blind', false); assert.deepStrictEqual([(await w.at.of(ME)).blind, w.live().length], [undefined, 0]);
+  });
+  await test('the phone for calls is the one called with last, else the one in the profile, and never comes with the page', async () => {
+    const w = world(); assert.strictEqual((await w.at.phone(ME)).phone, '+16045550100');
+    await w.at.keep(SITE, ME, 'phone', '+1 (604) 555-0199'); assert.strictEqual((await w.at.phone(ME)).phone, '+16045550199');
+    await w.at.keep(SITE, ME, 'phone', 'not a number'); assert.strictEqual((await w.at.phone(ME)).phone, '+16045550199', 'what is no number changes nothing');
+    assert.ok(!('phone' in await w.at.of(ME)));
+    for (const who of [null, { id: 5, viaKey: 1 }, { id: 5, viaLoop: 1 }]) await assert.rejects(w.at.phone(who), Refuse);
+  });
+  await test('a ledger without their sources keeps nothing and breaks nothing, and nothing else can be kept', async () => {
+    const w = world({}); assert.strictEqual((await w.at.keep(SITE, ME, 'emoji', ['🎉'])).chains, 0); assert.deepStrictEqual(await w.at.of(ME), {});
+    await assert.rejects(world().at.keep(SITE, ME, 'constructor', 1), Say);
+  });
+  await test('no page keeps in one browser what a member would miss in another', () => {
+    const page = require('./pageparts').code(), kept = [...page.matchAll(/localStorage\.setItem\(([^,]+),/g)].map(m => m[1]).filter((k, i, a) => a.indexOf(k) === i).sort();
+    // k: what store() is given, how a screen of this browser stands (its menus folded, its theme before the page is drawn, a copy of the guide's names); REF_KEY: a copy of the names a reference completes to
+    assert.deepStrictEqual(kept, ['REF_KEY', 'k'], 'a choice of a member goes to keeps.js: ' + kept.join(', '));
+  });
+  console.log('keeps: ' + passed + ' tests passed');
+})();

@@ -15,7 +15,7 @@ const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains 
    links     [[parent, child, place, value]]: each placed once
    changes   [{ handle, was, now }]: words of a description that a change of the code makes untrue, said anew. Only where the source
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do
-   A parent or a child is the handle a source was born with, or an id. A handle the ledger ever held is not written again, and
+   A parent or a child is the handle a source was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
    is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, sources?: any[], links?: any[], changes?: { handle: string, was: string, now: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
@@ -24,7 +24,7 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   if (!sources.length && !links.length && !changes.length) return { users: 0, links: 0, changes: 0 };
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const heldNow = async run => new Set(sources.length ? (await run(HELD(again), [[...new Set(sources.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), idOf = r => typeof r === 'number' ? r : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
   const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the sources whose description still says what is no longer so, each with what it is to say

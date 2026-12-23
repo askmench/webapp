@@ -68,6 +68,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `server.js` the web server (above).
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
 - `naming.js` the hashtag of a note, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
+- `phrases.js` phrases as a note on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
+- `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
 - `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once, and words of a description a change makes untrue. Usually empty. See "Adding a source the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
@@ -82,6 +84,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
   2026. No note names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
+- `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
 - `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
 - `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
 - `merge.js` Merge, from a user's dropdown: one user into another.
@@ -142,6 +145,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **Hospitality (what the PMS connections brought in)**
 
 - `portfolio.js` Listings, People, Reservations, Reviews, Channels and their calendars: one file for several apps.
+- `bookings.js` where a booking stands, how a listing is built and which booking site a channel is: by the source a PMS's word belongs to, and never by the word.
 - `checkout.js` checkout cleaning tasks, kept in step with the reservations.
 
 **The page**
@@ -213,6 +217,20 @@ the handle it was born with, which never changes.
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.
+
+### Deciding what the site does
+
+Never by a word (`#LetAReferenceDecideAndNeverAWord`): not by what a source is called, what a note says or what a text begins with.
+Whoever renames a source or writes in another language would change what the site does, and nobody would see it.
+`wordsdecide.test.js` reads every file and fails where a new word decides.
+
+- **What stands under a source** decides: whether a booking holds its nights is the stage its status is placed under (`bookings.js`),
+  what a number counts is the unit its term is placed under. Moving the source changes what the site does; renaming it does not.
+- **What a note references** decides what is done with it.
+- **A word that comes from elsewhere** (a booking system, an AI maker, a person on WhatsApp) is matched once to what it means here,
+  by a line of the skill `#KnowWhatOtherServicesMean`: `means('credit', text)` (`theirwords.js`).
+- **What is kept by its name**, because it was read from another service, is found by every name its source was ever called (`called` in `sources.js`).
+- **What a member keeps for themselves** goes on the ledger (`keeps.js`), never in one browser alone.
 
 ### Reading the ledger from memory
 

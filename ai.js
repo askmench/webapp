@@ -25,6 +25,7 @@ const Sx = require('./say');                                  // what the server
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const teams = require('./teams');                      // who opens a team, and which teams are above one
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
+const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when a post asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
 // born with (skills.js; Shervin, 22 December 2026). What is said here is what each has to hold: the values this file fills
@@ -133,7 +134,7 @@ const plusUsed = (a, b) => {
 };
 // What kind of trouble a service's refusal is (Shervin, 10 December, 4:02 pm: Grok said his key was not accepted when the
 // xAI credits behind it had run out, and the key was fine). Read from the status and from the words of the service's own
-// error, which are never repeated, since they may quote the key:
+// error (theirwords.js), which are never repeated, since they may quote the key:
 //   'credit'  no credit left, or a spending limit reached: xAI answers 403, OpenAI 429 (credit_balance_exhausted,
 //             insufficient_quota, a spend limit), Anthropic 400 (its credit balance too low), Google 429 or 403 (billing), Meta 402
 //   'busy'    more requests than the key may make for now (429, or a limit per minute)
@@ -148,13 +149,11 @@ const errText = data => {
   };
   walk(data, 0); return out.join(' \n ');
 };
-const CREDIT = /credit|billing|balance|payment|purchase|prepaid|funds|insufficient[_ ]?quota|spend(ing)?[_ ]?limit|usage[_ ]?limit|top[ -]?up|plan and billing|exceeded your (current )?quota|per[_ ]?day/i;
-const BUSY = /per[_ ]?(minute|second)|rate[_ ]?limit|too many requests|slow down|retry in \d/i;
 const troubleOf = (status, data) => {
   const t = errText(data);
   if (status === 402) return 'credit';
-  if (status === 429 && BUSY.test(t)) return 'busy';
-  if ([400, 401, 403, 429].includes(status) && CREDIT.test(t)) return 'credit';
+  if (status === 429 && means('busy', t)) return 'busy';
+  if ([400, 401, 403, 429].includes(status) && means('credit', t)) return 'credit';
   if (status === 429) return 'busy';
   if (status === 401 || status === 403) return 'key';
   return '';
@@ -1357,7 +1356,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
                     same number). Muse Ember, Meta's smallest model, was put first for @Muse by the first run, which went by
                     dates alone. A picture or video model goes last on its list
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
-  const SMALL = /(^|[-_. ])(mini|nano|lite|flash|flash-lite|luna|terra|ember|hydrogen|haiku|small|tiny|micro|fast)([-_. ]|$)/i;
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
   const canon = id => BANANA[snapOf(id).replace(/-(preview|exp|experimental)$/, '')] || String(id);      // an id read as the line it belongs to
   const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
@@ -1365,7 +1363,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const verOf = id => (snapOf(canon(id)).match(/\d+/g) || []).map(Number);
   const cmpVer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
   const lineOf = id => snapOf(canon(id)).replace(/\d+(?:[._-]\d+)*/g, '#');
-  const isSmall = id => SMALL.test(String(id).replace(/nano-banana/i, 'banana'));      // Nano Banana is a name, not a size
+  const isSmall = id => means('small', String(id).replace(/nano-banana/i, 'banana'));      // Nano Banana is a name, not a size
   const succeeds = (id, first) => !!first && lineOf(id) === lineOf(first) && cmpVer(verOf(id), verOf(first)) > 0 && !isSmall(id);
   // The order of a list of versions with new ones placed in it (each { model }): the first keeps its place unless a new one
   // succeeds it; any other goes below the first, before the first version with a lower number, a small one after its equals

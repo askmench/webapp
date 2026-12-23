@@ -38,6 +38,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ AnswerOnWhatsApp: { needs: 'company, about', may: 'number, name, from, member, member name', lists: { turns: 'them, words' }, both: true } });      // what a model is told, as the ledger has it
+const { means } = require('../theirwords');          // who asks to be written to no more, in the words the ledger lists
 const crypto = require('crypto');
 const T = require('./42935');
 const W = require('./20382');
@@ -428,7 +429,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
 
   /* ---------- the assistant ---------- */
   const waiting = new Map();                                 // chat → the timer that answers it once the person has stopped writing
-  const STOP = /^\s*(stop|unsubscribe|cancel|end|quit|arr[eê]t|alto|baja)\s*[.!]*\s*$/i;
   function soon(connId, numberMeta, chatRaw) {
     const key = connId + ':' + chatRaw.id, had = waiting.get(key);
     if (had) cancel(had);
@@ -439,7 +439,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const r = await pms.reach(connId), st = r ? await keptOf(connId) : null, l = lineOf(st, chatRaw.our);
     if (!r || !l.ai || !l.wa || !l.app || (await pms.permOf(connId, 'PMSWhatsApp')) !== 'write') return;
     const last = chatRaw.msgs[chatRaw.msgs.length - 1];
-    if (!last || STOP.test(last.words) || last.type === 'reaction') return;      // someone who says stop is left to a person
+    if (!last || means('stop', last.words, true) || last.type === 'reaction') return;      // someone who says stop is left to a person
     if (!within(answered, connId + ':' + chatRaw.id, 30)) { log('[msg] the assistant of connection ' + connId + ' has answered one person 30 times this hour: it leaves the rest to a person'); return; }
     const head = await headOf(r, 'PMSWhatsApp', chatRaw.id), me = { id: r.conn.creator }, own = r.own;
     if (!head) return;

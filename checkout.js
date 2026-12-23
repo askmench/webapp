@@ -29,7 +29,6 @@ const skill = require('./skills').reads({ ReportTheCheckoutCleanings: { needs: '
 const N = Number;
 const MENTION = 31835, INCLUDE = 4230, VOID = 44395, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
-const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
 const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
@@ -46,8 +45,9 @@ const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.m
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // A cleaning task's title (Shervin, 15 December 2026, 10:00 am: "{guest_name} Checkout Clean {property_nickname}" ... "add this
-// note to the loop that creates them"). The loop that runs the sync says it on a line of its words, Task title: "…"; without
-// one, this. Each {name} is filled in; one it does not know is left as written.
+// note to the loop that creates them"). The loop that runs the sync references @CheckoutTaskTitle followed by the title; without
+// it, this. Each {name} is filled in; one it does not know is left as written. A loop written before that source was says it
+// as it did then, on a line of its words, Task title: "…" (no word of a note written since decides anything).
 const TITLE = '{guest_name} Checkout Clean {property_nickname}';
 const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || TITLE : TITLE; };
 const nameFor = (k, x) => ({ guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname, listing_title: x.title,
@@ -76,8 +76,8 @@ function managersOf(groups) {
 function plan(bookings) {
   const out = [];
   for (const b of bookings) {
-    const booked = !NOT_BOOKED.has(String(b.status || '').toLowerCase());
-    const next = booked && b.guest ? bookings.find(c => c.id !== b.id && c.listing === b.listing && c.guest === b.guest && c.in === b.out && !NOT_BOOKED.has(String(c.status || '').toLowerCase())) : null;
+    const booked = b.taken !== false;                        // its status holds its nights (bookings.js)
+    const next = booked && b.guest ? bookings.find(c => c.id !== b.id && c.listing === b.listing && c.guest === b.guest && c.in === b.out && c.taken !== false) : null;
     out.push({ b, need: booked && !next, why: !booked ? 'cancelled' : next ? 'extended' : '', ...times(b) });
   }
   return out;
@@ -167,8 +167,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     // a reservation whose checkout moved past the window keeps its task in step with it
     const chosen = plan(data.bookings).filter(x => x.b.out >= today && (x.b.out <= end || byBooking.has(x.b.id))).sort((a, b) => a.b.out.localeCompare(b.b.out));
     report.checkouts = chosen.filter(x => x.need && x.b.out <= end).length;
-    const [lp] = loop ? await q(`SELECT body FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL ORDER BY id DESC LIMIT 1`, [String(loop).replace(/^#/, '')]).catch(() => []) : [];
-    const format = titleIn(lp && lp.body);
+    const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
+    const [lp] = loop ? await q(`SELECT p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title
+      FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL ORDER BY p.id DESC LIMIT 1`, [String(loop).replace(/^#/, ''), title]).catch(() => []) : [];
+    const format = !lp ? TITLE : String(lp.title || '').trim() || (!title || N(lp.id) < title ? titleIn(lp.body) : TITLE);
     report.title = format;
     const titleOf = (x, l) => plain(fillTitle(format, namesOf(x, l)));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push('#' + tag + ': its people were not told (' + String(e.message || e).slice(0, 80) + ')'); } };
@@ -287,4 +289,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, toldOf };
 };
-Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, fillNames, TITLE, DAYS, NOT_BOOKED, ZONE, DUE });
+Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, fillNames, TITLE, DAYS, ZONE, DUE });

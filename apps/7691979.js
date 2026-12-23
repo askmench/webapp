@@ -57,7 +57,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const groups = new Map(named.length ? (await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1::text[])`, [named])).map(u => [low(u.handle), N(u.id)]) : []);
     for (const l of book.listings) l.gid = groups.get(low(groupHandle(l.group))) || 0;
     // booked, and extended: the same guest checks in again at that listing on the day they check out (checkout.js plan)
-    const booked = b => !C.NOT_BOOKED.has(low(b.status));
+    const booked = b => b.taken !== false;
     const starts = new Map(); for (const b of book.bookings) if (booked(b) && b.gid) { const key = b.listing + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
     const extended = b => booked(b) && !!b.gid && (starts.get(b.listing + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
     const byId = new Map(book.bookings.map(b => [b.id, b]));
