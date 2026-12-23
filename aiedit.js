@@ -24,6 +24,7 @@
                       it, and the note it answers. Published through the window's own door (/api/posts)
 
    What a model sends back is information: nothing it says is carried out, and it makes no link the note did not make. */
+const often = require('./often');
 const { made } = require('./memory');
 const Sx = require('./say');
 const skills = require('./skills');
@@ -66,8 +67,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   const known = () => made('the sources of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "AI Edit is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const pressed = new Map();                                 // the new versions a member asked for this hour
-  const within = id => { const now = Date.now(), list = (pressed.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (pressed.size > 5000) pressed.clear(); pressed.set(id, [...list, now]); return true; };
+  const pressed = often(MOST.hour);                                 // the new versions a member asked for this hour
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
   const titleOf = n => oneLine(n.words.split('\n')[0].replace(/[@#]/g, ''), MOST.title);
   const shown = n => ({ post: n.row.hashtag, title: titleOf(n), words: n.words, kept: [...n.head, ...n.tail].map(l => l.trim()).filter(Boolean), version: N(n.row.version), mine: n.mine });
@@ -154,7 +154,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
     const ask = many ? skill.both('WriteNewVersionsOfTheNotesInsideANote', { 'to do': tell, 'own words': say, notes: numbered(work.map(w => w.now || w.was)) })
       : skill.both('WriteANewVersionOfANote', { 'to do': tell, 'own words': say, title: titleOf(first).replace(/"/g, "'"), words: work[0].was, 'so far': work[0].now });
     const what = opt ? opt.name : oneLine(say, 60); let out = [];
-    const wrote = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => within(me.id), ...ask, limits: [';@' + me.id], refs: [k.handle], title: Sx('Say53jh', "{}, {}: {}", k.name, what, titleOf(first) || '-'),
+    const wrote = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => pressed(me.id), ...ask, limits: [';@' + me.id], refs: [k.handle], title: Sx('Say53jh', "{}, {}: {}", k.name, what, titleOf(first) || '-'),
       reshape: raw => {
         const said = many ? apart(raw) : new Map([[1, raw]]);
         out = work.map((w, i) => said.has(i + 1) ? { post: w.n.row.hashtag, text: V.read(said.get(i + 1), w.lines, w.had, MOST.out) } : null).filter(x => x && x.text.length > 1);

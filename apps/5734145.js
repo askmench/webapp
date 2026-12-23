@@ -16,6 +16,7 @@
 
    Until that day a parent's administrator could change nothing in the teams under it, a subteam's could take it out with nobody's
    word, whoever made a team ran it for ever, and nobody could leave one by themselves. */
+const often = require('../often');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const teams = require('../teams');
@@ -44,8 +45,7 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    changed     told when who reads which connections changed    home         the home site's own team, which stands for the whole platform */
 module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
-  const made = new Map();                                      // changes an hour by one member
-  const within = (id, most) => { const t = now(), had = (made.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (made.size > 5000) made.clear(); made.set(id, [...had, t]); return true; };
+  const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
   async function write(work) {
     const out = await together(pool, work);
@@ -213,7 +213,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     signIn(me);
     const at = await ids(), what = String(body.do || '');
     if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-    if (!within(me.id, 1200)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!made(me.id, 1200)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const p = await teams.now(), how = await teams.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[teams] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const team = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotATeam', "That is not a team")); return t; };
     const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", t.name)); return t; };

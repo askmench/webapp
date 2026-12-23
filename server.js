@@ -1,6 +1,7 @@
 // Mench web server: the web app, the protocol engine, sign-in, and a read API over the ledger's caches.
 // One server answers for many domains. Each domain is a user on the ledger (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
+const often = require('./often');
 const together = require('./together');
 const http = require('http');
 const fs = require('fs');
@@ -697,19 +698,15 @@ async function agentsDue() {
 }
 // New accounts: for its first three days an account posts, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Administrators are not held to it.
-const joinedAt = new Map(), freshLog = new Map(), FRESH_DAYS = 3;
+const joinedAt = new Map(), freshDid = often(), FRESH_DAYS = 3;
 async function isFresh(me) {
   if (!me || isAdmin(me)) return false;
   let t = joinedAt.get(me.id);
   if (t === undefined) { const [r] = await q(`SELECT extract(epoch FROM time) AS t FROM mench.chains WHERE id = $1`, [me.id]); t = r ? Number(r.t) * 1000 : 0; if (joinedAt.size > 5000) joinedAt.clear(); joinedAt.set(me.id, t); }
   return Date.now() - t < FRESH_DAYS * 86400000;
 }
-function mayFresh(id, what, most, now = Date.now()) {
-  const k = id + ':' + what, log = (freshLog.get(k) || []).filter(t => now - t < 3600000);
-  if (log.length >= most) return false;
-  if (freshLog.size > 5000) freshLog.clear();
-  freshLog.set(k, [...log, now]);
-  return true;
+function mayFresh(id, what, most) {
+  return freshDid(id + ':' + what, most);
 }
 const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
 async function appearanceOf(uid) {
@@ -2168,30 +2165,10 @@ function mayLook(ip, now = Date.now()) {
   if (!l || now - l.at > 60000) { looked.set(ip, { at: now, n: 1 }); return true; }
   return ++l.n <= 240;
 }
-const posted = new Map();
-// Messages have a limit of their own: a conversation goes faster than posting. 300 an hour for one member.
-const messaged = new Map();
-function mayMessage(id, now = Date.now()) {
-  const log = (messaged.get(id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 300) return false;
-  if (messaged.size > 5000) messaged.clear();
-  messaged.set(id, [...log, now]);
-  return true;
-}
-function mayPost(id, now = Date.now()) {
-  const log = (posted.get(id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 30) return false;
-  posted.set(id, [...log, now]);
-  return true;
-}
+// Notes an hour for one member. Messages have a limit of their own: a conversation goes faster than writing notes
+const mayPost = often(30), mayMessage = often(300);
 const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
-const sent = new Map();                                    // files a member sent: 40 an hour
-function mayUpload(id, now = Date.now()) {
-  const log = (sent.get(id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 40) return false;
-  sent.set(id, [...log, now]);
-  return true;
-}
+const mayUpload = often(40);                               // files a member sends in an hour
 // Every photo and video is a user on the ledger. The user is listed under @Image or @Video, its cover is the file's
 // address, and its description says what the file is, down to the SHA-256 of its bytes. A post shows a file by
 // referencing that user, never by holding the file's address. The same bytes sent again, by anyone, are the same user:
@@ -2538,13 +2515,7 @@ async function readSealed(name, most) {
   const parts = []; for await (const chunk of got.stream) parts.push(chunk);
   return { bytes: Buffer.concat(parts), type: got.type, ext: name.split('.').pop() };
 }
-const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
-function mayEdit(id, now = Date.now()) {
-  const log = (edited.get(id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 30) return false;
-  edited.set(id, [...log, now]);
-  return true;
-}
+const mayEdit = often(30);                                 // a member's own changes by hand in an hour (their profile, their notes removed), as for notes
 const readRaw = req => new Promise((resolve, reject) => {        // a body as it was sent, for a call whose signature is over its exact bytes: 512 KB at most
   let size = 0; const parts = [];
   req.on('data', d => { size += d.length; if (size <= 512000) parts.push(d); });

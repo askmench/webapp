@@ -20,6 +20,7 @@
 // A repository of a connection its member made is kept in step by itself: apps/7694820.step.js. A page from a web address is
 // read again when its member presses for it. Not built: a Google Drive folder, which waits for a connector. A scan is not
 // read: it holds pictures of pages, and reading those takes a model.
+const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
 const { made } = require('../memory');
@@ -83,8 +84,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const standIn = process.env.MENCH_DEV === '1' && !process.env.RENDER ? String(process.env.KNOWLEDGE_STAND_IN || '').split('=') : [];
   const ask = (url, o) => standIn.length !== 2 || !String(url).startsWith(standIn[0]) ? outbound.call(url, o) : new Promise(done => {
     require('http').get(standIn[1] + String(url).slice(standIn[0].length), res => { const parts = []; res.on('data', x => parts.push(x)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') })); }).on('error', () => done({ status: 0 })); });
-  const asked = new Map();                                   // the addresses a member had read this hour
-  const within = id => { const now = Date.now(), list = (asked.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (asked.size > 5000) asked.clear(); asked.set(id, [...list, now]); return true; };
+  const asked = often(MOST.hour);                                   // the addresses a member had read this hour
 
   // A member's documents: every post of theirs that references @AIKnowledge, the newest first, each with its parts counted
   async function docs(me, k, run = q) {
@@ -115,7 +115,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {
     let at = addressOf(typed); if (!at) throw new Say(Sx('SayThatIsNotAWebAddressThisReadsItBeginsWithHtt755a', "That is not a web address this reads: it begins with https://"));
-    if (!within(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour));
+    if (!asked(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour));
     for (let hop = 0; hop <= MOST.hops; hop++) {
       const r = await ask(at, { raw: true, whole: true, most: MOST.page, ms: 12000, headers: { accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,text/markdown;q=0.9,*/*;q=0.5' } });
       if (r.refused) throw new Say(Sx('SayThatIsNotAWebAddressThisReadsAPublicPageAtHt0hld', "That is not a web address this reads: a public page, at https://"));

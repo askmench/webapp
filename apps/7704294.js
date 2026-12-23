@@ -34,6 +34,7 @@
                         no such link nothing is sent by itself: every reading waits for a person
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
+const often = require('../often');
 const ledgerOrder = require('../ledgerorder');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -127,8 +128,7 @@ const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.per
 /* ---------- the ledger ---------- */
 module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins = new Set(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = QUIET }) => {
   const Say = pub.Say;
-  const within = (map, id, most, span = 3600000) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < span); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
-  const read = new Map();                                       // readings an hour for one member: a flood of messages does not run a key dry
+  const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
   // the users this app writes by, found by the handles they were born with, with the handle each has today
   const users = () => made('the sources of Genie AI', async () => {
     const at = await born.idsOf(q, Object.values(BORN)), out = { ready: false };
@@ -154,7 +154,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const cat = catalogue(all, listingId, { room: Math.max(4000, Math.min(MOST.catalogue, MOST.all - lead)), about: [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ') });
     let found = null;
     const usable = () => !!(found && found.skill && found.reply);      // a skill that fits with nothing to send is told in words, and never kept as an answer
-    const made = await ai.feature(site, me, BORN.feature, { own, may: () => within(read, me.id, 240), ...askFor({ team: p.name, facts, turns, asked: words, skills: cat.text }),
+    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, 240), ...askFor({ team: p.name, facts, turns, asked: words, skills: cat.text }),
       limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber);
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself

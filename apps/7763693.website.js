@@ -1,6 +1,7 @@
 // App 7763693 on mench.com: Domains (@Domains).
 // A domain its owner connects by hand: the record that proves it is theirs, looked for in the DNS and on the site.
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const dns = require('dns').promises, https = require('https'), net = require('net');
 const born = require('../born'), pub = require('../publish');
@@ -34,7 +35,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
     return r ? domainOf(r.value) : '';
   }
-  const checked = new Map();
+  const checked = often(20);
   async function website(site, me, body) {
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this ledger yet"));
     const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [f, me.id, pub.INCLUDE]);
@@ -45,9 +46,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter a domain, such as example.com"));
     const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };
     if (!body.check) return how;
-    const now = Date.now(), log = (checked.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 20) throw new pub.Say(Sx('SayThatIsALotOfChecksInOneHourTryAgainALittleLa7936', "That is a lot of checks in one hour. Try again a little later"));
-    checked.set(me.id, [...log, now]);
+    if (!checked(me.id)) throw new pub.Say(Sx('SayThatIsALotOfChecksInOneHourTryAgainALittleLa7936', "That is a lot of checks in one hour. Try again a little later"));
     const by = await websiteProof(domain, token);
     if (!by) return { ...how, ok: false, error: Sx('SayTheRecordWasNotFoundOnYetANewDNSRecordCanTak2kq0', "The record was not found on {} yet. A new DNS record can take a few minutes to show; then check again.", domain) };
     return write(async run => {

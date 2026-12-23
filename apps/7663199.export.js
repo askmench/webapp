@@ -1,17 +1,16 @@
 // App 7663199 on mench.com: My Data (@MyData).
 // Everything the ledger holds of a member, as one file they can take along.
 'use strict';
+const often = require('../often');
 const answersOf = require('../answers');
 const Sx = require('../say');
 
 module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, lookup, named, privateFields, q, tidyContact }) => {
   // A member's own data: everything they wrote and every link they made or that names them, written out as it is read so
   // that a long history does not have to be held in memory. JSON holds all of it; Markdown, the posts.
-  const exported = new Map();
+  const exported = often(6);
   async function exportData(res, site, me, kind) {
-    const now = Date.now(), log = (exported.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 6) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: Sx('SayThatIsALotOfDownloadsInOneHourTryAgainALittl7afv', "That is a lot of downloads in one hour. Try again a little later") })); }
-    exported.set(me.id, [...log, now]);
+    if (!exported(me.id)) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: Sx('SayThatIsALotOfDownloadsInOneHourTryAgainALittl7afv', "That is a lot of downloads in one hour. Try again a little later") })); }
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = $1`, [me.id]);
     const stamp = new Date().toISOString().slice(0, 10), md = kind === 'md';
     res.writeHead(200, { 'content-type': md ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="' + site.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + u.handle + '-' + stamp + (md ? '.md' : '.json') + '"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });

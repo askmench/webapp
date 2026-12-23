@@ -66,6 +66,7 @@
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
 // and every member may connect their own.
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -105,11 +106,10 @@ function coverage(rows, most = 300) {
 
 module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, teamOrder = async () => (await teams.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say, Refuse } = pub;
-  const tries = new Map();                                   // pairs tried an hour by one member: a wrong pair is not guessed at
-  const within = (map, id, most) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
-  const looks = new Map();                                   // previews an hour by one member: each costs the PMS a few hundred requests
+  const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
+  const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
-  const starts = new Map();                                  // imports started an hour by one member
+  const starts = often(Infinity, { now });                   // imports started an hour by one member
   const checked = new Map();                                 // connection id → when its last run ended, while the server runs: a run by the schedule that changed nothing leaves no report behind
   const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved });
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
@@ -321,13 +321,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A user that can stand as a company: not something an import made (an opaque object), not a connection, not the member.
   const OPAQUE = `^S[0-9a-f]{14}$`;
   const COMPANY_OK = (u, me, conns) => `${u}.handle !~ '${OPAQUE}' AND ${u}.id <> ${me} AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = ${conns} AND cx.user_out = ${u}.id AND cx.type = ${INCLUDE})`;
-  const searches = new Map();
+  const searches = often(Infinity, { now });
   // Teams by name, for the window that connects: with nothing typed, the ones the member opens, as they stand in Teams; typed, any source that can stand as a team, theirs first
   async function companies(site, me, text) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
     if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This app is open to administrators for now"));
-    if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
+    if (!searches(me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
     const typed = oneLine(String(text || '').replace(/^@/, ''), 60), isAdmin = admins.has(me.id), p = await teams.now(), { opens } = await teams.of(me);
     const COLS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
     const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(await teamOrder(me)).slice(0, 30) : [];
@@ -491,7 +491,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // a messaging app also asks how far back its texts and calls are to be brought in: a day, a week or a month
     const days = N(body.back);
     if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
-    if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
+    if (!tries(me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
     let token, account;
     try { token = await pms.adapter.issue(creds); account = await pms.adapter.account(pms.adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: token.token })); }
     catch (e) { if (e instanceof PmsError) throw new Say(e.kind === 'refused' ? Sx('SayThisPairMayNotReadTheAccount7kgu', "{}: this pair may not read the account", e.message) : e.message); throw e; }
@@ -532,7 +532,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // not previewed or imported until that PMS's adapter is written; then its credentials are what the adapter uses.
   // The same answers are not kept twice by one member: found by a blind index of them, on the first field's link.
   async function keep(site, me, at, pms, name, creds, company, more = null) {
-    if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
+    if (!tries(me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
     // (the index sits on the first answer given: where every answer may be left empty, that need not be the first one asked)
     const k = await keys(), first = pms.asks.find(a => creds[a.key] !== undefined) || null, blind = first ? sitekey.blind(k, first.id, pms.id + ':' + pms.asks.map(a => creds[a.key] ?? '').join('\n')) : null;
     const made = await write(async run => {
@@ -855,7 +855,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!conn.company) throw new Say(NEEDS());
     const had = runs.get(conn.id);
     if (had && had.state === 'running') { if (had.what === 'import') throw new Say(Sx('SayAnImportIsUnderWayAPreviewCanFollowIt1c0q', "An import is under way. A preview can follow it")); return { ok: true, connection: conn.handle, run: brief(had) }; }
-    if (!within(looks, me.id, 8)) throw new Say(Sx('SayThatIsALotOfPreviewsInOneHourTryAgainALittle5dev', "That is a lot of previews in one hour. Try again a little later"));
+    if (!looks(me.id, 8)) throw new Say(Sx('SayThatIsALotOfPreviewsInOneHourTryAgainALittle5dev', "That is a lot of previews in one hour. Try again a little later"));
     // the kinds, as the ledger names them: the users under @PMSObjects that the adapter knows how to read, in the adapter's order
     const named = await kindsNamed(at), ready = (await engine.ids()).ready;
     const chosen = Array.isArray(body.kinds) ? new Set(body.kinds.slice(0, 60).map(h => String(h).replace(/^@/, '').toLowerCase())) : null;
@@ -943,7 +943,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const ticked = new Set((Array.isArray(body.kinds) ? body.kinds : []).slice(0, 60).map(h => String(h).replace(/^@/, '').toLowerCase()));
     const picked = had.kinds.filter(k => k.can && k.state === 'read' && (k.required || ticked.has(k.handle.toLowerCase())));      // the account itself is always brought in
     if (!picked.some(k => !k.required)) throw new Say(Sx('SayTickAtLeastOneThingToImport', "Tick at least one thing to import"));
-    if (!within(starts, me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+    if (!starts(me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
     { const perms = await permsOf(at, conn), up = new Map(picked.filter(k => M.KINDS[k.born] && M.KINDS[k.born].as !== 'self' && !reading((perms.get(k.born) || {}).perm)).map(k => [k.born, 'read']));      // an import started by hand gives the connection those kinds to read
       if (perms.size && up.size) await write(async run => setPerms(run, { id: conn.site }, me.id, at, conn.id, await permsOf(at, conn, run), up)); }
     const run = begin(site, me, at, conn, picked.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), 0);
@@ -1199,7 +1199,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const { kinds, perms } = await lastKinds(at, conn);
     if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something Read under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
     if (conn.pms.adapter.signin && !(await openOf(q, conn, at.pmsaccount))) throw new Say(Sx('SaySignInAtFirst2dq2', "Sign in at {} first", conn.pms.name));
-    if (!within(starts, me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+    if (!starts(me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
     // pressed Sync: every kind it reads, now. The clock then counts from here, so the same kinds are not read again a minute
     // later
     const at$ = now(); for (const k of kinds) if (conn.pms.adapter.kinds.some(x => x.born === k.born)) paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), at$));
@@ -1223,7 +1223,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       else if (!conn.company) why = Sx('SayItHasNoTeamYet0a9z', "it has no team yet");
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
       if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
-      if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
+      if (!why && !starts(me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
       if (why) { out.push({ handle: conn.handle, started: false, said: '@' + conn.handle + ' was not updated: ' + why }); continue; }
       let sentFirst = { sent: 0, waiting: 0 }; try { sentFirst = await sendWaiting(conn.id); } catch (e) { /* said by the clock's own try */ }
       // how it ended is told in words and in numbers: the loop's view says what was added or changed, or nothing (apps/3904406.js)
@@ -1554,7 +1554,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      the PMS calls it, whether the PMS has it active and listed, and the tags the PMS gave it. A tag matches when the pricing
      tool or the PMS gave it, by its letters, whatever their case. A listing no PMS connection brought in is shown too, as
      not on the ledger. Read by the member who made the connections, while the app is open to them. */
-  const occAsked = new Map(), occKept = new Map();            // reads afresh an hour by one member; by connection, its listings as last read: { at, list }
+  const occAsked = often(Infinity, { now }), occKept = new Map();            // reads afresh an hour by one member; by connection, its listings as last read: { at, list }
   async function occupancy(site, me, query = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
@@ -1564,7 +1564,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const E = await engine.ids();
     if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     const tag = oneLine(query.tag, 80), want = plain(tag), syncing = !['0', 'false', 'no'].includes(String(query.syncing ?? '').toLowerCase()), fresh = ['1', 'true', 'yes'].includes(String(query.fresh ?? '').toLowerCase());
-    if (fresh && !within(occAsked, me.id, 30)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
+    if (fresh && !occAsked(me.id, 30)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
     const read = [], perConn = [];
     for (const conn of conns) {
       const row = { handle: conn.handle, name: conn.name, cover: conn.cover, app: conn.pms.name, read: 0, met: 0, adjusted: false, at: null, error: '' };
@@ -1638,7 +1638,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   //                                                      Then the tool is read again, the ledger takes what it holds through
   //                                                      the path an update takes, and the approval is written as a link of
   //                                                      the administrator's own from @PMSPriceChanges to the listing
-  const sends = new Map(), asked = new Map();                 // changes sent, and listings asked about, an hour by one member: each costs the tool a request
+  const sends = often(Infinity, { now }), asked = often(Infinity, { now });      // changes sent, and listings asked about, an hour by one member: each costs the tool a request
   const changing = new Set();                                 // the connections a change is being sent through right now: no import or update of one starts until it is written
   const shown = v => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
   // The changes an administrator approved for a listing through this connection, newest first: who, when, and what changed.
@@ -1658,7 +1658,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!E.ready || !at.pmspricechanges) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     const held = await engine.holds(conn.id, 'Listings', String(body.listing || '').replace(/^@/, '').slice(0, 80));
     if (!held) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not a listing this connection has brought in"));
-    if (!within(asked, me.id, 300)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
+    if (!asked(me.id, 300)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
     const said = e => e.message + (e.said ? ': ' + e.said : ''), client = await clientOf(own, me, at, conn);
     const ask = async () => { try { return await tool.read(client, held.id); } catch (e) { if (e instanceof PmsError) throw new Say(said(e)); throw e; } };
     const rec = await ask();
@@ -1691,7 +1691,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayOnThisConnectionToFinis7r5w', "Wait for what is under way on this connection to finish first"));
     const seen = body.seen && typeof body.seen === 'object' ? body.seen : null;
     if (!seen || review.some(c => String(seen[c.key] ?? '') !== c.from)) throw new Say(Sx('SayHoldsSomethingElseNowThanWhatWasShownLookAtT4ob8', "{} holds something else now than what was shown. Look at the change again", conn.pms.name));
-    if (!within(sends, me.id, 120)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!sends(me.id, 120)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const what = {}; for (const f of tool.fields) if (review.some(c => c.key === f.key)) what[f.as] = want[f.key];
     if (changing.has(conn.id)) throw new Say(Sx('SayAChangeIsAlreadyBeingSentThroughThisConnecti56l6', "A change is already being sent through this connection. Try again in a moment"));
     changing.add(conn.id);
@@ -1818,7 +1818,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       set[f.key] = to; from[f.key] = was.get(N(it.field)) || '';
     }
     if (!Object.keys(set).length) return 0;
-    if (!within(sends, me.id, 300)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!sends(me.id, 300)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const own = { id: conn.site };
     let chains = 0;
     // one change waits for a thing at a time: a newer one takes in what an older one set and this one does not, and what was there before either
@@ -2426,7 +2426,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!pick.some(k => k.born === LICENSES)) { out.off.push(conn.handle); continue; }
       const had = runs.get(conn.id);
       if ((had && had.state === 'running') || changing.has(conn.id)) { out.busy.push(conn.handle); continue; }
-      if (!within(starts, me.id, 30)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+      if (!starts(me.id, 30)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
       begin({ id: conn.site }, me, at, conn, pick, 0, 'sync'); out.started.push(conn.handle);
     }
     log('[pms] member ' + me.id + ' synchronized licenses: ' + (out.started.join(', ') || 'none started') + (out.busy.length ? '; under way: ' + out.busy.join(', ') : ''));

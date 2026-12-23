@@ -11,6 +11,7 @@
 //
 // A reply is not here: it is a post like any other, whose text names the post it answers with "+#" (Public Reply).
 'use strict';
+const often = require('./often');
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
@@ -31,15 +32,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
     return together(pool, work);
   }
-  const pressed = new Map();                                 // 300 presses an hour for one member
-  function mayPress(id, now = Date.now()) {
-    const log = (pressed.get(id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 300) return false;
-    if (pressed.size > 5000) pressed.clear();
-    pressed.set(id, [...log, now]);
-    return true;
-  }
-  const reported = new Map();                                // ten reports an hour
+  const mayPress = often(300), reported = often(10);         // presses and reports an hour for one member
   const hiddenMemo = new Map();
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
@@ -58,13 +51,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   // the user seen (as Follow does); View Post is the member on the post. Opening the same one again within half an hour
   // is the same visit and writes nothing. A member's own profile is not a view. Never refused: a view that cannot be
   // written (no such page, a post behind a limit, too many in an hour) is simply not written.
-  const looked = new Map();
+  const looked = often(2000);
   async function seen(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 2000) return { ok: true, chains: 0 };          // posts are seen as they scroll by, so a reader of a long list asks often
-    if (looked.size > 5000) looked.clear();
-    looked.set(me.id, [...log, now]);
+    if (!looked(me.id)) return { ok: true, chains: 0 };        // notes are seen as they scroll by, so a reader of a long list asks often
     return write(async run => {
       const recent = `AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '30 minutes')`;
       if (body.user) {
@@ -90,10 +80,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   // Never refused: a load that cannot be written (not an app, too many in an hour) is simply not written.
   async function loaded(site, me, app) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const id = N(app), now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
-    if (!Number.isSafeInteger(id) || id <= 0 || !TYPE.seenApp || log.length >= 2000) return { ok: true, chains: 0 };
-    if (looked.size > 5000) looked.clear();
-    looked.set(me.id, [...log, now]);
+    const id = N(app);
+    if (!Number.isSafeInteger(id) || id <= 0 || !TYPE.seenApp || !looked(me.id)) return { ok: true, chains: 0 };
     return write(async run => {
       if (!(await run(`SELECT 1 FROM mench.users WHERE id = $1`, [id])).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenApp, { user_in: id, user_out: me.id });
@@ -108,9 +96,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   async function listed(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const handles = [...new Set((Array.isArray(body.users) ? body.users : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
-    const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
-    if (!handles.length || log.length >= 600) return { ok: true, chains: 0 };
-    looked.set(me.id, [...log, now]);
+    if (!handles.length || !looked(me.id, 600)) return { ok: true, chains: 0 };
     return write(async run => {
       let chains = 0;
       for (const u of await run(`SELECT id FROM mench.users WHERE lower(handle) = ANY($1) AND id <> $2`, [handles, me.id])) {
@@ -223,8 +209,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   // ":@moderators" limits it to the users under @SuperpowerOfIdeation, who moderate. It is the reporter's own post, on the ledger.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const now = Date.now(), log = (reported.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
+    if (reported.did(me.id).length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
     const [mods] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [MODERATORS]);
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this ledger"));
@@ -239,7 +224,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
-    reported.set(me.id, [...log, now]);
+    reported(me.id);
     const done = await pub.publish(pool, q, { site, me, text: 'Report: ' + (why || 'no reason given') + '\n' + line + '\n:@' + mods.handle });
     return { ok: true, reported: target, chains: done.chains };
   }

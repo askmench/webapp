@@ -20,6 +20,7 @@
 // names the member who asked with an "Admin User" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
+const often = require('./often');
 const together = require('./together');
 const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
@@ -818,15 +819,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   const costNow = async (f, id, u) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
     const p = await priceOf(f, id), s = u.searches ? await searchPrice(f) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s ? s.search * u.searches : 0); };
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
-  const asked = new Map();                                   // answers an hour for one member
-  const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
-  const picking = new Map();                                 // answers picked as the best, or let go, an hour for one member
-  const within = (map, id, most) => { const now = Date.now(), log = (map.get(id) || []).filter(t => now - t < 3600000); if (log.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...log, now]); return true; };
+  const asked = often();                                     // answers an hour for one member
+  const tries = often();                                     // keys tried an hour for one member: a wrong key is not guessed at
+  const picking = often();                                   // answers picked as the best, or let go, an hour for one member
   // A post is one question, however many models it is asked of. The limit is 60 questions an hour for one member, and
   // counted once for every model asked, a post that names every version (44) would take 44 of the 60. So everything one
   // post sets off (each model, each part of a team, each step of a workflow, each order of a ranking) asks through one
   // turn, counted once. What it costs is held by the member's budgets, as it always was.
-  const turnOf = me => harness.turn(() => within(asked, me.id, 60));
+  const turnOf = me => harness.turn(() => asked(me.id, 60));
   const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
   // The AI apps the ledger gives an address: app id → the address under @AIEndpoint, or '' where the app is placed under
@@ -1166,7 +1166,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!had && conn) throw new Say(Sx('SayThatConnectionIsNotThereAnyMore', "That connection is not there any more"));
     const name = nameOk(body.name);
     if (!had && name.length < 2) throw new Say(Sx('SayGiveTheConnectionANameSuchAsWork3fsb', "Give the connection a name, such as \"{} Work\"", app.name));
-    if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfKeysInOneHourTryAgainALittleLate4lsj', "That is a lot of keys in one hour. Try again a little later"));
+    if (!tries(me.id, 12)) throw new Say(Sx('SayThatIsALotOfKeysInOneHourTryAgainALittleLate4lsj', "That is a lot of keys in one hour. Try again a little later"));
     const got = await app.service.models(key);
     if (got.error) throw new Say(got.error);
     if (!got.models.length) throw new Say(Sx('SayAcceptedTheKeyButOffersItNoModelThatAnswersI11c5', "{} accepted the key but offers it no model that answers in text", app.service.who));
@@ -1869,7 +1869,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // A2A agents (apps/5707369.a2aout.js): a post that names an agent its writer connected is sent to that agent, and what the
   // agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
   const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), standsNow: (...a) => standsNow(...a), marks: () => marks(),
-    guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => within(asked, me.id, 60), openBody }) : null;
+    guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => asked(me.id, 60), openBody }) : null;
   /* ---------- a ranking: @AIRanking ----------
      "Because all these different models are trying to rank the same eight products, one of them would first go and
      create these eight products on the Mench chain as users... What we don't want to happen is that they each go and,
@@ -1886,7 +1886,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      models asked. None of it is decided by a model, and each post of the run says what it took, like any answer.
      Where the model that goes first finds no set of things in the post, what it wrote is its own answer, and the rest
      answer the post as any post is answered: nothing was spent to find out. */
-  const THING_COVER = 'far fa-cube', THINGS_AN_HOUR = 150, making = new Map();
+  const THING_COVER = 'far fa-cube', THINGS_AN_HOUR = 150, making = often();
   // The things of a list, each as a user: found again, or made. Found: a user the post itself references that the model
   // names by its handle (its writer named it), or a user under @RankedThings of the same name, whatever its spacing and
   // case. Made: a user written by the model that listed it, placed under @RankedThings, its name and what it is taken
@@ -1910,7 +1910,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const quiet = await settings(), files = new Set(p ? (await filesOf(p.id)).map(x => String(x.handle).toLowerCase()) : []), asking = new Set((await apps()).filter(a => !a.service).map(a => a.id));      // (@AllAIAgents, @AIRanking and the like say who is asked: never a thing to rank)
     const named = new Map((p ? await q(`SELECT DISTINCT u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [p.id]) : [])
       .filter(u => !quiet.has(N(u.id)) && !asking.has(N(u.id)) && N(u.id) !== me.id && !files.has(String(u.handle).toLowerCase())).map(u => [String(u.handle).toLowerCase(), u]));
-    const recent = (making.get(me.id) || []).filter(t => Date.now() - t < 3600000);
+    const recent = making.did(me.id);
     return write(async run => {
       const known = new Map((await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id DESC LIMIT 20000`, [list, PLACED])).map(u => [ranking.key(u.name), u]));
       const out = [], seen = new Set();
@@ -1925,7 +1925,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         known.set(ranking.key(t.name), { id, handle, name: t.name }); seen.add(id);
         out.push({ id, handle, name: t.name, facts: t.facts, made: true }); made++;
       }
-      if (made) { if (making.size > 5000) making.clear(); making.set(me.id, [...recent, ...Array(made).fill(Date.now())]); }
+      if (made) making(me.id, Infinity, made);
       return { things: out, made, found: out.length - made };
     });
   }
@@ -2626,7 +2626,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer];
     if (!type) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-    if (!within(picking, me.id, 240)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
+    if (!picking(me.id, 240)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: a post by a version of an AI app, that says it was written for this member (the line that names who asked)
     const [a] = await q(`SELECT a.id, a.hashtag FROM mench.posts a WHERE lower(a.hashtag) = lower($1)
       AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3))
@@ -3168,7 +3168,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   }
   /* Thread Memory (threadmemory.js): what a member keeps of one conversation, told to the answers their AI writes in it.
      Theirs to turn on in AI Settings (an AI feature, apps/3895805.js): it spends their tokens. */
-  const threadsKept = new Map();
+  const threadsKept = often();
   /* The conversation a note is a reply in (conversation.js): what every answer is told of it, whoever answers.
        talkOver   the notes above a note, as its writer may read them, kept twenty seconds: the choosing and each of the answers of one note ask for the same
        talkTold   what of it this app is told: { whole (is all of it told as it was written), chars, text (its words, for a guardrail to read), notes, left, say(files) } */
@@ -3228,7 +3228,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!posts.length) return null;
     const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me), name = (top || (first ? first.hashtag : '')).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80);
     const shut = [...await readers.limitsOf(notes.flatMap(n => [n.id, ...n.ideas.map(x => x.id)]))].filter(([, l]) => l).map(([id]) => id);
-    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(threadsKept, me.id, 40), ...threads.ask({ before: t.memory ? t.memory.text : '', posts, skipped: since ? 0 : all.passed }), words: true,
+    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => threadsKept(me.id, 40), ...threads.ask({ before: t.memory ? t.memory.text : '', posts, skipped: since ? 0 : all.passed }), words: true,
       refs: [fu.handle], limits: [alone], more: fromLines([...(t.memory ? t.memory.from : []), ...shut]), reshape: threads.clean,
       title: Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", name) });
     await threadSet(site, me, t.root, made.id, t.at);
@@ -3783,7 +3783,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const app = connected.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
-    if (!within(asked, me.id, 60)) throw new Say(Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"));
+    if (!asked(me.id, 60)) throw new Say(Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"));
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }      // a budget that is spent stops a translation too
     const model = await latest(me, app, h), m = await marks();
     const names = await pub.lookup(q, [p.body], []), langLines = new Set([...L.byId.values()].map(x => '@' + x.handle.toLowerCase()));
@@ -3839,7 +3839,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const app = connected.find(a => a.handle.toLowerCase() === String(want || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
-    if (!(may ? may() : within(asked, me.id, 60))) throw new Say(manySays());
+    if (!(may ? may() : asked(me.id, 60))) throw new Say(manySays());
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
     const model = wanted || await latest(me, app, h);
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
@@ -3910,14 +3910,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // Nothing is published here: the answer is handed back with the model's own user and the lines that say who asked and
   // what it took, and whoever sends it writes it as a post of the thread it answers. `app` is the app's handle.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
-  const talked = new Map();                                  // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
+  const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
   async function converse(site, me, { app: name, system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No member to ask for") };
     const want = String(name || '').replace(/^@/, '').toLowerCase(), connected = await mine(me), app = connected.find(a => a.handle.toLowerCase() === want) || (want ? null : connected[0]);
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The AI model the assistant answers with is not connected with its member's own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The AI model the assistant answers with is not connected with its member's own key any more"), gone: true };
-    if (!within(talked, me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
+    if (!talked(me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
     const model = await latest(me, app, h);
     // Guardrails (guard.js): the conversation is sent to a model, and its answer goes out to someone. A message that holds
@@ -3955,7 +3955,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      Who reads: whoever does the writer's AI feature for it (apps/3895805.js), with nobody chosen the lowest cost of their
      models that is good enough. Never read: a limited post, a draft that holds a word its writer never sends, a
      draft once their budget is spent, and more than 60 drafts an hour. Nothing is written by the reading itself. */
-  const draftsRead = new Map(), lastRead = new Map();      // drafts read in the last hour, by member; and what the last one of each member found (ten minutes), so what they choose is made by the model that read it
+  const draftsRead = often(), lastRead = new Map();      // drafts read in the last hour, by member; and what the last one of each member found (ten minutes), so what they choose is made by the model that read it
   async function readDraft(site, me, { text }) {
     const none = why => ({ ok: true, none: why, things: [], posts: [] });
     if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
@@ -3970,7 +3970,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (g.set.never.length && guardRules.holds(words, g.set.never)) return none('guard');
     const set = await harnessOf(me), f = await fields();
     { const b = await budgetOf(me, f, set); if (b.state === 'spent' && set.over === 'stop') return none('budget'); }
-    if (!within(draftsRead, me.id, 60)) return none('rest');
+    if (!draftsRead(me.id, 60)) return none('rest');
     // what the draft references already: the files it shows, and the users it names
     const handles = [...new Set([...words.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9]{1,80})/g)].map(m => m[1].toLowerCase()))];
     const refs = handles.length ? await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = ANY($1)`, [handles]) : [];
@@ -4023,7 +4023,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      What was suggested is kept as a post by the version that suggested it, which only its member opens, with what it
      took: it counts in their budgets as any answer does. The hashtag handed back is free to take.
      { ok, hashtag, intent, by: { handle, name }, kept } or { ok: true, none: why } */
-  const draftsNamed = new Map();
+  const draftsNamed = often();
   async function tagDraft(site, me, { text }) {
     const none = why => ({ ok: true, none: why });
     if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
@@ -4037,7 +4037,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!fu || !alone) return none('off');
     let found = null, made = null;
     try {
-      made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(draftsNamed, me.id, 60), ...featuresOf.askTag(pub.named(words, await pub.lookup(q, [words], [])).slice(0, 12000)), refs: [fu.handle], limits: [alone],
+      made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => draftsNamed(me.id, 60), ...featuresOf.askTag(pub.named(words, await pub.lookup(q, [words], [])).slice(0, 12000)), refs: [fu.handle], limits: [alone],
         reshape: raw => { found = featuresOf.suggestionOf(raw); return found ? found.intent || found.hashtag : ''; },
         title: () => Sx('SayHashtagSuggestedForADraft9434', "Hashtag suggested for a draft: {}", found.hashtag) });
     } catch (e) {

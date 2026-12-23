@@ -46,6 +46,7 @@
 //                    one of the three errors above, is a server of the newer form. Anything else is one of the older
 //                    form, and the handshake follows. Which it was is remembered for the address
 'use strict';
+const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as the ledger has it (declared in acts.js)
 const crypto = require('crypto');
@@ -183,14 +184,7 @@ function resultOf(r) {
 }
 
 module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = globalThis.fetch, gap = 120, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, log = () => {} } = {}) => {
-  const lanes = new Map(), eras = new Map(), opened = new Map();      // a lane for each connection, its requests `gap` apart; which form of the protocol each address spoke last; and what each server said when it was last opened
-  const laneFor = key => {
-    if (!lanes.has(key)) { const lane = { next: 0, made: 0, limited: 0 }; let door = Promise.resolve();
-      lane.enter = () => { const mine = door.then(async () => { for (let at; (at = lane.next) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-      if (lanes.size > 2000) lanes.clear();
-      lanes.set(key, lane); }
-    return lanes.get(key);
-  };
+  const laneFor = lanes({ gap, sleep, now }), eras = new Map(), opened = new Map();      // which form of the protocol each address spoke last; and what each server said when it was last opened
   const remember = (address, modern) => { if (eras.size > 2000) eras.clear(); eras.set(address, { modern }); };
   // What is known of one server with one token, for every way of asking it that is open at once: how it was opened (the
   // form it speaks, its session) and its tools. An answer asks a connection several times over; the server is opened

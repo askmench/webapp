@@ -31,6 +31,7 @@
 // Nothing is sent twice: an invoice for the same lines stands. Answers changed before it is paid cancel it at PayPal and
 // send the new one; once paid, or partly, it is left as it is.
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
@@ -49,8 +50,7 @@ const titleOf = body => { const l = String(body || '').replace(/​/g, '').split
 const PAID = new Set(['PAID', 'MARKED_AS_PAID', 'PARTIALLY_PAID', 'PAYMENT_PENDING', 'REFUNDED', 'PARTIALLY_REFUNDED', 'MARKED_AS_REFUNDED']);
 
 module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
-  const sent = new Map();                                     // six invoices an hour for one member: answers changed a few times, and no more
-  const maySend = (id, now = Date.now()) => { const l = (sent.get(id) || []).filter(t => now - t < 3600000); if (l.length >= 6) return false; if (sent.size > 5000) sent.clear(); sent.set(id, [...l, now]); return true; };
+  const maySend = often(6);                                   // invoices an hour for one member: answers changed a few times, and no more
 
   // The tree that starts at `root`, as far as invoices need it: its posts, what each leads to in its author's order, and
   // the marks each carries. Null when it holds no post that starts an invoice (the usual tree: one short question).

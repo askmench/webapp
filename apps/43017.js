@@ -13,6 +13,7 @@
 //                request to one account goes through one lane here: one a second (half the minute's limit), two at once
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
+const lanes = require('../lanes');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
@@ -28,23 +29,9 @@ class PmsError extends Error { constructor(message, more = {}) { super(message);
 // exact, as text. What stands inside a string is left alone.
 const parse = text => JSON.parse(String(text).replace(/"(?:[^"\\]|\\.)*"|(?<![\d.eE+\-])(\d{16,})(?![\d.eE])/g, (m, big) => big ? '"' + big + '"' : m));
 
-// One account's lane: its requests start at least `gap` apart, at most `atOnce` are out at a time, and none starts
-// before `until`, which Guesty's own answers push forward.
-function laneOf({ perMinute, atOnce, sleep, now }) {
-  const gap = Math.ceil(60000 / perMinute), waiting = [];
-  const lane = { until: 0, next: 0, busy: 0, made: 0, limited: 0 };
-  let door = Promise.resolve();
-  lane.take = async () => { while (lane.busy >= atOnce) await new Promise(r => waiting.push(r)); lane.busy++; };
-  lane.give = () => { lane.busy--; const r = waiting.shift(); if (r) r(); };
-  // through the door one at a time, so the gaps are kept in the order the requests came
-  lane.enter = () => { const mine = door.then(async () => { for (let at; (at = Math.max(lane.next, lane.until)) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-  return lane;
-}
-
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, perMinute = 60, atOnce = 2,
   sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, note = () => {} } = {}) => {
-  const lanes = new Map();                                   // one lane for each account, for as long as the server runs
-  const laneFor = key => { if (!lanes.has(key)) lanes.set(key, laneOf({ perMinute, atOnce, sleep, now })); return lanes.get(key); };
+  const laneFor = lanes({ gap: Math.ceil(60000 / perMinute), atOnce, sleep, now });      // one for each account (lanes.js)
 
   // What a member is asked for, by the handles the fields were born with on the ledger.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];

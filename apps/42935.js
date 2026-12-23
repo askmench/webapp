@@ -37,6 +37,7 @@
 //   A call from Twilio carries X-Twilio-Signature: HMAC-SHA1, keyed with the Auth Token, of the address it called
 //   followed by every posted name and value, sorted by name; in base64
 'use strict';
+const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -172,14 +173,7 @@ function signed(token, url, params, given) {
 const xml = v => String(v ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, mostTexts = 20000, mostCalls = 5000 } = {}) => {
-  const lanes = new Map();                                   // one lane for each account, for as long as the server runs: its requests start `gap` apart
-  const laneFor = key => {
-    if (!lanes.has(key)) { const lane = { next: 0, until: 0, made: 0, limited: 0 }; let door = Promise.resolve();
-      lane.enter = () => { const mine = door.then(async () => { for (let at; (at = Math.max(lane.next, lane.until)) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-      if (lanes.size > 2000) lanes.clear();
-      lanes.set(key, lane); }
-    return lanes.get(key);
-  };
+  const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'sid', born: 'TwilioAccountSID' }, { key: 'token', born: 'TwilioAuthToken', secret: true }];

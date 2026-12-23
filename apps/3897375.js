@@ -42,6 +42,7 @@
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -138,14 +139,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   };
 
   // Limits on how fast one member writes: comments and new tasks, and states set
-  const logs = { made: new Map(), set: new Map() };
-  function allowed(kind, id, most, now = Date.now()) {
-    const m = logs[kind], log = (m.get(id) || []).filter(t => now - t < 3600000);
-    if (log.length >= most) return false;
-    if (m.size > 5000) m.clear();
-    m.set(id, [...log, now]);
-    return true;
-  }
+  const logs = { made: often(), set: often() }, allowed = (kind, id, most) => logs[kind](id, most);
 
   // Every team (teams.js), and how this member stands with each: `member`, they open it, so its tasks are theirs to see, take
   // and write; `follows`, one they follow, whose open tasks they are shown and may take too

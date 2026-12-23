@@ -23,6 +23,7 @@
 //
 // This file keeps nothing and opens no credential: apps/3900164.js hands it a way to ask, portfolio.js what the ledger holds.
 'use strict';
+const often = require('../often');
 const Sx = require('../say');
 const { PmsError } = require('./43017');
 
@@ -34,8 +35,7 @@ const phoneOf = v => { const t = String(v || '').trim(), d = t.replace(/[\s().-]
 const one = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = Date.now, soon = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); } }) => {
-  const made = new Map(), making = new Set();                 // twenty an hour for one member, and one at a time
-  const mayMake = (id, at = now()) => { const l = (made.get(id) || []).filter(t => at - t < 3600000); if (l.length >= 20) return false; if (made.size > 5000) made.clear(); made.set(id, [...l, at]); return true; };
+  const mayMake = often(20, { now }), making = new Set();     // bookings an hour for one member, and one at a time
 
   // A connection as a way to make a booking: its app can (`books`), what its member gave it for Reservations, and whether
   // this member made it. Read once for each connection a call names.

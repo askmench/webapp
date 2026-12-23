@@ -25,6 +25,7 @@
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
 //
 // Not built: a piece does not yet reference the users it is about (the entities), and none is made for it.
+const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -83,8 +84,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
   });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const pressed = new Map();                                 // the distillations a member asked for this hour
-  const within = id => { const now = Date.now(), list = (pressed.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (pressed.size > 5000) pressed.clear(); pressed.set(id, [...list, now]); return true; };
+  const pressed = often(MOST.hour);                                 // the distillations a member asked for this hour
   const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND type = ANY($2::bigint[])`, [ids, LIMITS])).map(r => N(r.post_in)) : []);
 
   // What is to be read: { from, title, text, chars, cut, posts, limited, post, url }. Only what its member may read is in it.
@@ -133,7 +133,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     const k = await ready(), src = await sourceOf(me, body.from), d = await modelOf(me, body.to);
     const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [k.app]);      // what the post says it is: a distillation, by the handle the app wears today
     let pieces = [];
-    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => within(me.id), ...askFor(src), limits: [';@' + me.id],
+    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...askFor(src), limits: [';@' + me.id],
       title: Sx('SayDistilled5idp', "Distilled: {}", src.title || '-'), refs: [au.handle],
       reshape: raw => { pieces = piecesOf(raw); return pieces.length ? bodyOf(pieces) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, k.type, me.id, N(made.id), pieces.length, valueOf(src, pieces)]);

@@ -28,6 +28,7 @@
 // post it rewrote. Only a post the member wrote. The lines of the post that begin with a reference (the ledger's lines: limits,
 // kinds, fields and their values) are never sent and never changed. A new version is written only when the member presses Save
 // after reading it, as a new version of the post (pub.publish, edit): the one before stays on the ledger, voided.
+const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
@@ -92,8 +93,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); };
-  const pressed = new Map();                                 // the posts a member had rewritten this hour
-  const within = id => { const now = Date.now(), list = (pressed.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (pressed.size > 5000) pressed.clear(); pressed.set(id, [...list, now]); return true; };
+  const pressed = often(MOST.hour);                                 // the posts a member had rewritten this hour
   const OPEN = col => `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = ${col} AND x.type = ANY($LIMITS::bigint[]))`;
   // the open posts that reference a user, as ids, newest first: walked down the index of the posts that mention a user
   const REFS = (user, { bare = false, before = '', not = '', most }) => `SELECT DISTINCT l.post_in FROM mench.links l WHERE l.user_in = ${user} AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL
@@ -456,7 +456,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [k.optimize]);
     const asked = opt ? opt.name : oneLine(say, 60);
     let version = '';
-    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => within(me.id), ...askFor(prose, tell, say, about && about.handle), limits: [';@' + me.id],
+    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => pressed(me.id), ...askFor(prose, tell, say, about && about.handle), limits: [';@' + me.id],
       title: Sx('Say53jh', "{}, {}: {}", au.name, asked, titleOf(src.text)), refs: [au.handle], more: ['#' + src.row.hashtag], reshape: raw => { version = versionOf(raw, had); return version; } });
     const now = refsOf(version), dropped = [...had].filter(r => !now.has(r));
     log('member ' + me.id + ' had #' + src.row.hashtag + ' rewritten (' + (opt ? '@' + opt.handle : 'in their own words') + ') as #' + made.hashtag);

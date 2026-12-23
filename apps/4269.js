@@ -1,6 +1,7 @@
 // App 4269 on mench.com: Login / Register (@login).
 // Signing in: a code by email or text, then a signed cookie; and somebody new, whose account is made from their first profile.
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey');
@@ -19,7 +20,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   // Pending codes and recent sends are kept in memory. A code asked of one server is taken by the next as well (until then a code
   // asked for just before a deploy was called wrong just after it): whoever asks is handed a slip with it, signed with the site
   // key over the address, the code and when it expires. It says nothing of the code, and is good with it and only with it.
-  const codes = new Map(), sends = new Map();
+  const codes = new Map(), sends = often();
   const slip = async (key, code, until) => until + '.' + await sign('code:' + key + ':' + code + ':' + until);
   async function slipHolds(text, key, code) {
     const m = /^(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(String(text || '')), now = Date.now(); if (!m || !key || Number(m[1]) < now || Number(m[1]) > now + 3600000) return 0;
@@ -27,12 +28,9 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     return want.length === got.length && crypto.timingSafeEqual(want, got) ? Number(m[1]) : 0;
   }
   function mayAsk(target, ip, now) {                      // per member: 5 an hour, 45 seconds apart. Per address: 30 an hour. Everyone: 300 an hour.
-    if (sends.size > 5000) for (const [k, v] of sends) if (now - v[v.length - 1] > 3600000) sends.delete(k);
-    const recent = key => (sends.get(key) || []).filter(t => now - t < 3600000);
-    const a = recent(target), b = recent('from ' + ip), c = recent('everyone');
+    const a = sends.did(target), b = sends.did('from ' + ip), c = sends.did('everyone');
     if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30 || c.length >= 300) return false;
-    sends.set(target, [...a, now]); sends.set('from ' + ip, [...b, now]); sends.set('everyone', [...c, now]);
-    return true;
+    return [target, 'from ' + ip, 'everyone'].every(k => sends(k));
   }
   // A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
   // which is how a new account begins. The answer is the same either way, so nobody can test which addresses are members.
@@ -61,8 +59,8 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
       field = fresh.field; to = fresh.text;
-      if (field === PHONE && !mayText(to, now)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
-      if (!mayInvite(ip, field === PHONE, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
+      if (field === PHONE && !mayText(to)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
+      if (!mayInvite(ip, field === PHONE)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
       codes.set(to, { hash: sha(code), user: 0, field, until, tries: 0 });
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     }
@@ -73,29 +71,22 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
   // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists
   // the only calling codes new numbers are texted at ("1,44,61"); SMS_BLOCK lists prefixes that are never texted.
-  const texted = new Map();
+  const texted = often();
   const codesIn = text => String(text || '').split(/[^0-9]+/).filter(Boolean);
   const SMS_ONLY = codesIn(process.env.SMS_COUNTRIES), SMS_BLOCK = codesIn(process.env.SMS_BLOCK);
-  function mayText(to, now = Date.now()) {
+  function mayText(to) {
     const d = String(to).replace(/\D/g, ''), home = d.startsWith('1');
     if (!/^\+\d{8,15}$/.test(to)) return false;
     if (SMS_ONLY.length && !SMS_ONLY.some(c => d.startsWith(c))) return false;
     if (SMS_BLOCK.some(c => d.startsWith(c))) return false;
     const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? 30 : 6], ['range ' + d.slice(0, home ? 7 : 6), home ? 6 : 3]];
-    const recent = k => (texted.get(k) || []).filter(t => now - t < 3600000);
-    if (keys.some(([k, most]) => recent(k).length >= most)) return false;
-    if (texted.size > 5000) texted.clear();
-    for (const [k] of keys) texted.set(k, [...recent(k), now]);
-    return true;
+    return !keys.some(([k, most]) => texted.did(k).length >= most) && keys.every(([k]) => texted(k));
   }
-  const invited = new Map();                                 // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
-  function mayInvite(ip, byText, now) {
-    const recent = key => (invited.get(key) || []).filter(t => now - t < 3600000);
-    const mine = recent('from ' + ip), all = recent(byText ? 'texts' : 'emails');
-    if (mine.length >= 6 || all.length >= (byText ? 40 : 200)) return false;
-    if (invited.size > 5000) for (const [k, v] of invited) if (now - v[v.length - 1] > 3600000) invited.delete(k);
-    invited.set('from ' + ip, [...mine, now]); invited.set(byText ? 'texts' : 'emails', [...all, now]);
-    return true;
+  const invited = often();                                   // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
+  function mayInvite(ip, byText) {
+    const all = byText ? 'texts' : 'emails';
+    if (invited.did('from ' + ip).length >= 6 || invited.did(all).length >= (byText ? 40 : 200)) return false;
+    return invited('from ' + ip) && invited(all);
   }
   async function loginVerify(body) {
     const email = siteKey.email(body.contact), key = email || siteKey.phone(body.contact) || '', digits = String(body.code || '').replace(/\D/g, ''), now = Date.now();
@@ -127,13 +118,9 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
     }).then(() => { beat.at = 0; console.log('[sign-in] member ' + id + ' is back: notifications on again'); }, e => console.error('[sign-in] ' + e.message));
   }
-  const joined = new Map();
-  function mayJoin(ip, now) {                                // 5 new accounts an hour from one address, 120 in all
-    const recent = key => (joined.get(key) || []).filter(t => now - t < 3600000), mine = recent(ip), all = recent('everyone');
-    if (mine.length >= 5 || all.length >= 120) return false;
-    if (joined.size > 5000) for (const [k, v] of joined) if (now - v[v.length - 1] > 3600000) joined.delete(k);
-    joined.set(ip, [...mine, now]); joined.set('everyone', [...all, now]);
-    return true;
+  const joined = often();
+  function mayJoin(ip) {                                     // 5 new accounts an hour from one address, 120 in all
+    return joined.did(ip).length < 5 && joined.did('everyone').length < 120 && joined(ip) && joined('everyone');
   }
   async function signup(site, body, ip) {
     const say = error => ({ ok: false, error });
@@ -147,7 +134,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (name.length < (set.nameMin || 2)) return say(Sx('SayEnterYourName', "Enter your name"));
     const asked = String(body.handle || '').trim().replace(/^@/, '');
     if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "A handle is letters and digits only, with at least one letter, 55 at most"));
-    if (!mayJoin(ip, Date.now())) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
+    if (!mayJoin(ip)) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
     const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
       const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
         [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);

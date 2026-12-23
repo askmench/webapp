@@ -105,6 +105,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
+- `often.js` how often somebody may do a thing: so many times in an hour. `const posts = often(30); if (!posts(me.id)) throw …`
 - `shape.js` how long a tree of posts is to walk.
 - `lang.js` which language a text is written in, worked out offline.
 - `answers.js` the answers to a post that asks several things at once.
@@ -145,6 +146,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `aiedit.js` AI Edit, from a note's dropdown: up to three of a member's models write a new version of the note, or of the notes inside it too, and the member keeps the parts that are better.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
+- `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).
 - `mcp.js` `/mcp`: the API as tools inside an agent.
 - `a2a.js` `/a2a`: this site as an agent other agents call.

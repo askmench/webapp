@@ -41,6 +41,7 @@
 //   a task that is not over is asked for again with GetTask (apps/5707369.a2aout.js), so no stream is opened and no address is given
 //   for the agent to call back.
 'use strict';
+const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -179,14 +180,7 @@ function taskOf(speaks, t) {
 const messageOf = m => ({ kind: 'message', id: '', context: idOf(m.contextId), state: 'completed', text: cut(wordsOf(m.parts)), says: '', over: true });
 
 module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = globalThis.fetch, gap = 120, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, log = () => {} } = {}) => {
-  const lanes = new Map(), opened = new Map();               // a lane for each connection, its requests `gap` apart; and the card each agent gave when it was last read
-  const laneFor = key => {
-    if (!lanes.has(key)) { const lane = { next: 0, made: 0, limited: 0 }; let door = Promise.resolve();
-      lane.enter = () => { const mine = door.then(async () => { for (let at; (at = lane.next) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-      if (lanes.size > 2000) lanes.clear();
-      lanes.set(key, lane); }
-    return lanes.get(key);
-  };
+  const laneFor = lanes({ gap, sleep, now }), opened = new Map();               // the card each agent gave when it was last read
   // What is known of one agent with one token, for every way of asking it that is open at once: its card, kept ten minutes.
   const knownOf = ring => { let k = opened.get(ring); if (!k) { if (opened.size > 2000) opened.clear(); k = { card: null, at: 0, reading: null }; opened.set(ring, k); } return k; };
 

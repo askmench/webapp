@@ -49,6 +49,7 @@
 //   GET  /v1/logs?ownerId=&resource=&startTime=&endTime=&direction=backward&limit=&type=&text=&level=
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
+const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 require('../skills').reads({ WorkInRender: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
@@ -102,14 +103,7 @@ function domain(d) {
 const DONE = new Set(['live', 'deactivated', 'build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);      // a deploy that is over, however it ended
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const lanes = new Map();                                   // one lane for each key, for as long as the server runs: its requests start `gap` apart
-  const laneFor = key => {
-    if (!lanes.has(key)) { const lane = { next: 0, until: 0, made: 0, limited: 0 }; let door = Promise.resolve();
-      lane.enter = () => { const mine = door.then(async () => { for (let at; (at = Math.max(lane.next, lane.until)) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-      if (lanes.size > 2000) lanes.clear();
-      lanes.set(key, lane); }
-    return lanes.get(key);
-  };
+  const laneFor = lanes({ gap, sleep, now });                // one for each key (lanes.js)
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];

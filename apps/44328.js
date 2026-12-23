@@ -16,6 +16,7 @@
 // through from, so every new start goes through it again (a cleaning's checklist is done at every cleaning). The links are the
 // same either way; only what is read back as done differs.
 'use strict';
+const often = require('../often');
 const together = require('../together');
 const Sx = require('../say');
 const { pack, unpack } = require('../answers');                 // several answers to one post, kept as one value                                  // what the server says in its own words: each text a user on the ledger
@@ -69,14 +70,7 @@ const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link car
 module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }) }) => {
   const { Say, Refuse } = pub;
   const IS_OPEN = OPEN.replace('$L', '$2');
-  const steps = new Map();                                   // 900 steps an hour for one member: a long tree walked twice, and then some
-  function mayStep(id, now = Date.now()) {
-    const log = (steps.get(id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 900) return false;
-    if (steps.size > 5000) steps.clear();
-    steps.set(id, [...log, now]);
-    return true;
-  }
+  const mayStep = often(900);                                // steps an hour for one member: a long tree walked twice, and then some
 
   // What this member has already left in the tree that starts at `root`, among the posts `ids`:
   // { started, done: { postId: { value?, file?, skipped?, picks?: [postId] } } }. Their own answers, back to them alone.

@@ -55,6 +55,7 @@
 //   PUT  /repos/{o}/{r}/pulls/{n}/merge                { merge_method: merge | squash | rebase, sha } → { merged, sha }
 //   GET  /search/code?q=<words>+repo:<o>/<r>           { total_count, items: [{ path, text_matches: [{ fragment }] }] }
 'use strict';
+const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 require('../skills').reads({ WorkInGitHub: { may: 'lines', entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
@@ -96,14 +97,7 @@ const times = (hay, needle) => { let n = 0; for (let i = hay.indexOf(needle); i 
 const goes = (was, now, most = 60) => { const cut = (s, mark) => { const all = String(s).split('\n'); if (all.length > 1 && all[all.length - 1] === '') all.pop(); return [...all.slice(0, most).map(l => mark + ' ' + l.slice(0, 300)), ...(all.length > most ? [mark + ' … (' + (all.length - most) + ' more lines)'] : [])]; }; return [...(was === null ? [] : cut(was, '-')), ...(now === null ? [] : cut(now, '+'))]; };
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, tokenUrl = TOKEN, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const lanes = new Map();                                   // one lane for each connection, for as long as the server runs: its requests start `gap` apart
-  const laneFor = key => {
-    if (!lanes.has(key)) { const lane = { next: 0, until: 0, made: 0, limited: 0 }; let door = Promise.resolve();
-      lane.enter = () => { const mine = door.then(async () => { for (let at; (at = Math.max(lane.next, lane.until)) > now();) await sleep(at - now()); lane.next = now() + gap; lane.made++; }); door = mine.catch(() => {}); return mine; };
-      if (lanes.size > 2000) lanes.clear();
-      lanes.set(key, lane); }
-    return lanes.get(key);
-  };
+  const laneFor = lanes({ gap, sleep, now });                // one for each connection (lanes.js)
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[A-Za-z0-9._-]{12,80}$/.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeTheClientIDOfAGitHubAppli4g4p', "That does not look like the client ID of a GitHub application")
