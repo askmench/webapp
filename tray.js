@@ -21,18 +21,12 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
-    // the GIFs of the New Note window (apps/6293.js)
-    { handle: 'NewNoteGIF', name: 'GIF', cover: 'far fa-gif', bio: 'A GIF from GIPHY, on a line of its own where the caret is. It is here where a GIPHY connection serves the site.', under: [['NewNoteAdd', 5]] }
-  ],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
   /** @type {any[][]} */ links: [
-    ['DesignConnectors', 'GIPHY'], ['GIPHY', 'PMSAPIKey', 1, 'API Key\nAt developers.giphy.com: sign in, press Create an App, choose API, and copy the key it shows.']
+    ['DesignApps', 'GIPHY']                                  // Connectors, Design & Media (apps/6293.js)
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { handle: 'NewNoteAdd', was: 'or to another note, an emoji.', now: 'or to another note, an emoji, a GIF.' },
-    { handle: 'GIPHY', was: 'GIPHY\n', now: 'GIPHY\nA library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New Note window there, and what a member picks is shown in the note. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.' }
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
