@@ -1060,6 +1060,8 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const asker = readerNow(), asks = asker && !asker.viaKey && isAdmin(asker) && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
   // which of these are answers an AI wrote for the reader: such a post's dropdown offers its sources (apps/7694814.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
+  // which of these offer the reader a new version of a note of theirs (aiedit.js)
+  const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
   // the posts by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
   const quoting = new Map();
   if (ids.length) for (const x of await q(`SELECT l.post_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
@@ -1085,7 +1087,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
       secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
-      answered: forReader.has(Number(r.id)) || undefined,
+      answered: forReader.has(Number(r.id)) || undefined, offers: offered.get(Number(r.id)), edited: (r.version && Number(r.version) !== Number(r.id)) || undefined,
       embeds: ins.list, opens: ins.how, more: ins.more || undefined, steps: ins.steps || undefined };
   });
 }
@@ -1113,7 +1115,7 @@ async function pollsOf(ids) {
 let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
 const typesNow = async () => (typeTree = await pub.types(q));
 const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
-const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
+const CARD = `p.id, p.version, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
   (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = ${T.next}) AS follows`;
 // The apps as the ledger lists them (applayer.js): found by the handle each was born with, the one it has today, or the
 // page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
@@ -2213,8 +2215,11 @@ const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // A
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, most: { docs: require('./brief').MOST.knowledge.roots, parts: require('./brief').MOST.knowledge.parts }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), offRecordAmong: (...a) => ai.offRecordAmong(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, LIMITS, log: line => console.log('[distill] ' + line) });
-// AI Edit (aiedit.js): from a post's dropdown, one of a member's models writes a new version of the post, which the member publishes as their reply
-const aiEdit = require('./aiedit')({ q, pub, under: id => under(id), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
+// The versions of a note (versions.js): a new one saved, the ones before read and brought back, by whoever wrote the note. What the site itself wrote is its administrators' to change
+const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...a), owns: async (p, me) => !!me && (Number(p.creator) === me.id || (Number(p.creator) === HOME.id && isAdmin(me)) || !!(await tasks.adminOf(me, p).catch(() => false))),
+  write: (site, me, body) => writeNote(site, me, body), still: (id, text) => readers.still(id, text), limits: LIMITS, log: line => console.log('[versions] ' + line) });
+// AI Edit (aiedit.js): from a note's dropdown, a member's models write new versions of it, and of the notes inside it
+const aiEdit = require('./aiedit')({ q, pub, versions, under: id => under(id), tree: (site, tag, me) => api.tree(site, tag, me, { own: true }), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
 // Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context
 const contextApp = require('./apps/7723776')({ pool, q, pub, under: id => under(id), LIMITS, site: () => HOME, projects: async me => (await teams.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
   ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
@@ -2760,12 +2765,13 @@ async function start() {
     await searchReady().catch(failed('search'));
     await settleBirths().catch(failed('merge', 'the births merged users answer to were not read: '));      // which user each birth the code knows is now, merges followed, before anything is looked for by its birth
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: tray.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
+    await engine.sayAnew({ pool, q, pub, site: HOME, changes: tray.changes.filter(c => c.note), log: line => console.log('[notes] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[notes] ' + n + ' notes of the site said anew'); } }).catch(failed('notes', 'not said anew: '));
     // what is looked up once and used all the time
     await standProjects().catch(failed('workspaces', 'the standing projects were not written: '));
     await teams.now().catch(failed('teams', 'the teams were not read: '));      // (teams.js, read by GRANTED above)
@@ -3139,7 +3145,7 @@ const DOORS = new Map(Object.entries({
   },
   person: {
     contextserver: (site, me, body, x) => ctxServer.act(site, me, body, whereOf(x.req)), shareresults: (site, me, body) => shareApp.act(site, me, body), context: (site, me, body) => contextApp.act(site, me, body),
-    aiedit: (site, me, body) => aiEdit.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
+    aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
     'fork/make': makeFork,

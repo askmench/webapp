@@ -146,6 +146,8 @@ say.entries = (key, values) => new Map([...linesOf(of(key))].map(([k, l]) => [k,
 /** what the skill that references this source says ('' where none does): how a source placed in a list, such as an option of
  *  AI Edit, brings its own instruction with it, with nothing said of it in the code @param {number} id @param {Record<string, any>} [values] */
 say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
+/** ...and the names of the values it says, so that what takes a reading is read only where it is told @param {number} id */
+say.asks = id => { const h = abouts.get(N(id)); return h ? h.whole.names : new Set(); };
 /** is it here to be read? @param {string} key */
 say.has = key => { const k = String(key).toLowerCase(); return !!(held.get(k) || waiting(k)); };
 
@@ -270,6 +272,18 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   return { written, led };
 }
 
+/** Words of a note the site itself wrote that a change of the code makes untrue, said anew, and only where the note still says them: what a person
+ *  wrote, or somebody changed since, stands. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, changes: { note: string, was: string, now: string }[], log?: (line: string) => void }} at */
+async function sayAnew({ pool, q, pub, site, changes, log = () => {} }) {
+  let said = 0;
+  for (const c of changes) {
+    const id = (await born.notesOf(q, [c.note])).get(c.note.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]) : [];
+    if (!p || N(p.creator) !== N(site.id) || !String(p.body).includes(c.was)) continue;
+    await pub.publish(pool, q, { site, me: { id: site.id, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.note + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
+  }
+  return said;
+}
+
 /* ---------- a test ---------- */
 // For a test, which has no ledger: each skill a file reads, standing in as the bare list of what it has to hold. The words
 // a model is told are on the ledger, so no test looks for them; a test finds the values where the skill puts them.
@@ -286,4 +300,4 @@ function stub() {
 /** For a test: these words as this skill, or as the skill about a source where a number is given. @param {string | number} key @param {string} words */
 const put = (key, words) => { if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words); };
 
-module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, needed, refusal, health, write, stub, put, compile, render, sayings, wrong, told, saysOf, declared, Missing };
+module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, declared, Missing };

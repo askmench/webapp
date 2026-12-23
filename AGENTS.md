@@ -81,6 +81,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a team is
   `apps/5734145.js`.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given before. No note names its own writer as its admin.
+- `versions.js` the versions of a note: what of it a model may write again, a new one saved, the ones before read and brought back.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
 - `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
@@ -134,7 +135,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `replies.js` who answers a reply to a note an AI wrote.
 - `conversation.js` a conversation: the notes above a reply up to the first, and how much of them an AI is told. An answer, Send Preview, Thread
   Memory and the page of a note all read it here.
-- `aiedit.js` AI Edit, from a post's dropdown: one of a member's models writes a new version of the post, which the member publishes as their reply.
+- `aiedit.js` AI Edit, from a note's dropdown: up to three of a member's models write a new version of the note, or of the notes inside it too, and the member keeps the parts that are better.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).

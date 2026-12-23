@@ -25,6 +25,7 @@
     : does === 'addContext' ? !!c.post && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on a post they can open (the server asks again)
     : does === 'aiSources' ? !!c.post && !!c.told && !ME.viaKey                        // Sources: on an answer an AI wrote for this reader (the server says which, and asks again)
     : does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any post they can open (the server asks again)
+    : does === 'versions' ? !!c.post && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on a note that was changed since
     : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };

@@ -374,15 +374,15 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
       const u = body.usage || {}, d = u.prompt_tokens_details || u.input_tokens_details || {};
       return { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }) };
     } } } : {}),
-  async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for
+  async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for. words: plain words come back, and no JSON
     const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
-    const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: opts.most || ROOM, response_format: { type: 'json_object' }, ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
+    const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: opts.most || ROOM, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
     const send = () => call !== call0 ? call(base(env, url) + '/chat/completions', { method: 'POST', ms: opts.ms || WAIT, headers: { authorization: 'Bearer ' + key }, body }) : askLong(base(env, url) + '/chat/completions', {      // (an address somebody typed is asked through its own guard, outbound.js)
       headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'openai', hears: opts.hears, plain: body, body: { ...body, stream: true, stream_options: { include_usage: true } } });
     let r = await send();
     if (roomy(r) && body[tokens] > SMALL) { body[tokens] = SMALL; r = await send(); }      // a model that cannot write that much: asked with less room
     if (r.status === 400 && body.reasoning_effort) { delete body.reasoning_effort; r = await send(); }      // a model that takes no such choice: asked again without it, and it thinks as it always does
-    if (r.status === 400) { delete body.response_format; r = await send(); }      // a model without a JSON mode: asked again, in words alone
+    if (r.status === 400 && body.response_format) { delete body.response_format; r = await send(); }      // a model without a JSON mode: asked again, in words alone
     const text = r.status === 200 && r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message ? String(r.data.choices[0].message.content || '') : '';
     const u = (r.data && r.data.usage) || {};               // prompt_tokens and completion_tokens (the reasoning is counted in the second)
     // what was read from the maker's cache is part of prompt_tokens, and so is what was written to it, where a maker charges for that
@@ -604,7 +604,7 @@ const SERVICES = {
       // that takes no such choice refuses the request: it is asked again without it
       const send = (effort, room) => askLong(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse', { headers: { 'x-goog-api-key': key }, ms: opts.ms, shape: 'gemini', hears: opts.hears,
         body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code ? { tools: [{ codeExecution: {} }] } : {}),
-          generationConfig: { maxOutputTokens: room, ...(opts.code ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
+          generationConfig: { maxOutputTokens: room, ...(opts.code || opts.words ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
       let room = opts.most || ROOM, r = await send(opts.effort || '', room);
       if (roomy(r) && room > SMALL) r = await send(opts.effort || '', room = SMALL);
       if (r.status === 400 && opts.effort) r = await send('', room);
@@ -2061,8 +2061,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // post does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it
     // was.)
     let followUps = true;
-    if (replied.length && !opts.again) { const c = await harnessOf(me, post.id).catch(() => null);
-      if (c && !c.followUps) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; } }
+    if (replied.length && !opts.again) { const c = await harnessOf(me, post.id).catch(() => null), version = every.includes(N((await idsOf(q, ['AIEdit'])).aiedit));      // (a new version of the note it answers, offered to its writer, is no question)
+      if (version || (c && !c.followUps)) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; } }
     // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun); an edit, only where it made the post that reply
     const flowApp = all.find(a => a.flow), above0 = flowApp && (!only || only.posts.length) ? await flowAbove(me, post.id, flowApp.id) : null, above = above0 && (!only || only.posts.includes(N(above0.id))) ? above0 : null;
     if (!refs.length && !above) return [];
@@ -3196,7 +3196,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const posts = notes.filter(n => !quiet.has(n.id)).map(n => ({ by: n.by, text: [n.words, ...n.ideas.map(x => x.words)].join('\n\n') }));
     if (!posts.length) return null;
     const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me), name = (top || (first ? first.hashtag : '')).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80);
-    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(threadsKept, me.id, 40), ...threads.ask({ before: t.memory ? t.memory.text : '', posts, skipped: since ? 0 : all.passed }),
+    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(threadsKept, me.id, 40), ...threads.ask({ before: t.memory ? t.memory.text : '', posts, skipped: since ? 0 : all.passed }), words: true,
       refs: [fu.handle], limits: [alone], reshape: threads.clean,
       title: Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", name) });
     await threadSet(site, me, t.root, made.id, t.at);
@@ -3784,7 +3784,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // taken from, where it is not one of the member's questions of the hour; `title` may be made from what came back)
   // (`more`: further lines of references the caller knows are sound, each a user of the ledger with what the post says of it:
   // what a reading of Genie AI's was asked, the skill it went by, the post it goes on from. Made by the caller, never by the model)
-  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null }) {
+  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null, words = false }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it"));
@@ -3796,7 +3796,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const model = wanted || await latest(me, app, h);
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
     if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
-    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }], words ? { words } : {}); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     // what came to nothing is paid for as well: written down at the AI itself, since no note holds it
     const nothing = async kind => { if (got.used) { const f = await fields(), by = (await versions(app)).find(v => v.model === model); await failedAt(site, me, 0, app.id, model, kind, { used: got.used, cost: by ? await costNow(f, by.id, got.used).catch(() => null) : null }); } };
     if (got.error) { await nothing(got.trouble || 'error'); throw new Say(got.error); }
@@ -3807,7 +3807,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // what is kept may be the answer put in shape (a translation's messages, one after another): `reshape` says it, or that nothing usable came
     if (reshape) { said = String(reshape(said) || '').trim(); if (!said) await nothing('empty'); if (!said) throw new Say(Sx('SaySentBackAnAnswerThatCouldNotBeRead9zxf', "{} sent back an answer that could not be read", app.service.who)); }
     const done = await kept(site, me, { app, h, model, got, title: typeof title === 'function' ? title(said) : title, body: said, refs, limits, more: typeof more === 'function' ? more(said) : more, language });
-    return { text: said, hashtag: done.hashtag, id: done.id, by: done.by };
+    return { text: said, hashtag: done.hashtag, id: done.id, by: done.by, cost: done.cost };
   }
   // What one use of an AI made and took, kept as a post by the version that did it: its title, its words, what it is
   // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
@@ -3826,7 +3826,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     paid.delete(me.id);
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
-    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
+    const c = got && got.used ? costOf(price, got.used) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
+    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where the ledger prices the model in them)
   }
 
   // One use of an AI feature of a member's (apps/3895805.js) by another app, asked of who does that feature for them with

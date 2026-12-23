@@ -38,6 +38,7 @@
     if (does === 'loginAs') return loginAsAsk(String(c.user).replace(/^@/, ''));
     if (does === 'linkValues') return linkValuesOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'aiEdit') return aiEditOpen(String(c.post).replace(/^#/, ''), entryOf(c.k, does));
+    if (does === 'versions') return versionsOpen(String(c.post).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiSources') return aiSourcesOpen(String(c.post).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'addContext') return addContextOpen(String(c.post).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'mergeUsers') return mergeOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));

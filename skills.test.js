@@ -79,6 +79,15 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     } finally { born.idsOf = was; tray.sources = sources; }
   });
 
+  await test('words of a note of the site\'s own are said anew where it still says them, and a person\'s note is left as it is', async () => {
+    const born = require('./born'), was = born.notesOf, wrote = [], notes = { 1: { id: 1, creator: 9, body: 'It is a reply.\n@77' }, 2: { id: 2, creator: 1, body: 'It is a reply.' }, 3: { id: 3, creator: 9, body: 'Somebody changed it.' } };
+    born.notesOf = async (q, [t]) => new Map([[t.toLowerCase(), { a: 1, b: 2, c: 3 }[t.toLowerCase()]]]);
+    try {
+      const n = await S.sayAnew({ pool: {}, q: async (sql, [id]) => [notes[id]], pub: { publish: async (pool, asked, x) => { wrote.push(x); return {}; } }, site: { id: 9 }, changes: ['A', 'B', 'C'].map(note => ({ note, was: 'a reply', now: 'a version' })) });
+      assert.strictEqual(n, 1); assert.deepStrictEqual([wrote[0].edit, wrote[0].text, wrote[0].me.id], [1, 'It is a version.\n@77', 9]);
+    } finally { born.notesOf = was; }
+  });
+
   await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {
     const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
     const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;

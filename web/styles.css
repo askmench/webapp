@@ -5370,8 +5370,57 @@ dialog.cxtdlg .fl small { display: block; }
 .aeopt:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .aeopt svg, .aeopt i { width: 14px; height: 14px; font-size: 13px; }
 .aeopt img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
+.aeopt small { color: var(--muted); font-size: 12px; }
+.aeopt.on small { color: inherit; opacity: .7; }
+.aeopt:disabled { opacity: .45; cursor: default; }
 .aedlg textarea.field { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
 .aedlg .aetext { min-height: 220px; }
+dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
+.aein { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.aeto { display: grid; gap: 8px; justify-items: start; }
+.aeto .aetoone { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.aeto .aetoone select { min-width: 0; max-width: 100%; }
+.aeto .hint, .aesays { margin: 0; }
+.aerounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.aerounds .aeopt span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a note beside its versions: a row for each part, a column for each version, and the chosen words framed */
+.aenote { display: grid; gap: 6px; min-width: 0; }
+.aenote + .aenote { border-top: 1px solid var(--line); padding-top: 14px; }
+.aenote h3 { margin: 0; font-size: 15px; }
+.aerow { display: grid; grid-template-columns: repeat(var(--aecols), minmax(0, 1fr)); gap: 6px; }
+.aehead { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 6px 0 4px; }
+.aeall { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 2px 10px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.aeall:hover b { text-decoration: underline; }
+.aecell { display: block; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); font: inherit; font-size: 14.5px; line-height: 1.5; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.aecell:hover { background: var(--soft); }
+.aecell[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+.aecell:focus-visible, .aeall:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.aecell small { display: none; }
+.aecell.asis { border-color: transparent; background: none; cursor: default; }
+.aecell del, .nvwas del { text-decoration-color: var(--red); text-decoration-thickness: 1.5px; }
+.aecell ins, .nvnow ins { text-decoration: none; background: color-mix(in srgb, var(--blue) 20%, transparent); border-radius: 3px; }
+.aesame { padding: 4px 10px; color: var(--muted); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aesame summary { cursor: pointer; }
+.aeby { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 2px 0 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.aegone { font-size: 13.5px; }
+.aegone:empty { display: none; }
+.aemore { display: flex; gap: 8px; align-items: center; }
+.aemore .field { flex: 1; min-width: 0; }
+@media (max-width: 700px) {
+  .aerow { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-bottom: 6px; }      /* on a phone the versions of a part stand under each other, each with its name */
+  .aecell.asis { display: none; }
+  .aecell small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; margin-bottom: 1px; }
+  .aehead { position: static; grid-template-columns: repeat(var(--aecols), minmax(0, 1fr)); }
+  .aeall { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 13px; }
+}
+/* the versions of a note, the newest first */
+.nvlist { display: grid; gap: 8px; }
+.nvrow { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; min-width: 0; }
+.nvrow summary { padding: 11px 0; cursor: pointer; line-height: 1.5; }
+.nvrow p { margin: 0 0 8px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.nvsays { padding: 2px 0 4px; }
+.nvrow .nvwas { color: var(--muted); }
+.aeoffer { flex-wrap: wrap; }
 .aedlg .say .err { display: block; margin-top: 4px; }
 
 /* Sources on an answer (apps/7694814.page.js): what one answer was told, a row each */

@@ -375,7 +375,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
     const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [k.optimize]);
     const asked = opt ? opt.name : oneLine(say, 60);
     let version = '';
-    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => within(me.id), ...askFor(prose, tell, say, about && about.handle), limits: [';@' + me.id],
+    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => within(me.id), ...askFor(prose, tell, say, about && about.handle), limits: [';@' + me.id],
       title: Sx('Say53jh', "{}, {}: {}", au.name, asked, titleOf(src.text)), refs: [au.handle], more: ['#' + src.row.hashtag], reshape: raw => { version = versionOf(raw, had); return version; } });
     const now = refsOf(version), dropped = [...had].filter(r => !now.has(r));
     log('member ' + me.id + ' had #' + src.row.hashtag + ' rewritten (' + (opt ? '@' + opt.handle : 'in their own words') + ') as #' + made.hashtag);

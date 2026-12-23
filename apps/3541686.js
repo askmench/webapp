@@ -419,7 +419,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const tongue = (await primaryOf(me)) || { name: 'English', code: 'en' }, head = read(await open(f.post));
     const messages = words.map(m => skill('ShowAMessageOfAConversation', { time: m.time.slice(0, 16).replace('T', ' '), 'from them': m.way === 'in', 'a note': m.way === 'note', 'to them': m.way !== 'in' && m.way !== 'note', who: m.who, words: m.text.slice(0, 3000) })).join('\n\n').slice(-50000);
     const h = await handlesOf([k.ConversationSummary]);
-    const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en' });
+    const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en', words: true });
     await asideLink(site, me, made.id, f.row.post, 'summary:' + words[words.length - 1].tag);
     log('[inbox] member ' + me.id + ' had a conversation summarized as #' + made.hashtag);
     return { ok: true, summary: { text: made.text, hashtag: made.hashtag, by: made.by, time: new Date(now()).toISOString(), stale: false } };
