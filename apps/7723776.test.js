@@ -139,7 +139,7 @@ test('wired as the rules ask: no key or loop, the post\'s readers kept, brief.js
 
 // The same on a real ledger: a home with fields, what stands under it, facts and posts about it, and who may read which
 async function whole(url) {
-  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, teams = require('../teams');
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, spaces = require('../spaces');
   const src = read('server.js'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(n => require(path.join('..', n)));
   const U = {}, NAMES = { Heron: 'Blue Heron Suites', CheckIn: 'Check-in', DoorCode: 'Door code' }, BIO = { Heron: 'Twelve rooms by the water', Ana: 'Cleans on Fridays' }, IN = 4230, AT = 31835, ANY = 27984;
   let last = 5000; const link = (type, a, b, value = null, post = null, by = 0) => q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, post_in, value) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [++last, type, by || U.Shervin, a, b, post, value]);
@@ -152,7 +152,7 @@ async function whole(url) {
     const fact = await note('HeronLift', 'The lift needs a key', ['Heron', 'AIMemory']); await note('HeronRoof', 'The roof was mended in May', ['Heron']); await note('HeronBid', 'The bid for the roof was 9,000', ['Heron'], { to: ['Bob'] }); await note('HeronCy', 'Cy pays for the roof', ['Heron'], { to: ['Cy'] });
     const open = await note('AskOpen', 'What of the roof?', ['Heron', 'Claude']), kept = await note('AskBob', 'What of the roof?', ['Heron', 'Claude'], { to: ['Bob'] });
     require('../born').forget();                              // nothing remembered of the ledger that was stood in for
-    teams.use({ q, idsOf: async () => ({}), admins: new Set(), members: async () => [], pulse: async () => '1' });
+    spaces.use({ q, idsOf: async () => ({}), admins: new Set(), members: async () => [], pulse: async () => '1' });
     const pub = { Say, lookup: async () => null, named: t => t, types: async () => ({ byId: new Map() }) }, readers = require('../readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(Number).filter(i => [U.Shervin, U.Bob, U.Cy].includes(i))) }) });
     const m = C({ pool, q, pub, readers, ai: { readAs: async r => r.body }, under: async () => [], LIMITS, site: () => ({ id: U.MENCH }), values: async (rows, them) => rows.filter(r => r.name !== 'Door code' || !them.who.includes(U.Cy)) }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' };
     const ask = async id => { const them = await readers.everyone({ id }); return (await m.told({ me, p: { id, hashtag: 'Ask' }, text: 'What of the roof?', them })).text; }, a = await ask(open), b = await ask(kept);
@@ -160,7 +160,7 @@ async function whole(url) {
     assert.ok(/^#HeronLift .*: The lift needs a key$/m.test(a) && a.includes('#HeronRoof: The roof was mended in May') && !/Bid|HeronCy/.test(a), 'the fact, and the open note about what is asked: ' + a);
     assert.ok(b.includes('Check-in: 4 pm\nDoor code: 4471\n') && b.includes('#HeronBid: The bid for the roof was 9,000') && !b.includes('HeronCy') && !/604/.test(b), 'kept to Bob: what the two of them may read, and nothing Bob may not: ' + b);
     assert.ok(fact && passed++);
-  } finally { teams.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+  } finally { spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 
 Promise.all(waits).then(async () => { if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to read a ledger)')); }).catch(e => { console.error(e); process.exit(1); });

@@ -9,7 +9,7 @@
 // takes the new value, and nothing else in the post changes. A post whose edit would change anything but those values is
 // left as it was and named, with the reason.
 //
-// Who: the member may change the user (an administrator, the user itself, the maker of a workspace: the User Editor's rule)
+// Who: the member may change the user (an administrator, the user itself, the maker of a space: the User Editor's rule)
 // and may change the post (its author, an administrator, a task's admins: the Post Editor's rule, asked again by
 // publishing). A limited post is listed only for a reader who may open it.
 'use strict';
@@ -75,7 +75,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
     return u || null;
   };
-  // the User Editor's rule: an administrator, the user itself, or the maker of a workspace
+  // the User Editor's rule: an administrator, the user itself, or the maker of a space
   const mayUser = async (me, u) => !!me && (!!me.admin || me.id === N(u.id) || !!(await owns(me, u).catch(() => false)));
   // the posts that reference it that this member may change, as SQL: an administrator any; anyone else their own and those
   // that name them with _@ (a task's admins, asked again for each). $1 the user, $2 the reference types, $3 administrator,

@@ -2,7 +2,7 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  PayrollTabs: { mine: 'PayrollTabsMyPayroll', payroll: 'PayrollTabsTeamPayroll', team: 'PayrollTabsTeamMembers', tasks: 'PayrollTabsTasks' },
+  PayrollTabs: { mine: 'PayrollTabsMyPayroll', payroll: 'PayrollTabsTeamPayroll', members: 'PayrollTabsTeamMembers', tasks: 'PayrollTabsTasks' },
   PayrollEvery: { _: 'names', weekly: 'PayrollEveryEveryWeek', biweekly: 'PayrollEveryEveryTwoWeeks', semimonthly: 'PayrollEveryTwiceAMonth', monthly: 'PayrollEveryOnceAMonth' },
   PayrollColumns: { person: 'PayrollColumnsPerson', tasks: 'PayrollColumnsTasks', hours: 'PayrollColumnsHours', extra: 'PayrollColumnsReimbursementsAndAdjustments',
     rent: 'PayrollColumnsRent', pay: 'PayrollColumnsToPay' },

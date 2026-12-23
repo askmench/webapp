@@ -2,7 +2,7 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  ContextFrom: { site: 'ContextFromSetByThisSite', project: 'ContextFromSetByYourTeams', own: 'ContextFromYours', saved: 'ContextFromSavedFromOthers',
+  ContextFrom: { site: 'ContextFromSetByThisSite', space: 'ContextFromSetByYourTeams', own: 'ContextFromYours', saved: 'ContextFromSavedFromOthers',
     pack: 'ContextFromFromPacksYouUse' },
   ContextShow: { all: 'ContextShowAll', look: 'ContextShowWorthALook', off: 'ContextShowSwitchedOff' },
   ContextReaders: { _: 'names tips', me: 'ContextReadersOnlyYou', some: 'ContextReadersLimited', all: 'ContextReadersEveryone' },

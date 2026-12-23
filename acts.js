@@ -30,7 +30,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const { PmsError } = require('./apps/43017');
 const skill = require('./skills').reads({
-  TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, team?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
+  TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
   ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
   ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means' } },
   SayWhatAnActionCameTo: { lines: { 'found so far': 'dropped?', 'one action': 'round?, action, connection, given?', 'act again': '', 'last round': '', 'cut short': 'most?', 'not reached': '', 'not read': 'why', 'open already': '', 'none to open': 'member?, name, others?', 'opened enough': 'most?', 'not opened': '',
@@ -61,11 +61,11 @@ const plain = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').tri
 
 // What an AI is told of its member's connections before it is asked to do anything through one: a line for each, then what to
 // do when what is asked cannot be done. `reads`: the note is its writer's alone to read, so a connection it does not name may
-// be opened. `keys`: the AI keys shared with a team the note names. Pure.
+// be opened. `keys`: the AI keys shared with a space the note names. Pure.
 function lineText(member, list, { more = 0, outside = false, reads = false, keys = [] } = {}) {
   const said = l => l.join(', '), named = c => c.name && c.name.toLowerCase() !== String(c.handle).toLowerCase() ? c.name : '';
   return skill('TellAnAIYourConnections', { member, outside, alone: reads, more: more > 0 ? more : 0, keys: keys.join('; '), connections: list.map(c => {
-    const does = c.ready && c.acts && c.own, some = does && (c.reads.length || c.proposes.length), one = { connection: c.handle, name: named(c), service: c.service, team: c.team };
+    const does = c.ready && c.acts && c.own, some = does && (c.reads.length || c.proposes.length), one = { connection: c.handle, name: named(c), service: c.service, space: c.space };
     return does ? { ...one, reads: said(c.reads), 'nothing to change': !c.proposes.length, proposes: said(c.proposes), held: said(c.held), 'reads or proposes': some, nothing: !some && !c.held.length }
       : { ...one, waiting: !c.ready, 'only brings in': c.ready && !c.acts, 'of another': c.ready && c.acts && !c.own }; }) });
 }
@@ -123,17 +123,17 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
   }
   /* The connections line. One line for each connection: the name its member gave it, the service, and what an AI may do
      through it, read from the permission on each kind its actions are of. Never a credential, an account or an address.
-       teams      the teams the post names: a connection that imports for one is marked as that team's and stands first,
+       spaces      the spaces the post names: a connection that imports for one is marked as that space's and stands first,
                   and one somebody else made is listed only then (nobody acts through a connection that is not theirs)
        readOnly   its member's AI Settings say an AI proposes no change (@AIActions)
        outside    said to an app outside Mench (Context Server): what is connected, with nothing it could do from there
-     { text, n, chars, list: [{ handle, name, service, reads, proposes, held, team, own }] } or null where there is none */
-  async function lineFor(me, { teams = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a team the note names, each in a few words
+     { text, n, chars, list: [{ handle, name, service, reads, proposes, held, space, own }] } or null where there is none */
+  async function lineFor(me, { spaces = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a space the note names, each in a few words
     if (!me || !me.id || typeof pms.overview !== 'function') return null;
-    const named = new Map((teams || []).map(t => [N(t.id), t])), list = [];
+    const named = new Map((spaces || []).map(t => [N(t.id), t])), list = [];
     for (const o of await pms.overview(me).catch(() => [])) {
-      const team = o.teams.map(id => named.get(N(id))).find(Boolean) || null;
-      if ((!o.own && !team) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a team this post does not name; or not one the agent that answers may use
+      const space = o.spaces.map(id => named.get(N(id))).find(Boolean) || null;
+      if ((!o.own && !space) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a space this post does not name; or not one the agent that answers may use
       const adapter = o.adapter, own = !!(adapter && typeof adapter.actsFor === 'function'), acts = own ? [] : actsOf(adapter);
       const kinds = [...new Set(own ? adapter.actKinds || [] : acts.map(a => a.kind))], nameOf = k => String(o.names.get(k) || k).replace(/[@#]/g, '').slice(0, 40);
       const reads = [], proposes = [], held = [];
@@ -141,10 +141,10 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         if (p === 'none') { held.push(nameOf(k)); continue; }
         if (looks) reads.push(nameOf(k));
         if (changes && p === 'write' && !readOnly) proposes.push(nameOf(k)); }
-      list.push({ id: N(o.id), handle: o.handle, name: plain(o.name), service: plain(o.service || (adapter && adapter.who) || ''), reads, proposes, held, team: team ? team.handle : '', own: o.own, ready: o.ready, acts: kinds.length > 0 });
+      list.push({ id: N(o.id), handle: o.handle, name: plain(o.name), service: plain(o.service || (adapter && adapter.who) || ''), reads, proposes, held, space: space ? space.handle : '', own: o.own, ready: o.ready, acts: kinds.length > 0 });
     }
     if (!list.length && !keys.length) return null;
-    list.sort((a, b) => (b.team ? 1 : 0) - (a.team ? 1 : 0) || (b.own ? 1 : 0) - (a.own ? 1 : 0));
+    list.sort((a, b) => (b.space ? 1 : 0) - (a.space ? 1 : 0) || (b.own ? 1 : 0) - (a.own ? 1 : 0));
     const shown = list.slice(0, MOST.line), text = lineText(me.handle, shown, { more: list.length - shown.length, outside, reads, keys });
     return { text, n: list.length + keys.length, chars: text.length, list: shown };
   }

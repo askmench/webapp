@@ -2,6 +2,8 @@
   let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
+    const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
+    if (was) { asks.delete('team'); asks.delete('project'); asks.set('space', was); history.replaceState(null, '', location.pathname + '?' + asks + location.hash); }
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
@@ -14,7 +16,7 @@
     // A post's page and a user's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
     // has nothing to open, so it is the Apps page asking which post.
-    if (spelled === '/workspaces') return ['workspaces', second || ''];      // Teams' old address still leads to it
+    if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', urlOf('spaces') + (second ? '/' + second : '') + location.search + location.hash); return ['spaces', second || '']; }      // the addresses Spaces had before still lead to it
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
     if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['post', second]; appsOpen = 'Post'; return ['apps', '']; }
     if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['user', second.replace(/^@/, '')] : ME ? ['user', ME.handle] : ['login', ''];
@@ -101,7 +103,7 @@
   document.addEventListener('click', e => {
     if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(FOLD_KEY, f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); return; }
   });
-  /* The second menu, of an app that has one (Tasks' lists and workspaces, Messages' conversations), folds to its icons
+  /* The second menu, of an app that has one (Tasks' lists and spaces, Messages' conversations), folds to its icons
      like the first, each with its count. It never changes the first. Beside an open first menu it starts folded, and
      beside a folded one it starts open; the reader's own choice is kept for each of the two, so folding or opening the
      first shows the second as they last had it that way. */

@@ -193,18 +193,18 @@
   // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
   const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
   document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.pfedit }); });
-  // the AI connection window: share the connection with a workspace, or stop. Stopping is asked once more first.
+  // the AI connection window: share the connection with a space, or stop. Stopping is asked once more first.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
     e.preventDefault();
     const on = b.getAttribute('aria-pressed') !== 'true';
     if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI27xe', "Its people are no longer answered with your key. What it paid for so far stays on your {}.", W('AIUsage'))))) return;
     b.disabled = true;
-    const r = await post('/api/ai/share', { app: b.dataset.app, workspace: b.dataset.aishareWs, on }).catch(() => null);
+    const r = await post('/api/ai/share', { app: b.dataset.app, space: b.dataset.aishareWs, on }).catch(() => null);
     b.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     b.setAttribute('aria-pressed', r.on ? 'true' : 'false');
-    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.workspace) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.workspace));
+    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.space) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.space));
   });
   // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
   document.addEventListener('click', async e => {

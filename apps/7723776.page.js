@@ -16,7 +16,7 @@
     return '<form class="ctxfind" data-ctxfind novalidate role="search"><label class="vh" for="ctxuser">' + Hx('SayASourcesHandleOrANotesHashtag3hj6', "A source's handle or a note's hashtag") + '</label>'
       + '<input class="field" id="ctxuser" name="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="61" placeholder="' + Hx('SayHandleOrHashtag17wa', "@Handle or #Hashtag") + '" value="' + esc(d.user ? '@' + d.user.handle : d.note ? '#' + d.note.post : ctx.user ? (/^#/.test(ctx.user) ? '' : '@') + ctx.user : '') + '">'
       + '<button class="btn">' + Hx('SayOpen', "Open") + '</button></form>'
-      + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : u.project ? ' <small class="dim">' + Hx('SayTeam211d', "team") + '</small>' : '')).join('') + '</div>' : '');
+      + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : u.space ? ' <small class="dim">' + Hx('SaySpace5mps', "space") + '</small>' : '')).join('') + '</div>' : '');
   }
   function ctxRow(r, kind) {
     const pick = r.mine && ctx.data && ctx.data.can ? '<input type="checkbox" class="ctxpk" data-ctxpick="' + esc(r.post) + '"' + (ctx.pick.has(r.post) ? ' checked' : '') + ' aria-label="' + Hx('SayRewriteWithOptimizeContext3k9l', "Rewrite {} with Optimize Context", esc(r.title)) + '">' : '<span class="ctxpk"></span>';
@@ -103,7 +103,7 @@
       + (d.posts.length ? '<ul class="ctxl" data-ctxposts>' + d.posts.map(r => ctxRow(r)).join('') + '</ul>' + (ctx.more ? '<button type="button" class="btn line small" data-ctxmore>' + Hx('SayLoadMore', "Load more") + '</button>' : '<p class="xend dim">' + Hx('SayAllShown5c9o', "All {} shown", n(d.posts.length)) + '</p>')
         : '<p class="hint">' + Hx('SayNoOpenNoteReferencesItYet53fj', "No open note references it yet.") + '</p>') + '</section>';
     return head + '<div class="ctxp">' + ctxFind(d)
-      + '<div class="ctxhead">' + coverIcon(u.cover, 'user') + '<div><b><a class="u" href="/@' + encodeURIComponent(u.handle) + '">' + esc(u.name) + '</a></b> <span class="dim">@' + esc(u.handle) + (u.project ? ' · ' + Hx('SayATeamYouBelongTo618g', "a team you belong to") : '') + '</span>' + (u.about ? '<p class="dim">' + esc(u.about) + '</p>' : '') + '</div></div>'
+      + '<div class="ctxhead">' + coverIcon(u.cover, 'user') + '<div><b><a class="u" href="/@' + encodeURIComponent(u.handle) + '">' + esc(u.name) + '</a></b> <span class="dim">@' + esc(u.handle) + (u.space ? ' · ' + Hx('SayASpaceYouBelongTo7ncv', "a space you belong to") : '') + '</span>' + (u.about ? '<p class="dim">' + esc(u.about) + '</p>' : '') + '</div></div>'
       + '<div class="cxtiles">' + (big => menuChoices('ContextOfASource').filter(e => big[e.key] !== null).map(e => tile(big[e.key], e.name, e.key === 'tokens' ? Tx('SayTheirCharactersDividedByFour', "Their characters divided by four") : '')).join(''))({ posts: n(s.posts) + (s.more ? '+' : ''), tokens: '~' + ctxTokens(s.tokens), context: n(d.context.length), yours: d.signedIn ? n((d.mine || []).length) : null }) + '</div>'
       + told + ctxOptimize(d) + kinds + linked + posts + '</div>';
   }

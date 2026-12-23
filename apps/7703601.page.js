@@ -3,21 +3,21 @@
      title or address among the listings Genie is on for), the delivery (one of its answers; the one that waits for the next
      checkout says the day, read from the property's reservations), a number for each item, the custom order written in, and
      the words of any other post as a heading on the way. Sent, it is one post as the member. Under it, the member's own
-     orders and, for whoever runs the project, every order placed in it. */
-  const spo = { project: '', listing: null, delivery: '', qty: {}, custom: '', busy: false, data: null, hot: -1 };
+     orders and, for whoever runs the space, every order placed in it. */
+  const spo = { space: '', listing: null, delivery: '', qty: {}, custom: '', busy: false, data: null, hot: -1 };
   views.supplyorders = async () => {
     document.title = W('SupplyOrders') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/supplyorders' + (spo.project ? '?project=' + encodeURIComponent(spo.project) : ''));
+    const r = await get('/api/supplyorders' + (spo.space ? '?space=' + encodeURIComponent(spo.space) : ''));
     if (!r || !r.ok) return appHead('SupplyOrders') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
     if (!r.ready) return appHead('SupplyOrders') + empty(Tx('SayTheSupplyOrderFormIsNotOnThisSiteYet', "The supply order form is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
-    spo.data = r; spo.project = r.project;
+    spo.data = r; spo.space = r.space;
     if (spo.listing) spo.listing = r.listings.find(l => l.h === spo.listing.h) || null;
     if (r.loading || (spo.listing && r.checkouts === false)) setTimeout(() => { if (route()[0] === 'supplyorders' && !spo.busy) render(); }, 4000);
-    if (!r.projects.length) return appHead('SupplyOrders') + empty(Tx('SayNoTeamToOrderSuppliesForYet', "No team to order supplies for yet"),
-      Tx('SayAnOrderIsForATeamYouBelongToWhoseConnections5zsk', "An order is for a team you belong to whose connections bring its listings in. Ask whoever runs this team to add you to it in Teams.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
+    if (!r.spaces.length) return appHead('SupplyOrders') + empty(Tx('SayNoSpaceToOrderSuppliesForYet', "No space to order supplies for yet"),
+      Tx('SayAnOrderIsForASpaceYouBelongToWhoseConnection81cr', "An order is for a space you belong to whose connections bring its listings in. Ask whoever runs this space to add you to it in Spaces.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
     return appHead('SupplyOrders') + '<div class="pf ex spo">' + spoForm(r) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"))
-      + (r.all ? spoList(r, r.all, Tx('SayEveryOrderIn55ba', "Every order in {}", (r.projects.find(p => p.handle === r.project) || {}).name || '')) : '') + '</div>';
+      + (r.all ? spoList(r, r.all, Tx('SayEveryOrderIn55ba', "Every order in {}", (r.spaces.find(p => p.handle === r.space) || {}).name || '')) : '') + '</div>';
   };
   const spoText = t => esc(t || '').replace(/\n/g, '<br>');
   const spoDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
@@ -26,7 +26,7 @@
     const steps = r.form, out = [];
     for (const s of steps) {
       if (s.kind === 'intro') out.push('<div class="spointro">' + (s.title && low(s.title) !== low(W('SupplyOrders')) ? '<h2>' + esc(s.title) + '</h2>' : '') + (s.text ? '<p>' + spoText(s.text) + '</p>' : '') + '</div>'
-        + (r.projects.length > 1 ? '<label class="spof"><span>' + Hx('SayTeam', "Team") + '</span><select class="field" data-spoproj>' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
+        + (r.spaces.length > 1 ? '<label class="spof"><span>' + Hx('SaySpace', "Space") + '</span><select class="field" data-spospace>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
       else if (s.kind === 'property') out.push('<div class="spof"><label for="spoq">' + esc(s.title) + '</label>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '')
         + '<div class="excombo spocombo"' + (spo.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="spoq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="spolist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
         + '<ul id="spolist" class="exlist" role="listbox" hidden></ul></div>'
@@ -104,7 +104,7 @@
       : !spoTotal() && !custom ? Tx('SayEnterHowManyOfAtLeastOneItemOrWriteACustomOr62n9', "Enter how many of at least one item, or write a custom order") : '';
     if (miss) return spoSay(esc(miss), true);
     spo.busy = true; const go = $('spogo'); if (go) go.disabled = true;
-    const done = await post('/api/supplyorders', { project: r.project, listing: spo.listing.h, delivery: spo.delivery, items: spo.qty, custom }).catch(() => null);
+    const done = await post('/api/supplyorders', { space: r.space, listing: spo.listing.h, delivery: spo.delivery, items: spo.qty, custom }).catch(() => null);
     spo.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return spoSay(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true);
     const said = Tx('SayOrderedForToBeDelivered1awq', "Ordered for {}, to be delivered {}", spo.listing.t, done.checkout ? Tx('SayAtItsCheckoutOn3s6l', "at its checkout on {}", spoDay(done.day)) : Tx('SayToday8syn', "today"));
@@ -147,6 +147,6 @@
   document.addEventListener('change', e => {
     if (!e.target.matches) return;
     if (e.target.matches('input[name="spowhen"]')) { spo.delivery = e.target.value; spoRedrawWhen(); spoSay(''); }
-    else if (e.target.matches('[data-spoproj]')) { spo.project = e.target.value; spo.listing = null; spo.delivery = ''; render(); }
+    else if (e.target.matches('[data-spospace]')) { spo.space = e.target.value; spo.listing = null; spo.delivery = ''; render(); }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'spoform') { e.preventDefault(); spoSubmit(); } });

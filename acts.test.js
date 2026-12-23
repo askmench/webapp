@@ -209,34 +209,34 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
   });
 
   // The connections line
-  const seen = (c, more = {}) => ({ id: c.id, handle: c.handle, name: more.name || c.handle, creator: c.creator, own: c.creator === 1, teams: more.teams || [], ready: more.ready !== false, service: c.adapter.who, adapter: more.bare ? { who: c.adapter.who, born: c.adapter.born } : c.adapter,
+  const seen = (c, more = {}) => ({ id: c.id, handle: c.handle, name: more.name || c.handle, creator: c.creator, own: c.creator === 1, spaces: more.spaces || [], ready: more.ready !== false, service: c.adapter.who, adapter: more.bare ? { who: c.adapter.who, born: c.adapter.born } : c.adapter,
     kinds: new Map(more.kinds || [['Things', 'write'], ['PMSTools', 'write']]), names: new Map([['Things', 'Things'], ['PMSTools', 'Tools']]) });
   await test('one connection in a line: what may be read and proposed through it, and nothing else of it', () => {
-    const c = { handle: 'Code', name: 'My code', service: 'GitHub', reads: ['Repositories'], proposes: ['Repositories'], held: ['Secrets'], team: '', own: true, ready: true, acts: true };
+    const c = { handle: 'Code', name: 'My code', service: 'GitHub', reads: ['Repositories'], proposes: ['Repositories'], held: ['Secrets'], space: '', own: true, ready: true, acts: true };
     const line = (x, o) => /^connections: (.*?);? *$/m.exec(acts.lineText('Shervin', [x], o))[1];
     assert.strictEqual(line(c), 'connection = Code; name = My code; service = GitHub; reads = Repositories; proposes = Repositories; held = Secrets; reads or proposes = 1');
     assert.strictEqual(line({ ...c, proposes: [], held: [], name: 'Code' }), 'connection = Code; service = GitHub; reads = Repositories; nothing to change = true; reads or proposes = 1');
     assert.strictEqual(line({ ...c, reads: [], proposes: [], held: ['Repositories'] }), 'connection = Code; name = My code; service = GitHub; nothing to change = true; held = Repositories');
     assert.strictEqual(line({ ...c, reads: [], proposes: [], held: [] }), 'connection = Code; name = My code; service = GitHub; nothing to change = true; nothing = true');
-    for (const [more, as] of [[{ own: false }, 'of another'], [{ acts: false }, 'only brings in'], [{ ready: false }, 'waiting']]) assert.strictEqual(line({ ...c, ...more, team: 'Ops' }), 'connection = Code; name = My code; service = GitHub; team = Ops; ' + as + ' = true', 'nothing is said of what it may do');
+    for (const [more, as] of [[{ own: false }, 'of another'], [{ acts: false }, 'only brings in'], [{ ready: false }, 'waiting']]) assert.strictEqual(line({ ...c, ...more, space: 'Ops' }), 'connection = Code; name = My code; service = GitHub; space = Ops; ' + as + ' = true', 'nothing is said of what it may do');
   });
-  await test('the whole line says who reads the note, how many more there are, and the keys shared with a team', () => {
-    const list = [{ handle: 'Code', name: 'Code', service: 'GitHub', reads: ['Repositories'], proposes: [], held: [], team: '', own: true, ready: true, acts: true }], is = (t, n) => new RegExp('^' + n + ' = ', 'm').test(t);
-    const open = acts.lineText('Shervin', list, { reads: true }), shut = acts.lineText('Shervin', list, { more: 3, keys: ['Claude (shared by @Ann with the team @Ops)'] }), out = acts.lineText('Shervin', list, { outside: true });
+  await test('the whole line says who reads the note, how many more there are, and the keys shared with a space', () => {
+    const list = [{ handle: 'Code', name: 'Code', service: 'GitHub', reads: ['Repositories'], proposes: [], held: [], space: '', own: true, ready: true, acts: true }], is = (t, n) => new RegExp('^' + n + ' = ', 'm').test(t);
+    const open = acts.lineText('Shervin', list, { reads: true }), shut = acts.lineText('Shervin', list, { more: 3, keys: ['Claude (shared by @Ann with the space @Ops)'] }), out = acts.lineText('Shervin', list, { outside: true });
     assert.ok(is(open, 'alone') && !is(shut, 'alone') && !is(open, 'outside') && is(out, 'outside'));
-    assert.ok(/^more = 3$/m.test(shut) && /^keys = Claude \(shared by @Ann with the team @Ops\)$/m.test(shut) && !is(open, 'more'));
+    assert.ok(/^more = 3$/m.test(shut) && /^keys = Claude \(shared by @Ann with the space @Ops\)$/m.test(shut) && !is(open, 'more'));
   });
-  await test('the line is read from what each connection is given: his own, a team\'s only where the post names the team, and no proposal where he chose read only', async () => {
-    const over = cs => [seen(cs[50], { teams: [77] }), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60], { teams: [77] }), seen(cs[52]), seen({ id: 53, handle: 'Guests', creator: 1, adapter: { who: 'Guesty', born: 'Guesty' } }, { bare: true })];
+  await test('the line is read from what each connection is given: his own, a space\'s only where the post names the space, and no proposal where he chose read only', async () => {
+    const over = cs => [seen(cs[50], { spaces: [77] }), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60], { spaces: [77] }), seen(cs[52]), seen({ id: 53, handle: 'Guests', creator: 1, adapter: { who: 'Guesty', born: 'Guesty' } }, { bare: true })];
     const { A } = world({ overview: over });
     const plain = await A.lineFor(me), handles = l => l.list.map(x => x.handle);
-    assert.deepStrictEqual(handles(plain), ['Host', 'Code', 'Tools', 'Guests'], 'somebody else\'s connection is not listed for a post that names no team of it');
+    assert.deepStrictEqual(handles(plain), ['Host', 'Code', 'Tools', 'Guests'], 'somebody else\'s connection is not listed for a post that names no space of it');
     assert.strictEqual(plain.n, 4); assert.strictEqual(plain.chars, plain.text.length);
     const has = (t, h, ...what) => { const l = t.split('\n').find(x => x.startsWith('connections: connection = ' + h + ';')); assert.ok(l && what.every(w => l.includes(w)), h + ': ' + l); return true; };
     has(plain.text, 'Host', 'service = Render', 'reads = Things', 'proposes = Things'); has(plain.text, 'Code', 'service = GitHub', 'reads = Things', 'nothing to change = true'); has(plain.text, 'Guests', 'service = Guesty', 'only brings in = true'); has(plain.text, 'Tools', 'reads = Tools', 'proposes = Tools');
-    const team = await A.lineFor(me, { teams: [{ id: 77, handle: 'Ops' }] });
-    assert.deepStrictEqual(handles(team).slice(0, 2), ['Host', 'Theirs'], 'the team\'s stand first');
-    has(team.text, 'Host', 'team = Ops', 'reads = '); has(team.text, 'Theirs', 'team = Ops', 'of another = true');
+    const space = await A.lineFor(me, { spaces: [{ id: 77, handle: 'Ops' }] });
+    assert.deepStrictEqual(handles(space).slice(0, 2), ['Host', 'Theirs'], 'the space\'s stand first');
+    has(space.text, 'Host', 'space = Ops', 'reads = '); has(space.text, 'Theirs', 'space = Ops', 'of another = true');
     const ro = await A.lineFor(me, { readOnly: true });
     assert.ok(!/proposes = /.test(ro.text.replace(/reads or proposes = /g, ''))); has(ro.text, 'Host', 'reads = Things', 'nothing to change = true');
     assert.ok(!/secret|token|password|https?:/i.test(plain.text.replace(/Never write one[^\n]*/g, '')), 'nothing of a credential or an address');

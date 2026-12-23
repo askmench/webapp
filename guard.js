@@ -11,8 +11,8 @@
 //   @AIMaskWords       words or phrases of the member's own, masked the same way
 //   @AINeverSend       words or phrases: a post that holds one, or answers or leads to a post that does, is sent to no AI
 //   @AINeverAnswer     words or phrases: an answer that holds one is held back, and says so in its place
-// A workspace takes the same profile: its maker fills it, and its rules hold, beside each member's own, for every post
-// that names the workspace and is written by one of its people.
+// A space takes the same profile: its maker fills it, and its rules hold, beside each member's own, for every post
+// that names the space and is written by one of its people.
 //
 // A mask goes both ways. What is sent holds "[email 1]" where the address stood, the same stand-in for the same
 // address throughout one answer. What comes back (the answer, and what a model asks a connection for) has each
@@ -126,7 +126,7 @@ module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
     return by;
   });
   // What a member set: { kinds: Set of keys|cards|emails|phones, words, never, neverAnswer, users, any }. One read of their links.
-  // `also`: the ids of the workspaces a post names. A workspace takes the same profile, filled by its maker, and its rules
+  // `also`: the ids of the spaces a post names. A space takes the same profile, filled by its maker, and its rules
   // hold beside the member's own for a post that names it: what either masks is masked, what either never sends is not sent.
   async function of(me, also = []) {
     const U = await users(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], users: U, any: false };

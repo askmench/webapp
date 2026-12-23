@@ -66,7 +66,7 @@
       + '<a class="asxt" href="/' + esc(x.post) + '">' + esc(x.title) + '</a>'
       + '<span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(x.tokens)) + (x.cost !== null && x.cost !== undefined ? ' · ' + cxCost(x.cost) : '') + '</span>'
       + (x.mine ? '<button type="button" class="lmesw" role="switch" aria-checked="' + x.on + '" data-asxsw="' + esc(x.post) + '"' + (asx.busy.has(x.post) ? ' disabled' : '') + ' aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", esc(x.title)) + '"><i></i></button>'
-        : x.as || !x.from ? '<span></span>' : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrATeamSetsIsToldToEveryAnswerHe1qzw', "What this site or a team sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.project ? x.project.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
+        : x.as || !x.from ? '<span></span>' : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or a space sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.space ? x.space.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
     const many = r.sources.length + r.more, toks = r.sources.reduce((t, x) => t + x.tokens, 0);
     const body = '<p class="say dim">' + (many ? Hx('SayWasToldNotesBesideTheOneItAnswersAboutTokens23y4', "{} was told {} notes beside the one it answers, about {} tokens. Switch one of yours off and no answer is told it again.", tagLink, n(many), cxTokens(toks)) : Hx('SayWasToldNothingBesideTheNoteItAnswers3hf0', "{} was told nothing beside the note it answers.", tagLink)) + '</p>'
       + (r.sources.length ? '<ul class="asxl">' + r.sources.map(row).join('') + '</ul>' : '')
@@ -104,14 +104,14 @@
   const cxReads = r => { const e = menuEntry('ContextReaders', r.reads === 'me' || r.reads === 'some' ? r.reads : 'all') || { name: '', about: '' }; return [r.reads === 'me' || r.reads === 'some' ? icon('lock') : '', e.name, e.about]; };
   const cxFlag = (f, r, d) => { const k = ['cut', 'repeated', 'lapsed', 'review'].includes(f) ? f : 'unused', e = menuEntry('ContextFlags', k) || { name: '', about: '' }; return [e.name, menuFill(e.about || '', k === 'cut' ? [n(r.each)] : k === 'unused' ? [d.days] : [])]; };
   const cxShown = (r, show) => show === 'all' || (show === 'look' ? r.flags.length > 0 : show === 'off' ? !r.on : r.kind === show);
-  // Project Context: an item of the member's own is shared with a project they run by naming the project in it. The press
-  // opens the post to change, with the project on a line of its own at its end; nothing is written until they press Publish.
-  // A project's context is set by those who run it, so only those projects are offered.
-  const cxCanShare = (r, d) => r.from !== 'own' ? [] : (d.projects || []).filter(p => p.runs && !(r.shared || []).some(x => x.handle === p.handle));
+  // Space Context: an item of the member's own is shared with a space they run by naming the space in it. The press
+  // opens the post to change, with the space on a line of its own at its end; nothing is written until they press Publish.
+  // A space's context is set by those who run it, so only those spaces are offered.
+  const cxCanShare = (r, d) => r.from !== 'own' ? [] : (d.spaces || []).filter(p => p.runs && !(r.shared || []).some(x => x.handle === p.handle));
   function cxShare(row) {
     const d = cx.data, can = cxCanShare(row, d); if (!can.length) return;
-    const q = Tx('SayShareWithATeam06si', "Share \"{}\" with a team", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
-    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForANoteOfTheirsTh6iuc', "Every member's AI is then told it for a note of theirs that names the team. It opens to change with the team on a line of its own: press Publish to share it. Who may read the note stays as it is, so one limited to you is still told to you alone.") + '</p>'
+    const q = Tx('SayShareWithASpace9zi2', "Share \"{}\" with a space", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
+    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForANoteOfTheirsTh6dv2', "Every member's AI is then told it for a note of theirs that names the space. It opens to change with the space on a line of its own: press Publish to share it. Who may read the note stays as it is, so one limited to you is still told to you alone.") + '</p>'
       + '<div class="cxshl">' + can.map(p => '<button type="button" class="btn line" data-cxto="' + esc(p.handle) + '">' + coverIcon(p.cover, 'folder-open') + '<span>' + esc(p.name) + '</span></button>').join('') + '</div>'
       + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button></div>';
     dl.addEventListener('close', () => dl.remove());
@@ -166,14 +166,14 @@
       + (r.mine ? '<button type="button" class="lmesw" role="switch" aria-checked="' + r.on + '" data-cxsw="' + esc(r.post) + '"' + (busy ? ' disabled' : '') + ' aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", esc(r.title)) + '"><i></i></button>'
         : '<span class="cxfix" title="' + Hx('SaySetForEveryAnswerHereNotYoursToSwitchOff2rwh', "Set for every answer here: not yours to switch off") + '">' + icon('lock') + '</span>')
       + '<span class="cxk" data-glance="@' + esc(k.handle) + '" title="' + esc(k.name) + '">' + coverIcon(k.cover, 'book-open') + '</span>'
-      + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(r.post) + '">' + esc(r.title) + '</a><small class="dim">' + esc(k.name) + (r.project ? ' · ' + esc(r.project.name) : '') + (r.from !== 'own' && r.by ? ' · @' + esc(r.by) : '')
+      + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(r.post) + '">' + esc(r.title) + '</a><small class="dim">' + esc(k.name) + (r.space ? ' · ' + esc(r.space.name) : '') + (r.from !== 'own' && r.by ? ' · @' + esc(r.by) : '')
         + (r.agents || []).map(a => ' · <span title="' + Hx('SayItNamesYourAgentItIsToldWhenThatAgentAnswers89zy', "It names your agent {}: it is told when that agent answers, and to no other answer", esc(a.name)) + '">' + icon('user-gear') + Hx('SayFor6fw3', "For {}", esc(a.name)) + '</span>').join('')
-        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo4rgz', "It names {}, which you run: it is told to every member's AI for a note that names the team", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunATeamSetItsContextF02w1', "It names {}, but only those who run a team set its context: for its other members this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
+        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo9jlf', "It names {}, which you run: it is told to every member's AI for a note that names the space", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunASpaceSetItsContext54o3', "It names {}, but only those who run a space set its context: for its other members this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
         + ' · <span title="' + Hx('SayCharactersAboutTokens28w2', "{} characters, about {} tokens", n(r.chars), n(r.tokens)) + '">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(r.tokens)) + '</span>'
         + ' · <span class="cxrd" title="' + esc(reads[2]) + '">' + reads[0] + esc(reads[1]) + '</span>'
         + r.flags.map(f => { const [name, why] = cxFlag(f, r, d); return ' <span class="cxf" title="' + esc(why) + '">' + esc(name) + '</span>'; }).join('')
         + (r.mine ? ' <button type="button" class="cxsh cxun" data-cxuntil="' + esc(r.post) + '">' + icon('calendar') + (r.until ? cxUntilSays(r.until) : Hx('SaySetADate', "Set a date")) + '</button>' : '')
-        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithATeam', "Share with a team") + '</button>' : '') + '</small></span>'
+        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithASpace', "Share with a space") + '</button>' : '') + '</small></span>'
       + '<span class="cxc cxtd">' + told + '</span>'
       + '<span class="cxc cxla dim"' + (r.last ? ' title="' + esc(new Date(r.last).toLocaleString()) + '"' : '') + '>' + (r.last ? esc(ago(r.last)) : '–') + '</span></li>';
   }

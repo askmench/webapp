@@ -9,7 +9,7 @@
 //                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.
-//   who reads it   its member chooses when adding it: only they, a team they open (every post of it is limited to them, and an
+//   who reads it   its member chooses when adding it: only they, a space they open (every post of it is limited to them, and an
 //                  answer is told it only where everybody who reads that answer may read it: readers.js), or everyone.
 //
 // A file is read in the member's own browser (apps/7694820.browser.js): only its words are sent here, already cut into
@@ -29,7 +29,7 @@ const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
 const reader = require('./7694820.browser.js');                // a page of HTML as its title and its words
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
-const step = require('./7694820.step'), teams = require('../teams');
+const step = require('./7694820.step'), spaces = require('../spaces');
 
 const N = Number, NEXT = 4228, MENTION = 31835;
 const BORN = { app: 'KnowledgeSources', knowledge: 'AIKnowledge' };
@@ -71,10 +71,10 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     return v;
   });
   const repos = step({ q, pub, write, known, pms, claims, LIMITS, log });
-  // whom a document is kept to: its member (0 would be everyone), or a team they open. body.who: '1' only they, '0' everyone, or the team's handle
+  // whom a document is kept to: its member (0 would be everyone), or a space they open. body.who: '1' only they, '0' everyone, or the space's handle
   async function onlyFor(me, body) {
     const typed = body.who === undefined ? (body.alone !== false ? '1' : '0') : String(body.who); if (typed === '1') return me.id; if (typed === '0') return 0;
-    const t = teams.find(await teams.now(), typed); if (!t || !(await teams.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToATeamYouAreIn', "Keep it to a team you are in"));
+    const t = spaces.find(await spaces.now(), typed); if (!t || !(await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToASpaceYouAreIn', "Keep it to a space you are in"));
     return N(t.id);
   }
   const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "Knowledge Sources is not set up on this ledger yet")); return k; };
@@ -102,11 +102,11 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [k.app]) : [];
     const on = !!(k.app && k.knowledge), list = on ? await docs(me, k) : [], used = await told(me, list.map(d => d.id)).catch(() => new Map());
     const kept = new Map(); for (const r of on ? await repos.roots(k, { me }) : []) kept.set(r.id, { ...await repos.said(r), name: r.name });
-    const open = (await teams.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
+    const open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address, read: most },
-      // the repositories of the member's own connections, and the teams a document can be kept to
-      repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), teams: open.map(t => ({ handle: t.handle, name: t.name })),
-      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), team: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
+      // the repositories of the member's own connections, and the spaces a document can be kept to
+      repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), spaces: open.map(t => ({ handle: t.handle, name: t.name })),
+      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
         source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app || !k.knowledge) return 0;

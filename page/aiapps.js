@@ -36,12 +36,12 @@
         + '<p class="aiuse" data-aiuse></p><div class="aishare" data-aishare></div><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
         + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + addressField(true) + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
         + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
-      // Shared keys: the workspaces this member made or is a member of, each a press that shares this connection with it or
-      // stops. A post that names a workspace it is shared with is answered with this key for that workspace's people, who
+      // Shared keys: the spaces this member made or is a member of, each a press that shares this connection with it or
+      // stops. A post that names a space it is shared with is answered with this key for that space's people, who
       // never see the key; the answer says whose key paid, and the cost is this member's.
-      const shareDraw = () => get('/api/ai/shares?app=' + encodeURIComponent(u.handle)).then(r => { const box = d.querySelector('[data-aishare]'); if (!box || !r || !r.ok || !(r.workspaces || []).length) return;
-        box.innerHTML = '<h3>' + Hx('SayShareWithATeam', "Share with a team") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnTheNotesTha4fu0', "Its people are answered with this key on the notes that name the team. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the team's own.") + '</p>'
-          + '<p class="aiws">' + r.workspaces.map(w => '<button type="button" class="pfchip" data-aishare-ws="' + esc(w.handle) + '" data-app="' + esc(u.handle) + '" aria-pressed="' + (w.shared ? 'true' : 'false') + '">' + coverIcon(w.cover, 'users') + '<span>' + esc(w.name) + '</span></button>').join('') + '</p>'; }).catch(() => {});
+      const shareDraw = () => get('/api/ai/shares?app=' + encodeURIComponent(u.handle)).then(r => { const box = d.querySelector('[data-aishare]'); if (!box || !r || !r.ok || !(r.spaces || []).length) return;
+        box.innerHTML = '<h3>' + Hx('SayShareWithASpace', "Share with a space") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnTheNotesTha2xex', "Its people are answered with this key on the notes that name the space. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the space's own.") + '</p>'
+          + '<p class="aiws">' + r.spaces.map(w => '<button type="button" class="pfchip" data-aishare-ws="' + esc(w.handle) + '" data-app="' + esc(u.handle) + '" aria-pressed="' + (w.shared ? 'true' : 'false') + '">' + coverIcon(w.cover, 'users') + '<span>' + esc(w.name) + '</span></button>').join('') + '</p>'; }).catch(() => {});
       shareDraw();
       get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
         const box = d.querySelector('[data-aivers]'); if (!box) return;

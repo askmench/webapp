@@ -4,16 +4,16 @@
 
    Every run, as the member it runs for (a loop's writer, or the member who presses it):
      the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
-                    Cleaning Task Group names the task group (a @user) the task goes into; Instructions Checkin and
+                    Cleaning Task Group names the space (a @user) the task goes into; Instructions Checkin and
                     Instructions Cleaner are written into the task, under the template's own words
      the checkouts  each reservation of those listings that checks out from today through the 14 days after
      a task         one for each checkout that needs a cleaning: a copy of the template (its words, its steps, its payout
                     and minutes), starting at 11:00 on the checkout day, or when the guest said they will leave if that is
-                    later (a late checkout), and due at 16:00 (check-in). It is private to the task group (;@ the group),
+                    later (a late checkout), and due at 16:00 (check-in). It is private to the space (;@ the group),
                     given (_@) to the group's cleaners, references the listing and the reservation (so the next run finds
                     it), and answers the loop that made it
-     the cleaners   the members placed under the task group who are not its managers: a manager is the group's maker,
-                    an administrator of the site, or someone placed under every task group these listings name that holds
+     the cleaners   the members placed under the space who are not its managers: a manager is the group's maker,
+                    an administrator of the site, or someone placed under every space these listings name that holds
                     more than one person besides its maker and the administrators (only the cleaners, since a fixed payout is shared among everyone a task is given to; a group of one does not count)
      no cleaning    a reservation cancelled (or declined, expired, an inquiry), or extended: the same guest checks in again
                     at the same listing on the day they check out. Its task, while still open, is Cancelled, and the
@@ -60,7 +60,7 @@ function times(b) {
   const leaves = clock(b.leaves), start = leaves && leaves > START ? leaves : START, due = start >= DUE ? plusMinutes(start, 60) : DUE;
   return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== START ? start : '' };
 }
-// The managers among the people of these task groups: whoever is placed under every one of them that has more than one
+// The managers among the people of these spaces: whoever is placed under every one of them that has more than one
 // person in it (managers are under every group, and a group of one says nothing about who manages). The people given
 // are each group's own apart from its maker and the site's administrators. With fewer than two such groups, nobody is
 // told apart this way. (exported for the tests)
@@ -85,7 +85,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     if (!ids.length) return new Set();
     return new Set((await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), ids])).map(r => N(r.user_out)));
   }
-  // a task group by the value of the field (@CleanAtousa, or CleanAtousa), its maker, and the members placed under it
+  // a space by the value of the field (@CleanAtousa, or CleanAtousa), its maker, and the members placed under it
   async function groupOf(value) {
     const h = String(value || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0];
     if (!/^[A-Za-z0-9_]{1,60}$/.test(h)) return null;
@@ -209,7 +209,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         continue;
       }
       // a new task: a copy of the template. None for a cleaning whose time has passed (a checkout earlier today), and none
-      // where a task for this room on this day is already in its task group, made by hand or imported: that one is left as
+      // where a task for this room on this day is already in its space, made by hand or imported: that one is left as
       // it is, and named in the report
       if (x.due <= nowAt) { report.past++; continue; }
       if (dayTask.has(x.b.listing + ' ' + x.b.out)) { report.already.push({ hashtag: dayTask.get(x.b.listing + ' ' + x.b.out), listing: l.title, day: x.b.out }); continue; }
@@ -218,7 +218,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         if (took) { report.adopted.push(took); dayTask.set(x.b.listing + ' ' + x.b.out, there); continue; }
         report.already.push({ hashtag: there, listing: l.title, day: x.b.out }); continue; } }
       if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotANoteYouCanRead2sq7', "its template {} is not a note you can read", l.template) }); continue; }
-      if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTeamIsNotOnMench55y7', "its team {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
+      if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsSpaceIsNotOnMench8ui6', "its space {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
       const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
       for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
       const text = [titleOf(x, l), ...words,

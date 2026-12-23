@@ -24,7 +24,7 @@ t('values are written in COPY form: tabs, new lines and backslashes escaped, not
 });
 t('the file it makes starts the schema in an empty database and loads the chains in one go', async () => {
   // a ledger of three users and one link between them, read the way the module reads one
-  require('../teams').stub();
+  require('../spaces').stub();
   const rows = {
     users: [{ id: 2738, born: 'mench' }, { id: 4230, born: 'include' }, { id: 12274, born: 'users' }, { id: 9001, born: 'somebody' }],
     chains: [{ id: 2738, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, user_in: 2738, user_out: null, post_in: null, post_out: null, num: null, voids: null, value: '@MENCH\n\nMench' },

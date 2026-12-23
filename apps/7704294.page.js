@@ -1,21 +1,21 @@
   /* Genie AI (apps/7704294.js): "a portal, similar to how you see a user interface for ChatGPT or Claude, where you have this
      chat interface". Three parts, a tab each:
-       the chat          the member asks as a guest would, about a property of the project and, where they choose one, a
+       the chat          the member asks as a guest would, about a property of the space and, where they choose one, a
                          stay of it. Each answer says the skill it went by and how sure it is, or that no skill fits, with
                          a way to add one. A chat is kept, and the earlier ones are a press away
        waiting for you   Genie AI's answers to guests' messages that no person has sent yet: the message, what the guest
                          wants, the skill, the answer to change or send as it is, or to set aside
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
-                         theirs), and, for whoever runs the project, whether Genie AI sends by itself and how sure it must be */
-  const ga = { project: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '' };
+                         theirs), and, for whoever runs the space, whether Genie AI sends by itself and how sure it must be */
+  const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '' };
   views.genieai = async () => {
     document.title = W('GenieAI') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/genieai?project=' + encodeURIComponent(ga.project) + (ga.chat ? '&chat=' + encodeURIComponent(ga.chat) : ''));
+    const r = await get('/api/genieai?space=' + encodeURIComponent(ga.space) + (ga.chat ? '&chat=' + encodeURIComponent(ga.chat) : ''));
     if (!r || !r.ok) return appHead('GenieAI') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
     if (!r.ready) return appHead('GenieAI') + empty(Tx('SayGenieAIIsNotOnThisSiteYet4nrq', "Genie AI is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
-    ga.data = r; ga.project = r.project;
-    if (!r.projects.length) return appHead('GenieAI') + empty(Tx('SayNoTeamWithPropertiesYet', "No team with properties yet"), Tx('SayGenieAIAnswersForThePropertiesOfATeamThatGen5y9f', "Genie AI answers for the properties of a team that Genie is on for. Ask whoever runs this team to add you to it in Teams."));
+    ga.data = r; ga.space = r.space;
+    if (!r.spaces.length) return appHead('GenieAI') + empty(Tx('SayNoSpaceWithPropertiesYet', "No space with properties yet"), Tx('SayGenieAIAnswersForThePropertiesOfASpaceThatGe4y3w', "Genie AI answers for the properties of a space that Genie is on for. Ask whoever runs this space to add you to it in Spaces."));
     if (r.loading) setTimeout(() => { if (route()[0] === 'genieai' && !ga.busy && !ga.text) render(); }, 4000);
     if (r.chat) { ga.turns = r.chat.turns; if (r.chat.listing && r.listings.some(l => l.h === r.chat.listing)) { if (ga.listing !== r.chat.listing) ga.stays = null; ga.listing = r.chat.listing; ga.stay = r.chat.stay || ''; } }
     else if (ga.chat) { ga.chat = ''; ga.turns = []; }
@@ -25,7 +25,7 @@
     const on = k => ' data-gatab="' + k + '"' + (ga.tab === k ? ' aria-current="page"' : '');
     // the tabs are the ledger's (@GenieAITabs, menus.js): its entries in the order of its followers, each under its own name
     const tabs = '<nav class="chips gatabs">' + menuChoices('GenieAITabs').map(e => '<a href="#"' + on(e.key) + '>' + esc(e.name) + (e.key === 'waiting' && r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a>').join('') + '</nav>';
-    const pick = r.projects.length > 1 ? '<select class="field gaproj" data-gaproj aria-label="' + Hx('SayTeam', "Team") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
+    const pick = r.spaces.length > 1 ? '<select class="field gaspace" data-gaspace aria-label="' + Hx('SaySpace', "Space") + '">' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
     return appHead('GenieAI') + '<div class="pf ex sk ga">' + tabs + (pick ? '<div class="gabar">' + pick + '</div>' : '') + (ga.tab === 'waiting' ? gaWaiting(r) : ga.tab === 'how' ? gaHow(r) : gaChat(r)) + '</div>';
   };
   const gaTitle = h => { const l = ga.data && ga.data.listings.find(x => x.h === h); return l ? l.t : ''; };
@@ -55,11 +55,11 @@
         + '<details class="gaknown" id="gaknown"><summary>' + Hx('SayWhatGenieAIKnowsAboutIt9z7n', "What Genie AI knows about it") + '</summary><pre id="gaknowntext"></pre></details>'
       : '<div class="excombo gacombo">' + icon('search') + '<input class="field" id="gaq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="galist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayChooseThePropertyTheGuestWritesAbout', "Choose the property the guest writes about")) + '"><ul id="galist" class="exlist" role="listbox" hidden></ul></div>';
     const chats = r.chats.length ? '<nav class="chips gachats"><a href="#" data-ganew' + (ga.chat ? '' : ' aria-current="page"') + '>' + icon('plus') + ' ' + Hx('SayNewChat', "New chat") + '</a>' + r.chats.map(c => '<a href="#" data-gachat="' + esc(c.key) + '"' + (c.key === ga.chat ? ' aria-current="page"' : '') + ' title="' + esc(tmStamp(c.time)) + '">' + esc(c.title) + '</a>').join('') + '</nav>' : '';
-    const intro = '<div class="gaintro"><b>' + Hx('SayAskAsAGuestWould', "Ask as a guest would") + '</b><span>' + Hx('SayGenieAIReadsYourMessageAsItReadsAGuestsItFin39i9', "Genie AI reads your message as it reads a guest's: it finds the skill of this team that answers it and writes the reply from that skill and from what is known of the property and the stay. Where no skill fits, it says so.") + '</span></div>';
+    const intro = '<div class="gaintro"><b>' + Hx('SayAskAsAGuestWould', "Ask as a guest would") + '</b><span>' + Hx('SayGenieAIReadsYourMessageAsItReadsAGuestsItFin89ex', "Genie AI reads your message as it reads a guest's: it finds the skill of this space that answers it and writes the reply from that skill and from what is known of the property and the stay. Where no skill fits, it says so.") + '</span></div>';
     const who = r.reader ? '<span>' + Hx('SayAnsweredByWithYourOwnKey1ixz', "Answered by {}, with your own key", esc(r.reader.name)) + '</span>' : '<span class="bad">' + Hx('SayConnectAnAIModelWithYourOwnKeyFirstGenieAIAn31m8', "Connect an AI model with your own key first: Genie AI answers with it") + '</span>';
     return '<div class="gawhere">' + where + '</div>' + chats + '<div class="gathread" id="gathread">' + (ga.turns.length ? ga.turns.map(gaTurn).join('') : intro) + '</div>'
       + '<form class="gaask" id="gaask"><textarea class="field" id="gatext" rows="2" maxlength="2000" placeholder="' + Hx('SayWriteWhatAGuestWouldAsk', "Write what a guest would ask") + '">' + esc(ga.text) + '</textarea><button class="btn" type="submit" id="gago">' + icon('paper-plane') + ' ' + Hx('SayAsk', "Ask") + '</button></form>'
-      + '<p class="ganote" id="ganote" role="status">' + who + (r.skills === 1 ? '<span>' + Hx('Say1SkillInThisTeam5i00', "1 skill in this team") + '</span>' : '<span>' + Hx('SaySkillsInThisTeam19a8', "{} skills in this team", n(r.skills)) + '</span>') + '</p>';
+      + '<p class="ganote" id="ganote" role="status">' + who + (r.skills === 1 ? '<span>' + Hx('Say1SkillInThisSpace8af9', "1 skill in this space") + '</span>' : '<span>' + Hx('SaySkillsInThisSpace86u7', "{} skills in this space", n(r.skills)) + '</span>') + '</p>';
   }
   const gaSure = v => v >= 85 ? ' good' : v >= 60 ? '' : ' warn';
   function gaTurn(t) {
@@ -76,42 +76,42 @@
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the guest") + '</button></p></li>').join('') + '</ul>';
   }
   function gaHow(r) {
-    const p = r.projects.find(x => x.handle === r.project) || {}, a = r.auto || { on: false, sure: 85 };
+    const p = r.spaces.find(x => x.handle === r.space) || {}, a = r.auto || { on: false, sure: 85 };
     const reads = !r.reader ? '<p>' + Hx('SayNoAIModelIsConnectedWithYourOwnKeyYetSoGenie859k', "No AI model is connected with your own key yet, so Genie AI cannot answer. Connect one in Connectors.") + '</p>'
       : r.reader.on ? '<p><b>' + Hx('SayOn2x70', "On.") + '</b> ' + Hx('SayReadsEachNewMessageOfAGuestOfAPropertyGenieI6blh', "{} reads each new message of a guest of a property Genie is on for, once the guest has stopped writing, and drafts the answer. Each message is one question to it, paid with your own key. Turn it off, or choose another model, under AI Features in AI Settings.", esc(r.reader.name)) + '</p>'
       : '<p><b>' + Hx('SayOff4w0k', "Off.") + '</b> ' + Hx('SayGenieAIReadsNoGuestMessageByItselfToStartItT0dad', "Genie AI reads no guest message by itself. To start it, turn on Genie Guest Replies under AI Features in AI Settings and choose the model that reads: each message is one question to it, paid with your own key. The chat here works either way.") + '</p>';
     const sends = r.can.set ? '<label class="skopt"><input type="checkbox" data-gaauto' + (a.on ? ' checked' : '') + '><span>' + Hx('SayGenieAISendsItsAnswerToTheGuestByItselfIn9xp5', "Genie AI sends its answer to the guest by itself in {}", (esc(p.name || ''))) + '</span></label>'
         + '<label class="gasure"><span>' + Hx('SayWhenItIsAtLeast0eyf', "when it is at least") + '</span><input class="field" type="number" min="50" max="100" step="1" value="' + esc(a.sure) + '" data-gasure><span>' + Hx('SaySure7c7f', "% sure") + '</span></label>'
         + '<p class="gawgo"><span class="exsay" id="gaautosay" role="status" hidden></span><button type="button" class="btn small" data-gaautosave>' + Hx('SaySave', "Save") + '</button></p>'
-      : '<p>' + (a.on ? Hx('SayOnInWhenItIsAtLeastSure6qod', "On in {}, when it is at least {}% sure.", (esc(p.name || '')), n(a.sure)) : Hx('SayOffIn1jgt', "Off in {}.", (esc(p.name || '')))) + ' ' + Hx('SayOnlyWhoeverRunsTheTeamChangesThis81kt', "Only whoever runs the team changes this.") + '</p>';
-    return '<div class="gahow"><section><h3>' + Hx('SayHowGenieAIAnswers468l', "How Genie AI answers") + '</h3><p>' + Hx('SayItReadsAGuestsMessageWorksOutWhatTheyWantAnd0zq3', "It reads a guest's message, works out what they want, and looks for the one skill of this team that answers it, among those in force for the property. Where one does, it writes the reply from that skill and from what is known of the property and the stay, and says how sure it is. Where none does, it writes nothing, and the conversation stays pending for a person.") + '</p>'
+      : '<p>' + (a.on ? Hx('SayOnInWhenItIsAtLeastSure6qod', "On in {}, when it is at least {}% sure.", (esc(p.name || '')), n(a.sure)) : Hx('SayOffIn1jgt', "Off in {}.", (esc(p.name || '')))) + ' ' + Hx('SayOnlyWhoeverRunsTheSpaceChangesThis13hy', "Only whoever runs the space changes this.") + '</p>';
+    return '<div class="gahow"><section><h3>' + Hx('SayHowGenieAIAnswers468l', "How Genie AI answers") + '</h3><p>' + Hx('SayItReadsAGuestsMessageWorksOutWhatTheyWantAnd9v25', "It reads a guest's message, works out what they want, and looks for the one skill of this space that answers it, among those in force for the property. Where one does, it writes the reply from that skill and from what is known of the property and the stay, and says how sure it is. Where none does, it writes nothing, and the conversation stays pending for a person.") + '</p>'
       + '<p>' + Hx('SayWhatItIsToldOfAStayDependsOnTheGuestWhatTheL71y3', "What it is told of a stay depends on the guest: what the listing says to anyone; a guest with a confirmed booking, their own booking and the address; and how to get in only from three days before a confirmed stay until it ends. A guest who only asked, or has yet to pay, is told the dates they asked about and no more.") + '</p><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open Skills") + '</a></p></section>'
-      + '<section><h3>' + Hx('SayWhatElseItMayTellAGuest', "What else it may tell a guest") + '</h3><p>' + Hx('SayYourPMSKeepsMoreAboutAPropertyAndABookingInI8xzc', "Your PMS keeps more about a property and a booking in its custom fields: some of it is written for guests, some of it is your team's own. Genie AI is told none of it until whoever runs the team says who may be told each field.") + '</p><div id="gatells"><p class="dim">' + Hx('SayReadingTheCustomFields28th', "Reading the custom fields…") + '</p></div></section>'
+      + '<section><h3>' + Hx('SayWhatElseItMayTellAGuest', "What else it may tell a guest") + '</h3><p>' + Hx('SayYourPMSKeepsMoreAboutAPropertyAndABookingInI1puz', "Your PMS keeps more about a property and a booking in its custom fields: some of it is written for guests, some of it is your team's own. Genie AI is told none of it until whoever runs the space says who may be told each field.") + '</p><div id="gatells"><p class="dim">' + Hx('SayReadingTheCustomFields28th', "Reading the custom fields…") + '</p></div></section>'
       + '<section><h3>' + Hx('SayReadingGuestsMessages5lhz', "Reading guests' messages") + '</h3>' + reads + '<p><a href="' + esc(urlOf('usage')) + '">' + Hx('SayOpenAISettings20ps', "Open AI Settings") + '</a></p></section>'
       + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts4pq3', "With this on, Genie AI sends its answer to the guest itself when a skill answers the message, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under Waiting for you. A conversation is never marked done by it.") + '</p>' + sends + '</section></div>';
   }
-  // The custom fields of the project's connections, each with who Genie AI may tell it: read when How it works is opened
+  // The custom fields of the space's connections, each with who Genie AI may tell it: read when How it works is opened
   const GA_TIERS = () => menuChoices('GenieMayTell').map(e => [e.key, e.name]);
   async function gaTells() {
-    const project = ga.data && ga.data.project;      // (asked for as the view is drawn: its place on the page is looked for once the answer is here)
-    if (!project) return;
-    const r = await ask('/api/genieai/tells?project=' + encodeURIComponent(project));
+    const space = ga.data && ga.data.space;      // (asked for as the view is drawn: its place on the page is looked for once the answer is here)
+    if (!space) return;
+    const r = await ask('/api/genieai/tells?space=' + encodeURIComponent(space));
     const now = $('gatells');
-    if (!now || !ga.data || ga.data.project !== project) return;
+    if (!now || !ga.data || ga.data.space !== space) return;
     if (!r || !r.ok) { now.innerHTML = '<p class="dim">' + esc((r && r.error) || Tx('SayTheCustomFieldsCouldNotBeReadTryAgainInAMome88dj', "The custom fields could not be read. Try again in a moment")) + '</p>'; return; }
-    if (!r.fields.length) { now.innerHTML = '<p class="dim">' + (r.can ? Hx('SayTheConnectionsOfThisTeamBroughtInNoCustomFie942a', "The connections of this team brought in no custom field you can choose from here.") : Hx('SayNothingBesidesInThisTeamOnlyWhoeverRunsTheTe2gq2', "Nothing besides, in this team. Only whoever runs the team changes this.")) + '</p>'; return; }
+    if (!r.fields.length) { now.innerHTML = '<p class="dim">' + (r.can ? Hx('SayTheConnectionsOfThisSpaceBroughtInNoCustomFi8ml2', "The connections of this space brought in no custom field you can choose from here.") : Hx('SayNothingBesidesInThisSpaceOnlyWhoeverRunsTheS2ylt', "Nothing besides, in this space. Only whoever runs the space changes this.")) + '</p>'; return; }
     const tiers = GA_TIERS(), row = f => '<li><span><b>' + esc(f.name) + '</b><small>' + esc(menuSay('GenieFieldOf', f.of === 'Reservations' ? 'Reservations' : 'Listings')) + (f.values === undefined ? '' : ' · ' + (f.values === 1 ? Hx('Say1HoldsAValue2nqr', "1 holds a value") : Hx('SayHoldAValue2wxz', "{} hold a value", n(f.values)))) + '</small></span>'
       + (r.can ? '<select class="field" data-gatell="' + esc(f.handle) + '" data-was="' + esc(f.tier) + '" aria-label="' + Hx('SayWhoIsTold2kvm', "Who is told {}", esc(f.name)) + '">' + tiers.map(([k, name]) => '<option value="' + k + '"' + (k === f.tier ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select>'
         : '<i class="skchip">' + esc((tiers.find(t => t[0] === f.tier) || tiers[0])[1]) + '</i>') + '</li>';
-    now.innerHTML = '<ul class="gatells">' + r.fields.map(row).join('') + '</ul>' + (r.can ? '' : '<p class="dim">' + Hx('SayOnlyWhoeverRunsTheTeamChangesThis81kt', "Only whoever runs the team changes this.") + '</p>');
+    now.innerHTML = '<ul class="gatells">' + r.fields.map(row).join('') + '</ul>' + (r.can ? '' : '<p class="dim">' + Hx('SayOnlyWhoeverRunsTheSpaceChangesThis13hy', "Only whoever runs the space changes this.") + '</p>');
   }
   // who is told a custom field, changed: said to the server at once; telling anyone who asks is confirmed first
   async function gaTell(sel) {
     const field = sel.dataset.gatell, was = sel.dataset.was || 'off', tier = sel.value, li = sel.closest('li'), name = ((li && li.querySelector('b')) || {}).textContent || '';
     if (tier === was) return;
-    if (tier === 'anyone' && !(await sure(Tx('SayTellToAnyoneWhoAsks49o0', "Tell {} to anyone who asks?", name), Tx('SayTellAnyone', "Tell anyone"), Tx('SayWhoeverWritesAboutAPropertyOfThisTeamBookedO2gwi', "Whoever writes about a property of this team, booked or not, can be told what this field holds for it.")))) { sel.value = was; return; }
+    if (tier === 'anyone' && !(await sure(Tx('SayTellToAnyoneWhoAsks49o0', "Tell {} to anyone who asks?", name), Tx('SayTellAnyone', "Tell anyone"), Tx('SayWhoeverWritesAboutAPropertyOfThisSpaceBooked9kcl', "Whoever writes about a property of this space, booked or not, can be told what this field holds for it.")))) { sel.value = was; return; }
     sel.disabled = true;
-    const done = await post('/api/genieai', { do: 'tell', project: ga.data.project, field, tier, confirmed: tier === 'anyone' }).catch(() => null);
+    const done = await post('/api/genieai', { do: 'tell', space: ga.data.space, field, tier, confirmed: tier === 'anyone' }).catch(() => null);
     sel.disabled = false;
     if (!done || !done.ok) { sel.value = was; toast((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return; }
     sel.dataset.was = tier;
@@ -141,7 +141,7 @@
     if (text.length < 2) return gaNote(esc(Tx('SayWriteWhatTheGuestAsks', "Write what the guest asks")), true);
     ga.busy = true; const go$ = $('gago'), box = $('gathread'); if (go$) go$.disabled = true;
     if (box) { if (!ga.turns.length) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', '<div class="gaturn" id="gapending"><div class="gamsg in"><p>' + skText(text) + '</p></div><div class="gamsg out wait"><p>' + Hx('SayGenieAIIsReading74kk', "Genie AI is reading…") + '</p></div></div>'); box.lastElementChild.scrollIntoView({ block: 'nearest' }); }
-    const done = await post('/api/genieai', { do: 'ask', project: ga.data.project, listing: ga.listing, stay: ga.stay, chat: ga.chat, text }).catch(() => null);
+    const done = await post('/api/genieai', { do: 'ask', space: ga.data.space, listing: ga.listing, stay: ga.stay, chat: ga.chat, text }).catch(() => null);
     ga.busy = false; if (go$) go$.disabled = false;
     const wait = $('gapending');
     if (!done || !done.ok) { if (wait) wait.remove(); if (box && !ga.turns.length) render(); return gaNote(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true); }
@@ -184,14 +184,14 @@
     if (pick) { e.preventDefault(); return gaPick(pick.dataset.gapick); }
     if (e.target.closest('[data-gaclear]')) { gaKeep(); ga.listing = ''; ga.stay = ''; ga.stays = null; return render(); }
     const add = e.target.closest('[data-gaskill]');
-    if (add) { sk.draft = { name: '', when: add.dataset.gaskill, how: '' }; sk.form = true; sk.project = ga.project; return go(urlOf('skills')); }      // New skill, with what the guest wanted as when it applies
+    if (add) { sk.draft = { name: '', when: add.dataset.gaskill, how: '' }; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }      // New skill, with what the guest wanted as when it applies
     const li = e.target.closest('[data-gaw]');
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
     if (e.target.closest('[data-gaautosave]')) {
       const on = !!(document.querySelector('[data-gaauto]') || {}).checked, sureAt = Number((document.querySelector('[data-gasure]') || {}).value) || 85, say = $('gaautosay');
       if (on && !(await sure(Tx('SayHaveGenieAIAnswerGuestsByItself18ik', "Have Genie AI answer guests by itself?"), Tx('SayTurnItOn', "Turn it on"), gaAutoNote(sureAt)))) return;
-      const done = await post('/api/genieai', { do: 'auto', project: ga.data.project, on, sure: sureAt, confirmed: on }).catch(() => null);
+      const done = await post('/api/genieai', { do: 'auto', space: ga.data.space, on, sure: sureAt, confirmed: on }).catch(() => null);
       if (!done || !done.ok) { if (say) { say.hidden = false; say.className = 'exsay bad'; say.textContent = (done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); } return; }
       toast(on ? Tx('SayGenieAISendsByItselfNow4f60', "Genie AI sends by itself now") : Tx('SayGenieAISendsNothingByItselfNow7lyx', "Genie AI sends nothing by itself now"));
       return render();
@@ -201,7 +201,7 @@
   const gaAutoNote = sureAt => Tx('SayWhereASkillAnswersTheMessageNothingIsLeftFor2viz', "Where a skill answers the message, nothing is left for a person to do and it is at least {}% sure, its answer goes to the guest with nobody reading it first. Everything else still waits for you.", n(sureAt));
   document.addEventListener('change', e => {
     if (!e.target.matches) return;
-    if (e.target.matches('[data-gaproj]')) { Object.assign(ga, { project: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
+    if (e.target.matches('[data-gaspace]')) { Object.assign(ga, { space: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
     else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
     else if (e.target.matches('[data-gatell]')) gaTell(e.target);
   });

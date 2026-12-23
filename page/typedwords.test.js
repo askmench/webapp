@@ -10,7 +10,7 @@ const code = cut('  const question = path => {', '  // '), at = { hash: '' };
 const { question, typedAt, typedTo } = new Function('location', code + '; return { question, typedAt, typedTo };')(at);
 // a question that carries typed words sends all that follows its ? in a header, as it was
 same(question('/api/search?full=1&q=%2B1%20604%20555%200100'), ['/api/search', { 'x-asked': 'full=1&q=%2B1%20604%20555%200100' }]);
-same(question('/api/teams?find=genie'), ['/api/teams', { 'x-asked': 'find=genie' }]);
+same(question('/api/spaces?find=genie'), ['/api/spaces', { 'x-asked': 'find=genie' }]);
 same(question('/api/handle?name=Ann%20Lee'), ['/api/handle', { 'x-asked': 'name=Ann%20Lee' }]);
 // one that carries none goes as ever
 for (const p of ['/api/feed?before=2', '/api/search?q=', '/api/me', '/api/user/Shervin?tab=posts&type=3', '/api/x?seq=4']) same(question(p), [p, {}], p);

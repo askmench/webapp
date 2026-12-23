@@ -33,8 +33,8 @@ test('what is worth a look: cut short, repeated, unused', () => {
 test('it is wired where it must be', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), brief = read('brief.js');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694814.page.js'));
-  // Project Context: what those who ran a team wrote then, naming it, is told for a note that names the team or one under it, and is nobody's to switch off but theirs
-  assert.ok(!/SWITCHED = new Set\(\[[^\]]*'project'/.test(brief), 'a member does not switch off what their project sets');
+  // Space Context: what those who ran a space wrote then, naming it, is told for a note that names the space or one under it, and is nobody's to switch off but theirs
+  assert.ok(!/SWITCHED = new Set\(\[[^\]]*'space'/.test(brief), 'a member does not switch off what their space sets');
 });
 // Sources on an answer
 // Add any post to your context

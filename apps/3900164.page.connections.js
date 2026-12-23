@@ -137,7 +137,7 @@
     ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the ledger already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
   // What a pricing tool holds that no PMS connection of its company has brought in: it is left out, and named here so it can be looked into.
-  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisTeamHasBroughtTh93ob', "{} left out: no PMS connection of this team has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
+  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisSpaceHasBroughtT0bkd', "{} left out: no PMS connection of this space has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
     + k.missing.map(m => '<li><b>' + esc(m.name || '—') + '</b><span>' + esc([m.where, m.pms].filter(Boolean).join(' · ')) + '</span></li>').join('') + ((k.left || 0) > k.missing.length ? '<li><span>' + Hx('SayAndMore9k2r', "and {} more", (n(k.left - k.missing.length))) + '</span></li>' : '') + '</ul>';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
@@ -227,7 +227,7 @@
         : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov4wav', "On the ledger as {}: what it is called and every value above are private values there, shown here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
-    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6wka', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the team it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
+    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo9t1n', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the space it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
   // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right.
@@ -253,7 +253,7 @@
     const occ = '<span class="pmsoccn' + (x.occupancy !== null && x.market !== null && x.occupancy < x.market ? ' low' : '') + '">' + esc(pmsPct(x.occupancy)) + '</span>'
       + '<small>' + Hx('SayMarket9ovb', "market {}", esc(pmsPct(x.market))) + (x.mpi !== null ? ' ' + Hx('SayMPI0lgf', "· MPI {}", (esc(String(x.mpi)))) : '') + ' · ' + Hx('SayNext7Days807a', "next 7 days {}", esc(pmsPct(x.occupancy7))) + (x.adjusted ? ' · ' + Hx('SayAdjusted1fn7', "adjusted") : '') + '</small>';
     const who = x.listing ? '<a href="/@' + esc(x.listing.handle) + '" data-glance="@' + esc(x.listing.handle) + '"><b>' + esc(x.listing.title || x.name || '@' + x.listing.handle) + '</b></a> <small>@' + esc(x.listing.handle) + '</small>'
-      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsTeamBrough15rm', "not on the ledger: no PMS connection of its team brought it in") + '</small>';
+      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsSpaceBroug6b05', "not on the ledger: no PMS connection of its space brought it in") + '</small>';
     const pms = x.listing && (x.listing.active || x.listing.listed) ? '<span>' + esc((r.fields.Active || {}).name || '') + ' ' + (yes(x.listing.active) || esc(x.listing.active || '—')) + ' · ' + esc((r.fields.Listed || {}).name || '') + ' ' + (yes(x.listing.listed) || esc(x.listing.listed || '—')) + '</span>' : '';
     const tool = '<span>' + esc(x.app) + ': ' + (x.syncing ? Hx('SaySyncing0wlz', "syncing") : '<b class="bad">' + Hx('SayNotSyncing9s7d', "not syncing") + '</b>') + (x.hidden ? ' · ' + Hx('SayHidden3ijj', "hidden") : '') + (x.pushedAt ? ' · ' + Hx('SayPricesSent113k', "prices sent {}", esc(pmsAgo(x.pushedAt))) : '') + '</span>';
     const prices = x.base !== null || x.min !== null || x.max !== null ? '<span>' + [[f('BasePrice'), x.base], [f('MinPrice'), x.min], [f('MaxPrice'), x.max], [f('RecommendedBasePrice'), x.recommended]].filter(p => p[1] !== null).map(p => esc(p[0]) + ' ' + esc(pmsMoney(p[1]))).join(' · ') + (x.currency ? ' ' + esc(x.currency) : '') + '</span>' : '';
@@ -366,75 +366,75 @@
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
-    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '">'
-    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers8iix', "What this connection brings in is read by the members of this team too. Choose Personal to keep it to yourself.") + '</small></div>';
-  /* The teams a connection belongs to: one or more of those its maker opens, or none, which is theirs alone. A box for each, in
-     the tree they stand in, with how many people would read what the connection brings in: the team's own and those of the teams
-     above it (teams.js). In many teams, a field finds one, and the ones ticked are said over the list, where a press takes one
-     out. The home site's team stands for the whole platform, and says so. */
-  let pmsTeamList = [];
-  const pmsProjectsField = () => '<fieldset class="pmspj" data-pmspj><legend>' + esc(W('Workspaces')) + '</legend><div class="pmspjl" data-pmspjlist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div><small data-pmspjsay aria-live="polite"></small></fieldset>';
-  // `now`: the teams a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it
-  async function pmsProjectsFill(now = []) {
-    const at = document.querySelector('#dlg [data-pmspjlist]'); if (!at) return;
-    const r = await get('/api/teams?reads=1').catch(() => null), on = new Set(now.map(t => t.handle.toLowerCase())), list = r && r.ok ? r.list.filter(w => !w.shut && !w.archived) : null;
+    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheSpaceByItsName', "Search for the space by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheSpaceByItsName', "Search for the space by its name") + '">'
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers5h9u', "What this connection brings in is read by the members of this space too. Choose Personal to keep it to yourself.") + '</small></div>';
+  /* The spaces a connection belongs to: one or more of those its maker opens, or none, which is theirs alone. A box for each, in
+     the tree they stand in, with how many people would read what the connection brings in: the space's own and those of the spaces
+     above it (spaces.js). In many spaces, a field finds one, and the ones ticked are said over the list, where a press takes one
+     out. The home site's space stands for the whole platform, and says so. */
+  let pmsSpaceList = [];
+  const pmsSpacesField = () => '<fieldset class="pmssp" data-pmssp><legend>' + esc(W('Workspaces')) + '</legend><div class="pmsspl" data-pmssplist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div><small data-pmsspsay aria-live="polite"></small></fieldset>';
+  // `now`: the spaces a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it
+  async function pmsSpacesFill(now = []) {
+    const at = document.querySelector('#dlg [data-pmssplist]'); if (!at) return;
+    const r = await get('/api/spaces?reads=1').catch(() => null), on = new Set(now.map(t => t.handle.toLowerCase())), list = r && r.ok ? r.list.filter(w => !w.shut && !w.archived) : null;
     if (list) for (const t of now) if (!list.some(w => w.handle.toLowerCase() === t.handle.toLowerCase())) list.push(t);
     if (!document.body.contains(at)) return;
-    pmsTeamList = list || []; reachHeld.clear();
-    const say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(pmsTeamList.length));
+    pmsSpaceList = list || []; reachHeld.clear();
+    const say = Tx('SaySearchYourSpaces5g6f', "Search your {} spaces", n(pmsSpaceList.length));
     at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl9aq4', "They could not be read. The connection will be yours alone.") + '</span>'
       : !list.length ? '<span class="dim">' + Hx('SayYouBelongToNoneYetSoTheConnectionWillBeYours92lu', "You belong to none yet, so the connection will be yours alone.") + '</span>'
-      : list.map(w => '<label class="pmspji" style="--l:' + (w.depth || 0) + '" data-find="' + esc(projWords(w.name + ' ' + w.handle)) + '"><input type="checkbox" name="project" value="' + esc(w.handle) + '"' + (on.has(w.handle.toLowerCase()) ? ' checked' : '') + '>' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
-        + (w.under ? '<small class="pmspjup">' + esc(whoWay(w, list)) + '</small>' : '') + (w.everywhere ? '<small class="pmspjall">' + icon('globe') + ' ' + Hx('SayTheWholePlatformUsesIt3rqu', "the whole platform uses it") + '</small>' : '')
-        + (w.reach ? '<small class="wcnt">' + icon('user') + n(w.reach.in + w.reach.above) + '</small>' : '') + '</label>').join('') + '<span class="dim" data-pmspjnone hidden></span>';
-    if (pmsTeamList.length > PROJMANY) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmspjq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmspjon></div>');
-    pmsTeamsOn();
+      : list.map(w => '<label class="pmsspi" style="--l:' + (w.depth || 0) + '" data-find="' + esc(spaceWords(w.name + ' ' + w.handle)) + '"><input type="checkbox" name="space" value="' + esc(w.handle) + '"' + (on.has(w.handle.toLowerCase()) ? ' checked' : '') + '>' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
+        + (w.under ? '<small class="pmsspup">' + esc(whoWay(w, list)) + '</small>' : '') + (w.everywhere ? '<small class="pmsspall">' + icon('globe') + ' ' + Hx('SayTheWholePlatformUsesIt3rqu', "the whole platform uses it") + '</small>' : '')
+        + (w.reach ? '<small class="wcnt">' + icon('user') + n(w.reach.in + w.reach.above) + '</small>' : '') + '</label>').join('') + '<span class="dim" data-pmsspnone hidden></span>';
+    if (pmsSpaceList.length > SPACEMANY) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmsspq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmsspon></div>');
+    pmsSpacesOn();
   }
   // what the boxes say now: the ones ticked, over a long list, and who would read what the connection brings in
-  function pmsTeamsOn() {
-    const f = document.querySelector('#dlg [data-pmspj]'); if (!f) return;
-    const ps = [...f.querySelectorAll('input[name=project]:checked')].map(i => pmsTeamList.find(w => w.handle === i.value)).filter(Boolean), box = f.querySelector('[data-pmspjon]'), all = reachFor(ps, true, pmsTeamsOn), r = all && { ...all, n: all.n - all.site, site: 0 };      // (a site administrator reads a connection as anyone does: by a team they open)
-    if (box) box.innerHTML = ps.map(w => '<button type="button" class="pmschip" data-pmspjoff="' + esc(w.handle) + '" title="' + Hx('SayTakeOut', "Take out") + '">' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + esc(w.name) + icon('times') + '</button>').join('');
-    f.querySelector('[data-pmspjsay]').textContent = !ps.length ? Tx('SayOnlyYouReadWhatItBringsInTickATeamAndItsPeop447o', "Only you read what it brings in. Tick a team, and its people do too, with those of the teams above it.")
+  function pmsSpacesOn() {
+    const f = document.querySelector('#dlg [data-pmssp]'); if (!f) return;
+    const ps = [...f.querySelectorAll('input[name=space]:checked')].map(i => pmsSpaceList.find(w => w.handle === i.value)).filter(Boolean), box = f.querySelector('[data-pmsspon]'), all = reachFor(ps, true, pmsSpacesOn), r = all && { ...all, n: all.n - all.site, site: 0 };      // (a site administrator reads a connection as anyone does: by a space they open)
+    if (box) box.innerHTML = ps.map(w => '<button type="button" class="pmschip" data-pmsspoff="' + esc(w.handle) + '" title="' + Hx('SayTakeOut', "Take out") + '">' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + esc(w.name) + icon('times') + '</button>').join('');
+    f.querySelector('[data-pmsspsay]').textContent = !ps.length ? Tx('SayOnlyYouReadWhatItBringsInTickASpaceAndItsPeo2roo', "Only you read what it brings in. Tick a space, and its people do too, with those of the spaces above it.")
       : !r ? '' : r.n < 2 ? Tx('SayOnlyYouReadWhatItBringsIn', "Only you read what it brings in") : r.n === r.in ? Tx('SayPeopleReadWhatItBringsIn9m09', "{} people read what it brings in", n(r.n)) : Tx('SayPeopleReadWhatItBringsIn9de8', "{} people read what it brings in: {}", n(r.n), reachParts(r, ps.length === 1 ? ps[0].name : ''));
   }
-  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#dlg [data-pmspj] input[name=project]')) pmsTeamsOn(); });
-  document.addEventListener('click', e => { const b = e.target.closest('#dlg [data-pmspjoff]'), i = b && [...b.closest('[data-pmspj]').querySelectorAll('input[name=project]')].find(x => x.value === b.dataset.pmspjoff); if (i) i.click(); });
-  // the field over a long list: every team that holds what is typed, at any level, each with the teams it is under; Enter ticks the first
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#dlg [data-pmssp] input[name=space]')) pmsSpacesOn(); });
+  document.addEventListener('click', e => { const b = e.target.closest('#dlg [data-pmsspoff]'), i = b && [...b.closest('[data-pmssp]').querySelectorAll('input[name=space]')].find(x => x.value === b.dataset.pmsspoff); if (i) i.click(); });
+  // the field over a long list: every space that holds what is typed, at any level, each with the spaces it is under; Enter ticks the first
   document.addEventListener('input', e => {
-    if (!e.target.matches || !e.target.matches('#dlg [data-pmspjq]')) return;
-    const at = e.target.closest('[data-pmspj]').querySelector('[data-pmspjlist]'), words = projWords(e.target.value).split(/\s+/).filter(Boolean), none = at.querySelector('[data-pmspjnone]'); let left = 0;
+    if (!e.target.matches || !e.target.matches('#dlg [data-pmsspq]')) return;
+    const at = e.target.closest('[data-pmssp]').querySelector('[data-pmssplist]'), words = spaceWords(e.target.value).split(/\s+/).filter(Boolean), none = at.querySelector('[data-pmsspnone]'); let left = 0;
     at.classList.toggle('finding', words.length > 0);
-    for (const l of at.querySelectorAll('.pmspji')) { l.hidden = !words.every(w => l.dataset.find.includes(w)); if (!l.hidden) left++; }
-    none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", e.target.value.trim());
+    for (const l of at.querySelectorAll('.pmsspi')) { l.hidden = !words.every(w => l.dataset.find.includes(w)); if (!l.hidden) left++; }
+    none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoSpaceOfYoursIsNamedLike493l', "No space of yours is named like “{}”.", e.target.value.trim());
   });
-  document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#dlg [data-pmspjq]')) return; e.preventDefault(); const first = e.target.value.trim() && e.target.closest('[data-pmspj]').querySelector('.pmspji:not([hidden]) input'); if (first) first.click(); });
-  // The teams of a connection made before, chosen again from its row: the same boxes, with the ones it belongs to ticked
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#dlg [data-pmsspq]')) return; e.preventDefault(); const first = e.target.value.trim() && e.target.closest('[data-pmssp]').querySelector('.pmsspi:not([hidden]) input'); if (first) first.click(); });
+  // The spaces of a connection made before, chosen again from its row: the same boxes, with the ones it belongs to ticked
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-pmsteams]'); if (!b) return;
-    const c = pmsSeen && pmsSeen.connections.find(x => x.handle === b.dataset.pmsteams); if (!c) return;
-    dialog(c.name, coverIcon(c.cover, 'link'), pmsProjectsField() + dlgEnd(W('Save')), { pmsteamsform: c.handle });
-    const go = document.querySelector('#dlg form[data-pmsteamsform] button[type=submit]'); if (go) go.disabled = true;      // nothing is saved before the boxes say what is so
-    pmsProjectsFill(c.teams || []).then(() => { if (go && document.querySelector('#dlg form[data-pmsteamsform] input[name=project]')) go.disabled = false; });
+    const b = e.target.closest('[data-pmsspaces]'); if (!b) return;
+    const c = pmsSeen && pmsSeen.connections.find(x => x.handle === b.dataset.pmsspaces); if (!c) return;
+    dialog(c.name, coverIcon(c.cover, 'link'), pmsSpacesField() + dlgEnd(W('Save')), { pmsspacesform: c.handle });
+    const go = document.querySelector('#dlg form[data-pmsspacesform] button[type=submit]'); if (go) go.disabled = true;      // nothing is saved before the boxes say what is so
+    pmsSpacesFill(c.spaces || []).then(() => { if (go && document.querySelector('#dlg form[data-pmsspacesform] input[name=space]')) go.disabled = false; });
   });
   document.addEventListener('submit', async e => {
-    const f = e.target; if (!f.matches || !f.matches('form[data-pmsteamsform]')) return;
+    const f = e.target; if (!f.matches || !f.matches('form[data-pmsspacesform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    const handle = f.dataset.pmsteamsform, c = pmsSeen && pmsSeen.connections.find(x => x.handle === handle), name = c ? c.name : handle, was = ((c && c.teams) || []).map(t => t.handle), teams = [...f.querySelectorAll('input[name="project"]:checked')].map(i => i.value), called = teams.map(h => (pmsTeamList.find(w => w.handle === h) || { name: h }).name);
-    const send = (to, more) => post('/api/teams', { do: 'place', connection: handle, teams: to, ...more }).catch(() => null);
+    const handle = f.dataset.pmsspacesform, c = pmsSeen && pmsSeen.connections.find(x => x.handle === handle), name = c ? c.name : handle, was = ((c && c.spaces) || []).map(t => t.handle), spaces = [...f.querySelectorAll('input[name="space"]:checked')].map(i => i.value), called = spaces.map(h => (pmsSpaceList.find(w => w.handle === h) || { name: h }).name);
+    const send = (to, more) => post('/api/spaces', { do: 'place', connection: handle, spaces: to, ...more }).catch(() => null);
     sayIn(f, ''); go.disabled = true;
-    let r = await send(teams);
-    if (r && r.leaves && r.leaves.length) {      // a team it leaves is asked about before anything is written: who can no longer read it, and what else stops
+    let r = await send(spaces);
+    if (r && r.leaves && r.leaves.length) {      // a space it leaves is asked about before anything is written: who can no longer read it, and what else stops
       const from = r.leaves.map(t => t.name).join(', '), left = r.lost - r.names.length;
       const who = whoList([...r.names, ...(!left ? [] : !r.names.length ? [left === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(left))] : [left === 1 ? Tx('Say1Other8u7v', "1 other") : Tx('SayOthers21qn', "{} others", n(left))])]);
       if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", name, from), Tx('SayTakeItOut', "Take it out"), [r.lost ? Tx('SayCanNoLongerReadWhatItBringsIn6ikf', "{} can no longer read what it brings in.", who) : Tx('SayWhoeverReadsWhatItBringsInStillWill1c6c', "Whoever reads what it brings in still will."), r.platform ? Tx('SayEverySiteUsesItNowThatStops8he9', "Every site uses it now. That stops.") : '', Tx('SayWhatItBroughtInStaysOnTheLedger15zg', "What it brought in stays on the ledger.")].filter(Boolean).join(' ')))) { go.disabled = false; return; }
-      r = await send(teams, { confirmed: true });
+      r = await send(spaces, { confirmed: true });
     }
     go.disabled = false;
     if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     $('dlg').close(); render(); if (r.already) return;
-    toast((teams.length ? Tx('SayBelongsTo6se6', "{} belongs to {}", name, whoList(called)) : Tx('SayIsYoursAlone63q3', "{} is yours alone", name)) + (r.gained ? '. ' + (r.gained === 1 ? Tx('Say1MorePersonReadsWhatItBringsIn67hb', "1 more person reads what it brings in") : Tx('SayMorePeopleReadWhatItBringsIn4q9e', "{} more people read what it brings in", n(r.gained))) : ''),
+    toast((spaces.length ? Tx('SayBelongsTo6se6', "{} belongs to {}", name, whoList(called)) : Tx('SayIsYoursAlone63q3', "{} is yours alone", name)) + (r.gained ? '. ' + (r.gained === 1 ? Tx('Say1MorePersonReadsWhatItBringsIn67hb', "1 more person reads what it brings in") : Tx('SayMorePeopleReadWhatItBringsIn4q9e', "{} more people read what it brings in", n(r.gained))) : ''),
       async () => { const back = await send(was, { confirmed: true }); toast(back && back.ok ? Tx('SayIsAsItWas7dfy', "{} is as it was", name) : (back && back.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); render(); }, Tx('SayUndo', "Undo"));
   });
   let pmsCoAsked = 0;
@@ -442,10 +442,10 @@
     const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
     const r = await get('/api/pms/companies?q=' + encodeURIComponent(input.value.trim())).catch(() => null);
     if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
-    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheTeamsCouldNotBeRead', "The teams could not be read")) + '</p>'; return; }
+    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheSpacesCouldNotBeRead', "The spaces could not be read")) + '</p>'; return; }
     list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
         + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItAnAdministratorPlacesYouUn7trb', "You do not belong to it: an administrator places you under it first")) + '</small></span></button>').join('')
-      : '<p class="hint">' + (r.typed ? Hx('SayNoTeamIsCalledThatMakeOneInTeamsOrChoosePers43jg', "No team is called that. Make one in Teams, or choose Personal.") : Hx('SayTypeTheNameOfTheTeamTheOnesYouBelongToAreOff8mpp', "Type the name of the team. The ones you belong to are offered first.")) + '</p>';
+      : '<p class="hint">' + (r.typed ? Hx('SayNoSpaceIsCalledThatMakeOneInSpacesOrChoosePe0x60', "No space is called that. Make one in Spaces, or choose Personal.") : Hx('SayTypeTheNameOfTheSpaceTheOnesYouBelongToAreOf9mwu', "Type the name of the space. The ones you belong to are offered first.")) + '</p>';
   }
   document.addEventListener('input', e => {
     const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (!input) return;
@@ -507,7 +507,7 @@
     const f = e.target; if (!f.matches('form[data-pmscoform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheTeamAndChooseIt', "Search for the team and choose it"));
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheSpaceAndChooseIt', "Search for the space and choose it"));
     sayIn(f, ''); go.disabled = true;
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
@@ -619,7 +619,7 @@
         ? Hx('SayHasBeenRequestedAndItsConnectorIsNotBuiltYet9a8y', "{} has been requested and its connector is not built yet. Your request joins the others: this connection starts working once it is built.", esc(p.name))
         : Hx('SayIsNotConnectedToMenchYetYoursWouldBeTheFirst5j04', "{} is not connected to Mench yet. Yours would be the first request: it goes to an administrator to review and have its connector built. This connection then starts working.", esc(p.name))) + '</span></p>')
       + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Hx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
-      + pmsProjectsField()
+      + pmsSpacesField()
       + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
@@ -632,7 +632,7 @@
           : Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name))) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as a private value. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptAsAPrivateValueAsSoonAsItI7uqd', "What you enter is kept as a private value as soon as it is sent, for when the connector is built. It is not tried with {} until then, so a mistake in it will not show before.", esc(p.name)) + '</p>')
       + dlgEnd(verb), { pmsform: p.handle });
-    pmsProjectsFill();
+    pmsSpacesFill();
   }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('form[data-pmsform]')) return;
@@ -640,7 +640,7 @@
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
     if (!f.name.value.trim()) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the connection a name"));
-    const projects = [...f.querySelectorAll('input[name="project"]:checked')].map(i => i.value);      // none ticked: the member's own
+    const spaces = [...f.querySelectorAll('input[name="space"]:checked')].map(i => i.value);      // none ticked: the member's own
     if ([...f.querySelectorAll('[data-field][required]')].some(i => !i.value.trim())) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
     sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySendingYourRequest1lgj', "Sending your request…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
@@ -649,7 +649,7 @@
       if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
       const permissions = {}; for (const sel of f.querySelectorAll('select[name=perm]')) permissions[sel.dataset.kind] = sel.value;      // what it may do with each kind its app holds
       const today = new Date(), day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');      // the member's own day: a first request is reviewed the day it was made
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), projects, values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), spaces, values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors

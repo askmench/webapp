@@ -6,7 +6,7 @@
      channel, to what needs attention, and puts it in order.
 
      What each channel is expected of (portfolio.js, planOf): under each channel's name a box, ticked from the start for
-     every channel the connections brought in and unticked for the project the member is in when it should not count; a
+     every channel the connections brought in and unticked for the space the member is in when it should not count; a
      ticked channel is expected on every listing that qualifies, and a missing one counts against the score. A cell is N/A
      by itself where the channel takes none of the listing's room types. Cells are pressed to pick them, as many as wanted,
      and a bar at the foot changes them all at once: automatic, not applicable (it counts nowhere) or applicable. Resting
@@ -49,7 +49,7 @@
   const chLiveSaid = l => !l ? '' : l.n ? Tx('SayLiveRatingOutOfFromReviews0tbm', "Live rating {}% ({} out of {}), from {} reviews", chLivePct(l), l.rating, l.of, n(l.n)) : Tx('SayNoReviewsYetOnItsLivePage', "No reviews yet on its live page");
   const chState = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const chOf = name => (chx.data.channels || []).find(c => c.name === name) || { name, id: 0 };
-  // a column counts unless its channel is unticked for the project
+  // a column counts unless its channel is unticked for the space
   const chCounts = name => chOf(name).on !== false;
   // why a cell is N/A: set by hand, or the channel's rule (the room types it takes, and the listing's)
   const chNaWhy = (x, name, e) => e.na === 'set' ? Tx('SayNotApplicableSetByHand382l', "Not applicable: set by hand") : e.na === 'unset' ? Tx('SayNotApplicableItWasNeverSetUpOnWhichThePMSCal3ekn', "Not applicable: it was never set up on {}, which the PMS calls disconnected", chName(name)) : Tx('SayNotApplicableTakesOnlyAndThisListingIs025g', "Not applicable: {} takes only {}, and this listing is {}", chName(name), (chOf(name).takes || []).join(', '), x.room || Tx('SayAnotherRoomType9s8a', "another room type"));
@@ -263,7 +263,7 @@
           // its page address, given here where the PMS gives none
           + (it.nopage && r.can ? '<form class="chpage" data-chpage="' + esc(x.h) + '" data-chname="' + esc(it.name) + '"><input class="field" type="url" name="url" aria-label="' + esc(Tx('SayItsPageAddressOn1j13', "Its page address on {}", chName(it.name))) + '" required><button type="submit" class="btn small">' + Hx('SaySave', "Save") + '</button></form>' : '')
           + '</span></li>').join('') + '</ul></li>').join('') + '</ul>'
-      // one press makes a task of each that has none open yet: given to the member, in their Channels project, with no due
+      // one press makes a task of each that has none open yet: given to the member, in their Channels space, with no due
       // date; those made before and still open are not made again
       + '<div class="col"><button type="button" class="btn" data-chneedtasks' + (fresh && r.can ? '' : ' disabled') + '>' + icon('check') + ' ' + (!fresh ? Hx('SayEveryOneHasATaskOpen', "Every one has a task open") : total === fresh ? Hx('SayCreateAllOfTheseIntoTasks', "Create all of these into tasks") : fresh === 1 ? Hx('SayCreateATaskForThe1WithoutOne2b3l', "Create a task for the 1 without one") : Hx('SayCreateTasksForTheWithoutOne53oc', "Create tasks for the {} without one", n(fresh))) + '</button>'
       + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button><button type="button" class="btn line" data-chneedpick' + (total ? '' : ' disabled') + '>' + (total === 1 ? Hx('SayPickThisCell', "Pick this cell") : Hx('SayPickTheseCells44gq', "Pick these {} cells", n(total))) + '</button></div></div>';
@@ -288,7 +288,7 @@
         make.disabled = true; make.innerHTML = Hx('SayCreatingTheTasks5vh0', "Creating the tasks…");
         const got = await post('/api/listingchannels', { do: 'tasks', cells: items.filter(z => !z.it.task).map(z => ({ listing: z.x.h, channel: chOf(z.it.name).id })) }).catch(() => null);
         if (!got || !got.ok) { make.disabled = false; make.innerHTML = Hx('SayCreateAllOfTheseIntoTasks', "Create all of these into tasks"); return toast((got && got.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-        end(); toast((got.made === 1 ? Tx('Say1TaskMade09g3', "1 task made") : Tx('SayTasksMade2yrf', "{} tasks made", n(got.made))) + (got.workspace ? ' · ' + Tx('SayInChannelsGivenToYou1mj5', "in Channels, given to you") : ''), urlOf('tasks'), Tx('SayOpenTasks3290', "Open Tasks"));
+        end(); toast((got.made === 1 ? Tx('Say1TaskMade09g3', "1 task made") : Tx('SayTasksMade2yrf', "{} tasks made", n(got.made))) + (got.space ? ' · ' + Tx('SayInChannelsGivenToYou1mj5', "in Channels, given to you") : ''), urlOf('tasks'), Tx('SayOpenTasks3290', "Open Tasks"));
         return chReload();
       }
       if (!ev.target.closest('[data-chneedpick]')) return;

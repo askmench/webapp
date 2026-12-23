@@ -85,12 +85,12 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(on ? Tx('SayThisSiteUsesItNow', "This site uses it now") : Tx('SayThisSiteNoLongerUsesIt', "This site no longer uses it")); render();
   });
-  // The teams a connection belongs to, on its row: a press chooses them again. The first by its name and how many more; on a
-  // phone, how many. One somebody else made says the teams its reader opens it through, and is not theirs to change
-  const pmsTeams = (c, shared) => {
-    const ts = c.teams || [], say = ts.length ? ts.map(t => t.name).join(', ') : W('NewNoteJustMe'), tip = ' title="' + esc(W('Workspaces') + ': ' + say) + '" aria-label="' + esc(W('Workspaces') + ': ' + say) + '"';
+  // The spaces a connection belongs to, on its row: a press chooses them again. The first by its name and how many more; on a
+  // phone, how many. One somebody else made says the spaces its reader opens it through, and is not theirs to change
+  const pmsSpaces = (c, shared) => {
+    const ts = c.spaces || [], say = ts.length ? ts.map(t => t.name).join(', ') : W('NewNoteJustMe'), tip = ' title="' + esc(W('Workspaces') + ': ' + say) + '" aria-label="' + esc(W('Workspaces') + ': ' + say) + '"';
     const in$ = (ts.length ? pic('Workspaces', 'user-group') : icon('user')) + '<b>' + esc(ts.length ? ts[0].name : say) + '</b>' + (ts.length > 1 ? '<small>+' + n(ts.length - 1) + '</small>' : '') + (ts.length ? '<small class="pmstn">' + n(ts.length) + '</small>' : '');
-    return !shared && !c.company ? '<span></span>' : shared ? '<span class="pmstm"' + tip + '>' + in$ + '</span>' : '<button type="button" class="pmstm" data-pmsteams="' + esc(c.handle) + '" aria-haspopup="dialog"' + tip + '>' + in$ + '</button>'; };
+    return !shared && !c.company ? '<span></span>' : shared ? '<span class="pmstm"' + tip + '>' + in$ + '</span>' : '<button type="button" class="pmstm" data-pmsspaces="' + esc(c.handle) + '" aria-haspopup="dialog"' + tip + '>' + in$ + '</button>'; };
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
     // Sync: where its app is read and something is set to sync
@@ -101,11 +101,11 @@
     const meta = '<p class="pmsm"><a href="/@' + h + '" data-glance="@' + h + '">@' + h + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>' + holds;
     const details = shared
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
-      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByYouReadWhatItBroughtInBecauseItBe76f9', "Connected by {}. You read what it brought in because it belongs to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), c.teams && c.teams.length ? whoList(c.teams.map(pmsAt)) : Hx('SayATeam1lju', "a team")) + '</p>'
+      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByYouReadWhatItBroughtInBecauseItBe76f9', "Connected by {}. You read what it brought in because it belongs to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), c.spaces && c.spaces.length ? whoList(c.spaces.map(pmsAt)) : Hx('SayASpace2d58', "a space")) + '</p>'
         + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>')
       : meta
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
-      + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoTeamYetAConnectionIsPlace0ib6', "This connection has no team yet. A connection is placed under its site, its team and you before it brings anything in, so the team comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
+      + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoSpaceYetAConnectionIsPlac9nh8', "This connection has no space yet. A connection is placed under its site, its space and you before it brings anything in, so the space comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
       + (!c.reads ? '<p class="pmsrun">' + icon(c.decided === 'approved' ? 'circle-check' : c.decided === 'declined' ? 'circle-xmark' : 'lock') + ' <span>' + (c.decided === 'approved'
           ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: an administrator approved the connector for {}, and it is being built. This connection starts working by itself once it is. What you entered is kept on the ledger as private values.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
@@ -120,7 +120,7 @@
         + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run && c.run.how !== 'sync' && (c.run.state === 'running' || Date.now() - new Date(c.run.finished || 0).getTime() < 9e5) ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle)) : '') + '</div>');
     return '<article class="pmsc' + (open ? ' open' : '') + '" ' + (shared ? 'data-pmsshared' : 'data-pmsconn') + '="' + h + '" data-pmskey="' + esc(key) + '"><div class="pmsl pmslt">'
       + '<span class="pmsnm"><a class="pmsln" href="/@' + h + '" data-glance="@' + h + '"><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><b>' + esc(c.name) + '</b></a><span class="pmsls">' + esc(c.pms ? c.pms.name : '') + '</span></span>'
-      + '<span class="pmsst" data-pmsstate>' + pmsMark(c, undefined, shared) + '</span>' + pmsTeams(c, shared) + '<span class="pmswhen">' + pmsWhen(c) + '</span>'
+      + '<span class="pmsst" data-pmsstate>' + pmsMark(c, undefined, shared) + '</span>' + pmsSpaces(c, shared) + '<span class="pmswhen">' + pmsWhen(c) + '</span>'
       + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };
@@ -157,14 +157,14 @@
     const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
     const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
     // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-    const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite0p1a', "You are on {}. A connection made here belongs to this site for good, and imports for a team you choose when you make it. The connection is placed under three sources: this site ({}), that team, and you ({}). Everything it brings in is placed under the connection alone. The members of the team read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
+    const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite90oi', "You are on {}. A connection made here belongs to this site for good, and imports for a space you choose when you make it. The connection is placed under three sources: this site ({}), that space, and you ({}). Everything it brings in is placed under the connection alone. The members of the space read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
     // what the companies this member belongs to brought in through other members' connections: read here, nothing else
     const sharedCard = c => pmsCard(c, r, true);
-    const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourTeams', "From your teams") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
+    const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your spaces") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
     if (r && r.ready) pmsSeen = r;
     if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
     if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
-      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo5v4a', "Connecting and importing are for administrators for now. What your teams brought in is yours to read.") + '</p>' : '');
+      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2gp0', "Connecting and importing are for administrators for now. What your spaces brought in is yours to read.") + '</p>' : '');
     pmsSeen = r;
     for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open

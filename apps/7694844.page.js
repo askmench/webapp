@@ -1,14 +1,14 @@
   /* Share Results (apps/7694844.js): a chat, an answer or a whole run shared as a copy of the member's own, with only them,
-     a project, named people, whoever has its link or everyone, with or without the context behind it. What would be in the
+     a space, named people, whoever has its link or everyone, with or without the context behind it. What would be in the
      copy, what is left out and who will read it are shown before anything is written; widening who can read something is
      asked once more; taking a share back removes the copy. A link opens one copy to somebody with no account until it is
      taken back, and a copy is kept as a Word file, or as a PDF by the browser's own print. Everything the page shows is
      drawn from `sr`, since the page is drawn again each time the ledger moves. */
-  const sr = { data: null, pre: null, busy: false, said: '', form: { from: '', scope: 'chat', to: 'me', project: '', people: '', context: false } };
+  const sr = { data: null, pre: null, busy: false, said: '', form: { from: '', scope: 'chat', to: 'me', space: '', people: '', context: false } };
   const srUrl = token => location.origin + '/shared/' + token;
   const srFiles = args => { const at = as => '/api/shareresults/copy?' + new URLSearchParams({ ...args, as, tz: new Date().getTimezoneOffset() });      // a copy to keep: Word, or a page that opens the browser's own print window, where it is saved as a PDF
     return '<a class="btn small line" href="' + esc(at('word')) + '" download>' + icon('file-lines') + ' ' + Hx('SayWord', "Word") + '</a> <a class="btn small line" href="' + esc(at('page')) + '" target="_blank" rel="noopener">' + icon('print') + ' ' + Hx('SayPDFOrPrint9imm', "PDF or print") + '</a>'; };
-  const srTo = x => x.to === 'me' ? Tx('SayOnlyYou', "Only you") : x.to === 'link' ? Tx('SayAnyoneWithItsLink', "Anyone with its link") : x.to === 'everyone' ? Tx('SayEveryone', "Everyone") : (x.names || []).join(', ') || (x.to === 'project' ? Tx('SayATeam', "A team") : Tx('SayNamedPeople', "Named people"));
+  const srTo = x => x.to === 'me' ? Tx('SayOnlyYou', "Only you") : x.to === 'link' ? Tx('SayAnyoneWithItsLink', "Anyone with its link") : x.to === 'everyone' ? Tx('SayEveryone', "Everyone") : (x.names || []).join(', ') || (x.to === 'space' ? Tx('SayASpace', "A space") : Tx('SayNamedPeople', "Named people"));
   function srPre(p) {
     return '<div class="agnew kspre srpre"><h2 class="sec"><span>' + Hx('SayToBeShared', "To be shared") + '</span></h2>'
       + '<p class="ksn"><b>' + esc(p.title || '#' + p.from) + '</b></p>'
@@ -29,8 +29,8 @@
       + (sr.pre ? srPre(sr.pre) : '<form class="agnew srnew" data-srread novalidate><h2 class="sec"><span>' + Hx('SayShareSomething', "Share something") + '</span></h2>'
         + fl('srfrom', Tx('SayWhatToShare', "What to share"), '<input class="field" id="srfrom" name="from" maxlength="62" autocomplete="off" placeholder="#" value="' + esc(f.from) + '">', Hx('SayTheHashtagOfANoteAnAnswerOrAnyNoteOfAChatOrA2mob', "The #hashtag of a note: an answer, or any note of a chat or a run."))
         + fl('srscope', W('ShareHowMuch'), '<select class="field" id="srscope" name="scope">' + menuOpts('ShareHowMuch', f.scope) + '</select>')
-        + fl('srto', W('ShareWith'), '<select class="field" id="srto" name="to">' + menuPairs('ShareWith').filter(([k]) => k !== 'project' || d.projects.length).map(([k, name]) => opt(k, f.to, name)).join('') + '</select>')
-        + '<div data-srproject' + (f.to === 'project' ? '' : ' hidden') + '>' + fl('srproject', Tx('SayWhichTeam', "Which team"), '<select class="field" id="srproject" name="project">' + d.projects.map(p => opt(p.handle, f.project, esc(p.name))).join('') + '</select>', Hx('SayItsMembersCanReadTheCopy68yg', "Its members can read the copy.")) + '</div>'
+        + fl('srto', W('ShareWith'), '<select class="field" id="srto" name="to">' + menuPairs('ShareWith').filter(([k]) => k !== 'space' || d.spaces.length).map(([k, name]) => opt(k, f.to, name)).join('') + '</select>')
+        + '<div data-srspace' + (f.to === 'space' ? '' : ' hidden') + '>' + fl('srspace', Tx('SayWhichSpace', "Which space"), '<select class="field" id="srspace" name="space">' + d.spaces.map(p => opt(p.handle, f.space, esc(p.name))).join('') + '</select>', Hx('SayItsMembersCanReadTheCopy68yg', "Its members can read the copy.")) + '</div>'
         + '<div data-srpeople' + (f.to === 'people' ? '' : ' hidden') + '>' + fl('srpeople', Tx('SayTheirHandles6v4w', "Their @handles"), '<input class="field" id="srpeople" name="people" autocomplete="off" placeholder="@" value="' + esc(f.people) + '">', Hx('SayUpToWithASpaceBetweenThem81tt', "Up to {}, with a space between them.", n(d.most.people))) + '</div>'
         + '<label class="srck"><input type="checkbox" name="context"' + (f.context ? ' checked' : '') + '> <span>' + Hx('SayWithTheContextBehindIt', "With the context behind it") + '</span></label>'
         + '<p class="hint">' + Hx('SayTheCopyThenLeadsToTheContextNotesTheAnswersW3ciy', "The copy then leads to the context notes the answers were told, where those are open to everyone. Context with a limit on it is never shared.") + '</p>'
@@ -50,14 +50,14 @@
     document.title = W('ShareResults') + ' | ' + SITE.name;
     const r = await get('/api/shareresults').catch(e => ({ ok: false, error: e.message }));
     if (!r || !r.ok) return appHead('ShareResults') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
-    sr.data = r; if (!sr.form.project && r.projects[0]) sr.form.project = r.projects[0].handle;
+    sr.data = r; if (!sr.form.space && r.spaces[0]) sr.form.space = r.spaces[0].handle;
     return srHtml(r);
   };
   const srAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
   const srSend = async body => { const r = await post('/api/shareresults', body).catch(() => null); if (!r || (!r.ok && !r.ask)) return { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; return r; };
-  const srBody = () => { const f = sr.form; return { from: f.from, scope: f.scope, context: f.context, to: { kind: f.to, project: f.project, people: f.people } }; };
-  document.addEventListener('change', e => { const f = e.target.id === 'srto' ? e.target.closest('form[data-srread]') : null; if (!f) return;      // the audience chosen shows what it needs: a project, or names
-    f.querySelector('[data-srproject]').hidden = e.target.value !== 'project'; f.querySelector('[data-srpeople]').hidden = e.target.value !== 'people'; });
+  const srBody = () => { const f = sr.form; return { from: f.from, scope: f.scope, context: f.context, to: { kind: f.to, space: f.space, people: f.people } }; };
+  document.addEventListener('change', e => { const f = e.target.id === 'srto' ? e.target.closest('form[data-srread]') : null; if (!f) return;      // the audience chosen shows what it needs: a space, or names
+    f.querySelector('[data-srspace]').hidden = e.target.value !== 'space'; f.querySelector('[data-srpeople]').hidden = e.target.value !== 'people'; });
   document.addEventListener('click', async e => {
     const cancel = e.target.closest('[data-srcancel]'), go = e.target.closest('[data-srgo]'), rm = e.target.closest('[data-srremove]'), cp = e.target.closest('[data-srcopy]'), ln = e.target.closest('[data-srlink]');
     if (!sr.data || !(cancel || go || rm || cp || ln)) return;
@@ -87,7 +87,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-srread]') ? e.target : null; if (!f) return;
     e.preventDefault(); if (!sr.data || sr.busy) return;
-    sr.form = { from: f.elements.from.value.trim(), scope: f.elements.scope.value, to: f.elements.to.value, project: f.elements.project ? f.elements.project.value : '', people: f.elements.people.value.trim(), context: f.elements.context.checked };
+    sr.form = { from: f.elements.from.value.trim(), scope: f.elements.scope.value, to: f.elements.to.value, space: f.elements.space ? f.elements.space.value : '', people: f.elements.people.value.trim(), context: f.elements.context.checked };
     if (!sr.form.from) return f.elements.from.focus();
     sr.busy = true; const r = await srSend({ do: 'read', ...srBody() }); sr.busy = false;
     if (!r.ok) sr.said = r.error; else { sr.said = ''; sr.pre = r; }

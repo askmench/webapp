@@ -1,8 +1,8 @@
 // The store of what connections brought in reads its small part first (portfolio.js, FIRST). A stand-in ledger that
 // takes its time: the people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000
 // and 600 objects).
-const assert = require('assert'), teams = require('./teams');
-teams.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
+const assert = require('assert'), spaces = require('./spaces');
+spaces.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
 // what the ledger says where a booking stands, how a listing is built and what a booking site means by its words (bookings.js, theirwords.js)
 require('./bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
 require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na listing is live: active, live, listed, completed, connected\na listing is off: inactive, unlist*, not listed, notlisted, error*, disconnect*, reject*, paus*');
@@ -51,9 +51,9 @@ function make() {
     for (const w of ['INACTIVE', 'unlisted', 'Not listed', 'ERROR', 'disconnected', 'Rejected', 'paused']) assert.strictEqual(says(w), 'off', w);
     for (const w of ['pending', 'PENDING_REVIEW', 'in review', 'syncing']) assert.strictEqual(says(w), 'attention', w);
   });
-  await test('Genie is switched by whoever made the connection and whoever runs a team it is shared with, and by nobody who only reads it', async () => {
-    const conns = [{ id: 11, workspaces: [50] }, { id: 12, own: true, workspaces: [] }, { id: 13, workspaces: [51] }], may = async id => require('./portfolio').theirs(conns, await teams.of({ id })).map(c => c.id);
-    assert.deepStrictEqual(await may(1), [11, 12], 'runs the team, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the team reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
+  await test('Genie is switched by whoever made the connection and whoever runs a space it is shared with, and by nobody who only reads it', async () => {
+    const conns = [{ id: 11, spaces: [50] }, { id: 12, own: true, spaces: [] }, { id: 13, spaces: [51] }], may = async id => require('./portfolio').theirs(conns, await spaces.of({ id })).map(c => c.id);
+    assert.deepStrictEqual(await may(1), [11, 12], 'runs the space, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the space reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
   // Genie AI: what it is told of a property and a stay, by who the guest is
@@ -93,10 +93,10 @@ function make() {
     assert.deepStrictEqual(lets(soon), [true, true, true]); assert.deepStrictEqual([soon.s.get('Key code'), soon.p.get('Check-in instructions')], ['4321', 'The lockbox is by the side door.']);
     assert.deepStrictEqual(lets(during), [true, true, true]);
     assert.deepStrictEqual(lets(after), [false, false, false], 'once the stay is over'); assert.strictEqual(after.s.get('Paid so far'), '900');
-    // the team's own is told to nobody
+    // the space's own is told to nobody
     for (const t of [nobody, told('Inquiry', '2026-12-16', '2026-12-19'), before, soon, during, after]) for (const w of ['700', 'mess', 'Complained', 'Owner is away', 'linen', 'VIP owner', '210']) assert.ok(!t.all.includes(w), w);
   });
-  await test('a custom field a project chose is told to whom its tier says, and to nobody under a word that is no tier', async () => {
+  await test('a custom field a space chose is told to whom its tier says, and to nobody under a word that is no tier', async () => {
     const at = (booked, phase) => ({ booked, phase });
     assert.deepStrictEqual(['anyone', 'confirmed', 'near', 'off', '', 'everyone'].map(t => G.may(t, at(false, ''))), [true, false, false, false, false, false]);
     assert.deepStrictEqual(['anyone', 'confirmed', 'near'].map(t => G.may(t, at(true, 'before'))), [true, true, false]);

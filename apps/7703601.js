@@ -16,7 +16,7 @@
        anything else    words to read on the way (the notes)
    Full Name is not asked: the order is written as the member who places it.
 
-   An order is one post, written as the member, limited to the project it is for, that leads to the posts of the tree it
+   An order is one post, written as the member, limited to the space it is for, that leads to the posts of the tree it
    answers, each with what was given there:
        Supply order for <the property>
        <the custom order, if any, a line each>
@@ -24,11 +24,11 @@
        #<the delivery chosen> <the day it is for>
        #<an item> <how many>                    (each item asked for, in the form's order)
        #<the custom order's step>               (when one was written)
-       ;@<the project>, and @OnlyThisTeam: it is about one of the project's own properties, and goes no further (teams.js)
+       ;@<the space>, and @OnlyThisSpace: it is about one of the space's own properties, and goes no further (spaces.js)
    So each item's post holds every order that asked for it, with how many. */
 'use strict';
 const Sx = require('../say');
-const teams = require('../teams');
+const spaces = require('../spaces');
 
 const N = Number;
 const ROOT = 'SupplyOrderForm';
@@ -72,7 +72,7 @@ function shapeOf(root, kids, cards, asks, refs, marks) {
   return steps;
 }
 
-module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, CARD, log = () => {}, readForm = null }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, CARD, log = () => {}, readForm = null }) => {
   const Say = pub.Say;
   // the tree's first post: the post #SupplyOrderForm was born as, whatever it is named today
   async function rootId() {
@@ -115,20 +115,20 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, C
     return out;
   }
 
-  // the projects a member belongs to whose connections bring listings in: the ones an order can be for
-  async function projectsOf(me) {
+  // the spaces a member belongs to whose connections bring listings in: the ones an order can be for
+  async function spacesOf(me) {
     const out = [];
-    for (const p of (await teamsApp.mine(me)).filter(t => t.connections.length)) {
+    for (const p of (await spacesApp.mine(me)).filter(t => t.connections.length)) {
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
       const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile
-      if (has && !(has.rows || []).length) continue;            // a project whose connections bring no Genie property in (MENCH's: AWS, PayPal)
+      if (has && !(has.rows || []).length) continue;            // a space whose connections bring no Genie property in (MENCH's: AWS, PayPal)
       out.push({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, conns });
     }
     return out;
   }
 
-  // orders: posts that lead to one of the delivery's answers. `who`: the member's own; `project`: every one limited to it
-  async function orders(f, { who = 0, project = 0, listings = [] } = {}) {
+  // orders: posts that lead to one of the delivery's answers. `who`: the member's own; `space`: every one limited to it
+  async function orders(f, { who = 0, space = 0, listings = [] } = {}) {
     const choice = f.steps.find(s => s.kind === 'choice');
     const opts = new Map(), stepOf = new Map();
     for (const s of f.steps) if (s.hashtag) stepOf.set(s.hashtag.toLowerCase(), s);
@@ -140,7 +140,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, C
       FROM mench.posts p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1) AND p.id <> ALL($6::bigint[])
         AND EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = p.id AND o.type = $3 AND o.post_out = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)
         AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $4 AND j.user_out IS NULL AND j.post_out IS NULL))
-      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, project, [MENTION, NEXT], f.ids || []]);
+      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, space, [MENTION, NEXT], f.ids || []]);
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
     const posts = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
@@ -159,29 +159,29 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, C
     });
   }
 
-  // GET /api/supplyorders: the form, the projects an order can be for, the properties of the one chosen, the member's orders
+  // GET /api/supplyorders: the form, the spaces an order can be for, the properties of the one chosen, the member's orders
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const f = await form();
-    if (!f) return { ok: true, ready: false, projects: [], steps: [] };
-    const projects = await projectsOf(me), want = String(query.project || '').replace(/^@/, '').toLowerCase();
-    const pick = projects.find(p => p.handle.toLowerCase() === want) || projects[0] || null;
+    if (!f) return { ok: true, ready: false, spaces: [], steps: [] };
+    const spaces = await spacesOf(me), want = String(query.space || '').replace(/^@/, '').toLowerCase();
+    const pick = spaces.find(p => p.handle.toLowerCase() === want) || spaces[0] || null;
     const list = pick ? await portfolio.genieChoices(me, pick.conns, { next: true }) : { rows: [] };
     const listings = list && list.rows ? list.rows : [];
-    return { ok: true, ready: true, form: f.steps, projects: projects.map(({ id, conns, ...p }) => p), project: pick ? pick.handle : '',
+    return { ok: true, ready: true, form: f.steps, spaces: spaces.map(({ id, conns, ...p }) => p), space: pick ? pick.handle : '',
       loading: list === null || undefined, checkouts: list && list.checkouts, listings,
-      mine: await orders(f, { who: me.id, listings }), all: pick && pick.runs ? await orders(f, { project: pick.id, listings }) : undefined,
+      mine: await orders(f, { who: me.id, listings }), all: pick && pick.runs ? await orders(f, { space: pick.id, listings }) : undefined,
       today: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()) };
   }
 
-  // POST /api/supplyorders { project, listing, delivery, items: { hashtag: count }, custom }: one order, written as the member
+  // POST /api/supplyorders { space, listing, delivery, items: { hashtag: count }, custom }: one order, written as the member
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const f = await form();
     if (!f) throw new Say(Sx('SaySupplyOrdersIsNotReadyOnThisSiteYet19jc', "Supply Orders is not ready on this site yet"));
-    const projects = await projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase();
-    const p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
+    const mine = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase();
+    const p = mine.find(x => x.handle.toLowerCase() === want);
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
     const list = await portfolio.genieChoices(me, p.conns, { next: true });
     if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);
@@ -210,9 +210,9 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, C
     if (custom.length && !customStep) throw new Say(Sx('SayThisFormTakesNoCustomOrder', "This form takes no custom order"));
     if (!items.length && !custom.length) throw new Say(Sx('SayEnterHowManyOfAtLeastOneItemOrWriteACustomOr62n9', "Enter how many of at least one item, or write a custom order"));
     const text = [inert(Sx('SaySupplyOrderFor9brh', "Supply order for {}", l.t)), ...custom, '', '@' + l.h, '#' + o.hashtag + ' ' + when,
-      ...items.map(([s, v]) => '#' + s.hashtag + ' ' + v), ...(custom.length ? ['#' + customStep.hashtag] : []), ...[teams.held().marks.kept].filter(Boolean), ';@' + p.handle].join('\n');
+      ...items.map(([s, v]) => '#' + s.hashtag + ' ' + v), ...(custom.length ? ['#' + customStep.hashtag] : []), ...[spaces.held().marks.kept].filter(Boolean), ';@' + p.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
-    log('[supply orders] member ' + me.id + ' ordered ' + items.length + ' items' + (custom.length ? ' and a custom order' : '') + ' for project ' + p.id + ': #' + done.hashtag);
+    log('[supply orders] member ' + me.id + ' ordered ' + items.length + ' items' + (custom.length ? ' and a custom order' : '') + ' for space ' + p.id + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag, day: when, checkout: !!o.checkout, items: items.length, custom: !!custom.length };
   }
 
@@ -229,6 +229,6 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, C
   }
 
 
-  return { page, add, count, form, projectsOf };
+  return { page, add, count, form, spacesOf };
 };
 Object.assign(module.exports, { ROOT, BORN, MOST, shapeOf, inert, wordsOf });

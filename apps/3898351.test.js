@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const make = require('./3898351');
-require('../teams').stub();      // (a ledger with no teams: who is in one is teams.test.js)
+require('../spaces').stub();      // (a ledger with no spaces: who is in one is spaces.test.js)
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const me = { id: 1, handle: 'Shervin' }, asked = [];
@@ -22,12 +22,12 @@ function world({ rows = [], seen = 0, firsts = {} }) {
     born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60, Finished: 71, Cancelled: 72 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageUsers: async ids => new Map(ids.map(i => [i, { id: i, handle: 'U' + i, name: i === 71 ? 'Finished' : 'User ' + i }])), noise: async () => '' });
 }
 (async () => {
-  await test('the tasks nobody has taken are told of in the teams they are in, and in every team under those they run', async () => {
-    const teams = require('../teams'), told = async people => { teams.stub([{ id: 21, handle: 'Top', people: people.top || {} }, { id: 22, handle: 'Mid', up: 21, people: people.mid || {} }, { id: 23, handle: 'Leaf', up: 22, people: {} }, { id: 24, handle: 'Shut', up: 21, closed: true, people: {} }]);
+  await test('the tasks nobody has taken are told of in the spaces they are in, and in every space under those they run', async () => {
+    const spaces = require('../spaces'), told = async people => { spaces.stub([{ id: 21, handle: 'Top', people: people.top || {} }, { id: 22, handle: 'Mid', up: 21, people: people.mid || {} }, { id: 23, handle: 'Leaf', up: 22, people: {} }, { id: 24, handle: 'Shut', up: 21, closed: true, people: {} }]);
       let args; const w = make({ q: async (sql, a) => { if (/^WITH named AS/.test(sql)) args = a; return []; }, pool: {}, LIMITS: [], OPEN: 'true', GRANTED: () => 'true', CARD: 'p.id', present: async () => [], social: { TYPE: { seenUser: 9 }, hidden: async () => new Set() },
         born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageUsers: async () => new Map() }); await w.list(null, me); return args[11]; };
     assert.deepStrictEqual(await told({ top: { 1: 'admin' } }), [21, 22, 23], 'whoever runs the top one, all but the closed one'); assert.deepStrictEqual(await told({ top: { 1: 'member' } }), [21], 'a member opens those under it, and is not told of each');
-    assert.deepStrictEqual(await told({ mid: { 1: 'admin' } }), [22, 23]); teams.stub();
+    assert.deepStrictEqual(await told({ mid: { 1: 'admin' } }), [22, 23]); spaces.stub();
   });
   await test('a name that only moved in its note, and one a merge carried over, is told where it was first told, and is not new again', async () => {
     const w = world({ seen: 500, firsts: { 800: 400, 700: 650 }, rows: [{ id: 800, kind: 'mention', by: 2, post: 10 }, { id: 750, kind: 'mention', by: 2, post: 11 }, { id: 700, kind: 'mention', by: 2, post: 12 }] });
@@ -38,10 +38,10 @@ function world({ rows = [], seen = 0, firsts = {} }) {
     const w = world({ rows: [{ id: 800, kind: 'closed', by: 2, post: 10, ws: 71 }] }), [x] = (await w.list(null, me)).items;
     assert.deepStrictEqual([x.kind, x.state, x.by.handle, x.post.title, x.ws], ['closed', 'Finished', 'U2', 'Note 10', undefined]);
   });
-  await test('a task handed on says whom it is with, a date that moved says the date, a team says what they are in it', async () => {
+  await test('a task handed on says whom it is with, a date that moved says the date, a space says what they are in it', async () => {
     const w = world({ seen: 500, firsts: { 900: 100, 850: 100, 800: 100 }, rows: [{ id: 900, kind: 'moved', by: 2, post: 10, said: '2026-12-30 16:00' }, { id: 850, kind: 'placed', by: 2, ws: 7, said: 'admin' }, { id: 700, kind: 'handed', by: 2, post: 11, ws: 3 }] });
     const got = await w.list(null, me); assert.deepStrictEqual(got.items.map(x => [x.id, x.kind, x.day || x.role || x.to.handle, x.ws && x.ws.handle]), [['900', 'moved', '2026-12-30 16:00', undefined], ['850', 'placed', 'admin', 'U7'], ['700', 'handed', 'U3', undefined]]);
-    assert.strictEqual(got.unread, 3, 'a date and a place in a team are told by the chain that says them now, not by the first one before it');
+    assert.strictEqual(got.unread, 3, 'a date and a place in a space are told by the chain that says them now, not by the first one before it');
   });
   await test('what is asked of the ledger: a reply that also names them is one line, and whoever does a task is told of its comments', async () => {
     const w = world({ rows: [] }); await w.list(null, me); const sql = asked[0];

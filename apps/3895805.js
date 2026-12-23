@@ -8,7 +8,7 @@
 //   @PostReferenceSuggestion  a feature: at Publish, the member's AI names the things in the draft, each a user to reference
 //                             (ai.js, readDraft)
 //   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
-//                             the project and answered in a draft (apps/7704294.js)
+//                             the space and answered in a draft (apps/7704294.js)
 //   @AIFeatureOff             what a member's link for a feature points to once they turned that feature off
 //   @DefaultAI                the member's default AI (below)
 //

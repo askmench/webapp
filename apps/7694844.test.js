@@ -83,7 +83,7 @@ test('what is copied: the member\'s own posts, the answers written for them and 
   const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };
   const pub = { Say, writeOne: async (run, o) => { written.push(o.text); return { id: 99, hashtag: 'Copy', limited: /^;@/m.test(o.text), chains: 3 }; } };
   const pool = { connect: async () => ({ query: async (sql, args) => { if (/mench\.append/.test(sql)) written.push(args); return { rows: [] }; }, release() {} }) };
-  const k = S({ pool, q, pub, manage: null, ai, projects: async () => [{ id: 30, handle: 'Lodge', name: 'The Lodge' }], LIMITS: [27984] }), me = { id: 5 }, site = { id: 1 };
+  const k = S({ pool, q, pub, manage: null, ai, spaces: async () => [{ id: 30, handle: 'Lodge', name: 'The Lodge' }], LIMITS: [27984] }), me = { id: 5 }, site = { id: 1 };
   const seen = await k.act(site, me, { do: 'read', from: '#A', scope: 'chat', context: true, to: { kind: 'people', people: '@bea' } });
   assert.deepStrictEqual([seen.posts, seen.closed, seen.open, seen.held, seen.wider, seen.to.said], [4, 1, 1, 1, true, 'Bea']);
   assert.ok(!/Between us/.test(seen.sample) && !/AIInput/.test(seen.sample) && written.length === 0, 'looking writes nothing');
@@ -99,8 +99,8 @@ test('what is copied: the member\'s own posts, the answers written for them and 
   const own = await k.act(site, me, { do: 'read', from: '#N', scope: 'post', to: { kind: 'me' } }); assert.ok(own.ok && !own.wider, 'a copy only he reads widens nothing');
   const byLink = await k.act(site, me, { do: 'read', from: '#N', scope: 'post', to: { kind: 'link' } }); assert.ok(byLink.ok && byLink.wider, 'a link opens what only he could read: asked once more');
   await assert.rejects(k.act(site, me, { do: 'link', post: '#Q', on: true }), Say, 'a link is made to a copy he shared, and to nothing else'); await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'link', post: '#Q', on: true }), Say, 'never through a key');
-  await assert.rejects(k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'project', project: 'Other' } }), Say, 'only a project of his own');
-  assert.strictEqual((await k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'project', project: '@lodge' } })).to.said, 'the members of The Lodge');
+  await assert.rejects(k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'space', space: 'Other' } }), Say, 'only a space of his own');
+  assert.strictEqual((await k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'space', space: '@lodge' } })).to.said, 'the members of The Lodge');
   await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'share', from: '#Q' }), Say, 'never through a key'); await assert.rejects(k.act(site, { id: 5, viaLoop: true }, { do: 'share', from: '#Q' }), Say, 'never by a loop');
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('share: ' + passed + ' tests passed'); })();

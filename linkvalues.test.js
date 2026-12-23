@@ -77,7 +77,7 @@ const waits = [(async () => {
     publish: async (pool, q2, o) => { published.push(o); return { chains: 2 }; } };
   const byTag = tag => Object.values(posts).find(p => p.hashtag.toLowerCase() === String(tag).toLowerCase());
   const lv = make({ pool: {}, q, pub, Refuse, GRANT: 3453361, TITLE_PLAIN: () => 'x', named: x => x, lookup: async () => ({}),
-    owns: async (me, u) => me.id === 7,                                  // member 7 made the workspace it is
+    owns: async (me, u) => me.id === 7,                                  // member 7 made the space it is
     read: async (rows, me) => { const shut = new Set(rows.filter(p => p.hashtag === 'Shut').map(p => String(p.id))); return { limited: shut, bodies: new Map(rows.map(p => [String(p.id), shut.has(String(p.id)) && p.creator !== me.id ? null : p.body])) }; },
     source: async (site, tag, me) => { const p = byTag(tag); return p && (p.creator === me.id || me.admin) && p.hashtag !== 'Shut' ? { id: p.id, hashtag: p.hashtag, text: p.body } : null; } });
   const shervin = { id: 1, handle: 'Shervin', admin: true }, member = { id: 4, handle: 'Ana' }, maker = { id: 7, handle: 'Kai' };
@@ -95,7 +95,7 @@ const waits = [(async () => {
   assert.deepStrictEqual([r.posts[0].lines, r.posts[0].inline], [[], 1], 'named inside its words: no value to change');
   assert.deepStrictEqual([r.user.handle, r.total, r.more], ['FixedPayoutCAD', 5, null]);
   await assert.rejects(lv.list({}, member, 'FixedPayoutCAD'), e => e instanceof Refuse, 'not the user\'s');
-  assert.deepStrictEqual((await lv.list({}, maker, 'FixedPayoutCAD')).posts, [], 'the maker of the workspace: only posts they may change');
+  assert.deepStrictEqual((await lv.list({}, maker, 'FixedPayoutCAD')).posts, [], 'the maker of the space: only posts they may change');
   assert.strictEqual(await lv.list({}, shervin, 'Nobody'), null);
   n++;
 

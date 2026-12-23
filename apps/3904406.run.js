@@ -3,7 +3,7 @@
 'use strict';
 const born = require('../born'), claimsOf = require('../claims'), mail = require('../mail'), pub = require('../publish'),
   registry = require('../registry'), engine = require('../skills'), sources = require('../sources'),
-  teams = require('../teams'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
+  spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
 
@@ -65,7 +65,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   }
   // Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
   // among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
-  // a team they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
+  // a space they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
   // which. A limit of another kind is not followed yet: the writer alone is written to.
   // (following a source is no authority: any member can follow most sources)
   const LOOP_EMAIL_MOST = 200;
@@ -73,12 +73,12 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
     if (!named.length) return { ids: [me.id], names: [] };
     if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
-    const p = await teams.now(), how = await teams.of(me), refused = named.filter(n => !(Number(n.id) === Number(me.id) || how.boss || (p.byId.has(Number(n.id)) ? how.runs.has(Number(n.id)) : Number(n.creator) === Number(me.id)))).map(n => n.handle);
+    const p = await spaces.now(), how = await spaces.of(me), refused = named.filter(n => !(Number(n.id) === Number(me.id) || how.boss || (p.byId.has(Number(n.id)) ? how.runs.has(Number(n.id)) : Number(n.creator) === Number(me.id)))).map(n => n.handle);
     if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
-    // who each stands for: a team, the people it lists, its own and those of the teams under it (teams.js; the teams above may open
+    // who each stands for: a space, the people it lists, its own and those of the spaces under it (spaces.js; the spaces above may open
     // the post, and are not written to); any other source, itself and who is placed under it
     const only = p.kept.length > 0 && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post, p.kept])).length > 0;
-    const each = async n => p.byId.has(Number(n.id)) ? new Set([...await teams.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT user_out FROM mench.links WHERE type = ${pub.INCLUDE} AND user_in = $1 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [n.id])).map(r => Number(r.user_out))]);
+    const each = async n => p.byId.has(Number(n.id)) ? new Set([...await spaces.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT user_out FROM mench.links WHERE type = ${pub.INCLUDE} AND user_in = $1 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [n.id])).map(r => Number(r.user_out))]);
     const ids = new Set([me.id]); let all = null;
     for (const n of named) { const who = await each(n); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
     for (const id of all || []) ids.add(id);
@@ -89,7 +89,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // the writer. One email a member a run, two hundred members at the most.
   async function loopEmail(site, me, loop, tip, brief) {
     const who = await loopAudience(me, loop.post);
-    if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ') + ' (only who runs a team, whoever made a list, or an administrator, emails its members)'] };
+    if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ') + ' (only who runs a space, whoever made a list, or an administrator, emails its members)'] };
     // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
     let answers = [];
     for (const until = Date.now() + (brief.wait || 180000); ;) {
@@ -177,7 +177,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     // ones
     if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
-    // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs
+    // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each space its writer runs
     // (apps/7687070.js)
     if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
       catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }

@@ -1,8 +1,8 @@
   /* Custom Agents, with Agent Notebooks (apps/7694826.js): the agents a member made. Each is a user: its name, what it is for,
      and the model that answers as it. Referenced in a post, its model answers as the agent, told what it is for, the posts of
      context that name it, and its notebook. The page makes one, changes who answers as it, turns its notebook on or off and opens
-     it to rewrite, says which connections it may use, what it may spend and which teams may ask it, and removes it (asked once
-     more). One that somebody else shares with a team of the member's is theirs to ask: its model and its notebook are for them
+     it to rewrite, says which connections it may use, what it may spend and which spaces may ask it, and removes it (asked once
+     more). One that somebody else shares with a space of the member's is theirs to ask: its model and its notebook are for them
      alone, the rest is its maker's. Its name and what it is for are changed in the user editor, as any user's are. The names of
      the app and of the notebooks are the ledger's. */
   const ag = { data: null, open: '' };                                   // open: the agent whose connections are being chosen
@@ -13,10 +13,10 @@
     const nb = a.notebook, notes = d.notebooks ? d.notebooks.name : W('AgentNotebooks'), own = !a.maker;
     return '<article class="agc" data-agent="' + esc(a.handle) + '"><div class="agh"><span class="agi">' + coverIcon(a.cover, 'user-gear') + '</span><div class="agn"><a class="u" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '"><b>' + esc(a.name) + '</b></a> <code class="dim">@' + esc(a.handle) + '</code>'
       + (a.about ? '<p class="dim">' + esc(a.about.split('\n')[0].slice(0, 240)) + '</p>' : '<p class="dim">' + Hx('SayItSaysNothingYetOfWhatItIsForAddThatWithEdit2wzk', "It says nothing yet of what it is for. Add that with Edit.") + '</p>')
-        + (own ? '' : '<p class="dim small">' + Hx('SayMadeByAndSharedWith3lvm', "Made by {} and shared with {}.", '<a class="u" href="/@' + esc(a.maker) + '">@' + esc(a.maker) + '</a>', a.teams.map(t => esc(t.name)).join(', ')) + '</p>') + '</div></div>'
+        + (own ? '' : '<p class="dim small">' + Hx('SayMadeByAndSharedWith3lvm', "Made by {} and shared with {}.", '<a class="u" href="/@' + esc(a.maker) + '">@' + esc(a.maker) + '</a>', a.spaces.map(t => esc(t.name)).join(', ')) + '</p>') + '</div></div>'
       + '<div class="agr"><span class="agl">' + Hx('SayAnswersWith', "Answers with") + '</span>' + (d.connected ? agModel(a.model ? a.model.to : '', d.choices, 'data-agmodel="' + esc(a.handle) + '" data-was="' + esc(a.model ? a.model.to : '') + '" aria-label="' + Hx('SayTheModelThatAnswersAs5xjc', "The model that answers as {}", esc(a.name)) + '"') + (a.model && !a.model.to ? '<small class="dim">' + Hx('SayNow7hiz', "now {}", esc(a.model.name)) + '</small>' : '')
-        : '<span class="dim">' + (!own ? Hx('SayAnAIModelSharedWithTheTeamWhereThereIsOneOrC664j', "An AI model shared with the team, where there is one. Or connect your own in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect an AI model with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>')) + '</span>') + '</div>'
-      + (own ? agUses(a, d) + agSpend(a) + agTeams(a, d) : '')
+        : '<span class="dim">' + (!own ? Hx('SayAnAIModelSharedWithTheSpaceWhereThereIsOneOr7fx5', "An AI model shared with the space, where there is one. Or connect your own in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect an AI model with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>')) + '</span>') + '</div>'
+      + (own ? agUses(a, d) + agSpend(a) + agSpaces(a, d) : '')
       + '<div class="agr"><span class="agl">' + Hx('SayItsContext', "Its context") + '</span><span>' + (a.posts ? own ? Hx('SayNotesOfYoursNameIt1x9g', "{} notes of yours name it", n(a.posts)) : Hx('SayNotesOfItsMakersNameItAnAnswerIsToldThoseIts5mfr', "{} notes of its maker's name it: an answer is told those its readers may read", n(a.posts)) : Hx('SayNoNoteNamesItYet', "No note names it yet")) + ' · <a class="u" href="' + urlOf('context') + '/' + encodeURIComponent(a.handle) + '">' + esc(W('Context')) + '</a></span>'
         + (!own ? '' : '<button type="button" class="btn small line" data-agadd="' + esc(a.handle) + '">' + icon('plus') + ' ' + Hx('SayAddAnInstruction', "Add an instruction") + '</button>') + '</div>'
       + '<div class="agr"><span class="agl" data-glance="@' + esc(d.notebooks ? d.notebooks.handle : 'AgentNotebooks') + '">' + esc(notes) + '</span>'
@@ -35,11 +35,11 @@
   }
   // what the answers written as it may cost in any 30 days, whoever asks
   const agSpend = a => '<form class="agr" data-aglimit="' + esc(a.handle) + '" novalidate><label class="agl" for="aglim-' + esc(a.handle) + '">' + Hx('SayMaySpendIn30Days1kjb', "May spend in 30 days") + '</label><span class="agspend"><input class="field agsum" id="aglim-' + esc(a.handle) + '" name="value" inputmode="decimal" autocomplete="off" placeholder="' + Hx('SayNoLimit', "No limit") + '" value="' + esc(a.limit.cap || '') + '"> <span class="dim">' + Hx('SayUSSoFar4lod', "US$, {} so far", cxCost(a.limit.spent)) + '</span></span><button class="btn small line">' + Hx('SaySave', "Save") + '</button></form>';
-  // the teams that may ask it
-  function agTeams(a, d) {
-    const more = (d.opens || []).filter(t => !a.teams.some(x => x.handle === t.handle)); if (!more.length && !a.teams.length) return '';
-    return '<div class="agr"><span class="agl">' + Hx('SayTeamsThatMayAskIt', "Teams that may ask it") + '</span><span class="cvteams">' + a.teams.map(t => '<span class="ctxu">' + coverIcon(t.cover, 'users') + '<span>' + esc(t.name) + '</span><button type="button" class="cvx" data-agteamoff="' + esc(t.handle) + '" data-agof="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItNoMoreWith1qoi', "Share it no more with {}", esc(t.name)) + '">' + icon('times') + '</button></span>').join('')
-      + (more.length ? '<select class="field agteam" data-agteam="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItWithATeam', "Share it with a team") + '"><option value="">' + (a.teams.length ? Hx('SayAddATeam', "Add a team") : Hx('SayOnlyYou', "Only you")) + '</option>' + more.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>' : '') + '</span></div>';
+  // the spaces that may ask it
+  function agSpaces(a, d) {
+    const more = (d.opens || []).filter(t => !a.spaces.some(x => x.handle === t.handle)); if (!more.length && !a.spaces.length) return '';
+    return '<div class="agr"><span class="agl">' + Hx('SaySpacesThatMayAskIt', "Spaces that may ask it") + '</span><span class="cvspaces">' + a.spaces.map(t => '<span class="ctxu">' + coverIcon(t.cover, 'users') + '<span>' + esc(t.name) + '</span><button type="button" class="cvx" data-agspaceoff="' + esc(t.handle) + '" data-agof="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItNoMoreWith1qoi', "Share it no more with {}", esc(t.name)) + '">' + icon('times') + '</button></span>').join('')
+      + (more.length ? '<select class="field agspace" data-agspace="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItWithASpace', "Share it with a space") + '"><option value="">' + (a.spaces.length ? Hx('SayAddASpace', "Add a space") : Hx('SayOnlyYou', "Only you")) + '</option>' + more.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>' : '') + '</span></div>';
   }
   function agHtml(d) {
     return appHead('CustomAgents') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
@@ -75,11 +75,11 @@
   }
   document.addEventListener('click', async e => {
     { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editUser', { k: 'user', user: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the user editor, as for any user
-    const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agteamoff]');
+    const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agspaceoff]');
     if (ag.data && save) { const box = save.closest('[data-aguses]'); save.disabled = true;
       const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
-    if (ag.data && off) { if (!(await sure(Tx('SayShareItNoMoreWithThatTeamItsMembersCanThenNo85cu', "Share it no more with that team? Its members can then no longer ask it."), Tx('SayRemove', "Remove")))) return;
-      off.disabled = true; await agSend({ do: 'team', agent: off.dataset.agof, team: off.dataset.agteamoff, on: false }); return agAgain(); }
+    if (ag.data && off) { if (!(await sure(Tx('SayShareItNoMoreWithThatSpaceItsMembersCanThenN9x6j', "Share it no more with that space? Its members can then no longer ask it."), Tx('SayRemove', "Remove")))) return;
+      off.disabled = true; await agSend({ do: 'space', agent: off.dataset.agof, space: off.dataset.agspaceoff, on: false }); return agAgain(); }
     const nb = e.target.closest('[data-agnb]'), notes = e.target.closest('[data-agnotes]'), rm = e.target.closest('[data-agremove]'), add = e.target.closest('[data-agadd]');
     if (!ag.data || !(nb || notes || rm || add)) return;
     e.preventDefault();
@@ -93,11 +93,11 @@
       const r = first.ask ? await agSend({ do: 'remove', agent: a.handle, confirmed: true }) : first; if (r && r.ok) { toast(Tx('SayIsRemoved588l', "{} is removed", a.name)); return agAgain(); } }
   });
   document.addEventListener('change', async e => {
-    const only = e.target.closest && e.target.closest('[data-agonly]'), team = e.target.closest && e.target.closest('[data-agteam]');
+    const only = e.target.closest && e.target.closest('[data-agonly]'), space = e.target.closest && e.target.closest('[data-agspace]');
     if (only) { const box = only.closest('[data-aguses]'); ag.open = box.dataset.aguses; box.querySelector('.agcs').hidden = !only.checked; return; }
-    if (team && team.value) { const t = ag.data && ag.data.opens.find(x => x.handle === team.value);
-      if (!t || !(await sure(Tx('SayLetTheMembersOfAskThisAgent44sd', "Let the members of {} ask this agent?", t.name), Tx('SayShareIt', "Share it"), Tx('SayEachOfThemIsAnsweredWithAnAIModelOfTheirOwnO2ixs', "Each of them is answered with an AI model of their own, or with one shared with the team. Of its context they are told only what the readers of the answer may read.")))) { team.value = ''; return; }
-      team.disabled = true; await agSend({ do: 'team', agent: team.dataset.agteam, team: t.handle, on: true }); return agAgain(); }
+    if (space && space.value) { const t = ag.data && ag.data.opens.find(x => x.handle === space.value);
+      if (!t || !(await sure(Tx('SayLetTheMembersOfAskThisAgent44sd', "Let the members of {} ask this agent?", t.name), Tx('SayShareIt', "Share it"), Tx('SayEachOfThemIsAnsweredWithAnAIModelOfTheirOwnO52tq', "Each of them is answered with an AI model of their own, or with one shared with the space. Of its context they are told only what the readers of the answer may read.")))) { space.value = ''; return; }
+      space.disabled = true; await agSend({ do: 'space', agent: space.dataset.agspace, space: t.handle, on: true }); return agAgain(); }
     const sel = e.target.closest && e.target.closest('[data-agmodel]'); if (!sel) return;
     sel.disabled = true; const r = await agSend({ do: 'model', agent: sel.dataset.agmodel, to: sel.value });
     if (r) toast(W('Updated')); else sel.value = sel.dataset.was;

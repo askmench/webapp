@@ -3,6 +3,6 @@
 'use strict';
 module.exports = {
   ShareHowMuch: { chat: 'ShareHowMuchTheWholeConversationItIsIn', run: 'ShareHowMuchThisNoteAndEverythingUnderIt', post: 'ShareHowMuchThisNoteOnly' },
-  ShareWith: { me: 'ShareWithOnlyYou', project: 'ShareWithATeam', people: 'ShareWithNamedPeople', link: 'ShareWithAnyoneWithItsLink', everyone: 'ShareWithEveryone' },
+  ShareWith: { me: 'ShareWithOnlyYou', space: 'ShareWithATeam', people: 'ShareWithNamedPeople', link: 'ShareWithAnyoneWithItsLink', everyone: 'ShareWithEveryone' },
   WhoCanReadIt: { '1': 'WhoCanReadItOnlyYou', '0': 'WhoCanReadItEveryone' },
 };

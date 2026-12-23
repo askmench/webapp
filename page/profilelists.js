@@ -13,7 +13,7 @@
   // under the picture and the name the ledger gives that entry of the user menu.
   const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), n(count) + ' ' + W(key) + '. See them', true);
   const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
-  // where the link puts it in a list sorted by hand: the number the chain holds, whatever wrote it (Teams, a menu, Sort)
+  // where the link puts it in a list sorted by hand: the number the chain holds, whatever wrote it (Spaces, a menu, Sort)
   const placeOf = r => r.num ? '<span class="dim">' + esc(W('chainkey')) + ' ' + n(r.num) + '</span>' : '';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + placeOf(r) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',

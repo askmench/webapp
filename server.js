@@ -145,13 +145,13 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND
 // id, or a query parameter such as '$4'.
 const GRANT = 3453361, NAMED = 27984;
 const ALL_OF = 43513;
-// A source a note is kept to may be a team, and then the note also opens to the teams above and under it. Who is in which, and
-// what that opens, is teams.js. No note names a visitor, so nothing is asked for one.
-const teams = require('./teams'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
+// A source a note is kept to may be a space, and then the note also opens to the spaces above and under it. Who is in which, and
+// what that opens, is spaces.js. No note names a visitor, so nothing is asked for one.
+const spaces = require('./spaces'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0; if (!w) return 'false';
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
-    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${teams.READS('gr.user_in', alias, w)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND NOT ${teams.READS('ga.user_in', alias, w)}))) OFFSET 0)`; };
+    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.user_in', alias, w)})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND NOT ${spaces.READS('ga.user_in', alias, w)}))) OFFSET 0)`; };
 
 // Who may see a file. A photo, a video or a voice note is a source of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open a note
@@ -170,7 +170,7 @@ const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, cha
 async function fresh() {
   const v = await pulse();
   if (v !== beat.seen) { beat.seen = v; profileCounts.clear(); shapeMemo.clear(); }
-  if (pool) await teams.now().catch(e => console.error('[teams] the teams were not read: ' + quiet(e)));      // who may read a note kept to a team is asked with these (GRANTED)
+  if (pool) await spaces.now().catch(e => console.error('[spaces] the spaces were not read: ' + quiet(e)));      // who may read a note kept to a space is asked with these (GRANTED)
   return v;
 }
 
@@ -487,8 +487,8 @@ const menuCount = require('./menucount')({
   saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
   tasks: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
-    const away = new Set((r.workspaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
-    return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (apps/3897375.js)
+    const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
+    return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (apps/3897375.js)
   apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
@@ -516,12 +516,12 @@ const menuCount = require('./menucount')({
   mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
-  workspaces: async (site, me) => teamsApp.count(me),      // Teams: the teams they open, without those put away
+  workspaces: async (site, me) => spacesApp.count(me),      // Spaces: the spaces they open, without those put away
   duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of users that share an email or a phone number, still to look over
   domains: async (site, me) => domains.count(me),
   supplyorders: async (site, me) => supplyOrders.count(me),
   genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
-  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects
+  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's spaces
   unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
   payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
   multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
@@ -630,7 +630,7 @@ async function memberAs(id) {
   return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
 }
 /* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
-   would have them, and whatever it reads meanwhile it reads as them (readFor). Else a note kept to a team would read as closed to
+   would have them, and whatever it reads meanwhile it reads as them (readFor). Else a note kept to a space would read as closed to
    the loop of the very member who wrote it. Gives what `work` gives, or null for no such member. */
 async function inNameOf(member, siteId, work) {
   const me = await memberAs(member); if (!me) return null;
@@ -874,8 +874,8 @@ async function legendRead() {
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: menuHref(e, words.doc),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, note: e.note || undefined, page: !!e.note || !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
-    // (projects: the Projects app itself, for the button of the writing window that lists a member's own projects; who they are is asked as the member, /api/teams)
-    lists: { forms: await ledgerList(4737), ai: await aiList(), projects: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
+    // (spaces: the Spaces app itself, for the button of the writing window that lists a member's own spaces; who they are is asked as the member, /api/spaces)
+    lists: { forms: await ledgerList(4737), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnPost: await appsOnPost().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the post (appsOnPost)
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's users in this order and in no order of its own
@@ -906,14 +906,14 @@ const loadSites = async () => pool ? made('the sites', async () => {
     FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE, (await born.idOf(q, 'HomeTree')) || 0]);
   return rows;
 }) : [];
-// Every site the ledger gives a domain is a team, and the owner belongs to each: each is placed under @Workspaces and he is
+// Every site the ledger gives a domain is a space, and the owner belongs to each: each is placed under @Spaces and he is
 // placed under each, as him (pms.stand). Looked at when the server starts and every minute, and written only for a domain
-// that is new. A domain taken away leaves its team standing: taking one back is a person's to do.
-let stood = '';                                              // the sites the teams were last stood for
-async function standProjects() {
+// that is new. A domain taken away leaves its space standing: taking one back is a person's to do.
+let stood = '';                                              // the sites the spaces were last stood for
+async function standSpaces() {
   const ids = (await loadSites()).map(s => Number(s.id)).sort((a, b) => a - b), now = ids.join(',');
   if (now === stood) return;
-  await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
+  await asApp('Workspaces', () => pms.stand(HOME, { spaces: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
   stood = now;
 }
 // What a site's home states under its name: each user placed under @HomeFacts that the site holds with a value (placed
@@ -1152,8 +1152,8 @@ const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersSt
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
 /* The kinds of link a source's page lists above it and under it: what the ledger lists under @Followings and @Followers, and
    every other kind of link between two sources (@Follows) that it does not hide, so that none is on the chain with no page that
-   says so (who had put his teams under each other: "I went on-chain to see if those relationships are made ... I didn't see them
-   there". They were, as @SubTeam, a kind four days old that stood in neither list). An impression is no place under anybody: View
+   says so (who had put his spaces under each other: "I went on-chain to see if those relationships are made ... I didn't see them
+   there". They were, as @SubSpace, a kind four days old that stood in neither list). An impression is no place under anybody: View
    Source and List Source stay out. */
 const sideTypes = async id => {
   const [own, tree, hide] = await Promise.all([under(id), pub.types(q), hiddenTypes()]);
@@ -1666,7 +1666,7 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   for (const h of ['LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone']) { const i = await born.idOf(q, h).catch(() => 0); if (i) custom.push(Number(i)); }
   try { const E = await pms.engine.ids(), lists = ['ListingCustomFields', 'ReservationCustomFields'].map(k => Number(E.kind.get(k))).filter(Boolean);
     if (lists.length) custom.push(...(await q(`SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [lists, pub.INCLUDE])).map(r => Number(r.user_out))); } catch (e) { /* the model is not on the ledger yet */ }
-  // what a connection brought in (its data fields): private, but read by the members of the workspaces it is shared with, so
+  // what a connection brought in (its data fields): private, but read by the members of the spaces it is shared with, so
   // search finds it for them. Never a value listed under @PrivateValues, nor a contact or a secret field, nor an object's
   // identity (a blind key)
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
@@ -1758,8 +1758,8 @@ const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274, HUMANS 
 // again). So a member is a user placed under any of them, not only under @ActiveUsers.
 const NOTIFY = 28904, SNOOZE = { 28906: 1, 28907: 3, 28908: 6 }, UNTIL_BACK = 26583;      // the months each snooze lasts; "Unsubscribe (until I log back in)"
 const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
-// Teams: who is in one, and what that opens (teams.js), told where to ask
-teams.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, members: () => members(), domains: T.domains, pulse: () => pulse() });
+// Spaces: who is in one, and what that opens (spaces.js), told where to ask
+spaces.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, members: () => members(), domains: T.domains, pulse: () => pulse() });
 const isMember = async id => (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, await members(), Number(id)])).length > 0;      // has this source an account?
 // Whether a member has asked not to be written to just now: snoozed, and the months are not over, or unsubscribed.
 async function quietNow(id) {
@@ -1794,7 +1794,7 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
       widgets: leftmenu.siteWidgets(await widgetsApp.list(), (await leftmenu.siteDefault(run, Number(u.id))).widgets) }),
     save: async (run, site, me, u, options, want, { order = null, widgets = [], widgetsOn = [] } = {}) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), siteName: u.name || u.handle, options, want, order, widgets, widgetsOn,
       follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
-const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => teamsApp.runsTeam(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => spacesApp.runsSpace(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
@@ -1825,7 +1825,7 @@ const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) 
 const connectorTell = {
   async requested(site, r) {
     const origin = hostOf(site);
-    const lines = [Sx('SayAskedToConnectOnAsFor2oww', "@{} asked to connect {} on {}, as @{}, for @{}.", r.by.handle, r.app.name, site.name, r.connection, r.project),
+    const lines = [Sx('SayAskedToConnectOnAsFor2oww', "@{} asked to connect {} on {}, as @{}, for @{}.", r.by.handle, r.app.name, site.name, r.connection, r.space),
       Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its connector is not built yet, and nothing is read from it.", r.app.name), '',
       ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
       ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
@@ -1862,7 +1862,7 @@ const connectorTell = {
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -1887,23 +1887,23 @@ const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.
     // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a
     // post (apps/5707369.js, apps/5707369.a2aout.js)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
-// Teams (apps/5734145.js): the teams a member opens, and everything that is changed about one
-const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
+// Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
+const spacesApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail, sendText) and the file
 // store (readFileStore).
 const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, fresh: () => { beat.at = 0; return fresh(); }, log: m => console.log(m) });
-// Assigning a connection to the home team says that the whole platform uses it. So when an administrator assigns a Twilio,
+// Assigning a connection to the home space says that the whole platform uses it. So when an administrator assigns a Twilio,
 // Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule above;
 // taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its texts go out
-// from. Assigning to any other project changes nothing here.
+// from. Assigning to any other space changes nothing here.
 // Invoices from a walk (apps/43758.js). The PayPal account a site's invoices go out through: a PayPal connection an
-// administrator made and assigned to the site's own project ("any project that's assigned to that connection can use" it), the
+// administrator made and assigned to the site's own space ("any project that's assigned to that connection can use" it), the
 // newest of them; failing that, the one the site uses by the rule above, which is the home site's where the site follows none.
 async function paypalFor(site) {
   const all = (await pms.ofApp('Paypal').catch(() => [])).filter(c => c.company && ADMINS.has(Number(c.creator)));
-  const own = all.filter(c => (c.workspaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
+  const own = all.filter(c => (c.spaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
   // A domain's PayPal is its own: "the PayPal connection must be explicitly set to a website, and it does not work like
   // other connectors that, when applied to Mench, apply globally. Because every domain has its own PayPal connection that
   // they need to set up ... make sure that that connection is set to that specific project, which would be the domain."
@@ -1922,7 +1922,7 @@ async function paypalRefused(site, text) {
   if (await paypalOn(site)) return '';
   const names = (await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[])`, [PAYPAL_FORMS])).map(r => r.handle);
   if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
-  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom9oqt', "The PayPal forms need a PayPal connection of this domain's own. Connect PayPal and assign it to {} on the Teams page first", site.host || site.name || '');
+  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The PayPal forms need a PayPal connection of this domain's own. Connect PayPal and assign it to {} on the Spaces page first", site.host || site.name || '');
 }
 const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
@@ -1973,7 +1973,7 @@ const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
 // and its task is that post (a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
 // The inbox: every conversation a connection brought in, read in Messages, pending until a person says it is done.
-const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, team: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
+const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, staff: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
 pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone').catch(() => 0); return !!id && Number(user) === Number(id); });
 // Test Cases (apps/3904955.js): everything that has to hold for the site and its chain to work, checked each time the app is
@@ -1984,7 +1984,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/teams', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -2210,16 +2210,16 @@ async function valuesFor(rows, them, me) {
   return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every(k => k.has(Number(r.creator))) : !hiddenValue(r) && others.every(id => id === Number(r.user_out) || id === Number(r.creator)))).map(r => ({ ...r, value: unpack.unpack(r.value) ? unpack.plain(r.value) : String(r.value) }));
 }
 // Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context
-const contextApp = require('./apps/7723776')({ pool, q, pub, readers, values: valuesFor, seen: FILE_SEEN, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), under: id => under(id), LIMITS, site: () => HOME, projects: async me => (await teams.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
+const contextApp = require('./apps/7723776')({ pool, q, pub, readers, values: valuesFor, seen: FILE_SEEN, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), under: id => under(id), LIMITS, site: () => HOME, theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
   ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), treeTold: (...a) => ai.treeTold(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
-const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, projects: async me => (await teams.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
+const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, spaces: async me => (await spaces.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
 // Context Store (apps/7694847.js): the open packs and skills, as a shelf. It reads what the ledger holds and writes nothing. `ai` and `social` are made further down, so they are read when they are used
 const storeApp = require('./apps/7694847')({ q, pub, ai: { readAs: (...a) => ai.readAs(...a), get brief() { return ai.brief; } }, social: { hidden: (...a) => social.hidden(...a) }, LIMITS, log: line => console.log('[store] ' + line) });
 // Context Server (apps/7694841.js): what an AI app connected from outside Mench is given of its member's context, kind by kind as they turned it on. `ai` is made further down, so it is read when it is used
-const ctxServer = require('./apps/7694841')({ q, pool, pub, teams: me => teams.told(me), keys: async me => (await keyList(me)).keys, giving: (...a) => contextApp.giving(...a), ai: { contextFor: (...a) => ai.contextFor(...a), connectionsFor: (...a) => ai.connectionsFor(...a), get brief() { return ai.brief; } }, log: line => console.log('[contextserver] ' + line) });
+const ctxServer = require('./apps/7694841')({ q, pool, pub, spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys, giving: (...a) => contextApp.giving(...a), ai: { contextFor: (...a) => ai.contextFor(...a), connectionsFor: (...a) => ai.connectionsFor(...a), get brief() { return ai.brief; } }, log: line => console.log('[contextserver] ' + line) });
 const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
   const log = (dataKept.get(id) || []).filter(t => now - t < 86400000);
@@ -2251,7 +2251,7 @@ const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD,
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
-  teamOrder: me => teamsApp.order(me),      // the teams at the top of a member's list, in the order they gave them in Teams
+  spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0, ...other });      // (ruleFrom: a local check alone; on Render it is never set. other: what a trial of it is handed instead)
 const tasks = tasksWith({});
@@ -2260,7 +2260,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 // Mass Edit Links (linkvalues.js): on a user's page, the value of every line that gives it one in the posts that reference
 // it, changed in one window and saved as an edit of each post, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
-  source: (...a) => api.source(...a), owns: (me, u) => teamsApp.runsTeam(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
+  source: (...a) => api.source(...a), owns: (me, u) => spacesApp.runsSpace(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, USER: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
@@ -2362,7 +2362,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const sourceTwins = require('./apps/7268')({ holds, isAdmin, pulse: () => beat.v, q, quietUsers });      // Duplicate Sources: the sources that share a name
-const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
+const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, isAdmin, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietUsers, slowPool, social }); Object.assign(api, searchApp);      // Search
@@ -2411,19 +2411,19 @@ const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, t
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
-// Payroll (apps/7687070.js): a project's payroll, period by period, from its people's tasks
-const payroll = require('./apps/7687070')({ q, pool, pub, teamsApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
+// Payroll (apps/7687070.js): a space's payroll, period by period, from its people's tasks
+const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
 // Supply Orders (apps/7703601.js): a supply order for a Genie property, from the form #SupplyOrderForm
-const supplyOrders = require('./apps/7703601')({ q, pool, pub, teamsApp, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
-// Skills: a skill is a post that references @Skill; the app lists a project's skills and adds one
-const skills = require('./apps/7704290')({ q, pool, pub, pms, teamsApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });
-// Genie AI: a guest's message read by the member's own AI, matched to a skill of the project and answered in a draft; its chat;
+const supplyOrders = require('./apps/7703601')({ q, pool, pub, spacesApp, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
+// Skills: a skill is a post that references @Skill; the app lists a space's skills and adds one
+const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });
+// Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
 const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 pms.engine.onInbound(e => genie.heard(e));
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
-// references it, with a task for the administrators of each one's project
-const unassign = require('./apps/7703989')({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
+// references it, with a task for the administrators of each one's space
+const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
 /* A deploy that nobody notices (there were 59 of them). Render sends every reader to a new server the moment its port is open.
    The first to come waited 3.3 seconds for the page's code, compressed while they waited, a second for a page, and longer for
    Listings, People and Reservations, whose bookings each start reads from the ledger again. So a server asks itself for all of
@@ -2446,7 +2446,7 @@ async function warmUp() {
 }
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js)
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
-pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
+pms.onChange(id => portfolio.forget(id));      // a space switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Every rating that comes in is read: every 30 minutes, for each member who has read their ratings before, the ones not
@@ -2499,7 +2499,7 @@ Object.assign(api, require('./apps/5736771')({ APPS_HOME, CARD, COUNTS_ONLY, GRA
 Object.assign(api, require('./apps/5736774')({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
   OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
-  privateValues, profileCounts, q, realPeople, sideTypes, social, teamsApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
+  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 const aiContext = (...a) => api.aiAround(...a);
 // A file's address as a page reads it: an encrypted one (a file of a limited post) is read from the site the reader is on (its address on the ledger names
@@ -2710,7 +2710,7 @@ jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBil
 jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', every: 60000, first: 45000, app: 'KnowledgeSources', single: true, most: 900000, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
-jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standProjects(); return ''; } });      // who is an administrator, and which sites are teams: the ledger says, and each server reads it
+jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
 jobs.add({ key: 'JobHomePages', every: 4000, fixed: true, run: () => warmHomes() });
 jobs.add({ key: 'JobServerStart', once: true });
@@ -2778,8 +2778,8 @@ async function start() {
     await engine.write({ pool, q, pub, site: HOME, all: tray.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
     await engine.sayAnew({ pool, q, pub, site: HOME, changes: tray.changes.filter(c => c.note), log: line => console.log('[notes] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[notes] ' + n + ' notes of the site said anew'); } }).catch(failed('notes', 'not said anew: '));
     // what is looked up once and used all the time
-    await standProjects().catch(failed('workspaces', 'the standing projects were not written: '));
-    await teams.now().catch(failed('teams', 'the teams were not read: '));      // (teams.js, read by GRANTED above)
+    await standSpaces().catch(failed('spaces', 'the standing spaces were not written: '));
+    await spaces.now().catch(failed('spaces', 'the spaces were not read: '));      // (spaces.js, read by GRANTED above)
     await tasks.known().catch(failed('tasks', 'the mark that gives a task was not read: '));      // (given.js, read by GRANTED above)
     await menuEntriesFound().catch(failed('menus', 'the entries were not found: '));
     await leadChoices().catch(failed('ai', 'the choices of who goes first were not read: '));
@@ -3125,9 +3125,9 @@ const DOORS = new Map(Object.entries({
   },
   here: {
     keys: keysDo, connect: agentAnswered, pins: async (site, me, body) => { await mayCustomize(me); return pinSet(site, me, body); }, vault: (site, me, body) => vaultDo(site, me, body),
-    teams: async (site, me, body) => {                                    // a team made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the team a person works in (payroll)
-      const r = body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body);
-      return body.list === true && r && r.ok ? { ...r, now: await teamsApp.list(me) } : r; },      // (Teams asks for the list with the answer, and draws one)
+    spaces: async (site, me, body) => {                                    // a space made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the space a person works in (payroll)
+      const r = body.do === 'staff' ? await payroll.act(site, me, { do: 'staff', space: body.space, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await spacesApp.act(site, me, body);
+      return body.list === true && r && r.ok ? { ...r, now: await spacesApp.list(me) } : r; },      // (Spaces asks for the list with the answer, and draws one)
     'domains/make': (site, me, body) => domains.make(site, me, body), 'domains/close': (site, me, body) => domains.close(site, me, body),
     'domains/check': (site, me, body) => { if (!mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); return domains.check(me, body); },
     'calendar/settings': (site, me, body) => calendar.choose(site, me, body), 'tasks/checkoutsync': checkoutSync,
@@ -3260,9 +3260,9 @@ const READS = new Map(Object.entries({
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
     // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own)
     calendar: async (site, me, arg) => ({ ...(await told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 }),
-    teams: (site, me, arg) => told(teamsApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'teams/project': (site, me, arg) => told(payroll.projectView(me, arg('project'))), 'teams/reach': (site, me, arg) => told(teamsApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
-    // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a team, its payroll
-    payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'project', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'project')) : payroll.page(me, some(arg, 'project', 'start', 'end')),
+    spaces: (site, me, arg) => told(spacesApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'spaces/one': (site, me, arg) => told(payroll.spaceView(me, arg('space'))), 'spaces/reach': (site, me, arg) => told(spacesApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
+    // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a space, its payroll
+    payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'space')) : payroll.page(me, some(arg, 'space', 'start', 'end')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')),
     loops: (site, me) => loopsOf(me), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
@@ -3272,9 +3272,9 @@ const READS = new Map(Object.entries({
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('post'))),
     contexthub: (site, me, arg) => arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me), contextstore: (site, me) => storeApp.page(site, me), shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('post'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('post'))), knowledgesources: (site, me) => knowledge.page(site, me), customagents: (site, me) => ai.agents.page(site, me),
-    duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'project')),
-    skills: (site, me, arg) => told(skills.page(me, some(arg, 'project'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'project', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
-    'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'project')))
+    duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')),
+    skills: (site, me, arg) => told(skills.page(me, some(arg, 'space'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
+    'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'space')))
   },
   known: {
     saved: (site, me, arg) => api.saved(me, arg('before')), mymenu: async (site, me) => await customizes(me) ? told(mymenu.read(site, me)) : { error: await customizeNot() },      // what the window of the member's own menu opens with

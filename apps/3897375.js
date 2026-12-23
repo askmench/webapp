@@ -3,17 +3,17 @@
 // A task is a post that references @todo. Nothing else makes it one, and nothing about it is kept off the ledger:
 //   its people      the members it names with _@ (Admin User): who it is given to, and nobody else. Whoever wrote it is
 //                   not on it unless it says so. A task that names none is unassigned:
-//                     unassigned   anyone who has it in front of them (the people of its team, a member it names,
+//                     unassigned   anyone who has it in front of them (the people of its space, a member it names,
 //                                  its creator) assigns it to themselves, which adds their _@ line to the post and
 //                                  nothing else; its creator may give it to someone
 //                     assigned     only the people it is given to change who it is given to: hand it on, or step off,
 //                                  after which anyone can pick it up again
 //                   The people it is given to set its state, check off its steps and track time on it, and nobody
-//                   else does. They change when it is due, when it starts and its team, as its creator does.
+//                   else does. They change when it is due, when it starts and its space, as its creator does.
 //                   The post itself (its words) is changed by its creator and by the members it names with _@, who
 //                   are its admins: so being given a task is being made an admin of it.
 //                   A task written before this rule keeps the people it named in any way, until one of them changes it.
-//   its team        a team it references (teams.js): a task is its people's, and of those of the teams above it. when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31" or, with an hour,
+//   its space        a space it references (spaces.js): a task is its people's, and of those of the spaces above it. when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31" or, with an hour,
 //                   "@DueDate 2026-12-31 17:00". @StartAfter is written the same way: the task is not to be started before it
 //   its time        every stretch of time a member spent on it is a user of its own, placed under @TimeTracking: see
 //                   "time tracked" below
@@ -49,13 +49,13 @@ const Sx = require('../say');                                  // what the serve
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const sources = require('../sources');
 
-const teams = require('../teams');      // which teams there are, who is in each and what they open
+const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who the work of a note is given to: =@, and _@ on the older ones
 // The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, teamOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
   const INCLUDE = 4230, FOLLOW = 3453406, USER = 12274, VOID = 44395, NEXT = 4228, POST = 12273, REPLY = 31834;
@@ -76,7 +76,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const may = (r, me) => !!r && (r.open || N(r.creator) === me.id || r.granted);      // open to all, written by them, or naming them
   const isOpen = at => OPEN.replace('$L', at);
   const GIVE = () => given.type.mark || given.MARK;                   // =@ (Given To), as the ledger writes it today
-  const MARKS = () => ['', ';', ':', '_', GIVE()[0]];                 // the marks that put a member or a team on a post: @ ;@ :@ _@ =@
+  const MARKS = () => ['', ';', ':', '_', GIVE()[0]];                 // the marks that put a member or a space on a post: @ ;@ :@ _@ =@
   const LIMIT_MARKS = () => [';', ':', '_', GIVE()[0]];               // the ones that open a closed post to whoever they name
   const SEAL_MARKS = [';', ':'];                                    // and the two of them that close it to everyone else
   // a line that is one reference to a user, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
@@ -141,17 +141,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Limits on how fast one member writes: comments and new tasks, and states set
   const logs = { made: often(), set: often() }, allowed = (kind, id, most) => logs[kind](id, most);
 
-  // Every team (teams.js), and how this member stands with each: `member`, they open it, so its tasks are theirs to see, take
+  // Every space (spaces.js), and how this member stands with each: `member`, they open it, so its tasks are theirs to see, take
   // and write; `follows`, one they follow, whose open tasks they are shown and may take too
-  async function workspaces(run, me) {
-    const p = await teams.now(), how = await teams.of(me), all = [...p.byId.keys()];
+  async function theirSpaces(run, me) {
+    const p = await spaces.now(), how = await spaces.of(me), all = [...p.byId.keys()];
     const follows = new Set((all.length ? await run(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [FOLLOW, me.id, all]) : []).map(r => N(r.user_in)));
     return new Map([...p.byId.values()].map(t => [t.id, { id: t.id, handle: t.handle, name: t.name, cover: t.cover, runs: how.runs.has(t.id), follows: follows.has(t.id), member: how.opens.has(t.id), archived: t.archived }]));
   }
   const theirsOf = w => !!w && (w.member || w.follows);
-  // who a task of a team is offered to: everyone the team lists, its own people and those of the teams under it (told as a page shows them)
+  // who a task of a space is offered to: everyone the space lists, its own people and those of the spaces under it (told as a page shows them)
   async function folkOf(ids) {
-    const p = teams.held(), by = new Map(ids.map(id => [id, [...teams.everyone(p, id).keys()]])), all = [...new Set([...by.values()].flat())];
+    const p = spaces.held(), by = new Map(ids.map(id => [id, [...spaces.everyone(p, id).keys()]])), all = [...new Set([...by.values()].flat())];
     const u = new Map((all.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [all]) : []).map(r => [N(r.id), { handle: r.handle, name: r.name, cover: r.cover }]));
     return new Map([...by].map(([id, list]) => [id, list.map(x => u.get(x)).filter(Boolean)]));
   }
@@ -296,7 +296,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   /* ---------- time tracked ----------
      Every stretch of time a member spent on a task is a user of its own, written by that member and placed under
      @TimeTracking. What it belongs to is said by links of one type, @TimeTracked: from the stretch at the task, from the
-     member to the stretch, and from the task's team to the stretch. When it began and when it ended are the values
+     member to the stretch, and from the task's space to the stretch. When it began and when it ended are the values
      of its links under @TimeStarted and @TimeEnded. A stretch with no end yet is running.
      Setting a task to Working is what starts one, for the member who set it; the task leaving Working, whoever moves it,
      ends every stretch running on it. A member has one stretch running at most. A stretch can also be written whole, by
@@ -312,7 +312,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // the stretches of one member that are still running (one at most, unless something went wrong: all are returned)
   const runningOf = async (run, k, memberId) => !k.time ? [] : run(`SELECT ${STRETCH(k)} AND e.id IS NULL
       AND EXISTS (SELECT 1 FROM mench.links m WHERE m.type = ${N(k.time.link)} AND m.user_in = $1 AND m.user_out = p.id AND m.post_in IS NULL AND m.post_out IS NULL) ORDER BY p.id`, [memberId]);
-  // write one: the user, its place under @TimeTracking, whose it is, which team, when it began (and ended), and the task
+  // write one: the user, its place under @TimeTracking, whose it is, which space, when it began (and ended), and the task
   async function writeStretch(run, site, me, k, task, start, end) {
     const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_value => $7) AS id`, [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.value ?? null]))[0].id);
     const handle = await freeHandle(run, 'Time ' + task.hashtag);
@@ -321,7 +321,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     await add(INCLUDE, { user_in: k.time.list, user_out: id });
     await add(k.time.link, { user_in: me.id, user_out: id });
     const [ws] = await run(`SELECT r.user_in FROM mench.links r WHERE r.post_in = $1 AND r.type = ANY($2::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
-        AND r.user_in = ANY($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('r')} LIMIT 1`, [task.id, ASSIGN(), [...teams.held().byId.keys()]]);
+        AND r.user_in = ANY($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('r')} LIMIT 1`, [task.id, ASSIGN(), [...spaces.held().byId.keys()]]);
     if (ws) { await add(k.time.link, { user_in: N(ws.user_in), user_out: id }); chains++; }
     await add(INCLUDE, { user_in: k.time.from, user_out: id, value: start });
     if (end) { await add(INCLUDE, { user_in: k.time.to, user_out: id, value: end }); chains++; }
@@ -352,7 +352,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // What each of these may do with a task, from how they stand with it:
   //   state   set its state, check off its steps, track time on it: the people it is given to, and nobody else
-  //   set     change when it is due, when it starts, its team and its steps: the people it is given to, and its creator
+  //   set     change when it is due, when it starts, its space and its steps: the people it is given to, and its creator
   //   edit    change the post itself: its creator, and the members it names with _@ (its admins)
   //   give    change who it is given to: the people it is given to; while it is given to nobody, its creator and anyone
   //           who has it in front of them (from the user-plus, to themselves or to someone else)
@@ -360,10 +360,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // An administrator of the site changes a task that is not private as they change any post, and can give a task away
   // when the people it was given to cannot: that is the one way out of a task nobody can move.
   // A task a connection brought in (its creator is not a member) is kept where it came from: its words, its dates and its
-  // team are not changed here, since the next import would write them again. It is taken, handed on and moved.
+  // space are not changed here, since the next import would write them again. It is taken, handed on and moved.
   // A super admin (a holder of the superpower of Ideation) changes who any task they read is given to, a private one included,
-  // choosing among the people of its task group. Where that is the only reason they may (group), whoever they add must be one
-  // of the group's people.
+  // choosing among the people of its space. Where that is the only reason they may (group), whoever they add must be one
+  // of the space's people.
   const rightsOf = (s, me, sup = false) => { const boss = !!me.admin && !s.priv, own = s.forMe || boss || (!s.who.length && (s.mine || s.circle));
     return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: own || !!sup, group: !own && !!sup, pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
   // How one member stands with one task, read inside whatever is being written
@@ -371,16 +371,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const refs = await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post.id, [...new Set([...ASSIGN(), ...LIMITS])]]);
     const named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.user_in)))];
     const folk = new Set((await run(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), [...ids, N(post.creator)]])).map(r => N(r.user_out)));
-    // a team it is in, that this member opens or follows (read as it was held before the ledger was locked: teams.js)
-    const p = teams.held(), theirs = ids.filter(id => p.byId.has(id)), { opens } = teams.stand(p, me.id);
+    // a space it is in, that this member opens or follows (read as it was held before the ledger was locked: spaces.js)
+    const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens } = spaces.stand(p, me.id);
     const [near] = theirs.some(id => opens.has(id)) ? [1] : theirs.length ? await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [FOLLOW, me.id, theirs]) : [];
     const { who, admins } = givenTo(named, post.id, folk, k), mine = N(post.creator) === me.id;
     const s = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine, circle: mine || ids.includes(me.id) || !!near, priv: refs.some(r => LIMITS.includes(N(r.type))), kept: !folk.has(N(post.creator)) };
     return { ...s, may: rightsOf(s, me, await superOf(me)) };
   }
 
-  // What a list of tasks shows: each as a card, with its due date, team, people, state and steps done
-  async function describe(rows, me, k, spaces) {
+  // What a list of tasks shows: each as a card, with its due date, space, people, state and steps done
+  async function describe(rows, me, k, known) {
     if (!rows.length) return [];
     const sup = await superOf(me);
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
@@ -408,29 +408,29 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       };
       const due = await whenOf(k.due), start = await whenOf(k.start);
       const named = own.filter(x => ASSIGN().includes(N(x.type)));
-      const wsRef = named.find(x => spaces.has(N(x.user_in))), ws = wsRef ? spaces.get(N(wsRef.user_in)) : null;
+      const wsRef = named.find(x => known.has(N(x.user_in))), ws = wsRef ? known.get(N(wsRef.user_in)) : null;
       // who it is given to: the members it names with _@. Nobody, and it is unassigned
       const { who, admins } = givenTo(named, r.id, people, k);
       const st = states.get(String(r.id) + ':' + String(r.id)), stp = steps.get(String(r.id)) || { list: [], tasks: new Set(), shut: new Set() };
       // its steps: how many are done (a status DONE lists), of all of them
       const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
-      const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => theirsOf(spaces.get(N(x.user_in))));
+      const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => theirsOf(known.get(N(x.user_in))));
       const stand = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine: creator === me.id, circle: creator === me.id || named.some(x => N(x.user_in) === me.id) || near, priv, kept: !people.has(creator) }, can = rightsOf(stand, me, sup);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
         live: live.map(x => ({ handle: (users.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
-        due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
+        due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, unassigned: !who.length || undefined,
-        // on: sets its state (given to the reader); set: changes its dates, team and steps; edit: changes the post; give: changes who it is given to; pick: may assign it to themselves; shelve: puts it away
+        // on: sets its state (given to the reader); set: changes its dates, space and steps; edit: changes the post; give: changes who it is given to; pick: may assign it to themselves; shelve: puts it away
         on: can.state, set: can.set, edit: can.edit, give: can.give || undefined, giveGroup: can.group || undefined, pick: can.pick || undefined, shelve: can.shelve || undefined });
     }
     return out;
   }
 
-  // The member's tasks: every task that they wrote, that names them, or that is in a team of theirs (one they open, or
+  // The member's tasks: every task that they wrote, that names them, or that is in a space of theirs (one they open, or
   // follow), and that they may open. The newest first; the page sorts them by when they are due.
   // A to-do that references @ViewPerStart and that a post leads to is done within the tasks it is met from, so it is
   // not listed alone: the 63 to-dos of the cleaning template are seen in each cleaning, not 63 times in the list.
@@ -438,7 +438,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!me) return { signin: true };
     const k = await ids();
     if (!k) return { preparing: true };
-    const spaces = await workspaces(q, me), theirs = [...spaces.values()].filter(theirsOf).map(w => w.id);
+    const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id);
     const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2')} AS granted FROM mench.posts p
       WHERE p.id IN (SELECT t.post_in FROM mench.links t WHERE t.user_in = $1 AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL)
         AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND (r.user_in = $2 OR r.user_in = ANY($4::bigint[])) AND r.user_out IS NULL AND r.post_out IS NULL)
@@ -446,23 +446,23 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.post_in = p.id AND v.user_in = ${N(k.perStart)} AND v.user_out IS NULL AND v.post_out IS NULL)
           AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.post_out = p.id AND n.post_in IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL))` : ''}
       ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
-    const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, spaces);
+    const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, known);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
     const at = new Map(kept.map((r, i) => [String(r.id), i]));
     if (kept.length) for (const e of await q(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out = ANY($2::bigint[]) AND user_in IS NULL AND user_out IS NULL ORDER BY id`, [NEXT, kept.map(r => r.id)])) {
       const child = tasks[at.get(String(e.post_out))], parent = tasks[at.get(String(e.post_in))];
       if (child && parent && child !== parent && !child.under) child.under = { hashtag: parent.hashtag, title: parent.title };
     }
-    // the teams to filter by, as the tree they are in Teams, level by level in the same order: the member's own, and then every
-    // other one their tasks are in. `under`: the nearest team above it that is listed too, whose own list holds this one's tasks
+    // the spaces to filter by, as the tree they are in Spaces, level by level in the same order: the member's own, and then every
+    // other one their tasks are in. `under`: the nearest space above it that is listed too, whose own list holds this one's tasks
     // as well. Who is in each is offered when a task of it is given to someone
-    const first = await teamOrder(me).catch(() => []), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase())), p = teams.held(), left = [], been = new Set();
+    const first = await spaceOrder(me).catch(() => []), onTasks = new Set(tasks.filter(t => t.space).map(t => t.space.handle.toLowerCase())), p = spaces.held(), left = [], been = new Set();
     const walk = (id, up) => { const t = p.byId.get(id); if (!t || been.has(id)) return; been.add(id);
-      const w = spaces.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
+      const w = known.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
     for (const id of [...first, ...p.tops]) walk(id, null);
     const folk = await folkOf(left.map(w => w.id));
     return { tasks, more: rows.length > MOST || undefined,
-      workspaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
+      spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
   }
 
   // The tasks that name any of these users, newest first, as the list describes them, and only those the reader may read: the
@@ -470,16 +470,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function naming(me, users, most = 60) {
     const k = await ids();
     if (!k || !me || !users.length) return [];
-    const spaces = await workspaces(q, me);
+    const known = await theirSpaces(q, me);
     const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.posts p
       WHERE p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ANY($1::bigint[]) AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $2 AND t.user_out IS NULL AND t.post_out IS NULL)
       ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [users.map(N), k.todo, LIMITS, me.id]);
-    return describe(rows.filter(r => may(r, me)), me, k, spaces);
+    return describe(rows.filter(r => may(r, me)), me, k, known);
   }
 
   /* Task Mapper (apps/7691979.js): the tasks that reference any of these users (the reservations a checkout cleaning
-     references), and the tasks due from `from` to `to` that reference any of `near` (the task groups and listings a
+     references), and the tasks due from `from` to `to` that reference any of `near` (the spaces and listings a
      cleaning made by hand or imported names), read lightly: no steps, no time tracked. Each with when it was written, its
      state with who set it and when, when it starts and is due, the day it was first due (a task the checkout sync moved was
      due another day before), the members it is given to, and the users it references. Only those the reader may read are
@@ -531,8 +531,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!row) return null;
     if (!may(row, me)) return { hashtag: row.hashtag, locked: true };
     const isTask = (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [row.id, k.todo])).length > 0;
-    const spaces = await workspaces(q, me);
-    const [t] = await describe([row], me, k, spaces);
+    const known = await theirSpaces(q, me);
+    const [t] = await describe([row], me, k, known);
     const [card] = await present([row]);
     // the steps: the tree the task leads to, in its author's order. A step that is a task carries what a task carries
     // (its own state, when it is due, how far its own steps are), and its steps follow under it.
@@ -540,7 +540,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const stepRows = stepIds.length ? await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [stepIds, LIMITS, me.id]) : [];
     const stepCards = new Map((await present(stepRows)).map(c => [String(c.id), c]));
     const subIds = new Set(nest.filter(x => x.task).map(x => x.id)), subRows = stepRows.filter(r => subIds.has(String(r.id)));
-    const subs = new Map((await describe(subRows, me, k, spaces)).map((d, i) => [String(subRows[i].id), d]));
+    const subs = new Map((await describe(subRows, me, k, known)).map((d, i) => [String(subRows[i].id), d]));
     const states = await statesOf(q, [...new Set([String(row.id), ...nest.map(x => x.in), ...subIds])], k);
     const who = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...states.values()].map(x => x.by))]]))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
@@ -605,8 +605,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: o.title, picked: picked.has(String(o.id)) || undefined,
         by: byAll.filter(b => String(b.post_out) === String(o.id)).map(b => b.handle) })) };
     }
-    // a super admin who changes who it is given to as one: the people of its task group, to choose among
-    const group = t.giveGroup && t.workspace ? teams.find(teams.held(), t.workspace.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
+    // a super admin who changes who it is given to as one: the people of its space, to choose among
+    const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
     return { ...t, groupPeople, isTask, form, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
@@ -729,7 +729,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // Set the state of a task, or of one of its steps (body: task, step?, state). Each change is written by this member.
   // Only the people a task is given to set its state and check off its steps: not its creator, not the rest of its
-  // workspace. A task nobody has taken is taken first.
+  // space. A task nobody has taken is taken first.
   //
   // A task is finished after its steps. Setting it to Finished while one of its steps is still Pending or Working is
   // answered with `open` (how many) and nothing is written. A step that is a task counts whether or not this member may
@@ -846,17 +846,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // A new task. It is written the way a post is: `text` is its words as its author typed them, its title on the first
   // line, and every @name and #hashtag in it a reference like any other. What makes it a task is added when it is not
-  // there already: the reference to @todo, and (given beside the text) `workspace`, the team the list was opened in.
+  // there already: the reference to @todo, and (given beside the text) `space`, the space the list was opened in.
   //   _@Name          a member the task is given to (they are made an admin of the post). @Name is a mention, and
   //                   ;@Name opens a private task to them: neither gives it to anyone
-  //   @Name           the team it is in (one the author opens or follows), or a mention
+  //   @Name           the space it is in (one the author opens or follows), or a mention
   //   @DueDate …      when it is due, and @StartAfter … when it may be started: a day, with an hour if you like
-  //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same team and
+  //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same space and
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
-  //   private         true: every member and team on a line of its own is written ;@, which limits the task to them. One
+  //   private         true: every member and space on a line of its own is written ;@, which limits the task to them. One
   //                   that names nobody that way is limited to its author alone (;@ and their own handle)
   //   mine            true: given to its writer (the Me chip of the page), as a =@ line of its own
-  //   under           the hashtag of a task this one is a step of: this task takes its team, its limits and the
+  //   under           the hashtag of a task this one is a step of: this task takes its space, its limits and the
   //                   people it is given to, and is added to it as a step. The people that task is given to, and its
   //                   creator, add a step to it.
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
@@ -889,15 +889,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // its title: a line that says something, and is not only a reference or one of its dates
     if (!lines.some(l => l.trim() && !bareRef(l) && !lineFor(dueH)(l) && !lineFor(startH)(l))) throw new Say(Sx('SayGiveTheTaskATitle', "Give the task a title"));
     // under another task: only whoever may change that task adds a step to it, so this is settled before anything is written.
-    // The step starts where the task is: in its team, and open to the same people.
+    // The step starts where the task is: in its space, and open to the same people.
     let parent = null;
-    const spaces = await workspaces(q, me), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), usable = theirsOf;
+    const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), usable = theirsOf;
     if (body.under) {
       const [up] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.under), LIMITS, me.id]);
       parent = up && may(up, me) && (await standing(q, me, up, k)).may.set ? await read(site, up.hashtag, me) : null;
       if (!parent) throw new Refuse(Sx('SayOnlyThePeopleATaskIsGivenToAndItsCreatorAddS0gys', "Only the people a task is given to, and its creator, add steps to it"));
       if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [parent.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", parent.hashtag));
-      // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its team
+      // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its space
       const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
       const said = handlesIn(lines.join('\n'));
       for (const l of [...limits, ...theirs.filter(l => { const r = refOf(l); return !!r && r.mark === '' && !r.rest && byHandle.has(r.handle); })]) if (!said.has(refOf(l).handle)) { add(l.trim()); said.add(refOf(l).handle); }
@@ -908,13 +908,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!handlesIn(lines.join('\n')).has(todoH.toLowerCase())) add('@' + todoH);
     if (body.mine && !lines.some(l => { const r = refOf(l); return !!r && !r.rest && ['_', GIVE()[0]].includes(r.mark) && r.handle === me.handle.toLowerCase(); })) add(GIVE() + me.handle);
     if (body.due && !lines.some(lineFor(dueH))) add('@' + dueH + ' ' + dayOf(body.due, 'due'));
-    // its team: one it names on a line of its own is one of the author's, and when it names none it is in the one it was
+    // its space: one it names on a line of its own is one of the author's, and when it names none it is in the one it was
     // written in. (One named within its words is named, as any source is: whose it is, is not asked)
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h)), put = lines.map(refOf).filter(r => r && !r.rest && byHandle.has(r.handle)).map(r => r.handle);
-    if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", (byHandle.get(h).handle)));
-    if (!inText.length && body.workspace) {
-      const w = byHandle.get(handleOf(body.workspace).toLowerCase());
-      if (!usable(w)) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", handleOf(body.workspace)));
+    if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", (byHandle.get(h).handle)));
+    if (!inText.length && body.space) {
+      const w = byHandle.get(handleOf(body.space).toLowerCase());
+      if (!usable(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", handleOf(body.space)));
       add(mark + w.handle);
     }
     if (priv) {
@@ -931,7 +931,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // (a task that is also a form: its choices are written with it, as a poll's are, and whoever it is given to picks one)
     const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && me.admin && body.hashtag ? String(body.hashtag) : undefined, ...(form && Array.isArray(form.options) && form.options.length ? { options: form.options, form: true } : {}) });
     let chains = done.chains;
-    // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the team of
+    // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the space of
     // the task that names it, behind the same limits when that task is private, and given to the same people.
     const final = text.split('\n'), limits = final.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
     const inWs = [...handlesIn(text)].find(h => byHandle.has(h)), carried = [...limits.map(l => l.trim()), ...(inWs && !limits.some(l => refOf(l).handle === inWs) ? ['@' + byHandle.get(inWs).handle] : [])];
@@ -1041,8 +1041,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const asHandles = list => [...new Set((Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
 
   // One or more fields of a task changed with a press, from the list or from its window (body: task, and any of
-  // workspace, due, start, addStep; people is who it is given to: see assign). A task is a post and its fields are
-  // lines of it, so the change is a change of those lines, exactly as if they had been retyped: `workspace` a handle or
+  // space, due, start, addStep; people is who it is given to: see assign). A task is a post and its fields are
+  // lines of it, so the change is a change of those lines, exactly as if they had been retyped: `space` a handle or
   // '', `due` and `start` a day or '', and `addStep` the hashtag of a post (or a task) that becomes one of its steps.
   // The people a task is given to change them, and its creator: nobody else, and nothing else of the post is touched.
   async function edit(site, me, body) {
@@ -1050,10 +1050,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready(), post = await taskFor(me, k, body.task);
     let chains = 0;
-    if (['start', 'due', 'workspace', 'addStep', 'title'].some(f => body[f] !== undefined)) {
+    if (['start', 'due', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, post, k);
       if (body.title !== undefined && !stand.may.edit) throw new Refuse(Sx('SayOnlyItsCreatorAndItsAdminsChangeItsTitle', "Only its creator and its admins change its title"));
-      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn4nm7', "This task is kept by the connection that brought it in: its dates, its team and its steps are changed where it came from"));
+      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This task is kept by the connection that brought it in: its dates, its space and its steps are changed where it came from"));
       if (!stand.may.set) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
       const src = await read(site, post.hashtag, me);
       if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
@@ -1073,14 +1073,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       };
       if (body.start !== undefined) setField(k.start, dayOf(body.start, 'start'), k.todo, k.due);
       if (body.due !== undefined) setField(k.due, dayOf(body.due, 'due'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
-      if (body.workspace !== undefined) {
-        const spaces = await workspaces(q, me), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.workspace).toLowerCase(), w = byHandle.get(want);
-        if (want && !theirsOf(w)) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", handleOf(body.workspace)));
+      if (body.space !== undefined) {
+        const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.space).toLowerCase(), w = byHandle.get(want);
+        if (want && !theirsOf(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", handleOf(body.space)));
         lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS().includes(r.mark)); });
         const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
         if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the task itself. Open Edit to take it out", (byHandle.get(still).handle)));
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
-        // a private task stays private when the team that limited it goes: to its author, until it is opened to others again
+        // a private task stays private when the space that limited it goes: to its author, until it is opened to others again
         if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       }
       // its title: the first line of its words (the checkout cleaning sync writes them as the loop that runs it says)
@@ -1130,15 +1130,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) };
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
-        : new Refuse(Sx('SayOnlyTheMembersOfItsTeamTakeThisTask', "Only the members of its team take this task"));
-      // a super admin who may only as one: whoever they add is one of the people of its team
+        : new Refuse(Sx('SayOnlyTheMembersOfItsSpaceTakeThisTask', "Only the members of its space take this task"));
+      // a super admin who may only as one: whoever they add is one of the people of its space
       const added = asked.filter(h => !nowH.includes(h));
       if (stand.may.group && added.length) {
-        const p = teams.held(), groups = (await run(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [post.id, [...p.byId.keys()]])).map(r => p.byId.get(N(r.user_in)));
+        const p = spaces.held(), groups = (await run(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [post.id, [...p.byId.keys()]])).map(r => p.byId.get(N(r.user_in)));
         if (groups.length) {
-          const inIt = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(groups.flatMap(g => [...teams.everyone(p, g.id).keys()]))]])).map(r => r.h));
+          const inIt = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(groups.flatMap(g => [...spaces.everyone(p, g.id).keys()]))]])).map(r => r.h));
           const out = added.find(h => !inIt.has(h));
-          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsTeam5oah', "@{} is not one of the people of its team, @{}", u ? u.handle : out, groups[0].handle)); }
+          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsSpace4pi3', "@{} is not one of the people of its space, @{}", u ? u.handle : out, groups[0].handle)); }
         }
       }
       const found = asked.length ? await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];

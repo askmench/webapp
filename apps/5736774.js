@@ -6,7 +6,7 @@ const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder')
 module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
   TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
-  q, realPeople, sideTypes, social, teamsApp, typesNow, under, viaOf, websiteOf }) => {
+  q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
   // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
   //   @posts       the posts this user wrote                      @users       the users this user created
@@ -93,7 +93,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
         realPeople([u.id]).catch(() => null)]);                                       // a person: their points are asked for once the page is drawn
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
-      if (mine) out.runs = (await teamsApp.runsTeam(me, u).catch(() => false)) || undefined;      // a team or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`)
+      if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;
       out.social = around;
@@ -173,7 +173,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
   // Which of those values this reader may read where a list shows them. The same rule as search:
   //   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
   //   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
-  //     connection; anyone else, for the connections they read in the project they are in;
+  //     connection; anyone else, for the connections they read in the space they are in;
   //   - a credential, a key, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
   //     of an app: nobody, administrators included. A secret is never shown again once it is sent.
   // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need user_in, type,

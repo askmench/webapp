@@ -21,17 +21,17 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const client = { query: async (sql, args) => { if (/mench.append/.test(sql)) appended.push({ type: args[2], a: args[3], b: args[4] }); return { rows: [] }; }, release: () => {} };
   const pool = { connect: async () => client };
   const portfolio = { parked: async (me, o) => ({ rows: parked, also: new Map(also.map(x => [x.id, x]).concat((o.also || []).filter(id => !also.some(x => x.id === id)).map(id => [id, { id, state: 'gone' }]))) }), keepersOf: async () => [10] };
-  const teamsApp = { mine: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', up: above ? 501 : 0, members: roles, connections: [{ id: 10, kin: [] }] }, ...(above ? [{ id: 501, handle: 'Superhost', name: 'Superhost', up: 0, members: above, connections: [] }] : [])] };
+  const spacesApp = { mine: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', up: above ? 501 : 0, members: roles, connections: [{ id: 10, kin: [] }] }, ...(above ? [{ id: 501, handle: 'Superhost', name: 'Superhost', up: 0, members: above, connections: [] }] : [])] };
   const pms = { reread: async () => reread, listingPages: async () => new Map(parked.map(x => [x.id, { url: 'https://app.guesty.com/reservations/g' + x.id + '/summary', pms: 'Guesty' }])) };
   const tasks = { one: async (site, me, tag) => ({ hashtag: tag, state: states[tag] || 'Pending' }), create: async (site, me, body) => { made.push(body); return { hashtag: 'Task' + made.length }; },
     comment: async (site, me, body) => { said.push(body); }, setState: async (site, me, body) => { set.push(body); } };
   const born = { idsOf: async () => ({ unassigned: LIST, todo: TODO, duedate: DUE, loops: 903 }), idOf: async () => 0 };
-  const a = make({ q, pool, pub: { Say }, pms, teamsApp, portfolio, tasks, born, admins: new Set([1]), holds: async () => holds });
+  const a = make({ q, pool, pub: { Say }, pms, spacesApp, portfolio, tasks, born, admins: new Set([1]), holds: async () => holds });
   return { a, appended, made, said, set };
 }
 const SITE = { id: 1 };
 
-t('a booking parked on a multi-unit is placed under @Unassigned, and its project\'s administrator is given a task for it', async () => {
+t('a booking parked on a multi-unit is placed under @Unassigned, and its space\'s administrator is given a task for it', async () => {
   const w = world({ parked: [B(101, 'parked')] }), r = await w.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
   assert.deepStrictEqual(w.appended, [{ type: 4230, a: LIST, b: 101 }]);
   assert.strictEqual(w.made.length, 1);
@@ -90,12 +90,12 @@ t('read again from Guesty and no longer there: not placed; on the list, taken of
   assert.strictEqual(r.placed.length, 0); assert.strictEqual(r.taken.length, 1); assert.strictEqual(w.made.length, 0);
   assert.match(w.said[0].text, /no longer brought in/); assert.deepStrictEqual(w.set, [{ task: 'Task2', state: 'Cancelled' }]);
 });
-t('a project that names no administrator: the site\'s administrators among its members', async () => {
+t('a space that names no administrator: the site\'s administrators among its members', async () => {
   const w = world({ parked: [B(101, 'parked')], roles: [{ id: 1, handle: 'Shervin', role: 'member' }, { id: 7, handle: 'Milo', role: 'member' }] });
   await w.a.check(SITE, ME);
   assert.ok(w.made[0].text.split('\n').includes('_@Shervin')); assert.ok(!w.made[0].text.includes('_@Milo'));
 });
-t('a team that names no administrator under one that does: whoever runs the team above it', async () => {
+t('a space that names no administrator under one that does: whoever runs the space above it', async () => {
   const w = world({ parked: [B(101, 'parked')], roles: [{ id: 7, handle: 'Milo', role: 'member' }], above: [{ id: 9, handle: 'Maya', role: 'admin' }, { id: 1, handle: 'Shervin', role: 'member' }] });
   await w.a.check(SITE, ME);
   assert.ok(w.made[0].text.split('\n').includes('_@Maya')); assert.ok(!/_@(Amir|Shervin)/.test(w.made[0].text));

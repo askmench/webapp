@@ -1,5 +1,5 @@
-  /* The ⋯ at the end of a task: Edit (the post itself), Duplicate, Workspace (set or change), Archive or bring back,
-     Delete. A team's ⋯, here and in Teams, is the one of apps/5734145.page.js. */
+  /* The ⋯ at the end of a task: Edit (the post itself), Duplicate, Space (set or change), Archive or bring back,
+     Delete. A space's ⋯, here and in Spaces, is the one of apps/5734145.page.js. */
   function dotsMenu(btn, items) {
     taskMenuClose(); taskPopClose();
     const menu = document.createElement('div');
@@ -19,7 +19,7 @@
       if (what === 'edit') return composer({ edit: tag });
       if (what === 'copyHashtag') return copyText('#' + tag);
       if (what === 'take' || what === 'leave') return taskGive(tag, what);
-      if (['workspace', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
+      if (['space', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
         if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it"));
         cell.parentElement.classList.add('show'); return taskPop(cell);
@@ -28,7 +28,7 @@
       if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
       if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
     }
-    if (m.team) return teamsDo(what, m.team);
+    if (m.space) return spacesDo(what, m.space);
   }
   document.addEventListener('click', e => {
     const rb = e.target.closest('[data-trowmenu]'), item = e.target.closest('.tsmenu [data-tdo]');
@@ -36,7 +36,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       // the entries are the ledger's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
-      const can = { edit: t.edit, duplicate: true, copyHashtag: true, leave: t.forMe, workspace: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { workspace: t.workspace, start: t.start, due: t.due };
+      const can = { edit: t.edit, duplicate: true, copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { space: t.space, start: t.start, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
@@ -57,18 +57,18 @@
     (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')).focus({ preventScroll: true });
   }
 
-  /* One press on a field of a task opens what changes it, beside the field: the workspaces to choose from, the people on
+  /* One press on a field of a task opens what changes it, beside the field: the spaces to choose from, the people on
      it with a search of every member, or a calendar. A choice is written at once (the task is a post, and the change is
      an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
      calendar writes the date into the words being typed instead. */
   const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
-  const wsMine = () => (tk.data ? tk.data.workspaces : []).filter(w => w.member || w.follows);
-  const wsBy = handle => (tk.data ? tk.data.workspaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
-  /* The teams stand under each other here as they do in Teams, and come in that order. wsAbove: the ones above one, nearest
-     first; wsWithin: one and every team under it, since its list and its number hold their tasks too; wsDeep: how far in one is
+  const wsMine = () => (tk.data ? tk.data.spaces : []).filter(w => w.member || w.follows);
+  const wsBy = handle => (tk.data ? tk.data.spaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
+  /* The spaces stand under each other here as they do in Spaces, and come in that order. wsAbove: the ones above one, nearest
+     first; wsWithin: one and every space under it, since its list and its number hold their tasks too; wsDeep: how far in one is
      drawn in a list */
   const wsAbove = w => { const out = []; for (let x = w && w.under ? wsBy(w.under) : null; x && !out.includes(x); x = x.under ? wsBy(x.under) : null) out.push(x); return out; };
-  const wsWithin = handle => { const low = String(handle).toLowerCase(); return new Set([low, ...(tk.data ? tk.data.workspaces : []).filter(w => wsAbove(w).some(x => x.handle.toLowerCase() === low)).map(w => w.handle.toLowerCase())]); };
+  const wsWithin = handle => { const low = String(handle).toLowerCase(); return new Set([low, ...(tk.data ? tk.data.spaces : []).filter(w => wsAbove(w).some(x => x.handle.toLowerCase() === low)).map(w => w.handle.toLowerCase())]); };
   const wsDeep = (w, list) => wsAbove(w).filter(x => list.includes(x)).length;
   const taskPopValue = p => p.sel ? p.sel + (p.time ? ' ' + p.time : '') : '';
   function taskPopClose(back) {
@@ -92,7 +92,7 @@
     const t = tag ? taskOf(tag) : null;
     if (tag && !t) return;
     const el = document.createElement('div');
-    el.className = (what === 'workspace' ? 'ddmenu ' : '') + 'tpop p-' + what; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T_FIELD[what]());
+    el.className = (what === 'space' ? 'ddmenu ' : '') + 'tpop p-' + what; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T_FIELD[what]());
     host.appendChild(el);
     const p = tk.pop = { el, btn, host, what, tag, busy: false, timer: 0, drawn: false };
     btn.setAttribute('aria-expanded', 'true');
@@ -115,29 +115,29 @@
     const p = tk.pop; if (!p) return;
     const t = p.tag ? taskOf(p.tag) : null, x = icon('times') || '×', plus = icon('plus') || '+', tick = icon('check') || '✓';
     if (p.tag && !t) return taskPopClose();
-    if (p.what === 'workspace') {
-      const cur = t.workspace ? t.workspace.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" style="--d:' + wsDeep(w, list) + '" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
+    if (p.what === 'space') {
+      const cur = t.space ? t.space.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" style="--d:' + wsDeep(w, list) + '" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
       p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
-        + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.workspace, true, true) : '')
+        + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.space, true, true) : '')
         + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>' + (cur ? '' : tick) + '</button>'
         + (list.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoYetMakeOneWithTheButtonOnTheLeft30bo', "You have no {} yet. Make one with the button on the left.", (esc(W('workspace').toLowerCase()))) + '</p>');
       return;
     }
     if (p.what === 'people') {
-      // a super admin who may change it only as one chooses among the people of its task group: they are offered, and no
+      // a super admin who may change it only as one chooses among the people of its space: they are offered, and no
       // search for anyone else
-      const inGroup = !!(t.giveGroup && t.workspace);
-      if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.workspace.name)) + '</p>'
+      const inGroup = !!(t.giveGroup && t.space);
+      if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.space.name)) + '</p>'
         : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off">') + '<div data-tpbody></div>'; }
       const q1 = p.el.querySelector('[data-tpq]'), has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = q1 ? q1.value.trim() : '';
-      const near = t.workspace ? (t.groupPeople || (wsBy(t.workspace.handle) || {}).members || []) : [];
-      // offered: the reader first, when it is not theirs yet, then the people of its workspace, or whoever was searched for
+      const near = t.space ? (t.groupPeople || (wsBy(t.space.handle) || {}).members || []) : [];
+      // offered: the reader first, when it is not theirs yet, then the people of its space, or whoever was searched for
       const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found && (!inGroup || near.some(u => u.handle.toLowerCase() === ME.handle.toLowerCase())) ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
       const offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
       p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
           + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this task", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this task") + '">' + x + '</button></li>').join('') + '</ul>'
           : '')
-        + (offered.length ? '<p class="tpoph">' + (p.found || !t.workspace ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.workspace.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this task", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + (p.found || !t.space ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.space.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this task", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;
     }
@@ -170,7 +170,7 @@
     const p = tk.pop; if (!p) return;
     e.stopPropagation();
     const t = p.tag ? taskOf(p.tag) : null, ws = e.target.closest('[data-tpws]');
-    if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if ((t.workspace ? t.workspace.handle : '').toLowerCase() !== to.toLowerCase()) await taskEdit({ task: tag, workspace: to }); return; }
+    if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if ((t.space ? t.space.handle : '').toLowerCase() !== to.toLowerCase()) await taskEdit({ task: tag, space: to }); return; }
     const rm = e.target.closest('[data-tprm]'), add = e.target.closest('[data-tpadd]');
     if ((rm || add) && t && !p.busy) {
       const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]');

@@ -9,7 +9,7 @@
    One reading does all of it. A guest's message is read once by the AI app its member chose for the AI feature
    @GenieGuestReplies (apps/3895805.js), with that member's own key: Mench pays for no AI. It is told what is known of
    the property and the stay (portfolio.js genieFacts: what a listing says to anyone, a booked guest's own booking, and
-   what lets someone in only near the stay), the conversation, and the project's skills in force for that property
+   what lets someone in only near the stay), the conversation, and the space's skills in force for that property
    (apps/7704290.js), numbered. It answers with the guest's intent, the one skill that answers it or none, the reply
    written from that skill and the facts alone, and how sure it is. Nothing here has a table of its own:
 
@@ -27,8 +27,8 @@
                         written by a member who reads it: genie:read:<message> (it waits for a person), genie:sent,
                         genie:auto (Genie AI sent it) or genie:dismissed. The newest stands. Only links written by who
                         reads the conversation count: nobody else's post is taken for a reading
-       sent by itself   only where whoever runs the project switched that on (a link of the type @GenieAutoReply from
-                        them to the project, its value how sure Genie AI must be), where a skill answered, nothing is
+       sent by itself   only where whoever runs the space switched that on (a link of the type @GenieAutoReply from
+                        them to the space, its value how sure Genie AI must be), where a skill answered, nothing is
                         left for a person, and it is at least that sure. It goes out as a person's answer does, through
                         the PMS (apps/3541686.messaging.js genieSend), and is written by the version that wrote it. With
                         no such link nothing is sent by itself: every reading waits for a person
@@ -39,7 +39,7 @@ const ledgerOrder = require('../ledgerorder');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({
-  AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'team, a placeholder', lists: { turns: 'guest?, who?, time?, words' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
+  AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'space, a placeholder', lists: { turns: 'guest?, who?, time?, words' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
   TellGenieAboutAStay: { needs: 'property, facts of the property, stay, facts of the stay, no booking, far off', may: 'over, today' },
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
 });                                                            // what a model is told, as the ledger has it
@@ -95,9 +95,9 @@ function factsText(facts) {
   return skill('TellGenieAboutAStay', { property: l && l.t, 'facts of the property': l && factLines(l.facts), stay: !!s, 'facts of the stay': s && factLines(s.facts), 'no booking': s && !s.booked,
     'far off': s && s.booked && s.phase === 'before', over: s && s.booked && s.phase === 'after', today: facts && facts.today }).slice(0, MOST.facts);
 }
-// What the AI is told it is and the rules it answers by, and what it is shown: { system, text }. `team`: its name; `facts`, the
+// What the AI is told it is and the rules it answers by, and what it is shown: { system, text }. `space`: its name; `facts`, the
 // conversation, the message to answer, the skills. turns: [{ way: 'in' | 'out', who, text, time }]
-const askFor = ({ team = '', facts, turns = [], asked, skills }) => skill.both('AnswerAGuestFromOneSkill', { team, 'a placeholder': '{{guest_first}}', facts: factsText(facts), asked: String(asked || '').trim().slice(0, MOST.ask), skills,
+const askFor = ({ space = '', facts, turns = [], asked, skills }) => skill.both('AnswerAGuestFromOneSkill', { space, 'a placeholder': '{{guest_first}}', facts: factsText(facts), asked: String(asked || '').trim().slice(0, MOST.ask), skills,
   turns: turns.slice(-MOST.turns).map(m => ({ guest: m.way === 'in', who: m.way === 'in' && m.who ? one(m.who, 60) : '', time: m.time ? String(m.time).slice(0, 16).replace('T', ' ') : '', words: String(m.text || '').trim().slice(0, MOST.turn) })) });
 const HIDDEN = /\[\s*(?:key|card|email|phone|masked)\s*\d{1,4}\s*\]/i;      // a stand-in of guard.js still in a text
 // What the AI answered, read: { intent, skill (the one it named, or null), confidence, reply, person }, or null where it cannot be read
@@ -119,10 +119,10 @@ function readAnswer(raw, byNumber) {
   return { intent, skill, confidence, reply: skill ? reply : '', person };
 }
 // what a reading says where it has nothing to send
-const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheTeamAnswersThis9ydc', "No skill of the team answers this.");
+const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheSpaceAnswersThis0abw', "No skill of the space answers this.");
 // the words of a reading's post: what follows its title, without the lines that only reference
 const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(1).filter(l => !REF_LINE.test(l)).join('\n').replace(/[​⁠]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-// may Genie AI send this reading by itself? `auto`: { on, sure } of its project
+// may Genie AI send this reading by itself? `auto`: { on, sure } of its space
 const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.person && r.confidence >= Math.max(SURE.least, N(auto.sure) || SURE.usual);
 
 /* ---------- the ledger ---------- */
@@ -141,20 +141,20 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the site does that")); };
 
-  /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the project (apps/7704290.js projectsOf);
+  /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the space (apps/7704290.js spacesOf);
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: chat:<key>
      or thread:<post>; `limits`: the lines that keep the reading to its readers. { reading: { tag, id, by }, intent, skill,
      confidence, reply, person } or { none: why } where nobody reads for this member. */
   async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
     const U = await users();
     if (!U.ready) return { none: 'ready' };
-    const listingId = facts && facts.listing ? facts.listing.id : 0, all = (await skills.forProject(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every);
+    const listingId = facts && facts.listing ? facts.listing.id : 0, all = (await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every);
     const words = String(asked || '').trim().slice(0, MOST.ask), lead = askFor({ facts, turns, asked: words, skills: '' }).text.length;
     // every skill is told whole while the question holds them; past that, the ones nearest what the guest wrote are
     const cat = catalogue(all, listingId, { room: Math.max(4000, Math.min(MOST.catalogue, MOST.all - lead)), about: [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ') });
     let found = null;
     const usable = () => !!(found && found.skill && found.reply);      // a skill that fits with nothing to send is told in words, and never kept as an answer
-    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, 240), ...askFor({ team: p.name, facts, turns, asked: words, skills: cat.text }),
+    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, 240), ...askFor({ space: p.name, facts, turns, asked: words, skills: cat.text }),
       limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber);
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself
@@ -186,7 +186,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return out;
   }
 
-  /* ---------- a project's switch: does Genie AI send by itself, and how sure must it be ---------- */
+  /* ---------- a space's switch: does Genie AI send by itself, and how sure must it be ---------- */
   async function autoOf(p) {
     const U = await users();
     if (!U.auto || !p) return { on: false, sure: SURE.usual };
@@ -196,24 +196,24 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   }
   async function setAuto(site, me, body = {}) {
     person(me);
-    const U = await users(), projects = await skills.projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
+    const U = await users(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether Genie AI answers by itself", p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure Genie AI must be is a number from {} to 100", SURE.least));
     if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having Genie AI answer guests by itself has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $4, p_value => $5)`, [site.id, me.id, U.auto, p.id, on ? String(sure) : 'off']);
-    log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for project ' + p.id);
+    log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
 
-  /* ---------- what else it may tell: a PMS's custom fields, as whoever runs the project chose ----------
+  /* ---------- what else it may tell: a PMS's custom fields, as whoever runs the space chose ----------
      Check-in and check-out instructions and house rules can be custom fields of a PMS, beside cleaning budgets and
-     lockbox codes: which of them a guest is told is said field by field, by whoever runs the team. A link of the type
-     @GenieTells from the field to the project, written by whoever runs the project; its value is who is told and what the
-     field is of (near:Listings), or off. The newest word of whoever runs the project stands. */
-  const toldKept = new Map();                                   // project → { at, list }: read for every message, so kept half a minute
+     lockbox codes: which of them a guest is told is said field by field, by whoever runs the space. A link of the type
+     @GenieTells from the field to the space, written by whoever runs the space; its value is who is told and what the
+     field is of (near:Listings), or off. The newest word of whoever runs the space stands. */
+  const toldKept = new Map();                                   // space → { at, list }: read for every message, so kept half a minute
   async function tellsOf(p) {
     const U = await users(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
@@ -223,7 +223,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     }
     return out;
   }
-  // what a project has Genie AI tell besides, as portfolio.genieFacts takes it: [{ id, name, tier, of }]
+  // what a space has Genie AI tell besides, as portfolio.genieFacts takes it: [{ id, name, tier, of }]
   async function tellsFor(p) {
     if (!p) return [];
     const had = toldKept.get(p.id);
@@ -234,7 +234,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     toldKept.set(p.id, { at: now(), list });
     return list;
   }
-  // the custom fields of the project's connections, as the member's are listed (apps/3900164.js customFields): [{ id, handle, name, of, values }]
+  // the custom fields of the space's connections, as the member's are listed (apps/3900164.js customFields): [{ id, handle, name, of, values }]
   async function customOf(site, me, p) {
     const all = await pms.customFields(site, me, '').catch(e => { if (e instanceof Say) return null; throw e; });
     if (!all || !Array.isArray(all.kinds)) return [];
@@ -245,31 +245,31 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     }
     return out;
   }
-  const projectOf = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return (await skills.projectsOf(me)).find(x => x.handle.toLowerCase() === want) || null; };
-  // GET /api/genieai/tells?project=: each custom field of the project's connections with who is told it; for whoever runs the project, all of them
+  const spaceOf = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return (await skills.spacesOf(me)).find(x => x.handle.toLowerCase() === want) || null; };
+  // GET /api/genieai/tells?space=: each custom field of the space's connections with who is told it; for whoever runs the space, all of them
   async function tells(site, me, query = {}) {
     if (!me) return { signin: true };
-    const p = await projectOf(me, query.project);
-    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
+    const p = await spaceOf(me, query.space);
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
     return { ok: true, can: !!p.runs, ready: !!(await users()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
   }
-  // POST { do: 'tell', project, field: its user's handle, tier: anyone | confirmed | near | off, confirmed }
+  // POST { do: 'tell', space, field: its user's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {
     person(me);
-    const U = await users(), p = await projectOf(me, body.project), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
+    const U = await users(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
     if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what Genie AI tells a guest", p.name));
     if (tier !== 'off' && !TIERS.includes(tier)) throw new Say(Sx('SayChooseWhoIsTold', "Choose who is told"));
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
-    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisTeamsConnections36jh', "Choose a custom field of this team's connections"));
+    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose a custom field of this space's connections"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
     toldKept.delete(p.id);
-    log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in project ' + p.id);
+    log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in space ' + p.id);
     return { ok: true, field: f.handle, tier };
   }
 
@@ -288,13 +288,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const rows = await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [postId, MENTION]);
     return { listing: (rows.find(r => r.name === 'Listing') || {}).handle || '', stay: (rows.find(r => r.name === 'Reservation') || {}).handle || '' };
   }
-  // GET /api/genieai: the projects, the chosen one's properties, who reads for the member, the switch, their chats, one chat opened, and what waits for a person
+  // GET /api/genieai: the spaces, the chosen one's properties, who reads for the member, the switch, their chats, one chat opened, and what waits for a person
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const U = await users();
     if (!U.ready) return { ok: true, ready: false };
-    const projects = await skills.projectsOf(me), want = String(query.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want) || projects[0] || null;
-    const by = await ai.featureBy(me, BORN.feature, true), out = { ok: true, ready: true, reader: by, projects: projects.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs })), project: p ? p.handle : '' };
+    const spaces = await skills.spacesOf(me), want = String(query.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0] || null;
+    const by = await ai.featureBy(me, BORN.feature, true), out = { ok: true, ready: true, reader: by, spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs })), space: p ? p.handle : '' };
     if (!p) return { ...out, listings: [], chats: [], waiting: [], auto: { on: false, sure: SURE.usual }, can: {} };
     const rows = await chatRows(me), byKey = new Map();
     for (const r of rows) { const k = keyOf(r.value); if (!k) continue; const c = byKey.get(k) || { key: k, first: N(r.id), last: N(r.id), turns: 0 }; c.first = Math.min(c.first, N(r.id)); c.last = Math.max(c.last, N(r.id)); c.turns++; byKey.set(k, c); }
@@ -302,7 +302,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const open = keyOf('chat:' + String(query.chat || '')), turnIds = open ? rows.filter(r => keyOf(r.value) === open).map(r => N(r.id)).sort((a, b) => a - b) : [];
     const turns = turnIds.length ? await readingsOf(turnIds) : new Map(), ctx = turnIds.length ? await contextOf(turnIds[0]) : null;
     return { ...out, loading: p.listings === null || undefined, listings: (p.listings || []).map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })),
-      auto: await autoOf(p), can: { set: p.runs }, skills: (await skills.forProject(p, p.listings || [])).length,
+      auto: await autoOf(p), can: { set: p.runs }, skills: (await skills.forSpace(p, p.listings || [])).length,
       chats: chats.map(c => { const f = firsts.get(c.first); return { key: c.key, title: f ? one(f.asked, 90) : '', time: f ? f.time : null, turns: c.turns }; }).filter(c => c.title),
       chat: open && turnIds.length ? { key: open, ...ctx, turns: turnIds.map(id => turns.get(id)).filter(Boolean).map(({ where, ...t }) => t) } : undefined,
       waiting: await waitingFor(me, p) };
@@ -318,21 +318,21 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function known(me, query = {}) {
     if (!me) return { signin: true };
     const lh = String(query.listing || '').replace(/^@/, ''), sh = String(query.stay || '').replace(/^@/, '');
-    const p = lh ? (await skills.projectsOf(me)).find(x => (x.listings || []).some(l => l.h === lh)) : null;
+    const p = lh ? (await skills.spacesOf(me)).find(x => (x.listings || []).some(l => l.h === lh)) : null;
     if (!p) throw new Say(Sx('SayChooseAPropertyGenieIsOnFor8i9z', "Choose a property Genie is on for"));
     const facts = await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) });
     if (facts === null) return { ok: true, loading: true };
     return { ok: true, text: factsText(facts), stay: facts.stay ? { booked: facts.stay.booked, phase: facts.stay.phase } : undefined };
   }
-  // POST { do: 'ask', project, listing, stay, chat, text }: one turn of a chat, read as a guest's message would be
+  // POST { do: 'ask', space, listing, stay, chat, text }: one turn of a chat, read as a guest's message would be
   const KEY = /^[a-f0-9]{12}$/;
   async function ask(site, me0, body = {}) {
     person(me0);
     const me = await withHandle(me0), text = String(body.text || '').replace(/\r\n?/g, '\n').trim();
     if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the guest asks"));
     if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.ask.toLocaleString('en-US')));
-    const projects = await skills.projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
+    const spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
     if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "Genie AI answers with your own AI model: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
     if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAPropertyGenieIsOnForIn9d75', "Choose a property Genie is on for in {}", p.name));
@@ -394,8 +394,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const asked = said.slice(from).map(m => String(m.text || '').trim()).filter(Boolean).join('\n'), last = said[said.length - 1];
     const [lastPost] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [last.tag]);
     if (!asked || !lastPost) return 'empty';
-    const projects = await skills.projectsOf(me), p = projects.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || projects.find(x => x.conns.has(N(r.conn.id)));
-    if (!p) return 'no project';
+    const spaces = await skills.spacesOf(me), p = spaces.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || spaces.find(x => x.conns.has(N(r.conn.id)));
+    if (!p) return 'no space';
     const who = writersOf(me, p, { creator: r.conn.creator }), was = (await standing([N(e.head)], who)).get(N(e.head));
     if (was && was.message === N(lastPost.id)) return 'read';     // this message was read already
     const about = th.about || [], lh = (about.find(a => a.kind === 'Listing') || {}).handle || '', sh = (about.find(a => a.kind === 'Reservation') || {}).handle || '';
@@ -412,7 +412,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (got.none) return got.none;
     await stand(site, me.id, got.reading.id, N(e.head), 'read', N(lastPost.id));
     log('[genie] read a guest\'s message of connection ' + r.conn.id + ' as #' + got.reading.tag + ': ' + (got.skill ? 'a skill fits, ' + got.confidence + ' sure' : 'no skill fits'));
-    // sent by itself, where whoever runs the project said so and it is sure enough
+    // sent by itself, where whoever runs the space said so and it is sure enough
     const auto = await autoOf(p);
     if (sends(got, auto)) {
       const [by] = await q(`SELECT id FROM mench.users WHERE handle = $1`, [got.reading.by.handle]);
@@ -423,7 +423,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     inbox.forget(); moved();
     return 'read';
   }
-  // what waits for a person in a project: the readings that stand as read, whose message is still the newest of its conversation
+  // what waits for a person in a space: the readings that stand as read, whose message is still the newest of its conversation
   async function waitingFor(me, p) {
     const ix = await inbox.index(me).catch(() => null);
     if (!ix || !ix.rows) return [];
@@ -445,7 +445,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     inbox.forget(me);
     const f = head ? await inbox.found(me, head.hashtag) : null;
     if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here"));
-    const projects = await skills.projectsOf(me), p = projects.find(x => x.conns.has(N(f.source.id))) || null;
+    const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([N(m[1])], writersOf(me, p, f.source))).get(N(m[1]));
     if (!st || st.reading !== N(post.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of Genie AI's that waits for you"));
     return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(post.id) };
@@ -471,11 +471,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     log('[genie] member ' + me.id + ' sent the answer of #' + x.k.tag + (text === x.k.reply ? ' as Genie AI wrote it' : ', changed'));
     return { ok: true, state: 'sent', via: done.via };
   }
-  // the number beside it in a menu: Genie AI's answers that wait for the member, in every project of theirs
+  // the number beside it in a menu: Genie AI's answers that wait for the member, in every space of theirs
   async function count(me) {
     if (!me) return 0;
     const seen = new Set();
-    for (const p of await skills.projectsOf(me)) for (const w of await waitingFor(me, p)) seen.add(w.reading);
+    for (const p of await skills.spacesOf(me)) for (const w of await waitingFor(me, p)) seen.add(w.reading);
     return seen.size;
   }
   // what Genie AI made of a conversation, for Messages: its newest reading and where it stands, or null
@@ -485,7 +485,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     // most conversations were never read by Genie AI: that is asked first, and nothing else is read for them
     const U = await users();
     if (!U.aside || !(await q(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.value LIKE 'genie:%' AND l.user_in IS NULL AND l.user_out IS NULL LIMIT 1`, [U.aside, f.row.post])).length) return null;
-    const projects = await skills.projectsOf(me), p = projects.find(x => x.conns.has(N(f.source.id))) || null;
+    const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([f.row.post], writersOf(me, p, f.source))).get(f.row.post);
     if (!st) return null;
     const k = (await readingsOf([st.reading])).get(st.reading);

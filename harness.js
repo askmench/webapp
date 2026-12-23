@@ -34,7 +34,7 @@
 //                           the moment the batch comes back and is answered
 //   @AIContext              a list: what an AI is told beyond the post it answers (brief.js). Under it, four users that a
 //                           post mentions to become that kind of thing:
-//     @AIInstructions       told to every AI that answers its writer (or a workspace's posts, or a site's)
+//     @AIInstructions       told to every AI that answers its writer (or a space's posts, or a site's)
 //     @AISkills             a skill: a name, when to use it, how. Told whole when it fits the post
 //     @AIMemory             something its writer asked AIs to remember. Told when it bears on the post
 //     @AIKnowledge          a document; every post its tree leads to is a part. The parts that bear on a post are told
@@ -78,9 +78,8 @@ const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerR
 const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' };      // what ai.js is told a note asks, by the handle each command was born with
 // Off the Record. One more command, after the ones above and the two the arena brought (apps/7694832.js). What it
 // leaves out is what is the member's own to switch: their instructions, skills, memories and documents, what they saved
-// from others, their packs, an agent's own context and notebook, and what they keep of the conversation. What a site, a
-// workspace or a project sets for every answer is not theirs to switch off (Context Hub says so), and is told as
-// always.
+// from others, their packs, an agent's own context and notebook, and what they keep of the conversation. What a site or a
+// space sets for every answer is not theirs to switch off (Context Hub says so), and is told as always.
 const offRecordSays = () => Sx('SayAnsweredOffTheRecordToldNoneOfYourStoredCont6w1r', "Answered off the record: told none of your stored context, and left out of thread memory and of what Distill reads.");
 // every handle above, as it was born: what ai.js looks up
 const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
@@ -152,9 +151,9 @@ const heldTitle = who => Sx('SayAnAnswerByWasHeldBack4lsy', "An answer by {} was
 const heldSays = (word, field) => Sx('SayItHoldsAndInYourProfileSaysAnAnswerToYouNeve8hcq', "It holds “{}”, and {} in your profile says an answer to you never does. Nothing of it is shown here. Reword the note, or change the list in your profile.", plainName(word).slice(0, 80), plainName(field));
 const heldLine = word => Sx('SayHeldBackTheAnswerHolds387n', "Held back: the answer holds \u201c{}\u201d.", plainName(word).slice(0, 80));
 const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfileOfT4x55', "The answer was not sent: it holds \u201c{}\u201d, and {} in the profile of the assistant's member says an answer never does.", plainName(word).slice(0, 80), plainName(field));
-// A key shared with a workspace does not answer once a budget is spent: the workspace's own, or that of the member whose key it is
-const sharedSpentSays = (workspace, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI3475', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the team's profile.", plainName(workspace), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
-const sharedOwnerSays = workspace => Sx('SayNotAskedTheMemberWhoseKeySharesHasSpentTheir79xg', "Not asked: the member whose key {} shares has spent their own AI budget.", plainName(workspace)).slice(0, 300);
+// A key shared with a space does not answer once a budget is spent: the space's own, or that of the member whose key it is
+const sharedSpentSays = (space, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI8kkj', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the space's profile.", plainName(space), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
+const sharedOwnerSays = space => Sx('SayNotAskedTheMemberWhoseKeySharesHasSpentTheir79xg', "Not asked: the member whose key {} shares has spent their own AI budget.", plainName(space)).slice(0, 300);
 // The code sandbox: an app whose maker has none is asked without it, and its member is told
 const sandboxNoneSays = who => Sx('SayHasNoSandboxThisSiteCanAskForSoItAnsweredWit434a', "{} has no sandbox this site can ask for, so it answered without running code.", plainName(who));
 const sandboxBatchSays = () => Sx('SayAnAnswerThatWaitsInABatchRunsNoCode106o', "An answer that waits in a batch runs no code.");

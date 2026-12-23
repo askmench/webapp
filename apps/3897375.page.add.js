@@ -1,6 +1,6 @@
   /* The box that adds a task is written in the way a post is: the title on the first line, more lines as they come (the
      box grows with them), @ for the people on it and # for its steps. Under it stands what is still to be said: which
-     workspace it goes in, until one is named; the people of that workspace, each added with a press; when it is due. */
+     space it goes in, until one is named; the people of that space, each added with a press; when it is due. */
   const rxSafe = h => String(h).replace(/[^A-Za-z0-9_]/g, '\\$&');      // handles are letters and digits; a name used in a pattern is made safe all the same
   const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
   const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
@@ -13,9 +13,9 @@
     ta.style.height = 'auto'; ta.style.height = Math.min(420, ta.scrollHeight + 2) + 'px';
     const text = ta.value, named = addWs(text), here = wsHere(), ws = named || here, list = wsMine(), due = addField(text, H('DueDate'));
     const folk = ws ? (ws.members || []).filter(u => u.handle !== ME.handle && !saysHandle(text, u.handle)).slice(0, 6) : [];
-    // given to its writer or not: said by a chip, pressed already in their own list and not in a workspace's, where a task waits for whoever takes it
+    // given to its writer or not: said by a chip, pressed already in their own list and not in a space's, where a task waits for whoever takes it
     const meOn = taskAddMine(text);
-    // the workspace is asked for until the task names one: then the question has been answered, and it goes
+    // the space is asked for until the task names one: then the question has been answered, and it goes
     const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
         : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + '\u00a0\u00a0'.repeat(wsDeep(w, list)) + esc(w.name) + '</option>').join('') + '</select>' : '')
       + (text.trim() || tk.add.priv || folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the task is given to") + '">'
@@ -50,7 +50,7 @@
     ta.value = text; ta.setSelectionRange(Math.min(at, text.length), Math.min(at, text.length));
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  // names offered while @ or # is typed: first who and what is close by (the people of the task's workspace, the member's
+  // names offered while @ or # is typed: first who and what is close by (the people of the task's space, the member's
   // own open tasks), then everyone and everything else on the ledger
   const tsg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
   function taskSugClose() { tsg.open = false; tsg.items = []; tsg.seq++; clearTimeout(tsg.timer); const box = $('tsug'); if (box) { box.hidden = true; box.innerHTML = ''; } }
@@ -158,10 +158,10 @@
     const pv = e.target.closest('[data-tpriv]');
     if (pv) { e.preventDefault(); tk.add.priv = !tk.add.priv; return taskAddSync(true); }
     const nw = e.target.closest('[data-twsnew]');
-    if (nw) return newWorkspace();
+    if (nw) return newSpace();
     const ed = e.target.closest('[data-tedit]');
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
-    const we = e.target.closest('[data-twsedit]');      // a workspace is a user: its name and its picture are changed where any user's are
+    const we = e.target.closest('[data-twsedit]');      // a space is a user: its name and its picture are changed where any user's are
     if (we) { e.preventDefault(); return act('editUser', { k: 'user', user: we.dataset.twsedit, own: true }); }
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
@@ -181,7 +181,7 @@
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
       // given to its writer: the server writes it under its words (=@, never as the admin of their own note)
-      const r = await post('/api/tasks', { text, mine: taskAddMine(text) && !givesMe(text) || undefined, workspace: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
+      const r = await post('/api/tasks', { text, mine: taskAddMine(text) && !givesMe(text) || undefined, space: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
       delete f.dataset.busy;
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your task is still here: try again"); return; }
       const title = (text.split('\n').find(l => l.trim()) || '').trim();

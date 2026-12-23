@@ -8,7 +8,7 @@ const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passe
 
 class Say extends Error {}
 const ME = { id: 77, handle: 'Cleaner' };
-const PROJECT = { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', cover: '' };
+const SPACE = { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', cover: '' };
 const CAD = { handle: 'CanadianDollars', name: 'Canadian dollars' }, USD = { handle: 'USDollars', name: 'US dollars' };
 const LISTINGS = [{ h: 'Listing1', t: 'Cambie Studio', nick: 'Cambie Studio', title: 'Bright studio', address: '1 Cambie St, Vancouver, BC', parent: '' },
   { h: 'Listing2', t: 'Main 2B', nick: 'Main 2B', title: '', address: '2 Main St, Vancouver, BC', parent: '' }];
@@ -21,30 +21,30 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
     if (/count\(\*\) AS n/.test(sql)) return [{ n: '3' }];
     return [];
   };
-  const teamsApp = { choices: async () => ({ currencies: [CAD, USD] }),
-    mine: async () => [{ ...PROJECT, role: 'member', currency, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet', role: 'member', currency: null, connections: [] },
-      { id: 502, handle: 'UnderMine', name: 'UnderMine', role: '', currency, connections: [] }] };      // a team under theirs, which they open and which does not pay them
+  const spacesApp = { choices: async () => ({ currencies: [CAD, USD] }),
+    mine: async () => [{ ...SPACE, role: 'member', currency, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet', role: 'member', currency: null, connections: [] },
+      { id: 502, handle: 'UnderMine', name: 'UnderMine', role: '', currency, connections: [] }] };      // a space under theirs, which they open and which does not pay them
   const seen = {};
   const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; } };
   const pub = { Say, INCLUDE: 4230, publish: async (pool, qq, o) => { wrote.push(o); return { hashtag: 'Expense1' }; } };
-  const a = make({ q, pool: {}, pub, teamsApp, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })), codeOf, amountOf });
+  const a = make({ q, pool: {}, pub, spacesApp, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })), codeOf, amountOf });
   return { a, wrote, asked, seen };
 }
-const good = { project: 'SuperhostManagement', amount: '24.50', listing: 'Listing1', title: 'Paper towels', receipt: 'receipt1' };
+const good = { space: 'SuperhostManagement', amount: '24.50', listing: 'Listing1', title: 'Paper towels', receipt: 'receipt1' };
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 
 t('a member\'s words in the title name nobody', () => {
   assert.strictEqual(inert('Soap for @Nadine #urgent'), 'Soap for @​Nadine #​urgent');
   assert.strictEqual(inert('  two\n lines  '), 'two lines');
 });
-t('the projects an expense can be for are the member\'s with a currency, and their connections', async () => {
-  const { a } = app(), ps = await a.projectsOf(ME);
+t('the spaces an expense can be for are the member\'s with a currency, and their connections', async () => {
+  const { a } = app(), ps = await a.spacesOf(ME);
   assert.deepStrictEqual(ps.map(p => p.handle), ['SuperhostManagement']);
   assert.deepStrictEqual(ps[0].conns, [10, 11]);
   assert.strictEqual(ps[0].currency.code, 'CAD');
   assert.ok(ps.currencies.has('usdollars'));
 });
-t('an expense is one post, written as the member: the amount, the currency, the listing, the receipt, limited to the project', async () => {
+t('an expense is one post, written as the member: the amount, the currency, the listing, the receipt, limited to the space', async () => {
   const { a, wrote, seen } = app(), r = await a.add('site', ME, good);
   assert.deepStrictEqual(r, { ok: true, hashtag: 'Expense1', amount: 24.5, currency: 'CAD' });
   assert.strictEqual(wrote.length, 1);
@@ -52,7 +52,7 @@ t('an expense is one post, written as the member: the amount, the currency, the 
   assert.strictEqual(wrote[0].text, 'Paper towels\n@PayrollExpense 24.50\n@CanadianDollars\n@Listing1\n@receipt1\n;@SuperhostManagement');
   assert.deepStrictEqual(seen.conns, [10, 11]);
 });
-t('a project in US dollars writes its expense in US dollars', async () => {
+t('a space in US dollars writes its expense in US dollars', async () => {
   const { a, wrote } = app({ currency: USD }), r = await a.add('site', ME, good);
   assert.strictEqual(r.currency, 'USD');
   assert.match(wrote[0].text, /\n@USDollars\n/);
@@ -69,24 +69,24 @@ t('an amount is a number above 0, and no larger than Payroll takes', async () =>
   for (const amount of ['', '0', '-5', 'lots', String(MOST + 1)]) await refused(app().a.add('site', ME, { ...good, amount }), /amount/i);
   assert.strictEqual((await app().a.add('site', ME, { ...good, amount: '$1,250.00' })).amount, 1250);
 });
-t('the property is one of the listings Genie is on for in that team', async () => {
+t('the property is one of the listings Genie is on for in that space', async () => {
   await refused(app().a.add('site', ME, { ...good, listing: 'SomeoneElsesListing' }), /property/);
   await refused(app({ listings: null }).a.add('site', ME, good), /being read/);
 });
-t('a project that is not the member\'s, or has no currency, takes no expense', async () => {
-  await refused(app().a.add('site', ME, { ...good, project: 'NoCurrencyYet' }), /currency/);
-  await refused(app().a.add('site', ME, { ...good, project: 'AnotherTeam' }), /currency/);
-  await refused(app().a.add('site', ME, { ...good, project: 'UnderMine' }), /currency/);
+t('a space that is not the member\'s, or has no currency, takes no expense', async () => {
+  await refused(app().a.add('site', ME, { ...good, space: 'NoCurrencyYet' }), /currency/);
+  await refused(app().a.add('site', ME, { ...good, space: 'AnotherSpace' }), /currency/);
+  await refused(app().a.add('site', ME, { ...good, space: 'UnderMine' }), /currency/);
 });
-t('the form\'s data: the project asked for, its currency, its listings', async () => {
-  const p = await app().a.form(ME, { project: 'SuperhostManagement' });
+t('the form\'s data: the space asked for, its currency, its listings', async () => {
+  const p = await app().a.form(ME, { space: 'SuperhostManagement' });
   assert.strictEqual(p.ok, true);
-  assert.strictEqual(p.project, 'SuperhostManagement');
+  assert.strictEqual(p.space, 'SuperhostManagement');
   assert.strictEqual(p.currency.code, 'CAD');
   assert.deepStrictEqual(p.listings.map(l => l.h), ['Listing1', 'Listing2']);
   assert.ok(!('conns' in p) && !('id' in p), 'the page is not sent the ids');
-  assert.strictEqual((await app({ listings: null }).a.form(ME, { project: 'SuperhostManagement' })).loading, true);
-  assert.strictEqual((await app().a.form(ME, { project: 'NoCurrencyYet' })).none, true, 'a project with no currency takes no reimbursement');
+  assert.strictEqual((await app({ listings: null }).a.form(ME, { space: 'SuperhostManagement' })).loading, true);
+  assert.strictEqual((await app().a.form(ME, { space: 'NoCurrencyYet' })).none, true, 'a space with no currency takes no reimbursement');
 });
 t('a payroll\'s breakdown: the hours and what they paid, the tasks with a fixed payout, the reimbursements, the adjustments, the rent', () => {
   const b = breakdown({ hours: 6.5, unpriced: 0, rent: 500, net: { CAD: 120 },

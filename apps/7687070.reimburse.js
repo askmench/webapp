@@ -7,23 +7,23 @@
    ... the team that that user belongs to and the currency of that team, which is already set ... Later on, it's going to show up
    in the payroll for them to be reimbursed as an expense, so it should all be tied together."
 
-   Who: a member signed in on the site, for a team they are placed in whose currency is set (Teams, @ProjectCurrency): the
-   teams whose payroll pays them.
-   The team is the project; its currency is the expense's.
-   What they choose: the project (where they belong to more than one with a currency), a listing Genie is on for among
+   Who: a member signed in on the site, for a space they are placed in whose currency is set (Spaces, @SpaceCurrency): the
+   spaces whose payroll pays them.
+   The space's currency is the expense's.
+   What they choose: the space (where they belong to more than one with a currency), a listing Genie is on for among
    those its connections brought in (found by its nickname, title or address), the amount, a title, and a photo of the
    receipt, sent first as a sealed file (it opens only for those who may read the post that shows it).
    What it writes, as them, one post:
        <title>
        @PayrollExpense <amount>
-       @<the project's currency>
+       @<the space's currency>
        @<the listing>
        @<the receipt's file>
-       ;@<the project>
-   limited to the project, as every post of a payroll is, and read by who runs it and by whoever wrote it. Payroll (apps/7687070.js) pays it back to them in the period it
-   was written in, beside the reimbursements whoever runs the project adds there. */
+       ;@<the space>
+   limited to the space, as every post of a payroll is, and read by who runs it and by whoever wrote it. Payroll (apps/7687070.js) pays it back to them in the period it
+   was written in, beside the reimbursements whoever runs the space adds there. */
 const Sx = require('../say');
-const teams = require('../teams');                    // who ran a team when something was written for it
+const spaces = require('../spaces');                    // who ran a space when something was written for it
 
 const N = Number;
 const MOST = 100000;          // the largest expense, as Payroll's own
@@ -32,25 +32,25 @@ const MOST = 100000;          // the largest expense, as Payroll's own
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
 // `codeOf`, `amountOf`: Payroll's own (apps/7687070.js), handed in, since that file requires this one
-module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, amountOf, photoKind = 4260, log = () => {} }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind = 4260, log = () => {} }) => {
   const Say = pub.Say;
   const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
   async function ids() { const k = await idsOf(q, ['PayrollExpense']); return { expense: N(k.payrollexpense) || 0 }; }
 
-  // the teams a member is placed in whose currency is set: the ones an expense can be for
-  async function projectsOf(me) {
-    const out = (await teamsApp.mine(me)).filter(t => t.role && t.currency).map(t => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover,
+  // the spaces a member is placed in whose currency is set: the ones an expense can be for
+  async function spacesOf(me) {
+    const out = (await spacesApp.mine(me)).filter(t => t.role && t.currency).map(t => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover,
       currency: { handle: t.currency.handle, name: t.currency.name, code: codeOf(t.currency) }, conns: [...new Set(t.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
-    out.currencies = new Set((await teamsApp.choices()).currencies.map(c => String(c.handle).toLowerCase()));      // the currencies the ledger lists (Teams' choices), by handle
+    out.currencies = new Set((await spacesApp.choices()).currencies.map(c => String(c.handle).toLowerCase()));      // the currencies the ledger lists (Spaces' choices), by handle
     return out;
   }
 
-  // The member's reimbursements in a project, newest first: every post of theirs that references @PayrollExpense and the
-  // project (those they added), and every one whoever ran it then added for them to one of its payrolls (`periods`, the
+  // The member's reimbursements in a space, newest first: every post of theirs that references @PayrollExpense and the
+  // space (those they added), and every one whoever ran it then added for them to one of its payrolls (`periods`, the
   // ids of their posts): a reply to it that references @PayrollExpense and them
-  async function mine(me, k, currencies = new Set(), { project = 0, periods = [] } = {}) {
+  async function mine(me, k, currencies = new Set(), { space = 0, periods = [] } = {}) {
     if (!k.expense) return [];
-    const by = project ? await teams.ran(project) : () => false;
+    const by = space ? await spaces.ran(space) : () => false;
     const rows = (await q(`SELECT p.id, p.version, p.hashtag, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
         (SELECT json_agg(json_build_object('u', l.user_in, 'v', l.value, 't', l.type)) FROM mench.links l WHERE l.post_in = p.id AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL) AS refs
       FROM mench.posts p WHERE p.body IS NOT NULL
@@ -58,7 +58,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, a
         AND ((p.creator = $1 AND ($3::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $3 AND j.user_out IS NULL AND j.post_out IS NULL)))
           OR (p.creator <> $1 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $1 AND w.user_out IS NULL AND w.post_out IS NULL)
             AND EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out = ANY($4::bigint[]) AND r.type = 31834)))
-      ORDER BY p.id DESC LIMIT 80`, [me.id, k.expense, project, periods.map(N)])).filter(r => N(r.creator) === me.id || by(r.creator, r.version));
+      ORDER BY p.id DESC LIMIT 80`, [me.id, k.expense, space, periods.map(N)])).filter(r => N(r.creator) === me.id || by(r.creator, r.version));
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
     const named = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`,
@@ -70,31 +70,31 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, a
     return rows.map(r => {
       const refs = r.refs || [], amount = amountOf((refs.find(x => N(x.u) === k.expense) || {}).v), others = refs.filter(x => N(x.u) !== k.expense).map(x => named.get(N(x.u))).filter(Boolean);
       const cur = others.find(u => currencies.has(String(u.handle).toLowerCase())), card = cards.get(N(r.id)) || {};
-      const place = others.find(u => u !== cur && !files.has(N(u.id)) && N(u.id) !== me.id && N(u.id) !== project);
+      const place = others.find(u => u !== cur && !files.has(N(u.id)) && N(u.id) !== me.id && N(u.id) !== space);
       return { hashtag: r.hashtag, title: card.title || '', amount, currency: cur ? codeOf(cur) : '', time: r.time, refs: others.map(u => ({ handle: u.handle, name: u.name })),
         place: place ? place.name : '', by: N(r.creator) === me.id ? null : { handle: card.author ? card.author.handle : '', name: card.author ? card.author.name || card.author.handle : '' } };
     });
   }
 
-  // GET /api/payroll?view=form&project=: what the form that adds a reimbursement needs, for one project of the member's
+  // GET /api/payroll?view=form&space=: what the form that adds a reimbursement needs, for one space of the member's
   // whose currency is set: its currency, and the listings Genie is on for among those its connections brought in
   async function form(me, query = {}) {
     if (!me) return { signin: true };
-    const k = await ids(), projects = await projectsOf(me), want = String(query.project || '').replace(/^@/, '').toLowerCase();
-    const pick = projects.find(p => p.handle.toLowerCase() === want);
+    const k = await ids(), spaces = await spacesOf(me), want = String(query.space || '').replace(/^@/, '').toLowerCase();
+    const pick = spaces.find(p => p.handle.toLowerCase() === want);
     if (!pick) return { ok: true, ready: !!k.expense, none: true };
     const list = await portfolio.genieChoices(me, pick.conns);
-    return { ok: true, ready: !!k.expense, project: pick.handle, currency: pick.currency, loading: list === null || undefined, listings: list && list.rows ? list.rows : [], most: MOST };
+    return { ok: true, ready: !!k.expense, space: pick.handle, currency: pick.currency, loading: list === null || undefined, listings: list && list.rows ? list.rows : [], most: MOST };
   }
 
-  // POST /api/payroll { do: 'reimburse', project, amount, listing, title, receipt }: one reimbursement, written as the member
+  // POST /api/payroll { do: 'reimburse', space, amount, listing, title, receipt }: one reimbursement, written as the member
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const k = await ids();
     if (!k.expense) throw new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "Reimbursements are not ready on this site yet"));
-    const projects = await projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase();
-    const p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseATeamOfYoursWhoseCurrencyIsSet', "Choose a team of yours whose currency is set"));
+    const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase();
+    const p = spaces.find(x => x.handle.toLowerCase() === want);
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYoursWhoseCurrencyIsSet', "Choose a space of yours whose currency is set"));
     const amount = amountOf(body.amount);
     if (amount === null || amount <= 0 || amount > MOST) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const title = inert(body.title).slice(0, 120);
@@ -111,7 +111,7 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, a
     if (!file) throw new Say(Sx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt"));
     const text = [title, '@' + await handleOf(k.expense) + ' ' + amount.toFixed(2), '@' + p.currency.handle, '@' + l.h, '@' + file.handle, ';@' + p.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
-    log('[payroll] member ' + me.id + ' added a reimbursement for project ' + p.id + ': #' + done.hashtag);
+    log('[payroll] member ' + me.id + ' added a reimbursement for space ' + p.id + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag, amount, currency: p.currency.code };
   }
 
@@ -123,6 +123,6 @@ module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, a
     return N(r.n);
   }
 
-  return { form, add, count, mine, projectsOf, ids };
+  return { form, add, count, mine, spacesOf, ids };
 };
 Object.assign(module.exports, { inert, MOST });

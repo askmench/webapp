@@ -1453,7 +1453,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .stats .grp > summary h3 b { font-weight: 600; }
 
 /* ---------- tasks: the app @tasks ---------- */
-/* the workspaces down the left, the list beside them; on a narrower screen the workspaces become a row of chips */
+/* the spaces down the left, the list beside them; on a narrower screen the spaces become a row of chips */
 .tasks { display: grid; grid-template-columns: 216px minmax(0, 1fr); align-items: start; }
 .tadd .err, .tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
@@ -1466,7 +1466,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .twstabs a:hover { background: var(--hover); }
 .twstabs a[aria-current] { background: var(--soft); color: var(--ink); font-weight: 700; }
 
-/* adding: a box written like a post, that grows with its lines; under it what is still to be said (workspace, people, due) */
+/* adding: a box written like a post, that grows with its lines; under it what is still to be said (space, people, due) */
 .tadd { display: grid; gap: 6px; padding: 10px 16px 10px; border-bottom: 1px solid var(--line); }
 .taddbox { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; }
 .taddbox > .tnewst { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 4px; color: var(--muted); }
@@ -1518,7 +1518,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .tcell { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; margin-left: -6px; padding: 2px 6px; border-radius: 8px; font-size: 14px; color: inherit; text-align: left; white-space: nowrap; }
 button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover); }
 .tcell > span:not(.tppl):not(.tfolk):not(.wsi) { overflow: hidden; text-overflow: ellipsis; }
-.tcell.f-workspace { color: var(--muted); }
+.tcell.f-space { color: var(--muted); }
 .tcell.f-due, .tcell.f-start { white-space: normal; line-height: 1.2; }
 .tcell.late { color: var(--red); font-weight: 500; }
 .tcell.none { color: var(--muted); opacity: 0; }
@@ -1526,7 +1526,7 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 @media (hover: none) { .tcell.none { opacity: .5; } }
 .tcell.wide { flex-wrap: wrap; white-space: normal; }
 .tcell.wide small { font-size: 13px; }
-/* a workspace's own picture: an emoji or a photo, the folder until it has one */
+/* a space's own picture: an emoji or a photo, the folder until it has one */
 .wsi { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; object-fit: cover; font-size: 15px; line-height: 1; }
 .wsi.ic svg, .wsi.ic i { width: 15px; height: 15px; font-size: 15px; }
 .twshead .wsi { width: 28px; height: 28px; border-radius: 8px; font-size: 24px; }
@@ -1577,7 +1577,7 @@ button:hover > .tfree { color: var(--ink); }
 .tnow > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tnow a { font-weight: 700; }
 .tnow a:hover { text-decoration: underline; }
-/* what a press on a field opens: a list of workspaces, the people on the task, a calendar */
+/* what a press on a field opens: a list of spaces, the people on the task, a calendar */
 .tpop { position: fixed; z-index: 40; width: max-content; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; padding: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .16), 0 1px 3px rgba(0, 0, 0, .08); }
 .tpop.ddmenu { min-width: 230px; padding: 6px; }
 .tpop.ddmenu button > :last-child:not(span) { margin-left: auto; color: var(--green); }
@@ -1680,8 +1680,8 @@ dd .tterm b { font-weight: 600; }
 .msgtask { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; }
 .msgtask svg, .msgtask i { width: 12px; height: 12px; font-size: 12px; }
 
-/* the list's columns leave one by one as the room beside the workspaces gets narrower: when a task may be started first,
-   then its workspace (named under its title instead), the people on it, and the time it took */
+/* the list's columns leave one by one as the room beside the spaces gets narrower: when a task may be started first,
+   then its space (named under its title instead), the people on it, and the time it took */
 @container (max-width: 900px) { .thead, .trow { grid-template-columns: 30px minmax(0, 1fr) 124px 72px 112px 76px 116px; } .thead .tsa, .trow .tsa { display: none; } }
 @container (max-width: 790px) {
   .thead, .trow { grid-template-columns: 30px minmax(0, 1fr) 72px 112px 76px 116px; }
@@ -1848,7 +1848,7 @@ body.folded .railtools button { padding: 12px; }
 }
 .chatnew[hidden] { display: none; }
 
-/* tasks: the ⋯ at the end of a task and beside a workspace */
+/* tasks: the ⋯ at the end of a task and beside a space */
 .tdots { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); flex: none; }
 .tdots:hover, .tdots[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .tdots .ic { width: 16px; height: 16px; }
@@ -1958,7 +1958,7 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .dpmon .dpmi.dpmnew { animation: none; background: var(--yellow-soft, #fde68a); } }
 @media (max-width: 690px) { .dpmg { grid-template-columns: minmax(0, 1fr); } .dpmlist { max-height: 40dvh; } .dpmon .lmegrip { width: 24px; } .dpmon .lmegrip::before { left: 8px; } .dpmon .dpmi label { padding-left: 26px; } }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
-/* a team under another stands in from it in the menus that put a task in one */
+/* a space under another stands in from it in the menus that put a task in one */
 .tpop.ddmenu [data-tpws], .tmws [data-tmws] { padding-left: calc(10px + var(--d, 0) * 16px); }
 
 /* Sort followers: a window as tall as the screen, one thin line a follower, to drag or move with its arrows */
@@ -2033,7 +2033,7 @@ body.full .main { border: 0; max-width: none; }
 .ins.priv[aria-pressed="true"], .ins.priv[aria-pressed="true"]:hover { background: var(--hover); color: var(--ink); opacity: 1; }
 
 /* The second line of a task in fixed columns: status, due date, each the same width on every row whatever it
-   holds, so the columns line up down the list; the workspace comes last. */
+   holds, so the columns line up down the list; the space comes last. */
 .tmain .trow > .tinfo { flex-wrap: wrap; gap: 6px 10px; }
 .tmain .trow > .tinfo > span.ts, .tmain .trow > .tinfo > span.td { flex: none; display: inline-flex; visibility: visible; }
 .tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 108px); }
@@ -2726,7 +2726,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.lit .rail .me div { text-shadow: var(--menu-edge); }
 
 /* Tasks: a box at the top that keeps the tasks holding what is typed; groups that open and close at their heading; and a
-   tighter second line, meant to stay on one line: two faces, then status, date and workspace. */
+   tighter second line, meant to stay on one line: two faces, then status, date and space. */
 .tfind { position: relative; margin: 10px 16px 4px; }
 .tfind > svg, .tfind > i { position: absolute; left: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; font-size: 14px; color: var(--muted); pointer-events: none; }
 .tfind .field { width: 100%; padding: 8px 12px 8px 34px; border-radius: 999px; font-size: 14.5px; }
@@ -3211,7 +3211,7 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
   .head h1 > .btn, .head h1 > .btns, .head h1 > .dd { flex: 0 0 auto; }
 }
 
-/* the AI connection window: the workspaces a connection is shared with */
+/* the AI connection window: the spaces a connection is shared with */
 .aishare h3 { margin: 14px 0 4px; font-size: 15px; }
 .aiws { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .utab.usplit th[scope=row] a { font-weight: 600; color: inherit; }
@@ -3355,21 +3355,21 @@ body.folded .railtools .mcog { display: none; }
 .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
 .sec.cnxh { align-items: center; }
 /* Initiating: a connection whose app has no connector yet. Quiet, between what is wrong and what is live */
-/* the projects a new connection goes to: boxes to tick, none ticked being the member's own */
-.pmspj { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 12px; min-width: 0; }
-.pmspj legend { padding: 0 6px; font-weight: 600; }
-.pmspjl { display: flex; flex-direction: column; max-height: min(46vh, 400px); overflow-y: auto; margin: 2px -6px 8px; }
-.pmspji { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px 0 calc(6px + 22px * var(--l, 0)); border-radius: 8px; cursor: pointer; }
-.pmspji:hover { background: var(--hover); } .pmspji[hidden] { display: none; }
-.pmspji b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .pmspji:has(input:checked) b { font-weight: 700; }
-.pmspji .wcnt { margin-left: auto; } .pmspjup { display: none; } .finding .pmspji { padding-left: 6px; } .finding .pmspjup { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.pmspj .wfind { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); } .pmspj .wfind + .pmschips:empty { display: none; }
-.pmspj .pmschip .av { width: 18px; height: 18px; font-size: 9px; }
-.pmspj .pmschip .ic, .pmspj .pmschip > i:last-child { width: 11px; height: 11px; font-size: 11px; color: var(--muted); }
-.pmspji input { flex: none; }
-.pmspji .av, .pmspji .cvi { width: 22px; height: 22px; flex: none; }
-.pmspjall { color: var(--muted); white-space: nowrap; }
-.pmspj > small { color: var(--muted); display: block; }
+/* the spaces a new connection goes to: boxes to tick, none ticked being the member's own */
+.pmssp { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 12px; min-width: 0; }
+.pmssp legend { padding: 0 6px; font-weight: 600; }
+.pmsspl { display: flex; flex-direction: column; max-height: min(46vh, 400px); overflow-y: auto; margin: 2px -6px 8px; }
+.pmsspi { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px 0 calc(6px + 22px * var(--l, 0)); border-radius: 8px; cursor: pointer; }
+.pmsspi:hover { background: var(--hover); } .pmsspi[hidden] { display: none; }
+.pmsspi b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .pmsspi:has(input:checked) b { font-weight: 700; }
+.pmsspi .wcnt { margin-left: auto; } .pmsspup { display: none; } .finding .pmsspi { padding-left: 6px; } .finding .pmsspup { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pmssp .wfind { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); } .pmssp .wfind + .pmschips:empty { display: none; }
+.pmssp .pmschip .av { width: 18px; height: 18px; font-size: 9px; }
+.pmssp .pmschip .ic, .pmssp .pmschip > i:last-child { width: 11px; height: 11px; font-size: 11px; color: var(--muted); }
+.pmsspi input { flex: none; }
+.pmsspi .av, .pmsspi .cvi { width: 22px; height: 22px; flex: none; }
+.pmsspall { color: var(--muted); white-space: nowrap; }
+.pmssp > small { color: var(--muted); display: block; }
 .wsall { color: var(--ink); }
 .pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .pmsinit.pmsyes { color: var(--green); }
@@ -4165,8 +4165,8 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 
 /* ---------- a task's two lines ----------
    Two columns: its check and, under it, who it is given to (room for a whole face and two halves); the title with its ⋯ and,
-   under the title, the status, the dates, the time and the team, in one line that never wraps. All of that line is gray: the
-   status whatever it is, an overdue date, a running clock, and a team's own picture drawn in gray tones. */
+   under the title, the status, the dates, the time and the space, in one line that never wraps. All of that line is gray: the
+   status whatever it is, an overdue date, a running clock, and a space's own picture drawn in gray tones. */
 .tmain .tlist .trow { grid-template-columns: 36px minmax(0, 1fr) 30px; grid-template-areas: "c t m" "p i i"; }
 .tmain .trow > .tselw { grid-area: c; align-self: start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 1px 0 0 -6px; border-radius: 7px; cursor: pointer; }
 .tmain .trow > .tselw:hover { background: var(--hover); }
@@ -4184,7 +4184,7 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tinfo .tdot { background: var(--muted); }
 .tmain .tlist .trow > .tinfo :is(img, .cve, .wse) { filter: grayscale(1); }
 /* 11:52 pm: "for the second line where the status, the due date, and the project exist, you're maximizing and using 100% of
-   the width available ... You can show as much of the project as possible". The project takes all the room the status, the
+   the width available ... You can show as much of the project as possible". The space takes all the room the status, the
    dates and the time leave, at every width (the old table's rules hid it under 790 pixels), and is cut only at the line's end. */
 .tmain .tlist .trow > .tinfo > span.tw { display: inline-flex; flex: 1 1 0; min-width: 0; }
 .tmain .tlist .trow > .tinfo > span.tw:has(> .tcell.none) { display: none; }
@@ -4543,7 +4543,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .prsettings input[type="number"] { width: 90px; }
 .prsettings .hint { margin: 0 14px 12px; }
 .prnum { width: 110px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; text-align: right; }
-.prteam th[scope="row"] small { display: block; font-weight: 400; }
+.prmembers th[scope="row"] small { display: block; font-weight: 400; }
 .prby { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 16px 12px; }
 .prpick { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; margin-right: 6px; }
 .prgrp h3 { display: flex; justify-content: space-between; gap: 12px; margin: 6px 16px 0; padding: 8px 0; font-size: 15px; border-bottom: 1px solid var(--line); }
@@ -5108,7 +5108,7 @@ body.lit .pagebar i { background: #fff; }
 .asbar-back:hover { background: var(--bg); color: var(--ink); }
 .asbar-back:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 .asbar-back:disabled { opacity: .6; cursor: default; }
-/* Context Hub: sharing an item with a project (Project Context) */
+/* Context Hub: sharing an item with a space (Space Context) */
 .cxt small .ic { width: 11px; height: 11px; vertical-align: -1px; margin-right: 3px; }
 .cxsh { margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 11px; cursor: pointer; }
 .cxsh:hover { background: var(--hover); }
@@ -5135,7 +5135,7 @@ dialog.cxtdlg .fl small { display: block; }
 .agr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
 .agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }
 .agr .agm { width: auto; max-width: 100%; flex: 0 1 280px; }
-.agr .agsum { width: 104px; } .agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; } .agr .agteam { width: auto; max-width: 240px; }
+.agr .agsum { width: 104px; } .agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; } .agr .agspace { width: auto; max-width: 240px; }
 .lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; } .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
 .agu details { flex: 1 1 260px; min-width: 0; } .agu summary { cursor: pointer; min-height: 24px; } .agt { display: flex; align-items: center; gap: 8px; min-height: 30px; } .agcs { margin: 0 0 8px 4px; } .agcs[hidden] { display: none; }
 .agr.aga { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -5170,7 +5170,7 @@ dialog.cxtdlg .fl small { display: block; }
 .macol footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 @media (max-width: 760px) { .macols { grid-template-columns: minmax(0, 1fr); } .mast { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* The bar of the writing window: a plus that holds what is added to a post, then Reply and Project, each saying what is
+/* The bar of the writing window: a plus that holds what is added to a post, then Reply and Space, each saying what is
    chosen beside a downwards arrow. */
 .compose .row .ins.wplus { display: inline-grid; place-items: center; width: 36px; min-width: 36px; padding: 0; border: 1px solid var(--line); color: var(--ink); }
 .compose .row .ins.wplus svg, .compose .row .ins.wplus i { width: 15px; height: 15px; font-size: 15px; transition: transform .15s; }
@@ -5181,7 +5181,7 @@ dialog.cxtdlg .fl small { display: block; }
 .compose .row .wpick:hover, .compose .row .wpick[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .compose .row .wpick.has { color: var(--ink); font-weight: 600; }
 .compose .row .wpick .wpl { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-.compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a project's name is one name */
+.compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a space's name is one name */
 .compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: 10px; opacity: .75; transition: transform .15s; }
 .compose .row .wpick[aria-expanded="true"] > svg, .compose .row .wpick[aria-expanded="true"] > i { transform: rotate(180deg); }
 /* the plus menu: its lines, and the second level of To a user and To a post, beside them where there is room (.side) and under their own line where there is not */
@@ -5296,7 +5296,7 @@ dialog.cxtdlg .fl small { display: block; }
   .wdrop.wide .wline > .wage { display: none; }
   .wdrop .wcols .wnote.wpp { font-size: 11.5px; }
 }
-/* The projects, searched (the same message: more than 13 of them are searched from a field above the list). The field
+/* The spaces, searched (the same message: more than 13 of them are searched from a field above the list). The field
    stays at the top of the menu while the list scrolls under it. */
 .wdrop .wfind { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -4px -4px 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: 12px 12px 0 0; }
 .wfind > svg, .wfind > i { flex: none; width: 13px; height: 13px; font-size: 12px; color: var(--muted); }
@@ -5366,7 +5366,7 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 690px) { .refl li > .wsets.wsaib { grid-column: 1 / -1; } .wsaib .wsg { min-height: 32px; padding: 4px 11px; } .wsaib .wslist .wsrw { padding: 8px; } }
 .cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
 .cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
-.cvteams { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
 .cvh { margin: 12px 0 4px; font-size: 14px; } .cvit { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvit p {      /* (not .cvi: that is a cover drawn as a picture, everywhere) */ margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* AI Edit: the window from a post's dropdown. What can be asked, one press each; words of the member's own; then the
@@ -5450,17 +5450,17 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 @media (max-width: 560px) { .axr { grid-template-columns: 1fr auto; } .axs { grid-column: 1 / -1; grid-row: 2; } }
 
 /* Who can read the post, the fourth of the bar: Public until the post is limited. It keeps its word whole where the row
-   is narrow: Reply and then Project give way first. */
+   is narrow: Reply and then Space give way first. */
 .compose .row .wpick[data-wdrop="who"] { flex-shrink: 1; min-width: 64px; }
-.compose .row .wpick[data-wdrop="project"] { flex-shrink: 2; }
+.compose .row .wpick[data-wdrop="space"] { flex-shrink: 2; }
 .wdrop [data-who] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; margin-right: auto; color: var(--green); }
 .wdrop [data-who] .wsel[hidden] { display: none; }
 .wdrop [data-who].on > span:not(.wic):not(.wsel) { font-weight: 600; flex: 0 1 auto; }
 @media (max-width: 690px) {      /* a phone: four in the row, so each is as narrow as its word */
   .compose .row .wbar { gap: 0; flex-basis: 100%; }
   .compose .row .wpick { gap: 3px; min-width: 44px; padding: 0 6px 0 8px; font-size: 14px; }
-  .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="project"] { min-width: 62px; }
-  .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long project's name gives way before Reply and Project lose their word */
+  .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="space"] { min-width: 62px; }
+  .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long space's name gives way before Reply and Space lose their word */
 }
 /* a date on an item of context (apps/7694814.page.js): the window that sets it */
 .cxuk { display: grid; gap: 8px; margin: 10px 0; }
@@ -5560,8 +5560,8 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 @media (max-width: 690px) { .sk .skgroup { margin-left: 0; flex: 0 0 100%; } }
 
 .gcount[hidden] { display: none; }
-/* Teams (apps/5734145.page.js): a tree of lines, one a team, drawn in by its level (--d, a step of --step each). Compact enough
-   that forty teams are seen in a window and a half, on a computer or a phone */
+/* Spaces (apps/5734145.page.js): a tree of lines, one a space, drawn in by its level (--d, a step of --step each). Compact enough
+   that forty spaces are seen in a window and a half, on a computer or a phone */
 .ws { padding-bottom: 32px; --step: 22px; } .ws > .hint { padding-top: 12px; }
 .wsbox { position: relative; display: flex; align-items: center; gap: 8px; margin: 10px 16px 4px; padding: 0 4px 0 12px; height: 42px; border: 1px solid var(--line); border-radius: 12px; }
 .wsbox:focus-within { border-color: var(--ink); }
@@ -5576,7 +5576,7 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .wsl1 { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 1px 0 1px calc(var(--d, 0) * var(--step)); }
 .wsic { flex: none; position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
 .wsic svg, .wsic i, .wsic .ic { width: 12px; height: 12px; font-size: 12px; } .wsic .cve { font-size: 14px; line-height: 1; } .wsic img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-/* the picture of a team chooses it: a check takes its place under the pointer, and on every line once one is chosen */
+/* the picture of a space chooses it: a check takes its place under the pointer, and on every line once one is chosen */
 .wstick { cursor: pointer; }
 .wstick input { position: absolute; inset: 0; width: 17px; height: 17px; margin: auto; accent-color: var(--blue); cursor: pointer; opacity: 0; }
 .wstick:hover input, .wstick input:checked, .wstick input:focus-visible, .wsany .wstick input { opacity: 1; }
@@ -5590,7 +5590,7 @@ sight while its people and settings are read */
 .wsl1:hover .wscar, .wst:focus-visible .wscar { border-color: var(--ink); color: var(--ink); } .wsr.open > .wsl1 .wscar { rotate: 180deg; border-color: var(--ink); background: var(--ink); color: var(--bg); }
 .wsr.open > .wsl1 { position: sticky; top: 93px; z-index: 5; background: var(--bg); } .wsr.open > .wsbody { animation: wsopen .18s ease-out; } @keyframes wsopen { from { opacity: 0; translate: 0 -6px; } }
 .wst small { flex: 0 99999 auto; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
-/* two numbers at the end of every line, each under its picture at the head of the list: the people, and the teams under it */
+/* two numbers at the end of every line, each under its picture at the head of the list: the people, and the spaces under it */
 .wsnum { flex: none; width: 36px; color: var(--muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; cursor: default; } .wshead .wsnum { display: grid; place-items: center; } .wshead .wsnum + .wsnum { margin-left: -6px; } .wshead .wsnum svg, .wshead .wsnum i { width: 13px; height: 13px; font-size: 13px; } .wshead .wsgrow { flex: 1; }
 .wsglobe { flex: none; display: inline-grid; place-items: center; color: var(--muted); } .wsglobe svg, .wsglobe i { width: 13px; height: 13px; font-size: 13px; }
 .wsasks { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -5605,7 +5605,7 @@ button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; wi
 .wsghost > .wsl1 { opacity: .55; transition: opacity .2s .5s; }      /* not saved yet: seen only where saving takes a while */
 .wslit > .wsl1 { animation: wslit 1.6s ease-out; } @keyframes wslit { from { background: color-mix(in srgb, var(--yellow) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .wslit > .wsl1 { animation-duration: .01s; } }
-/* carried: the line stays, faint; the team it would go under is framed, a bar says between which two it would stand */
+/* carried: the line stays, faint; the space it would go under is framed, a bar says between which two it would stand */
 .wsheld > .wsl1 { opacity: .4; } .wsdrop > .wsl1 { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; } .wsno > .wsl1 { opacity: .45; cursor: not-allowed; }
 .wscarry, .wscarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 body.wscarry .toast { visibility: hidden; }
@@ -5615,9 +5615,9 @@ body.wscarry .toast { visibility: hidden; }
 .wstop[hidden] { display: none; } .wstop.wsdrop { border-color: var(--ink); border-style: solid; color: var(--ink); }
 .wsaddr .wsbox { height: 34px; margin: 4px 0 4px calc(var(--d, 0) * var(--step) + 34px); } .wsaddr .wsbox input { font-size: 14.5px; } .wsaddr .pmsib { width: 28px; height: 28px; }
 .wsmass .tmb > span { display: inline; } .ws:has(> .wsmass:not([hidden])) { padding-bottom: 96px; }
-/* "Move under": the teams it may go under */
+/* "Move under": the spaces it may go under */
 .wswhere .field { margin-top: 10px; } .wstos { max-height: min(56dvh, 460px); margin: 10px -8px 0; overflow: auto; overscroll-behavior: contain; } dialog.sheet .row.one { grid-template-columns: 1fr; margin-top: 12px; }
-/* somebody added who is placed in teams under it: which they are, before anything is taken off */
+/* somebody added who is placed in spaces under it: which they are, before anything is taken off */
 .wsplaces p { margin: 8px 0 0; } .wsplaces .q { margin: 0; } .wsplaces .q2 { margin-top: 14px; font-weight: 700; } .wspl { max-height: min(34dvh, 280px); margin: 10px 0 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 12px; list-style: none; overflow: auto; overscroll-behavior: contain; }
 .wspl li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14.5px; line-height: 1.25; } .wspl li + li { border-top: 1px solid var(--line); } .wspl li > span:nth-child(2) { flex: 1; min-width: 0; } .wspl b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wspl small { color: var(--muted); font-size: 12px; } .wspl li > small { flex: none; }
 .wstos button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px 4px calc(8px + var(--d, 0) * 18px); border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
@@ -5634,8 +5634,8 @@ body.wscarry .toast { visibility: hidden; }
 /* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
 @media (hover: none) { .wsl1 { min-height: 42px; } .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover:not(:has(:checked)) > :not(input) { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
 @media (max-width: 690px) { .ws { --step: 16px; } .wsh { display: none; } .wsnum { width: 28px; } .wspeople li:has(> small [data-wsonly]) { flex-wrap: wrap; padding: 3px 0; } .wspeople li > small:has([data-wsonly]) { flex: 1 0 100%; order: 1; padding-left: 30px; white-space: normal; } .wsbody { padding-left: 0; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople select { max-width: 128px; } }
-/* The left side of Tasks (apps/3897375.page.js): its lists, then the teams, which are the tree of Teams itself, drawn, folded,
-   carried and sorted by the same code. A line leads to its tasks and those of every team under it, and its ⋯ shows in the place
+/* The left side of Tasks (apps/3897375.page.js): its lists, then the spaces, which are the tree of Spaces itself, drawn, folded,
+   carried and sorted by the same code. A line leads to its tasks and those of every space under it, and its ⋯ shows in the place
    of its number, so a name has all the room there is. The side is as wide as the member keeps it and scrolls by itself */
 .tside { position: sticky; top: 61px; min-width: 0; height: calc(100vh - 61px); padding: 12px 10px 24px; border-right: 1px solid var(--line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .tside > .f2btn { display: flex; margin-left: auto; }
@@ -5656,7 +5656,7 @@ body.wscarry .toast { visibility: hidden; }
 .tsrow .tdots { position: absolute; right: 3px; width: 26px; height: 26px; opacity: 0; }
 .tsrow:hover .tdots, .tsrow .tdots:focus-visible, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } .tsrow:has(.tdots):hover .tsgo > b, .tsrow:has(.tdots[aria-expanded="true"], .tdots:focus-visible) .tsgo > b { visibility: hidden; }
 .tstree .wsaddr .wsbox { margin: 4px 0 4px 4px; }
-/* folded to its icons: the same tree, each level under another a little smaller and further in; a team folded away shows once the one above it is open */
+/* folded to its icons: the same tree, each level under another a little smaller and further in; a space folded away shows once the one above it is open */
 @media (min-width: 861px) {
   .tasks.f2 { grid-template-columns: 62px minmax(0, 1fr); }
   .f2 > .tside { padding-inline: 9px; }
@@ -5678,20 +5678,20 @@ body.wscarry .toast { visibility: hidden; }
   .tstree .tsrow { min-height: 42px; padding-right: 32px; border-radius: 0; } .tstree .wsgrip { position: relative; left: auto; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
 }
 @media (hover: none) and (min-width: 861px) { .tstree .wsgrip { left: calc(var(--d, 0) * var(--step) - 13px); width: 14px; margin: 0; } .tstree .wsgrip::before { left: 3px !important; } .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
-/* who can read a note: a team's box adds it to the ones chosen, the rest of its line keeps the note to it alone; its number is of
-   everyone who can open the note. Under the bar, a line says who they are, and stands out where most are in none of the teams chosen */
+/* who can read a note: a space's box adds it to the ones chosen, the rest of its line keeps the note to it alone; its number is of
+   everyone who can open the note. Under the bar, a line says who they are, and stands out where most are in none of the spaces chosen */
 .wdrop .wai > .wtick { flex: none; width: 26px; padding: 0; justify-content: center; } .wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 4px; }
-.wdrop .wtick { position: relative; } .wdrop .wtick:hover::before { border-color: var(--ink); } .wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: 10px; color: var(--bg); opacity: 0; } .wdrop .wteam.on > .wtick::before { border-color: var(--blue); background: var(--blue); } .wdrop .wteam.on > .wtick .ic, .wdrop .wteam.on > .wtick i { color: #fff; opacity: 1; }
-.wdrop .wteam > .wtick + [role^="menuitem"] { padding-left: 4px; } .wdrop .wteam.on > [data-who] > span:not(.wic) { font-weight: 600; } .wdrop .wteam [data-who] small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
-.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; } .wdrop #wfound[hidden], .wdrop #wgrpp[hidden] { display: none; } .wdrop .wteam .gcount { font-variant-numeric: tabular-nums; }
+.wdrop .wtick { position: relative; } .wdrop .wtick:hover::before { border-color: var(--ink); } .wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: 10px; color: var(--bg); opacity: 0; } .wdrop .wspace.on > .wtick::before { border-color: var(--blue); background: var(--blue); } .wdrop .wspace.on > .wtick .ic, .wdrop .wspace.on > .wtick i { color: #fff; opacity: 1; }
+.wdrop .wspace > .wtick + [role^="menuitem"] { padding-left: 4px; } .wdrop .wspace.on > [data-who] > span:not(.wic) { font-weight: 600; } .wdrop .wspace [data-who] small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; } .wdrop #wfound[hidden], .wdrop #wgrpp[hidden] { display: none; } .wdrop .wspace .gcount { font-variant-numeric: tabular-nums; }
 .compose .row .wpick .wpn { flex: none; margin-left: -1px; font-variant-numeric: tabular-nums; } .compose .row .wpick .wpn:empty { display: none; }
 .wreach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; } .wreach[hidden] { display: none; } .wreach .pfchip { background: var(--bg); display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; cursor: pointer; } .wreach .pfchip svg, .wreach .pfchip i { width: 10px; height: 10px; font-size: 10px; }
 .wreach.much { padding: 7px 11px; border-radius: 11px; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--ink); }
-@media (hover: none) { .wdrop .wteam > [role^="menuitem"], .wdrop .wteam > .gcount { min-height: 36px; } .wdrop .wai > .wtick { width: 32px; } .wdrop .wteam > .gcount { height: 36px; padding: 0 10px; } }
+@media (hover: none) { .wdrop .wspace > [role^="menuitem"], .wdrop .wspace > .gcount { min-height: 36px; } .wdrop .wai > .wtick { width: 32px; } .wdrop .wspace > .gcount { height: 36px; padding: 0 10px; } }
 .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wcnt svg, .wcnt i { width: 9px; height: 9px; font-size: 9px; }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the note a reply answers, beside Same as the note */
-.wdrop .wopen > .ic, .wdrop .wopen > i { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s; }      /* Public, for a team: opens the teams under it */
+.wdrop .wopen > .ic, .wdrop .wopen > i { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s; }      /* Public, for a space: opens the spaces under it */
 .wdrop .wopen[aria-expanded="true"] > .ic, .wdrop .wopen[aria-expanded="true"] > i { transform: rotate(180deg); }
 .spvline { margin: 6px 0 10px; }
 .spvline .asxr { margin: 0 0 4px; }
@@ -5730,7 +5730,7 @@ body.wscarry .toast { visibility: hidden; }
 @media (max-width: 999px) { .dmask { display: contents; } .dmpreview { order: 1; } .dmask > #dmrest { order: 2; } .dmgo { order: 3; } }      /* on a phone the site is seen right under its domain */
 @media (min-width: 1000px) { .dmform { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); } .dmpreview { position: sticky; top: 16px; } }
 @media (max-width: 640px) { .dmt thead { display: none; } .dmt td[data-l]::before { content: attr(data-l); display: inline-block; min-width: 58px; color: var(--muted); font-size: 13px; } .dmt, .dmt tbody, .dmt tr, .dmt th, .dmt td { display: block; } .dmt tr { padding: 10px 0; border-bottom: 1px solid var(--line); } .dmt th, .dmt td { border: 0; padding: 2px 0; } }
-/* the teams of a connection, on its row in Connectors: one column, whatever else a row says; on a phone, their number */
+/* the spaces of a connection, on its row in Connectors: one column, whatever else a row says; on a phone, their number */
 .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 190px 48px 36px; }
 .pmstm { display: inline-flex; align-items: center; justify-self: start; gap: 5px; min-width: 0; max-width: 100%; height: 28px; padding: 0 9px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--muted); }
 button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:hover, button.pmstm:focus-visible { background: var(--hover); color: var(--ink); }

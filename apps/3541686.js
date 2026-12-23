@@ -31,7 +31,7 @@ const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
-const teams = require('../teams');                  // who opens a team, those above it among them
+const spaces = require('../spaces');                  // who opens a space, those above it among them
 const M = require('./3900164.pmsmodel');
 const lang = require('../lang');                    // which language a text is in, told here with no service asked
 const N = Number;
@@ -49,7 +49,7 @@ function read(text) {
   return { title: head.split('\n')[0].trim(), way: way || 'out', who: parts[timed ? 1 : 0] || '', via: parts.slice(timed ? 2 : 1).join(' · '), words: body.trim() };
 }
 
-module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team = null, aside = null, admins = new Set(), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, admins = new Set(), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
   // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
@@ -66,9 +66,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     k.ready = !!(k.ConversationRead && k.ConversationPriority && k.ConversationStarred && k.ConversationSnoozed && k.ConversationAssigned);
     return k;
   }
-  // whose marks on a thread count: whoever made its connection, everyone who opens a team it is shared with, the administrators, and the member reading
+  // whose marks on a thread count: whoever made its connection, everyone who opens a space it is shared with, the administrators, and the member reading
   async function writersOf(me, sources) {
-    const ws = [...new Set(sources.flatMap(s => (s.workspaces || []).map(N)))], placed = [...(await teams.readers(ws, { only: true })).keys()];
+    const ws = [...new Set(sources.flatMap(s => (s.spaces || []).map(N)))], placed = [...(await spaces.readers(ws, { only: true })).keys()];
     return [...new Set([me.id, ...[...admins].map(N), ...sources.map(s => N(s.creator)).filter(Boolean), ...ws, ...placed])];
   }
   // each thread's marks, read from the links on its first post: read, priority, starred, snoozed until, assigned to
@@ -102,9 +102,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   }
   const stateOf = r => r.done || r.gone ? 'done' : r.snoozed ? 'snoozed' : 'pending', waits = r => stateOf(r) === 'pending';      // (one its app no longer has can be answered by nobody: it stands with the done ones)
   // the team users a thread can be given to: those Genie is on for that its connection brought in
-  async function teamOf(me, source, wait) {
-    if (!team) return null;
-    const all = await team(me, wait).catch(() => null);
+  async function staffOf(me, source, wait) {
+    if (!staff) return null;
+    const all = await staff(me, wait).catch(() => null);
     return all ? all.filter(t => t.genie && (!source || t.via.includes(source.handle))) : null;
   }
 
@@ -209,8 +209,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const counts = new Map(ix.sources.map(s => [s.id, { pending: 0, done: 0 }]));
     for (const r of ix.rows) counts.get(r.source)[waits(r) ? 'pending' : 'done']++;
     // who each thread is given to: the team users its connections brought in, by name
-    const given = ix.rows.some(r => r.assigned) || assignee ? await teamOf(me, null, 3000) : null, teamName = new Map((given || []).map(t => [N(t.id), t]));
-    const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? teamName.get(r.assigned) || null : null;
+    const given = ix.rows.some(r => r.assigned) || assignee ? await staffOf(me, null, 3000) : null, staffName = new Map((given || []).map(t => [N(t.id), t]));
+    const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? staffName.get(r.assigned) || null : null;
     const sources = ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id), old: ix.old.get(s.id) || 0 }));
     const lists = ix.listings || new Map(), kindNames = ix.kinds || new Map();
     if (want && !one) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0, matching: 0, groups: [], listings: [], kinds: [] };
@@ -326,13 +326,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       messages.push({ tag: p.hashtag, time: r.at ? new Date(r.at * 1000).toISOString() : null, way: x.way, who: x.who, via: x.via, text: x.words, by, to: refs.filter(l => N(l.post_in) === r.id && r.id !== f.row.post).map(l => said(N(l.user_in))).filter(Boolean).slice(0, 8) });
     }
     // its marks, who it can be given to, what was made of it, and the language its other side writes in
-    const r = f.row, tm = await teamOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null;
+    const r = f.row, tm = await staffOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null;
     const theirs = messages.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? lang.detect(theirs) : null;
     return { ok: true, tag: f.post.hashtag, title: head.title, kind: f.row.kind, source: sourceSaid(f.source), done: f.row.done, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), messages, older: cut - PER > 0 ? String(cut - PER) : '',
       read: !!r.read, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
-      team: tm ? tm.map(t => ({ handle: t.handle, name: t.name, job: t.job || undefined })) : undefined,
+      staff: tm ? tm.map(t => ({ handle: t.handle, name: t.name, job: t.job || undefined })) : undefined,
       ...(await asidesOf(me, f, all.length ? all[all.length - 1].id : 0)), primary: await primaryOf(me), spoken: spoken || undefined };
   }
   // What was made of a thread: its newest summary (stale where newer messages came since), and the languages it was put into
@@ -500,7 +500,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       const r = f.row;
       let to = null;
       if (what === 'assign') {
-        const tm = await teamOf(me, f.source, 15000);
+        const tm = await staffOf(me, f.source, 15000);
         if (!tm) throw new Say(Sx('SayYourTeamIsStillBeingReadTryAgainInAMoment3qb0', "Your team is still being read. Try again in a moment"));
         to = tm.find(t => String(t.handle).toLowerCase() === String(body.to || '').replace(/^@/, '').toLowerCase());
         if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff member Genie is on for, of this conversation's connection"));

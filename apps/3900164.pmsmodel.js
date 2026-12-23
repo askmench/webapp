@@ -129,7 +129,7 @@ const KINDS = {
   Reservations: { as: 'object', one: () => Sx('SayReservation', "Reservation"), group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
     rel: { Listings: {}, Guests: {} },
     about: () => Sx('SayABookingInAPMSItsGuestItsDatesAndItsMoneyAre1dyh', "A booking in a PMS. Its guest, its dates and its money are shown to the members of the connection that brought it in.") },
-  // a task kept in a PMS is a task here: a post that references @todo, in a workspace of its connection's own, with the state the
+  // a task kept in a PMS is a task here: a post that references @todo, in a space of its connection's own, with the state the
   // PMS gives it and when it is due. The task engine (apps/3897375.js) reads it as any other
   PMSTasks: { as: 'post', one: () => Sx('SayPMSTask25px', "PMS Task"), group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
   // a post: limited to the connection, open to the members of the connection's company and the member
@@ -177,7 +177,7 @@ const KINDS = {
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
 // what a task is on the ledger, by the handles the task engine's users were born with
-const TASK = { todo: 'todo', workspace: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
+const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // what the import itself keeps on a connection, by the handles they were born with
 const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompanyOf PMSChangePrices PMSPriceChanges PMSChanges PMSConversationDone PMSHowFarBack PMSWebhook PMSOccupancy ' +
   'PMSLines PMSAssistant PMSSendMessage PMSCall PMSNewThread PMSActions PMSCallsWaiting').split(' ');

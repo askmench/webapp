@@ -21,11 +21,11 @@
   // are a list on the ledger, in the order of its followers: menus.js)
   const mdSteps = key => { const list = { chatgpt: 'MyDataFromChatGPT', claude: 'MyDataFromClaude', gemini: 'MyDataFromGemini', grok: 'MyDataFromGrok', muse: 'MyDataFromMetaAI' }[key]; return list ? menuChoices(list).map(e => menuRich(e.name)) : []; };
   const mdNotes = key => key === 'chatgpt' ? Hx('SayABusinessOrEnterpriseTeamCannotExportThisWay0ke1', "A Business or Enterprise team cannot export this way: its owner can.")
-    : key === 'claude' ? Hx('SayTheExportHoldsYourConversationsAndYourTeamsD2e0h', "The export holds your conversations and your teams' documents. The files you attached to a chat are not in it.")
+    : key === 'claude' ? Hx('SayTheExportHoldsYourConversationsAndYourProjec27ta', "The export holds your conversations and your projects' documents. The files you attached to a chat are not in it.")
     : key === 'gemini' ? Hx('SayTakeoutListsEachPromptWithItsAnswerByTimeAnd6ujo', "Takeout lists each prompt with its answer by time and not by chat, so each day of yours is kept together as one conversation.") : '';
-  const mdReads = p => (p.reads || []).map(k => k === 'chats' ? Tx('SayConversations1l4b', "conversations") : k === 'memory' ? Tx('SayMemory0i23', "memory") : k === 'instructions' ? Tx('SayYourInstructions3iso', "your instructions") : k === 'docs' ? Tx('SayTeamDocuments0eel', "team documents") : '').filter(Boolean).join(', ');
+  const mdReads = p => (p.reads || []).map(k => k === 'chats' ? Tx('SayConversations1l4b', "conversations") : k === 'memory' ? Tx('SayMemory0i23', "memory") : k === 'instructions' ? Tx('SayYourInstructions3iso', "your instructions") : k === 'docs' ? Tx('SayProjectDocuments8s4y', "project documents") : '').filter(Boolean).join(', ');
   // what a member pastes into the other service to have it write out what it remembers of them
-  const mdPrompt = () => Tx('SayWriteOutEverythingYouHaveRememberedOrLearned0zdh', "Write out everything you have remembered or learned about me: who I am, what I do, the people and teams I mention, how I like you to answer, and any standing instructions I gave you. One fact to a line, each line starting with a dash, in my own words where you have them. Leave nothing out, add nothing you are not sure of, and write nothing else: no heading and no summary.");
+  const mdPrompt = () => Tx('SayWriteOutEverythingYouHaveRememberedOrLearned8a1c', "Write out everything you have remembered or learned about me: who I am, what I do, the people and projects I mention, how I like you to answer, and any standing instructions I gave you. One fact to a line, each line starting with a dash, in my own words where you have them. Leave nothing out, add nothing you are not sure of, and write nothing else: no heading and no summary.");
 
   // The first reading of a file a member chose: what is in it, and what of it the ledger holds already. Nothing is written.
   async function mdRead(key, file) {

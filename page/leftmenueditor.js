@@ -140,9 +140,9 @@
     d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone
-  // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
-  // placed under @workspace with its maker as its first member.
-  function newWorkspace() {
+  // A new space: a user like any other, in the same window as a new user, written by the member who makes it and
+  // placed under @Space with its maker as its first member.
+  function newSpace() {
     if (!ME) return go(loginFor());
     const ws = W('workspace');
     dialog(Tx('SayNew7rbo', "New {}", ws.toLowerCase()), pic('workspace', 'folder-open'),
@@ -150,7 +150,7 @@
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
-      + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newworkspace' });
+      + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newspace' });
   }
   // A new user, written by the member who makes it, in a window of its own. Opened from a list of users it is placed
   // there too.

@@ -4,16 +4,16 @@
 //   a task given to the member           a post that references @todo and gives them its work (_@ or =@, given.js), by someone else: whoever
 //                                        wrote that line gave it to them (a task written before _@ was how a task
 //                                        is given names them in any way)
-//   a task nobody has taken              a post that references @todo, names no member with _@, is in a team the member is
-//                                        placed in (teams.js) or follows, was written by someone else, and is neither done
-//                                        nor put away: one line a team, with how many wait there.
-//                                        Taken, it is gone. Whoever is in a team above opens those tasks, and is not told
+//   a task nobody has taken              a post that references @todo, names no member with _@, is in a space the member is
+//                                        placed in (spaces.js) or follows, was written by someone else, and is neither done
+//                                        nor put away: one line a space, with how many wait there.
+//                                        Taken, it is gone. Whoever is in a space above opens those tasks, and is not told
 //                                        of each: a company's owner would hear of every one of them
 //   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
 //   a task of theirs closed              Finished or Cancelled (or whatever @CompletedTasks lists) set by someone else on a task they wrote
 //   a task of theirs handed on           somebody else gave the work of a task they wrote to another, or took it themselves
 //   a date moved                         somebody else put another due date on a task they wrote, or whose work is given to them
-//   a team                               whoever runs a team placed them in it, or made them its administrator
+//   a space                               whoever runs a space placed them in it, or made them its administrator
 //   a mention                            any other post that references them, by someone else (not a message of a
 //                                        conversation a connection carries: that is read in Messages, and an AI assistant's
 //                                        answer there names the member whose key it was asked with, every time; and not
@@ -28,7 +28,7 @@
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
 const together = require('../together');
 const given = require('../given'), { made } = require('../memory');
-const teams = require('../teams');      // which teams a member is placed in
+const spaces = require('../spaces');      // which spaces a member is placed in
 const { CHOICE } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageUsers, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin User and =@ Given To (given.js)
@@ -56,14 +56,14 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // @PMSRecordPrint: a post that references it was brought in by a connection (an import keeps its print on it)
   const printId = async () => await born.idOf(q, 'PMSRecordPrint').catch(() => 0) || 0;
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
-  async function rows(me, since = 0, most = MOST, spaces = since) {      // spaces: from which chain the tasks nobody has taken are counted
+  async function rows(me, since = 0, most = MOST, untaken = since) {      // untaken: from which chain the tasks nobody has taken are counted
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me, 'SELECT post FROM named UNION ALL SELECT post FROM answered');
     const fresh = Number(ruleFrom) || await born.idOf(q, 'UnassignedTasks'), shelf = await born.idOf(q, 'ArchivedTasks'), fin = await born.idOf(q, 'Finished'), can = await born.idOf(q, 'Cancelled'), states = [await born.idOf(q, 'Pending'), await born.idOf(q, 'Working'), fin, can].filter(Boolean);
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
     const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = 4230 AND user_out = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [doneList, states])).map(r => Number(r.user_out)) : [];
     const done = listed.length ? listed : [fin, can].filter(Boolean);
-    // the teams whose untaken tasks they are told of: the ones they are in, and the ones under those they run
-    const shape = await teams.now(), every = shape.byId, placed = [...new Set([...teams.stand(shape, me.id).in].flatMap(([id, role]) => [id, ...(role === 'admin' ? teams.under(shape, id) : [])]))];
+    // the spaces whose untaken tasks they are told of: the ones they are in, and the ones under those they run
+    const shape = await spaces.now(), every = shape.byId, placed = [...new Set([...spaces.stand(shape, me.id).in].flatMap(([id, role]) => [id, ...(role === 'admin' ? spaces.under(shape, id) : [])]))];
     const due = await born.idOf(q, 'DueDate');
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
@@ -108,7 +108,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         AND pl.creator <> $1 AND pl.post_in IS NULL AND pl.post_out IS NULL AND pl.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
-      -- the teams this member is in, runs or follows, and in each the newest three hundred tasks: those nobody has taken
+      -- the spaces this member is in, runs or follows, and in each the newest three hundred tasks: those nobody has taken
       spaces AS (SELECT unnest(${P(9)}::bigint[]) AS id UNION SELECT wm.user_in FROM mench.links wm WHERE wm.type = ${FOLLOW} AND wm.user_out = $1 AND wm.user_in = ANY(${P(20)}::bigint[]) AND wm.post_in IS NULL AND wm.post_out IS NULL),
       avail AS (SELECT c.id, c.post, p.creator AS by, c.ws FROM spaces s CROSS JOIN LATERAL (
           SELECT l.id, l.post_in AS post, l.user_in AS ws FROM mench.links l WHERE l.user_in = s.id AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY(${P(10)}::bigint[]) ORDER BY l.post_in DESC LIMIT 300) c
@@ -133,15 +133,15 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT mv.id, 'moved', mv.by, mv.post, NULL, NULL, NULL, NULL, mv.day FROM moved mv
         UNION ALL SELECT pd.id, 'placed', pd.by, NULL, NULL, NULL, pd.ws, NULL, pd.role FROM placed pd
         UNION ALL SELECT gn.id, 'gone', gn.by, NULL, NULL, NULL, NULL, NULL, gn.model FROM gone gn
-        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a team: its newest, and how many wait there
+        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a space: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, [...every.keys()], due || null, await born.idOf(q, 'FailedAnswer') || null]), since);
+    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), untaken, [...every.keys()], due || null, await born.idOf(q, 'FailedAnswer') || null]), since);
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of a note's references), and a merge writes every link of the one it takes in: both told
   // whoever was named a second time, as if it were new.
   async function firsts(list, since) {
-    // (a date that moved and a place in a team are told by the chain that says them now: each says something the one before it did not)
+    // (a date that moved and a place in a space are told by the chain that says them now: each says something the one before it did not)
     const as = r => !['available', 'moved', 'placed'].includes(r.kind), own = list.filter(as).map(r => N(r.id)); if (!own.length) return list;
     const at = new Map((await q(`WITH RECURSIVE back AS (SELECT c.id AS last, c.id, c.voids, c.post_in FROM mench.chains c WHERE c.id = ANY($1::bigint[]) AND c.voids IS NOT NULL
         UNION ALL SELECT b.last, c.id, c.voids, c.post_in FROM back b JOIN mench.chains c ON c.id = b.voids WHERE c.post_in IS NOT DISTINCT FROM b.post_in AND num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out) > 1)
@@ -182,7 +182,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       items: all.map(r => ({ id: String(r.id), kind: r.kind, at: time.get(String(r.id)) || null, by: people.get(N(r.by)) || null, post: r.post ? card(r.post) : null, yours: r.mine ? card(r.mine) : null,
         chat: r.kind === 'message' ? (r.who || []).map(N).filter(x => x !== me.id).map(x => (people.get(x) || {}).handle).filter(Boolean).sort((a, b) => a.localeCompare(b)).join('+') : undefined,
         state: r.kind === 'closed' ? (s => (s ? s.name || s.handle : ''))(people.get(N(r.ws))) : undefined,      // what their task was set to, by the name the state has today
-        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the team
+        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the space
         ws: r.kind === 'available' || r.kind === 'placed' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
         more: (r.kind === 'available' ? N(r.n) - 1 : r.more) || undefined, fresh: N(r.id) > seen })),
       unread: all.filter(r => N(r.id) > seen).length };

@@ -213,7 +213,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
 
   /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js). Only for a conversation a PMS brought
-     in, only where whoever runs its project switched that on there, and only while the guest's message is still the newest
+     in, only where whoever runs its space switched that on there, and only while the guest's message is still the newest
      of the thread: Genie AI checks all three before it calls this. It is sent as a person's answer is, through the PMS and
      the way the guest last wrote, with the connection given Read and write, and written at once as a post of the thread by
      the model that wrote it. `me`: the member whose connection it is. { ok, state, via } or { ok: false, why } */
@@ -335,7 +335,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     person(me);
     const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
     if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This connection has no phone numbers"));
-    if (!conn.company) throw new Say(Sx('SayChooseTheTeamThisConnectionImportsForFirst', "Choose the team this connection imports for first"));
+    if (!conn.company) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the space this connection imports for first"));
     if (!switched(me.id, 60)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     if (on) {
       const kind = threadKind(driver), said = await pms.permOf(conn.id, kind);

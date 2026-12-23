@@ -186,7 +186,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     const client = await pms().clientFor(t.conn.id), got = await t.D.list(client, t, await t.D.at(client, t)); if (!got.files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", t.full));
     return { t, name: t.full, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
   }
-  // Added: its note is written, and what it leads to follows by itself. only: the member or the team it is kept to, 0 for everyone
+  // Added: its note is written, and what it leads to follows by itself. only: the member or the space it is kept to, 0 for everyone
   async function add(site, me, body, only) {
     const k = await known(), under = underOf(body.under); if (under === null) throw new Say(Sx('SayThatIsNotAFolderOfIt', "That is not a folder of it"));
     const h = await holds(me, body.repository), t = h.t, files = h.files.filter(f => inFolder(f.path, under)), name = t.full + (under ? '/' + under : '');

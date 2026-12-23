@@ -110,24 +110,24 @@
        Reply      the replies the post asks for, two lists side by side: from people (the forms, which the ledger names
                   Human Replies) and from AI (the AI apps, each with its versions under it). What the post references of
                   them is said on the button itself, with commas between several
-       Project    for a member who is in one project or more: one of them, said on the button by its name once chosen
+       Space    for a member who is in one space or more: one of them, said on the button by its name once chosen
      The AI commands are no list of a menu: they stand in the line of the AI they change, as a form's settings stand in
      the form's (aiAsked). Everything listed is read from
-     the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the projects as the member's. */
+     the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the spaces as the member's. */
   const wLists = () => LEDGER.lists || {};
   // everything of the AI list a post can ask: the apps, each of their versions, and the entries that ask several of them
   const aiEntries = () => { const l = wLists().ai; return l ? l.items.flatMap(u => [u, ...(u.versions || [])]) : []; };
-  // the member's own projects, read when the window opens so its button and its menu are there at once, and again after five minutes
-  const proj = { at: 0, list: null, read: null };
-  const projData = () => {
-    if (proj.list && Date.now() - proj.at < 300000) return Promise.resolve(proj.list);
-    if (!proj.read) proj.read = get('/api/teams?reads=1').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => w.handle && !w.shut && !w.archived); proj.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return proj.list; }, () => { proj.read = null; return proj.list; });
-    return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
+  // the member's own spaces, read when the window opens so its button and its menu are there at once, and again after five minutes
+  const mySpaces = { at: 0, list: null, read: null };
+  const spaceData = () => {
+    if (mySpaces.list && Date.now() - mySpaces.at < 300000) return Promise.resolve(mySpaces.list);
+    if (!mySpaces.read) mySpaces.read = get('/api/spaces?reads=1').then(r => { mySpaces.read = null; if (r && Array.isArray(r.list)) { mySpaces.list = r.list.filter(w => w.handle && !w.shut && !w.archived); mySpaces.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return mySpaces.list; }, () => { mySpaces.read = null; return mySpaces.list; });
+    return mySpaces.list ? Promise.resolve(mySpaces.list) : mySpaces.read;      // an older list is shown at once, and read afresh behind it
   };
-  // One project: pressed, it is referenced on a line of its own and any other project of theirs leaves the post; pressed
-  // again it leaves the post. The menu closes, and the button says the project by its name.
-  // (a team is chosen in the button that says who reads the note, and the note is kept to its members: composer.js, whoPick)
-  // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
+  // One space: pressed, it is referenced on a line of its own and any other space of theirs leaves the post; pressed
+  // again it leaves the post. The menu closes, and the button says the space by its name.
+  // (a space is chosen in the button that says who reads the note, and the note is kept to its members: composer.js, whoPick)
+  // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisNoteAsksFor5oaj', "The replies this note asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisNoteAsksForFromPeopleOrFromAI7kgb', "The replies this note asks for: from people or from AI");
   /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
@@ -140,13 +140,13 @@
                        kinds of link one level further
        NewNoteReply    a list for each entry under it, side by side: the forms (@PostType, which the ledger names Human
                        Replies) and the AI (the entry that holds @AIApps), each with its versions
-       NewNoteWho      who reads the note: NewNotePublic, NewNoteJustMe, and the writer's own teams where @Workspaces stands
+       NewNoteWho      who reads the note: NewNotePublic, NewNoteJustMe, and the writer's own spaces where @Spaces stands
      An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the note on a line of its own,
      and one that has users under it opens them (a button of its own in the bar, a second level in the plus, a list in Reply). */
   const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
   const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
-  // who can read the note: Public until it is limited to its writer or to a team (composer.js, lockSync says it as the words change)
-  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for teams)
+  // who can read the note: Public until it is limited to its writer or to a space (composer.js, lockSync says it as the words change)
+  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
   // an entry of the bar the ledger gained since: a button that says its name, and opens the users placed under it
   const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
   const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
@@ -383,7 +383,7 @@
     }
     insLine('@' + h);                                       // (how it answers shows with it: setsSync, as the words change)
   }
-  // A list of a menu, headed by the list's own name and information button: one side of the Reply menu, the projects.
+  // A list of a menu, headed by the list's own name and information button: one side of the Reply menu, the spaces.
   // (the AI commands stand in the line of the AI they change: aiAsked)
   const wcol = (l, id, rows) => !l || !rows ? '' : '<div class="wcol" role="group" aria-labelledby="' + id + '"><div class="wline whead"><span class="wht" id="' + id + '">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
     + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' + rows + '</div>';
@@ -418,7 +418,7 @@
     const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
-      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayTeams', "Teams") + '</a>') + '</p>' : '')) : '';
+      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "Spaces") + '</a>') + '</p>' : '')) : '';
     // the AI, headed by the entry that holds their list
     const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
@@ -430,61 +430,61 @@
     const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
   }
-  /* The teams of the menu of who reads a note. A press on a team keeps the note to it alone, and the menu closes. Its box adds it
+  /* The spaces of the menu of who reads a note. A press on a space keeps the note to it alone, and the menu closes. Its box adds it
      to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the note
-     (whoReach). In more than PROJMANY teams, the ones chosen stand first, then the ones this member keeps most notes to, and a
-     field finds a team at any level by the words of its name or its handle; Enter takes the first one found. */
-  const PROJMANY = 13;
-  const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const whoUnder = x => (proj.list || []).filter(k => k.under === x.id);
-  const whoWay = (x, list = proj.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
-  // one team; `flat`: out of the tree, so it says which teams it is under
-  function whoTeam(x, w, flat) {
-    const kids = flat ? [] : whoUnder(x), id = 'wteam' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;
-    return '<div class="wai wteam' + (has ? ' on' : '') + '" data-whoof="' + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
+     (whoReach). In more than SPACEMANY spaces, the ones chosen stand first, then the ones this member keeps most notes to, and a
+     field finds a space at any level by the words of its name or its handle; Enter takes the first one found. */
+  const SPACEMANY = 13;
+  const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const whoUnder = x => (mySpaces.list || []).filter(k => k.under === x.id);
+  const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
+  // one space; `flat`: out of the tree, so it says which spaces it is under
+  function whoSpace(x, w, flat) {
+    const kids = flat ? [] : whoUnder(x), id = 'wspace' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;
+    return '<div class="wai wspace' + (has ? ' on' : '') + '" data-whoof="' + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
       + '<button type="button" role="menuitemradio" aria-checked="' + has + '" data-who="@' + esc(x.handle) + '" title="' + esc(r ? reachSay([x], r) : x.name) + '"><span class="wic">' + coverIcon(x.cover, 'building') + '</span><span>' + esc(x.name) + (way ? ' <small>' + esc(way) + '</small>' : '') + '</span>' + (r ? '<small class="wcnt">' + icon('user') + n(r.n) + '</small>' : '') + '</button>'
-      + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-      + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoTeam(k, w)).join('') + '</div>' : ''); }
-  function whoTeamsList(w) {
-    const list = proj.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > PROJMANY, now = many ? w.ps : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [];
-    return now.map(x => whoTeam(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoTeam(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourTeams', "All your teams") + '</p>' : '') + tops.map(x => whoTeam(x, w)).join(''); }
-  // what is typed in the field: the teams that hold every word of it, at every level, in place of the menu's own lines
-  const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
-    const words = projWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (proj.list || []).filter(x => words.every(k => projWords(x.name + ' ' + x.handle).includes(k)));
+      + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The spaces under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The spaces under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
+      + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, w)).join('') + '</div>' : ''); }
+  function whoSpacesList(w) {
+    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > SPACEMANY, now = many ? w.ps : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [];
+    return now.map(x => whoSpace(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoSpace(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your spaces") + '</p>' : '') + tops.map(x => whoSpace(x, w)).join(''); }
+  // what is typed in the field: the spaces that hold every word of it, at every level, in place of the menu's own lines
+  const spaceFind = () => { const q = $('wspaceq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
+    const words = spaceWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (mySpaces.list || []).filter(x => words.every(k => spaceWords(x.name + ' ' + x.handle).includes(k)));
     box.hidden = words.length > 0; found.hidden = !words.length;
-    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoTeam(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", esc(q.value.trim())) + '</p>'; };
-  document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
+    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoSpace(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoSpaceOfYoursIsNamedLike493l', "No space of yours is named like “{}”.", esc(q.value.trim())) + '</p>'; };
+  document.addEventListener('input', e => { if (e.target.id === 'wspaceq') spaceFind(); });
   // the menu while it stays open: what is chosen now, said on every line
   function whoTicks(w) {
     const box = $('wdrop'); if (!box || box.hidden || box.dataset.kind !== 'who') return;
-    for (const row of box.querySelectorAll('.wteam')) { const has = w.ps.some(p => p.handle === row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
+    for (const row of box.querySelectorAll('.wspace')) { const has = w.ps.some(p => p.handle === row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
     const free = !w.others.length && !w.ps.length;
     for (const [to, on] of [['public', free && !w.mine && !w.pub.length], ['me', free && w.mine]]) for (const b of box.querySelectorAll('[data-who="' + to + '"]')) { b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); const t = b.querySelector('.wsel'); if (t) t.hidden = !on; } }
-  // Who can read the post, one of: Public, Just me, or the member's teams. The one the words say now is ticked. A limit typed by hand is said above them
+  // Who can read the post, one of: Public, Just me, or the member's spaces. The one the words say now is ticked. A limit typed by hand is said above them
   const whoRow = (to, ic, name, tip, on, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
   function whoMenu(mine) {
-    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourSpaces5g6f', "Search your {} spaces", n(list.length));
     // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
     const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
-    // a team everyone may read the note for: its entry on the ledger opens the writer's teams under it
-    const forTeam = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforteam" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforteam" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
-      + '<div class="gsub" id="wforteam"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
+    // a space everyone may read the note for: its entry on the ledger opens the writer's spaces under it
+    const forSpace = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforspace" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforspace" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
+      + '<div class="gsub" id="wforspace"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheNotePublicRemovesIt7h41', "Also limited by {}, written in the note. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
-      + (list.length > PROJMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
+      + (list.length > SPACEMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wspaceq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
       // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
       + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
         : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
-        : e.k === 'newnoteforteam' ? forTeam(e)
+        : e.k === 'newnoteforteam' ? forSpace(e)
         : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length)
-        : e.k === 'workspaces' ? whoTeamsList(shown) : '').join('') + '</div>';
+        : e.k === 'workspaces' ? whoSpacesList(shown) : '').join('') + '</div>';
   }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
-    const mine = kind === 'who' ? await projData() : null;
+    const mine = kind === 'who' ? await spaceData() : null;
     if (!$('wdrop') || !document.contains(btn)) return;
     for (const id of ['emo', 'gif']) if ($(id)) $(id).hidden = true;        // one menu at a time
     clearTimeout(wsub.t); wsub.open = '';
@@ -498,9 +498,9 @@
     aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     wplace(btn); wkeep('open');
-    // opened from the keyboard: the keyboard goes on inside it. Where the projects are searched, the field takes the
+    // opened from the keyboard: the keyboard goes on inside it. Where the spaces are searched, the field takes the
     // keyboard on a screen with a pointer; on a phone it waits for a press, so its keyboard does not cover the list.
-    const q = kind === 'who' && $('wprojq');
+    const q = kind === 'who' && $('wspaceq');
     if (q && (keyed || matchMedia('(hover: hover) and (pointer: fine)').matches)) q.focus({ preventScroll: true });
     else if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }
   }
@@ -787,7 +787,7 @@
     if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
     if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
-    const item = e.target.closest('#wdrop [role^="menuitem"]'); if (e.target.closest('[data-whoadd], [data-whoonly]')) return;      // a team added or taken out: composer.js, and the menu stays
+    const item = e.target.closest('#wdrop [role^="menuitem"]'); if (e.target.closest('[data-whoadd], [data-whoonly]')) return;      // a space added or taken out: composer.js, and the menu stays
     // a press anywhere else closes the menu (the Reply menu stays open over the words of the post, so a reference taken out
     // there is seen unticked here)        (what was pressed and is gone already was inside)
     if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'reply' && e.target.id === 'ta')) refShut(); return; }
@@ -804,13 +804,13 @@
     const sub = e.target.closest('.wsub'), par = e.target.closest('[data-wsub]');
     if (e.key === 'ArrowRight' && par) { e.preventDefault(); return subOpen(par.dataset.wsub, true); }
     if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
-    if (e.target.id === 'wprojq') {                           // in the search of the projects: down goes into the list, Enter takes the first one found
+    if (e.target.id === 'wspaceq') {                           // in the search of the spaces: down goes into the list, Enter takes the first one found
       const found = [...box.querySelectorAll('#wfound [data-who], #wgrpp [data-who]')].filter(x => x.offsetParent !== null);
       if (e.key === 'Enter') { e.preventDefault(); if (found[0]) found[0].click(); }
       else if (e.key === 'ArrowDown' && found[0]) { e.preventDefault(); found[0].focus(); }
       return; }
-    // a team: the space bar is its box, right goes down to the teams under it, left back up to it
-    const row = e.target.closest('.wteam'), deep = row && row.querySelector('[data-gopen]'), over = row && row.parentNode.closest('.gsub');
+    // a space: the space bar is its box, right goes down to the spaces under it, left back up to it
+    const row = e.target.closest('.wspace'), deep = row && row.querySelector('[data-gopen]'), over = row && row.parentNode.closest('.gsub');
     if (row && e.key === ' ') { e.preventDefault(); return row.querySelector('.wtick').click(); }
     if (deep && e.key === 'ArrowRight') { e.preventDefault(); gOpen(deep, true); const first = $(deep.getAttribute('aria-controls')).querySelector('[data-who]'); if (first) first.focus(); return; }
     if (over && e.key === 'ArrowLeft') { e.preventDefault(); const up = box.querySelector('[data-gopen="' + over.id + '"]'); gOpen(up, false); up.closest('.wai').querySelector('[data-who]').focus(); return; }

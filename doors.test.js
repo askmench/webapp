@@ -15,7 +15,7 @@ for (const list of ['MORE', 'COUNTED', 'UNSAID']) for (const m of at('const ' + 
 // What nobody signed in is asked to be: signing in and out, and two that see for themselves who asks
 assert.deepStrictEqual(groups.anyone.sort(), ['login/start', 'login/verify', 'logout', 'newnote', 'order', 'signup']);
 // Never through a key: what makes or takes back a key, opens a secret, spends or moves money, lets another person in, or is an administrator's
-for (const name of ['keys', 'connect', 'vault', 'teams', 'payroll', 'geniebilling/card/start', 'geniebilling/card/done', 'geniebilling/card', 'geniebilling/pay', 'geniebilling/admin', 'pms/act', 'pms/serve', 'allmodels/key', 'allmodels/read', 'duplicatecontacts', 'domains/make', 'domains/close', 'tasks/checkoutsync', 'contexthub', 'customagents']) assert.strictEqual(all.get(name), 'here', name);
+for (const name of ['keys', 'connect', 'vault', 'spaces', 'payroll', 'geniebilling/card/start', 'geniebilling/card/done', 'geniebilling/card', 'geniebilling/pay', 'geniebilling/admin', 'pms/act', 'pms/serve', 'allmodels/key', 'allmodels/read', 'duplicatecontacts', 'domains/make', 'domains/close', 'tasks/checkoutsync', 'contexthub', 'customagents']) assert.strictEqual(all.get(name), 'here', name);
 // Nor through a loop: whoever signs in as another, a member's own past brought in, a fork, and the windows that ask an AI
 for (const name of ['loginas', 'loginas/back', 'fork/make', 'mydata', 'mydata/bring', 'contextserver', 'context', 'aiedit', 'shareresults', 'distill', 'knowledgesources']) assert.strictEqual(all.get(name), 'person', name);
 
@@ -31,7 +31,7 @@ const readTable = acorn.parse('(' + at('const READS = new Map(Object.entries(', 
 for (const g of readTable.properties) for (const r of g.value.properties) { const name = r.key.name || r.key.value; assert.ok(!reads.has(name), name + ' is read in two ways'); reads.set(name, g.key.name); }
 assert.deepStrictEqual([...new Set(reads.values())], ['anyone', 'member', 'here', 'known']); assert.ok(reads.size > 120, 'every read is in the table');
 for (const name of ['mydata', 'mydata/chat', 'mydata/memory', 'contexthub', 'contextstore', 'shareresults', 'modelarena', 'distill', 'knowledgesources', 'customagents', 'duplicatecontacts', 'domains', 'genieai', 'genieai/facts', 'skills', 'unassign', 'supplyorders']) assert.strictEqual(reads.get(name), 'here', name + ' is read by a member on the site alone');
-for (const name of ['vault', 'inbox', 'messages', 'notifications', 'drafts', 'loginas', 'payroll', 'geniebilling', 'teams', 'loops']) assert.strictEqual(reads.get(name), 'member', name + ' is read by a member');
+for (const name of ['vault', 'inbox', 'messages', 'notifications', 'drafts', 'loginas', 'payroll', 'geniebilling', 'spaces', 'loops']) assert.strictEqual(reads.get(name), 'member', name + ' is read by a member');
 for (const name of ['listings', 'people', 'reservations', 'channels', 'licenses', 'customfields', 'msg/lines', 'msg/thread', 'manage', 'saved']) assert.strictEqual(reads.get(name), 'known', name + ' refuses whoever is not signed in');
 const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt(', '\n}\n') + '\n}\nreturn readAt;')(new Map([['a', { who: 'anyone', run: (site, me, arg, rest) => rest.join('/') || 'all' }], ['a/b', { who: 'here', run: () => null }], ['m', { who: 'member', run: () => undefined }], ['k', { who: 'known', run: () => 1 }]]), (handle, text) => text, me => me && !me.viaKey ? me : null);
 (async () => {

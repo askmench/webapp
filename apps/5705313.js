@@ -13,7 +13,7 @@
 //                engine works by and what they lead to (skills.js): the code holds none of their words, so a fork starts
 //                with them as they read here.
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
-//                (user 2738), no workspace. No private value: nothing under a private field (@PrivateValues, the contacts, the old
+//                (user 2738), no space. No private value: nothing under a private field (@PrivateValues, the contacts, the old
 //                service secrets), no value kept on a Follow, no link of a hidden type, no value that reads like an
 //                address or a key. No views, no sessions, no keys: whoever starts the fork makes its site key and sets it
 //                as MENCH_SITE_KEY (sitekey.js).
@@ -29,7 +29,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
-const teams = require('../teams');                      // which sources are teams
+const spaces = require('../spaces');                      // which sources are spaces
 
 // The names and the numbers the code is written with: every word in quotes (a handle or a hashtag it may look for) and
 // every number of three to eight digits (an id). Read from the code itself, so a fork of a changed code carries what that
@@ -106,10 +106,10 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const people = await sets(`SELECT DISTINCT user_out AS id FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL AND user_out IS NOT NULL
       AND (user_in = $2 OR user_in IN (SELECT user_out FROM mench.links WHERE user_in = $3 AND type = $1 AND post_in IS NULL AND post_out IS NULL))
       UNION SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($4::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);
-    // other places a fork starts without: every site but the home one, every team (teams.js)
+    // other places a fork starts without: every site but the home one, every space (spaces.js)
     const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0);
     const theirs = await sets(`SELECT DISTINCT user_out AS id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, domains]);
-    for (const id of (await teams.now()).byId.keys()) theirs.add(S$(id));
+    for (const id of (await spaces.now()).byId.keys()) theirs.add(S$(id));
     theirs.delete(S$(HOME));
     const siteIds = withSites ? (await q(`SELECT DISTINCT user_out AS id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND value ~ '[.]'`, [INCLUDE, domains])).map(r => S$(r.id)) : [];
     const site = new Set(siteIds);

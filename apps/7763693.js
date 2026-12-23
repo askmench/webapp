@@ -5,7 +5,7 @@
 //
 //   asked       the domain, and nothing else that has no default: the site's name (made from the domain), its line, its
 //               picture, what it is for, and its first note, which its owner reads before it is published as theirs
-//   made        a source of the member's own, that is also a team of theirs, with the left menu its kind starts with and the
+//   made        a source of the member's own, that is also a space of theirs, with the left menu its kind starts with and the
 //               first note pinned on its home. The administrators get a task with the answers, the same day
 //   waiting     the site under @ConnectingDomains, with the domain as the value of that link, until it is live
 //   proved      by its DNS: only whoever controls a domain can point it here. A subdomain by its CNAME, a root domain by the
@@ -16,7 +16,7 @@
 //   live        the site under @chaindomain with its host, as every site is, written by the home site, which is who checked.
 //               Its certificate is waited for, and its owner is told, by email and by a note, the moment it answers
 //   closed      by its owner or an administrator, asked twice: the domain leaves Render and the ledger's list of sites. The
-//               source, the team and every note stay. Moved: a second domain is connected to the same site, and the first closed
+//               source, the space and every note stay. Moved: a second domain is connected to the same site, and the first closed
 //
 // Nothing is kept but on the ledger. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
@@ -120,8 +120,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   target = TARGET, now = Date.now, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
-  // (the list of teams was born @workspace; @Workspaces is Teams, the app)
-  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, teams: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
+  // (the list of spaces was born @workspace; @Spaces is Spaces, the app)
+  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
   const setting = async (id, otherwise) => { const [r] = id ? await q(`SELECT value FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${BARE('l')} AND l.value ~ '^[0-9]{1,5}$' ORDER BY l.id + 0 DESC LIMIT 1`, [id, INCLUDE]) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
   const add = async (run, domain, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
@@ -231,13 +231,13 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   }
 
   /* ---------- what a member presses ---------- */
-  // Make my site: a source of theirs that is a team of theirs too, its menu, its first note, and its domain on its way. With
+  // Make my site: a source of theirs that is a space of theirs too, its menu, its first note, and its domain on its way. With
   // `site`, a second domain (or the first again) for a site that is there already, and nothing else is written.
   const words = v => pub.clean(String(v ?? '')).trim().slice(0, 4000);
   async function make(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey) throw new Refuse(Sx('SayASiteIsMadeByItsOwnerSignedInOnMench741r', "A site is made by its owner, signed in on Mench"));
-    const k = await ids(); if (!k.waiting || !k.teams) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "Domains is being prepared. Try again in a minute"));
+    const k = await ids(); if (!k.waiting || !k.spaces) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "Domains is being prepared. Try again in a minute"));
     const t = tidy(body.domain); if (t.bad) throw new Say(t.bad === 'empty' ? Sx('SayTypeYourDomainFirst', "Type your domain first") : BAD(t.bad));
     const all = await listed(), on = await claims(), admin = isAdmin(me), taken = all.find(s => s.hosts.includes(t.host)), wanted = String(body.site || '').replace(/^@/, '').toLowerCase();
     const there = taken || (wanted ? all.find(s => s.handle.toLowerCase() === wanted) || (await owned(me, wanted)) : null);
@@ -252,7 +252,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
-      await write(async run => { if (there.team === false) { await add(run, site.id, me.id, INCLUDE, { user_in: k.teams, user_out: there.site }); await add(run, site.id, me.id, INCLUDE, { user_in: there.site, user_out: me.id }); }
+      await write(async run => { if (there.space === false) { await add(run, site.id, me.id, INCLUDE, { user_in: k.spaces, user_out: there.site }); await add(run, site.id, me.id, INCLUDE, { user_in: there.site, user_out: me.id }); }
         await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: there.site, value: t.host }); if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: there.site, value: t.host }); });
       log(t.host + ' is on its way for @' + there.handle + ', asked by member ' + me.id);
       return { ok: true, host: t.host, site: there.handle };
@@ -267,7 +267,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const born$ = await born.idsOf(q, MENU[kind]), apps = MENU[kind].map(h => N(born$[h.toLowerCase()])).filter(Boolean);
     const made = await write(async run => {
       const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
-      await add(run, site.id, me.id, INCLUDE, { user_in: k.teams, user_out: id });                 // a team, whose first member is its maker
+      await add(run, site.id, me.id, INCLUDE, { user_in: k.spaces, user_out: id });                 // a space, whose first member is its maker
       await add(run, site.id, me.id, INCLUDE, { user_in: id, user_out: me.id });
       for (const a of apps) await add(run, site.id, me.id, FOLLOW, { user_in: a, user_out: id });     // its left menu: what the site itself follows (leftmenu.js)
       await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: id, value: t.host });
@@ -285,11 +285,11 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     return { ok: true, host: t.host, site: made.handle, first };
   }
   // A source of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
-  // person. `team`: it is a team already, as every site is; one that is not yet becomes one when its domain is connected
+  // person. `space`: it is a space already, as every site is; one that is not yet becomes one when its domain is connected
   async function owned(me, handle) {
-    const k = await ids(), [u] = handle ? await q(`SELECT u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $2 AND l.user_out = u.id AND l.type = $3 AND ${BARE('l')}) AS team FROM mench.users u
-      WHERE lower(u.handle) = lower($1) AND u.creator <> u.id AND (u.creator = $4 OR $5)`, [handle, k.teams, INCLUDE, me.id, isAdmin(me)]) : [];
-    return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], team: u.team } : null;
+    const k = await ids(), [u] = handle ? await q(`SELECT u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $2 AND l.user_out = u.id AND l.type = $3 AND ${BARE('l')}) AS space FROM mench.users u
+      WHERE lower(u.handle) = lower($1) AND u.creator <> u.id AND (u.creator = $4 OR $5)`, [handle, k.spaces, INCLUDE, me.id, isAdmin(me)]) : [];
+    return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], space: u.space } : null;
   }
   // The task for the administrators, the same day, with the answers. It is the member's own note, private to them and the
   // administrators, as the first request for a connector is; the page says so before they press.
@@ -315,7 +315,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const [d, up] = await Promise.all([dnsOf(t.host, true), answers(t.host, s.handle).catch(() => false)]), n = d.gone || !d.zone ? { lines: [] } : needs(d, { target });
     return { ok: true, site: s.handle, host: t.host, provider: providerOf(d.ns), gone: !!d.gone || undefined, lines: up ? n.lines.filter(l => l.state === 'ok') : n.lines, stage: up ? 'live' : 'off', at: new Date(now()).toISOString() };
   }
-  // Close a domain, asked twice: off our host and off the list of sites. The site's source, its team and its notes stay.
+  // Close a domain, asked twice: off our host and off the list of sites. The site's source, its space and its notes stay.
   async function close(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const t = tidy(body.host); if (t.bad) throw new Say(BAD(t.bad));

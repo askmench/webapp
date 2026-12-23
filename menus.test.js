@@ -83,7 +83,7 @@ test('the page reads the choices of a menu with their keys, in the ledger\'s ord
   const t = JSON.parse(JSON.stringify(menus.plains()));
   t.payrolltabs.kids.reverse(); t.payrolltabs.kids.splice(1, 0, { k: '', id: 9, handle: 'Bonuses', name: 'Bonuses', cover: '', about: '', kids: [] });
   const r = reader({ tree: t });
-  assert.deepStrictEqual(r.menuChoices('PayrollTabs').map(e => [e.key, e.name]), [['tasks', 'Tasks'], ['team', 'Team Members'], ['payroll', 'Team Payroll'], ['mine', 'My Payroll']]);
+  assert.deepStrictEqual(r.menuChoices('PayrollTabs').map(e => [e.key, e.name]), [['tasks', 'Tasks'], ['members', 'Team Members'], ['payroll', 'Team Payroll'], ['mine', 'My Payroll']]);
   assert.deepStrictEqual(r.menuChoices('ReservationsOrder').map(e => e.key), ['', 'in', 'booked', 'price']);      // (a key may be the empty string: the order a list starts in)
   assert.deepStrictEqual(r.menuChoices('NoSuchMenu'), []);
 });

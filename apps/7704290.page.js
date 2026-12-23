@@ -1,35 +1,35 @@
-  /* Skills (apps/7704290.js): the skills of a project, each a post that references @Skill, as Genie AI answers by them.
+  /* Skills (apps/7704290.js): the skills of a space, each a post that references @Skill, as Genie AI answers by them.
      One line a skill: its name, what it applies to (every property Genie is on for, or the ones it names), where it came
-     from (written by one of the project's people, or brought in by a connection as a saved reply), and when it applies;
+     from (written by one of the space's people, or brought in by a connection as a saved reply), and when it applies;
      pressed, it opens to what it says in full, with its post. Found by typing, and narrowed to the skills in force for
-     one property. A skill another skill leads to is drawn under it. Whoever runs the project adds one here: its name,
+     one property. A skill another skill leads to is drawn under it. Whoever runs the space adds one here: its name,
      when it applies, what Genie says or does, and the properties it is for. */
-  /* Tags. A row of the tags the project's skills carry, most used first: one press narrows the list to that tag, another
+  /* Tags. A row of the tags the space's skills carry, most used first: one press narrows the list to that tag, another
      shows them all again. Grouped, the list is drawn in sections, one a tag, each skill under every tag it carries. A loop
      that is a skill says so: Genie does not answer guests by it. */
-  const sk = { project: '', q: '', prop: '', tag: '', grouped: false, open: new Set(), form: false, busy: false, data: null, only: [], scope: 'every', hot: -1, draft: { name: '', when: '', how: '' } };
+  const sk = { space: '', q: '', prop: '', tag: '', grouped: false, open: new Set(), form: false, busy: false, data: null, only: [], scope: 'every', hot: -1, draft: { name: '', when: '', how: '' } };
   views.skills = async () => {
     document.title = W('Skill') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/skills' + (sk.project ? '?project=' + encodeURIComponent(sk.project) : ''));
+    const r = await get('/api/skills' + (sk.space ? '?space=' + encodeURIComponent(sk.space) : ''));
     if (!r || !r.ok) return appHead('Skill') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
     if (!r.ready) return appHead('Skill') + empty(Tx('SaySkillsIsNotOnThisSiteYet', "Skills is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
-    sk.data = r; sk.project = r.project;
+    sk.data = r; sk.space = r.space;
     if (r.loading) setTimeout(() => { if (route()[0] === 'skills' && !sk.busy && !sk.form) render(); }, 4000);
-    const none = !r.projects.some(x => !x.core);      // no team of theirs with a property Genie is on for: what Mench itself works by is still theirs to read
-    if (!r.projects.length) return appHead('Skill') + empty(Tx('SayNoTeamWithPropertiesYet', "No team with properties yet"),
-      Tx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams."));
+    const none = !r.spaces.some(x => !x.core);      // no space of theirs with a property Genie is on for: what Mench itself works by is still theirs to read
+    if (!r.spaces.length) return appHead('Skill') + empty(Tx('SayNoSpaceWithPropertiesYet', "No space with properties yet"),
+      Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "A skill belongs to a space whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this space to add you to it in Spaces."));
     if (sk.prop && !r.listings.some(l => l.h === sk.prop)) sk.prop = '';
     if (sk.tag && !(r.tags || []).some(t => t.key === sk.tag)) sk.tag = '';
     sk.only = sk.only.filter(h => r.listings.some(l => l.h === h));
     const add = r.can.add ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New skill") + '</button>' : '';
-    return appHead('Skill', add) + '<div class="pf ex sk">' + (none ? '<p class="skhint dim">' + Hx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams.") + '</p>' : '') + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sktagsat">' + skTags(r) + '</div><div id="sklistat">' + skList(r) + '</div></div>';
+    return appHead('Skill', add) + '<div class="pf ex sk">' + (none ? '<p class="skhint dim">' + Hx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "A skill belongs to a space whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this space to add you to it in Spaces.") + '</p>' : '') + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sktagsat">' + skTags(r) + '</div><div id="sklistat">' + skList(r) + '</div></div>';
   };
   const skText = t => esc(t || '').replace(/\n/g, '<br>');
   const skTitle = h => { const l = sk.data && sk.data.listings.find(x => x.h === h); return l ? l.t : ''; };
   function skBar(r) {
     return '<div class="skbar">'
-      + (r.projects.length > 1 ? '<select class="field skproj" data-skproj aria-label="' + Hx('SayTeam', "Team") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '')
+      + (r.spaces.length > 1 ? '<select class="field skspace" data-skspace aria-label="' + Hx('SaySpace', "Space") + '">' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '')
       + '<div class="excombo skfind">' + icon('search') + '<input class="field" id="skq" type="search" autocomplete="off" value="' + esc(sk.q) + '" placeholder="' + Hx('SaySearchTheSkills', "Search the skills") + '" aria-label="' + Hx('SaySearchTheSkills', "Search the skills") + '"></div>'
       + (r.listings.length ? '<select class="field skprop" data-skprop aria-label="' + Hx('SayProperty', "Property") + '"><option value="">' + Hx('SayEveryProperty', "Every property") + '</option>' + r.listings.map(l => '<option value="' + esc(l.h) + '"' + (l.h === sk.prop ? ' selected' : '') + '>' + esc((l.parent && !l.multi ? l.parent + ' · ' : '') + l.t) + '</option>').join('') + '</select>' : '')
       + '</div>';
@@ -53,7 +53,7 @@
     const shown = skShown(r), brought = r.skills.filter(s => s.by.connection).length, written = r.skills.length - brought;
     const sum = '<p class="sksum"><span>' + (r.skills.length === 1 ? Hx('Say1Skill5q76', "1 skill") : Hx('SaySkills1hvu', "{} skills", n(r.skills.length))) + '</span>'
       + (written ? '<span>' + Hx('SayWrittenHere2baz', "{} written here", n(written)) + '</span>' : '') + (brought ? '<span>' + Hx('SayBroughtInByAConnection775v', "{} brought in by a connection", n(brought)) + '</span>' : '')
-      + (r.core ? '<span>' + Hx('SayWhatMenchItselfWorksByAnyoneMayReadItAndAdmi87s3', "What Mench itself works by: anyone may read it, and administrators change it") + '</span>' : r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisTeam7ceo', "Genie is on for 1 property in this team") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisTeam4ovp', "Genie is on for {} properties in this team", n(r.listings.length)) + '</span>')
+      + (r.core ? '<span>' + Hx('SayWhatMenchItselfWorksByAnyoneMayReadItAndAdmi87s3', "What Mench itself works by: anyone may read it, and administrators change it") + '</span>' : r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisSpace6l5h', "Genie is on for 1 property in this space") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisSpace7egm', "Genie is on for {} properties in this space", n(r.listings.length)) + '</span>')
       + (shown.length !== r.skills.length ? '<span>' + Hx('SayShown68e3', "{} shown", n(shown.length)) + '</span>' : '') + '</p>';
     if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No skill yet") + '</b><span>' + Hx('SayASkillIsANoteThatReferencesItsFirstLineTheNa2orb', "A skill is a note that references @{}: its first line the name, then when it applies, an empty line, and what Genie says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New skill.") + '</span>' : '') + '</div>';
     if (!shown.length) return sum + '<p class="pad dim">' + Hx('SayNoSkillFits5dii', "No skill fits.") + '</p>';
@@ -77,8 +77,8 @@
       : (s.listings || []).length === 1 ? '<i class="skchip">' + esc(skTitle(s.listings[0]) || Tx('SayOneProperty', "One property")) + '</i>'
       : (s.listings || []).length ? '<i class="skchip" title="' + esc(s.listings.map(skTitle).filter(Boolean).join(', ')) + '">' + Hx('SayProperties8ouj', "{} properties", n(s.listings.length)) + '</i>' : '';
     const from = s.by.connection ? '<i class="skchip soft">' + esc([s.by.connection, s.by.folder].filter(Boolean).join(' · ')) + '</i>' : '';
-    const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisTeam7pvf', "It names a property Genie is not on for in this team") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
-      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheTeam', "Genie answers by the skills of whoever runs the team") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '')
+    const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisSpace8swd', "It names a property Genie is not on for in this space") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
+      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheSpace', "Genie answers by the skills of whoever runs the space") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '')
       + (s.loop ? '<i class="skchip soft" title="' + Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "A loop runs on a schedule: Genie does not answer guests by it") + '">' + icon('arrows-rotate') + ' ' + esc(W('Loops') || Tx('SayLoops', "Loops")) + '</i>' : '')
       + (s.tags || []).filter(k => k !== (sk.data && sk.data.loopTag) && k !== sk.tag).slice(0, 4).map(k => '<i class="skchip soft sktg">' + esc(skTagName(sk.data, k)) + '</i>').join('');
     const first = (s.how || '').replace(/\s+/g, ' ').trim().slice(0, 220);      // the start of what it says, on one line
@@ -90,7 +90,7 @@
         + (s.by.language ? '<span>' + esc(s.by.language) + '</span>' : '') + '<a href="/' + esc(s.tag) + '">' + Hx('SayOpenItsNote', "Open its note") + '</a></p></div>' : '') + '</li>';
   }
   function skForm(r) {
-    const p = r.projects.find(x => x.handle === r.project) || {}, d = sk.draft;
+    const p = r.spaces.find(x => x.handle === r.space) || {}, d = sk.draft;
     return '<form class="skform" id="skform" novalidate>'
       + '<label class="skf"><span>' + Hx('SayName', "Name") + '</span><input class="field" id="skname" type="text" maxlength="120" autocomplete="off" value="' + esc(d.name) + '" placeholder="' + Hx('SayLateCheckout', "Late checkout") + '"></label>'
       + '<label class="skf"><span>' + Hx('SayWhenItApplies', "When it applies") + '</span><small>' + Hx('SayTheSituationOrTheQuestionItAnswersInASentenc99k7', "The situation or the question it answers, in a sentence or two. Genie matches a guest's message to it.") + '</small>'
@@ -135,7 +135,7 @@
     const d = sk.draft, miss = d.name.trim().length < 3 ? Tx('SayGiveTheSkillAName', "Give the skill a name") : d.how.trim().length < 3 ? Tx('SayWriteWhatGenieSaysOrDoes8l6o', "Write what Genie says or does") : sk.scope === 'only' && !sk.only.length ? Tx('SayChooseThePropertiesItIsForOrHaveItApplyToEve4rck', "Choose the properties it is for, or have it apply to every one") : '';
     if (miss) return skSay(esc(miss), true);
     sk.busy = true; const go = $('skadd'); if (go) go.disabled = true;
-    const done = await post('/api/skills', { project: sk.data.project, name: d.name, when: d.when, how: d.how, listings: sk.scope === 'only' ? sk.only : [] }).catch(() => null);
+    const done = await post('/api/skills', { space: sk.data.space, name: d.name, when: d.when, how: d.how, listings: sk.scope === 'only' ? sk.only : [] }).catch(() => null);
     sk.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return skSay(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true);
     Object.assign(sk, { form: false, only: [], scope: 'every', draft: { name: '', when: '', how: '' } });
@@ -173,7 +173,7 @@
   });
   document.addEventListener('change', e => {
     if (!e.target.matches) return;
-    if (e.target.matches('[data-skproj]')) { skKeep(); Object.assign(sk, { project: e.target.value, prop: '', only: [], q: '', tag: '' }); sk.open.clear(); render(); }
+    if (e.target.matches('[data-skspace]')) { skKeep(); Object.assign(sk, { space: e.target.value, prop: '', only: [], q: '', tag: '' }); sk.open.clear(); render(); }
     else if (e.target.matches('[data-skprop]')) { sk.prop = e.target.value; skRedraw(); }
     else if (e.target.matches('[data-skgroup]')) { sk.grouped = e.target.checked; skRedraw(); }
     else if (e.target.matches('input[name="skscope"]')) { sk.scope = e.target.value; const at = $('skonly'); if (at) at.hidden = sk.scope !== 'only'; skSay(''); }

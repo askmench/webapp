@@ -66,13 +66,13 @@ t('what is known is told with what may not be: nothing that lets someone in with
   assert.strictEqual(factsText(null), '(TellGenieAboutAStay)', 'nothing known');
 });
 t('the question: the facts, the conversation oldest first, the message to answer, the skills', () => {
-  const { system, text } = askFor({ team: 'Superhost Management', facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
-  assert.ok(/^team = Superhost Management$/m.test(system) && /^a placeholder = \{\{guest_first\}\}$/m.test(system), 'a placeholder is told as it is written');      // (48 of the 95 saved replies hold one, some for a custom field Genie AI is not told)
+  const { system, text } = askFor({ space: 'Superhost Management', facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
+  assert.ok(/^space = Superhost Management$/m.test(system) && /^a placeholder = \{\{guest_first\}\}$/m.test(system), 'a placeholder is told as it is written');      // (48 of the 95 saved replies hold one, some for a custom field Genie AI is not told)
   assert.ok(text.indexOf('turns: guest = true; who = Ana; time = 2026-12-16 09:00; words = Hi;') > 0 && text.indexOf('who = Ana') < text.indexOf('turns: words = Hello Ana;'), text);
   assert.ok(/^asked = Can we leave at 1\?$/m.test(text) && /^skills = 1\. Late checkout in the suite/m.test(text) && /^property = Suite 201$/m.test(text));
   assert.ok(!/^skills = /m.test(askFor({ facts: null, asked: 'Hi', skills: '' }).text));
 });
-t('sent by itself only where the project says so, a skill answered, nothing is left for a person, and it is sure enough', () => {
+t('sent by itself only where the space says so, a skill answered, nothing is left for a person, and it is sure enough', () => {
   const ok = { skill: { tag: 'A' }, reply: 'Hi', person: '', confidence: 90 };
   assert.strictEqual(sends(ok, { on: true, sure: 85 }), true);
   assert.strictEqual(sends(ok, { on: false, sure: 85 }), false); assert.strictEqual(sends(ok, null), false);
@@ -88,17 +88,17 @@ t('the words of a reading: what follows its title, without the lines that only r
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
-const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, PROJECT = 500, HEAD = 9000;
+const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [] };
   const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const posts = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
   const links = [{ id: 1, type: ONLY, creator: CONN, user_in: CONN, post_in: HEAD }], asks = [], sent = [];
-  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, user_in: 1, user_out: PROJECT, value: auto });
+  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, user_in: 1, user_out: SPACE, value: auto });
   let next = 20000;
   const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
-    messages: [{ tag: 'Msg1', way: 'out', who: 'Team', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
+    messages: [{ tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ post: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
     if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_post_in => \$4, p_post_out => \$5/.test(sql)) Object.assign(l, { post_in: args[3], post_out: args[4], value: args[5] }); else if (/p_user_in => \$4, p_user_out => \$5/.test(sql)) Object.assign(l, { user_in: args[3], user_out: args[4], value: args[5] }); else Object.assign(l, { user_in: args[1], user_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
@@ -136,18 +136,18 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
       for (const l of o.limits) { const u = [...users].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, user_in: u[0], post_in: id }); }
       return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
     } };
-  const p = { id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', runs, runners: new Set([1]), people: new Set([1, 99]), conns: new Set([CONN]), listings: [{ id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201' }] };
+  const p = { id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs, runners: new Set([1]), people: new Set([1, 99]), conns: new Set([CONN]), listings: [{ id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201' }] };
   const skillsList = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
-  const skills = { projectsOf: async () => [p], forProject: async () => skillsList };
+  const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
   const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], post: posts.get(HEAD) } : null) };
   const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
-  // the member's custom fields, as apps/3900164.js lists them: two of this project's connection, one of another's
+  // the member's custom fields, as apps/3900164.js lists them: two of this space's connection, one of another's
   for (const [id, h, name] of [[301, 'CustomFieldInstructionsCheckin', 'Instructions Checkin'], [302, 'CustomFieldUnitLockboxCode', 'Unit Lockbox Code'], [303, 'CustomFieldPurposeOfYourVisit', 'Purpose of your visit'], [304, 'CustomFieldElsewhere', 'Elsewhere']]) users.set(id, { handle: h, name });
   const field = (id, conn, values) => ({ user: { id, handle: users.get(id).handle, name: users.get(id).name }, type: 'text', fields: [{ connection: conn, values }] });
   const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', users: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', users: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
-  const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: PROJECT }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
+  const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: SPACE }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
   const timers = [];
   const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
@@ -192,11 +192,11 @@ t('it is read with its member\'s AI, kept to the conversation\'s readers, and st
 });
 t('where its member has not turned the feature on, or the conversation was answered since, no AI is asked', async () => {
   const off = world({ featureOn: false }); assert.strictEqual(await off.a.consider(EVENT), 'off'); assert.strictEqual(off.asks.length, 0);
-  const w = world(); w.thread.messages.push({ tag: 'Msg1', way: 'out', who: 'Team', text: 'Sure!' });
+  const w = world(); w.thread.messages.push({ tag: 'Msg1', way: 'out', who: 'Space', text: 'Sure!' });
   assert.strictEqual(await w.a.consider(EVENT), 'answered'); assert.strictEqual(w.asks.length, 0);
   const done = world(); done.thread.done = true; assert.strictEqual(await done.a.consider(EVENT), 'not listed');
 });
-t('sent by itself where whoever runs the project switched it on and it is sure enough; else it waits', async () => {
+t('sent by itself where whoever runs the space switched it on and it is sure enough; else it waits', async () => {
   const w = world({ auto: '85' });
   assert.strictEqual(await w.a.consider(EVENT), 'read');
   assert.deepStrictEqual(w.sent, [{ auto: true, tag: 'Thread1', text: 'Until 1 pm it is free.', by: 77, who: 'Genie AI (gpt-6)' }]);
@@ -218,7 +218,7 @@ t('no skill fits: the reading says so, nothing can be sent as it is, and it wait
   const w = world({ auto: '85', answer: { intent: 'Asks where to buy skis', skill: 0, confidence: 0, reply: '', person: '' } });
   await w.a.consider(EVENT);
   const [wait] = await w.a.waitingFor(ME, w.p);
-  assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the team answers this.', confidence: 0 });
+  assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the space answers this.', confidence: 0 });
   assert.deepStrictEqual(w.sent, []);
   await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /found no skill for this: write the answer yourself/);
   await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading, text: 'There is a shop on Main Street.' });
@@ -239,10 +239,10 @@ t('a person sends it as it is or changed, as their own, or sets it aside; once, 
 });
 t('the chat: a member asks as a guest would; a turn is a reading kept to them, and the turns of a chat go on from each other', async () => {
   const w = world({ featureOn: false });
-  const r = await w.a.ask({ id: 3 }, ME, { project: 'Superhost', listing: 'S00000000000001', stay: 'S00000000000002', text: 'Can we leave at 1 pm?' });
+  const r = await w.a.ask({ id: 3 }, ME, { space: 'Superhost', listing: 'S00000000000001', stay: 'S00000000000002', text: 'Can we leave at 1 pm?' });
   assert.match(r.chat, /^[a-f0-9]{12}$/); assert.deepStrictEqual({ asked: r.turn.asked, reply: r.turn.reply, skill: r.turn.skill, confidence: r.turn.confidence }, { asked: 'Can we leave at 1 pm?', reply: 'Until 1 pm it is free.', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92 });
   assert.deepStrictEqual({ limits: w.asks[0].limits, own: w.asks[0].own }, { limits: [';@Shervin'], own: true }); assert.ok(!/The conversation so far/.test(w.asks[0].text));
-  await w.a.ask({ id: 3 }, ME, { project: 'Superhost', listing: 'S00000000000001', chat: r.chat, text: 'And at 3 pm?' });
+  await w.a.ask({ id: 3 }, ME, { space: 'Superhost', listing: 'S00000000000001', chat: r.chat, text: 'And at 3 pm?' });
   assert.match(w.asks[1].text, /\nasked = And at 3 pm\?\n[\s\S]*turns: guest = true; words = Can we leave at 1 pm\?;\s+turns: words = Until 1 pm it is free\.;/);
   const page = await w.a.page(ME, { chat: r.chat });
   assert.deepStrictEqual(page.chats.map(c => [c.title, c.turns]), [['Can we leave at 1 pm?', 2]]); assert.deepStrictEqual(page.chat.turns.map(x => x.asked), ['Can we leave at 1 pm?', 'And at 3 pm?']);
@@ -257,11 +257,11 @@ t('a skill it could read only the start of is never sure enough to go by itself,
   assert.deepStrictEqual([wait.skill.tag, wait.confidence, wait.reply], ['S69', 49, 'About thing69.']); assert.deepStrictEqual(w.sent, [], 'not sent by itself');
   assert.ok(w.asks[0].text.length <= MOST.all + 200, 'the question stays within what is sent of it: ' + w.asks[0].text.length);
 });
-t('what the chat refuses: nobody signed in, no AI app, a property or a stay that is not the project\'s, an answer that cannot be read', async () => {
-  const w = world(), ok = { project: 'Superhost', listing: 'S00000000000001', text: 'Hello?' };
+t('what the chat refuses: nobody signed in, no AI app, a property or a stay that is not the space\'s, an answer that cannot be read', async () => {
+  const w = world(), ok = { space: 'Superhost', listing: 'S00000000000001', text: 'Hello?' };
   await refused(w.a.ask({ id: 3 }, null, ok), /Sign in first/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, text: ' ' }), /Write what the guest asks/);
-  await refused(w.a.ask({ id: 3 }, ME, { ...ok, project: 'Nowhere' }), /Choose a team of yours/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, space: 'Nowhere' }), /Choose a space of yours/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/);
   await refused(world({ connected: false }).a.ask({ id: 3 }, ME, ok), /connect one first/);
   await refused(world({ answer: 'I would say yes.' }).a.ask({ id: 3 }, ME, ok), /could not be read/);
@@ -273,43 +273,43 @@ t('a member sees what Genie AI would be told of a property and a stay of theirs,
   await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/); await refused(w.a.known(ME, {}), /Choose a property/);
   assert.deepStrictEqual(await w.a.known(null, { listing: 'S00000000000001' }), { signin: true }); assert.strictEqual(w.asks.length, 0, 'no AI is asked');
 });
-t('whoever runs the project says who is told each custom field of its connections; until they do, none is told', async () => {
+t('whoever runs the space says who is told each custom field of its connections; until they do, none is told', async () => {
   const w = world(), SITE = { id: 3 };
-  let r = await w.a.tells(SITE, ME, { project: 'Superhost' });
-  assert.deepStrictEqual(r.fields.map(f => [f.name, f.of, f.values, f.tier]), [['Instructions Checkin', 'Listings', 251, 'off'], ['Unit Lockbox Code', 'Listings', 73, 'off'], ['Purpose of your visit', 'Reservations', 700, 'off']], 'the fields of this project\'s connections, a listing\'s first');
+  let r = await w.a.tells(SITE, ME, { space: 'Superhost' });
+  assert.deepStrictEqual(r.fields.map(f => [f.name, f.of, f.values, f.tier]), [['Instructions Checkin', 'Listings', 251, 'off'], ['Unit Lockbox Code', 'Listings', 73, 'off'], ['Purpose of your visit', 'Reservations', 700, 'off']], 'the fields of this space\'s connections, a listing\'s first');
   assert.strictEqual(r.can, true); assert.deepStrictEqual(await w.a.tellsFor(w.p), []);
-  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'everyone' }), /Choose who is told/);
-  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldElsewhere', tier: 'near' }), /a custom field of this team's connections/);
-  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldUnitLockboxCode', tier: 'anyone' }), /has to be confirmed/);
-  await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
-  assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', project: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
-  await w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
+  await refused(w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'everyone' }), /Choose who is told/);
+  await refused(w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldElsewhere', tier: 'near' }), /a custom field of this space's connections/);
+  await refused(w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldUnitLockboxCode', tier: 'anyone' }), /has to be confirmed/);
+  await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
+  assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', space: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
+  await w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
   assert.deepStrictEqual(w.links.filter(l => l.type === ID.GenieTells).map(l => [l.creator, l.user_in, l.user_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
   assert.deepStrictEqual(await w.a.tellsFor(w.p), [{ id: 301, name: 'Instructions Checkin', tier: 'near', of: 'Listings' }, { id: 303, name: 'Purpose of your visit', tier: 'anyone', of: 'Reservations' }]);
   // what a message is read with, and what the member is shown of it
   await w.a.consider(EVENT); await w.a.known(ME, { listing: 'S00000000000001' });
   assert.deepStrictEqual(w.told.slice(-2).map(t => t.map(x => x.name)), [['Instructions Checkin', 'Purpose of your visit'], ['Instructions Checkin', 'Purpose of your visit']]);
   // taken back: the newest word stands
-  await w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'off' });
+  await w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'off' });
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
-  r = await w.a.tells(SITE, ME, { project: 'Superhost' }); assert.deepStrictEqual(r.fields.map(f => f.tier), ['off', 'off', 'anyone']);
-  // a link someone who does not run the project wrote says nothing
+  r = await w.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(r.fields.map(f => f.tier), ['off', 'off', 'anyone']);
+  // a link someone who does not run the space wrote says nothing
   w.links.push({ id: 99999, type: ID.GenieTells, creator: 99, user_in: 302, user_out: 500, value: 'anyone:Listings' });
-  w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true }).catch(() => {}); await new Promise(r2 => setImmediate(r2)); await new Promise(r2 => setImmediate(r2));
+  w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true }).catch(() => {}); await new Promise(r2 => setImmediate(r2)); await new Promise(r2 => setImmediate(r2));
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   // someone who does not run it sees what is told, and changes nothing
   const other = world({ runs: false });
-  await refused(other.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
-  assert.deepStrictEqual(await other.a.tells(SITE, ME, { project: 'Superhost' }), { ok: true, can: false, ready: true, fields: [] });
-  const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { project: 'Superhost' })).fields, [], 'a member the list is not open to');
+  await refused(other.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
+  assert.deepStrictEqual(await other.a.tells(SITE, ME, { space: 'Superhost' }), { ok: true, can: false, ready: true, fields: [] });
+  const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { space: 'Superhost' })).fields, [], 'a member the list is not open to');
 });
-t('only whoever runs the project switches sending by itself, with how sure, and turning it on is confirmed', async () => {
+t('only whoever runs the space switches sending by itself, with how sure, and turning it on is confirmed', async () => {
   const w = world();
-  await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90 }), /has to be confirmed/);
-  await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 20, confirmed: true }), /a number from 50 to 100/);
-  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90 } });
-  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85 } });
-  await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), /Only whoever runs Superhost Management/);
+  await refused(w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90 }), /has to be confirmed/);
+  await refused(w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 20, confirmed: true }), /a number from 50 to 100/);
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90 } });
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85 } });
+  await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90, confirmed: true }), /Only whoever runs Superhost Management/);
 });
 
 Promise.all(waiting).then(() => console.log('genie ai: ' + passed + ' passed'));

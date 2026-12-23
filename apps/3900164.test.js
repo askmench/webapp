@@ -1,4 +1,4 @@
-// Tests for apps/3900164.js: what a preview keeps of what it read, and the teams of a connection. Run: node apps/3900164.test.js
+// Tests for apps/3900164.js: what a preview keeps of what it read, and the spaces of a connection. Run: node apps/3900164.test.js
 // (Making a connection, sealing and removal are written through the ledger, so they are checked against a database, not here.)
 'use strict';
 const assert = require('assert');
@@ -32,12 +32,12 @@ assert.deepStrictEqual(coverage(null), []);
 assert.strictEqual(coverage([Object.fromEntries(Array.from({ length: 900 }, (_, i) => ['f' + i, 1]))]).length, 300);
 console.log('13 preview checks passed');
 
-/* The teams of a connection, chosen again from its row. fay runs Ops, cal is in it; under it stands Canada, which eve runs, and
+/* The spaces of a connection, chosen again from its row. fay runs Ops, cal is in it; under it stands Canada, which eve runs, and
    under that Cleaning, with dee; fay and uma are in USA. The connection is in Canada and USA. */
-const teams = require('../teams'), P = { fay: 51, eve: 52, uma: 54, cal: 55, dee: 56, boss: 99 }, T = { Ops: 1, Canada: 2, Cleaning: 3, USA: 5 };
+const spaces = require('../spaces'), P = { fay: 51, eve: 52, uma: 54, cal: 55, dee: 56, boss: 99 }, T = { Ops: 1, Canada: 2, Cleaning: 3, USA: 5 };
 class Say extends Error {} class Refuse extends Error {}
 function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
-  teams.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin', 55: 'member' } }, { id: 2, handle: 'Canada', up: 1, people: { 52: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, people: { 56: 'member' } }, { id: 5, handle: 'USA', people: { 51: 'member', 54: 'admin' } }], { admins: [99] });
+  spaces.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin', 55: 'member' } }, { id: 2, handle: 'Canada', up: 1, people: { 52: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, people: { 56: 'member' } }, { id: 5, handle: 'USA', people: { 51: 'member', 54: 'admin' } }], { admins: [99] });
   const wrote = [], named = Object.entries({ ...P, ...T }).map(([handle, id]) => ({ id, handle, name: handle, cover: '' })), born = new Map();
   const run = async (sql, args = []) => {
     if (/mench\.append\(/.test(sql)) { wrote.push(args[7] ? 'taken back ' + args[7] : 'placed under ' + args[3] + (args[5] ? ', for ' + args[5] : '')); return [{ id: 9000 + wrote.length }]; }
@@ -52,36 +52,36 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, VOID: 44395 }, admins: new Set([99]), home: 1 });
   a.onHome(async () => every);
-  return { wrote, place: (to, more = {}, who = by) => a.shareWith({ id: 90 }, { id: P[who], handle: who }, { do: 'place', connection: 'GuestyNorth', teams: to, ...more }) };
+  return { wrote, place: (to, more = {}, who = by) => a.shareWith({ id: 90 }, { id: P[who], handle: who }, { do: 'place', connection: 'GuestyNorth', spaces: to, ...more }) };
 }
-// its row: the first team by name and how many more; whoever made it presses it, and somebody who only reads it sees which teams they read it through
+// its row: the first space by name and how many more; whoever made it presses it, and somebody who only reads it sees which spaces they read it through
 const page = f => require('fs').readFileSync(require('path').join(__dirname, f), 'utf8'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
-const row = new Function('W', 'esc', 'pic', 'icon', 'n', cut(page('3900164.page.js'), '  const pmsTeams = (c, shared) => {', '  const pmsCard = (c, r, shared') + 'return pmsTeams;')(h => ({ Workspaces: 'Teams', NewNoteJustMe: 'Just me' })[h], String, () => '', () => '', String);
-const says = (...c) => { const h = row(...c); return [/^<button[^>]* data-pmsteams="G"/.test(h) ? 'pressed' : 'read', (h.match(/ title="([^"]*)"/) || [])[1], h.replace(/<[^>]*>/g, ' ').trim().replace(/\s+/g, ' ')]; }, t = name => ({ handle: name, name });
-assert.deepStrictEqual([says({ handle: 'G', company: {}, teams: [t('Canada'), t('USA'), t('Ops')] }), says({ handle: 'G', company: {}, teams: [t('Canada')] }), says({ handle: 'G', company: {}, teams: [] }), says({ handle: 'G', teams: [t('USA')] }, true)],
-  [['pressed', 'Teams: Canada, USA, Ops', 'Canada +2 3'], ['pressed', 'Teams: Canada', 'Canada 1'], ['pressed', 'Teams: Just me', 'Just me'], ['read', 'Teams: USA', 'USA 1']]);
-// and the window behind it sends what is ticked, asks where a team is left, and only then says it is confirmed
-const sent = cut(page('3900164.page.connections.js'), "f.matches('form[data-pmsteamsform]')", '  let pmsCoAsked = 0;'); assert.ok(sent.indexOf('let r = await send(teams);') < sent.indexOf('await sure(') && sent.indexOf('await sure(') < sent.indexOf('r = await send(teams, { confirmed: true });') && sent.includes('go.disabled = false; return; }'));
+const row = new Function('W', 'esc', 'pic', 'icon', 'n', cut(page('3900164.page.js'), '  const pmsSpaces = (c, shared) => {', '  const pmsCard = (c, r, shared') + 'return pmsSpaces;')(h => ({ Workspaces: 'Spaces', NewNoteJustMe: 'Just me' })[h], String, () => '', () => '', String);
+const says = (...c) => { const h = row(...c); return [/^<button[^>]* data-pmsspaces="G"/.test(h) ? 'pressed' : 'read', (h.match(/ title="([^"]*)"/) || [])[1], h.replace(/<[^>]*>/g, ' ').trim().replace(/\s+/g, ' ')]; }, t = name => ({ handle: name, name });
+assert.deepStrictEqual([says({ handle: 'G', company: {}, spaces: [t('Canada'), t('USA'), t('Ops')] }), says({ handle: 'G', company: {}, spaces: [t('Canada')] }), says({ handle: 'G', company: {}, spaces: [] }), says({ handle: 'G', spaces: [t('USA')] }, true)],
+  [['pressed', 'Spaces: Canada, USA, Ops', 'Canada +2 3'], ['pressed', 'Spaces: Canada', 'Canada 1'], ['pressed', 'Spaces: Just me', 'Just me'], ['read', 'Spaces: USA', 'USA 1']]);
+// and the window behind it sends what is ticked, asks where a space is left, and only then says it is confirmed
+const sent = cut(page('3900164.page.connections.js'), "f.matches('form[data-pmsspacesform]')", '  let pmsCoAsked = 0;'); assert.ok(sent.indexOf('let r = await send(spaces);') < sent.indexOf('await sure(') && sent.indexOf('await sure(') < sent.indexOf('r = await send(spaces, { confirmed: true });') && sent.includes('go.disabled = false; return; }'));
 
 (async () => {
   let a = app();
-  // out of Canada: eve, who runs it, and cal, who reads it from the team above, no longer read it; dee, only in a team under it, never did
+  // out of Canada: eve, who runs it, and cal, who reads it from the space above, no longer read it; dee, only in a space under it, never did
   assert.deepStrictEqual(await a.place(['USA']), { ok: false, leaves: [{ handle: 'Canada', name: 'Canada', cover: '' }], lost: 2, names: ['eve', 'cal'], platform: undefined });
   assert.deepStrictEqual(a.wrote, [], 'nothing is written before it is said yes to');
-  assert.deepStrictEqual(await a.place(['USA'], { confirmed: true }), { ok: true, teams: 1, gained: 0, lost: 2 });
+  assert.deepStrictEqual(await a.place(['USA'], { confirmed: true }), { ok: true, spaces: 1, gained: 0, lost: 2 });
   assert.deepStrictEqual(a.wrote, ['taken back 8002', 'taken back 8102'], 'out of Canada, and its place under it');
   // moved up from Canada to Ops: cal still reads it, eve does not
   a = app(); const up = await a.place(['Ops', 'USA']); assert.deepStrictEqual([up.lost, up.names], [1, ['eve']]);
-  // into one more team nothing is asked, and it says how many more that is
-  a = app({ of: ['USA'] }); assert.deepStrictEqual(await a.place(['USA', 'Canada']), { ok: true, teams: 2, gained: 2, lost: 0 }); assert.ok(a.wrote.some(x => /, for 2$/.test(x)));
+  // into one more space nothing is asked, and it says how many more that is
+  a = app({ of: ['USA'] }); assert.deepStrictEqual(await a.place(['USA', 'Canada']), { ok: true, spaces: 2, gained: 2, lost: 0 }); assert.ok(a.wrote.some(x => /, for 2$/.test(x)));
   assert.deepStrictEqual(await app().place(['USA', 'Canada']), { ok: true, already: true });
-  // in no team it is its maker's alone, and its maker is never counted
-  a = app({ of: ['USA'] }); assert.deepStrictEqual(await a.place([], { confirmed: true }), { ok: true, teams: 0, gained: 0, lost: 1 }); assert.ok(a.wrote.includes('placed under ' + a.wrote[a.wrote.length - 1].match(/under (\d+)/)[1] + ', for 51'));
-  // somebody in a team above that its maker does not open is counted, and not named
+  // in no space it is its maker's alone, and its maker is never counted
+  a = app({ of: ['USA'] }); assert.deepStrictEqual(await a.place([], { confirmed: true }), { ok: true, spaces: 0, gained: 0, lost: 1 }); assert.ok(a.wrote.includes('placed under ' + a.wrote[a.wrote.length - 1].match(/under (\d+)/)[1] + ', for 51'));
+  // somebody in a space above that its maker does not open is counted, and not named
   const eve = await app({ by: 'eve', of: ['Canada'] }).place([]); assert.deepStrictEqual([eve.lost, eve.names], [2, []]);
-  // by who made it, into teams they open, and nobody else
+  // by who made it, into spaces they open, and nobody else
   await assert.rejects(app().place(['USA'], {}, 'cal'), Say); await assert.rejects(app({ by: 'eve', of: ['Canada'] }).place(['Canada', 'USA']), Say); await assert.rejects(app().place(['Nowhere']), Say);
-  // out of the home site's team: where every site uses it, that is said (an administrator's, which is what every site can use)
+  // out of the home site's space: where every site uses it, that is said (an administrator's, which is what every site can use)
   const all = await app({ by: 'boss', of: ['Ops', 'USA'], every: true }).place(['USA']).catch(e => e); assert.strictEqual(all.platform, true);
-  console.log('the teams of a connection: 9 checks passed');
+  console.log('the spaces of a connection: 9 checks passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

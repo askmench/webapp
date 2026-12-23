@@ -28,7 +28,7 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const givenTo = require('./given');                    // whom the work of a note is given to
 // where nobody says who reads what (a test with no ledger): an answer is everybody's, and no note is told
 const OPEN_TO_ALL = { everyone: async () => ({ open: true }), tells: async () => new Set(), limitsOf: async () => new Map(), due: async () => [] };
-const teams = require('./teams');                      // who opens a team, and which teams are above one
+const spaces = require('./spaces');                      // who opens a space, and which spaces are above one
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 const stream = require('./stream');                            // an answer read while its maker writes it
 const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
@@ -61,9 +61,9 @@ const skill = require('./skills').reads({
 const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies'), commands = require('./commands'), talks = require('./conversation');      // the harness: @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
-// Shared keys. When the key of a connection shared with a workspace paid, the asker's line says so, a second line
+// Shared keys. When the key of a connection shared with a space paid, the asker's line says so, a second line
 // names the member whose key it is, and the cost is theirs: every sum of what a member's answers cost counts the posts
-// that name them with either of PAYS. A third kind of line names who an answer is for (a workspace, a listing, an
+// that name them with either of PAYS. A third kind of line names who an answer is for (a space, a listing, an
 // owner): what AI Usage splits costs by.
 const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
 const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED];
@@ -730,7 +730,7 @@ const cutGroups = (rows, now = Date.now()) => {
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, usersContext = async _o => null, home = () => ({ id: 1 }) }) => {      // usersContext: what a post's named users hold, told to an answer (apps/7723776.js)      // alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
-  const brief = require('./brief')({ q, pub, idsOf, readers, openBody, admins, log, projects: me => teams.told(me), agents: me => agents.usable(me), uses: a => agents.usesOf(a), named: o => usersContext(o), connections: o => connectionsLine(o) });
+  const brief = require('./brief')({ q, pub, idsOf, readers, openBody, admins, log, theirSpaces: me => spaces.told(me), agents: me => agents.usable(me), uses: a => agents.usesOf(a), named: o => usersContext(o), connections: o => connectionsLine(o) });
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each a user under @AIFeatures and a
   // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff Context Hub (apps/7694814.js): what an
   // answer was told is noted at each of those posts, and a member switches a post of context off
@@ -744,10 +744,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), USER, VOID, Say, Refuse,
     kindIds: async () => Object.values(await brief.kinds()).map(k => k.id), paidAs: id => paidAs(id), log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service })) : []) });
-  // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a team the agent is shared with
+  // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a space the agent is shared with
   async function agentDoer(me, ag) {
-    const own = await agents.modelOf(me, ag); if (own || !(ag.teams || []).length || me.viaKey || me.viaLoop) return own;
-    const shared = await sharedFor(me, ag.teams), all = await apps(), to = await agents.chosen(me, ag);
+    const own = await agents.modelOf(me, ag); if (own || !(ag.spaces || []).length || me.viaKey || me.viaLoop) return own;
+    const shared = await sharedFor(me, ag.spaces), all = await apps(), to = await agents.chosen(me, ag);
     // (what was chosen is an AI app, or one version of it: the app that lists it, and the name its maker gives the model)
     const [of] = to && !shared.has(to) ? await q(`SELECT lv.user_in AS app, lu.value AS model FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in AND ${BORN('v')} LIKE '%versions' JOIN mench.links lv ON lv.user_out = v.id AND lv.type = lu.type AND lv.post_in IS NULL AND lv.post_out IS NULL
       WHERE lu.user_out = $1 AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL LIMIT 1`, [to, INCLUDE]) : [], id = shared.has(to) ? to : of && shared.has(N(of.app)) ? N(of.app) : [...shared.keys()][0], app = all.find(a => a.id === id); if (!app) return null;
@@ -804,11 +804,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // Guardrails (guard.js): what a member set in their @AIGuardrails profile, and the masks of one answer. Read before
   // anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
-  // (a team keeps to what the teams above it set, as with their instructions: brief.js)
-  const guardOf = async (me, spaces = []) => { const set = await guard.of(me, [...new Set(spaces.flatMap(w => [w.id, ...teams.above(teams.held(), w.id)]))]); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
+  // (a space keeps to what the spaces above it set, as with their instructions: brief.js)
+  const guardOf = async (me, named = []) => { const set = await guard.of(me, [...new Set(named.flatMap(w => [w.id, ...spaces.above(spaces.held(), w.id)]))]); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
   // A link of the hidden type @FailedAnswer: the member at the post an app was asked and did not answer, or a rule stopped.
   // `took`: { used, cost }, what its service had counted by then, which its member pays for as for any answer. Where the key was
-  // another's, shared with the team the note is for, what it took stands on a link of theirs (`payer`), since they pay for it.
+  // another's, shared with the space the note is for, what it took stands on a link of theirs (`payer`), since they pay for it.
   // With no post (`postId` 0) it is a question no note asked, at the app itself: a new model tried, a reading for an AI feature
   const failedAt = async (site, me, postId, appId, model, kind, took = null, payer = 0) => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return;
     const said = took && took.used ? { input: took.used.input, output: took.used.output, cost: took.cost } : null, lent = !!said && !!payer && payer !== me.id;
@@ -1002,17 +1002,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return c ? { key: c.key, model: c.model, conn: c.id, handle: c.handle, name: c.name } : null;
   }
   /* ---------- shared keys, and who an answer is billed to ----------
-     A member shares a connection of theirs with a team by placing the team under the connection: a link only the
-     connection's own maker writes, so nobody shares a key that is not theirs. A post that names that team, written by
-     somebody who opens it (teams.js: placed in it, or in a team above it), is then answered with the shared key where its
-     writer asks for that app or for @Auto. The key never leaves the server and is never shown, to the people of the team
+     A member shares a connection of theirs with a space by placing the space under the connection: a link only the
+     connection's own maker writes, so nobody shares a key that is not theirs. A post that names that space, written by
+     somebody who opens it (spaces.js: placed in it, or in a space above it), is then answered with the shared key where its
+     writer asks for that app or for @Auto. The key never leaves the server and is never shown, to the people of the space
      least of all. The answer says who asked, whose key paid, and who it is billed to, on its own post: the cost counts
-     against the budgets of the member whose key it is, and of the team. */
-  // the teams among these sources that this member opens, four at the most: [{ id, handle, name }]
-  const spacesAmong = async (me, ids) => { const p = await teams.now(), { opens } = await teams.of(me); return [...new Set(ids.map(N))].filter(id => opens.has(id)).sort((a, b) => a - b).slice(0, 4).map(id => p.byId.get(id)).map(t => ({ id: t.id, handle: t.handle, name: t.name })); };
+     against the budgets of the member whose key it is, and of the space. */
+  // the spaces among these sources that this member opens, four at the most: [{ id, handle, name }]
+  const spacesAmong = async (me, ids) => { const p = await spaces.now(), { opens } = await spaces.of(me); return [...new Set(ids.map(N))].filter(id => opens.has(id)).sort((a, b) => a - b).slice(0, 4).map(id => p.byId.get(id)).map(t => ({ id: t.id, handle: t.handle, name: t.name })); };
   // those a post names
   const spacesFor = async (me, postId) => (me ? spacesAmong(me, (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [postId])).map(r => r.user_in)) : []);
-  // the connections shared with those teams: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, workspace: { id, handle, name } } }.
+  // the connections shared with those spaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, space: { id, handle, name } } }.
   // The member's own shared connection comes first, then the oldest share.
   async function sharedFor(me, spaces) {
     const out = new Map(), a = await at(), all = (await apps()).filter(x => x.service);
@@ -1025,36 +1025,36 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         JOIN mench.users o ON o.id = c.creator
       WHERE s.user_out = ANY($1::bigint[]) AND s.type = $3 AND s.post_in IS NULL AND s.post_out IS NULL ORDER BY (c.creator = $6) DESC, s.id, k.id DESC`, [spaces.map(w => w.id), a.pmsconnections, INCLUDE, all.map(x => x.id), a.aiapikey, me.id]);
     for (const r of rows) { if (out.has(N(r.app))) continue; const w = spaces.find(x => x.id === N(r.wid));
-      out.set(N(r.app), { key: String(r.key), model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, workspace: { id: w.id, handle: w.handle, name: w.name } } }); }
+      out.set(N(r.app), { key: String(r.key), model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, space: { id: w.id, handle: w.handle, name: w.name } } }); }
     return out;
   }
-  // the teams a member may share a connection with (those they open), each with whether this connection is shared with it
+  // the spaces a member may share a connection with (those they open), each with whether this connection is shared with it
   async function shares(me, name) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, p = await teams.now(), list = [...(await teams.of(me)).opens].map(id => p.byId.get(id)).filter(t => !t.archived);
-    if (!h || !list.length) return { ok: true, connected: !!h, workspaces: [] };
+    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, p = await spaces.now(), list = [...(await spaces.of(me)).opens].map(id => p.byId.get(id)).filter(t => !t.archived);
+    if (!h || !list.length) return { ok: true, connected: !!h, spaces: [] };
     const on = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND user_out = ANY($2::bigint[]) AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, list.map(t => t.id), INCLUDE, me.id])).map(r => N(r.user_out)));
-    return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, workspaces: list.sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ handle: t.handle, name: t.name, cover: t.cover, shared: on.has(t.id) })) };
+    return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, spaces: list.sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ handle: t.handle, name: t.name, cover: t.cover, shared: on.has(t.id) })) };
   }
-  // share a connection with a team, or stop: { app, workspace, on }
+  // share a connection with a space, or stop: { app, space, on }
   async function share(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey) throw new Refuse(Sx('SayAKeyIsSharedByItsMemberSignedInOnTheSite3wg9', "A key is shared by its member, signed in on the site"));
     const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null;
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
-    const w = teams.find(await teams.now(), body.workspace), mine = w && (await teams.of(me)).opens.has(w.id);
-    if (!mine) throw new Say(Sx('SayShareAKeyWithATeamYouAreIn', "Share a key with a team you are in"));
+    const w = spaces.find(await spaces.now(), body.space), mine = w && (await spaces.of(me)).opens.has(w.id);
+    if (!mine) throw new Say(Sx('SayShareAKeyWithASpaceYouAreIn', "Share a key with a space you are in"));
     const on = body.on !== false;
     return write(async run => {
       const has = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, w.id, INCLUDE, me.id]);
       if (on && !has.length) await add(run, site, me.id, INCLUDE, { user_in: h.conn, user_out: N(w.id) });
       if (!on) for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the team @' + w.handle);
-      return { ok: true, on, workspace: w.handle };
+      log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the space @' + w.handle);
+      return { ok: true, on, space: w.handle };
     });
   }
   // Who an answer is billed to: the users its post names that are placed under one of the lists under @AIBilledTo (a
-  // workspace, a listing, an owner), three at the most: [{ id, handle, name }]
+  // space, a listing, an owner), three at the most: [{ id, handle, name }]
   async function billedOf(postId) {
     const top = (await idsOf(q, [harness.BORN.billedTo]))[harness.BORN.billedTo]; if (!top) return [];
     return (await q(`SELECT u.id, u.handle, u.name, min(m.id) AS first FROM mench.links m JOIN mench.users u ON u.id = m.user_in
@@ -1686,7 +1686,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [postId, LIMITS]);
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) return null;
-    const stop = keep.length ? await teams.stops(q, postId) : ''; if (stop) keep.push(stop);      // a task of a team answered: the answer goes no further than the task
+    const stop = keep.length ? await spaces.stops(q, postId) : ''; if (stop) keep.push(stop);      // a task of a space answered: the answer goes no further than the task
     return keep;
   }
   // The note as it stands when an answer to it is written, which can be minutes after it was asked. Its limits: one limited
@@ -1707,14 +1707,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   }
   // a loop as it is named today, for the same reason: '' once it is gone
   const loopNow = async me => (me.viaLoop && me.loopTag ? ((await q(`SELECT hashtag FROM mench.posts WHERE lower(hashtag) = lower($1)`, [me.loopTag]))[0] || {}).hashtag || '' : '');
-  // A key shared with a workspace answers only while two budgets hold: its owner's own (everything their keys pay for) and
-  // the workspace's (everything billed to it), each read from that user's @AIHarness profile. '' when it may answer, else what to say.
+  // A key shared with a space answers only while two budgets hold: its owner's own (everything their keys pay for) and
+  // the space's (everything billed to it), each read from that user's @AIHarness profile. '' when it may answer, else what to say.
   async function sharedStop(h, f) {
     if (!h || !h.shared) return '';
-    const { owner, workspace } = h.shared;
-    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(workspace, f, await harnessOf(workspace), false, [BILLED]);
-    if (bw.state === 'spent') return harness.sharedSpentSays(workspace.name, bw);
-    if (bo.state === 'spent') return harness.sharedOwnerSays(workspace.name);
+    const { owner, space } = h.shared;
+    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, await harnessOf(space), false, [BILLED]);
+    if (bw.state === 'spent') return harness.sharedSpentSays(space.name, bw);
+    if (bo.state === 'spent') return harness.sharedOwnerSays(space.name);
     return '';
   }
 
@@ -2144,9 +2144,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       const others = [...every, ...replied].filter(id => !all.some(a => a.id === id));
       const theirs = (await writersOf(others, all)).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false) || (!!only && !!(await agents.asked(me, post.id, every, await wholesOf([post.id])).catch(() => null)));
       const d = theirs ? null : await features.defaultOf(me).catch(() => null); if (d) add(d.app.id, d.model || LATEST); }
-    // Shared keys: a post that names a workspace of its writer's is answered with the connections shared with that
-    // workspace, for the apps they cover; with the writer's own for the rest
-    const spaces = await spacesFor(me, p.id); if (agentAsked) for (const t of agentAsked.agent.teams || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);      // (an agent others share: the teams it is shared with are named with it)
+    // Shared keys: a post that names a space of its writer's is answered with the connections shared with that
+    // space, for the apps they cover; with the writer's own for the rest
+    const spaces = await spacesFor(me, p.id); if (agentAsked) for (const t of agentAsked.agent.spaces || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);      // (an agent others share: the spaces it is shared with are named with it)
     const shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
     if (me.viaKey || me.viaLoop) for (const [k, c] of shared) if (c.shared.owner.id !== me.id) shared.delete(k);      // somebody else's key answers what a person wrote signed in on the site: never a loop, an agent or an API key of theirs
     // The writers of the posts this one replies to (replies.js). A version its app lists today is asked already, as
@@ -2533,7 +2533,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   }
   const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent, harness.BORN.askedBy, harness.BORN.quiet, agentRules.BORN.limit];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
   // The split (shared keys, and who an answer is billed to): what this member's keys paid for over a stretch of time, added
-  // up by each user an answer says it is billed to (a workspace, a listing, an owner) and, where somebody else asked with
+  // up by each user an answer says it is billed to (a space, a listing, an owner) and, where somebody else asked with
   // a key this member shares, by who asked. { billed: [{ handle, name, cover, answers, cost: { cost user's handle: sum } }], askers: [...] }
   async function split(me, range = {}) {
     const f = await fields(), all = await apps(), none = { billed: [], askers: [] };
@@ -2646,7 +2646,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
   // asked. A post anyone else wrote does not count, whatever it says. Kept twenty seconds; an answer written clears it.
   const paid = new Map(), flying = new Map();                // flying: what the answers being written right now are taken to cost, for each member
-  // `kinds`: the lines that count a post to this user: PAYS for a member (they asked with their own key, or their shared key paid), BILLED for a workspace
+  // `kinds`: the lines that count a post to this user: PAYS for a member (they asked with their own key, or their shared key paid), BILLED for a space
   async function paidBy(me, f, kinds = PAYS) {
     const pk = kinds === PAYS ? me.id : me.id + ':' + kinds.join('|');
     const had = paid.get(pk); if (had && Date.now() - had.at < 20000) return had.v;
@@ -2848,11 +2848,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // Every model a member's keys can answer with: for each AI app they connected, the versions the ledger lists that the
   // key can use, each with its price and score. An app that refused a moment ago (its credit, its key) is left out
   // until that clears; `skip`: apps left out besides.
-  // `shared`: the connections shared with a workspace the post names (sharedFor): each stands in place of the member's own for its app
+  // `shared`: the connections shared with a space the post names (sharedFor): each stands in place of the member's own for its app
   async function candidates(me, f, skip = new Set(), shared = null, ask = true) {
     const all = await apps(), by = await ratings(), out = [], boxed = await sandboxOf();
     const conns = shared && shared.size ? [...shared.values(), ...(await connections(q, me)).filter(c => !shared.has(c.app))] : await connections(q, me);
-    // the limits the member set on one app or one model (AI Settings): one past its limit is not among those chosen from. A key shared with them answers under its workspace's budgets
+    // the limits the member set on one app or one model (AI Settings): one past its limit is not among those chosen from. A key shared with them answers under its space's budgets
     const lim = await limitsOf(me), each = lim.apps.size || lim.models.size ? await paidEach(me, f) : null, past = (map, spent, id) => !!(each && id && map.get(id) && (spent.get(id) || 0) >= map.get(id));
     if (ask) await Promise.all(conns.map(c => { const app = all.find(a => a.id === c.app); return app && app.service && !skip.has(app.id) ? offered(me, app, c.key) : null; }));      // every maker at once: one after the other, a first question waited for the sum of them
     for (const c of conns) {
@@ -3294,9 +3294,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // Guardrails (guard.js): a post that holds a word its member never sends, or answers or leads to a post that does, is
     // sent to no AI. A batch that is coming back was sent before: its answer is written.
     const spaces = await spacesFor(me, p.id), g = await guardOf(me, spaces), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
-    // who an answer is for (a workspace, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a workspace
+    // who an answer is for (a space, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a space
     const billed = await billedOf(p.id).catch(() => []);
-    air.ids = [...new Set([payer, ...(h.shared ? [h.shared.workspace.id] : [])])];
+    air.ids = [...new Set([payer, ...(h.shared ? [h.shared.space.id] : [])])];
     { const word = via.got ? '' : never(say(p.body) + '\n' + heard.text + '\n' + tmSaid + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
       if (word) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
@@ -3365,14 +3365,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!via.got && agent) { const past = await agentPast(agent).catch(() => null); if (past) {
       last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: past, guard: true }); await failedAt(site, me, p.id, app.id, h.model, agentRules.BORN.limit);
       log('[ai] #' + p.hashtag + ' was not answered as agent ' + agent.id + ': past the limit its maker set'); return; } }
-    // the member's limit on this app or this model (AI Settings): past it, neither is asked, and they are told (their own key: a shared one answers under its workspace's budgets)
+    // the member's limit on this app or this model (AI Settings): past it, neither is asked, and they are told (their own key: a shared one answers under its space's budgets)
     if (!via.got && !h.shared) { const over = await overLimit(me, f, app.id, by.id);
       if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget;
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.limitSays(over.kind === 'app' ? app.name : await titleOf(app, h.model), over.spent, over.cap, (await titles([born]))[born] || ''), guard: true });
         await failedAt(site, me, p.id, app.id, h.model, born);
         log('[ai] #' + p.hashtag + ' was not asked of @' + app.handle + ' for member ' + me.id + ': past their limit on the ' + over.kind);
         return; } }
-    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), own = via.got ? null : h.shared ? (await harnessOf(h.shared.workspace)).answer : chose.answer, noted = !!(chose.inNote && chose.inNote.answer), cap = via.got ? null : h.shared && noted ? Math.min(own || Infinity, chose.answer) : own;      // a shared key answers under its workspace's budget for one answer, and under what the note itself says where that is less
+    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), own = via.got ? null : h.shared ? (await harnessOf(h.shared.space)).answer : chose.answer, noted = !!(chose.inNote && chose.inNote.answer), cap = via.got ? null : h.shared && noted ? Math.min(own || Infinity, chose.answer) : own;      // a shared key answers under its space's budget for one answer, and under what the note itself says where that is less
       // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
       if (cap && cost && cost > cap) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.capSays(await titleOf(app, h.model), cost, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '', noted && cap === chose.answer), guard: true });
@@ -4037,30 +4037,30 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      connections that I have and what they can do with it (given the permission settings that they have)? ... The context
      provider has to make sure those are included." He then chose, in a form: the line on every answer to a post he writes
      signed in; that an answer may act through a connection the post does not name; that it says what is missing; the
-     same line for apps outside Mench; a team's connections and AI keys marked as the team's; a switch in AI Settings.
+     same line for apps outside Mench; a space's connections and AI keys marked as the space's; a switch in AI Settings.
        when        a post its member wrote signed in on the site: never a loop's run, a key's or an agent's post (they act
                    through no connection either). Not where they chose Nothing for @AIActions, nor with the line switched
                    off (@AIConnectionsLine), nor off the record (brief.js)
-       teams       the teams the post names, of those its writer belongs to: their connections stand first, marked, and
+       spaces       the spaces the post names, of those its writer belongs to: their connections stand first, marked, and
                    the AI keys shared with them are said
        alone       the post is its writer's alone to read: only then may a connection it does not name be opened
        outside     for an app outside Mench (Context Server), which decides by its own switch: said as what is connected
      { text, n, chars, list } or null. No model is asked, and nothing of a credential is read. */
-  const linesKept = new Map();                               // member, teams, who reads, what their settings say → the line, kept twenty seconds: a post asked of forty versions reads it once
-  async function connectionsLine({ me, teams = [], alone = false, outside = false, among = null }) {      // among: the connections an agent may use, where its maker chose them
+  const linesKept = new Map();                               // member, spaces, who reads, what their settings say → the line, kept twenty seconds: a post asked of forty versions reads it once
+  async function connectionsLine({ me, spaces = [], alone = false, outside = false, among = null }) {      // among: the connections an agent may use, where its maker chose them
     if (!acts || typeof acts.lineFor !== 'function' || !me || !me.id) return null;
     if (!outside && (me.viaKey || me.viaLoop)) return null;
     const set = await harnessOf(me);
     if (!outside && (!set.line || set.actions === 'off')) return null;
-    const key = [me.id, teams.map(t => N(t.id)).sort().join('.'), alone ? 1 : 0, outside ? 1 : 0, set.actions, among ? [...among].sort().join('.') || '-' : ''].join(':'), had = linesKept.get(key);
+    const key = [me.id, spaces.map(t => N(t.id)).sort().join('.'), alone ? 1 : 0, outside ? 1 : 0, set.actions, among ? [...among].sort().join('.') || '-' : ''].join(':'), had = linesKept.get(key);
     if (had && Date.now() - had.at < 20000) return had.line;
     const keep = line => { if (linesKept.size > 2000) linesKept.clear(); linesKept.set(key, { at: Date.now(), line }); return line; };
-    // the AI keys shared with a team the post names: an answer for the team may be paid by one of them
+    // the AI keys shared with a space the post names: an answer for the space may be paid by one of them
     const keys = [];
-    if (teams.length) try { for (const [, c] of await sharedFor(me, teams.map(t => ({ id: N(t.id), handle: t.handle, name: t.name || t.handle })))) { const app = (await apps()).find(a => a.id === N(c.app !== undefined ? c.app : 0)) || null; keys.push((app ? app.name : c.name) + ' (shared by @' + c.shared.owner.handle + ' with the team @' + c.shared.workspace.handle + ')'); } } catch (e) { /* said without them */ }
-    const line = await acts.lineFor(me, { teams, readOnly: set.actions === 'read', reads: !!alone, outside, keys, among });
+    if (spaces.length) try { for (const [, c] of await sharedFor(me, spaces.map(t => ({ id: N(t.id), handle: t.handle, name: t.name || t.handle })))) { const app = (await apps()).find(a => a.id === N(c.app !== undefined ? c.app : 0)) || null; keys.push((app ? app.name : c.name) + ' (shared by @' + c.shared.owner.handle + ' with the space @' + c.shared.space.handle + ')'); } } catch (e) { /* said without them */ }
+    const line = await acts.lineFor(me, { spaces, readOnly: set.actions === 'read', reads: !!alone, outside, keys, among });
     if (!line) return keep(null);
-    return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, team: c.team || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
+    return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, space: c.space || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
   }
 
   /* ---------- Send Preview (sendpreview.js) ----------
@@ -4129,8 +4129,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       if (!ag && !want.size && commands.alone(all, d.mentions)) { const others = [...d.mentions, ...replied].filter(id => !all.some(a => a.id === id));
         const theirs = (await writersOf(others, all).catch(() => [])).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false), dv = theirs ? null : await features.defaultOf(me).catch(() => null);
         if (dv) add(dv.app.id, dv.model || LATEST, 'default'); } }
-    // a key shared with a team the draft names stands in for its writer's own, for the apps it covers
-    const spaces = d.users.length ? await spacesAmong(me, d.users) : []; for (const t of (agent && agent.teams) || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);
+    // a key shared with a space the draft names stands in for its writer's own, for the apps it covers
+    const spaces = d.users.length ? await spacesAmong(me, d.users) : []; for (const t of (agent && agent.spaces) || []) if (!spaces.some(w => w.id === t.id)) spaces.push(t);
     const shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
     // the writers of the posts it replies to (replies.js)
     const again = new Map();
@@ -4225,11 +4225,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const list = [];
     for (const r of ready.slice(0, 60)) {
       const v = (await versions(r.app)).find(x => x.model === r.h.model), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
-      const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.workspace.name : undefined,
+      const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.space.name : undefined,
         tokens: { input: route.reads(price, est), output: est.output }, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent).catch(() => '') : '' };
       if (!row.stop && !r.h.shared && v) { const over = await overLimit(me, f, r.app.id, v.id).catch(() => null);
         if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget; row.stop = harness.limitSays(over.kind === 'app' ? r.app.name : title, over.spent, over.cap, (await titles([born]))[born] || ''); } }
-      if (!row.stop) { const cost0 = route.costOf(price, s.est), noted = !!set.inNote.answer, own = r.h.shared ? (await harnessOf(r.h.shared.workspace)).answer : set.answer, cap = r.h.shared && noted ? Math.min(own || Infinity, set.answer) : own;
+      if (!row.stop) { const cost0 = route.costOf(price, s.est), noted = !!set.inNote.answer, own = r.h.shared ? (await harnessOf(r.h.shared.space)).answer : set.answer, cap = r.h.shared && noted ? Math.min(own || Infinity, set.answer) : own;
         if (cap && cost0 && cost0 > cap) row.stop = harness.capSays(title, cost0, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '', noted && cap === set.answer); }
       list.push(row);
     }
@@ -4237,7 +4237,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const K = told.kinds || {}, toldIds = new Set((told.ids || []).map(N));
     const item = (x, kind, isOut) => { const at = x.root && x.root.id ? x.root : x;
       return { id: N(at.id), post: x.hashtag, title: String(x.title || x.hashtag).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90), kind, from: x.from, mine: brief.SWITCHED.has(at.from), named: kind === 'context' || undefined, chars: N(x.sent || 0), tokens: previewRules.tokensOf(x.sent), out: !!isOut,
-        doc: x.root && N(x.root.id) !== N(x.id) ? String(x.root.title || x.root.hashtag).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) : undefined, project: x.project ? x.project.name : undefined }; };
+        doc: x.root && N(x.root.id) !== N(x.id) ? String(x.root.title || x.root.hashtag).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) : undefined, space: x.space ? x.space.name : undefined }; };
     const context = Object.keys(told.used || {}).map(k => ({ kind: K[k] ? { handle: K[k].handle, name: K[k].name } : { handle: '', name: k }, items: told.used[k].map(x => item(x, k, false)) }));
     const left = [], gone = new Set(without);
     for (const k of Object.keys(base.used || {})) for (const x of base.used[k]) { const at = x.root && x.root.id ? x.root : x; if (gone.has(N(at.id)) && !toldIds.has(N(x.id)) && !left.some(y => y.id === N(at.id))) left.push({ ...item(at, k, true), post: at.hashtag, doc: undefined, kindName: K[k] ? K[k].name : k }); }
@@ -4300,9 +4300,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   return { notebooks: agents, treeTold, lately, tagDraft, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
     // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
     // reads, or (alone) one only its member reads; what their guardrails never tell is left out (`never`), and `mask` is what they mask.
-    // `teams`: as for a note that names these teams, with the closed notes of these alone
-    contextFor: async (site, me, text, alone, teams = null) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
-      const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true || !!teams, line: false, ...(teams ? { teams, draft: { users: teams, posts: [], limits: '', work: [] } } : {}) }); return { used: told.used || {}, never, mask: t => g.mask.out(String(t || '')) }; },
+    // `spaces`: as for a note that names these spaces, with the closed notes of these alone
+    contextFor: async (site, me, text, alone, spaces = null) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
+      const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true || !!spaces, line: false, ...(spaces ? { spaces, draft: { users: spaces, posts: [], limits: '', work: [] } } : {}) }); return { used: told.used || {}, never, mask: t => g.mask.out(String(t || '')) }; },
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)

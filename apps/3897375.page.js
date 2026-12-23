@@ -1,6 +1,6 @@
   /* ---------- tasks: the app @tasks ----------
      A task is a post that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
-     them, and the ones in their workspaces) by when they are due, with the workspaces to filter by on the left. A task
+     them, and the ones in their spaces) by when they are due, with the spaces to filter by on the left. A task
      opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
@@ -64,7 +64,7 @@
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
   // who a task is given to, side by side (with more than three, a + and how many more). Resting on them names everyone.
   const peopleOf = list => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + '</span>';
-  // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
+  // a space under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
       : c && !ICON_CLASS.test(c) && c.length <= 16 && !/[\w<>&\s]/.test(c) ? '<span class="wsi wse" aria-hidden="true">' + esc(c) + '</span>'
@@ -77,18 +77,18 @@
   const lockSay = on => on ? Tx('SayLockedOnlyYouAndWhoeverItNamesWithCanReadItP1qnq', "Locked: only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
-  // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
-  const T_FIELD = { workspace: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
+  // spaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
+  const T_FIELD = { space: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
-    const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
+    const inner = what === 'space' ? (t.space ? wsIcon(t.space) + '<span>' + esc(t.space.name) + '</span>' : '')
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowWhen(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the
     // calendar that sets one
     const blank = what === 'due' ? (icon('calendar-star') || icon('calendar') || '+') + (wide ? '<span>' + Hx('SaySetADate', "Set a date") + '</span>' : '')
-      : (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
-    // who it is given to is changed by the people it is given to (its creator, while that is nobody); its dates and workspace by them and its creator
+      : (icon('plus') || '+') + (wide ? '<span>' + (what === 'space' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
+    // who it is given to is changed by the people it is given to (its creator, while that is nobody); its dates and space by them and its creator
     return (what === 'people' ? t.give : t.set) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
@@ -107,7 +107,7 @@
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
     // two lines: its check, the title and its ⋯ on the first; who it is given to, the status (a task is done by its status
-    // alone), then the dates, the time and the team on the second, in one line and all but the faces gray. The check stands
+    // alone), then the dates, the time and the space on the second, in one line and all but the faces gray. The check stands
     // beside the title and the people under it chosen with its check, the whole line is marked (apps/3897375.page.mass.js)
     const sel = tk.sel.has(t.hashtag);
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
@@ -119,14 +119,14 @@
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
       + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
       // the second line in columns of one width on every row: the status, the due date, then the time where there is any,
-      // and last the workspace. A task that is not to be started before a day says that day first, before when it is due:
+      // and last the space. A task that is not to be started before a day says that day first, before when it is due:
       // the two dates read in the order they come
       + '<div class="tinfo">'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
       + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
-      + (t.workspace || t.set ? '<span class="tw">' + fieldCell(t, 'workspace') + '</span>' : '')
+      + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
       + '</div></li>';
   }
   // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
@@ -139,21 +139,21 @@
       + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateReadOnlyByYouThePeopleYouPutOnItAndTh2o18', "Private: read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
-  /* The teams beside the tasks are the tree of Teams (apps/5734145.page.js): one reading of the ledger, one list, one way to
+  /* The spaces beside the tasks are the tree of Spaces (apps/5734145.page.js): one reading of the ledger, one list, one way to
      carry, sort and fold it, so the two cannot differ. What is this app's own is what a line says: it leads to the tasks of its
-     team and of every team under it, and its number counts them all */
-  const tasksGo = w => { const goes = !w.shut && !w.saving, tag = goes ? 'a' : 'span', name = esc(w.name);      // (shut: a team closed to the ones above it, of which its name is all they see)
+     space and of every space under it, and its number counts them all */
+  const tasksGo = w => { const goes = !w.shut && !w.saving, tag = goes ? 'a' : 'span', name = esc(w.name);      // (shut: a space closed to the ones above it, of which its name is all they see)
     return '<' + tag + ' class="tsgo" title="' + name + '"' + (goes ? ' href="' + esc(listHref(w.handle, tk.view === 'archived' ? 'archived' : '')) + '"' + (tk.ws.toLowerCase() === w.handle.toLowerCase() ? ' aria-current="page"' : '') : '') + '>' + wsIcon(w) + '<span>' + name + '</span>' + (w.shut ? icon('lock') : '<b>' + (tk.side.sum.get(w.id) || 0) + '</b>') + '</' + tag + '>'; };
-  const tasksTeam = w => '<div class="wsl1 tsrow">' + teamsGrip(w) + teamsTwist(w) + tasksGo(w)
+  const tasksSpace = w => '<div class="wsl1 tsrow">' + spacesGrip(w) + spacesTwist(w) + tasksGo(w)
     + (w.saving ? '' : '<button type="button" class="tdots" data-wsmenu aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", esc(w.name)) + '">' + icon('ellipsis-h') + '</button>') + '</div>';
-  // on the way to the team that is open: it, and each team above it. These show wherever they are folded away
+  // on the way to the space that is open: it, and each space above it. These show wherever they are folded away
   const tasksWay = w => { const cur = tk.ws ? wsBy(tk.ws) : null; return !!cur && [cur, ...wsAbove(cur)].some(x => x.id === w.id); };
-  // The teams of the tasks put where the tree has them, so that every list to choose a team from follows it too, and the tasks of each counted
+  // The spaces of the tasks put where the tree has them, so that every list to choose a space from follows it too, and the tasks of each counted
   function tasksTree() {
-    const r = tk.data, at = new Map(teamsList().map((w, i) => [w.id, i])), sum = tk.side.sum = new Map(); if (!r) return;
-    for (const w of r.workspaces) { const x = teamsBy(w.id), up = x && teamsBy(x.under); if (x) { w.under = up ? up.handle : ''; w.archived = !!x.archived; } }
-    r.workspaces.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
-    for (const t of r.tasks) { const w = t.workspace && wsBy(t.workspace.handle), shelf = tk.view === 'archived'; if (!w || (!!t.archived || !!w.archived) !== shelf || (!shelf && taskClosed(t))) continue;
+    const r = tk.data, at = new Map(spacesList().map((w, i) => [w.id, i])), sum = tk.side.sum = new Map(); if (!r) return;
+    for (const w of r.spaces) { const x = spacesBy(w.id), up = x && spacesBy(x.under); if (x) { w.under = up ? up.handle : ''; w.archived = !!x.archived; } }
+    r.spaces.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
+    for (const t of r.tasks) { const w = t.space && wsBy(t.space.handle), shelf = tk.view === 'archived'; if (!w || (!!t.archived || !!w.archived) !== shelf || (!shelf && taskClosed(t))) continue;
       for (const x of [w, ...wsAbove(w)]) sum.set(x.id, (sum.get(x.id) || 0) + 1); }
   }
   // The page is drawn again whenever the ledger moves. The tree on it stays, and only its lines that say something else are drawn,
@@ -163,30 +163,30 @@
     if (nav) { s.top = nav.scrollTop; s.left = row.scrollLeft; } if (s.at !== at) s.open = false;
     return () => {
       const now = document.querySelector('.tside'), ul = now && now.querySelector('.tstree'); if (!ul) return; if (had && had !== ul) ul.replaceWith(had);
-      teamsDraw(); now.scrollTop = s.top; now.querySelector('.tslists').scrollLeft = s.left;
+      spacesDraw(); now.scrollTop = s.top; now.querySelector('.tslists').scrollLeft = s.left;
       const on = s.at !== at && now.querySelector('[aria-current]'); s.at = at; if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-tstog]'); if (!b) return; tk.side.open = !tk.side.open; b.setAttribute('aria-expanded', String(tk.side.open)); b.closest('.tside').classList.toggle('open', tk.side.open); });
   function tasksHtml(r) {
-    const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.workspace && inside.has(t.workspace.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
-    // Archived: tasks put away, and every task of a workspace put away. They leave TODO and DONE for a list of their own,
+    const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.space && inside.has(t.space.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
+    // Archived: tasks put away, and every task of a space put away. They leave TODO and DONE for a list of their own,
     // which, like DONE, is offered only once it holds something.
-    const wsAway = new Set(r.workspaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.workspace && wsAway.has(t.workspace.handle.toLowerCase()));
-    // TODO, DONE and Archived hold the tasks given to the reader; a workspace holds all of its own Archived also holds what
+    const wsAway = new Set(r.spaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.space && wsAway.has(t.space.handle.toLowerCase()));
+    // TODO, DONE and Archived hold the tasks given to the reader; a space holds all of its own Archived also holds what
     // the reader archived, whoever it is given to, so that it can be brought back from there
     const mineOnly = t => ws ? true : !!t.forMe, putAway = t => ws ? true : !!(t.forMe || t.archivedMine);
     const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && putAway(t));
     const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe || t.archivedMine);
     // Unassigned: the open tasks nobody has taken, that the reader could take or give to someone
     const waiting = liveAll.filter(t => t.unassigned && (t.pick || t.give) && !taskClosed(t)), freeName = W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned");
-    const all = (free ? waiting : shelf ? stored : live).filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
+    const all = (free ? waiting : shelf ? stored : live).filter(inWs), cur = r.spaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
     // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
     // Cancelled, the latest first, and what was taken back since the page was loaded.
     const shown = shelf || free ? all : all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
     const openIn = list => list.filter(t => !taskClosed(t)).length, doneIn = list => list.filter(taskClosed).length;
-    // the teams stand beside the tasks as the tree of Teams (tasksTeam, drawn by teamsDraw); under it the ones that are not in it: a
-    // team they only follow, or one a task of theirs is in
-    const others = r.workspaces.filter(w => (shelf ? w.archived : !w.archived) && !teamsBy(w.id));
+    // the spaces stand beside the tasks as the tree of Spaces (tasksSpace, drawn by spacesDraw); under it the ones that are not in it: a
+    // space they only follow, or one a task of theirs is in
+    const others = r.spaces.filter(w => (shelf ? w.archived : !w.archived) && !spacesBy(w.id));
     const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
       // the four lists in the order of @tasks' followers on the ledger, each where it has anything
       + inOrder('tasks', [
@@ -198,15 +198,15 @@
         // another app, so it is never the list shown here, and it is always offered.
         ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>']
       ], x => x[0]).map(x => x[1]).join('') + '</div>'
-      + '<div class="twshd"><h2><a href="' + esc(urlOf('workspaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
+      + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
       // where the lists are a row (a phone), one press opens the tree under them
       + '<button type="button" class="tstog" data-tstog aria-expanded="' + !!tk.side.open + '"' + (cur ? ' data-on' : '') + '>' + pic('Workspaces', 'building') + '<span>' + esc(W('Workspaces')) + '</span>' + icon('chevron-down') + '</button>'
       + '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '" aria-label="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
       + '<ul class="wstree tstree" aria-label="' + esc(W('Workspaces')) + '"></ul>'
       + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
       + '</nav>';
-    // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
-    const wsHead = cur ? '<div class="twshead">' + wsAbove(cur).reverse().map(x => '<a class="twsup" data-keep href="' + esc(listHref(x.handle, tk.view)) + '" title="' + Hx('SayTheTasksOfAndOfEveryTeamUnderIt4w2f', "The tasks of {} and of every team under it", esc(x.name)) + '">' + esc(x.name) + '</a><i class="twsin" aria-hidden="true">/</i>').join('')
+    // a space is a user: its name and its picture (an emoji or a photo) are changed where any user's are
+    const wsHead = cur ? '<div class="twshead">' + wsAbove(cur).reverse().map(x => '<a class="twsup" data-keep href="' + esc(listHref(x.handle, tk.view)) + '" title="' + Hx('SayTheTasksOfAndOfEverySpaceUnderIt3aci', "The tasks of {} and of every space under it", esc(x.name)) + '">' + esc(x.name) + '</a><i class="twsin" aria-hidden="true">/</i>').join('')
       + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
       + '<span class="twstabs">' + inOrder('tasks', [      // in the order of @tasks' followers, as the menu beside it
         ['PendingTasks', '<a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed || free ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a>'],
@@ -214,8 +214,8 @@
         ['CompletedTasks', '<a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a>']
       ], x => x[0]).map(x => x[1]).join('') + '</span>'
       + (cur.runs ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('SourceEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
-      // its people are seen and changed where every team's are, in Teams
-      + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(urlOf('workspaces') + '?team=' + encodeURIComponent(cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "Members {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
+      // its people are seen and changed where every space's are, in Spaces
+      + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(urlOf('spaces') + '?space=' + encodeURIComponent(cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "Members {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
@@ -234,8 +234,8 @@
     const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + doneStates().map(st => section(st === 'Finished' ? 'fin' : st === 'Cancelled' ? 'can' : st.toLowerCase(), W(st), shown.filter(t => t.state === st).sort(latest))).join('')
       : tGroups().map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
     const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>' + Hx('SayTask', "Task") + '</span><span class="tw">' + esc(name) + '</span><span class="tp">' + Hx('SayPeople', "People") + '</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
-    const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt0w1m', "A task nobody has taken shows here for the people of its team. Whoever assigns it to themselves works on it."))
-      : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrATeamPutAwayShowsHereAndCanBeBroughtB3p4s', "A task or a team put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
+    const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt3ide', "A task nobody has taken shows here for the people of its space. Whoever assigns it to themselves works on it."))
+      : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "A task or a space put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every task here is done: {}. They are under {}.", doneStates().map(x => W(x).toLowerCase()).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsANoteThatReferencesItIsL8nvy', "Write one above. A task is a note that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
@@ -259,12 +259,12 @@
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
     tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : sp.get('view') === 'free' ? 'free' : '';      // free: the tasks nobody has taken
-    const n0 = ws.n, [r, t] = await Promise.all([get('/api/tasks'), get('/api/teams').catch(() => null)]);
+    const n0 = ws.n, [r, t] = await Promise.all([get('/api/tasks'), get('/api/spaces').catch(() => null)]);
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
-    // a workspace that was renamed, or is no longer one of theirs: the whole list in its place
-    if (tk.ws && !r.workspaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
-    tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) teamsTake(t, wsSeen ? n0 : ws.n); tasksTree();
+    // a space that was renamed, or is no longer one of theirs: the whole list in its place
+    if (tk.ws && !r.spaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
+    tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
     const side = sideKeep();
     ready = () => {
       side(); taskCalCount(); massSync();
@@ -329,14 +329,14 @@
     const meta = [
       [W('TaskStatus'), stateBtn(t, t.hashtag, true) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
         + (t.on ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.unassigned ? Hx('SayNobodyHasTakenItYet6p3i', "Nobody has taken it yet.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
-      [W('workspace'), t.set ? fieldCell(t, 'workspace', false, true) : t.workspace ? '<a href="' + esc(listHref(t.workspace.handle, '')) + '">' + wsIcon(t.workspace) + esc(t.workspace.name) + '</a>' : none],
+      [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), t.give ? fieldCell(t, 'people', false, true) + (t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')
         : t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : nobody()],
       [W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)],
       [W('DueDate'), t.set ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
       ...(t.terms || []).map(x => [x.name, '<a class="tterm" href="/@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '<b>' + esc(termSays(x)) + '</b></a>']),
       ...(t.parents ? [[Tx('SayAStepOf', "A step of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
-      [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.workspace && new RegExp(';@' + rxSafe(t.workspace.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToReadByItsPeopleAndThoseOfTheTeamsAbove506k', "Kept to {}: read by its people and those of the teams above it, and by the people it names", esc(t.workspace.name)) : Hx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names")) : Tx('SayEveryone', "Everyone")]];
+      [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToReadByItsPeopleAndThoseOfTheSpacesAbov2qco', "Kept to {}: read by its people and those of the spaces above it, and by the people it names", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names")) : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     // A step. A plain post has a status here, in this task, set from its own status button as a task's is (there is no check). A

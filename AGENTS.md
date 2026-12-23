@@ -25,8 +25,9 @@ happens between them is a link of a type that is itself a user.
 read live with its own name, picture and description. A list is the users placed under another user, in the order of
 `num` on the links that place them. The site invents no names.
 
-**The site says source, note, team and AI model.** The code, the tables and the addresses of the API still say user, post,
-project and AI app: names of the code, which nobody but a developer reads. A text, a name or a description never does
+**The site says source, note, space and AI model.** The code, the tables and the addresses of the API still say user, post
+and AI app: names of the code, which nobody but a developer reads. A space that was born under an older word is found by the
+handle it was born with (`Workspaces`, `SubTeam`, `OnlyThisTeam`), which never changes. A text, a name or a description never does
 (`#CallThingsByOneName`; `words.test.js` fails where one would).
 
 **A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
@@ -80,8 +81,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `born.js` finding a user by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of a user already found: compared, it reads every user there is.
 - `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
-- `teams.js` who is in a team, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
-  `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a team is
+- `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
+  `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given before. No note names its own writer as its admin.
 - `versions.js` the versions of a note: what of it a model may write again, a new one saved, the ones before read and brought back.
@@ -163,7 +164,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## The rules every change follows
 
-**The rules are on the ledger, not in this file**. Each is a note, a skill of the team @MENCH, titled by its
+**The rules are on the ledger, not in this file**. Each is a note, a skill of the space @MENCH, titled by its
 intention, and all of them stand under one note:
 
     https://mench.com/BuildMenchByTheseRules         as a page

@@ -248,7 +248,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   //   - a member's email or phone (the two contact fields): an administrator, for every user; anyone else, for themselves
   //     and for the users they made, which is the authority over a user the rest of the code goes by;
   //   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
-  //     connection; anyone else, for the connections they read in the project they are in, as before;
+  //     connection; anyone else, for the connections they read in the space they are in, as before;
   //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
   // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
   const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since

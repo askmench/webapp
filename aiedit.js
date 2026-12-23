@@ -15,7 +15,7 @@
                       ledger's order. What a model is told for each is the skill that references it (skills.js, about); one with
                       no skill is left out. One that says {{replies}} is told what was replied to the note
      more to ask      a skill, a note that references @Skill, that references @AIEdit as well: offered to whoever wrote it, and, where
-                      it names a team whose administrator wrote it, to everyone who opens that team. Its first line is what it is
+                      it names a space whose administrator wrote it, to everyone who opens that space. Its first line is what it is
                       called, and what it says after its first empty line is what the model is told
      what a model     a note by the exact model version that wrote it (ai.js, kept), limited to the member who asked, referencing
      wrote            @AIEdit, ending with what it took. Nobody else reads it
@@ -32,7 +32,7 @@ const skill = skills.reads({
   WriteANewVersionOfANote: { needs: 'to do, own words, words, so far', may: 'title', both: true },
   WriteNewVersionsOfTheNotesInsideANote: { needs: 'to do, own words, notes', both: true } });
 const { idsOf } = require('./born');
-const teams = require('./teams');
+const spaces = require('./spaces');
 const V = require('./versions');
 const { ANSWERS } = require('./readers');
 const { inert, oneLine } = require('./apps/7663199');         // a text made safe to stand in a note: no sign in it references anything
@@ -52,7 +52,7 @@ function apart(raw) {
   put();
   return out;
 }
-/** A skill of a member's or a team's as something to ask for: what it is called, when it applies, and what a model is told. @param {string} text */
+/** A skill of a member's or a space's as something to ask for: what it is called, when it applies, and what a model is told. @param {string} text */
 function asked(text) {
   const lines = V.laid(text).words.split('\n'), gap = lines.findIndex((l, i) => i && !l.trim()), name = oneLine(lines[0], 60);
   const how = (gap < 0 ? lines.slice(1) : lines.slice(gap + 1)).join('\n').trim();
@@ -85,17 +85,17 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   }
 
   /* What can be asked: the sources under @AIEdit that a skill says what to tell a model for, then the member's own skills that reference @AIEdit, and
-     the ones of the teams they open, where whoever ran the team wrote them: [{ id, handle, name, cover, about, of, replies }]; `how` is told to a model alone */
+     the ones of the spaces they open, where whoever ran the space wrote them: [{ id, handle, name, cover, about, of, replies }]; `how` is told to a model alone */
   async function optionsOf(k, me) {
     const all = (await under(k.app)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || u.bio || '', replies: skill.asks(u.id).has('replies') }));
     if (!k.skill) return all;
-    const at = await teams.of(me), opens = [...at.opens], rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.user_in FROM mench.links t WHERE t.post_in = p.id AND t.user_in = ANY($3::bigint[]) AND t.user_out IS NULL AND t.post_out IS NULL) AS teams
+    const at = await spaces.of(me), opens = [...at.opens], rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.user_in FROM mench.links t WHERE t.post_in = p.id AND t.user_in = ANY($3::bigint[]) AND t.user_out IS NULL AND t.post_out IS NULL) AS spaces
         FROM mench.posts p WHERE p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = p.id AND s.user_in = $2 AND s.type = ${MENTION} AND s.user_out IS NULL AND s.post_out IS NULL)
          AND p.id IN (SELECT a.post_in FROM mench.links a WHERE a.user_in = $1 AND a.type = ${MENTION} AND a.user_out IS NULL AND a.post_out IS NULL AND coalesce(a.value, '') = '') ORDER BY p.id LIMIT 200`, [k.app, k.skill, opens]);
     for (const p of rows) {
       if (skills.isCore(N(p.id)) || all.length >= MOST.own) continue;
-      let of = '';                                           // whose it is: a team's, where an administrator of it wrote it
-      if (N(p.creator) !== N(me.id)) { for (const t of p.teams || []) if (!of && (await teams.ran(N(t)))(N(p.creator), N(p.version))) of = (teams.held().byId.get(N(t)) || {}).name || ''; if (!of) continue; }
+      let of = '';                                           // whose it is: a space's, where an administrator of it wrote it
+      if (N(p.creator) !== N(me.id)) { for (const t of p.spaces || []) if (!of && (await spaces.ran(N(t)))(N(p.creator), N(p.version))) of = (spaces.held().byId.get(N(t)) || {}).name || ''; if (!of) continue; }
       const text = await ai.readAs(p, me); if (!text) continue;
       const a = asked(text), c = skills.compile(a.how); if (!a.name || c.error) continue;
       all.push({ id: N(p.id), handle: p.hashtag, name: a.name, cover: '', about: a.about, of: of || undefined, replies: c.names.has('replies'), how: c.nodes });

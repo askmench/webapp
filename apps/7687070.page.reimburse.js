@@ -1,22 +1,22 @@
-  /* Payroll's reimbursements (apps/7687070.reimburse.js). The form the plus opens: the amount, in the project's currency;
+  /* Payroll's reimbursements (apps/7687070.reimburse.js). The form the plus opens: the amount, in the space's currency;
      the property, found by typing its nickname, title or address among the listings Genie is on for; a title; and a photo
      of the receipt, sent first and kept sealed. All four are needed. Sent, it is a post that Payroll pays back in the
      period it was written in. */
-  const ex = { project: '', listing: null, receipt: null, busy: false, data: null, hot: -1, open: false };
+  const ex = { space: '', listing: null, receipt: null, busy: false, data: null, hot: -1, open: false };
   // /expenses, where Expenses was: Payroll, with the form open
   views.expenses = async () => { document.title = W('Expenses') + ' | ' + SITE.name; ex.open = true; history.replaceState(null, '', urlOf('payroll') + '?add=1'); return views.payroll(); };
   // the form, inside Payroll's Reimbursements: its data is read when the plus first opens it (the listings take a moment)
-  async function exOpen(project) {
+  async function exOpen(space) {
     const box = $('prrbform'); if (!box) return;
     ex.open = true; box.hidden = false;
-    if (!ex.data || ex.project !== project || ex.data.loading) {
+    if (!ex.data || ex.space !== space || ex.data.loading) {
       box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>';
-      const r = await get('/api/payroll?view=form&project=' + encodeURIComponent(project)).catch(() => null);
+      const r = await get('/api/payroll?view=form&space=' + encodeURIComponent(space)).catch(() => null);
       if (!r || !r.ok) { box.innerHTML = '<p class="exsay bad pad">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; }
-      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForATeamYouBelongToWhoseCurr9dsb', "A reimbursement is for a team you belong to whose currency is set. Ask whoever runs this one to set its currency in Teams.") + '</p>'; return; }
-      ex.data = r; ex.project = project;
+      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForASpaceYouBelongToWhoseCur9ym0', "A reimbursement is for a space you belong to whose currency is set. Ask whoever runs this one to set its currency in Spaces.") + '</p>'; return; }
+      ex.data = r; ex.space = space;
       if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
-      if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(project); }, 4000);
+      if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(space); }, 4000);
     }
     box.innerHTML = exForm(ex.data);
     const a = $('examt'); if (a && !ex.listing) a.focus();
@@ -86,7 +86,7 @@
       : !ex.receipt ? Tx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt") : !ex.receipt.handle ? Tx('SayWaitForTheReceiptToFinishSending', "Wait for the receipt to finish sending") : '';
     if (miss) return exSay(esc(miss), true);
     ex.busy = true; const go = $('exgo'); if (go) go.disabled = true;
-    const done = await post('/api/payroll', { do: 'reimburse', project: r.project, amount: amt, listing: ex.listing.h, title, receipt: ex.receipt.handle }).catch(() => null);
+    const done = await post('/api/payroll', { do: 'reimburse', space: r.space, amount: amt, listing: ex.listing.h, title, receipt: ex.receipt.handle }).catch(() => null);
     ex.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return exSay(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true);
     const said = Tx('SayReimbursementOfAddedFor7nws', "Reimbursement of {} added for {}", gbMoney(done.amount, done.currency), ex.listing.t);

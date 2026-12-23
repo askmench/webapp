@@ -6,5 +6,5 @@ module.exports = {
     on: 'BillingPropertyColumnsGenieOn', income: 'BillingPropertyColumnsIncome', fee: 'BillingPropertyColumnsFee' },
   BillingInvoiceColumns: { month: 'BillingInvoiceColumnsMonth', amount: 'BillingInvoiceColumnsAmount', status: 'BillingInvoiceColumnsStatus',
     paid: 'BillingInvoiceColumnsPaidOn', card: 'BillingInvoiceColumnsCard' },
-  BillingTeamColumns: { team: 'BillingTeamColumnsTeam', invoices: 'BillingTeamColumnsInvoices', unpaid: 'BillingTeamColumnsUnpaid' },
+  BillingTeamColumns: { space: 'BillingTeamColumnsTeam', invoices: 'BillingTeamColumnsInvoices', unpaid: 'BillingTeamColumnsUnpaid' },
 };

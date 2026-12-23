@@ -36,7 +36,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
   const SHOWS = ['upcoming', 'past', 'all'], dayOf = d => DAY.test(d || '') ? d : new Date().toISOString().slice(0, 10);      // the member's own day, as their page says it
   // a post `p` that bears on the member: theirs, or one that names them and that they may open. Asked of the posts the dated links
   // are on, never the other way round: a member may have written tens of thousands of posts, and the dates are few.
-  // (asked each time: what stands under a team, and which mark gives a task, are read from the ledger once the site is up)
+  // (asked each time: what stands under a space, and which mark gives a task, are read from the ledger once the site is up)
   const BEARS = () => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))`;
   // (in the words of the index links_dated, which holds the links whose value is a date, by their day)
   const DATED = `l.user_out IS NULL AND l.post_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;

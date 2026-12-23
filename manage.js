@@ -7,7 +7,7 @@
 //
 // Who may do what, until superpowers are read from the ledger:
 //   an administrator ........ everything here
-//   a member ................ their own name, handle, picture and words, and those of a workspace they made (`owns`)
+//   a member ................ their own name, handle, picture and words, and those of a space they made (`owns`)
 //   a post's author ......... removing their own post
 // A post's references to users and to other posts are not changed here: they are written in its text, and the text is
 // where they are changed (the Post Editor).

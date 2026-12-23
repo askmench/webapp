@@ -13,7 +13,7 @@
                       runs the check), and taken off (the link voided) once it is given a unit, cancelled, or over
      a loop that references @Unassigned runs the check every time it runs (server.js, loopRun); its writer's
                       reservations are the ones looked through
-     a task           one for each booking parked, given to the administrators of the project whose connection brought it
+     a task           one for each booking parked, given to the administrators of the space whose connection brought it
                       in: it references the booking, its multi-unit and @Unassigned, is due the day the guest arrives, and
                       answers the loop. Finished by the check once the booking has a unit; cancelled if it is cancelled
                       or its stay ends while parked
@@ -42,7 +42,7 @@ function closing(x) {
   return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The reservation is no longer brought in from its PMS.")];
 }
 
-module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
   const Say = pub.Say;
   async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
 
@@ -61,24 +61,24 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
       ORDER BY b.user_in, p.id DESC`, [me ? me.id : 0, k.list, bookingIds, MENTION, k.todo]);
     return new Map(rows.map(r => [N(r.booking), r.hashtag]));
   }
-  // the projects of the member, and who administers each: connection id → [{ project, admins: [{ id, handle }] }]
-  async function projectsByConnection(me) {
-    const all = await teamsApp.mine(me), out = new Map(), up = t => all.find(x => x.id === t.up);
+  // the spaces of the member, and who administers each: connection id → [{ space, admins: [{ id, handle }] }]
+  async function spacesByConnection(me) {
+    const all = await spacesApp.mine(me), out = new Map(), up = t => all.find(x => x.id === t.up);
     for (const p of all) {
       if (!p.connections.length) continue;
-      // its administrators, or those of the nearest team above it that names some; a team that names none is run by the
+      // its administrators, or those of the nearest space above it that names some; a space that names none is run by the
       // site's administrators among its members; failing those, by whoever runs the check
       let heads = []; for (let t = p; t && !heads.length; t = t.closed ? null : up(t)) heads = t.members.filter(m => m.role === 'admin');
       if (!heads.length) heads = p.members.filter(m => admins.has(N(m.id)));
       if (!heads.length) heads = [{ id: me.id, handle: me.handle }];
-      const x = { project: { id: p.id, handle: p.handle, name: p.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
-      for (const c of p.connections) for (const id of [c.id, ...(c.kin || [])].map(N)) { if (!out.has(id)) out.set(id, []); if (!out.get(id).some(y => y.project.id === x.project.id)) out.get(id).push(x); }
+      const x = { space: { id: p.id, handle: p.handle, name: p.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
+      for (const c of p.connections) for (const id of [c.id, ...(c.kin || [])].map(N)) { if (!out.has(id)) out.set(id, []); if (!out.get(id).some(y => y.space.id === x.space.id)) out.get(id).push(x); }
     }
     return out;
   }
   const whoFor = (byConn, x) => {
-    const ps = [...new Map(x.keepers.flatMap(c => byConn.get(N(c)) || []).map(p => [p.project.id, p])).values()];
-    return { projects: ps.map(p => p.project), admins: [...new Map(ps.flatMap(p => p.admins).map(a => [a.id, a])).values()] };
+    const ps = [...new Map(x.keepers.flatMap(c => byConn.get(N(c)) || []).map(p => [p.space.id, p])).values()];
+    return { spaces: ps.map(p => p.space), admins: [...new Map(ps.flatMap(p => p.admins).map(a => [a.id, a])).values()] };
   };
 
   // The check: the list made to say what Guesty holds now, and the tasks kept with it. As `me`, for `me`'s bookings.
@@ -99,7 +99,7 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
     const parked = at.rows.filter(x => !gone.has(x.id));
     report.parked = parked.length;
     // 3. the list: what is parked is placed under @Unassigned; what is on it and no longer parked is taken off
-    const byConn = await projectsByConnection(me), want = new Set(parked.map(x => x.id));
+    const byConn = await spacesByConnection(me), want = new Set(parked.map(x => x.id));
     const off = [...on.entries()].filter(([id]) => !want.has(id)).map(([id, link]) => ({ link, x: gone.has(id) ? { id, state: 'gone' } : at.also.get(id) || { id, state: 'gone' } }));
     const add = parked.filter(x => !on.has(x.id));
     // a booking another member's check placed, and this member does not read, is theirs to take off
@@ -137,7 +137,7 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
         ...who.admins.map(a => '_@' + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
       try {
         const made = await tasks.create(site, me, { text, private: true, importing: true });
-        report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), projects: who.projects.map(p => p.handle) });
+        report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), spaces: who.spaces.map(p => p.handle) });
       } catch (e) { report.notes.push(Sx('SayNoTaskWasMadeFor66hw', "no task was made for {}: {}", x.code || x.h, String(e && e.message || e).slice(0, 100))); }
     }
     log('[unassign] member ' + me.id + ' checked: ' + parked.length + ' parked, ' + report.placed.length + ' placed, ' + report.taken.length + ' taken off, ' + report.tasks.length + ' tasks made, ' + report.closed.length + ' closed'

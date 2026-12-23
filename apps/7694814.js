@@ -109,12 +109,12 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
   }
 
   // every item of context a member has, of every kind, each with where it came from: [{ kind, id, hashtag, text, title, from, by, creator }]
-  // (`projects`: the teams the member opens, and those above them. In an answer a team's context is told for a post that names
-  // the team or one under it; here every one of them is listed, since the page is about no one post)
-  async function itemsOf(site, me, projects = []) {
+  // (`spaces`: the spaces the member opens, and those above them. In an answer a space's context is told for a post that names
+  // the space or one under it; here every one of them is listed, since the page is about no one post)
+  async function itemsOf(site, me, spaces = []) {
     const K = await brief.kinds(), handles = Object.values(K).map(k => k.handle), out = [];
     for (const [kind, k] of Object.entries(K)) {
-      const rows = await brief.postsOf(me, k, { site, projects }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
+      const rows = await brief.postsOf(me, k, { site, spaces }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
       for (const x of await brief.read(me, rows, handles, lim)) out.push({ ...x, kind, kindUser: k, limits: lim.get(x.id) || '' });
     }
     return out;
@@ -136,12 +136,12 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
   // What the page shows a member: the app and the part that counts by their own names, the layers in order, and the sums.
   async function page(site, me) {
     const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet") };
-    const projects = await brief.projects(me).catch(() => []), items = await itemsOf(site, me, projects), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
+    const spaces = await brief.theirSpaces(me).catch(() => []), items = await itemsOf(site, me, spaces), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
     const dates = await brief.untilFor(me).catch(() => new Map());      // post → the date its member set on it (the newest)
-    // which of their own items name a project of theirs: shared with it where they run it (Project Context)
+    // which of their own items name a space of theirs: shared with it where they run it (Space Context)
     const ownIds = items.filter(x => x.from === 'own').map(x => x.id), sharedAt = new Map();
-    if (ownIds.length && projects.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ownIds, projects.map(p => N(p.id))])) {
-      const pr = projects.find(p => N(p.id) === N(r.user_in)); if (pr) sharedAt.set(N(r.post_in), [...(sharedAt.get(N(r.post_in)) || []), { handle: pr.handle, name: pr.name, runs: !!pr.runs }]); }
+    if (ownIds.length && spaces.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ownIds, spaces.map(p => N(p.id))])) {
+      const pr = spaces.find(p => N(p.id) === N(r.user_in)); if (pr) sharedAt.set(N(r.post_in), [...(sharedAt.get(N(r.post_in)) || []), { handle: pr.handle, name: pr.name, runs: !!pr.runs }]); }
     // which items name an agent of theirs (apps/7694826.js): told when that agent answers, and to no other answer
     const made = await brief.agents(me).catch(() => []), agentAt = new Map();
     if (made.length && items.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [items.map(x => x.id), made.map(a => N(a.id))])) {
@@ -157,9 +157,9 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
         reads: !x.limits ? 'everyone' : x.limits === alone ? 'me' : 'some',      // who may read an answer that was told it: a limited item is told only for a post as limited
         on, mine, until: u ? { kind: u.kind, at: u.at.toISOString(), past: untilPast(u) } : undefined, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
         same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1,
-        project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined,      // set by this project, for its members
+        space: x.space ? { handle: x.space.handle, name: x.space.name } : undefined,      // set by this space, for its members
         shared: sharedAt.get(x.id) || undefined,
-        agents: agentAt.get(x.id) || undefined };                                                  // it names these agents of theirs: told when one of them answers, and to no other answer                                                 // their own item, naming these projects of theirs
+        agents: agentAt.get(x.id) || undefined };                                                  // it names these agents of theirs: told when one of them answers, and to no other answer                                                 // their own item, naming these spaces of theirs
       row.flags = flagsOf(row, told.since);
       return row;
     });
@@ -170,7 +170,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     const chats = threads ? (await threads.list(me).catch(() => [])).map(c => { const t = c.memory ? told.by.get(N(c.memory.id)) : null, { id, ...memory } = c.memory || {};
       return { ...c, memory: c.memory ? { ...memory, tokens: tokensOf(memory.chars), told: t ? t.told : 0, cost: t && t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t ? t.last : null } : null }; }) : [];
     const thread = threads ? { feature: await named(at[BORN.thread]), on: await threads.on(me).catch(() => false), chats } : null;
-    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.filter(p => p.opens !== false).map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), thread, days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
+    return { ok: true, app: hub, costs: await named(at[BORN.costs]), spaces: spaces.filter(p => p.opens !== false).map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), thread, days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
       totals: { items: rows.length, on: live.length, tokens: live.reduce((t, r) => t + r.tokens, 0), told: rows.reduce((t, r) => t + r.told, 0), toldTokens: rows.reduce((t, r) => t + r.toldTokens, 0),
         cost: rows.some(r => r.cost !== null) ? Math.round(rows.reduce((t, r) => t + (r.cost || 0), 0) * 1e6) / 1e6 : null, flagged: rows.filter(r => r.flags.length).length } };
   }
@@ -180,9 +180,9 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
-    const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
+    const item = (await itemsOf(site, me, await brief.theirSpaces(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
     if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsToldToEveryAnswerHe1qzw', "What this site or a team sets is told to every answer here: it is not yours to switch off"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or a space sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
       // an item whose expiry has passed is off by its date: switching it on is keeping it, and takes the date off
@@ -201,9 +201,9 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), type = at[BORN.until]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), kind = String(body && body.until || '');
-    const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
+    const item = (await itemsOf(site, me, await brief.theirSpaces(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
     if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsNotYoursToPutADateO1j4s', "What this site or a team sets is not yours to put a date on"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsNotYoursToPutADate4oda', "What this site or a space sets is not yours to put a date on"));
     const value = kind === 'none' ? '' : untilValue(kind, body.at);
     if (kind !== 'none' && !value) throw new Say(Sx('SayChooseADayAfterTodayTenYearsAheadAtTheMost1v47', "Choose a day after today, ten years ahead at the most"));
     return write(async run => {
@@ -234,7 +234,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     { const lf = at.aiconnectionsline, [l] = lf ? await q(`SELECT l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
         WHERE l.post_in = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [N(p.id), lf]) : [];
       if (l && N(String(l.value || '').trim()) > 0) out.line = { n: N(String(l.value).trim()), name: l.name, handle: l.handle }; }
-    const items = told.length ? new Map((await itemsOf(site, me, await brief.projects(me).catch(() => []))).map(x => [N(x.id), x])) : new Map(), off = await brief.offFor(me);
+    const items = told.length ? new Map((await itemsOf(site, me, await brief.theirSpaces(me).catch(() => []))).map(x => [N(x.id), x])) : new Map(), off = await brief.offFor(me);
     const others = told.map(r => N(r.post)).filter(id => !items.has(id)), rest = new Map((others.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, EXISTS (SELECT 1 FROM mench.links t WHERE t.type = $2 AND t.num = p.id) AS kept,
         ARRAY(SELECT l.post_in FROM mench.links l WHERE l.post_out = p.id AND l.type = 4228 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 20) AS of FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [others, N(at.threadmemoryof) || 0]) : []).map(r => [N(r.id), r]));
     const thread = [...rest.values()].some(r => r.kept) ? await named(at[BORN.thread]) : null, kindOf = k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '' });
@@ -242,7 +242,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
       const id = N(r.post); if (seen.has(id)) continue; seen.add(id);
       const x = items.get(id), v = toldRead(r.value), size = { tokens: tokensOf(v.chars), cost: v.cost === null ? null : Math.round(v.cost * 1e6) / 1e6 };
       if (x) { const mine = brief.SWITCHED.has(x.from);
-        out.sources.push({ post: x.hashtag, title: x.title || x.hashtag, kind: kindOf(x.kindUser), from: x.from, project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined, ...size, mine, on: !(mine && off.has(id)) }); continue; }
+        out.sources.push({ post: x.hashtag, title: x.title || x.hashtag, kind: kindOf(x.kindUser), from: x.from, space: x.space ? { handle: x.space.handle, name: x.space.name } : undefined, ...size, mine, on: !(mine && off.has(id)) }); continue; }
       const row = rest.get(id), words = row && readAs ? await readAs(row, me) : null; if (words === null || words === undefined) { out.more++; continue; }
       const whole = (row.of || []).map(o => items.get(N(o))).find(Boolean);      // a part of a document
       out.sources.push({ post: row.hashtag, title: String(words).split('\n').find(l => l.trim()) || row.hashtag, kind: row.kept && thread ? kindOf(thread) : whole ? kindOf(whole.kindUser) : undefined, as: row.kept || whole ? undefined : 'named', ...size, mine: false, on: true });
@@ -280,8 +280,8 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
       pin: thread ? { name: pinUser ? pinUser.name : '', cover: pinUser ? pinUser.cover : '', root: thread.root, title: thread.title, pinned: thread.pins.some(x => x.post.toLowerCase() === row.hashtag.toLowerCase()), pins: thread.pins.length, most: PINS_MOST, on: await threads.on(me).catch(() => false) } : null };
   }
   // how many items a member's AIs are told today: the number beside the app in the menu
-  async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
-    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
+  async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), spaces = await brief.theirSpaces(me).catch(() => []); let n = 0;
+    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, spaces }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
     return n; }
   // Thread Memory: one conversation as its member keeps it, found by the hashtag of any post in it; and their own words or pins for it
   async function thread(me, tag) {

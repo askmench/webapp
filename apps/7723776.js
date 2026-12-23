@@ -32,10 +32,10 @@ const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
-const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, team' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
+const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, space' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
 const { idsOf, typedOf } = require('../born');
 const ledgerOrder = require('../ledgerorder');
-const teams = require('../teams');                             // which sources are teams
+const spaces = require('../spaces');                             // which sources are spaces
 const { own } = require('../conversation');                    // a note's own words, without the lines that only say who reads it and what it is linked to
 const { rank, wordsOf } = require('../brief');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
@@ -82,7 +82,7 @@ function versionOf(raw, had) {
   return s.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has((sign + name).toLowerCase()) ? m : sign + WJ + name).trim();
 }
 
-module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () => [], imported = () => false, titles = async () => {}, seen: MAY_SEE = () => 'TRUE', projects = async _me => [], hidden = async _me => new Set(), site: home = () => null, log = () => {} }) => {      // hidden(me): the members this one muted or blocked (social.js); values(rows, them, me): of these links, the ones whose value everybody of `them` may read, as they read; seen(alias, reader's id): in SQL, whether they may see a source that is a file; imported(handle): did a connection bring it in; titles(rows, me): what those are called, for a member who reads the connection (server.js)
+module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () => [], imported = () => false, titles = async () => {}, seen: MAY_SEE = () => 'TRUE', theirSpaces = async _me => [], hidden = async _me => new Set(), site: home = () => null, log = () => {} }) => {      // hidden(me): the members this one muted or blocked (social.js); values(rows, them, me): of these links, the ones whose value everybody of `them` may read, as they read; seen(alias, reader's id): in SQL, whether they may see a source that is a file; imported(handle): did a connection bring it in; titles(rows, me): what those are called, for a member who reads the connection (server.js)
   const { Say } = pub;
   const known = () => made('the sources of Context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...Object.values(KINDS), ...MACHINERY.map(m => m[0])]), v = {
@@ -181,10 +181,10 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     }
     return out;
   }
-  // What stands under it: how many, and the names of a few, those that share a word with the question first. The people of a team
+  // What stands under it: how many, and the names of a few, those that share a word with the question first. The people of a space
   // are for those who open it to know, and what a connection brought in for those who read that connection (`known`: all of them do)
   async function belowOf(u, { me, them, asked = '', known = false, cap = MOST.told }) {
-    if ((teams.held().byId.has(u.id) && (them.open || them.far || !them.who.every(w => { const s = teams.stand(teams.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); }))) || (imported(u.handle) && !known)) return null;
+    if ((spaces.held().byId.has(u.id) && (them.open || them.far || !them.who.every(w => { const s = spaces.stand(spaces.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); }))) || (imported(u.handle) && !known)) return null;
     const rows = await q(`SELECT u.id, u.handle, u.name, count(*) OVER () AS n FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.user_out <> $1 AND ${MAY_SEE('u', 0)} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 400`, [u.id, INCLUDE]);
     if (!rows.length) return null;
     const words = new Set(wordsOf(asked)), met = r => (words.size && wordsOf(r.handle.replace(/([a-z])([A-Z])/g, '$1 $2') + ' ' + (r.name || '')).some(w => words.has(w)) ? 0 : 1);
@@ -271,7 +271,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     const others = (await namedIn(also, { not: [...skipIds, ...named], off })).filter(x => !skip || !skip(x.line)); if (others.length) parts.push(others.map(x => x.line).join('\n'));
     if (!parts.length) return null;
     const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [k.app]);
-    return { text: skill('TellAnAIAboutNamedSources', { facts: list.some(x => x.fact), team: !them.open && list.length > 0, sources: parts.join('\n\n') }),
+    return { text: skill('TellAnAIAboutNamedSources', { facts: list.some(x => x.fact), space: !them.open && list.length > 0, sources: parts.join('\n\n') }),
       list, users, kind: { id: k.app, handle: au.handle, name: au.name } };
   }
 
@@ -294,10 +294,10 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     return { text: [tree.text, names.map(x => x.line).join('\n')].filter(Boolean).join('\n\n'), files: tree.files.length, posts: tree.ids.length, sources: names.map(x => x.id) };
   }
   /* The context of these sources and notes, for an app outside Mench that a member connected (apps/7694841.js): [{ of, text }], or
-     { of, none: true } for one there is not, or that is not theirs to be told. `names`: '@Handle' and '#Hashtag'; `teams`: the teams it is given the
+     { of, none: true } for one there is not, or that is not theirs to be told. `names`: '@Handle' and '#Hashtag'; `spaces`: the spaces it is given the
      closed notes of; `skip`: a guardrail; `bearing`: only those of which something shares words with what is asked */
-  async function giving(me, names, { teams: given = [], asked = '', skip = null, bearing = false } = {}) {
-    const them = { ...ALONE(me), teams: given }, off = await untoldBy(me), out = [], seen = new Set(), said = new Set(); await teams.now();
+  async function giving(me, names, { spaces: given = [], asked = '', skip = null, bearing = false } = {}) {
+    const them = { ...ALONE(me), spaces: given }, off = await untoldBy(me), out = [], seen = new Set(), said = new Set(); await spaces.now();
     for (const name of [...new Set(names.map(x => String(x).trim()).filter(Boolean))].slice(0, MOST.told.users)) {
       if (/^#/.test(name)) { const p = await noteAt(me, name), got = p && (await readers.tells(them, [N(p.id)])).has(N(p.id)) ? await ofNote(N(p.id), { me, them }) : null; if (got || !bearing) out.push(got && got.text ? { of: '#' + p.hashtag, text: got.text } : { of: name, none: true }); continue; }
       const u = await find(name, me); if (!u || off.has(u.id)) { if (!bearing) out.push({ of: name, none: true }); continue; }
@@ -324,29 +324,29 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     for (const r of rows) { const words = await ai.readAs({ id: r.id, body: r.body, creator: r.creator }, me || null).catch(() => null); if (words === null || words === undefined) continue; out.push({ ...r, text: String(words) }); }
     return out;
   }
-  // the projects a member belongs to, kept a minute: reading them asks who runs each
+  // the spaces a member belongs to, kept a minute: reading them asks who runs each
   const theirs = new Map();
-  async function projectsOf(me) {
+  async function spacesOf(me) {
     const had = theirs.get(N(me.id)); if (had && Date.now() - had.at < 60000) return had.list;
-    const list = await projects(me).catch(() => []); if (theirs.size > 2000) theirs.clear(); theirs.set(N(me.id), { at: Date.now(), list }); return list;
+    const list = await theirSpaces(me).catch(() => []); if (theirs.size > 2000) theirs.clear(); theirs.set(N(me.id), { at: Date.now(), list }); return list;
   }
   // The data of the page: the user's card, what AIs are told of it, its open posts (a page at a time), the users linked to
   // it, and what the reader may do. Nothing is asked of a model and nothing is written. What does not wait on another
   // reading is read at the same time.
   async function page(site, me, { user: typed = '', before = 0 } = {}) {
     const k = await ready(), member = me && !me.viaKey ? me : null;
-    const [app, opt, mine] = await Promise.all([userOf(k.app), k.optimize ? userOf(k.optimize) : null, member ? projectsOf(member) : []]);
-    const suggest = [...(member ? [{ handle: member.handle, name: member.name || member.handle, cover: member.cover || '', you: true }] : []), ...mine.map(p => ({ handle: p.handle, name: p.name, cover: p.cover || '', project: true }))];
+    const [app, opt, mine] = await Promise.all([userOf(k.app), k.optimize ? userOf(k.optimize) : null, member ? spacesOf(member) : []]);
+    const suggest = [...(member ? [{ handle: member.handle, name: member.name || member.handle, cover: member.cover || '', you: true }] : []), ...mine.map(p => ({ handle: p.handle, name: p.name, cover: p.cover || '', space: true }))];
     const out = { ok: true, app: { handle: app.handle, name: app.name, cover: app.cover, about: app.about }, optimize: opt ? { handle: opt.handle, name: opt.name, cover: opt.cover, about: opt.about } : null, suggest, signedIn: !!member,
       most: { page: MOST.page, hour: MOST.hour, say: MOST.say, told: MOST.told } };
     if (!String(typed || '').trim()) return out;
     if (/^\s*#/.test(String(typed))) return { ...out, ...await notePage(member, typed) };
     const u = await find(typed, member);
     if (!u) return { ...out, missing: '@' + String(typed).replace(/^@/, '').slice(0, 60) };
-    const project = mine.find(p => N(p.id) === u.id);
+    const space = mine.find(p => N(p.id) === u.id);
     const rows = await readAll(await openPosts(u.id, { before, most: MOST.page + 1 }));
     const more = rows.length > MOST.page, list = rows.slice(0, MOST.page);
-    out.user = { handle: u.handle, name: u.name, cover: u.cover, about: u.about, project: !!project, runs: !!(project && project.runs), you: !!member && u.id === N(member.id) };
+    out.user = { handle: u.handle, name: u.name, cover: u.cover, about: u.about, space: !!space, runs: !!(space && space.runs), you: !!member && u.id === N(member.id) };
     out.posts = list.map(r => ({ post: r.hashtag, title: titleOf(r.text), text: cut(r.text, MOST.text), chars: r.text.length, tokens: tokensOf(r.text.length), by: { handle: r.by, name: r.byname }, mine: !!member && N(r.creator) === N(member.id), at: N(r.id) }));
     out.next = more ? N(list[list.length - 1].id) : 0;
     if (N(before)) return out;                                  // a next page: the posts alone
@@ -366,7 +366,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
       member && k.optimize ? Promise.all([optionsOf(k), ai.modelChoices(member).catch(() => []), ai.resolveModel(member, '').catch(() => null)]) : null]);
     out.size = { posts: Math.min(N(count.n), MOST.counted), more: N(count.n) > MOST.counted, chars: N(count.chars), tokens: tokensOf(count.chars), mine: N(count.mine) };
     // the context of it: the posts of the four kinds that name it, as this reader may read them
-    const kindName = new Map(kindRows.map(r => [N(r.id), r])), runners = new Set(project ? (project.runners || []).map(N) : []);
+    const kindName = new Map(kindRows.map(r => [N(r.id), r])), runners = new Set(space ? (space.runners || []).map(N) : []);
     const lim = await readers.limitsOf(kinded.map(r => N(r.id))), memoryId = (k.kinds.find(x => x[0] === 'memory') || [])[1] || 0, alone = member ? ANY + ':' + N(member.id) + ':' : '';
     const memoryUser = kindRows.find(r => N(r.id) === memoryId);
     // a fact is added by writing a post: the two lines that make a post one, for the page to open the writing window with

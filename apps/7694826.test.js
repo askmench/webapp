@@ -32,7 +32,7 @@ test('a notebook as it is kept, and a name as it is taken', () => {
 
 // On a real ledger. The AI models, the words of a note and the member's connections are stood in for
 async function whole(url) {
-  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), teams = require('../teams'), born = require('../born'), N = Number;
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), spaces = require('../spaces'), born = require('../born'), N = Number;
   const pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, U = {}; class Say extends Error {} class Refuse extends Error {}
   const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, by, type, c.user_in || null, c.user_out || null, c.num || null, c.value ?? null, c.voids || null]))[0].id);
   try {
@@ -42,7 +42,7 @@ async function whole(url) {
     const site = { id: U.MENCH }, who = h => ({ id: U[h], handle: h, name: h }), [sh, bob, cy] = ['Shervin', 'Bob', 'Cy'].map(who), IN = 4230;
     for (const p of [sh, bob, cy]) await add(q, site, p.id, IN, { user_in: U.Active, user_out: p.id }); for (const t of ['Crew', 'Night']) await add(q, site, sh.id, IN, { user_in: U.Workspaces, user_out: U[t] });
     await add(q, site, sh.id, U.SubTeam, { user_in: U.Crew, user_out: U.Night }); await add(q, site, sh.id, IN, { user_in: U.Crew, user_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { user_in: U.Night, user_out: bob.id });
-    born.forget(); let beat = 0; const idsOf = born.idsOf; teams.use({ q, idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => String(beat) });
+    born.forget(); let beat = 0; const idsOf = born.idsOf; spaces.use({ q, idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => String(beat) });
     let spent = 0, books = 0; const notes = new Map(), choices = { [sh.id]: ['ChatGPT', 'Claude'], [bob.id]: ['Claude'], [cy.id]: [] };
     const keep = async (by, text) => { const id = N((await q(`SELECT mench.append($1, $2, 4535, p_value => $3) AS id`, [site.id, by, '#Book' + (++books) + '\n' + text]))[0].id); notes.set(id, text); return { id, hashtag: 'Book' + books }; };
     const m = A({ q, idsOf, add, write: async f => f(q), freeHandle: async (run, name) => name.replace(/\W/g, ''), Say, Refuse, forAlone: async me => ';@' + me.handle, paidAs: async () => spent,
@@ -61,12 +61,12 @@ async function whole(url) {
     await refused(() => does(sh, { do: 'limit', value: 'a lot' })); await does(sh, { do: 'limit', value: '$5' }); spent = 4.99;
     assert.deepStrictEqual([await m.limitOf(await agent(sh)), await m.over(await agent(sh))], [5, null]); spent = 5; assert.deepStrictEqual(await m.over(await agent(sh)), { cap: 5, spent: 5 }, 'reached, it answers nobody');
     // who may ask it
-    assert.ok(!(await agent(bob)) && !(await agent(cy)), 'nobody but its maker'); await refused(() => does(sh, { do: 'team', team: 'Night9', on: true })); await does(sh, { do: 'team', team: 'Crew', on: true }); beat++;
-    const seen = await agent(bob); assert.ok(seen && seen.maker === 'Shervin' && seen.teams[0].handle === 'Crew' && !(await agent(cy)), 'who opens a team under the one it is shared with may, and nobody else');
-    for (const body of [{ do: 'uses', only: true }, { do: 'limit', value: '' }, { do: 'team', team: 'Crew', on: false }, { do: 'remove', confirmed: true }]) await refused(() => does(bob, body));      // what it is stays its maker's to change
+    assert.ok(!(await agent(bob)) && !(await agent(cy)), 'nobody but its maker'); await refused(() => does(sh, { do: 'space', space: 'Night9', on: true })); await does(sh, { do: 'space', space: 'Crew', on: true }); beat++;
+    const seen = await agent(bob); assert.ok(seen && seen.maker === 'Shervin' && seen.spaces[0].handle === 'Crew' && !(await agent(cy)), 'who opens a space under the one it is shared with may, and nobody else');
+    for (const body of [{ do: 'uses', only: true }, { do: 'limit', value: '' }, { do: 'space', space: 'Crew', on: false }, { do: 'remove', confirmed: true }]) await refused(() => does(bob, body));      // what it is stays its maker's to change
     await does(sh, { do: 'model', to: 'ChatGPT' }); assert.strictEqual((await m.modelOf(bob, seen)).handle, 'Claude', 'answered with an AI model of whoever asks'); assert.strictEqual((await m.modelOf(sh, await agent(sh))).handle, 'ChatGPT');
     await does(bob, { do: 'notebook', on: true }); assert.deepStrictEqual([(await m.notebookOf(bob, seen)).on, (await m.notebookOf(sh, seen)).on], [true, false], 'a notebook each');
-    await does(sh, { do: 'team', team: 'Crew', on: false }); assert.ok(!(await agent(bob)), 'shared no more');
+    await does(sh, { do: 'space', space: 'Crew', on: false }); assert.ok(!(await agent(bob)), 'shared no more');
     // the notebook of a loop: one where it asks one AI, whoever answers; one each where it asks several
     const loop = await keep(sh.id, 'What is new?'), apps = ['ChatGPT', 'Claude'].map(h => ({ id: U[h], handle: h })), run = async (h, said, o) => { const b = await m.loopBook(sh, loop.id, U[h], o); if (b.on) await m.loopKeep(site, sh, loop, U[h], said, { app: { handle: h } }, { was: b.text, among: o.among }); return b; };
     assert.deepStrictEqual(await run('ChatGPT', 'one', { among: 1 }), { on: false, text: '' }); await m.loopAct(site, sh, loop, { on: true }, apps); assert.strictEqual((await m.loopAct(site, sh, loop, { on: true }, apps)).chains, 0);
@@ -78,6 +78,6 @@ async function whole(url) {
     await m.loopAct(site, sh, loop, { app: 'ChatGPT', text: 'mine' }, apps); assert.deepStrictEqual([(await m.loopBook(sh, loop.id, U.ChatGPT, { among: 2 })).text, (await m.loopBook(sh, loop.id, U.ChatGPT, { among: 2 })).mine], ['mine', true]);
     await m.loopAct(site, sh, loop, { on: false }, apps); assert.strictEqual((await m.loopBooks(sh, [loop.id])).size, 0); await m.loopAct(site, sh, loop, { on: true }, apps); assert.strictEqual((await m.loopBook(sh, loop.id, U.ChatGPT, { among: 1 })).text, '', 'turned off, what was written down is let go of');
     passed++;
-  } finally { teams.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+  } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 (process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('customagents: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)')); }).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });

@@ -35,7 +35,7 @@ const KINDS = {
   mydata: 'total',       // My Data: the conversations the member brought in from other AI services
   aichats: 'total',      // AI Chats: the conversations the member started with AI agents
   recentlycreated: 'total',      // Recently Created: every user and post the member made
-  workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included
+  workspaces: 'total',      // Spaces: the spaces they belong to, their own included
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid
   listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for
@@ -53,7 +53,7 @@ const KINDS = {
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
-  skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by
+  skill: 'total',           // Skills: the skills in force in the member's spaces, what Genie AI answers by
   unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads
   payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved
   multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for
@@ -93,8 +93,8 @@ const MEANS = {
   mydata: () => Sx('SayConversationsYouBroughtInFromOtherAIServices8psq', "Conversations you brought in from other AI services"),
   aichats: () => Sx('SayConversationsYouStartedWithAIAgents5vpb', "Conversations you started with AI agents"),
   recentlycreated: () => Sx('SaySourcesAndNotesYouCreated', "Sources and notes you created"),
-  workspaces: () => Sx('SayTeamsYouBelongToYourOwnIncluded1b5j', "Teams you belong to, your own included"),
-  geniebilling: () => Sx('SayGenieInvoicesOfYourTeamsStillToBePaid', "Genie invoices of your teams still to be paid"),
+  workspaces: () => Sx('SaySpacesYouBelongToYourOwnIncluded6ylg', "Spaces you belong to, your own included"),
+  geniebilling: () => Sx('SayGenieInvoicesOfYourSpacesStillToBePaid', "Genie invoices of your spaces still to be paid"),
   listingchannels: () => Sx('SayOfTheChannelsOfYourGenieListingsThatAreActiv2fik', "Of the channels of your Genie listings that are active and listed in the PMS, the share that is live, in percent"),
   customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on a listing Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning tasks that were cancelled or moved, that need a look"),
@@ -111,7 +111,7 @@ const MEANS = {
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own domains, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of Genie AI's that wait for you"),
-  skill: () => Sx('SaySkillsInForceInYourTeams', "Skills in force in your teams"),
+  skill: () => Sx('SaySkillsInForceInYourSpaces', "Skills in force in your spaces"),
   unassign: () => Sx('SayReservationsParkedOnAMultiUnitWaitingForAUni2vpt', "Reservations parked on a multi-unit, waiting for a unit"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),
   multicalendar: () => Sx('SayGuestsStayingNowInThePropertiesGenieIsOnFor2pw1', "Guests staying now in the properties Genie is on for"),

@@ -18,9 +18,9 @@
     : why === 'office' ? Tx('SayASpreadsheetOrAPresentationIsNotReadYetSaveI37x2', "A spreadsheet or a presentation is not read yet. Save it as a PDF, and add that")
     : why === 'empty' ? Tx('SayThatFileHoldsNoWords', "That file holds no words")
     : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAWordFileDo4u72', "That is not a kind of file this reads: a PDF, a Word file (.docx), a text file or a page of HTML");
-  // who may read it: only its member, everyone, or a team of theirs
-  const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.teams.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.teams.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
-    Hx('SayYourAIsAreToldItOnlyWhereEverybodyWhoWillRea5e3i', "Your AIs are told it only where everybody who will read the answer may read it too. A team's members are told it as well, in notes that name the team."));
+  // who may read it: only its member, everyone, or a space of theirs
+  const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.spaces.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
+    Hx('SayYourAIsAreToldItOnlyWhereEverybodyWhoWillRea34zc', "Your AIs are told it only where everybody who will read the answer may read it too. A space's members are told it as well, in notes that name the space."));
   // a repository, before anything of it is kept: which of its folders, and who may read it
   function ksRepo(p, d) {
     const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + '), ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4)));
@@ -48,9 +48,9 @@
     : icon('rotate') + ' <span>' + Hx('SayInStepByItselfItsDocumentsLastChanged8ttv', "In step by itself. Its documents last changed {}", '<time datetime="' + esc(new Date(s.changed).toISOString()) + '" title="' + esc(new Date(s.changed).toLocaleString()) + '">' + esc(agoWords(s.changed)) + '</time>') + '</span>';
   function ksRow(x) {
     const from = x.step ? ksStep(x.step) : x.source ? (x.source.kind === 'web' ? icon('globe') : icon('file-lines')) + ' <span>' + esc(x.source.name) + '</span>' : icon('pen') + ' <span>' + Hx('SayWrittenOnMench6jq2', "Written on Mench") + '</span>';
-    return '<article class="agc ksd" data-ksdoc="' + esc(x.post) + '"><div class="agh"><span class="agi">' + icon(x.alone || x.team ? 'lock' : 'book-open') + '</span><div class="agn"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || x.post) + '</b></a>'
+    return '<article class="agc ksd" data-ksdoc="' + esc(x.post) + '"><div class="agh"><span class="agi">' + icon(x.alone || x.space ? 'lock' : 'book-open') + '</span><div class="agn"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || x.post) + '</b></a>'
       + '<p class="dim ksfrom">' + from + '</p></div></div>'
-      + '<div class="agr aga"><span class="dim">' + (x.step ? (x.files === 1 ? Hx('Say1Document1hci', "1 document") : Hx('SayDocuments93kl', "{} documents", n(x.files))) + ' · ' : '') + (x.parts === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(x.parts))) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", n(x.tokens)) + ' · ' + (x.alone ? Hx('SayOnlyYou', "Only you") : x.team ? esc(x.team) : Hx('SayEveryone', "Everyone")) + '</span><span>'
+      + '<div class="agr aga"><span class="dim">' + (x.step ? (x.files === 1 ? Hx('Say1Document1hci', "1 document") : Hx('SayDocuments93kl', "{} documents", n(x.files))) + ' · ' : '') + (x.parts === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(x.parts))) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", n(x.tokens)) + ' · ' + (x.alone ? Hx('SayOnlyYou', "Only you") : x.space ? esc(x.space) : Hx('SayEveryone', "Everyone")) + '</span><span>'
       + (x.step && !x.step.reading ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayLookNow', "Look now") + '</button> ' : '')
       + (x.source && x.source.kind === 'web' ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayReadAgain', "Read again") + '</button> ' : '')
       + (x.source ? '<button type="button" class="btn small line" data-ksremove="' + esc(x.post) + '">' + icon('trash') + ' ' + Hx('SayRemove', "Remove") + '</button>' : '') + '</span></div></article>';

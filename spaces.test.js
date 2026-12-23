@@ -1,0 +1,125 @@
+// spaces.js: who is in a space, and what that opens. Run: node spaces.test.js
+// With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_spaces") the rule is asked of a real ledger too.
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const spaces = require('./spaces');
+let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
+// the reading rule as server.js has it
+const src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.'));
+const { GRANTED } = new Function('require', cut + '\nreturn { GRANTED };')(name => name.endsWith('/spaces') ? spaces : require(name));
+
+test('whom a reader stands with is worked out once for a question, not once for a note', () => {
+  // walked for every note, a count runs for up to an hour, and the site stops answering
+  Object.assign(spaces.held(), { sites: [5], down: [[1, 2]], up: [[2, 1]], makers: [[3, 9]], ids: { workspaces: 7, workspace: 8, pmscompanyof: 6 } });
+  const sql = spaces.OPENS('$2'), read = new Set([...sql.matchAll(/\b(?:FROM|JOIN) (?:mench\.\w+ (\w+)|(\w+)\b(?! \())|\) (\w+)\(/g)].map(m => m[1] || m[2] || m[3]));
+  for (const m of sql.matchAll(/\b([a-z]+)\.(?:id|user_in|user_out|post_in|post_out|type|value|creator|num|who|a|b)\b/g)) assert.ok(read.has(m[1]), 'it names ' + m[1] + ', which it does not read itself: the database would ask it again for every note');
+  assert.ok(GRANTED('p', '$2').includes(sql), 'the reading rule does not go by it');
+});
+test('who is in a space is asked of spaces.js and nowhere else, so what a member may do goes down to every space under theirs', () => {
+  // a check that reads the links itself knows the people placed in one space, and nobody of the spaces above it
+  const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), own = /value IN \('(?:member|admin)', ?'(?:member|admin)'\)|value = '(?:member|admin)'/;
+  const asks = files.filter(f => f !== 'spaces.js' && own.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  // Notifications tells a member of the link that placed them; Spaces counts the administrators it is about to change; Connectors writes the standing spaces
+  assert.deepStrictEqual(asks.sort(), ['apps/3898351.js', 'apps/3900164.js', 'apps/5734145.js'], 'ask spaces.js (of, readers, runners) in these: ' + asks.join(', '));
+});
+test('no note names a visitor, so nothing is asked for one', () => { for (const who of [0, null, undefined, '']) assert.strictEqual(GRANTED('p', who), 'false'); });
+
+(async () => {
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
+  console.log('who is in a space: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+})().catch(e => { console.error(e); process.exit(1); });
+
+// A company of five levels with a closed space in it, a space beside it, a space that is also a site, and a space Tasks made.
+async function whole(url) {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, admins = new Set([99]);
+  const L = { workspaces: 901, workspace: 902, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913 };
+  const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
+  const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;
+  let last = 1000, post = 200;
+  const put = async (type, a, b, value = null, by = P.maya, num = null) => { const l = ++last; await q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, value, num) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [l, type, by, a, b, value, num]); return l; };
+  const drop = l => q(`DELETE FROM mench.links WHERE id = $1`, [l]);
+  const ANY = 27984, ALL = 43513, MENTION = 31835, kept = async (mark, to, about = []) => { const p = ++post; await q(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, 'P' || $1::text, 'x')`, [p, robot]);
+    for (const u of to) await q(`INSERT INTO mench.links(id, type, creator, user_in, post_in) VALUES ($1, $2, $3, $4, $5)`, [++last, mark, robot, u, p]); for (const u of about) await q(`INSERT INTO mench.links(id, type, creator, user_in, post_in) VALUES ($1, $2, $3, $4, $5)`, [++last, MENTION, robot, u, p]); return p; };
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
+    for (const [h, i] of [...Object.entries(T), ...Object.entries(P), ['robot', robot]]) await q(`INSERT INTO mench.users(id, version, creator, handle, name) VALUES ($1, $1, $2, $3::text, $3::text)`, [i, i === T.camp ? P.boss : i === T.crew ? P.jo : P.maya, h]);
+    for (const p of Object.values(P)) await put(spaces.IN, L.active, p, null, p);
+    for (const t of [T.ops, T.canada, T.cleaning, T.vancouver, T.night, T.usa, T.other, T.hr, T.hrpay, T.camp]) await put(spaces.IN, L.workspaces, t);
+    await put(spaces.IN, L.workspace, T.crew, null, P.jo); await put(spaces.IN, L.pmscompanyof, robot, null, P.maya); await q(`UPDATE mench.links SET num = $1 WHERE user_in = $2`, [T.shared, L.pmscompanyof]);
+    await put(spaces.IN, L.domains, T.camp, 'camp.example.org', P.boss);
+    const tree = {}; for (const [a, b] of [['ops', 'canada'], ['canada', 'cleaning'], ['cleaning', 'vancouver'], ['vancouver', 'night'], ['ops', 'usa'], ['ops', 'hr'], ['hr', 'hrpay'], ['camp', 'crew']]) tree[b] = await put(L.subteam, T[a], T[b]);
+    await put(spaces.IN, L.closedteams, T.hr);
+    await put(spaces.IN, L.onlythisteam, L.todo, null, P.boss); await put(spaces.IN, L.onlywhorunstheteam, L.payroll, null, P.boss);
+    for (const [t, m, value, by] of [['ops', 'ana'], ['canada', 'bo', 'admin'], ['night', 'cy'], ['usa', 'di'], ['other', 'eve'], ['cleaning', 'fay'], ['usa', 'fay'], ['hr', 'gil'], ['hrpay', 'hana'], ['camp', 'ira', 'member', P.boss], ['list', 'kim']]) await put(spaces.IN, T[t], P[m], value || null, by || P.maya);
+    await put(spaces.IN, T.camp, P.kim, null, P.kim); await put(spaces.IN, T.camp, P.lou, 'subscribed', P.lou);      // signed up on the camp's site, by their own hand
+    await put(spaces.IN, T.usa, P.eve, 'join', P.eve); await put(spaces.IN, T.other, P.di, null, P.di);              // asked to join; and wrote themselves in, which counts for nothing
+    await put(spaces.IN, T.canada, robot);                                                                               // a source with no account
+    let beat = 0; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat) });
+    const S = await spaces.now(), names = new Map(Object.entries(P).map(([h, i]) => [i, h])), said = ids => [...ids].map(i => names.get(i)).sort().join(' ');
+    const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
+    is([...S.byId.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 'every space there is, whichever list it stands on, and the one a connection imports for');
+    is(said(S.byId.get(T.other).people.keys()), 'eve maya', 'who wrote themselves into a space is not in it');
+    is([said(S.byId.get(T.usa).asking), S.byId.get(T.canada).others], ['eve', [robot]], 'who asked is not in, and a source with no account is no member');
+    is([S.byId.get(T.canada).people.get(P.bo), S.byId.get(T.canada).people.has(P.maya), S.byId.get(T.usa).people.get(P.maya)], ['admin', false, 'admin'], 'a space is run by its administrators, and by whoever made it while it has none');
+    is(said(spaces.everyone(S, T.ops).keys()), 'ana bo cy di fay gil hana maya', 'a space counts everyone under it once, the closed ones too');
+    const how = async m => { const w = await spaces.of({ id: P[m] }), t = ids => [...ids].map(i => S.byId.get(i).handle).sort().join(' '); return [t(w.opens), t(w.runs), t(w.shut)]; };
+    is(await how('ana'), ['canada cleaning night ops usa vancouver', '', 'hr'], 'who is in the company opens every space under it, but the closed one');
+    is(await how('bo'), ['canada cleaning night vancouver', 'canada cleaning night vancouver', ''], 'who runs a space runs the spaces under it');
+    is(await how('gil'), ['hr hrpay', '', ''], 'who is in the closed space opens it and what is under it');
+    is(await how('cy'), ['night', '', ''], 'who is only in the deepest space opens no more');
+    is((await how('boss'))[1].split(' ').length, 12, 'a site administrator runs every space');
+
+    // a note kept to a space, reader by reader, as SQL answers it and as the numbers of New Note count it
+    const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.posts p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.posts p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok); if (a.ok) out.push(m); } return out.sort().join(' '); };
+    const note = async (to, who, why, about = []) => { const p = await kept(ANY, to.map(t => T[t]), about.map(a => L[a])); is(await opens(p), who, why); if (!about.includes('payroll')) is(said((await spaces.readers(to.map(t => T[t]), { only: about.length > 0 })).keys()), who, why + ' (as it is counted)'); };
+    await note(['ops'], 'ana bo cy di fay gil hana maya', 'everyone in the company, the closed space too: a note speaks to everyone the space lists');
+    await note(['ops'], 'ana maya', 'a task of the company is not the subspaces\'', ['todo']);
+    await note(['ops'], 'ana maya', 'nor a note that says so itself', ['onlythisteam']);
+    await note(['canada'], 'ana bo cy fay maya', 'Canada, what is under it, and who is in the space above');
+    await note(['night'], 'ana bo cy fay maya', 'the deepest space, and who is in each space above it');
+    await note(['hr'], 'gil hana maya', 'nobody above opens a closed space');
+    await note(['hrpay'], 'gil hana maya', 'nor what is under it');
+    await note(['usa'], 'ana di fay maya', 'not Canada, and not who asked to join');
+    await note(['other'], 'eve maya', 'the space beside it');
+    await note(['night', 'other'], 'ana bo cy eve fay maya', 'either of two spaces');
+    await note(['camp'], 'boss ira jo kim lou', 'a site\'s space: whoever made the site, its members, the space under it and everyone who signed up there');
+    await note(['camp'], 'boss ira', 'a task of a site\'s space is not for who signed up', ['todo']);
+    await note(['crew'], 'boss ira jo', 'a space Tasks made is a space like the others: the camp above opens it, and who signed up there does not');
+    is(await opens(await kept(ANY, [T.canada], [L.payroll])), 'bo maya', 'payroll is read by who runs the space, or a space above it');
+    is(await opens(await kept(ANY, [T.ops], [L.payroll])), 'maya', 'and by nobody who is only in it');
+    // before the ledger holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary note
+    { const p = await kept(ANY, [T.ops], [L.payroll]), born = { ...L, onlywhorunstheteam: 0 };
+      spaces.use({ q, idsOf: async () => born, admins, members: async () => [L.active], domains: L.domains, pulse: async () => 'gap' }); await spaces.now(); is(await opens(p), 'maya', 'nor in the gap before the list is written');
+      spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat) }); await spaces.now(); }
+    is(await opens(await kept(ALL, [T.canada, T.usa])), 'ana fay maya', 'in every one of the spaces named');
+    is(await opens(await kept(ANY, [T.list])), 'kim', 'a source that is no space opens to who is placed under it, as ever');
+    is(await opens(await kept(ANY, [P.lou])), 'lou', 'and a member to themselves');
+
+    // an AI is told a note only where everybody who reads its answer may read it (readers.js, tells): asked of every pair of these notes, against what each member opens
+    { await q(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES (900, 900, $1, 'Open', 'x')`, [robot]);
+      const LIM = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793], rules = far => require('./readers')({ q, pub: {}, LIMITS: LIM, OPEN: 'NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))', GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => names.has(i))) }), most: far ? 0 : 60 });
+      const ids = (await q('SELECT id FROM mench.posts ORDER BY id')).map(r => N(r.id)), sees = new Map(), alls = new Set((await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1`, [ALL])).map(r => N(r.post_in))); for (const p of ids) sees.set(p, (await opens(p)).split(' ').filter(Boolean));
+      let told = 0, far = 0;
+      for (const p of ids) { const them = await rules().everyone({ id: p }), got = await rules().tells(them, ids), those = p === 900 ? { open: true } : { ...them, far: true }, got2 = await rules().tells(those, ids);
+        for (const x of ids) { const right = x === 900 || (p !== 900 && sees.get(p).every(m => sees.get(x).includes(m)));
+          assert.ok(right || !got.has(x), 'the answer to note ' + p + ' would tell note ' + x + ' to somebody who may not read it'); assert.ok(right || !got2.has(x), 'so would a note with too many readers to ask: ' + p + ', ' + x);
+          if (!alls.has(p)) assert.strictEqual(got.has(x), right, 'the answer to note ' + p + ' is not told note ' + x + ', which each of its readers reads'); told += got.has(x); far += got2.has(x); } }
+      n++; assert.ok(told > ids.length * 2 && far > ids.length && far <= told, told + ' told, ' + far + ' where there are too many to ask');
+      const alone = await rules().tells({ who: [P.kim] }, ids); is([...alone].every(x => x === 900 || sees.get(x).includes('kim')), true, 'an answer for one member alone is told what that member reads'); is((await rules().everyone({ by: P.maya, limits: ANY + ':' + T.canada + ':' })).who.map(i => names.get(i)).sort().join(' '), 'ana bo cy fay maya', 'a note still being written has the readers it will have'); }
+
+    // moved, let in, taken out, opened again: what a member opens follows from where they stand now, and the ledger is asked again when it moved
+    await drop(tree.canada); beat++; await spaces.now();
+    is([await opens(await kept(ANY, [T.canada])), said(spaces.everyone(spaces.held(), T.ops).keys())], ['bo cy fay maya', 'ana di fay gil hana maya'], 'taken out from under the company, Canada is read by its own people and those under it (maya runs a space there), and no more by ana');
+    await put(spaces.IN, T.usa, P.eve, 'member', P.maya); beat++; await spaces.now();
+    is(await opens(await kept(ANY, [T.usa])), 'ana di eve fay maya', 'let in, eve reads it');
+    // whoever made a space steps down and leaves like anybody else, once somebody else runs it; nobody is lost by it
+    const down = await put(spaces.IN, T.usa, P.maya, 'out', P.maya); beat++; await spaces.now();
+    is([await how('maya').then(x => x[1].includes('usa')), spaces.held().byId.get(T.usa).people.has(P.maya)], [true, false], 'maya left usa, which the company she runs stands above');
+    await drop(tree.usa); beat++; await spaces.now();
+    is(spaces.held().byId.get(T.usa).people.get(P.maya), 'admin', 'at the top with nobody to run it, it is its maker\'s again');
+    await put(spaces.IN, T.usa, P.di, 'admin', P.maya); beat++; await spaces.now();
+    is([spaces.held().byId.get(T.usa).people.has(P.maya), said(spaces.held().byId.get(T.usa).people.keys()), await opens(await kept(ANY, [T.usa]))], [false, 'di eve fay', 'di eve fay'], 'with an administrator of its own, she is out, and who she let in stays');
+    await drop(down);
+    await put(L.subteam, T.night, T.ops); beat++; is([spaces.level(await spaces.now(), T.night)].every(x => x >= 1 && x <= 6), true, 'a ring on the ledger ends nowhere');
+  } finally { spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}

@@ -178,7 +178,7 @@
        own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an answer as the best
        its question was given: one for each question. */
     const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] }, SP = r.split || { billed: [], askers: [] };
-    // The split (shared keys): what this member's keys paid, by who each answer says it is billed to (a workspace, a listing,
+    // The split (shared keys): what this member's keys paid, by who each answer says it is billed to (a space, a listing,
     // an owner), and, where somebody else asked with a key this member shares, by who asked. Read back from the answers' own lines.
     const splitRows = list => list.map(x => '<tr><th scope="row"><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'user') + ' ' + esc(x.name) + '</a></th><td>' + n(x.answers) + '</td><td>'
       + ((r.currencies || []).filter(c => x.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash(x.cost[c.cost] || 0) + '</span>').join('') || '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td></tr>').join('');

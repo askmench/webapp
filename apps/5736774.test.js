@@ -5,7 +5,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), own = read('apps/5736774.js'), lists = read('page/profilelists.js');
 let n = 0; const all = [], test = (name, fn) => all.push([name, fn]);
 
-/* They were on it, as links of a kind (@SubTeam) that stood in neither of the ledger's two lists of what a source's page
+/* They were on it, as links of a kind (@SubSpace) that stood in neither of the ledger's two lists of what a source's page
    shows, and nothing said that a kind was left out */
 const cut = (from, to) => { const a = server.indexOf(from), b = server.indexOf(to, a); assert.ok(a > 0 && b > a, from + ' is not in server.js'); return server.slice(a, b); };
 const sides = ({ listed, follows, hidden }) => new Function('under', 'pub', 'q', 'hiddenTypes', 'social', 'LEDGER',

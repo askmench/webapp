@@ -60,7 +60,7 @@ test('who wrote the note is named only where they are a person its limits leave 
   const at = { refs: [answers(50)], closed: [{ id: 50, creator: 7 }], rows: [row(ANY, 'Superhost')] }, of = async more => (await door({ ...at, ...more }).due('Yes', me)).map(x => x.line);
   assert.deepStrictEqual(await of({ people: [7] }), [';@Superhost', ';@Bob']);
   assert.deepStrictEqual(await of({ people: [] }), [';@Superhost']);                    // an AI model, a connection
-  assert.deepStrictEqual(await of({ people: [7], reads: true }), [';@Superhost']);      // in the team already
+  assert.deepStrictEqual(await of({ people: [7], reads: true }), [';@Superhost']);      // in the space already
 });
 
 // what is written inside a note: the choices of a question, and the note a #hashtag nobody had starts
@@ -70,16 +70,16 @@ test('a choice, and a note a new hashtag starts, are read by whoever reads the n
   assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost'), says(RUNS, '@', 'Ana', { id: 5 }), says(31835, '@', 'Coffee'), { sign: '#', creates: true, name: 'NewIdea', as: { id: 4228 } }]), [';@Superhost', ';@Ana']);
   assert.deepStrictEqual(await of([says(31835, '@', 'Coffee')]), [], 'an open note starts open ones');
   assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost')], 7), [';@Superhost', ';@Bob'], 'written into a note by somebody who may change it: its writer reads it too');
-  const teams = require('./teams'); teams.stub([{ id: 60, handle: 'Superhost' }], { kept: [70] });
-  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost', { id: 60 }), says(31835, '@', 'todo', { id: 70 })]), [';@Superhost', '@OnlyThisTeam'], 'and goes no further than the task it is in'); teams.stub();
+  const spaces = require('./spaces'); spaces.stub([{ id: 60, handle: 'Superhost' }], { kept: [70] });
+  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost', { id: 60 }), says(31835, '@', 'todo', { id: 70 })]), [';@Superhost', '@OnlyThisSpace'], 'and goes no further than the task it is in'); spaces.stub();
 });
 test('a program that changes a note and leaves out who reads it does not open it', async () => {
   assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(NOTE, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
   assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
-  // that it goes no further than its team is no limit by itself: without it, the note would be read by the teams under it from then on
-  const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisTeam', { user_in: 70 })];
-  assert.deepStrictEqual(await door({ rows: only }).still(50, 'New words'), [';@Superhost', '@OnlyThisTeam']);
-  assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisTeam', { id: 70 })] }).still(50, 'New words\n@OnlyThisTeam'), [';@Superhost'], 'said once');
+  // that it goes no further than its space is no limit by itself: without it, the note would be read by the spaces under it from then on
+  const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisSpace', { user_in: 70 })];
+  assert.deepStrictEqual(await door({ rows: only }).still(50, 'New words'), [';@Superhost', '@OnlyThisSpace']);
+  assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisSpace', { id: 70 })] }).still(50, 'New words\n@OnlyThisSpace'), [';@Superhost'], 'said once');
   assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open note stays open');
 });
 test('a note shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {

@@ -1,6 +1,6 @@
 // App 7694844 on mench.com: Share Results (@ShareResults).
 'use strict';
-// Share Results: "Share a chat, an answer or a whole run with only you, a project, named people or everyone, with or
+// Share Results: "Share a chat, an answer or a whole run with only you, a space, named people or everyone, with or
 // without the context behind it. A shared copy never carries private context."
 //
 // Sharing here never changes who may read what exists: it writes a copy, a post of the member's own, and the audience
@@ -9,7 +9,7 @@
 //
 // What goes into a copy, by fixed rules (no model is asked anything):
 //   the member's own posts in what they point at; the answers AI models wrote for them; and what anyone wrote in the
-//   open. A post somebody else wrote for a few (a message to the member, a post limited to a project) is never copied:
+//   open. A post somebody else wrote for a few (a message to the member, a post limited to a space) is never copied:
 //   it is not the member's to open. It is counted, and the copy says how many were left out.
 //   An answer is copied by its own words, without the lines that account for it.
 //   The photos, videos and voice notes those notes show are shown by the copy too, each where it stood.
@@ -20,7 +20,7 @@
 // On the ledger:
 //   the copy          a post by its member that references @ShareResults, limited to whom they chose (`;@` each)
 //   @SharedCopy       a hidden type of link, a view: the member at the copy. Its number is the post the copy was made
-//                     from, its value whom it was shared with (me, project, people, link, everyone) and whether with context.
+//                     from, its value whom it was shared with (me, space, people, link, everyone) and whether with context.
 //   @SharedLink       a hidden type of link, the member at the copy: whoever has its address reads the copy with no account,
 //                     and may keep it as a Word file or a PDF (apps/7694844.outside.js). A copy shared by a link alone is
 //                     limited to its member: nobody finds it on the site
@@ -34,7 +34,7 @@ const { wordsOf } = require('./7694832');                      // an answer's ow
 const N = Number, NEXT = 4228, REPLIES = [31834, 42337, 1734047];
 const outsideOf = require('./7694844.outside');
 const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
-const SCOPES = ['post', 'chat', 'run'], AUDIENCES = ['me', 'project', 'people', 'link', 'everyone'];
+const SCOPES = ['post', 'chat', 'run'], AUDIENCES = ['me', 'space', 'people', 'link', 'everyone'];
 const { MARK, mark, marked, unmarked } = outsideOf;
 const MOST = { posts: 200, each: 6000, copy: 18000, people: 20, list: 60, title: 120, context: 30, sample: 500, files: 30, shown: 6, photo: 25e6, embed: 1.5e6, photos: 60e6 };
 
@@ -52,7 +52,7 @@ const copyText = ({ title, limits, app, leads, parts, said }) => [inert(oneLine(
 const valueOf = (to, context) => to + (context ? ':c' : '');
 const valueRead = v => { const [to, more, ...rest] = String(v || '').split(':'); return AUDIENCES.includes(to) && (more === undefined || more === 'c') && !rest.length ? { to, context: more === 'c' } : null; };
 
-module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS = [], sign = async () => '', files = { among: async () => new Map(), read: async () => null, shrink: async () => null, send: null }, log = () => {} }) => {
+module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = [], sign = async () => '', files = { among: async () => new Map(), read: async () => null, shrink: async () => null, send: null }, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -108,8 +108,8 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
     const kind = AUDIENCES.includes(to && to.kind) ? to.kind : 'me';
     if (kind === 'me' || kind === 'link') return { kind, limits: [me.id], names: [] };      // (by a link alone: on the site its member's own)
     if (kind === 'everyone') return { kind, limits: [], names: [] };
-    if (kind === 'project') { const mine = await projects(me), p = mine.find(x => String(x.handle).toLowerCase() === String(to.project || '').replace(/^@/, '').toLowerCase());
-      if (!p) throw new Say(Sx('SayChooseOneOfYourTeams', "Choose one of your teams")); return { kind, limits: [N(p.id)], names: [p.name] }; }
+    if (kind === 'space') { const mine = await spaces(me), p = mine.find(x => String(x.handle).toLowerCase() === String(to.space || '').replace(/^@/, '').toLowerCase());
+      if (!p) throw new Say(Sx('SayChooseOneOfYourSpaces', "Choose one of your spaces")); return { kind, limits: [N(p.id)], names: [p.name] }; }
     const typed = [...new Set((Array.isArray(to.people) ? to.people : String(to.people || '').split(/[\s,;]+/)).map(h => String(h).trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     if (!typed.length) throw new Say(Sx('SayNameThePeopleToShareItWithByTheirHandles7lzu', "Name the people to share it with, by their @handles"));
     if (typed.length > MOST.people) throw new Say(Sx('SayPeopleAtTheMost1cj0', "{} people at the most", MOST.people));
@@ -118,7 +118,7 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
     const others = found.filter(u => N(u.id) !== me.id); if (!others.length) throw new Say(Sx('SayNameSomebodyOtherThanYourselfOrChooseOnlyYou5edp', "Name somebody other than yourself, or choose only you"));
     return { kind, limits: others.map(u => N(u.id)), names: others.map(u => u.name) };
   }
-  const audienceSaid = a => a.kind === 'me' ? Sx('SayOnlyYou87xm', "only you") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'project' ? Sx('SayTheMembersOf4ssg', "the members of {}", a.names[0]) : a.names.join(', ');
+  const audienceSaid = a => a.kind === 'me' ? Sx('SayOnlyYou87xm', "only you") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'space' ? Sx('SayTheMembersOf4ssg', "the members of {}", a.names[0]) : a.names.join(', ');
   // The context behind the answers: the posts they were told that are open to everyone, and how many were not
   async function contextOf(me, k, answers) {
     if (!k.told || !answers.length) return { open: [], closed: 0 };
@@ -227,8 +227,8 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
   async function page(site, me) {
     mayUse(me);
     const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [k.app]) : [];
-    const ps = await projects(me).catch(() => []), list = k.app && k.type ? await mine(me, k) : [], links = await outside.standing(me, list.map(x => x.id));
-    return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, projects: ps.map(p => ({ handle: p.handle, name: p.name })), most: { people: MOST.people, posts: MOST.posts },
+    const ps = await spaces(me).catch(() => []), list = k.app && k.type ? await mine(me, k) : [], links = await outside.standing(me, list.map(x => x.id));
+    return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, spaces: ps.map(p => ({ handle: p.handle, name: p.name })), most: { people: MOST.people, posts: MOST.posts },
       list: list.map(x => ({ post: x.post, title: x.title, to: x.to, context: x.context, names: x.names, origin: x.origin, link: (links.get(x.id) || {}).token || '' })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.type) return 0;

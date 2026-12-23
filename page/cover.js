@@ -58,7 +58,7 @@
     if (e.target.matches('[data-cover]')) coverShow(e.target);
     if (e.target.name === 'name' && e.target.form) { const c = e.target.form.querySelector('[data-cover]'); if (c) coverShow(c); }
   });
-  /* A new user, a new workspace, a new member: the name is typed first. Moving on from it, the handle is made from it (one
+  /* A new user, a new space, a new member: the name is typed first. Moving on from it, the handle is made from it (one
      nobody has, from the ledger) and a picture is suggested for it: the emoji whose name or words best match the name's
      words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
      description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
@@ -76,7 +76,7 @@
     law: 'scale-balanced', legal: 'gavel', security: 'shield', tech: 'microchip', software: 'code', dev: 'code', ai: 'robot', news: 'newspaper', mail: 'envelope', chat: 'comments', clean: 'broom', cleaning: 'broom',
     repair: 'screwdriver-wrench', maintenance: 'screwdriver-wrench', rental: 'key', rentals: 'key', property: 'building', properties: 'building', hotel: 'bed', host: 'house', art: 'palette', design: 'paintbrush',
     photo: 'camera', video: 'film', learn: 'graduation-cap', class: 'school', idea: 'lightbulb', ideas: 'lightbulb', science: 'flask', research: 'flask', tasks: 'list-check', todo: 'list-check', party: 'cake-candles' };
-  const STOP = new Set(['the', 'and', 'for', 'with', 'our', 'your', 'my', 'of', 'a', 'an', 'to', 'in', 'on', 'at', 'by', 'team', 'inc', 'ltd', 'llc', 'co', 'club']);
+  const STOP = new Set(['the', 'and', 'for', 'with', 'our', 'your', 'my', 'of', 'a', 'an', 'to', 'in', 'on', 'at', 'by', 'team', 'space', 'inc', 'ltd', 'llc', 'co', 'club']);
   const nameWords = name => String(name).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
   async function pictureFor(name) {
     const words = nameWords(name), keep = words.filter(w => !STOP.has(w)), use = keep.length ? keep : words;
@@ -139,8 +139,8 @@
     try {
       if (kind === 'linkvalues') return await linkValuesSave(form, btn);
       if (kind === 'merge') return await mergeSave(form, btn);
-      if (kind === 'newworkspace') {
-        const r = await post('/api/teams', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
+      if (kind === 'newspace') {
+        const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close(); toast(Tx('SayNew7rbo', "New {}", (W('workspace').toLowerCase())), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }

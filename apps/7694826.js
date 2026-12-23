@@ -16,9 +16,9 @@
 //                      to @PMSConnections, the list of all of them, it may use those alone; without, whichever its member may
 //   @AIAgentBudget     a hidden type of link: from its maker to the agent, its value the most the answers written as it may cost
 //                      in any 30 days, in US dollars, whoever asked and whoever paid. Past it, it answers nobody
-//   a team             placed under the agent by its maker, as a team is under a connection that is shared with it. Whoever opens
-//                      that team, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
-//                      shared with the team, and told of its context what everybody who reads the answer may read. Each has a
+//   a space             placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
+//                      that space, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
+//                      shared with the space, and told of its context what everybody who reads the answer may read. Each has a
 //                      notebook with it of their own. What the agent is stays its maker's to change
 //   @AgentNotebooks    a hidden type of link: from an agent to its maker (or to another who asks it), its number the post that
 //                      holds the notebook the agent keeps for them (none yet: no number). While it stands the agent keeps a
@@ -35,7 +35,7 @@
 // in the app, stand as the notebook until the agent's next answer rewrites it.
 'use strict';
 const Sx = require('../say');
-const teams = require('../teams');
+const spaces = require('../spaces');
 const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'most', may: 'notebook', holds: ['"notebook"'] }, AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most', holds: ['"notebook"'] } });      // what a model is told, as the ledger has it
 const N = Number, INCLUDE = 4230;
 
@@ -74,14 +74,14 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       WHERE l.user_in = $1 AND l.type = $2 AND l.creator = $3 AND u.creator = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT $4`, [at[BORN.list], INCLUDE, me.id, MOST.agents]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: me.handle, makerId: N(me.id) }));
   }
-  // those others share with a team the member opens, or with one above it, each with those teams: [{ ..., teams: [{ id, handle, name }] }]
+  // those others share with a space the member opens, or with one above it, each with those spaces: [{ ..., spaces: [{ id, handle, name }] }]
   async function theirs(me) {
-    const at = await ids(), inTeams = me && at[BORN.list] ? await teams.told(me) : []; if (!inTeams.length) return [];
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.creator, w.handle AS maker, s.user_out AS team FROM mench.links s JOIN mench.users u ON u.id = s.user_in AND u.creator = s.creator JOIN mench.users w ON w.id = u.creator
+    const at = await ids(), inSpaces = me && at[BORN.list] ? await spaces.told(me) : []; if (!inSpaces.length) return [];
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.creator, w.handle AS maker, s.user_out AS space FROM mench.links s JOIN mench.users u ON u.id = s.user_in AND u.creator = s.creator JOIN mench.users w ON w.id = u.creator
       WHERE s.user_out = ANY($1::bigint[]) AND s.type = $2 AND s.creator <> $3 AND s.post_in IS NULL AND s.post_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $4 AND l.user_out = u.id AND l.type = $2 AND l.creator = u.creator AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY s.id LIMIT 200`, [inTeams.map(t => N(t.id)), INCLUDE, me.id, at[BORN.list]]), out = new Map();
-    for (const r of rows) { const t = inTeams.find(x => N(x.id) === N(r.team)), a = out.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker, makerId: N(r.creator), teams: [] };
-      a.teams.push({ id: N(t.id), handle: t.handle, name: t.name }); out.set(a.id, a); }
+        AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $4 AND l.user_out = u.id AND l.type = $2 AND l.creator = u.creator AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY s.id LIMIT 200`, [inSpaces.map(t => N(t.id)), INCLUDE, me.id, at[BORN.list]]), out = new Map();
+    for (const r of rows) { const t = inSpaces.find(x => N(x.id) === N(r.space)), a = out.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker, makerId: N(r.creator), spaces: [] };
+      a.spaces.push({ id: N(t.id), handle: t.handle, name: t.name }); out.set(a.id, a); }
     return [...out.values()].slice(0, MOST.agents);
   }
   // whom a member may ask: their own first
@@ -198,11 +198,11 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   }
 
   // What the app shows a member: their agents, each with who answers as it, its notebook, how many posts of context name it, the
-  // connections it may use, what it may spend and the teams it is shared with; and the agents others share with their teams
+  // connections it may use, what it may spend and the spaces it is shared with; and the agents others share with their spaces
   async function page(site, me) {
     const at = await ids(), named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
     const app = await named(at[BORN.list]); if (!app) return { ok: false, error: Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet") };
-    const all = await usable(me), out = [], kinds = await kindIds().catch(() => []), conns = await connections(me).catch(() => []), opens = (await teams.told(me)).filter(t => t.opens !== false);
+    const all = await usable(me), out = [], kinds = await kindIds().catch(() => []), conns = await connections(me).catch(() => []), opens = (await spaces.told(me)).filter(t => t.opens !== false);
     for (const a of all) {
       const own = a.makerId === N(me.id);
       const m = await modelOf(me, a).catch(() => null), nb = await notebookOf(me, a);
@@ -212,15 +212,15 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       const uses = own ? await usesOf(a) : null, cap = own ? await limitOf(a) : null, shared = own && opens.length ? new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND creator = $3 AND user_out = ANY($4::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [a.id, INCLUDE, me.id, opens.map(t => N(t.id))])).map(r => N(r.user_out))) : new Set();
       out.push({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? { to: m.how === 'chosen' ? m.handle : '', name: m.name, handle: m.handle } : null,
         notebook: { on: nb.on, text: nb.text, chars: nb.text.length, mine: nb.mine, post: nb.hashtag }, posts: c ? c.n : 0,
-        ...(own ? { uses: uses ? conns.filter(x => uses.has(N(x.id))).map(x => x.handle) : null, limit: { cap, spent: Math.round(await paidAs(a.id).catch(() => 0) * 1e4) / 1e4 }, teams: opens.filter(t => shared.has(N(t.id))).map(t => ({ handle: t.handle, name: t.name, cover: t.cover || '' })) }
-          : { maker: a.maker, teams: a.teams.map(t => ({ handle: t.handle, name: t.name })) }) });
+        ...(own ? { uses: uses ? conns.filter(x => uses.has(N(x.id))).map(x => x.handle) : null, limit: { cap, spent: Math.round(await paidAs(a.id).catch(() => 0) * 1e4) / 1e4 }, spaces: opens.filter(t => shared.has(N(t.id))).map(t => ({ handle: t.handle, name: t.name, cover: t.cover || '' })) }
+          : { maker: a.maker, spaces: a.spaces.map(t => ({ handle: t.handle, name: t.name })) }) });
     }
     return { ok: true, app, notebooks: await named(at[BORN.notebooks]), agents: out, most: MOST, choices: await features.choices(me), connected: (await features.choices(me)).length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })) };
   }
   const found = (all, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return all.find(x => x.handle.toLowerCase() === want) || null; };
   const own = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(), a = (await mine(me)).find(x => x.handle.toLowerCase() === want); if (!a) throw new Say(Sx('SayThatIsNotAnAgentOfYours', "That is not an agent of yours")); return a; };
   // What a member does: { do: 'new', name, about, to } | { do: 'model', agent, to } | { do: 'notebook', agent, on } | { do: 'notes', agent, text } | { do: 'remove', agent, confirmed }
-  //   | { do: 'uses', agent, only, connections: [handles] } | { do: 'limit', agent, value } | { do: 'team', agent, team, on }. An agent somebody else shares: its model and its notebook, for themselves
+  //   | { do: 'uses', agent, only, connections: [handles] } | { do: 'limit', agent, value } | { do: 'space', agent, space, on }. An agent somebody else shares: its model and its notebook, for themselves
   async function act(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), does = String(body && body.do || '');
@@ -257,8 +257,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, at[BORN.limit], await links(at[BORN.limit], 'user_in = $2 AND user_out = $3', [agent.id]), v === null ? [] : [{ user_in: me.id, user_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
     }
-    if (does === 'team') {                                   // a team they are in: its members may ask the agent
-      const t = teams.find(await teams.now(), body.team), opens = t && (await teams.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithATeamYouAreIn', "Share an agent with a team you are in"));
+    if (does === 'space') {                                   // a space they are in: its members may ask the agent
+      const t = spaces.find(await spaces.now(), body.space), opens = t && (await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithASpaceYouAreIn', "Share an agent with a space you are in"));
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, INCLUDE, await links(INCLUDE, 'user_in = $3 AND user_out = $4', [agent.id, N(t.id)]), body.on ? [{ user_in: agent.id, user_out: N(t.id) }] : []) };
     }
     if (does === 'model') return { ok: true, agent: agent.handle, chains: await write(async run => setModel(run, agent.id, await toId(body.to))) };

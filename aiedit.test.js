@@ -3,9 +3,9 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const skills = require('./skills'), teams = require('./teams');
+const skills = require('./skills'), spaces = require('./spaces');
 require('./born').idsOf = async () => ({ aiedit: 100, skill: 200, versionfrom: 500 });      // the sources it reads, on a ledger that is stood in for
-teams.of = async me => ({ opens: new Set(me.id === 7 ? [40] : []) }); teams.ran = async () => who => who === 9; teams.held = () => ({ byId: new Map([[40, { name: 'Crew' }]]) });
+spaces.of = async me => ({ opens: new Set(me.id === 7 ? [40] : []) }); spaces.ran = async () => who => who === 9; spaces.held = () => ({ byId: new Map([[40, { name: 'Crew' }]]) });
 const A = require('./aiedit'), V = require('./versions');
 skills.stub();                                               // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
 skills.put(101, 'Shorten it.'); skills.put(102, 'Fold these in: {{replies}}');
@@ -29,7 +29,7 @@ function site({ says = '"A shorter plan. Ask @Ann and @Bob."', skillNotes = [], 
     noteOf: async (me, t) => { const tag = String(t).replace('#', ''), p = all[tag]; if (!p) throw new Say('There is no note'); return { row: { ...p, hashtag: tag, version: p.id }, text: p.body, ...V.laid(p.body), mine: p.creator === me.id }; } };
   const ai = { readAs, modelChoices: async () => [], resolveModel: async (me, to) => (to === 'None' ? null : { app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude' }),
     aside: async (s, me, o) => { asked.push(o); const kept = o.reshape(says); return { hashtag: 'Draft', by: { handle: 'ClaudeX', name: 'Claude X' }, text: kept, cost: 0.01 }; } };
-  const readers = { everyone: async () => ({ open: true }), tells: async (them, ids) => new Set(ids.map(Number)) };      // (who may be told what is readers.test.js's and teams.test.js's)
+  const readers = { everyone: async () => ({ open: true }), tells: async (them, ids) => new Set(ids.map(Number)) };      // (who may be told what is readers.test.js's and spaces.test.js's)
   const mod = A({ q, ai, pub, versions, readers, under: async () => [{ id: 101, handle: 'AIEditShorten', name: 'Shorten', cover: 'c', about: 'less' }, { id: 999, handle: 'Stray', name: 'Stray' }, { id: 102, handle: 'AIEditReplies', name: 'Add What Replies Say' }],
     tree: async () => ({ posts: [{ hashtag: 'Plan' }, { hashtag: 'Step' }, { hashtag: 'Shut', closed: true }] }) });
   return { act: (me, b) => mod.act({ id: 1 }, me, b), asked, saved, mod };
@@ -77,8 +77,8 @@ test('what replies say is told where the option asks for it, and is not asked fo
   assert.ok(s.asked[0].text.includes('Fold these in: Bo: Thanks\n\nAnn: It is Monday now.'), s.asked[0].text);
 });
 
-test('a team adds what can be asked by a skill of its own; a stranger adds nothing to anybody else\'s', async () => {
-  const note = (id, creator, name, inTeam) => ({ id, version: id, hashtag: 'S' + id, creator, teams: inTeam ? [40] : [], body: name + '\nWhen it is for cleaners.\n\nBegin with a verb.\n@Skill\n@AIEdit' });
+test('a space adds what can be asked by a skill of its own; a stranger adds nothing to anybody else\'s', async () => {
+  const note = (id, creator, name, inSpace) => ({ id, version: id, hashtag: 'S' + id, creator, spaces: inSpace ? [40] : [], body: name + '\nWhen it is for cleaners.\n\nBegin with a verb.\n@Skill\n@AIEdit' });
   const s = site({ skillNotes: [note(31, 9, 'For the crew', true), note(32, 11, 'Not an administrator', true), note(33, 9, 'A stranger', false), note(34, 7, 'My own', false)] }), o = await s.act(me, { do: 'open', post: 'Plan' });
   assert.deepStrictEqual(o.options.slice(2).map(x => [x.name, x.of, x.about]), [['For the crew', 'Crew', 'When it is for cleaners.'], ['My own', undefined, 'When it is for cleaners.']]); assert.ok(!JSON.stringify(o.options).includes('Begin with'), 'what a model is told is not sent to the page');
   await s.act(me, { do: 'make', post: 'Plan', option: 31 }); assert.ok(/^to do = Begin with a verb\.$/m.test(s.asked[0].text)); await assert.rejects(s.act(me, { do: 'make', post: 'Plan', option: 33 }), Say);

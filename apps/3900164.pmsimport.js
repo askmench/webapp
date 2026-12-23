@@ -76,7 +76,7 @@ const sources = require('../sources');
 const crypto = require('crypto');
 const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
-const teams = require('../teams');                    // which teams there are
+const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
 const givenTo = require('../given');                            // the marks that give a task to a member: _@ and =@
@@ -182,7 +182,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
     // the users of the task engine and the ledger's skill user: found by the handle they were born with, or the one they have today
-    const extra = {}, wantX = [M.TASK.todo, M.TASK.workspace, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || [])], gotX = await idsOf(q, wantX);
+    const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || [])], gotX = await idsOf(q, wantX);
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
@@ -948,7 +948,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id);      // what it is known for: a saved reply is a skill
     if (spec.task && k === 1) {
       lines.push('@' + X.todo);                               // what makes it a task
-      if (c.space) lines.push('@' + c.space);                 // its workspace: the connection's own
+      if (c.space) lines.push('@' + c.space);                 // its space: the connection's own
       const day = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(String(v || '')); return m ? m[1] + (m[2] ? ' ' + m[2] : '') : ''; };
       if (X.duedate && day(rec.due)) lines.push('@' + X.duedate + ' ' + day(rec.due));
       if (X.startafter && day(rec.start)) lines.push('@' + X.startafter + ' ' + day(rec.start));
@@ -962,16 +962,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     return lines.join('\n') + (body ? '\n\n' + body : '');
   }
-  // The team a connection's tasks are in: one of its own, made by the connection and placed on the list of teams. The
+  // The space a connection's tasks are in: one of its own, made by the connection and placed on the list of spaces. The
   // member is not placed under it: the task list shows a member the newest five hundred of their tasks, and a PMS holds
-  // thousands. Who wants them there follows the team.
+  // thousands. Who wants them there follows the space.
   async function spaceOf(c) {
     if (c.space) return c.space;
-    const ws = c.at.extra.workspaces, whose = [c.by, ...c.kin], had = [...(await teams.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
+    const ws = c.at.extra.workspaces, whose = [c.by, ...c.kin], had = [...(await spaces.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)) + ' Tasks';
-      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this team to have them in your task list.' }]);
+      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this space to have them in your task list.' }]);
       const placing = sited(c, [id]);
       await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
       return id;

@@ -17,7 +17,7 @@
 
    Genie on a listing: a link from @GenieActivated to it, written by a member who reads the listing. A link written by anyone
    else counts for nothing. Turning Genie off voids every link that turned it on, and is confirmed in a second step. Who
-   switches it: whoever made the connection, and whoever runs a team it is shared with (sets). Genie is what the team is billed
+   switches it: whoever made the connection, and whoever runs a space it is shared with (sets). Genie is what the space is billed
    by. The same holds for people and for what a channel counts.
 
    The store: one for each set of connections read, filled when an app first asks for it, a part at a time so the site
@@ -31,7 +31,7 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const born = require('./born');
 const standing = require('./bookings'), onLedger = require('./sources');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
 const { means } = require('./theirwords');
-const teams = require('./teams');                      // which sources are teams
+const spaces = require('./spaces');                      // which sources are spaces
 const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
@@ -97,7 +97,7 @@ const genieMay = (tier, { booked = false, phase = '' } = {}) => tier === 'anyone
 const GENIE_TIERS = ['anyone', 'confirmed', 'near'];
 /* What is told, by the tiers above, of a listing (`lf` its values, `lo` its options, `address` where it is, in one line) and
    of a booking (`bf`, `bo`, `guest` its guest's name), on the day `today`. Whatever it is handed, it tells no more than the
-   tiers allow. `also`: what whoever runs the project chose to have told besides (a PMS's custom fields), as
+   tiers allow. `also`: what whoever runs the space chose to have told besides (a PMS's custom fields), as
    { place: [{ name, value, tier }], stay: [...] }: each told to whom its tier says.
    { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value]] */
 function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null } = {}) {
@@ -123,16 +123,16 @@ function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address
   return { stay, place };
 }
 
-// The connections a member speaks for, among those they read: the ones they made, and the ones shared with a team they run (`how`: teams.js, of)
-const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.workspaces || []).some(w => how.runs.has(N(w))));
+// The connections a member speaks for, among those they read: the ones they made, and the ones shared with a space they run (`how`: spaces.js, of)
+const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.spaces || []).some(w => how.runs.has(N(w))));
 
-module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, newTeam = null, licensing = null, listingPages = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, newSpace = null, licensing = null, listingPages = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
   const readers = new Map();                                 // a member → the connections they read, for half a minute
-  // The connections a member reads: what these apps show. (There was a project a member was in, which narrowed it to that
-  // project's connections; A connection belongs to the projects it is shared with, and apps read them all.) `every` is
+  // The connections a member reads: what these apps show. (There was a space a member was in, which narrowed it to that
+  // space's connections; A connection belongs to the spaces it is shared with, and apps read them all.) `every` is
   // kept for the callers that asked for all of them, which is now the same
   async function readerOf(me, every = false) {
     const key = me.id + (every ? '*' : ''), had = readers.get(key);
@@ -460,7 +460,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
   }
   /* Expenses and Supply Orders: every listing Genie is on for that the member reads, a multi-unit before its rooms, each
-     with what it is found by. `conns`, the connections of the project it is for (ids, their kin included): only the listings
+     with what it is found by. `conns`, the connections of the space it is for (ids, their kin included): only the listings
      one of them keeps; none, all. null while the listings are being read. With `next`, each also says the day its next guest
      checks out (a booked stay that ends today or later, of it or of one of its rooms), once the reservations are read:
      `checkouts` says whether they were. */
@@ -514,7 +514,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
      { listing: { id, pid, h, t, live, keepers, facts } | null, stay: { id, h, guest, status, booked, in, out, phase, facts } | null,
      today }, facts as [[what it is, value]]; null while the listings or the bookings are still being read. */
-  /* `tells`: what whoever runs the project has Genie AI tell besides, each a custom field of a PMS: [{ id (its user), name,
+  /* `tells`: what whoever runs the space has Genie AI tell besides, each a custom field of a PMS: [{ id (its user), name,
      tier (anyone | confirmed | near), of (Listings | Reservations) }]. One whose tier does not cover this guest is not read. */
   async function genieFacts(me, { listing = '', reservation = '', tells = [] } = {}, wait = 8000) {
     const { st } = await begin(me);
@@ -614,7 +614,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { listings: [...listings.values()], bookings, activated: on.size };
   }
   // The team users a member's connections brought in, each with whether Genie is on for them, the connections that keep
-  // them and the projects those connections are shared with: who a project's team is, by default. null while the people
+  // them and the spaces those connections are shared with: who a space's staff is, by default. null while the people
   // are still being read.
   async function teamUsers(me, wait = 8000) {
     const { r, st } = await begin(me);
@@ -626,7 +626,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (o.kind !== 'TeamUsers') continue;
       const f = o.f, cs = [...o.keepers].map(connOf).filter(Boolean);
       out.push({ id: o.id, handle: o.handle, name: f.FullName || f.Email || f.Phone || o.handle, email: f.Email || '', phone: f.Phone || '', job: f.JobTitle || '',
-        genie: on.has(o.id), via: [...new Set(cs.map(c => c.handle))], projects: [...new Set(cs.flatMap(c => (c.workspaces || []).map(N)))] });
+        genie: on.has(o.id), via: [...new Set(cs.map(c => c.handle))], spaces: [...new Set(cs.flatMap(c => (c.spaces || []).map(N)))] });
     }
     return out.sort((a, b) => ledgerOrder.names(a.name, b.name));
   }
@@ -646,8 +646,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const waiting = st => ({ ok: true, loading: true, progress: progressOf(st) });
   // Which of what these connections brought in this member may switch: { any: something is, only: throws unless all of these are }
   async function sets(me, r) {
-    const conns = theirs(r.conns, await teams.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
-    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAT11j1', "Only whoever made the connection, and whoever runs a team it is shared with, changes this")); } };
+    const conns = theirs(r.conns, await spaces.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
+    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAS8t89', "Only whoever made the connection, and whoever runs a space it is shared with, changes this")); } };
   }
   // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
   async function warm(me, wait = 0) { const { st } = await begin(me); if (st) { const read = ensure(st, FIRST, wait).catch(() => false); if (wait) await read; } return !!st; }
@@ -820,7 +820,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const given = tasks ? await tasks.naming(me, [o.id], 60).catch(() => []) : [];
     return { ok: true, person: { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o),
       g: genieSays(o, on), gby: g ? who.get(g.by) || null : null, gat: g ? g.at : null },
-      fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', workspace: t.workspace ? t.workspace.name : '' })) };
+      fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', space: t.space ? t.space.name : '' })) };
   }
 
   // Reservations: the bookings of every listing Genie is on for (a unit counts when its multi-unit has Genie), filtered.
@@ -1164,7 +1164,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // stretch it was on (a link from @GenieActivated, until a chain voided it), the company of the connection that keeps it,
   // and whether a PMS keeps it or only a booking site connected straight; and the stays booked at each, before taxes. A
   // unit of a multi-unit Genie was on for earns for the multi-unit.
-  async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever workspace the member is in
+  async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever space the member is in
     const { r, st } = await begin(me, every);
     if (!st) return { props: [], stays: [], companies: [] };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
@@ -1272,34 +1272,34 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      it means that it's missing, so that missing is going to count towards the stats, but the N/A would not ... automatically,
      the listing should apply N/A to, for example, VRBO listings that are not entire homes". Three hidden types and one rule,
      each a user on the ledger (registry.js):
-       @ChannelDeactivated    a link from the project the member is in (their own user for their personal one) to a
-                              channel it does not count, written by a member who reads that project's connections. Every
+       @ChannelDeactivated    a link from the space the member is in (their own user for their personal one) to a
+                              channel it does not count, written by a member who reads that space's connections. Every
                               channel the connections brought in counts until it is unticked
        @ChannelNotApplicable  a link from a property to a channel: N/A there, whatever the rule says
        @ChannelApplicable     a link from a property to a channel: it counts there, whatever the rule says
        @ChannelAccepts        a link from a channel to each room type it takes. A property whose room type (its own, else
                               its units') is none of them is N/A there by itself. Vrbo takes Entire Home/Apt.
      A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
-     project's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
+     space's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
      it counts against the score. */
   async function chanIds() {
     const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
-    return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo) };
+    return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), spaces: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo) };
   }
   async function planOf(st, r, me, props, units) {
-    // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more,
-    // it reads what was set for any project the member's connections are shared with, and their own, and writes for the one
+    // Channels is set for a space (a channel ticked off there is off for its listings). With no space in use any more,
+    // it reads what was set for any space the member's connections are shared with, and their own, and writes for the one
     // most of those connections are in (else the member's own)
-    const counts = new Map(); for (const c of r.conns) for (const w of (c.workspaces || [])) if (N(w) && N(w) !== me.id) counts.set(N(w), (counts.get(N(w)) || 0) + 1);
-    const projects = [...[...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w), me.id], project = projects[0];
+    const counts = new Map(); for (const c of r.conns) for (const w of (c.spaces || [])) if (N(w) && N(w) !== me.id) counts.set(N(w), (counts.get(N(w)) || 0) + 1);
+    const spaces = [...[...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w), me.id], space = spaces[0];
     const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E);
     const byName = new Map(), name = new Map(), rooms = new Map();      // the channels by name and by id; the room types by id
     for (const [id, o] of opts) { if (o.choice === 'Channels') { if (!byName.has(o.name)) byName.set(o.name, id); name.set(id, o.name); } else if (o.choice === 'RoomType') rooms.set(id, o.name); }
     await standing.readSites(q, [...name.keys()]);
     const first = (((await onLedger.tree(q, 'ChannelsFirst')) || {}).kids || []).map(x => x.id);      // the channels a grid begins with, in the ledger's order
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
-    const off = new Map();                                   // channel id → the links that unticked it for this project
-    if (K.off) for (const l of await q(`SELECT l.id, l.user_out, l.creator FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [projects, K.off])) {
+    const off = new Map();                                   // channel id → the links that unticked it for this space
+    if (K.off) for (const l of await q(`SELECT l.id, l.user_out, l.creator FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [spaces, K.off])) {
       const c = N(l.user_out); if (!name.has(c)) continue;
       const can = await readsOf(N(l.creator)); if (!st.keepers.some(k => can.has(k))) continue;
       off.set(c, [...(off.get(c) || []), N(l.id)]);
@@ -1343,11 +1343,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const cellOf = (o, chan) => { const c = byName.get(chan); if (!c) return { na: '' }; const s = set.get(o.id + '|' + c), rule = ruled(o, c);
       return s && s.kind === 'na' ? { na: 'set', rule } : s && s.kind === 'yes' ? { na: '', forced: true, rule } : { na: rule ? 'rule' : '', rule }; };
     const offNames = new Set([...off.keys()].map(c => name.get(c)));
-    return { K, project, projects, byName, name, first, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
+    return { K, space, spaces, byName, name, first, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
   }
   /* Tasks from what needs attention. Each task Channels makes is a post that references @todo, @ChannelTask, its property and
-     its channel, written by the member and given to them (_@), in their Channels project in Tasks (a user under @workspace,
-     listed under @ChannelTaskProjects), private to that project. A task is open until its state is one @CompletedTasks lists
+     its channel, written by the member and given to them (_@), in their Channels space in Tasks (a user under @Space,
+     listed under @ChannelTaskSpaces), private to that space. A task is open until its state is one @CompletedTasks lists
      (Finished, Cancelled); while one is open for a property and a channel, no other is made for them. */
   // this member's open Channels tasks, by property id|channel id → hashtag
   async function chanTasks(me, K, props, chans) {
@@ -1383,7 +1383,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const asCounted = (at, ahead) => !at || at.state === 'live' ? at : ahead ? { ...at, state: 'live', why: 'ahead', ahead }
     : at.pms && String(at.pms).split(',').every(w => means('never', w, true)) ? { ...at, unset: true } : at;
   // The score: of the cells that count on the properties that count, how many are live. A cell counts where its channel
-  // is not unticked for the project and it is not N/A; one the property is not connected to is missing, and counts against.
+  // is not unticked for the space and it is not N/A; one the property is not connected to is missing, and counts against.
   // { total, of, each: property id → { live, need, missing, cells: name → { counts, na, forced, rule } } }
   function grade(st, plan, props, units, ahead = new Map()) {
     const each = new Map(), names = new Set();
@@ -1466,7 +1466,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
           takes: takes.length ? takes : undefined, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
       tucked, rows };
   }
-  // A channel ticked or unticked for the project a member is in, and the override of many cells at once, by a member signed in on
+  // A channel ticked or unticked for the space a member is in, and the override of many cells at once, by a member signed in on
   // the site (server.js): { do: 'activate', channel: id, on, confirmed } or { do: 'cells', cells: [{ listing: handle, channel: id
   // }], set: 'auto' | 'na' | 'counts', confirmed }. What takes something back (a channel unticked, an override taken away) is
   // confirmed in a second step; an override is taken back by voiding every link that set it.
@@ -1648,7 +1648,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { ok: true, ...(await licensing.sync(site, me)) };
   }
   // The resets asked for, made into tasks by themselves: every cell that counts and needs a reset, with no task open for it,
-  // given to the member in their Channels project as the Needs attention window makes them. Run after the live pages are read.
+  // given to the member in their Channels space as the Needs attention window makes them. Run after the live pages are read.
   async function resetTasks(site, me) {
     const { r, st } = await begin(me);
     if (!st || !(await ensure(st, ['listings'], 60000))) return { made: 0 };
@@ -1672,10 +1672,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
       may.only(props);      // a channel is counted, or not, for every property at once
       const want = body.on === true || body.on === 'true';
-      if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.project, cid, [K.off]))])) rows.push({ t: VOID, d }); }
+      if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.space, cid, [K.off]))])) rows.push({ t: VOID, d }); }
       else {
         if (body.confirmed !== true) throw new Say(Sx('SayTurningAChannelOffIsConfirmedInASecondStep', "Turning a channel off is confirmed in a second step"));
-        if (!plan.off.has(cid)) rows.push({ t: K.off, a: plan.project, b: cid });
+        if (!plan.off.has(cid)) rows.push({ t: K.off, a: plan.space, b: cid });
       }
       said = { channel: plan.name.get(cid), on: want };
     } else if (body.do === 'cells' || body.do === 'cell') {
@@ -1720,7 +1720,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, v: x.v ?? null })))]);
     });
-    log('[portfolio] member ' + me.id + (body.do === 'activate' ? ' turned channel ' + said.channel + ' ' + (said.on ? 'on' : 'off') + ' for project ' + plan.project : ' set ' + said.changedCells + ' cells to ' + said.set) + ' in ' + rows.length + ' chains');
+    log('[portfolio] member ' + me.id + (body.do === 'activate' ? ' turned channel ' + said.channel + ' ' + (said.on ? 'on' : 'off') + ' for space ' + plan.space : ' set ' + said.changedCells + ' cells to ' + said.set) + ' in ' + rows.length + ' chains');
     return { ok: true, changed: rows.length, ...said };
   }
   // The cells that need attention, made into tasks: { cells: [{ listing: handle, channel: id }] }. One already open for a
@@ -1729,7 +1729,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const inert = t => String(t || '').replace(/[\r\n]+/g, ' ').replace(/([@#])/g, '$1⁠').trim().slice(0, 120);      // a name from a PMS names nobody and makes no post
   async function chanTasksMake(site, me, plan, props, units, body) {
     const K = plan.K;
-    if (!tasks || !newTeam || !K.task || !K.projects || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "Tasks are not set up for Channels on this ledger yet"));
+    if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "Tasks are not set up for Channels on this ledger yet"));
     const list = Array.isArray(body.cells) ? body.cells : [];
     if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make tasks of first"));
     if (list.length > MOST_TASKS) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more tasks than one go makes: {} at most", MOST_TASKS));
@@ -1745,8 +1745,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       todo.push({ o, cid, name, need });
     }
     if (!todo.length) return { ok: true, made: 0, had, fine };
-    // the member's Channels team: theirs, listed under @ChannelTaskProjects and still a team; made the first time
-    const every = (await teams.now()).byId, [mine] = await q(`SELECT u.id, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} AND u.id = ANY($4::bigint[]) ORDER BY l.id LIMIT 1`, [K.projects, me.id, INCLUDE, [...every.keys()]]);
+    // the member's Channels space: theirs, listed under @ChannelTaskSpaces and still a space; made the first time
+    const every = (await spaces.now()).byId, [mine] = await q(`SELECT u.id, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} AND u.id = ANY($4::bigint[]) ORDER BY l.id LIMIT 1`, [K.spaces, me.id, INCLUDE, [...every.keys()]]);
     const [who] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
     if (!who) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     let ws = mine ? mine.handle : '';
@@ -1755,10 +1755,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';
-      const made = await newTeam(site, me, { name: Sx('SayChannels', "Channels"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "Tasks from the Channels app: each a listing that needs attention on a channel, given to whoever made it.") });
+      const made = await newSpace(site, me, { name: Sx('SayChannels', "Channels"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "Tasks from the Channels app: each a listing that needs attention on a channel, given to whoever made it.") });
       ws = made.handle;
       const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [ws]);
-      if (u) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, K.projects, N(u.id)]);
+      if (u) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, K.spaces, N(u.id)]);
     }
     const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[K.task, ...new Set(todo.map(t => t.cid))]])).map(u => [N(u.id), u.handle]));
     let made = 0;
@@ -1770,11 +1770,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live rating cannot be read: add the address in Channels.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
         n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in Channels if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
       const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), '_@' + who.handle].join('\n');
-      await tasks.create(site, me, { text, private: true, workspace: ws, importing: !!me.admin });
+      await tasks.create(site, me, { text, private: true, space: ws, importing: !!me.admin });
       made++;
     }
     log('[portfolio] member ' + me.id + ' made ' + made + ' Channels tasks in @' + ws + ' (' + had + ' open already)');
-    return { ok: true, made, had, fine, workspace: ws };
+    return { ok: true, made, had, fine, space: ws };
   }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
@@ -1827,7 +1827,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   // for the health page and the log: how much is kept, never what
   /* ---------- what making a booking needs (apps/3900264.reserve.js) ---------- */
-  // Of what a member's connections brought in, in the project they are in: every listing with the connections that keep it
+  // Of what a member's connections brought in, in the space they are in: every listing with the connections that keep it
   // and the owners it names; one booking opened, to make another like it; one person; and the bookings the ledger holds on
   // a listing over some nights. { none } with nothing to read, { loading } while it is still being read after `wait`.
   async function forBooking(me, wait = 20000) {
@@ -1854,9 +1854,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     };
   }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  // what was read of who reads which connections, forgotten when a workspace changes (apps/3900164.js tells)
+  // what was read of who reads which connections, forgotten when a space changes (apps/3900164.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
-  // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
+  // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
   return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };

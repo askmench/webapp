@@ -288,7 +288,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
   });
 
   await test('what the import reads of the task engine is what it asked the ledger for', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.workspace, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
+    const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
     assert.deepStrictEqual([...new Set([...src.matchAll(/\bat\.extra\.(\w+)/g)].map(m => m[1]))].filter(k => !asked.includes(k)), []);
   });
 

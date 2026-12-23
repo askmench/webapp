@@ -104,7 +104,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     assert.deepStrictEqual([...(await w.uses.said('twilio', [HOME, GENIE]))], []);
   });
 
-  await test('only a connection an administrator made, that imports for a workspace, serves a site', async () => {
+  await test('only a connection an administrator made, that imports for a space, serves a site', async () => {
     const theirs = { id: 9003, handle: 'GuestTwilio', name: 'Guest Twilio', creator: GUEST, company: 77 }, loose = { id: 9004, handle: 'LooseTwilio', name: 'Loose Twilio', creator: SHERVIN, company: 0 };
     const w = world({ conns: { twilio: [theirs, loose], AWS: [AWS] } });
     for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), pub.Say, /an administrator made/);
