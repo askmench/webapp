@@ -29,9 +29,7 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ sources: [],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { note: 'SeeYourWorkByItsDate', was: ' and changes several at once.', now: ' and changes several at once. You change a title right where it stands in the list, and what you choose for one task stays for the next.' }
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
