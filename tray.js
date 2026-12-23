@@ -34,13 +34,7 @@ module.exports = {
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'Distill', was: 'and a fact or a decision is told to your AIs as memory.', now: 'and a fact or a decision is told to your AIs as memory. It also names the people, places and things in it: tick one, and it is the source Mench has of it already or a new one, and what you keep references it.' },
-    { note: 'SeeWhatWorksToday', was: 'What this page describes is live, and Test Cases checks every fifteen minutes that it still works.',
-      now: 'What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing a note, giving a task. When something stops working, the administrators get an email.' },
-    { note: 'SayHowItAnswers', was: 'It holds for that one note, over your AI Settings.',
-      now: 'It holds for that one note, over your AI Settings. With no model named, your Default AI answers.' },
-    { note: 'ChooseYourReaders', was: 'Only this team leaves out the people of the teams under it. Your next note starts with the same choice.',
-      now: 'Only this team leaves out the people of the teams under it. With Public, for a team, everyone can read it and it belongs to that team. Your next note starts with the same choice, on every device.' }
+    { handle: 'Distill', was: 'and a fact or a decision is told to your AIs as memory.', now: 'and a fact or a decision is told to your AIs as memory. It also names the people, places and things in it: tick one, and it is the source Mench has of it already or a new one, and what you keep references it.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [

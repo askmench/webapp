@@ -148,10 +148,11 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, born, mayOpen, LIMIT
     return out;
   }
   const forget = me => { if (me) projKept.delete(me.id); else projKept.clear(); };
-  // the platform's own team, whose skills are what the core engine works by: for everyone to read, run by the administrators
+  // the platform's own team, whose skills are what the core engine works by: for everyone to read, run by the administrators. What
+  // the site wrote in its own name is among them, as the engine reads it (skills.js)
   async function coreTeam(me) {
     const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]) : [];
-    return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: !!me.admin, runners: new Set([...admins].map(N)), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
+    return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: !!me.admin, runners: new Set([...[...admins].map(N), id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
   }
 
   /* Every post that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,

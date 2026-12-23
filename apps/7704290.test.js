@@ -69,9 +69,9 @@ t('its scope: every property where it names none, the ones it names, and the uni
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
-const SKILL = 7704290, OLD = 42496, PROJECT = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777;
+const SKILL = 7704290, OLD = 42496, PROJECT = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, MENCH = 2738;
 // posts: id → { hashtag, body, creator }, links: [post, type, user, value] and [post, NEXT, post]
-function ledger({ loop = false } = {}) {
+function ledger({ loop = false, core = false } = {}) {
   const posts = new Map(), links = [], leads = [];
   const add = (id, hashtag, creator, body, refs = [], next = []) => { posts.set(id, { id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, user, value = null] of refs) links.push({ post_in: id, type, user_in: user, value }); for (const to of next) leads.push({ post_in: id, post_out: to }); };
   // written by who runs the project, for every property, and one for a property; the first leads to the second
@@ -89,7 +89,10 @@ function ledger({ loop = false } = {}) {
   add(109, 'Mention', 1, 'About skills\n@Skills are great', [[MENTION, OLD, 'are great']]);
   // a loop that is a skill as well: it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
   if (loop) add(110, 'NextPayroll', 1, 'Add the next payroll period\n@Loops 7 8 * * *\n@Payroll\n;@Shervin\n@Skill', [[MENTION, LOOPS, '7 8 * * *'], [MENTION, PAYROLL], [ONLY, 1], [MENTION, SKILL]]);
+  // what the site works by: written by an administrator, by the site in its own name, and by somebody who may not
+  if (core) for (const [id, tag, by] of [[201, 'AnswerInIdeas', 1], [202, 'GoOnWithATalk', MENCH], [203, 'MyOwnRule', 555]]) add(id, tag, by, tag + '\nWhenever.\n\nSo.\n@Skill\n@MENCH', [[MENTION, SKILL], [MENTION, MENCH]]);
   const users = new Map([[LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
+  if (core) users.set(MENCH, { handle: 'MENCH', name: 'MENCH' });
   const q = async (sql, args) => {
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.posts p\s+WHERE p\.body IS NOT NULL AND p\.id IN/.test(sql)) return [...posts.values()].filter(p => links.some(l => l.post_in === p.id && args[0].includes(l.user_in) && l.type === args[1] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
@@ -102,17 +105,17 @@ function ledger({ loop = false } = {}) {
   };
   return { q, posts };
 }
-function app({ loop = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q } = ledger({ loop }), wrote = [];
+function app({ loop = false, core = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+  const { q } = ledger({ loop, core }), wrote = [];
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../teams').stub([{ id: PROJECT, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
-  const teamsApp = { among: async ids => new Set(ids.filter(id => [PROJECT, OTHER].includes(id))), mine: async m => [{ id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [1], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
+  const teamsApp = { among: async ids => new Set(ids.filter(id => [PROJECT, OTHER, MENCH].includes(id))), mine: async m => [{ id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [1], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
       , { id: 501, handle: 'Empty', name: 'Empty', cover: '', runs: true, runners: [1], members: [], connections: [] }] };
   const pms = { engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
-  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS }) };
+  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, ...(core ? { mench: MENCH } : {}) }) };
   // what a limited post opens to: the people placed under the project (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
-  const a = make({ q, pool: {}, pub, pms, teamsApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
+  const a = make({ q, pool: {}, pub, pms, teamsApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set(core ? [1] : []) });
   return { a, wrote };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -125,6 +128,11 @@ t('every post that references @Skill or @Skills on a line of its own is a skill;
   assert.deepStrictEqual(by.LateCheckout.projects, [PROJECT]);
   assert.deepStrictEqual(by.S3d19ce333b2a7e.limits, [CONN]);
   assert.ok(by.LateCheckout.limited && !by.StrangerSkill.limited);
+});
+t('what the site works by is listed whole: what an administrator wrote, and what the site wrote in its own name', async () => {
+  const { a } = app({ core: true }), r = await a.page(ME, { project: 'MENCH' });
+  assert.ok(r.core && r.project === 'MENCH');
+  assert.deepStrictEqual(r.skills.map(s => [s.tag, s.by.handle]), [['GoOnWithATalk', 'MENCH'], ['AnswerInIdeas', 'Shervin']], 'and nobody else\'s');
 });
 t('the page of a project: its skills in force and what its own people wrote, never a stranger\'s or another project\'s', async () => {
   const { a } = app(), r = await a.page(ME, {});
