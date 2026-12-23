@@ -41,15 +41,6 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.deepStrictEqual(await menu.list(async () => []), [], 'a ledger without the list has no menu of its own');
   });
 
-  await test('an entry that is no app and has no part of the menu leads to the note born with its name, whatever both are called now', async () => {
-    const row = (id, handle, born, app, value = null) => ({ id, handle, name: handle, cover: '', about: '', value, born, members: false, gated: false, app });
-    const rows = [row(5, 'tasks', 'tasks', true), row(6, 'Info', 'about', false), row(7, 'MyProfile', 'myprofile', false, 'profile'), row(8, 'Nothing', 'nothing', false)], looked = [];
-    const list = await menu.list(async (sql, params) => /min\(u\.id\)/.test(sql) || /AS live/.test(sql) ? params[0].map(h => ({ id: h.replace('@', '') === 'leftmenu' ? 77 : 78, born: h.replace('@', ''), live: true }))
-      : /min\(bc\.post_in\)/.test(sql) ? (looked.push(...params[0]), [{ line: '#about', id: 900 }, { line: '#tasks', id: 901 }]) : /SELECT id, hashtag FROM mench\.posts/.test(sql) ? [{ id: 900, hashtag: 'AboutMench' }] : rows);
-    assert.deepStrictEqual(list.map(e => [e.handle, e.note]), [['tasks', ''], ['Info', 'AboutMench'], ['MyProfile', ''], ['Nothing', '']]);
-    assert.deepStrictEqual(looked, ['#about', '#nothing'], 'a note that has the name of an app, or of the part that stands for the profile, changes nothing');
-  });
-
   // A site's Default Left Menu, checked in its profile: read from the site's follows and blocks, and saved as follows and
   // blocks. A fake ledger: the list under @LeftMenu, the site's links, and what is written.
   const FOLLOW = 30, BLOCK = 31, VOID = 44395, SITE = 500;
@@ -112,6 +103,11 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.deepStrictEqual(got.filter(o => o.on).map(o => o.name), ['Listings', 'Search', 'Payroll']);
     const d = await menu.siteDefault(run, SITE);
     assert.deepStrictEqual([d.user.id, d.apps.map(a => [a.id, a.born, a.num]), [...d.widgets]], [600, [[9, 'listings', 1], [5, 'search', 2]], [[71, { on: true, num: 1000, link: '203' }]]]);
+  });
+
+  await test('a source that an app opens stands under the site\'s menu as well, and is no app of it (pins.js)', async () => {
+    const { run } = ledger(links, { id: 600, rows: [{ id: 201, user_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, user_out: 40, num: 2, value: 'pin @45', born: 'crew' }] }), d = await menu.siteDefault(run, SITE);
+    assert.deepStrictEqual([d.apps.map(x => x.id), d.widgets.size], [[9], 0]);
   });
 
   await test('the widgets as a site has them: its choice of on or off and its order, the rest as everyone has them', async () => {

@@ -8,6 +8,7 @@
 //     @PersonalLeftMenus  ->  the member's menu for one site   (what it is)
 //     the site's user     ->  the member's menu                (where it is used)
 //     the member's menu   ->  an app, num 1 .. n               (its entries, in order)
+//     the member's menu   ->  a note or a source that an app opens, its num its place among them   (pins.js)
 //
 // Until a member saves one, they have the site's menu, and the window opens on that menu so they start from it. A menu
 // that is emptied ("Use the site's menu") is the site's menu again; its user stays, ready for the next one they make.
@@ -34,7 +35,7 @@ const titleOf = (site, me) => (String(me.name || me.handle || '').replace(/\s+/g
 // An entry of the menu has no such value, which is how the two are told apart.
 const STATE = ['on', 'off'], isState = r => STATE.includes(String(r.value || ''));
 
-module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () => {}, widgets = async () => [], pins = null }) => {
+module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () => {}, widgets = async () => [], pins = null, opened = null }) => {      // opened: the apps that stand there with what they open on (pins.js)
   // the user that holds this member's menu on this site: written by the member, under @PersonalLeftMenus and under the site
   async function holder(run, site, me) {
     const kind = N(await born.idOf(run, KIND).catch(() => 0)) || 0;
@@ -45,7 +46,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       WHERE u.creator = $3 ORDER BY u.id LIMIT 1`, [kind, N(site.id), N(me.id), INCLUDE]);
     return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
   }
-  const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [id, INCLUDE]);
+  const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} AND coalesce(l.value, '') NOT LIKE 'pin %' ORDER BY ${ledgerOrder.UNDER('l')}`, [id, INCLUDE]);
   const shown = a => ({ born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, num: a.num ?? undefined, featured: a.featured || undefined });      // featured: its place on @FeaturedApps, which the editor lists first
   // the member's menu on this site as the ledger holds it: { kind, user, rows: its links in order }
   const held = (site, me) => made('the menu of ' + N(me.id) + ' on ' + N(site.id), async () => { const h = await holder(q, site, me); return { ...h, rows: h.user ? await entries(q, h.user.id) : [] }; });
@@ -75,6 +76,12 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     return once.length ? once.map(shown) : null;
   }
 
+  // the apps that stand in the member's menu on this site with a note or a source to open on, each as the page draws it, with its place
+  async function apart(site, me) {
+    if (!opened || !me || me.viaKey || !site) return [];
+    const { user } = await held(site, me); return user ? opened.drawn(await opened.under(q, user.id), me) : [];
+  }
+
   // What the window opens with: the member's own menu if they have one, the user that holds it, what it would be named,
   // and every app that can be added.
   async function read(site, me) {
@@ -88,7 +95,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
   }
 
   // Save: body.items, everything in the menu in the order wanted: "@handle" for an app or a pinned user, "#hashtag" for a
-  // pinned post, with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as before; or body.reset,
+  // pinned post, and either with the app that opens it after it ("#about @Documents"), with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as before; or body.reset,
   // to have the site's menu again. A place in the order is one number over apps and pins alike. body.widgetOrder, the
   // handles of the widgets in the order wanted: each is then written under the menu with its place where that differs from
   // what the member has, or from what everyone has. A reset takes the member's widgets back too (which are on, and their
@@ -99,9 +106,9 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     if (!me || me.viaKey) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     const can = await offer(site, me), byHandle = new Map(can.map(a => [String(a.handle).toLowerCase(), a]));
     const whole = !body.reset && Array.isArray(body.items), all = whole ? body.items.slice(0, 200).map(x => String(x || '').trim()).filter(Boolean) : [];
-    const place = new Map(), pinned = [];                      // where each app stands in the whole order; the users and posts pinned, with theirs
+    const place = new Map(), pinned = [], theirs = [];         // where each app stands in the whole order; the users and posts pinned, with theirs; and those an app opens
     all.forEach((x, i) => { const post = x.startsWith('#'), name = x.replace(/^[@#]/, ''), h = name.toLowerCase();
-      if (!post && byHandle.has(h)) place.set(h, i + 1); else pinned.push({ kind: post ? 'post' : 'user', name, num: i + 1 }); });
+      if (/\s/.test(x)) theirs.push({ text: x, num: i + 1 }); else if (!post && byHandle.has(h)) place.set(h, i + 1); else pinned.push({ kind: post ? 'post' : 'user', name, num: i + 1 }); });
     const asked = body.reset ? [] : whole ? [...place.keys()] : (Array.isArray(body.apps) ? body.apps : []).map(h => String(h || '').replace(/^@/, '').toLowerCase()).filter(Boolean);
     if (!body.reset) {
       if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrRestoreTheDefaul8h4d', "Add at least one app to your menu, or restore the default menu"));
@@ -118,6 +125,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     const named = Array.isArray(body.widgetOrder) && !body.reset ? body.widgetOrder.slice(0, 200).map(h => String(h || '').replace(/^@/, '').toLowerCase()) : null;
     const seq = named ? [...new Set(named)].map(h => every.find(w => String(w.handle).toLowerCase() === h)).filter(Boolean) : null;
     if (seq) for (const w of every) if (!seq.includes(w)) seq.push(w);
+    const apps = opened ? await Promise.all(theirs.map(async x => ({ ...(await opened.read(x.text, me)), num: x.num }))) : [];
     let made = false, chains = 0, user;
     await together(pool, async run => {
       const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
@@ -131,7 +139,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       const moves = (seq || turned).map(w => { const had = states.find(r => N(r.user_out) === w.id), t = turned.find(x => x.id === w.id);
         const to = t ? !!t.to : had ? String(had.value) === 'on' : w.on, std = WIDGETS_FROM + every.findIndex(x => x.id === w.id), num = seq ? WIDGETS_FROM + seq.indexOf(w) : had && had.num !== null && had.num !== undefined ? N(had.num) : std;
         return { ...w, to, num, had, changed: had ? (String(had.value) === 'on') !== to || N(had.num) !== num : to !== w.on || num !== std }; }).filter(w => w.changed);
-      if (!user && (want.length || moves.length)) {
+      if (!user && (want.length || moves.length || apps.length)) {
         const name = titleOf(site, me), handle = await freeHandle(run, name);
         const id = await add(USER, { value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe left menu of @' + me.handle + ' on ' + (site.host || site.name) + ': the apps placed under it, in the order of their numbers. Made and changed from the cog at the foot of the open menu.' });
         await add(INCLUDE, { user_in: at.kind, user_out: id });
@@ -151,6 +159,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
         // the default menu again: the member's own choice of widgets is taken back with their apps
         if (body.reset) for (const r of states) { await add(VOID, { voids: N(r.id) }); chains++; }
       }
+      if (whole && opened && user) chains += await opened.place(run, { domain: N(site.id), by: N(me.id), menu: user.id, wanted: apps, me });
       // the users and posts pinned among the apps: each keeps its place in the one order (server.js writes the pins)
       if (whole && pins) chains += await pins(run, site, me, pinned);
     });
@@ -159,7 +168,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     return { ok: true, chains, made: made || undefined, user: user ? { handle: user.handle, name: user.name } : null, own: want.length ? want.map(shown) : null };
   }
 
-  return { own, read, save, holder, chosen, placed, inOrder };
+  return { own, apart, read, save, holder, chosen, placed, inOrder };
 };
 module.exports.KIND = KIND;
 module.exports.titleOf = titleOf;

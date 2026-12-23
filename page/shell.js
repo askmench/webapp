@@ -7,9 +7,6 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
-    // an entry of the left menu that is a note and no app (About) leads to that note as a document, and so does its bare address
-    const noted = second ? null : (LEDGER.leftMenu || []).find(e => e.note && spelled === '/' + String(e.handle).toLowerCase());
-    if (noted) { history.replaceState(null, '', noted.href + location.search + location.hash); return ['doc', noted.href.split('/')[2]]; }
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of a note: with none named, the Apps page asks which
     for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
     if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents' old address still leads to it
@@ -159,8 +156,10 @@
     const opens = e => !!e.page || Object.values(APP_VIEWS).some(v => String(v).toLowerCase() === e.key);      // a page of its own that a menu can lead to
     const ledgers = listed.some(e => plain(e) && !e.says.follow && opens(e));
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
-    // the open page: the entry that leads to its address (an app, a pin, the member's own profile, a note such as About), or to its app
-    const openAt = decodeURIComponent(location.pathname).toLowerCase(), isCur = e => e[0] === name || String(e[0]).toLowerCase() === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]);
+    // the open page: the entry that leads to its address (an app, a pin, the member's own profile), or to its app. An app that is open on
+    // something, where the menu holds it with that (Tasks with one space), is that entry and not the app's own
+    const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), onIt = () => !!location.search && all.some(e => at(e) === whole);
+    const isCur = e => onIt() ? at(e) === whole : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]);
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry
@@ -180,8 +179,8 @@
        the ledger has them. An entry keeps what the ledger's own list calls it here. */
     const own = ME && ME.menu && Array.isArray(ME.menu.own) && ME.menu.own.length ? ME.menu.own : null;
     // a pinned user is its picture and name, a pinned post its hashtag (the picture of the AI app it references, where it
-    // references one); each stands in the menu where the member put it, among the apps
-    const pinned = o => [o.href, '', o.pin === 'user' ? 'user' : 'hashtag', o.pin === 'post' ? o.hashtag : o.name, o.pin === 'user' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
+    // references one), and one that an app opens the picture of that app; each stands in the menu where it was put, among the apps
+    const pinned = o => [o.href, '', o.pin === 'user' ? 'user' : 'hashtag', o.pin === 'post' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'user' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     if (own) {
       menu = own.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
       all = [...menu, ...(mine ? [mine] : [])];
@@ -205,13 +204,17 @@
         menu = menu.map((e, i) => [rank(e, i), e]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
         all = [...menu, ...(mine ? [mine] : [])];
       }
+      // the apps the site put in it with what they open on (Documents with #about): each at its place, and one with none after the entries
+      const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && (!o.gated || (ME && ME.admin)));
+      for (const o of stand) menu.splice(o.num ? Math.min(o.num - 1, menu.length) : menu.length, 0, pinned(o));
+      if (stand.length) all = [...menu, ...(mine ? [mine] : [])];
     } else {
       const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
       menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
       all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     }
-    // with the site's menu, a member's pins come after its entries
-    const loose = !own && ME && ME.menu && Array.isArray(ME.menu.pins) ? ME.menu.pins.map(pinned) : [];
+    // with the site's menu, a member's pins come after its entries, but for one the site has in it
+    const loose = !own && ME && ME.menu && Array.isArray(ME.menu.pins) ? ME.menu.pins.map(pinned).filter(e => !menu.some(x => at(x) === at(e))) : [];
     if (loose.length) { menu = [...menu, ...loose]; all = [...all, ...loose]; }
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
@@ -230,8 +233,9 @@
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
-    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin ? '<b class="mnum">' + n(e[6].count || 0) + '</b>' : '<b class="mnum" data-mnum hidden></b>';
-    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
+    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => !e[6] || !e[6].pin ? '<b class="mnum" data-mnum hidden></b>' : e[6].app ? '' : '<b class="mnum">' + n(e[6].count || 0) + '</b>';
+    const tip = e => e[6] && e[6].app ? ' title="' + Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) + '"' : '';      // which app opens it
+    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
     const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
     /* The bar at the foot of a phone is the left menu. First, and always there, the button that writes a post, "in a

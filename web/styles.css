@@ -4007,6 +4007,14 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .lme .lmer:hover .winfo { opacity: .85; }
 .lme .lmer .winfo:hover, .lme .lmer .winfo:focus-visible, .lme .lmer .winfo[aria-expanded="true"] { opacity: 1; }
 .lme .mmfound .lmer { cursor: pointer; }      /* a press anywhere on the row adds it, as its plus does */
+/* a pinned source or note says which app opens it, chosen there; and an app that opens one asks for it above what is found */
+.lme .lmer:has(.lmeopen) { grid-template-columns: 18px minmax(0, 1fr) auto 20px auto; }
+.lme .lmeopen { max-width: 116px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; text-overflow: ellipsis; cursor: pointer; }
+.lme .lmer:hover .lmeopen, .lme .lmeopen:focus-visible { color: var(--ink); }
+.lme .lmeopen option { background: var(--bg); color: var(--ink); }
+.lme .lmeask { display: flex; align-items: center; gap: 8px; padding: 6px 6px 8px 16px; font-size: 13.5px; }
+.lme .lmeask span { flex: 1; min-width: 0; }
+.lme .lmeask .cvi, .lme .lmeask .ic { width: 16px; height: 16px; }
 /* a row that can be moved: a mouse takes hold anywhere on it, and the dots at its left edge say that it can */
 .lme .lmelist .lmer, .lme .lmewl .lmer { cursor: grab; user-select: none; -webkit-user-select: none; }
 .lme .lmegrip { position: absolute; left: 0; top: 0; width: 16px; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
@@ -4042,6 +4050,8 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 /* under a finger a row is taller, the same in all three columns, and its grip and its buttons are large enough to press */
 @media (pointer: coarse) {
   .lme .lmer { grid-template-columns: 20px minmax(0, 1fr) 28px auto; height: 32px; padding-left: 24px; font-size: 14.5px; line-height: 32px; }
+  .lme .lmer:has(.lmeopen) { grid-template-columns: 20px minmax(0, 1fr) auto 28px auto; }
+  .lme .lmeopen { height: 28px; }
   .lme .lmegrip { width: 24px; }
   .lme .lmegrip::before { left: 8px; }
   .lme .lmer .winfo, .lme .lmer .tdots { width: 28px; height: 28px; }

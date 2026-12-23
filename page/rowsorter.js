@@ -28,7 +28,7 @@
       if (g.moved) moved(g.ol); };
     root.addEventListener('pointerdown', e => { if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const li = sortable(e.target); if (!li) return; const g = e.target.closest(grip);
-      if (!g && (e.pointerType !== 'mouse' || e.target.closest('button, a, input'))) return;
+      if (!g && (e.pointerType !== 'mouse' || e.target.closest('button, a, input, select'))) return;
       const ol = li.parentNode;
       drag = { li, ol, id: e.pointerId, y0: e.clientY, y: e.clientY, on: false, moved: false, raf: 0, box: ol.scrollHeight > ol.clientHeight + 1 ? ol : (box ? box(ol) : ol) };
       if (e.pointerType !== 'mouse') { try { ol.setPointerCapture(e.pointerId); } catch (err) { /* the finger is gone already */ } } });

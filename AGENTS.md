@@ -6,9 +6,10 @@ in full, and how it sits on the ledger is in `apps/<id>.md`, beside its code; wh
 
 ## What Mench is
 
-An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **Its About page,
-https://mench.com/about, is the full account**: a tree of notes on the ledger that says what Mench is, how the protocol
-works, how to use it and how to build on it, shown by the app Documents. A program or an AI model reads the same notes as
+An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **The note `#about`,
+https://mench.com/about, is the full account**: the top of a tree of notes on the ledger that says what Mench is, how the
+protocol works, how to use it and how to build on it. The app Documents shows the whole tree as one document, at
+https://mench.com/documents/about. A program or an AI model reads the same notes as
 plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Any note has such a text (`/Hashtag.md`),
 and so has any source (`/@Handle.md`). Read it before the
 code; what follows here is only what someone changing the code needs on top of it.
@@ -120,6 +121,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `leftmenu.js` the left menu: the users the ledger places under `@LeftMenu`.
 - `mymenu.js` a member's own left menu on a site.
+- `pins.js` an app that stands in a left menu with the note or the source it opens on: Documents with `#about`, Tasks with one space.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
 - `menucount.js` the number beside each entry of the left menu.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New Note window (a tree), and every row of tabs,
@@ -304,8 +306,9 @@ sort a menu on the ledger, rename an entry or take one out, and every page follo
 ### Changing About
 
 About is where every person and every bot is sent (`/about`, `/about.md`, `/llms.txt`), so it is kept up to date with the
-code: a change that adds or ends something a member can do is said there the same day. It is no page and no file. It is
-the note `#about` on mench.com and the notes it leads to, shown by the app Documents (`apps/44348.js`).
+code: a change that adds or ends something a member can do is said there the same day. It is no app, no page of the code's and
+no file. It is the note `#about` on mench.com, at its own address like any note, and the notes it leads to. The app Documents
+(`apps/44348.js`) shows them all as one document at `/documents/about`, which is what the left menu of mench.com opens.
 
 - **To change what it says**, edit that note on mench.com, like any note. About follows at once.
 - **To add to it**, write a note titled by its intention and lead to it from the branch it belongs to, on a line of its

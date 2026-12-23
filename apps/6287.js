@@ -1,7 +1,7 @@
 // App 6287 on mench.com: the App Store (@apps).
 // Every app the ledger lists under @apps, with how each stands: live, in the making, or for administrators.
 'use strict';
-const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
 const Sx = require('../say');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
@@ -21,6 +21,25 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     tasks: '/tasks?task={post}', loops: '/loops?loop={post}',
     // and Domains, which asks for nothing: a note that names it leads to the maker of a site (the note #ConnectYourDomain does)
     domains: '/domains?from={post}' };
+  // an address of this code's as the site has it now: an app's page is at the handle the ledger gives the app today
+  const spelled = (to, b, handle) => to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(handle).toLowerCase());
+  /* An app opened on one note or one source, as a left menu pins it (pins.js): Documents on #about, Tasks on one space. By the handle each
+     was born with: its address with a note (`post`: said above, where it is not here) and with a source (`user`).
+       needs   what the note references for it, by the handle that was born with, where not every note will do
+       only    'space': a source that is a space its reader opens. 'person': one that is a member. 'sheet': a note whose sheet they may open */
+  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, loops: { needs: 'Loops' }, tasks: { needs: 'ToDo', user: '/tasks?ws={user}', only: 'space' },
+    workspaces: { user: '/workspaces?space={user}', only: 'space' }, messages: { user: '/messages/{user}', only: 'person' },
+    context: { post: '/context/%23{post}', user: '/context/{user}' }, history: { post: '/history?post={post}', user: '/history?user={user}' } };
+  // They are read with what the ledger says of each: { id, handle, name, cover, about, on: { post, user }, needs: an id, only, asks: it opens on something or not at all, members, gated }
+  const opensOn = () => made('the apps that open on a note or a source', async () => {
+    const lists = await born.idsOf(q, [...Object.keys(OPENS_ON), ...Object.values(OPENS_ON).map(o => o.needs).filter(Boolean), 'RequireMemberApps', 'HiddenApp', 'HiddenApps']), of = new Map(Object.keys(OPENS_ON).map(b => [Number(lists[b]) || 0, b]));
+    const under = id => `EXISTS (SELECT 1 FROM mench.links x WHERE x.user_in = ${Number(id) || 0} AND x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL)`;
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${under(lists.hiddenapp)} OR ${under(lists.hiddenapps)} AS hidden,
+        EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
+      FROM mench.users u WHERE u.id = ANY($1::bigint[]) ORDER BY lower(u.name)`, [[...of.keys()].filter(Boolean)]);
+    return new Map(rows.filter(r => !r.hidden).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], post = o.post || APP_OPEN[b], at = to => (to ? spelled(to, b, r.handle) : undefined);
+      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { post: at(post), user: at(o.user) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: APP_STATE[b][1] !== 'self', members: !!r.members, gated: !!r.gated }]; }));
+  });
   // Where each live app that opens on a post opens with one, by the handle the app has today. The page sends a post's
   // reference to one of these apps there, with the post.
   async function appsOnPost() {
@@ -29,7 +48,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
       const r = rows.find(x => Number(x.id) === Number(ids[b] || ids[b.toLowerCase()])); if (!r) continue;
-      out[String(r.handle).toLowerCase()] = to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(r.handle).toLowerCase());      // an address is the app's handle as the ledger spells it today
+      out[String(r.handle).toLowerCase()] = spelled(to, b, r.handle);
       opens.set(Number(r.id), out[String(r.handle).toLowerCase()]);
     }
     // What an app reads beside itself: a user an app holds by a link of the type @AppReads leads to that app too, with the
@@ -135,5 +154,5 @@ address but their user's */
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
     return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
   }
-  return { appsOnPost, APP_STATE, apps };
+  return { appsOnPost, opensOn, APP_STATE, apps };
 };

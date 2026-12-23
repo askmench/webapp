@@ -24,7 +24,15 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    // About is a note and no app (apps/44348.md)
+    { handle: 'LearnMore', was: 'Opens the About page.', now: 'Opens the note that says what Mench is, and every note it leads to, as one document.' },
+    { handle: 'TestAPIDocuments', was: 'the About page as text', now: 'the note #about and all it leads to as text' },
+    // an app stands in a left menu with what it opens on (pins.js)
+    { handle: 'SiteLeftMenus', was: 'are the widgets everyone there has until they choose their own.', now: 'are the widgets everyone there has until they choose their own. A note or a source placed under one stands in that menu with the app that opens it.' },
+    { handle: 'PersonalLeftMenus', was: 'are that member\'s left menu there.', now: 'are that member\'s left menu there. A note or a source placed under one stands in that menu with the app that opens it.' },
+    { note: 'ChooseYourMenu', was: 'with the cog at the foot of the menu.', now: 'with the cog at the foot of the menu. An app can stand there with the note or the source it opens on: Documents with one note, Tasks with one space.' }
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

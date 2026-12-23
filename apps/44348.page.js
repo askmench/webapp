@@ -53,18 +53,16 @@
     docAt.data = d; document.title = (top.title || '#' + d.root) + ' | ' + SITE.name;
     ready = docFollow;
     const ways = d.posts.filter(p => p.depth === 1 && !p.closed), many = d.posts.some(p => p.depth > 1);
-    return head(W('doc'), true, '<a class="btn line small" href="' + (docIsMenu(d.root) ? '/' + esc(docKey(H('Post'))) : '') + '/' + esc(d.root) + '">#' + esc(d.root) + '</a>')
+    return head(W('doc'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>')
       + '<div class="docs' + (tree ? '' : ' one') + '">' + (tree ? docTree(d) : '') + '<article class="doc">'
       + (d.up && d.up.length ? '<p class="dup">' + icon('arrow-up') + d.up.map(u => '<a href="' + urlOf('doc') + '/' + esc(docKey(u.hashtag)) + '#' + esc(d.root) + '">' + esc(u.title || '#' + u.hashtag) + '</a>').join('') + '</p>' : '')
       + d.posts.map(p => {
         if (p.closed) return '<section class="d' + Math.min(p.depth, 3) + '" data-dnote="' + esc(docKey(p.hashtag)) + '"><p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p></section>';
         const body = docBody(p, d), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '" data-dnote="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + (docIsMenu(p.hashtag) ? titleOf(p) : '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>') + '</' + h + '>' + body.html + mediaOf(p, body.media)
+        return '<section class="d' + Math.min(p.depth, 3) + '" data-dnote="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>' + '</' + h + '>' + body.html + mediaOf(p, body.media)
           + (!p.depth && many ? '<ul class="dways">' + ways.map(w => '<li>' + docGo(w, '<b>' + titleOf(w).replace(/<\/?a\b[^>]*>/g, '') + '</b><span>' + esc(docFirst(w)) + '</span>') + '</li>').join('') + '</ul>' : '') + '</section>';
       }).join('') + (d.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondWhatIsShownHere9cym', "The tree goes on beyond what is shown here.") + '</p>' : '') + '</article></div>';
   };
-  // a note an entry of the left menu opens as a document (About): its bare address leads here, so its own page is at the address of the app of notes
-  const docIsMenu = tag => (LEDGER.leftMenu || []).some(e => e.note && docKey(e.handle) === docKey(tag));
 
   /* ---------- the tree beside it ---------- */
   const docEl = tag => document.querySelector('.doc section[data-dnote="' + CSS.escape(docKey(tag)) + '"]');

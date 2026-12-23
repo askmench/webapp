@@ -83,6 +83,15 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     assert.deepStrictEqual(L.state.chains.slice(mid).map(c => [c.user_out, c.num, c.value, !!c.voids]), [[71, 1001, 'off', true]]);
     assert.deepStrictEqual((await m.own(SITE, ME)).map(x => x.handle), ['Search'], 'a widget is never an entry of the menu');
   });
+  await test('an app stands among the others with what it opens on (pins.js): read by its two names, written under the member\'s menu, and drawn from there', async () => {
+    const L = ledger(), said = [], opened = { read: async (text, me) => { said.push([text, me.id]); return { kind: 'post', of: 900, app: 44 }; }, place: async (run, o) => { said.push(o); return o.wanted.length; }, under: async (run, menu) => [menu], drawn: async (rows, me) => [{ pin: 'post', app: 'Documents', num: 2, menu: rows[0], for: me.id }] };
+    const m = mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, widgets: async () => WIDGETS, pins: async (run, site, me, wanted) => { said.push(wanted.map(w => w.name)); return 0; }, opened });
+    assert.deepStrictEqual(await m.apart(SITE, ME), [], 'none until they have a menu here');
+    const r = await m.save(SITE, ME, { items: ['@Search', '#about @Documents', '@tasks', '#other'] }), id = L.state.users[0].id;
+    assert.deepStrictEqual(said, [['#about @Documents', 7], { domain: 50, by: 7, menu: id, wanted: [{ kind: 'post', of: 900, app: 44, num: 2 }], me: ME }, ['other']]);
+    assert.deepStrictEqual((await m.own(SITE, ME)).map(x => [x.handle, x.num]), [['Search', 1], ['tasks', 3]]); assert.strictEqual(r.chains, 6);
+    assert.deepStrictEqual(await m.apart(SITE, ME), [{ pin: 'post', app: 'Documents', num: 2, menu: id, for: 7 }]); assert.deepStrictEqual(await m.apart(SITE, { ...ME, viaKey: true }), []);
+  });
   await test('the default menu restored takes back the member\'s apps and their widgets', async () => {
     const L = ledger(), m = make(L); await m.save(SITE, ME, { items: ['@Search', '@tasks'], widgets: { saved: true }, widgetOrder: ['saved', 'AIChats', 'WhoToFollow', 'TrendingPosts'] });
     assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-'))[0], 'saved+');

@@ -62,7 +62,7 @@ A site's home page is its name, its words, its background and the posts it pins.
 
 - **Give a site this home, or take it away.** On `@HomeTree`'s profile, add the site under it or unlink it (see "Managing by hand"). The change shows within five minutes.
 - **Grow the tree.** Pin posts to the site, or reference more posts from the ones in it. Nothing is drawn that is not a post on the ledger, and a post behind a limit is left out with everything after it.
-- **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button to `/about` says the name of `@LearnMore`. Rename either on the ledger and the page follows.
+- **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button to the document of `#about` says the name of `@LearnMore`. Rename either on the ledger and the page follows.
 - `GET /api/forest` answers the tree for the site asked: `{ roots, posts: { hashtag: { title, text, by, next } } }`.
 
 A reader who asked their device for less motion gets the tree standing still.
@@ -144,6 +144,17 @@ The widgets are the users the ledger lists under `@LeftMenuWidgets` (`widgets.js
 A member pins any user, or any post they can open, under the apps of their own left menu. A pinned user shows its picture, its name and the number of posts it wrote. A pinned post is shown by its hashtag alone, wherever it is pinned, with the number of posts in the tree it leads to. A press opens it. Pins are added in the menu's own window (the cog): search users and posts there, and a pin is saved as it is added; taking one out is asked once more. Twenty-four at the most.
 
 A pin is a link of the hidden type `@MenuPin`: from the user to the member, or from the member at the post. `GET /api/pins` reads them with their counts; `POST /api/pins { add | remove: "@handle" | "#hashtag" }` writes one.
+
+### An app with what it opens on
+
+An app that opens on a note or a source stands in a left menu with that one chosen, so it is one press away: Documents with `#about`, Tasks with one space, Presentation with a note (`pins.js`). It wears the picture of the app and says the hashtag of the note or the name of the source.
+
+- **In the Left Menu Editor.** Every pinned note or source has a choice in its row, *Its own page* or one of the apps that can open it. And an app that has no page of its own (Documents, Presentation, Sheet, Forms) is among the apps to add: its plus asks which note it opens, and it can be added again with another.
+- **Which apps, and where they open**, is said once, in `OPENS_ON` of `apps/6287.js`: with a note, Documents, Presentation, JSON, Context, a Sheet its reader may open, Forms for a form, Tasks for a task, Loops for a loop; with a source, Context, Tasks and Spaces for a space of theirs, Messages for a member. History is for administrators, and a hidden app is not offered.
+- **On the ledger** it stands under the source that keeps the menu, so it is in that menu alone (a pin with no app is in every menu of its member). A note: a link of the type `@PinPost` from the menu to the note, as a site pins a note on its home. A source: placed as an app is, its value beginning with `pin`. The number is its place; the value names the app by its number (`@44348`), so a rename changes nothing, and an app merged into another is followed.
+- **In a site's menu** it is there for everyone who has the site's menu, at its place, or after the entries when it has none. A note has to be open to everyone, and an app that asks for a sign-in is shown to members alone. Whoever runs the site writes it: `POST /api/pins { site: true, add | remove: "#about @Documents", num }`.
+- **In a member's own menu**: `POST /api/mymenu { items: ["@Search", "#about @Documents", ...] }`. `GET /api/pins?of=%23about` says which apps can open one.
+- An app that is gone, or not open to its reader, leaves the page of the note or the source itself behind the entry.
 
 ## The back arrow
 
@@ -246,7 +257,7 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 
 `GET /api/legend` answers the words a page borrows. They also travel inside the page itself (`window.MENCH_WORDS`), so a menu is named from its first moment.
 
-`/about` explains Mench as a tree of notes, which the app Documents shows with the names of the kinds and types as the ledger has them. See "Documents, and About".
+`#about` explains Mench as a tree of notes, which the app Documents shows whole at `/documents/about`, with the names of the kinds and types as the ledger has them (`apps/44348.md`).
 
 `registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
 

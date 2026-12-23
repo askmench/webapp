@@ -23,9 +23,8 @@
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
 //                follow does not bring it to another site
 //
-// An entry is an app, or it is a note: one that stands under no @apps and says none of the words above, but was born with
-// the name a note was born with, leads to that note as a document. About is such an entry: write the note, place a source
-// of its name under @LeftMenu, and the menu opens that note and all it leads to, whatever either is called later.
+// An entry is an app. An app stands in a menu with a note or a source of its own to open on, as well: Documents with #about
+// (pins.js).
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
 // the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
@@ -51,23 +50,19 @@ function says(value) {
   return out;
 }
 
-// The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated, note }].
+// The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }].
 // `born` is the handle the entry was born with, in lower case: what a site's or a member's follows and blocks are
-// matched by. `members` and `gated`: placed under @RequireMemberApps, placed under a superpower. `note`: the hashtag of the note it leads to, or ''.
+// matched by. `members` and `gated`: placed under @RequireMemberApps, placed under a superpower.
 async function list(q) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const at = await born.idsOf(q, ['RequireMemberApps', 'apps']).catch(() => ({})), need = N(at.requirememberapps) || 0, seen = new Set();
+  const need = N(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0, seen = new Set();
   const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value, ${born.BORN('u')} AS born,
       EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $3 AND m.user_out = u.id AND m.type = $2 AND ${LIVE('m')}) AS members,
-      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated,
-      EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $4 AND a.user_out = u.id AND a.type = $2 AND ${LIVE('a')}) AS app
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need, N(at.apps) || 0]);
-  const all = rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
-    says: says(r.value), members: !!r.members, gated: !!r.gated, app: !!r.app, note: '' }));
-  const bare = all.filter(e => !e.app && !['profile', 'button', 'fold', 'foot'].some(w => e.says[w])), notes = bare.length ? await born.notesOf(q, bare.map(e => e.born)) : new Map();
-  if (notes.size) { const now = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...notes.values()]])).map(p => [N(p.id), p.hashtag])); for (const e of bare) e.note = now.get(notes.get(e.born)) || ''; }
-  return all;
+      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
+  return rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
+    says: says(r.value), members: !!r.members, gated: !!r.gated }));
 }
 
 
@@ -80,7 +75,8 @@ const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 10
        @SiteLeftMenus  ->  the site's menu          (what it is)
        the site        ->  the site's menu          (where it is used)
        the site's menu ->  an app, num 1 .. n        (the order of the site's menu; an app it does not name comes after)
-       the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order) */
+       the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order)
+       the site's menu ->  a note or a source, value the app that opens it, num its place among the apps   (pins.js) */
 // the user that keeps a site's order: placed under @SiteLeftMenus and under the site's user, the first written
 async function siteHolder(run, siteId) {
   const kind = N(await born.idOf(run, SITE_KIND).catch(() => 0)) || 0;
@@ -92,7 +88,7 @@ async function siteHolder(run, siteId) {
   return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
 }
 // what it holds: { user, apps: [{ id, born, num, link }] in order, widgets: Map(id -> { on, num, link }) }. A widget's
-// place says it is one (its link has the value on or off); an app's has no value.
+// place says it is one (its link has the value on or off); an app's has no value; a source that an app opens (pins.js) says `pin`.
 async function siteDefault(run, siteId) {
   const { kind, user } = await siteHolder(run, siteId);
   if (!user) return { kind, user: null, apps: [], widgets: new Map() };
@@ -100,7 +96,7 @@ async function siteDefault(run, siteId) {
     WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [user.id, INCLUDE]);
   const state = r => ['on', 'off'].includes(String(r.value || '').trim().toLowerCase());
   const apps = [], seen = new Set();
-  for (const r of rows) if (!state(r) && !seen.has(N(r.user_out))) { seen.add(N(r.user_out)); apps.push({ id: N(r.user_out), born: r.born, num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }); }
+  for (const r of rows) if (!state(r) && !/^pin /.test(r.value || '') && !seen.has(N(r.user_out))) { seen.add(N(r.user_out)); apps.push({ id: N(r.user_out), born: r.born, num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }); }
   return { kind, user, apps, widgets: new Map(rows.filter(state).map(r => [N(r.user_out), { on: String(r.value).trim().toLowerCase() === 'on', num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }])) };
 }
 // the widgets as a site has them: every widget (widgets.js list(), in its order, each { id, on }) with the site's choice
@@ -152,25 +148,27 @@ async function setChecklist(run, { domain, by, siteId, siteName = '', options, w
   if (ids.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [N(domain), N(by), N(voids), ids]);
   return made + ids.length + (order ? await setOrder(run, { domain, by, siteId, siteName, order, widgets: widgets || [], widgetsOn: widgetsOn || [], voids, freeHandle }) : 0);
 }
+// one chain, by whoever changes the menu: its id
+const adds = (run, domain, by) => async c => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
+  [N(domain), N(by), c.type ?? INCLUDE, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+// The source that keeps a site's menu, made the first time something is put in it, by whoever puts it there: { id, handle, name, made: the
+// chains that took }, or null where @SiteLeftMenus is not on this ledger yet, and it waits for the next start
+async function keeper(run, { domain, by, siteId, siteName, freeHandle }) {
+  const { kind, user } = await siteHolder(run, siteId); if (!kind || user) return user && { ...user, made: 0 };
+  const name = (String(siteName || '').replace(/\s+/g, ' ').trim() + ' Default Left Menu').trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
+  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe default left menu of this site: the apps placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default Left Menu).' });
+  await add({ user_in: kind, user_out: id });
+  await add({ user_in: N(siteId), user_out: id });
+  return { id, handle, name, made: 3 };
+}
 // The site's order and widgets, written under the site's own menu user (made here the first time, by whoever saved): the
 // apps checked, 1 .. n in the order asked; every widget, the ones on first in the order asked, then the others, each with
 // on or off. A link that already says the same is left as it is; one that moves is written again over the old one; an
 // app no longer checked has its link voided. `widgets`: every widget (widgets.js list()), `widgetsOn`: the ids on, in order.
 async function setOrder(run, { domain, by, siteId, siteName, order, widgets, widgetsOn, voids, freeHandle }) {
-  let made = 0;
-  const add = async c => { made++; return N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-    [N(domain), N(by), c.type ?? INCLUDE, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id); };
-  const now = await siteDefault(run, siteId);
-  if (!now.kind) return 0;                                   // @SiteLeftMenus is not on this ledger yet: the order waits for the next start
-  let user = now.user;
-  if (!user) {
-    const name = (String(siteName || '').replace(/\s+/g, ' ').trim() + ' Default Left Menu').trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null;
-    if (!handle) return 0;
-    const id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe default left menu of this site: the apps placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default Left Menu).' });
-    await add({ user_in: now.kind, user_out: id });
-    await add({ user_in: N(siteId), user_out: id });
-    user = { id, handle, name };
-  }
+  const now = await siteDefault(run, siteId), user = await keeper(run, { domain, by, siteId, siteName, freeHandle });
+  if (!user) return 0;
+  let made = user.made; const put = adds(run, domain, by), add = async c => { made++; return put(c); };
   // the apps, in the order asked
   const kept = new Set();
   for (let i = 0; i < order.length; i++) {
@@ -191,4 +189,4 @@ async function setOrder(run, { domain, by, siteId, siteName, order, widgets, wid
   return made;
 }
 
-module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, setOrder };
+module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, keeper, setOrder };
