@@ -29,17 +29,10 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ sources: [
-    { handle: 'Sites', name: 'Sites', cover: 'far fa-window', under: [['Terminology', 50]], bio: '{A site} is {a domain} {Mench} answers on, with a name, a look, {a left menu} and {members} of its own. Every {site} reads and writes the same {ledger}.' },
-    { handle: 'Rating', name: 'Rating', cover: 'far fa-star', under: [['Terminology', 51]], bio: '{A rating} is the number {a guest} gave a stay on {a channel}, such as {Airbnb} or {Booking.com}, brought to one scale of 1 to 10.' },
-    { handle: 'Vault', name: 'Vault', cover: 'far fa-vault', under: [['Terminology', 52]], bio: '{A vault} is where the {credentials} of {a member} are kept: each one is locked, and opened only for who may use it.' },
-    { handle: 'XAI', name: 'xAI', cover: 'far fa-building', under: [['ForProfitIncorporation']], bio: 'The company that makes Grok.' },
-    { handle: 'Meta', name: 'Meta', cover: 'fab fa-meta', under: [['ForProfitIncorporation']], bio: 'The company that makes Muse, {WhatsApp}, Instagram and Facebook.' }],
-  /** @type {any[][]} */ links: [['ContextLinks', 3453361, 4], ...['Domains', 'step', 'Profile', 'Drafts', 'feed', 'fork', 'PrivateValues', 'CustomFields', 'Points', 'Followers', 'Mention', 'Invoice', 'PayrollExpense', 'PayrollAdjustment', 'PMSListingTypeMulti', 'GuestReviews', 'HomeOwners', 'TeamUsers', 'PhoneNumbers',
-    'PMSWhatsApp', 'MCPServer', 'TestCases', 'BackgroundJobs', 'LeftMenuWidgets', 'AgentNotebooks', 'Batch'].map((h, i) => ['Terminology', h, 53 + i])],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ sources: [],
+  /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [{ handle: 'OpenAI', was: 'Open AI', now: 'OpenAI' },
-    { handle: 'Asana', was: 'as Mench spaces', now: 'as {Mench} {spaces}' }, { handle: 'ClickUp', was: 'as Mench spaces', now: 'as {Mench} {spaces}' }, { handle: 'mondaycom', was: 'as spaces and tasks', now: 'as {spaces} and {tasks}' }, { handle: 'Trello', was: 'as spaces and tasks', now: 'as {spaces} and {tasks}' }],
+  /** @type {any[]} */ changes: [{ note: 'LookAfterYourGuests', was: 'Bookings, guests', now: '{Reservations}, {guests}' }],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

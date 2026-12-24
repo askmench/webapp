@@ -22,15 +22,16 @@ const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\
 const KEPT = '\\{[^{}\\n]*\\}+|`[^`\\n]*`|"[A-Za-z_ ]+"\\s*:|https?:\\/\\/\\S+|[@#][A-Za-z0-9_]+';
 /**
  * Every form of the old name with the new one, and the two ways of finding them: in a text, and in a handle.
- * @param {string} was @param {string} now @param {{ term?: boolean, short?: boolean, shown?: string[] }} [as] `term`: a word for a kind of thing, said in any
- *   form ("a space", "spaces"). Any other name (Genie AI, Drive) is said as it is written, so only that is looked for. `short`: the
- *   texts also say the last word of it alone (AI Models, "a model"). `shown`: the tags that name nothing on the ledger, said for any of
- *   their kind ("#note finds one note"), which are a word like another
+ * @param {string} was @param {string} now @param {{ term?: boolean, short?: boolean, shown?: string[], keys?: string[] }} [as] `term`: a word for a kind of thing, said in any
+ *   form ("a space", "spaces"). Any other name (Genie AI, Drive) is said as it is written, so only that is looked for, and what the texts of the
+ *   site call it (`keys`: Mench for MENCH, Genie for Genie AI). `short`: the texts also say the last word of it alone (AI Models, "a model").
+ *   `shown`: the tags that name nothing on the ledger, said for any of their kind ("#note finds one note"), which are a word like another
  */
-function wordsOf(was, now, { term = true, short = false, shown = [] } = {}) {
+function wordsOf(was, now, { term = true, short = false, shown = [], keys = [] } = {}) {
   const pairs = /** @type {[string, string][]} */ (term ? terms.swaps(was, now) : was.trim() !== now.trim() ? [[was.trim(), now.trim()]] : []), a = lastOf(was), b = lastOf(now);
   if (term && short && a !== was && a.toLowerCase() !== b.toLowerCase()) for (const p of terms.swaps(a, b)) if (!pairs.some(x => x[0] === p[0])) pairs.push(p);
   if (!pairs.length) return null;
+  if (!term) for (const k of keys) { const a = k.replace(/^an? /i, ''), b = terms.say(a, () => now.trim()); if (/^[A-Za-z]/.test(a) && a !== b && !pairs.some(x => x[0] === a)) pairs.push([a, b]); }
   const to = new Map(pairs), forms = pairs.map(p => p[0]).sort((x, y) => y.length - x.length).map(escaped).join('|');
   const inText = new RegExp('(' + KEPT + ')|(?<![A-Za-z0-9]|[A-Za-z]-)(?:([Aa])n? )?([Ss]ub)?(' + forms + ')(?![A-Za-z0-9]|-[A-Za-z])', 'g');      // (never a part of a compound: space-separated)
   const run = (/** @type {string} */ s) => s.replace(/[^A-Za-z0-9]/g, ''), camel = new Map(pairs.filter(p => p[0].split(' ').every(w => /^[A-Z]/.test(w))).map(p => [run(p[0]), run(p[1])]));
@@ -66,10 +67,10 @@ function glimpse(text, spots) {
 }
 
 /**
- * @param {{ q: Mench.Query, pool: any, pub: any, home: number, realPeople: (ids: any[]) => Promise<{ human: Set<number> }>, hidden: (link: any) => Promise<boolean>, saying: (born: string) => number, log?: (line: string) => void }} at
- *   `home`: the site the platform itself is written on. `saying`: how many texts of the site say a term, by the birth of its source
+ * @param {{ q: Mench.Query, pool: any, pub: any, home: number, realPeople: (ids: any[]) => Promise<{ human: Set<number> }>, hidden: (link: any) => Promise<boolean>, saying: (born: string) => number, saidAs?: (born: string) => string[], log?: (line: string) => void }} at
+ *   `home`: the site the platform itself is written on. `saying`: how many texts of the site say a source, by its birth, and `saidAs` what they call it
  */
-module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) => {
+module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [], log = () => {} }) => {
   const typeId = async () => N(await born.idOf(q, 'NamedAfter').catch(() => 0)) || 0;
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
   // what the platform wrote: born on its own site, last written there, or named after another. A file (a photo, an article) is somebody
@@ -92,8 +93,9 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
   const birthOf = async (/** @type {any} */ id) => { const [r] = await q(`SELECT ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [id]); return r ? String(r.born || '') : ''; };
   // a word for a kind of thing, which the texts say in every form, and one they also say by its last word
   const isTerm = (/** @type {string} */ birth) => [...terms.LOW.values()].some(t => t.born.toLowerCase() === birth);
-  const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth), often: [...terms.LOW].some(([k, t]) => t.born.toLowerCase() === birth && terms.OFTEN.has(k)) });
-  const isOurs = async (/** @type {any} */ id) => (await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${await OURS()}`, [id])).length > 0;
+  const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth), often: [...terms.LOW].some(([k, t]) => t.born.toLowerCase() === birth && terms.OFTEN.has(k)), keys: saidAs(birth) });
+  // one the platform goes by: it wrote it, or its texts say it (a company, the site itself)
+  const isOurs = async (/** @type {any} */ id, /** @type {string} */ birth) => saying(birth) > 0 || (await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${await OURS()}`, [id])).length > 0;
 
   // "#note", "@source": where a note or a source goes by it, it is a reference and follows that one (refnames.js). Where none does, it is said for any of its kind
   async function shown(/** @type {Words} */ w) {
@@ -104,8 +106,8 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
 
   /** what stands with this source before anything is typed @param {any} u */
   async function of(u) {
-    const root = await rootOf(u), top = root || u, rows = await followers(N(top.id)), birth = await birthOf(top.id), ours = await isOurs(top.id), term = isTerm(birth);
-    return { ask: ours && (term || rows.length > 0 || /\s/.test(u.name || '')), texts: saying(birth), root: root ? { handle: root.handle, name: root.name } : undefined,
+    const root = await rootOf(u), top = root || u, rows = await followers(N(top.id)), birth = await birthOf(top.id), ours = await isOurs(top.id, birth), term = isTerm(birth);
+    return { ask: ours && (term || saying(birth) > 0 || rows.length > 0 || /\s/.test(u.name || '')), texts: saying(birth), root: root ? { handle: root.handle, name: root.name } : undefined,
       names: [...(root ? [root] : []), ...rows].filter(r => N(r.id) !== N(u.id)).map(r => ({ handle: r.handle, name: r.name || r.handle })) };
   }
 
@@ -116,10 +118,11 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, log = () => {} }) 
    * @param {any} u @param {{ name: string, handle: string }} to
    */
   async function plan(u, to) {
-    const root = await rootOf(u), top = root || u, birth = await birthOf(top.id), as = asOf(birth), w = (await isOurs(top.id)) ? wordsOf(u.name || '', to.name, as) : null;
+    const root = await rootOf(u), top = root || u, birth = await birthOf(top.id), as = asOf(birth), w = (await isOurs(top.id, birth)) ? wordsOf(u.name || '', to.name, as) : null;
     if (!w) return { texts: 0, groups: [], shown: [] };
     w.shown = new Set(await shown(w));
-    const plainly = as.term || /\s/.test(u.name || '');          // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked
+    // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked. A name that means nothing else (Mench, Guesty) is ticked
+    const plainly = as.term || /\s/.test(u.name || '') || terms.CALLED.some(c => terms.bornOf(c).toLowerCase() === birth);
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
     const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.users u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
       q(`SELECT l.id, l.type, l.user_in, l.user_out, l.post_in, l.post_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.users u ON u.id = l.user_out JOIN mench.users x ON x.id = l.user_in

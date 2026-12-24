@@ -1793,7 +1793,17 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
       follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
 // What takes its name from a source, and what says it: whoever renames it is shown them, and changes them with it
 const related = require('./related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
-  saying: birth => { if (!SAYS.said) { SAYS.said = new Map(); for (const w of (SAYS.want || { words: [] }).words) for (const h of new Set(terms.keysIn(w.text).map(k => terms.bornOf(k).toLowerCase()))) SAYS.said.set(h, (SAYS.said.get(h) || 0) + 1); } return SAYS.said.get(birth) || 0; } });
+  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys] });
+// the sources the texts of the site say, by birth: in how many texts, and what each is called there (terms.js)
+function saidOf() {
+  if (SAYS.said) return SAYS.said;
+  const all = SAYS.said = new Map();
+  for (const w of (SAYS.want || { words: [] }).words) {
+    const of = new Map(terms.keysIn(w.text).map(k => [k, terms.bornOf(k).toLowerCase()]));
+    for (const h of new Set(of.values())) { const s = all.get(h) || { n: 0, keys: new Set() }; s.n++; for (const [k, b] of of) if (b === h) s.keys.add(k); all.set(h, s); }
+  }
+  return all;
+}
 const manage = require('./manage')({ related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => spacesApp.runsSpace(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report

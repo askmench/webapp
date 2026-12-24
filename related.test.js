@@ -27,6 +27,10 @@ t('a name of several words, and the last word of it where the site says it short
   assert.strictEqual(text('AI Models answer. An AI model costs what a model costs'), 'AI Assistants answer. An AI assistant costs what an assistant costs');
   assert.strictEqual(to('Genie AI', 'Genie', { term: false }).text('Genie AI answers a guest'), 'Genie answers a guest', 'what is no kind of thing is looked for as it is written');
   assert.strictEqual(wordsOf('Notes', 'Notes'), null);
+  // what the texts of the site call it is looked for beside the name as it is written: Mench for MENCH, Genie for Genie AI
+  const genie = to('Genie AI', 'Concierge AI', { term: false, keys: ['Genie', 'a Genie', 'Genie AI'] }), mench = to('MENCH', 'Atlas', { term: false, keys: ['Mench', 'a Mench'] });
+  assert.strictEqual(genie.text('Genie AI answers for Genie, on a Genie listing'), 'Concierge AI answers for Concierge, on a Concierge listing'); assert.strictEqual(genie.tag('GenieBilling'), 'ConciergeBilling');
+  assert.strictEqual(mench.text('What Mench is: a Mench of your own, and @MENCH'), 'What Atlas is: an Atlas of your own, and @MENCH'); assert.strictEqual(mench.tag('MenchForChrome'), 'AtlasForChrome');
 });
 t('a handle follows by its capitals, whole words alone', () => {
   const { tag } = to('Spaces', 'Projects');
