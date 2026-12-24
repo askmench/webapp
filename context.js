@@ -10,7 +10,7 @@
                               2  the notes that reference it, each with everything it leads to, and what stands under it
                               3  the sources those notes name and those under it, as far as 2 each, while there is room
                               A project is a source like any other: a note kept to it brings its notes
-     who wrote it             their card, and the notes they wrote that name them: what they want known of them. The agent that answers: a
+     who wrote it             their card, and the notes they wrote with their own handle on a line of its own: what they want known of them. The agent that answers: a
                               source the note references, told by the skills its maker wrote for it (@Skill)
 
    How far, 1 to 3, is the member's to choose (@ContextDepth) and a note's to say for itself. How much, in characters, is the value of that
@@ -199,7 +199,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const runs = runnersOf(u), trusted = !!me && held.byId.has(u.id) && spaces.stand(held, me.id).opens.has(u.id);
     // (what a member pins themself is in their left menu, and says nothing of them)
     const pins = asker || agent ? [] : (await q(`SELECT l.post_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL AND l.creator = ANY($3::bigint[])${held.byId.has(u.id) ? '' : ' AND l.creator <> l.user_in'} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 40`, [u.id, PIN, [...runs]])).map(r => N(r.id));
-    const found = (asker ? await q(`SELECT DISTINCT l.post_in AS id FROM mench.links l JOIN mench.posts b ON b.id = l.post_in AND b.creator = l.user_in WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.post_in DESC LIMIT ${MOST.scan}`, [u.id, MENTION])
+    const found = (asker ? await q(`SELECT DISTINCT l.post_in AS id FROM mench.links l JOIN mench.posts b ON b.id = l.post_in AND b.creator = l.user_in WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND b.body ~ $3 ORDER BY l.post_in DESC LIMIT ${MOST.scan}`, [u.id, MENTION, '(^|\\n)[ \\t]*@' + u.id + '[ \\t\\r]*(\\n|$)'])      // (their handle on a line of its own: a sentence that names them is not about them)
       : agent ? await q(`SELECT DISTINCT l.post_in AS id FROM mench.links l JOIN mench.posts b ON b.id = l.post_in AND b.creator = ANY($2::bigint[]) WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = l.post_in AND s.user_in = $3 AND s.user_out IS NULL AND s.post_out IS NULL) ORDER BY l.post_in DESC LIMIT ${MOST.scan}`, [u.id, [...runs], k.skill])      // (any other note that names an agent asks it something)
       : await asks(put => `SELECT DISTINCT l.post_in AS id FROM mench.links l WHERE l.user_in = ${put(u.id)} AND ${BRINGS(k, put)} ORDER BY l.post_in DESC LIMIT ${MOST.scan}`)).map(r => N(r.id));
     const roots = [...new Set([...pins, ...found])].filter(id => !told.has(id)); if (!roots.length) return none;
@@ -235,7 +235,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        level       1 its card and its fields, 2 its notes and what stands under it too
        room        how many characters, `told` the notes told already
        skip        a test of a note's words (a guardrail): one it holds true for is left out
-       asker       it is who asks: their card, and the notes they wrote that name them
+       asker       it is who asks: their card, and the notes they wrote about themselves
        agent       it is the agent that answers: the skills its maker wrote for it */
   async function source(u, { me = null, them, asked = '', level = 2, room = ROOM, told = new Set(), skip = null, asker = false, agent = false }) {
     await spaces.now(); const k = await known(), brought = imported(u.handle);

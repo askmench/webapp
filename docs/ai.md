@@ -150,7 +150,7 @@ What an AI model is told follows the references of the note that asks. Nothing i
 | a note it is a reply to | the conversation from its first note on (`conversation.js`), each note with what it leads to |
 | a source it references | the source's card (name, description, what it stands under, its fields), then the notes that reference it, each with every note it leads to, and what stands under it; then, where it is to go further, the sources those notes name and those under it, as far each |
 | a project it references, or is kept to | the same: a project is a source, and a note kept to it is a note about it |
-| its writer | their card, and the notes they wrote that name them, with every question of theirs. Notes others wrote about them only where the note references them |
+| its writer | their card, and the notes they wrote with their own handle on a line of its own, with every question of theirs. A sentence that names them in passing is not about them. Notes others wrote about them only where the note references them |
 | an agent that answers | the skills its maker wrote for it: notes that reference `@Skill` and the agent |
 
 - **How far** is `@ContextDepth`, a field of AI Settings with three choices: the sources alone, their notes too (what holds until a member chooses), and the sources of those. The value of each choice on the ledger is how many characters one answer is told at the most. A note says it for itself by referencing a choice.

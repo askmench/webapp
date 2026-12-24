@@ -95,7 +95,7 @@ async function whole(url) {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql')); await q(`SET mench.bulk = 'on'`); born.forget(); require('../memory').forget && require('../memory').forget();
     for (const h of ['Shervin', 'Bob', 'Heron', 'Context', 'AIApps', 'Claude', 'ContextEnds', 'AITold']) U[h] = N((await q(`SELECT mench.append(1, 1, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h + (h === 'Heron' ? '\nTwelve rooms by the water' : '')]))[0].id);
     await link(IN, { ui: U.ContextEnds, uo: U.AIApps, v: '1' }); await link(IN, { ui: U.AIApps, uo: U.Claude });
-    await note('HeronBid', 'The bid for the roof was 9,000', { at: ['Heron'], to: ['Shervin'] }); await note('HeronKey', 'The key is in the box'); await note('HeronIn', 'How guests arrive', { at: ['Heron'], leads: ['HeronKey'] }); await note('Me', 'Answer in plain words', { at: ['Shervin'] });
+    await note('HeronBid', 'The bid for the roof was 9,000', { at: ['Heron'], to: ['Shervin'] }); await note('HeronKey', 'The key is in the box'); await note('HeronIn', 'How guests arrive', { at: ['Heron'], leads: ['HeronKey'] }); await note('Me', 'Answer in plain words\n@' + U.Shervin, { at: ['Shervin'] });
     const ask = await note('AskHeron', 'What of the roof?', { at: ['Heron', 'Claude'], to: ['Shervin'] }), answer = await note('HeronSays', 'It cost 9,000', { to: ['Shervin'], by: 'Claude' });
     spaces.use({ q, idsOf: async () => ({}), admins: new Set(), members: async () => [], pulse: async () => '1' });
     const pub = { Say, lookup: async () => null, named: t => t }, readers = require('../readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => [U.Shervin, U.Bob].includes(i))) }) });

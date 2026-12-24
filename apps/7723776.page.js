@@ -102,7 +102,7 @@
   }
   // what goes with every question of the member's own
   const ctxEvery = d => !d.every ? '' : '<section class="ctxevery"><h2 class="sec"><span>' + Hx('SayGoesWithEveryQuestionOfYours', "Goes with every question of yours") + '</span><b>' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(d.every.tokens || 0)) + '</b></h2>'
-    + (d.every.notes.length ? '<ul class="ctxl">' + d.every.notes.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayYourNameAndWhatYourProfileSaysOfYouANoteOfYo854j', "Your name and what your profile says of you. A {note} of yours that names you goes with it: add the first above.") + '</p>') + '</section>';
+    + (d.every.notes.length ? '<ul class="ctxl">' + d.every.notes.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayYourNameAndWhatYourProfileSaysOfYouANoteOfYo65re', "Your name and what your profile says of you. A {note} of yours with your {handle} on a line of its own goes with it: add the first above.") + '</p>') + '</section>';
   function ctxSource(d) {
     const u = d.user, seen = new Set(((d.every || {}).notes || []).map(r => r.post)), rest = d.every ? { ...d, notes: d.notes.filter(r => !seen.has(r.post)), count: Math.max(0, d.count - seen.size), here: Math.max(0, d.here - d.notes.filter(r => seen.has(r.post)).length) } : d;
     return ctxAdd(d) + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenANoteReferencesYou', "Told when {a note} references you") : Hx('SayToldWhenANoteReferences1esx', "Told when {a note} references {}", esc(u.name))) + ctxNotes(rest) + ctxMore(d) + ctxOptimize(d);
