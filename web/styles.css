@@ -83,6 +83,8 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
 .text a.ref:hover { text-decoration: underline; }
 .text .media { margin: 10px 0; }
+.picwait { margin: 10px 0; }
+.picwait .btn { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .media.one figcaption a.at { color: var(--blue); margin-right: .3em; }
 .text a:hover { text-decoration: underline; }
 .text code { font: 400 .9em var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }

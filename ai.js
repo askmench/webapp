@@ -456,7 +456,7 @@ const SERVICES = {
       if (opts.cache) parts.forEach((p, i) => { if (p.cache && content[i]) content[i].cache_control = { type: 'ephemeral' }; });
       const sys = opts.cache ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system;
       const messages = [{ role: 'user', content }], sum = { input: 0, output: 0, searches: 0, cached: 0, wrote: 0, runs: 0 };
-      let r = null, blocks = [], container = '', effort = opts.effort || '', room = opts.most || ROOM;
+      let r = null, blocks = [], container = '', effort = opts.effort || '', room = opts.most || ROOM, looked = false;      // looked: it searched the web or read a page of it
       for (let turn = 0; turn < (tools.length ? WEB.turns : 1); turn++) {
         // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
         // think (output_config.effort). A model that takes no such choice refuses the request: it is asked again without it
@@ -470,6 +470,7 @@ const SERVICES = {
         sum.cached += N(u.cache_read_input_tokens || 0); sum.wrote += N(u.cache_creation_input_tokens || 0);
         sum.searches += N((u.server_tool_use || {}).web_search_requests || 0); sum.runs += N((u.server_tool_use || {}).code_execution_requests || 0);
         blocks = r.status === 200 && r.data && Array.isArray(r.data.content) ? r.data.content : [];
+        if (blocks.some(c => c && c.type === 'server_tool_use' && /^web_/.test(String(c.name)))) looked = true;
         if (r.data && r.data.container && r.data.container.id) container = String(r.data.container.id);      // the sandbox its code ran in: named again when a paused turn goes on, so its files are still there
         if (!(r.status === 200 && r.data && r.data.stop_reason === 'pause_turn')) break;
         messages.splice(1, 1, { role: 'assistant', content: blocks });      // a long search or run paused: sent back as it stands, and it goes on
@@ -479,7 +480,7 @@ const SERVICES = {
       const got = used(sum.input, sum.output, { cached: sum.cached, wrote: sum.wrote });
       if (got && sum.searches) got.searches = sum.searches;
       if (got && sum.runs) got.runs = sum.runs;
-      return text.trim() ? { text, used: got } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
+      return text.trim() ? { text, used: got, ...(looked ? { web: true } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
   42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list' }),
@@ -3408,7 +3409,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
       const said = through ? g.mask.out(through.said()) : '', fixed = [{ text: sending }, ...seenAgain.parts, ...shown.parts];
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the post shows is kept with it
-      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, offAsk.seconds), ...goOn, web && skill('SearchTheWebForWhatIsCurrent'), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through, code, ...asking });
+      // The web and its member's apps are never read in one answer: a page that takes a model over would have it carry off what it reads
+      // in them. Whichever comes first closes the other: a connection the note names from the start, the web from the first look on
+      const onWeb = web && !(through && through.holds());
+      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, offAsk.seconds), ...goOn, onWeb && skill('SearchTheWebForWhatIsCurrent'), web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb, cache: !!through, code, ...asking });
       got = via.got ? via.got : await askIt();
       // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
       // once for an answer, and never once something was read through a connection
@@ -3417,6 +3421,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         lost = got.used || null; await wait(harness.RETRY_WAIT); got = await askIt();
       }
       if (!through) break;
+      if (got.web) through.shut();
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) spent = plusUsed(spent, got.used);
         if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your {connection} for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };

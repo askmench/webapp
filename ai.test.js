@@ -194,6 +194,14 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual(p.used, { input: 10, output: 5 });
     await s.close(); await plain.close();
   });
+  await test('Claude says whether it looked at the web, also where a long search paused; and nothing where it only could have', async () => {
+    const said = [{ type: 'text', text: '{"title": "Hi"}' }], looks = name => ({ type: 'server_tool_use', id: 'w1', name, input: {} });
+    for (const [answers, web] of [[[[looks('web_search'), ...said]], true], [[[looks('web_fetch'), ...said]], true], [[[looks('web_search')], said], true], [[said], undefined]]) {
+      const s = await fake((body, n) => ({ stop_reason: n < answers.length ? 'pause_turn' : 'end_turn', usage: { input_tokens: 10, output_tokens: 5 }, content: answers[n - 1] })); process.env.AI_BASE_CLAUDE = s.root;
+      const r = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'What is new?' }], { web: true }); delete process.env.AI_BASE_CLAUDE; await s.close();
+      assert.strictEqual(r.web, web); assert.deepStrictEqual(s.seen[0].body.tools.map(t => t.name), ['web_search', 'web_fetch']);
+    }
+  });
   await test('Gemini runs code in Google\'s sandbox: the tool is asked for, the words after its last run are the answer, and what the tool handed back counts as input', async () => {
     const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: 'I will compute it.' }, { executableCode: { language: 'PYTHON', code: 'print(sum(range(101)))' } }, { codeExecutionResult: { outcome: 'OUTCOME_OK', output: '5050\n' } }, { text: '{"title": "The sum is 5050", "summary": "Added up by running code."}' }] } }],
       usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 30, thoughtsTokenCount: 10, toolUsePromptTokenCount: 25 } }));

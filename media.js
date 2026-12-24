@@ -405,5 +405,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { get on() { return isOn(); }, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  // where the bucket's files are read from ('' where there is none): an address in a note that begins so is Mench's own
+  const home = () => (at() ? publicUrl('') : '');
+  return { get on() { return isOn(); }, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

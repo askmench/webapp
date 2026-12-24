@@ -33,6 +33,7 @@ const skill = require('./skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
   ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
   ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means' } },
+  KeepTheWebAndAppsApart: { lines: { 'web first': 'member', 'apps first': 'member' } },
   SayWhatAnActionCameTo: { lines: { 'found so far': 'dropped?', 'one action': 'round?, action, connection, given?', 'act again': '', 'last round': '', 'cut short': 'most?', 'not reached': '', 'not read': 'why', 'open already': '', 'none to open': 'member?, name, others?', 'opened enough': 'most?', 'not opened': '',
     'open it first': 'name', 'not named': 'member?, name, others', 'read only': 'member?', 'no such action': 'others', 'proposed enough': 'most?', proposed: 'member?', 'not done': '', 'tool failed': '', 'tool silent': '', 'tool untold': '', 'tool takes more': 'others' } }
 });
@@ -195,8 +196,9 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const listed = l => l.map(c => '@' + c.conn.handle).join(', ');
     const rules = skill('ActThroughAConnection', { member: me.handle, connections: told.join('\n\n'), several: conns.length > 1 ? conns.length : '', 'most actions': MOST.each, 'most rounds': MOST.rounds, 'may open': listed(others), 'most opened': MOST.opened });
     const byHandle = h => conns.length === 1 && !h ? conns[0] : conns.find(c => c.conn.handle.toLowerCase() === h) || null;
-    let round = 0, over = false, opened = 0;
+    let round = 0, over = false, opened = 0, shut = false;      // shut: it read the web, so nothing is opened or done through a connection any more in this answer (ai.js)
     return {
+      holds: () => conns.length > 0, shut() { shut = true; },      // holds: whether it is told what a connection holds, one the note names or one it opened
       rules, conns: conns.length, opens: others.length,      // conns: the connections the post names; opens: those it may open besides
       // what has been found so far, as the next question says it
       said() {
@@ -211,6 +213,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         round++;
         for (const w of wants) {
           const c = byHandle(w.on), act = c ? offer(c).find(a => a.key === w.do) : null, note = { round, do: w.do, on: c ? c.conn.handle : w.on || '?', with: w.with };
+          if (shut) { found.push({ ...note, found: JSON.stringify({ problem: skill.line('KeepTheWebAndAppsApart', 'web first', { member: me.handle }) }) }); continue; }
           if (w.do === 'open') {                               // a connection the post does not name, opened by the model: told as a named one is, and acted through from the next round
             const o = others.find(x => x.conn.handle.toLowerCase() === w.on);
             if (c) { found.push({ ...note, found: problem('open already') }); continue; }

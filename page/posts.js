@@ -189,7 +189,7 @@
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
       if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on the ledger
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
-      if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
+      if (MEDIA.test(t)) { if (picOurs(t)) group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
       if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted post beneath the words, a poll's options as the poll
       // a home page leaves out every line that is only references, with no words of its own around them

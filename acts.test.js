@@ -266,6 +266,14 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     const named = await w.A.acting(me, { id: 902 }, { open: { reads: true } });
     assert.ok(named.conns === 1 && named.opens === 2 && /^connections = /m.test(named.rules) && !/^several = /m.test(named.rules) && /^may open = @Host, @Code$/m.test(named.rules), 'a named connection is told at once, the rest may be opened');
   });
+  await test('an answer that read the web opens nothing and does nothing through a connection, whatever it asks for', async () => {
+    const w = world({ overview: cs => [50, 51].map(id => seen(cs[id])) }), t = await w.A.acting(me, { id: 905 }, { open: { reads: true } });
+    assert.strictEqual(t.holds(), false, 'told that there are connections, and of none what it holds'); t.shut();
+    await t.round([{ do: 'open', on: 'host', with: {} }, { do: 'look', on: 'host', with: { what: 'a' } }]);
+    assert.ok(t.said().split('(web first) member = Shervin').length === 3 && !t.holds() && !w.ran.length && !/holds = /.test(t.said()), t.said());
+    const o = await w.A.acting(me, { id: 905 }, { open: { reads: true } }); await o.round([{ do: 'open', on: 'host', with: {} }]); assert.strictEqual(o.holds(), true, 'and one it opened counts from then on');
+    assert.strictEqual((await w.A.acting(me, post)).holds(), true, 'as one the note names does from the start');
+  });
 
   console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');
 })();

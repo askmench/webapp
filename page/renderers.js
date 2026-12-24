@@ -18,6 +18,19 @@
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
+  /* Whoever keeps a picture learns from its address that the note was opened, by whom it was asked for, and whatever words were put
+     in the address: an AI model that a web page took over could send out what it was told that way. So a line that is the address
+     of a picture or a video loads by itself only where Mench keeps the file, or a connector made for pictures lends it
+     (LEDGER.pics, from the server). Any other waits for a press, and says whose it is. */
+  const picOurs = u => { try { const { hostname: h } = new URL(u); return h === location.hostname || (LEDGER.pics || []).some(p => p.includes('/') ? u.startsWith(p) : h === p || h.endsWith('.' + p)); } catch (e) { return false; } };
+  const picHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+  const picWaits = u => '<p class="picwait"><button type="button" class="btn small line" data-picwait="' + esc(u) + '" title="' + esc(u.slice(0, 300)) + '">' + icon(isVideo(u) ? 'film' : 'image') + ' '
+    + (isVideo(u) ? Hx('SayShowTheVideoFrom6oxd', "Show the video from {}", esc(picHost(u))) : Hx('SayShowThePictureFrom9fo6', "Show the picture from {}", esc(picHost(u)))) + '</button></p>';
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-picwait]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const u = b.dataset.picwait; b.closest('.picwait').outerHTML = mediaBlock([{ url: u, kind: isVideo(u) ? 'video' : 'photo', handle: '', says: '', out: true }]);
+  }, true);
   // The photos and videos of a post, where the post references them: each is a user on the ledger (older posts hold a
   // file's address on a line instead). Referenced one after another, they stand together like this; with words between
   // them, each stands where it is referenced. One is shown whole. Two, three or four stand beside each other, cropped to
@@ -32,7 +45,7 @@
   }
   function mediaGrid(items) {
     const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="' + Hx('SayOpenOf29ba', "Open {} {} of {}", (f.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo")), (i + 1), '' + items.length + (f.says ? ': ' + esc(f.says) : '')) + '">'
-      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy">')
+      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
     if (items.length === 1) { const f = items[0];
@@ -47,7 +60,7 @@
   const zoom = { items: [], at: 0, box: null };
   function zoomShow() {
     const f = zoom.items[zoom.at], many = zoom.items.length > 1, box = zoom.box;
-    box.querySelector('.zstage').innerHTML = f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls autoplay playsinline></video>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '">';
+    box.querySelector('.zstage').innerHTML = f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls autoplay playsinline></video>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>';
     box.querySelector('.zfoot').innerHTML = (many ? '<span class="zn">' + (zoom.at + 1) + ' / ' + zoom.items.length + '</span>' : '') + (f.says ? '<span class="zsays">' + esc(f.says) + '</span>' : '') + (f.handle ? '<a href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '');
     for (const b of box.querySelectorAll('[data-zstep]')) b.hidden = !many;
   }

@@ -108,6 +108,10 @@ The code knows each app by its id and reads the handle when it builds a link, so
 
 A site can be kept on a phone or a computer as an app of its own, under its own name and picture: `/manifest.webmanifest` says what a browser needs for it. On Android and on a computer the line at the top of Apps has an Install button once the browser offers it; on an iPhone or an iPad it says how (Share, then Add to Home Screen). It is the site itself without the browser around it: nothing is kept on the phone, and there is nothing to update.
 
+## A picture from another site waits for a press
+
+Whoever keeps a picture learns from its address that a note was opened, and whatever words were put in that address: an AI model that a web page took over could send out what it was told that way. So a line of a note that is the address of a picture or a video loads by itself only where the site itself answers, where Mench keeps its files (`home` in `media.js`), or where a connector made for pictures lends it (`pictures` in its adapter: GIPHY's). `LEDGER.pics` holds those. Any other is a button that says whose picture it is, and a press loads it, without saying which page asked (`picOurs` and `picWaits` in `page/renderers.js`, `page/pictures.test.js`). A photo or a video sent to Mench is a source, and shows as it always did.
+
 ## Apps: everything runs through one
 
 File: `applayer.js`.
