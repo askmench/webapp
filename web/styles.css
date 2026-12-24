@@ -511,7 +511,7 @@ body.wide .shell { grid-template-columns: var(--menu) minmax(0, 1fr); justify-co
 .row > .rfol:last-child { right: 14px; }
 .row.hasfol > .rel { padding-right: 152px; }
 body.selecting #main .row > .rfol { visibility: hidden; }
-.prof .top .btns { display: inline-flex; align-items: center; gap: 8px; }
+.prof .top .btns { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; } .prof .top .btns .btn { white-space: nowrap; }
 .head .btns { align-items: center; }
 .ddmenu { position: fixed; z-index: 40; min-width: 216px; max-width: calc(100vw - 16px); padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .16), 0 1px 3px rgba(0, 0, 0, .08); }
 .ddmenu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 9px; text-align: left; font-weight: 500; }
@@ -3204,13 +3204,8 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .aipick .field { flex: 1 1 auto; min-width: 0; }
 .aipick .btn { flex: 0 0 auto; }
 
-/* AI Usage: what the member's AIs are told beyond a post: the four kinds, a count each, and the way to write one */
+/* AI Usage: the way to what goes with every question of theirs */
 .utold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; padding: 4px 16px 0; font-size: 14px; }
-.utold .utn { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.utold .utk { display: inline-flex; align-items: center; gap: 4px; }
-.utold .utk a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; }
-.utold .utk a b { font-variant-numeric: tabular-nums; }
-.utold .utk .btn { padding: 4px 8px; min-height: 0; }
 
 /* AI Usage: the tiles take what room there is, so a fifth (what was read from the cache) stays on the row */
 .utiles { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
@@ -5117,43 +5112,6 @@ body.lit .pagebar i { background: #fff; }
 .aidfb { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .aidfb .ic { width: 11px; height: 11px; }
 
-/* Context Hub with Context Costs (apps/7694814.page.js) */
-.cx { padding: 0 16px 40px; }
-.cx .note { margin: 0 0 14px; }
-.cxsum { margin: 0 0 14px; }
-.cxtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 8px; }
-.cxtile { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 2px; min-width: 0; }
-.cxtile b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.cxtile b small { font-size: 13px; font-weight: 400; color: var(--muted); }
-.cxtile span { font-size: 13px; color: var(--muted); }
-.cxchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
-.cxchips .pfchip b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.cxlh { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
-.cxlh b { font-size: 13px; font-weight: 500; color: var(--muted); }
-.cxl { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.cxr { display: grid; grid-template-columns: 36px 22px minmax(0, 1fr) 184px 58px; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); font-size: 14px; }
-.cxr:first-child { border-top: 0; }
-.cxr.cxhd { font-size: 12px; color: var(--muted); padding-top: 7px; padding-bottom: 7px; background: var(--soft); }
-.cxr.off .cxt a, .cxr.off .cxc { opacity: .5; }
-.cxk { display: inline-flex; justify-content: center; color: var(--muted); }
-.cxfix { display: inline-flex; justify-content: center; color: var(--muted); }
-.cxfix .ic, .cxrd .ic { width: 12px; height: 12px; }
-.cxt { min-width: 0; display: grid; gap: 1px; }
-.cxt a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.cxt small { font-size: 12px; line-height: 1.5; }      /* its second line wraps: the press that shares it is never cut off */
-.cxf { display: inline-block; margin-left: 4px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--ink); }
-.cxc { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cxrd { display: inline-flex; align-items: center; gap: 3px; vertical-align: bottom; }
-.cxla { text-align: right; }
-@media (max-width: 760px) {
-  .cxtiles { grid-template-columns: 1fr 1fr; }
-  .cxr { grid-template-columns: 36px 22px minmax(0, 1fr); row-gap: 2px; }
-  .cxr.cxhd { display: none; }
-  .cxr .cxtd { grid-column: 3; font-size: 12px; }
-  .cxr .cxla { display: none; }
-  .cxt small { white-space: normal; }
-}
-
 /* Signed in as someone else through Login As: a bar at the top of every page, in the ink of the page turned over, so it is
    never taken for part of what the member being tried sees; Back to me on its right. */
 .asbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.35; }
@@ -5164,18 +5122,7 @@ body.lit .pagebar i { background: #fff; }
 .asbar-back:hover { background: var(--bg); color: var(--ink); }
 .asbar-back:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 .asbar-back:disabled { opacity: .6; cursor: default; }
-/* Context Hub: sharing an item with a space (Space Context) */
-.cxt small .ic { width: 11px; height: 11px; vertical-align: -1px; margin-right: 3px; }
-.cxsh { margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 11px; cursor: pointer; }
-.cxsh:hover { background: var(--hover); }
-.cxshl { display: grid; gap: 8px; margin: 12px 0; }
-.cxshl .btn { justify-content: flex-start; gap: 8px; }
-
-/* Context Hub: Thread Memory (threadmemory.js) */
-.cxth { margin-top: 26px; }
-.cxth .hint { margin: 6px 0; }
-.cxtf { display: flex; gap: 8px; margin: 12px 0 0; }
-.cxtf .field { flex: 1; min-width: 0; }
+/* the window an agent is made and changed in */
 dialog.cxtdlg textarea.field { width: 100%; resize: vertical; } dialog.cxtdlg .dlgbtns { margin: 0; }
 dialog.cxtdlg .fl { padding: 0 18px; }
 dialog.cxtdlg .fl small { display: block; }
@@ -5362,8 +5309,6 @@ dialog.cxtdlg .fl small { display: block; }
 .wdrop .wline[hidden] { display: none; }
 .wdrop .wnote.wnone { margin: 2px 0; background: none; color: var(--muted); }
 @media (max-width: 690px) { .wfind input { font-size: 16px; } }      /* a phone does not zoom into a field of 16px */
-.csbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; } .csfind { flex: 1 1 220px; max-width: 340px; min-width: 0; width: auto; }
-.csabout { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* A form's settings inside the form's line of the list of references: under the reference's own words, with no box and
    no X of their own. Until the list names the form they wait right under it. */
@@ -5420,10 +5365,10 @@ dialog.cxtdlg .fl small { display: block; }
 .wsaib .wsrw > small { margin-top: 2px; font-size: 11.5px; }
 .wsaib .wsrw .wsel { margin: 2px 0 0; }
 @media (max-width: 690px) { .refl li > .wsets.wsaib { grid-column: 1 / -1; } .wsaib .wsg { min-height: 32px; padding: 4px 11px; } .wsaib .wslist .wsrw { padding: 8px; } }
-.cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
+.cvgive { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cvgive > span { min-width: 0; } .cvgive small { display: block; } .cvgive svg, .cvgive i:not(.lmesw i), .cvgive img { width: 16px; height: 16px; font-size: 15px; border-radius: 50%; vertical-align: -3px; }
 .cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
-.cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
-.cvh { margin: 12px 0 4px; font-size: 14px; } .cvit { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvit p {      /* (not .cvi: that is a cover drawn as a picture, everywhere) */ margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 14px; }
+.cvyn { flex: none; display: inline-flex; gap: 6px; }
 
 /* AI Edit: the window from a post's dropdown. What can be asked, one press each; words of the member's own; then the
    new version, theirs to read and change before it is published as a reply. */
@@ -5487,24 +5432,6 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .aeoffer { flex-wrap: wrap; }
 .aedlg .say .err { display: block; margin-top: 4px; }
 
-/* Sources on an answer (apps/7694814.page.js): what one answer was told, a row each */
-.asxl { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
-.asxr { display: grid; grid-template-columns: minmax(96px, auto) 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
-.asxr.off .asxt { text-decoration: line-through; opacity: .6; }
-.asxk { display: inline-flex; gap: 6px; align-items: center; font-size: .86em; white-space: nowrap; }
-.asxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.asxn, .asxfix { font-size: .84em; white-space: nowrap; }
-@media (max-width: 560px) { .asxr { grid-template-columns: 1fr auto; } .asxk { grid-column: 1 / -1; } .asxn { grid-column: 1; } }
-
-/* Add to My Context (apps/7694814.page.js): a row for each thing a post can be kept as */
-.axl { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
-.axr { display: grid; grid-template-columns: minmax(130px, auto) 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
-.axk { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
-.axs { font-size: .9em; }
-.axlim { white-space: nowrap; }
-.axdone { color: var(--ok, #1a7f37); }
-@media (max-width: 560px) { .axr { grid-template-columns: 1fr auto; } .axs { grid-column: 1 / -1; grid-row: 2; } }
-
 /* Who can read the post, the fourth of the bar: Public until the post is limited. It keeps its word whole where the row
    is narrow: Reply and then Space give way first. */
 .compose .row .wpick[data-wdrop="who"] { flex-shrink: 1; min-width: 64px; }
@@ -5518,43 +5445,40 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
   .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="space"] { min-width: 62px; }
   .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long space's name gives way before Reply and Space lose their word */
 }
-/* a date on an item of context (apps/7694814.page.js): the window that sets it */
-.cxuk { display: grid; gap: 8px; margin: 10px 0; }
-.cxuk label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; cursor: pointer; }
-.cxuk label span { display: grid; gap: 2px; }
-.cxuq { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-
-/* Context (apps/7723776.page.js): the context of any source and any note. The find line and the sources it suggests, the
-   head of what is open, what an AI is told of it (the words exactly as told, for whom, how many and at which address),
-   Optimize Context with the old and the new version of each note side by side, the notes of context and the open notes as
-   rows, and the linked sources as chips. */
-.ctxp { display: grid; gap: 4px; }      /* (not .ctx, which is the line that says what a link is, on every page of a source) */
-.ctxfind { display: flex; gap: 8px; margin: 6px 0 2px; }
-.ctxfind .field { flex: 1; min-width: 0; }
+/* Context (apps/7723776.page.js), as a page and as a tab of a source or a note: the find line, the line to add, what an AI model is told in
+   the very words, the notes of it as rows, what else can be added, and Optimize Context with each version beside the one before */
+.ctxpage { padding: 0 16px 40px; }
+.ctxp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }      /* (not .ctx, which is the line that says what a link is, on every page of a source) */
+.ctxp[data-ctxof] { padding: 14px 16px 40px; } .ctxp .hint, .ctxp .sec { margin: 0; } .ctxp .sec { display: flex; align-items: baseline; gap: 8px; padding: 0; } .ctxevery .sec { justify-content: space-between; }
+.ctxfind, .ctxtry { display: flex; gap: 8px; margin: 6px 0 2px; }
+.ctxfind .field, .ctxtry .field { flex: 1; min-width: 0; }
 .ctxsug, .ctxg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
-.ctxg > .dim { font-size: 13px; margin-right: 2px; }
 .ctxu { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .ctxu:hover { background: var(--soft); }
 .ctxu > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctxu svg, .ctxu i, .ctxu img { flex: none; width: 16px; height: 16px; font-size: 15px; border-radius: 50%; }
-.ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 2px; }
+.ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 16px; }
 .ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
 .ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
-.ctxcard { margin: 6px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ctxcard { max-height: 60vh; overflow-y: auto; }
-.ctxwho, .ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
-.ctxdo a { max-width: 100%; overflow-wrap: anywhere; }
-.ctxsw { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 14px; }
-.ctxl { list-style: none; margin: 6px 0 8px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.ctxr { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }
-.ctxr:first-child { border-top: 0; }
-.ctxr .ctxpk { width: 16px; height: 16px; margin: 3px 0 0; }
-.ctxk { display: inline-flex; color: var(--muted); padding-top: 2px; }
-.ctxt { display: grid; gap: 2px; min-width: 0; }
-.ctxt > a { font-weight: 600; overflow-wrap: anywhere; }
-.ctxx { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
-.ctxopt { margin: 14px 0 6px; padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 16px; }
-.ctxopt .sec { margin-top: 0; }
+.ctxadd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px) auto; align-items: center; gap: 6px 8px; }
+.ctxadd label { grid-column: 1 / -1; font-weight: 600; font-size: 14px; } .ctxadd .field { width: 100%; }
+.ctxsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.ctxwho, .ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; } .ctxsum .ctxdo { margin-left: auto; }
+.ctxcard { max-height: 60vh; overflow-y: auto; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctxhd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; } .ctxhd .ctxtry { flex: 0 1 280px; margin: 0; }
+.ctxl { list-style: none; margin: 8px 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ctxr { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.ctxr:first-child { border-top: 0; } .ctxr.ctxagainst { background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+.ctxr .ctxpk { flex: none; width: 16px; height: 16px; margin: 3px 0 0; }
+.ctxt { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.ctxt > a { color: var(--ink); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; } .ctxt > a:hover { text-decoration: underline; }
+.ctxt small .ic { width: 11px; height: 11px; vertical-align: -1px; }
+.ctxno { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; } .ctxno:hover { color: var(--ink); }
+.ctxsh { margin: 14px 0 0; font-size: 14px; } .ctxsh a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; } .ctxsh svg, .ctxsh i, .ctxsh img { width: 16px; height: 16px; font-size: 15px; border-radius: 50%; }
+.ctxgos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.ctxgo2 { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; } .ctxgo2:hover { background: var(--soft); }
+.ctxgo2 svg, .ctxgo2 i, .ctxgo2 img { flex: none; width: 15px; height: 15px; font-size: 14px; }
+.ctxopt { padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 16px; }
 .ctxopt textarea { width: 100%; margin: 8px 0 2px; }
 .ctxgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .ctxgo .btn:last-child { margin-left: auto; }
@@ -5567,26 +5491,26 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .ctxold { margin-top: 2px; padding: 8px 10px; min-height: 150px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--soft); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
 @media (max-width: 690px) {
   .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
-  .ctxfind .field { font-size: 16px; }
-  .ctxp .cxtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ctxgo .btn:last-child { margin-left: 0; }
+  .ctxfind .field, .ctxtry .field, .ctxadd .field { font-size: 16px; }
+  .ctxadd { grid-template-columns: minmax(0, 1fr) auto; } .ctxadd input { grid-column: 1 / -1; }
+  .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
 }
-/* Send Preview (page/sendpreview.js): the line under the words of the writing window, and its window */
-.spvgo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 8px 0 0; font-size: .9em; }
-.spvgo .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.spvt { margin: 16px 0 6px; font-size: .95em; }
+/* What they are told (page/sendpreview.js): the row under the words of the writing window, and what it opens */
+.spvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+.spvrow .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; } .spvrow .linkish .ic { width: 11px; height: 11px; }
+.spvs { display: contents; } .spvs .ctxu { min-height: 26px; padding: 1px 10px; font-size: 13px; }
+.spvd { width: auto; max-width: 170px; min-height: 28px; padding: 2px 26px 2px 10px; font-size: 13px; }
+.spvmore { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
 .spvl, .spvp, .spvh { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
-.spvm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
+.spvm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 .spvm.off { opacity: .85; }
 .spvn, .spvc { display: grid; gap: 2px; min-width: 0; }
 .spvc { text-align: right; font-size: .9em; }
 .spvc.warn { text-align: left; max-width: 340px; }
-.spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-bottom: 1px solid var(--line, #e3e3e3); }
-.spvp li.sum { border-bottom: 0; }
+.spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-top: 1px solid var(--line); }
 .spvp li small { display: block; }
 .spvh li { font-size: .92em; }
-.spvoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; }
-@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } }
+@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } .spvd { font-size: 16px; } }
 
 /* ---------- icons that turn: speeds beside Font Awesome's fa-spin, and a fixed turn of any degree
    fa-spin-super-slow 12s, fa-spin-slow 5s, fa-spin (Font Awesome's own) 2s, fa-spin-fast 0.8s, fa-spin-super-fast 0.4s, a full turn each;
@@ -5749,11 +5673,6 @@ body.wscarry .toast { visibility: hidden; }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the note a reply answers, beside Same as the note */
 .wdrop .wopen > .ic, .wdrop .wopen > i { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s; }      /* Public, for a space: opens the spaces under it */
 .wdrop .wopen[aria-expanded="true"] > .ic, .wdrop .wopen[aria-expanded="true"] > i { transform: rotate(180deg); }
-.spvline { margin: 6px 0 10px; }
-.spvline .asxr { margin: 0 0 4px; }
-/* Context (apps/7723776.page.js): adding a fact about a user */
-.ctxfact { display: grid; gap: 6px; margin: 4px 0 12px; justify-items: start; }
-.ctxfact .hint { margin: 0; }
 
 /* Domains (apps/7763693.page.js): the maker with its preview beside it, and how far a domain is */
 .dm { display: grid; gap: 22px; padding: 18px 16px 48px; }

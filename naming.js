@@ -53,14 +53,19 @@ function titleTag(title) {
   }
   return tag.length >= 3 && /[A-Za-z]/.test(tag) ? tag : '';
 }
+// One word in its forms (train, trained, training) is one word here
+const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
+/** The words of a text, each once and in one form, without those that say little: what a question and a note are compared by (context.js) @param {string} text */
+function keysOf(text) {
+  const { little } = lists();
+  return new Set((plain(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => (w.length > 2 || !/^[a-z0-9]+$/.test(w)) && !little.has(w)).map(stem));
+}
 // The three words a whole note keeps coming back to, in the order it first uses them: what names a note whose title does not
 // (a picture, words in another alphabet), and what finds the sources and notes an AI may refer to
 function wordsOf(text, title) {
   const { little } = lists();
   const own = t => (bare(t).match(/[A-Za-z][A-Za-z0-9']{2,}/g) || []).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !little.has(w.toLowerCase()));
-  // one word in its forms (train, trained, training) is one word here; it is written as the note writes it most
-  const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
-  const score = new Map(), first = new Map(), forms = new Map();
+  const score = new Map(), first = new Map(), forms = new Map();      // (a word is written as the note writes it most)
   let at = 0;
   const count = (w, weight) => { const k = stem(w); score.set(k, (score.get(k) || 0) + weight); if (!first.has(k)) { first.set(k, at++); forms.set(k, new Map()); } const f = forms.get(k), low = w.toLowerCase(); f.set(low, (f.get(low) || 0) + 1); };
   for (const w of own(title)) count(w, 3);
@@ -75,4 +80,4 @@ function nameOf(text, title) {
   if (!tag) for (const w of words) { const next = joined(tag, w); if (!next) break; tag = next; }
   return { words, tag: tag.length >= 3 ? tag : '' };
 }
-module.exports = { titleTag, wordsOf, nameOf, KEY };
+module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY };

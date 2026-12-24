@@ -47,7 +47,7 @@
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
       const kept = await sealFiles(add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value), words = kept.text;
       if (kept.error) { msg.textContent = kept.error; btn.disabled = false; return; }
-      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(Array.isArray(draft.without) && draft.without.length ? { without: draft.without } : {}), ...(draft.reply && draft.pub ? { public: true } : {}) });      // without: the posts of their context left out of this one post (Send Preview). public: a reply its writer made public (readers.js)
+      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(draft.reply && draft.pub ? { public: true } : {}) });      // public: a reply its writer made public (readers.js)
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       sentOpen.clear();
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'), opens = saved || replied ? '' : draft.open || ''; draft = BLANK();
@@ -106,8 +106,8 @@
     if (ME) composeWaiting(); else go(loginFor());
   }
   /* Save from the browser (Mench for Chrome's Snap): /#keep= carries the page's address, its title, what was selected and what
-     the page says of itself. The server writes the post that would keep it (a memory, or a document for a long selection,
-     limited to its writer) and the writing window opens with it, to read, change and publish: nothing is saved by the address
+     the page says of itself. The server writes the note that would keep it (about its writer and limited to them, until they
+     name another source) and the writing window opens with it, to read, change and publish: nothing is saved by the address
      itself. Signed out, it waits in this tab while the member signs in. */
   function keepWaiting() {
     let raw = ''; try { raw = sessionStorage.getItem('menchKeep') || ''; } catch (e) { return; }
@@ -115,7 +115,7 @@
     let k = null; try { k = JSON.parse(raw); } catch (e) { return; }
     if (!k || typeof k !== 'object') return;
     setTimeout(async () => {
-      const r = await post('/api/contexthub', { keep: { url: String(k.u || ''), title: String(k.t || ''), text: String(k.s || ''), description: String(k.d || '') } }).catch(() => null);
+      const r = await post('/api/chromeextension/keep', { url: String(k.u || ''), title: String(k.t || ''), text: String(k.s || ''), description: String(k.d || '') }).catch(() => null);
       if (r && r.ok) { composer({ text: r.text }); if (r.cut) toast(Tx('SayThatSelectionIsLongerThanIsKeptAtOnceItsBegi1d26', "That selection is longer than is kept at once: its beginning is here")); }
       else toast((r && r.error) || Tx('SayThatPageCouldNotBeReadForSaving', "That page could not be read for saving"));
     }, 60);

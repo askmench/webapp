@@ -39,12 +39,11 @@ const arenaRules = require('./apps/7694832');      // Model Arena: what a model 
 // the reply by.
 const skill = require('./skills').reads({
   AnswerANoteInIdeas: { needs: 'ai, model, member, mention, reply, opposing, next', may: 'most ideas, most references, pictures, videos, least seconds, most seconds, usual seconds', holds: ['"language"', '"title"', '"summary"', '"ideas"', '"text"', '"pictures"', '"videos"', '"prompt"', '"caption"', '"idea"', '"seconds"'] },
-  ShowAnAIAllANoteAsks: { needs: 'role, review, note, member, words, memory, thread, tree, together, loop, files, sources, notes, context', may: 'tree shows' },
+  ShowANoteWithWhatItReferences: { needs: 'role, review, note, member, words, thread, tree, together, loop, files, sources, connections', may: 'tree shows' },
   ShowAConversationFromItsFirstNote: { lists: { notes: 'note, by, answers?, you?, short?, gap?, hidden?, words, parts?, about?', 'notes.ideas': 'idea, says' }, may: 'files' },
   GoOnWithAConversation: { may: 'about' },
   MakeOnlyWhatAReplyAsksFor: { needs: 'made', may: 'pictures, videos', holds: ['"from"', '"change"', '"extend"'] },
-  ReadATreeAsDecisions: { needs: 'tree', may: 'count, levels, short, cut, most' },
-  SayWhatAnAICannotSee: { lines: { photo: '', 'photo by address': '', 'photo not shown': '', 'voice note': '', video: '', 'video too large': '', 'video not read': '', 'video in frames': 'length?, count, times', 'video not shown': '', 'note met again': 'place', 'note limited': '', 'note shows': 'files', fact: 'by' } },
+  SayWhatAnAICannotSee: { lines: { photo: '', 'photo by address': '', 'photo not shown': '', 'voice note': '', video: '', 'video too large': '', 'video not read': '', 'video in frames': 'length?, count, times', 'video not shown': '', 'note met again': 'place', 'note limited': '', 'note shows': 'files' } },
   SearchTheWebForWhatIsCurrent: {}, RunCodeToBeExact: {},
   AnswerTheWayANoteAsks: { may: 'member', lists: { asks: 'name, says' } },
   TranslateANoteFaithfully: { needs: 'language, words', may: 'ai, model, member, note', holds: ['"title"', '"text"'], both: true },
@@ -66,12 +65,13 @@ const ASKED = 'asked, with their own key';                  // what the line tha
 // that name them with either of PAYS. A third kind of line names who an answer is for (a space, a listing, an
 // owner): what AI Usage splits costs by.
 const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
-const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED];
+const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED]);      // SAYS: what the lines that name people say on an answer: they are no part of what it says
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
 const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
+const ASKING = [31834, 1734047];                              // the replies that ask again who wrote the note: a public one and a private one. A community note says what is right, and asks nobody
 const GRANT = 3453361, REPLY = 31834, NEXT = 4228, PLACED = [4230, 41011];        // "Admin User": names who may open a limited post; the public reply; leads to
 const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
 const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a video an AI asks for, in seconds
@@ -728,22 +728,16 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, usersContext = async _o => null, home = () => ({ id: 1 }) }) => {      // usersContext: what a post's named users hold, told to an answer (apps/7723776.js)      // alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what a note brings with it, and what an answer is told (context.js); bodies, files: the words of many notes as one member reads them, and what each of them shows; alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
-  // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
-  const brief = require('./brief')({ q, pub, idsOf, readers, openBody, admins, log, theirSpaces: me => spaces.told(me), agents: me => agents.usable(me), uses: a => agents.usesOf(a), named: o => usersContext(o), connections: o => connectionsLine(o) });
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each a user under @AIFeatures and a
-  // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff Context Hub (apps/7694814.js): what an
-  // answer was told is noted at each of those posts, and a member switches a post of context off
-  const previewRules = require('./sendpreview'), previewWrites = previewRules({ q, idsOf, brief, log: line => log('[sendpreview] ' + line) });      // Send Preview: what a draft would be answered with, and what its writer leaves out for it
-  const threads = require('./threadmemory');                   // Thread Memory: the rules that need no ledger
-  const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line), readAs: (row, me) => readAs(row, me), around: (me, id) => toldAround(me, id), answered: (me, id) => answeredFor(me, [id]),
-    threads: { list: me => threadList(me), shown: (me, id) => threadShown(me, id), save: (site, me, body) => threadSave(site, me, body), on: async me => !!(await features.doerOf(me, threads.BORN.feature).catch(() => null)) } });
+  // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
+  const previewRules = require('./sendpreview');             // what a draft references, and the sizes of what it brings: what is said of an answer before it is asked for
   // Custom Agents with Agent Notebooks (apps/7694826.js): a user its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');
   const agents = agentRules({ q, idsOf, madeFrom: id => madeFrom(id), fromLines: ids => fromLines(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
-    readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), USER, VOID, Say, Refuse,
-    kindIds: async () => Object.values(await brief.kinds()).map(k => k.id), paidAs: id => paidAs(id), log: line => log('[agents] ' + line),
+    readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), USER, VOID, Say, Refuse,
+    paidAs: id => paidAs(id), log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service })) : []) });
   // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a space the agent is shared with
   async function agentDoer(me, ag) {
@@ -805,7 +799,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // Guardrails (guard.js): what a member set in their @AIGuardrails profile, and the masks of one answer. Read before
   // anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
-  // (a space keeps to what the spaces above it set, as with their instructions: brief.js)
+  // (a space keeps to what the spaces above it set)
   const guardOf = async (me, named = []) => { const set = await guard.of(me, [...new Set(named.flatMap(w => [w.id, ...spaces.above(spaces.held(), w.id)]))]); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
   // A link of the hidden type @FailedAnswer: the member at the post an app was asked and did not answer, or a rule stopped.
   // `took`: { used, cost }, what its service had counted by then, which its member pays for as for any answer. Where the key was
@@ -1346,13 +1340,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     files.unshift(...over.notes.flatMap(n => n.files).filter(f => !files.some(x => x.handle === f.handle)));
     return { them, tree, over, files };
   }
-  // How many photos and videos an AI would be shown with a draft: null where the draft asks none. It asks one by what it references
-  // (an AI, a model, a command, an agent of its writer's), or as a reply to what one of them wrote
-  async function showsOf(me, d) {
-    const all = await apps(), ids = d.users.map(N), wrote = d.replies.length ? (await q(`SELECT DISTINCT creator FROM mench.posts WHERE id = ANY($1::bigint[])`, [d.replies])).map(r => N(r.creator)) : [];
-    const asks = [...ids, ...wrote].some(id => id === ALL || all.some(a => a.id === id)) || (await modelsAmong(ids)).length > 0 || (await agents.usable(me).catch(() => [])).some(a => ids.includes(a.id)) || (wrote.length > 0 && (await writersOf(wrote, all)).length > 0);
-    return asks ? (await broughtBy(me, d)).files.length : null;
-  }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
   const titleOf = async (app, model) => { const v = [...await versions(app).catch(() => []), ...await mediaOf(app, 'image').catch(() => []), ...await mediaOf(app, 'video').catch(() => [])].find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The user that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
@@ -1742,7 +1729,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // what one post weighs and is taken to cost, as wake works it out for the post that was published
     const shapeFor = async (post, kept) => {
       const tree = await treeOf(me, post, await readers.everyone({ id: post.id })), names = await pub.lookup(q, [post.body], []), files = [...(await filesOf(post.id)).slice(0, 12), ...tree.files];
-      const text = pub.named(String(post.body || ''), names).trim(), told = await toldFor(site, me, post, text, g, 0, tree.ids);
+      const text = pub.named(String(post.body || ''), names).trim(), told = await toldFor(me, post, text, g, { also: tree.ids });
       const s = shapeOf(me, text, { tree, files, thread: 0, through: false, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id, post.id) });
       if (code) s.need.code = true;
       return { tree, s };
@@ -2074,13 +2061,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // (publish.js). A new post has no `added` and asks everything it references, as before.
     const only = post && post.added ? { users: (post.added.users || []).map(N), posts: (post.added.posts || []).map(N) } : null;
     const every = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in)), refs = every.filter(id => !only || only.users.includes(id));
-    // a note that is itself what an AI is told (a skill, an instruction, a memory) names a command because it is about it: it asks nobody by it
-    if (refs.some(id => all.some(a => a.command && a.id === id)) && await tellsAI(every)) for (const a of all) if (a.command) { const i = refs.indexOf(a.id); if (i >= 0) refs.splice(i, 1); }
+    if (refs.length && await tellsAI(every)) return [];              // a skill names an agent, a command or a model because it is about it: it asks nobody
     // A reply to a post an AI wrote is asked of that AI as if it were referenced: the version that wrote it, or the app. As
     // with any reference, only when the member who replies has that AI connected with their own key. `replied`: the writers
     // the post does not reference itself, so that every one of them that is an AI's user is asked (replies.js).
     const replied = [];
-    for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL AND ($3::bigint[] IS NULL OR l.post_out = ANY($3::bigint[]))`, [post.id, [31834, 42337, 1734047], only ? only.posts : null]))
+    for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL AND ($3::bigint[] IS NULL OR l.post_out = ANY($3::bigint[]))`, [post.id, ASKING, only ? only.posts : null]))
       if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     // @AIFollowUps (harness.js): where the member chose so, or the reply says so itself, it asks only what it references, as any
     // post does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it
@@ -2276,7 +2262,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       const names = await pub.lookup(q, [p.body], []), files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files];
       const over = await talkOver(me, p, them), heard = talks.fit(over.notes);
       const through = acts && !me.viaKey && !me.viaLoop ? (await acts.named(me, p.id).catch(() => [])).length > 0 : false;
-      const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(site, me, p, text, g, 0, [...over.ids, ...tree.ids]);      // what it will be told is part of what it costs
+      const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(me, p, text, g, { also: [...over.ids, ...tree.ids] });      // what it will be told is part of what it costs
       const s = shapeOf(me, text, { tree, files: [...over.notes.flatMap(n => n.files), ...files], thread: over.depth, through, extra: Math.min(told.chars, 60000) + heard.chars, asks: await askedBy(p.id) });
       if (boxApp) s.need.code = true;                         // the post asks for the sandbox: kept to the models that can run code, where one can
       return s;
@@ -2483,7 +2469,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // each answer a member's keys paid for, newest first, with what it says of itself; and the apps that did not answer
   async function traces(me, range = {}, most = 60) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const f = await fields(), all = await apps(), K = await brief.kinds().catch(() => ({})), B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]);
+    const f = await fields(), all = await apps(), B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer, 'context']);
     const empty = { answers: [], failed: [], models: [] };
     if (!f.input || !all.length) return empty;
     const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
@@ -2496,10 +2482,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
     const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
-    // what each says of itself: the values of its lines that name a measure, a choice of the harness, or a kind it was told
+    // what each says of itself: the values of its lines that name a measure, a choice of the harness, or what it was told of its context
     const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, runs: f.runs, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team, flow: f.flow };
-    const name = new Map(); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
-    for (const [k, u] of Object.entries(K)) name.set(u.id, 'told:' + k);
+    const name = new Map([[N(T.context) || 0, 'told']]); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
     for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
     const lines = ids.length ? await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [ids, [...name.keys()]]) : [];
     const best = new Set(ids.length && T[B.bestAnswer] ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = ANY($3::bigint[]) AND post_in IS NULL AND user_out IS NULL`, [T[B.bestAnswer], me.id, ids])).map(r => N(r.post_out)) : []);
@@ -2507,9 +2492,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // who each was for, and who asked where it was somebody else with a key this member shares: the lines that say so
     const people = ids.length ? await q(`SELECT l.post_in, l.value, u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.value = ANY($2) ORDER BY l.id`, [ids, [BILLED, ASKED_SHARED]]) : [];
     const answers = rows.map(r => {
-      const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: {} };
+      const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: '' };
       for (const l of lines) if (N(l.post_in) === N(r.id)) { const k = name.get(N(l.user_in)) || '';
-        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over', 'team', 'flow'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
+        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (['auto', 'fell', 'batch', 'over', 'team', 'flow', 'told'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
       const mine = people.filter(x => N(x.post_in) === N(r.id)), asker = mine.find(x => x.value === ASKED_SHARED && N(x.id) !== me.id);
       out.billed = mine.filter(x => x.value === BILLED).map(x => ({ handle: x.handle, name: x.name || x.handle }));
       if (asker) out.asker = { handle: asker.handle, name: asker.name || asker.handle };
@@ -2792,7 +2777,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, week: f.weekCap ? { handle: f.weekCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
       answer: set.answer, loopEvery: set.loopEvery, rules,
       features: await features.shown(me).catch(e => { log('[ai] the AI features of member ' + me.id + ' could not be read: ' + String(e && e.message || e).slice(0, 160)); return null; }),      // AI Features (apps/3895805.js)
-      told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
+    };
   }
   // each version's score, as All Models adds it up (apps/3895802.js): asked for at most every ten minutes
   let rated = { at: 0, by: new Map() };
@@ -2873,7 +2858,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   }
   // What the rules are told of a post: its words as they read, what it and its tree show, the tree it starts, the thread
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
-  // `extra`: the characters of what the post is told beyond itself (brief.js). They are part of what is sent, so they count
+  // `extra`: the characters of what the note brings of its sources (context.js). They are part of what is sent, so they count
   // toward what the answer is taken to cost; how heavy the post is, is the post's own.
   // `asks`: what the post asks of the model that answers it, said by the AI commands it references (askedBy). No word of
   // the post is read for it.
@@ -2917,29 +2902,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   const askedRule = (list, me) => (list.length ? skill('AnswerTheWayANoteAsks', { member: me.handle, asks: list.map(x => ({ name: x.name, says: x.says })) }) : '');
   // the answers whose ideas these notes reply to: an agent, say, is named on the answer and not on each of its ideas
   const wholesOf = async (notes, from = false) => { const out = []; for (const id of notes) { const over = await talk.up(id, 2).catch(() => []), r = over[from ? 0 : 1]; if (r && r.how === 'holds') out.push(r.id); } return out; };
-  // Whether a note is itself what an AI is told: a skill, an instruction, a memory, a document, a pack. A command it
-  // references is what it is about, so it asks nobody by it
-  async function contextKinds() { const K = await brief.kinds().catch(() => ({})), pack = await brief.packUser().catch(() => null), at = await idsOf(q, ['skill']);
-    return [...new Set([...Object.values(K).map(k => N(k.id)), pack ? N(pack.id) : 0, N(at.skill) || 0].filter(Boolean))]; }
+  // Whether a note is a skill, what a model is told: whatever it references is what it is about, so it asks nobody
+  const contextKinds = async () => [N((await idsOf(q, ['skill'])).skill)].filter(Boolean);
+  // a source by the handle it was born with, as it is called today
+  const bornAs = async h => { const id = (await idsOf(q, [h]))[h], [u] = id ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return u ? { ...u, id: N(u.id) } : null; };
   const tellsAI = async refs => { const kinds = await contextKinds(); return (refs || []).some(id => kinds.includes(N(id))); };
-  // Off the Record (@OffTheRecord; harness.js): which of these posts reference the command. A post that asks this way
-  // does, and so does each answer to it (it says so on itself), so both are found by the one link.
-  async function offRecordAmong(ids) {
-    const list = [...new Set((ids || []).map(N).filter(Boolean))], cmd = list.length ? (await apps()).find(a => a.asks === 'offrecord') : null;
-    return new Set(cmd ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [list, cmd.id])).map(r => N(r.post_in)) : []);
-  }
-  // What a post is told beyond itself, read once for the choosing and the answering of one post (brief.js): kept twenty seconds.
-  // A guardrail's words never sent (guard.js) leave out what holds one.
-  const toldMemo = new Map();
-  async function toldFor(site, me, p, text, g, agent = null, also = [], pays = me.id) {      // agent: the custom agent that answers (its own context is told, and no other agent's); also: the other posts the answer is told; pays: whose key pays, who reads it too
-    const k = [me.id, p.id, agent ? agent.id : 0, pays].join(':'), had = toldMemo.get(k);
-    if (had && Date.now() - had.at < 20000) return had.told;
-    const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
-    const bare = !!(await askedBy(p.id).catch(() => ({}))).offrecord;      // asked off the record: nothing that is the member's own is told
-    const told = await brief.gather({ site, me, p, text, skip: never, agent, bare, also, pays }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
+  // What a note brings of the sources it references (context.js), and its member's connections in a line each: read once for the choosing
+  // and for every model one note asks, kept twenty seconds. What holds a word its member never sends is left out (guard.js)
+  const toldMemo = new Map(), NOTHING = { text: '', ids: [], told: [], sources: [], notes: 0, chars: 0, line: null };
+  function toldFor(me, p, text, g, { agent = null, also = [], pays = me.id } = {}) {      // agent: the custom agent that answers; also: the other notes the answer is told; pays: whose key pays, who reads it too
+    const k = [me.id, p.id, agent ? agent.id : 0, pays].join(':'), had = toldMemo.get(k); if (had && Date.now() - had.at < 20000) return had.told;
+    const told = (async () => {
+      const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, them = await readers.everyone({ id: p.id, also: [pays] });
+      const got = await context.of({ me, p, text, them, also, agent, depth: (await harnessOf(me, p.id)).depth, skip: never }), line = await lineFor(me, { them, spaces: await spacesFor(me, p.id), agent, never });
+      return { ...got, line, chars: got.chars + (line ? line.chars : 0) };
+    })().catch(e => { log('[ai] what #' + p.hashtag + ' brings with it could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });
     if (toldMemo.size > 500) toldMemo.clear();
-    toldMemo.set(k, { at: Date.now(), told });
-    return told;
+    toldMemo.set(k, { at: Date.now(), told }); return told;
+  }
+  // the connections its member made, a line each, as an answer read by `them` is told them (connectionsLine)
+  async function lineFor(me, { them, spaces, agent = null, never = null }) {
+    const line = await connectionsLine({ me, spaces, alone: !them.open && them.who.length === 1 && them.who[0] === N(me.id), among: agent ? await agents.usesOf(agent) : null }).catch(e => { log('[connections] a line could not be made: ' + String(e && e.message).slice(0, 160)); return null; });
+    return line && line.text && !(never && never(line.text)) ? line : null;
   }
 
   // The protocol, as the AI is told it: live from the ledger's own names for each kind of link.
@@ -2952,82 +2936,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
 
   // An agent's notebook, where everybody who reads the answer may read each closed note something in it came from. Otherwise it is neither told nor written
   const notebookFor = async (p, me, agent, pays) => { const n = await agents.notebookOf(me, agent).catch(() => null); return n && await allMay(p, { beside: n.from, pays }) ? n : null; };
-  // The whole tree a post starts. An AI that is asked is shown not the post alone but every post it leads on to, and
-  // every post those lead on to, however deep: a tree of posts is a decision tree, and what its writer means is in the
-  // whole of it. The tree is read level by level, each post once; a post met again on another branch is named there and
-  // shown where it first stands. Each post comes with its words as written (its references to users and posts in them,
-  // with their marks) and with the photos and videos it shows. What the AI is shown, its answer may tell: so a post that not
-  // everybody who reads the answer may read (`them`: readers.js) is named by its hashtag alone. The words are trimmed only
-  // where a tree is larger than an AI can be sent.
-  const TREE_MOST = 600, TREE_CHARS = 120000, TREE_EACH = 4000, TREE_FILES = 18;
-  async function treeOf(me, p, them) {
-    const kids = new Map(), rows = new Map(), may = new Set(), seen = new Set([N(p.id)]);
-    let level = [N(p.id)], levels = 0, cut = false, first = Array.isArray(p.leads);      // p.leads: a draft has no links yet, so the posts its words lead to are handed in, in the order it names them (Send Preview)
-    while (level.length) {
-      const got = first ? await q(`SELECT $2::bigint AS up, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], b.id)`, [p.leads.map(N).filter(Boolean), N(p.id)])
-      : await q(`SELECT l.post_in AS up, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
-        WHERE l.post_in = ANY($1::bigint[]) AND l.type = ${NEXT} AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [level]);
-      first = false;
-      const next = [], had = rows.size;
-      for (const id of await readers.tells(them, got.map(r => r.id))) may.add(id);
-      for (const r of got) {
-        const up = N(r.up), id = N(r.id);
-        if (!seen.has(id)) { if (seen.size > TREE_MOST) { cut = true; continue; } seen.add(id); rows.set(id, r); if (may.has(id)) next.push(id); }      // (what a note leads to is part of what it says: one that may not be told is named, and nothing under it)
-        if (!(kids.get(up) || []).includes(id)) kids.set(up, [...(kids.get(up) || []), id]);
-      }
-      if (rows.size > had) levels++;
-      level = next;
-    }
-    if (!rows.size) return { text: '', files: [], ids: [], posts: 0, levels: 0 };
-    // the words of every post that may be shown, read as each reader may read it, with the names put back
-    const bodies = new Map();
-    for (const [id, r] of rows) if (may.has(id)) { const b = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (b !== null && b !== undefined) bodies.set(id, String(b)); }
-    const names = await pub.lookup(q, [...bodies.values()], []);
-    const lines = [], files = [], ids = [], placed = new Map();
-    let left = TREE_CHARS, short = 0;
-    const walk = async (id, place, depth) => {
-      const r = rows.get(id), pad = '  '.repeat(depth);
-      if (placed.has(id)) { lines.push(pad + place + ' #' + r.hashtag + ': ' + skill.line('SayWhatAnAICannotSee', 'note met again', { place: placed.get(id) })); return; }
-      placed.set(id, place);
-      if (!bodies.has(id)) { lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ': ' + skill.line('SayWhatAnAICannotSee', 'note limited')); }
-      else {
-        ids.push(id);
-        const words = pub.named(bodies.get(id), names).trim(), take = left > 0 ? words.slice(0, Math.min(TREE_EACH, left)) : words.split('\n')[0].slice(0, 160);
-        if (take.length < words.length) short++;
-        left -= take.length;
-        const shows = files.length < TREE_FILES ? await filesOf(id) : [];
-        for (const f of shows) if (files.length < TREE_FILES) files.push(f);
-        lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(shows.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'note shows', { files: shows.map(f => '@' + f.handle).join(', ') })] : []));
-      }
-      const under = kids.get(id) || [];
-      for (let i = 0; i < under.length; i++) await walk(under[i], place + '.' + (i + 1), depth + 1);
-    };
-    const top = kids.get(N(p.id)) || [];
-    for (let i = 0; i < top.length; i++) await walk(top[i], String(i + 1), 0);
-    const text = skill('ReadATreeAsDecisions', { count: rows.size, levels, short, cut, most: TREE_MOST, tree: lines.join('\n') });
-    return { text, files, ids, posts: rows.size, levels };
-  }
+  // The whole tree a note starts, however deep: what its writer means is in the whole of it (context.js). What an AI is shown, its answer may
+  // tell, so a note that not everybody who reads the answer may read (`them`: readers.js) is named by its hashtag alone
+  const treeOf = (me, p, them) => context.tree(me, p, them), TREE_FILES = require('./context').MOST.treeFiles;
 
   // One answer. `tree`: the tree the post starts, where it was read already. `via`: what the harness decided for this
   // answer (@Auto's reason, a budget that is spent) and may still decide (whether another app answers when this one cannot).
   // What an answer is taken to cost counts against its member's budgets while it is being written.
-  // What on Mench bears on a post (`context`: the users and posts it names, and those a search on its words finds) is the
-  // same for every model that answers it for its member, so it is read once and kept two minutes. A post asked of every
-  // version of every app would be searched once for each of them, six searches a time, all at once, and half of the answers
-  // failed. Each answer is handed lists of its own, since it takes out of them what its member's rules bar.
-  const aroundMemo = new Map();                              // site:member:post:what it says → { at, read }
-  const nearOf = around => ({ sources: around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n'), notes: around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') });      // as an AI is shown them
-  const aroundOf = (site, me, text, postId) => {
-    const key = site.id + ':' + me.id + ':' + N(postId) + ':' + require('crypto').createHash('sha1').update(String(text)).digest('hex'), now = Date.now();
-    const mine = read => read.then(r => ({ ...r, users: (r.users || []).map(u => ({ ...u })), posts: (r.posts || []).map(x => ({ ...x })) }));
-    for (const [k, v] of aroundMemo) if (now - v.at >= 120000) aroundMemo.delete(k);
-    const held = aroundMemo.get(key);
-    if (held) return mine(held.read);
-    const read = Promise.resolve().then(() => context(site, me, text, postId));
-    aroundMemo.set(key, { at: now, read });
-    read.catch(() => { if ((aroundMemo.get(key) || {}).read === read) aroundMemo.delete(key); });      // a reading that failed is not kept: the next answer reads again
-    return mine(read);
-  };
   // The answers under way: each from the moment it is asked for until it is written or given up. A deploy stops the old
   // server while some may still be with their makers: the server waits for them (server.js, SIGTERM), and one that is
   // still not back when it must go is noted at its post (cutShort), so its writer sees which of those asked is missing.
@@ -3135,15 +3050,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const out = await wakeApps(site, me, { id: N(p.id), hashtag: p.hashtag }, { again: lost.map(x => ({ app: x.app, model: x.model })), hand: true });
     return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
   }
-  /* Thread Memory (threadmemory.js): what a member keeps of one conversation, told to the answers their AI writes in it.
-     Theirs to turn on in AI Settings (an AI feature, apps/3895805.js): it spends their tokens. */
-  const threadsKept = often();
   /* The conversation a note is a reply in (conversation.js): what every answer is told of it, whoever answers.
        talkOver   the notes above a note, as its writer may read them, kept twenty seconds: the choosing and each of the answers of one note ask for the same
        talkTold   what of it this app is told: { whole (is all of it told as it was written), chars, text (its words, for a guardrail to read), notes, left, say(files) } */
-  const quietOfAnswers = () => made('what an answer says of itself', async () => { const f = await fields(), at = await idsOf(q, [threads.BORN.feature, harness.BORN.line, ...Object.values(guardRules.BORN)]);
-    return new Set([...await settings(), ...measured(f), ...Object.values(at), ...Object.values(await brief.kinds().catch(() => ({}))).map(k => k.id), ...(await apps()).filter(a => a.command).map(a => a.id)].map(N)); });
-  const talk = talks({ q, pub, openBody, readers, filesOf, quiet: quietOfAnswers, says: new Set([...ASKS, PAID, BILLED]) }), talkMemo = new Map();
+  const quietOfAnswers = () => made('what an answer says of itself', async () => { const f = await fields(), at = await idsOf(q, ['context', harness.BORN.line, ...Object.values(guardRules.BORN)]);
+    return new Set([...await settings(), ...measured(f), ...Object.values(at), ...(await apps()).filter(a => a.command).map(a => a.id)].map(N)); });
+  const talk = talks({ q, pub, readers, bodies, files: filesIn, down: (...a) => context.down(...a), quiet: quietOfAnswers, says: SAYS }), talkMemo = new Map();
   async function talkOver(me, p, them) {
     const k = me.id + ':' + p.id, had = talkMemo.get(k); if (had && Date.now() - had.at < 20000) return had.got;
     const got = talk.read(me, p.id, { them }); if (talkMemo.size > 500) talkMemo.clear();
@@ -3162,111 +3074,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return files.filter(f => wrote.has(by.get(f.handle.toLowerCase())));
   }
   // the conversation a note is in, by the links alone: the ids from the note up to its first note (the last of them)
-  const chainUp = async postId => [N(postId), ...(await talk.up(postId, threads.MOST.up)).map(r => r.id)];
-  // a kept post's own words: what stands between its title and the first line that only references (what it is, who asked, its limits, what it took)
-  const wordsKept = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
+  const chainUp = async postId => [N(postId), ...(await talk.up(postId, talks.MOST.up)).map(r => r.id)];
   const readAs = async (row, me) => { const body = row ? await openBody({ id: row.id, body: row.body, creator: row.creator }, me) : null; return body === null || body === undefined ? null : pub.named(String(body), await pub.lookup(q, [body], [])).trim(); };
-  // A note an AI wrote of others for its member alone (the summary of a conversation, an agent's notebook) leads to each closed note it holds
+  // A note an AI wrote of others for its member alone (an agent's notebook) leads to each closed note it holds
   // something of: it is told where every one of them may be, whoever may read the note itself
   const madeFrom = async id => (await q(`SELECT DISTINCT post_out FROM mench.links WHERE post_in = $1 AND type = ${NEXT} AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL`, [id])).map(r => N(r.post_out));
   const fromLines = ids => [...new Set(ids.map(N))].slice(-40).map(id => '#' + id);
-  // what a member keeps of the conversation a post is in: { root, chain (ids, the post first), memory: { id, hashtag, text, mine, link, from } | null, pins: [{ id, hashtag, by, text, link }] }
-  async function threadOf(me, postId) {
-    const at = await idsOf(q, Object.values(threads.BORN)); if (!me || !at[threads.BORN.of]) return null;
-    const chain = await chainUp(postId), root = chain[chain.length - 1];
-    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at[threads.BORN.of], me.id, root]);
-    let memory = null;
-    if (l && N(l.num)) { const [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [N(l.num)]), text = await readAs(row, me);
-      if (text !== null) memory = { id: N(row.id), hashtag: row.hashtag, text: wordsKept(text), mine: N(row.creator) === me.id, link: N(l.id), from: await madeFrom(row.id) }; }
-    const pins = [];
-    if (at[threads.BORN.pin]) for (const r of await q(`SELECT l.id AS link, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
-        WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id LIMIT $4`, [at[threads.BORN.pin], me.id, root, threads.MOST.pins])) {
-      const text = await readAs(r, me); if (text !== null) pins.push({ id: N(r.id), hashtag: r.hashtag, by: r.handle, text, link: N(r.link) }); }
-    return { root, chain, memory, pins, at };
-  }
-  // After an answer: the summary is written again where it is due (threadmemory.js, due), by the model the member chose for the
-  // feature, with their key, kept as a post only they read. Never waited for by the answer, and an answer stands without it.
-  // next: the characters the reply after this answer would be told of the conversation, were it told whole
-  async function threadKeep(site, me, done, t, d, next) {
-    const since = t.memory ? t.memory.id : 0, fresh = [N(done.id), ...t.chain].filter(id => id > since);
-    if (!threads.due({ next, most: talks.MOST.all, fresh: fresh.length })) return null;
-    const alone = await forAlone(me), [fu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [t.at[threads.BORN.feature] || 0]);
-    if (!alone || !fu) return null;
-    const all = await talk.read(me, done.id, { from: true, them: { who: [me.id] } }), newer = all.notes.filter(n => n.id > since && !n.hidden), quiet = await offRecordAmong(newer.map(n => n.id)).catch(() => new Set()), notes = newer.filter(n => !quiet.has(n.id));      // a note asked off the record, and each answer to it, is left out of the summary
-    const posts = notes.map(n => ({ by: n.by, text: [n.words, ...n.ideas.map(x => x.words)].join('\n\n') }));
-    if (!posts.length) return null;
-    const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me), name = (top || (first ? first.hashtag : '')).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80);
-    const shut = [...await readers.limitsOf(notes.flatMap(n => [n.id, ...n.ideas.map(x => x.id)]))].filter(([, l]) => l).map(([id]) => id);
-    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => threadsKept(me.id, 40), ...threads.ask({ before: t.memory ? t.memory.text : '', posts, skipped: since ? 0 : all.passed }), words: true,
-      refs: [fu.handle], limits: [alone], more: fromLines([...(t.memory ? t.memory.from : []), ...shut]), reshape: threads.clean,
-      title: Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", name) });
-    await threadSet(site, me, t.root, made.id, t.at);
-    log('[ai] the thread memory of a conversation of member ' + me.id + ' was written again as #' + made.hashtag + ', from ' + posts.length + ' posts');
-    return made;
-  }
-  // the memory a member keeps of a conversation is this post from now on (0: none): the link before is voided
-  async function threadSet(site, me, root, postId, at) {
-    return write(async run => {
-      const had = await run(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [at[threads.BORN.of], me.id, root]);
-      if (postId ? had.length === 1 && N(had[0].num) === N(postId) : !had.length) return 0;
-      for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
-      if (postId) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6)`, [site.id, me.id, at[threads.BORN.of], me.id, root, N(postId)]);
-      return had.length + (postId ? 1 : 0);
-    });
-  }
-  // What Context Hub shows of a member's thread memories (apps/7694814.js): each conversation they keep a memory of or pinned posts to
-  async function threadList(me) {
-    const at = await idsOf(q, Object.values(threads.BORN)); if (!me || !at[threads.BORN.of]) return [];
-    const rows = await q(`SELECT DISTINCT ON (root) root, link, memory FROM (
-        SELECT l.post_out AS root, l.id AS link, l.num AS memory FROM mench.links l WHERE l.type = $1 AND l.user_in = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL
-        UNION ALL SELECT l.num AS root, 0 AS link, 0 AS memory FROM mench.links l WHERE l.type = $2 AND l.user_in = $3 AND l.post_out IS NOT NULL AND l.num IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL) x ORDER BY root, link DESC`, [at[threads.BORN.of], at[threads.BORN.pin] || 0, me.id]);
-    const out = [];
-    for (const r of rows.slice(-60).reverse()) { const one = await threadShown(me, N(r.root)).catch(() => null); if (one) out.push(one); }
-    return out;
-  }
-  async function threadShown(me, postId) {
-    const t = await threadOf(me, postId); if (!t) return null;
-    const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me); if (top === null) return null;
-    let by = null, when = null;
-    if (t.memory) { const [w] = await q(`SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT time FROM mench.chains WHERE id = $1) AS time FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = $1`, [t.memory.id]); if (w) { by = { handle: w.handle, name: w.name }; when = w.time; } }
-    // how long the conversation is: every post that replies to its first post, or to one that does (counted to 400)
-    const [size] = await q(`WITH RECURSIVE down(id) AS (SELECT $1::bigint UNION SELECT l.post_in FROM mench.links l JOIN down ON l.post_out = down.id WHERE l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL)
-      SELECT count(*)::int AS n FROM (SELECT id FROM down LIMIT $3) x`, [t.root, REPLY, threads.MOST.up]);
-    return { root: first.hashtag, title: top.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 120) || first.hashtag, posts: size ? size.n : t.chain.length,
-      memory: t.memory ? { id: t.memory.id, post: t.memory.hashtag, text: t.memory.text, chars: t.memory.text.length, mine: t.memory.mine, by, at: when } : null, pins: t.pins.map(x => ({ post: x.hashtag, by: x.by, title: x.text.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80) })) };
-  }
-  // A member writes the memory of a conversation themselves, or pins posts to it: { post: the hashtag of any post in it, text, pins }.
-  // `text` given: their own words become the memory (a post of theirs, limited to them), or none where it is empty. `pins` given: the posts pinned are these.
-  async function threadSave(site, me, body) {
-    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!row || await readAs(row, me) === null) throw new Say(Sx('SayThatNoteIsNotOneYouCanOpen', "That {note} is not one you can open"));
-    const t = await threadOf(me, N(row.id)); if (!t) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this {ledger} yet"));
-    let chains = 0;
-    if (body.text !== undefined) {
-      const words = String(body.text || '').replace(/\r/g, '').trim().slice(0, threads.MOST.summary + 600);
-      if (!words) chains += await threadSet(site, me, t.root, 0, t.at);
-      else if (!t.memory || words !== t.memory.text) {
-        const alone = await forAlone(me), [fu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [t.at[threads.BORN.feature] || 0]);
-        if (!alone || !fu) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this {ledger} yet"));
-        const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me) || first.hashtag;
-        // their own words, as they typed them: a post of theirs that only they read. A line of theirs that begins as a reference would end the memory's words, so it is set in from the edge
-        const done = await pub.publish(pool, q, { site, me, text: [Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", top.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80)), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + fu.handle, alone, ...(t.memory ? fromLines(t.memory.from) : [])].join('\n') });
-        chains += 1 + await threadSet(site, me, t.root, N(done.id), t.at);
-      }
-    }
-    if (body.pins !== undefined && t.at[threads.BORN.pin]) {
-      const want = [];
-      for (const h of threads.pinsFrom(Array.isArray(body.pins) ? body.pins.join(' ') : body.pins)) { const [b] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [h]);
-        if (!b || await readAs(b, me) === null) throw new Say(Sx('SayIsNotANoteYouCanOpenSoItCannotBePinned0ucc', "#{} is not {a note} you can open, so it cannot be pinned", h)); want.push(N(b.id)); }
-      chains += await write(async run => { let n = 0;
-        const had = await run(`SELECT id, post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND num = $3 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [t.at[threads.BORN.pin], me.id, t.root]);
-        for (const l of had) if (!want.includes(N(l.post_out))) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); n++; }
-        for (const id of want) if (!had.some(l => N(l.post_out) === id)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6)`, [site.id, me.id, t.at[threads.BORN.pin], me.id, id, t.root]); n++; }
-        return n; });
-    }
-    return { ok: true, chains, thread: await threadShown(me, N(row.id)) };
-  }
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
     let limited = keep.length > 0; const them = await readers.everyone({ id: p.id });      // everybody who reads the answer: what it is told, each of them may read
     // whoever's key pays reads it as well: that counts for what is told beside the question. `spoken`: what of either kind was told, asked about once more as the answer is written (allMay)
@@ -3274,21 +3087,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // the question: the post as its reader sees it, the posts it answers (oldest first), what it shows, and what on Mench bears on it
     const names = await pub.lookup(q, [p.body], []), say = body => pub.named(String(body || ''), names).trim();
     const talk = await talkOver(me, p, them), heard = await talkTold(app, talk), threadIds = new Set([N(p.id), ...talk.ids]);      // the conversation the note is a reply in, from its first note on (conversation.js)
-    // Thread Memory (above): the notes its member pinned to this conversation are told, and where they turned it on its summary
-    // too, once the conversation is longer than is told whole. A post written through a key or by a loop is told neither.
-    // Off the Record: nothing the member keeps of the conversation is told, no agent's notebook is told or kept, and no
-    // summary is written after this answer. The answer says so on itself (below), which is how it is found again.
-    const offAsk = await askedBy(p.id).catch(() => ({})), offRecord = !!offAsk.offrecord;
-    let tm = null, tmDoer = null, tmSaid = '', tmUsed = [];
-    if (!me.viaKey && !me.viaLoop && !offRecord) try { tmDoer = await featureDoer(me, threads.BORN.feature); tm = await threadOf(me, p.id); } catch (e) { log('[ai] the thread memory of #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); tm = null; }
-    if (tm) {
-      const may = await readers.tells(besides, tm.pins.map(x => x.id)), pins = tm.pins.filter(x => !threadIds.has(x.id) && may.has(x.id));
-      const memory = tmDoer && tm.memory && !heard.whole && await allMay(p, { asked: tm.memory.from }) ? tm.memory : null;      // (a summary is told where every closed note it holds something of may be)
-      spoken.beside.push(...pins.map(x => x.id)); if (memory) spoken.asked.push(...memory.from);
-      tmSaid = threads.toldText({ memory, pins, member: me.handle });
-      if (memory) tmUsed.push({ id: memory.id, sent: Math.min(memory.text.length, threads.MOST.summary + 200) });
-      for (const x of pins) { tmUsed.push({ id: x.id, sent: Math.min(x.text.length, threads.MOST.pin) }); threadIds.add(x.id); }
-    }
+    const offAsk = await askedBy(p.id).catch(() => ({}));
     const tree = read || await treeOf(me, p, them);                                 // every post this one leads on to, to the end
     spoken.asked.push(...talk.ids, ...tree.ids);
     for (const id of tree.ids) threadIds.add(id);
@@ -3298,7 +3097,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // who an answer is for (a space, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a space
     const billed = await billedOf(p.id).catch(() => []);
     air.ids = [...new Set([payer, ...(h.shared ? [h.shared.space.id] : [])])];
-    { const word = via.got ? '' : never(say(p.body) + '\n' + heard.text + '\n' + tmSaid + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
+    { const word = via.got ? '' : never(say(p.body) + '\n' + heard.text + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
       if (word) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
         await failedAt(site, me, p.id, app.id, h.model, g.born('never'));
@@ -3309,40 +3108,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const files = via.rank && via.rank.step === 'sum' ? [] : [...(await filesOf(p.id)).slice(0, 12), ...tree.files], before = talk.notes.flatMap(n => n.files).filter(f => !files.some(x => x.handle === f.handle));
     // what the conversation showed is shown again, before what the note itself shows: the photo a first question was about, and the picture or the video a reply is about
     const seenAgain = await seeable(app.service, h.key, before, talks.MOST.files), shown = await seeable(app.service, h.key, files, 12 + TREE_FILES, seenAgain.spent);
-    let around = await aroundOf(site, me, say(p.body), p.id);
-    { const said = new Set(talk.notes.flatMap(n => [n.hashtag, ...n.ideas.map(x => x.hashtag)]).map(h => h.toLowerCase())); around = { ...around, posts: around.posts.filter(x => !said.has(String(x.hashtag).toLowerCase())) }; }      // a note of the conversation is shown whole already
-    // Off the Record: the posts Mench finds near a post by its words are anyone's open posts, and stay. A post of context
-    // among them (one that names a kind, or is a pack) does not: found this way it would be told all the same.
-    if (offRecord && around.posts.length) try {
-      const K = await brief.kinds(), pack = await brief.packUser().catch(() => null), kindIds = [...Object.values(K).map(k => N(k.id)), ...(pack ? [N(pack.id)] : [])];
-      const ctx = new Set((await q(`SELECT DISTINCT lower(b.hashtag) AS h FROM mench.posts b JOIN mench.links k ON k.post_in = b.id AND k.user_in = ANY($2::bigint[]) AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = ''
-        WHERE lower(b.hashtag) = ANY($1)`, [around.posts.map(x => String(x.hashtag).toLowerCase()), kindIds])).map(r => r.h));
-      around = { ...around, posts: around.posts.filter(x => !ctx.has(String(x.hashtag).toLowerCase())) };
-    } catch (e) { around = { ...around, posts: [] }; log('[ai] the posts near #' + p.hashtag + ' could not be told apart from context, so none is told: ' + String(e && e.message).slice(0, 160)); }
-    // What its member switched off in Context Hub, and what they left out of this one post in Send Preview, is not named among
-    // the posts found near it either: an open memory would otherwise still reach the model, by its title
-    if (around.posts.length) try {
-      const gone = new Set([...await brief.offFor(me), ...await brief.leftOutFor(me, p.id)]);
-      if (gone.size) { const tags = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...gone]])).map(r => r.h)); around = { ...around, posts: around.posts.filter(x => !tags.has(String(x.hashtag).toLowerCase())) }; }
-    } catch (e) { log('[ai] what member ' + me.id + ' switched off could not be taken out of the posts near #' + p.hashtag + ': ' + String(e && e.message).slice(0, 160)); }
-    if (g.set.never.length) { around.users = around.users.filter(u => !never(u.handle + ' ' + u.name + ' ' + (u.about || ''))); around.posts = around.posts.filter(x => !never(x.hashtag + ' ' + x.title)); }      // nor is anything around it that holds one
-    // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
-    // answered as a custom agent (apps/7694826.js): what it is for and its notebook go before the post, and the context that names it is told
-    const agent = via.agent || null, notebook = agent && !offRecord ? await notebookFor(p, me, agent, payer) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
+    // answered as a custom agent (apps/7694826.js): what it is for and its notebook go before the note, and the agent is a source the note references
+    const agent = via.agent || null, notebook = agent ? await notebookFor(p, me, agent, payer) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
     // Model Arena (apps/7694832.js): a post that references @AIReview or @AIConsensus is told what that asks, and for a consensus the answers to weigh
     const arenaSaid = await arenaTold(me, p, them, spoken.asked).catch(e => { log('[ai] what a review or a consensus is told could not be read: ' + String(e && e.message).slice(0, 160)); return ''; });
     if (arenaSaid && !via.got) { const word = never(arenaSaid); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     if (role && !via.got) { const word = never(role); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     // a run of a loop whose writer turned its notebook on: this app is told what it wrote down on the last one, where no agent's notebook is told (apps/7694826.js)
-    const ledger = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !offRecord && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
+    const ledger = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
     const book = ledger && ledger.on ? { ...ledger, text: never(ledger.text) ? '' : ledger.text } : null;
-    const told = await toldFor(site, me, p, say(p.body), g, agent, [...talk.ids, ...tree.ids], payer);
+    const told = await toldFor(me, p, say(p.body), g, { agent, also: [...talk.ids, ...tree.ids], pays: payer });      // the sources it references, and what the ledger holds of each (context.js)
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
-    const question = skill('ShowAnAIAllANoteAsks', { role, review: arenaSaid, note: p.hashtag, member: me.handle, words: say(p.body).slice(0, 8000), memory: tmSaid, thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
+    const question = skill('ShowANoteWithWhatItReferences', { role, review: arenaSaid, note: p.hashtag, member: me.handle, words: say(p.body).slice(0, 8000), thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
       loop: [me.loopTold, book ? agentRules.loopText(book) : ''].filter(Boolean).join('\n\n'),      // a loop's run: the ledger's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
-      files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, ...nearOf(around), context: told.text || '' });
+      files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, sources: told.text, connections: told.line ? told.line.text : '' });
     // The apps its writer connected, when the post names one (acts.js): the model may read through the connection at once,
     // in rounds, and propose what would change something, which its member approves on the answer. Only for a post a person
     // wrote signed in on the site: one written through an API key, an agent or a loop is answered as any post is, and told
@@ -3359,7 +3140,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const chose = await harnessOf(me, p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the note itself asks: its commands
     // (told their connections, @AIConnectionsLine: in a post its writer alone reads, a connection it does not name may be opened)
     if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on Mench, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read', among: agent ? await agents.usesOf(agent) : null,
-        open: chose.line && told.line && !offRecord ? { reads: !besides.open && besides.who.length === 1 && besides.who[0] === N(me.id) } : null }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+        open: chose.line && told.line ? { reads: !besides.open && besides.who.length === 1 && besides.who[0] === N(me.id) } : null }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files: [...before, ...files], thread: talk.depth, through: !!(through && through.conns), extra: Math.min(told.chars, 60000) + heard.chars, asks: await askedBy(p.id) });      // (how heavy a post is, is said by the connections it names: one a model may open besides does not make it heavier)
     // the limit an agent's maker set on it: past it, it answers nobody
@@ -3504,7 +3285,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
     const mine = measured(f);
-    for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     for (const u of Object.values(g.set.users)) mine.push(u.id);
     for (const u of billed) mine.push(u.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
@@ -3605,13 +3385,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
       if (got.used && got.used.runs && f.runs) said.push('@' + f.runs.handle + ' ' + got.used.runs);      // how many times it ran code in its maker's sandbox
       if (via.code && !code && f.sandbox) said.push('@' + f.sandbox.handle + ' ' + (via.batch ? harness.sandboxBatchSays() : harness.sandboxNoneSays(app.service.who || app.name)));
-      said.push(...brief.lines(told));
+      if (told.notes || told.sources.length > 1) { const cu = await bornAs('context'); if (cu) said.push('@' + cu.handle + ' ' + Sx('SayNotesOfSources5578', "{} {notes} of {} {sources}", told.notes, told.sources.length)); }      // what it was told of the sources the note references
       if (told.line && told.line.n) { const lf = (await idsOf(q, [harness.BORN.line]))[harness.BORN.line], [lu] = lf ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [lf]) : []; if (lu) said.push('@' + lu.handle + ' ' + told.line.n); }      // told its member's connections, in a line for each: how many, said as every kind told is (which ones is theirs to see, in Sources)
       if (agent) said.push('@' + agent.handle + ' ' + Sx('SayAnsweredAsThisAgentWhichMade3v03', "answered as this {agent}, which @{} made", me.handle));      // an answer written as a custom agent names it: a reply to it is answered as the agent again
-      for (const c of (offAsk.all || []).filter(x => !via.rank && x.asks !== 'offrecord' && (x.of || askedList.some(y => y.id === x.id)))) said.push('@' + c.handle + ' ' + Sx('SayAnsweredThisWayBecauseTheNoteAsksForIt2pnv', "answered this way because the {note} asks for it"));      // what the note asked of the answer is said on it: whoever reads an answer that only argues against knows that it was asked to
-      if (offRecord && offAsk.handles && offAsk.handles.offrecord) said.push('@' + offAsk.handles.offrecord + ' ' + harness.offRecordSays());      // asked off the record: said on the answer, as every choice made for it is
-      if (tmUsed.length && tm && tm.at[threads.BORN.feature]) { const [tu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [tm.at[threads.BORN.feature]]);      // what it was told of its conversation, said as every kind told is
-        if (tu) said.push('@' + tu.handle + ' ' + Sx('SayToldWhatItsMemberKeepsOfThisConversation2q9f', "told what its {member} keeps of this {conversation}: {}", [tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? Sx('SayItsSummary1c1e', "its summary") : '', tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0) > 0 ? Sx('SayPinnedNotes60dp', "{} pinned {notes}", tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0)) : ''].filter(Boolean).join(', '))); }
+      for (const c of (offAsk.all || []).filter(x => !via.rank && (x.of || askedList.some(y => y.id === x.id)))) said.push('@' + c.handle + ' ' + Sx('SayAnsweredThisWayBecauseTheNoteAsksForIt2pnv', "answered this way because the {note} asks for it"));      // what the note asked of the answer is said on it: whoever reads an answer that only argues against knows that it was asked to
       for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
       { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.users.mask) said.push('@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }
       if (held && g.set.users.neverAnswer) said.push('@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held));
@@ -3637,15 +3414,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
     air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
-    // what it was told is noted at each of those posts, with the characters told and what they cost at this model's input
-    // price where that is in US dollars: what Context Hub adds up (apps/7694814.js). An answer stands whether or not this is written.
-    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await hub.toldAt(site, me, done, tmUsed.length ? { ...told, used: { ...(told.used || {}), thread: tmUsed } } : told, usd ? textPrice.input : null); }
+    // what it was told is noted at each of those notes and sources, with the characters told and what they cost at this model's input price
+    // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
+    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await context.toldAt(site, me, done, told.told, usd ? textPrice.input : null); }
     catch (e) { log('[ai] what #' + done.hashtag + ' was told could not be noted: ' + String(e && e.message).slice(0, 160)); }
     // an agent that keeps a notebook: the one this answer handed back stands from now on, kept as a post by the version that wrote it
     if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, plan.notebook, { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     if (agent && notebook && notebook.on && plan.notebook) agents.noteKeep(site, me, agent, plan.notebook, { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
-    // the thread memory is written again where it is due: after the answer, and never waited for by it
-    if (tm && tmDoer) threadKeep(site, me, done, tm, tmDoer, heard.chars + say(p.body).length + leadText.length + plan.ideas.reduce((a, x) => a + x.title.length + x.text.length, 0)).catch(e => log('[ai] the thread memory of #' + p.hashtag + ' was not written: ' + String(e && e.message).slice(0, 160)));
     // @AIAnswerNotifications: where the member chose so, one email for a post of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
     if (chose.email && answered && !me.viaLoop && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
@@ -4045,7 +3820,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      same line for apps outside Mench; a space's connections and AI keys marked as the space's; a switch in AI Settings.
        when        a post its member wrote signed in on the site: never a loop's run, a key's or an agent's post (they act
                    through no connection either). Not where they chose Nothing for @AIActions, nor with the line switched
-                   off (@AIConnectionsLine), nor off the record (brief.js)
+                   off (@AIConnectionsLine)
        spaces       the spaces the post names, of those its writer belongs to: their connections stand first, marked, and
                    the AI keys shared with them are said
        alone       the post is its writer's alone to read: only then may a connection it does not name be opened
@@ -4068,10 +3843,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return keep({ text: line.text, n: line.n, chars: line.chars, list: line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, space: c.space || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })), keys: keys.length });
   }
 
-  /* ---------- Send Preview (sendpreview.js) ----------
-     Picked from the context control list: "Before publishing a post that asks an AI: see what each model will be told,
-     the tokens and the estimated cost, with a switch per item for that post". What follows reads the ledger as
-     publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is
+  /* ---------- What a note would be answered with (sendpreview.js) ----------
+     Before a note that asks an AI is published its writer sees who would answer, what each would be told and what that is
+     taken to cost. What follows reads the ledger as publishing the draft would have it answered, and stops there: no model is asked, no token is spent, and nothing is
      written, not even what the page shows of an app (`last`). A draft has no links yet, so what it references is read
      from its words (pub.parse), as publishing reads them.
        who answers    as wakeApps chooses for a post a person writes signed in on the site: the AI apps and versions it
@@ -4080,31 +3854,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
                       hold back (their budgets, the most models for one post, a limit on an app or a model, the most one
                       answer may cost, a word they never send). A team, a workflow and a ranking choose as they run: the
                       post is said to set them off, and nothing is costed for it
-       what is sent   the parts answerNow puts a question together from, each with its size
-       left out       `without`: posts of context its writer switched off for this one post. They are written as the
-                      post is published (leaveOut), as links of the hidden type @AIContextLeftOut */
+       what is sent   the parts answerNow puts a question together from, each with its size, and what of each source */
   async function previewDraft(site, me, body) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const words = pub.clean(String((body && body.text) || '')).slice(0, 20000), without = previewRules.withoutOf(body && body.without);
-    const blank = { ok: true, asks: [], held: [], more: [], runs: [], parts: [], context: [], left: [], stop: '' };
+    const words = pub.clean(String((body && body.text) || '')).slice(0, 20000);
+    const blank = { ok: true, asks: [], held: [], more: [], runs: [], parts: [], context: [], stop: '' };
     if (!words.trim()) return { ...blank, none: true };
     const theirs = body && body.public === true ? [] : await readers.due(words, me);      // a reply that does not say who reads it is read by whoever reads the note it answers
     const parsed = await pub.parse(q, theirs.length ? words + '\n' + theirs.map(x => x.line).join('\n') : words), t = await pub.types(q), all = await apps(), flag = a => ({ handle: a.handle, name: a.name, cover: a.cover || '' });
-    const d = previewRules.refsOf(parsed, { mention: t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), replies: [31834, 42337, 1734047], next: NEXT, limits: LIMITS, work: givenTo.TYPES() });
+    const d = previewRules.refsOf(parsed, { mention: t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), replies: talks.ANSWERS, asking: ASKING, next: NEXT, limits: LIMITS, work: givenTo.TYPES() });
     // the users it asks: those it names, and the writers of the posts it replies to (unless its writer chose that a reply asks only what it references)
     const refs = [...d.mentions], replied = [];
-    for (const r of d.replies.length ? await q(`SELECT DISTINCT creator FROM mench.posts WHERE id = ANY($1::bigint[])`, [d.replies]) : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
+    for (const r of d.asking.length ? await q(`SELECT DISTINCT creator FROM mench.posts WHERE id = ANY($1::bigint[])`, [d.asking]) : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     const inDraft = ((parsed && parsed.refs) || []).filter(r => r && r.sign === '@' && !r.creates && r.node).map(r => ({ user_in: N(r.node.id), value: r.value || '' })), set = await harnessOf(me, { rows: inDraft }), f = await fields();      // the sources it references, in its order: what it says of a setting itself holds over its writer's own
-    if (refs.some(id => all.some(a => a.command && a.id === id)) && await tellsAI(refs)) for (const a of all) if (a.command) { const i = refs.indexOf(a.id); if (i >= 0) refs.splice(i, 1); }      // itself what an AI is told: it asks nobody by a command
+    if (await tellsAI(refs)) return { ...blank, none: true };       // a skill asks nobody
     let followUps = true;
     if (replied.length && !set.followUps) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; }
     // what the AI commands it references ask of the model that answers (askedBy, read from the words)
     const asks = commands.read(all.filter(a => a.command && refs.includes(a.id)), inDraft);
-    const offRecord = !!asks.offrecord;
     // what it sets off that chooses as it runs (a team, a workflow, a ranking), and what it asks for besides an answer
     const flowApp = all.find(a => a.flow), runs = all.filter(a => refs.includes(a.id) && (a.team || a.flow || a.rank)).map(flag);
-    if (flowApp && d.replies.length && !runs.some(x => x.handle === flowApp.handle)) {      // a reply to a workflow of its writer's sets off a run
-      const [w] = await q(`SELECT 1 AS n FROM mench.posts o JOIN mench.links k ON k.post_in = o.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '' WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.replies, me.id, flowApp.id]);
+    if (flowApp && d.asking.length && !runs.some(x => x.handle === flowApp.handle)) {      // a reply to a workflow of its writer's sets off a run
+      const [w] = await q(`SELECT 1 AS n FROM mench.posts o JOIN mench.links k ON k.post_in = o.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '' WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
       if (w) runs.push(flag(flowApp)); }
     const more = all.filter(a => refs.includes(a.id) && (a.batch || a.sandbox || a.makes || a.asks === 'review' || a.asks === 'consensus')).map(flag);
     // which models, as wakeApps reads them
@@ -4125,7 +3896,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     let agent = null;
     { const made = await agents.usable(me).catch(() => []);
       let ag = made.find(a => refs.includes(a.id)) || null;
-      if (!ag && made.length && d.replies.length && followUps) { const [r] = await q(`SELECT m.user_in FROM mench.links m WHERE m.post_in = ANY($1::bigint[]) AND m.user_in = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id LIMIT 1`, [[...d.replies, ...await wholesOf(d.replies, true)], made.map(a => a.id)]); ag = r ? made.find(a => a.id === N(r.user_in)) || null : null; }
+      if (!ag && made.length && d.asking.length && followUps) { const [r] = await q(`SELECT m.user_in FROM mench.links m WHERE m.post_in = ANY($1::bigint[]) AND m.user_in = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id LIMIT 1`, [[...d.asking, ...await wholesOf(d.asking, true)], made.map(a => a.id)]); ag = r ? made.find(a => a.id === N(r.user_in)) || null : null; }
       if (ag) { const dv = await agentDoer(me, ag).catch(() => null);
         if (!refs.includes(ag.id) || replied.length) drop();
         if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = ag; }
@@ -4164,7 +3935,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!ready.length && !auto && !runs.length && !makes) return { ...blank, none: true, held: unasked };
     // the words as an answer reads them, and what its writer's rules hold back before anything is asked
     const text = pub.named(words, await pub.lookup(q, [words], [])).trim(), g = await guardOf(me, spaces), never = g.set.never.length ? x => guardRules.holds(x, g.set.never) : null;
-    const out = { ...blank, held: unasked, more, runs, off: offRecord };
+    const out = { ...blank, held: unasked, more, runs };
     { const word = never ? never(text) : '';
       if (word) return { ...out, stop: harness.neverSays(ready[0] ? ready[0].app.service.who : auto ? auto.name : (runs[0] || more[0] || { name: '' }).name, word, g.field('never')) }; }
     if (set.maxModels && ready.length > set.maxModels) {
@@ -4180,33 +3951,20 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // what the question is put together from
     const { them, tree, over, files } = await broughtBy(me, d), heard = await talkTold(null, over), aboveIds = new Set(over.ids);
     const above = heard.notes.map(n => ({ post: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
-    // Thread Memory: what its member keeps of the conversation the draft replies in, where they turned it on
-    let tmSaid = '', tmPins = 0, tmMemory = false;
-    if (!offRecord && d.replies.length) try { const tm = await threadOf(me, d.replies[0]), on = !!(await features.doerOf(me, threads.BORN.feature));
-      if (tm) { const may = await readers.tells(them, [...tm.pins.map(x => x.id), ...(tm.memory ? tm.memory.from : [])]), memory = on && tm.memory && !heard.whole && tm.memory.from.every(id => may.has(id)) ? tm.memory : null, pins = tm.pins.filter(x => !aboveIds.has(x.id) && may.has(x.id)); tmSaid = threads.toldText({ memory, pins, member: me.handle }); tmPins = pins.length; tmMemory = !!memory; } } catch (e) { tmSaid = ''; }
-    const book = agent && !offRecord ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? agentRules.roleText(agent, notebook) : '';
-    const around = await aroundOf(site, me, text, 0).catch(() => ({ users: [], posts: [] }));
-    if (around.posts.length) try {      // as answerNow: what is switched off, or left out of this post, is not named among the posts found near it
-      const gone = new Set([...await brief.offFor(me), ...without]);
-      if (gone.size) { const tags = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...gone]])).map(r => r.h)); around.posts = around.posts.filter(x => !tags.has(String(x.hashtag).toLowerCase())); }
-    } catch (e) { /* the list as it was found */ }
-    if (never) { around.users = around.users.filter(u => !never(u.handle + ' ' + u.name + ' ' + (u.about || ''))); around.posts = around.posts.filter(x => !never(x.hashtag + ' ' + x.title)); }
-    const nearSaid = '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
-      + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)');
-    const gather = left => brief.gather({ site, me, p: { id: 0, body: words }, text, skip: never ? x => !!never(x) : null, agent, bare: offRecord, draft: d, without: left, also: [...over.ids, ...tree.ids] });
-    const told = await gather(without), base = without.length ? await gather([]) : told;
+    const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? agentRules.roleText(agent, notebook) : '';
+    // the sources it references, and what an answer would be told of each (context.js), and its member's connections
+    const got = await context.of({ me, p: { id: 0 }, text, them, also: [...over.ids, ...tree.ids], drafted: d.links, agent, depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
     const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me, { web: !!me.admin });      // what its commands say to the model, by the first that would answer
     const parts = [
       ...(role ? [{ key: 'agent', chars: role.length, name: agent.name }] : []),
       { key: 'post', chars: Math.min(text.length, 8000) },
-      ...(tmSaid ? [{ key: 'thread', chars: tmSaid.length, n: tmPins, memory: tmMemory }] : []),
       ...(above.length ? [{ key: 'above', chars: heard.chars, list: above, left: heard.left, closed: heard.notes.filter(n => n.hidden).length }] : []),      // (closed: named and not told, since somebody who will read the answer may not read it)
       ...(tree.posts ? [{ key: 'tree', chars: tree.text.length, n: tree.posts, closed: tree.posts - tree.ids.length }] : []),
-      { key: 'near', chars: nearSaid.length, users: around.users.length, posts: around.posts.length },
-      ...(told.text ? [{ key: 'context', chars: told.chars }] : []),
+      ...(got.text ? [{ key: 'context', chars: got.chars, n: got.notes }] : []),
+      ...(lined ? [{ key: 'line', chars: lined.chars, n: lined.n }] : []),
       ...(tells.length ? [{ key: 'asks', chars: askedRule(tells, me).length, list: tells.map(x => x.name) }] : [])];
     // how heavy the rules take the post to be, and what an answer is taken to cost: the estimate budgets are checked against (shapeOf), and one over every part listed here
-    const s = shapeOf(me, text, { tree: tree.posts ? tree : null, files, thread: over.depth, through: false, extra: Math.min(told.chars, 60000) + heard.chars, asks });
+    const s = shapeOf(me, text, { tree: tree.posts ? tree : null, files, thread: over.depth, through: false, extra: Math.min(got.chars, 60000) + (lined ? lined.chars : 0) + heard.chars, asks });
     if (boxApp) s.need.code = true;
     const est = route.estimate(s.w.weight, parts.reduce((a, x) => a + x.chars, 0), files.length), rulesTokens = route.estimate(s.w.weight, 0, 0).input;
     parts.unshift({ key: 'rules', tokens: rulesTokens });
@@ -4238,20 +3996,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         if (cap && cost0 && cost0 > cap) row.stop = harness.capSays(title, cost0, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '', noted && cap === set.answer); }
       list.push(row);
     }
-    // what it is told of its writer's context, kind by kind; and what they left out for this post, so it can be put back
-    const K = told.kinds || {}, toldIds = new Set((told.ids || []).map(N));
-    const item = (x, kind, isOut) => { const at = x.root && x.root.id ? x.root : x;
-      return { id: N(at.id), post: x.hashtag, title: String(x.title || x.hashtag).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90), kind, from: x.from, mine: brief.SWITCHED.has(at.from), named: kind === 'context' || undefined, chars: N(x.sent || 0), tokens: previewRules.tokensOf(x.sent), out: !!isOut,
-        doc: x.root && N(x.root.id) !== N(x.id) ? String(x.root.title || x.root.hashtag).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) : undefined, space: x.space ? x.space.name : undefined }; };
-    const context = Object.keys(told.used || {}).map(k => ({ kind: K[k] ? { handle: K[k].handle, name: K[k].name } : { handle: '', name: k }, items: told.used[k].map(x => item(x, k, false)) }));
-    const left = [], gone = new Set(without);
-    for (const k of Object.keys(base.used || {})) for (const x of base.used[k]) { const at = x.root && x.root.id ? x.root : x; if (gone.has(N(at.id)) && !toldIds.has(N(x.id)) && !left.some(y => y.id === N(at.id))) left.push({ ...item(at, k, true), post: at.hashtag, doc: undefined, kindName: K[k] ? K[k].name : k }); }
-    const total = previewRules.sumOf(parts);
+    // what it is told of each source it references: how much, and how many of its notes
+    const said = got.sources.map(x => ({ handle: x.handle, name: x.name, tokens: previewRules.tokensOf(x.chars), notes: x.notes, of: x.of, asks: x.asks })), total = previewRules.sumOf(parts);
     // the connections line, where it is told: how many, how large, and which (theirs to see)
-    const lineSaid = told.line ? { n: told.line.n, tokens: previewRules.tokensOf(told.line.chars), list: told.line.list, keys: told.line.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
-    return { ...out, line: lineSaid, asks: list, held: unasked, note, parts, context, left, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight,
-      hub: await (async () => { const id = (await idsOf(q, ['contexthub'])).contexthub, [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return u ? { handle: u.handle, name: u.name } : null; })(),
-      offName: offRecord ? asks.names.offrecord : (all.find(a => a.asks === 'offrecord') || {}).name || '', offHandle: (all.find(a => a.asks === 'offrecord') || {}).handle || '' };
+    const lineSaid = lined ? { n: lined.n, tokens: previewRules.tokensOf(lined.chars), list: lined.list, keys: lined.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
+    const { depths } = await context.known();                // how far the sources are followed, and the choices there are
+    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, note, parts, context: said, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight };
   }
 
   /* ---------- @Batch: the batches in flight, and what is done when one comes back ----------
@@ -4289,31 +4039,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since, mark: run.mark || '', past: run.shut && N(p.version) > run.link, code: await namesBox(p.id).catch(() => false) } });      // a post that asked for the sandbox: its batched answer says it ran no code
     return 'answered';
   }
-  // which of these notes are answers an AI wrote for this member (apps/7694814.js, apps/7694844.js)
+  // which of these notes are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []); }
-  /* What an answer was told of the notes around the one it answers, as they stand now: the conversation above that note and the notes it
-     leads to, each { id, post, title, chars }. For the member it was written for (apps/7694814.js, sources) */
-  async function toldAround(me, id) {
-    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1`, [N(id), require('./readers').ANSWERS]); if (!p) return { talk: [], leads: [] };
-    const them = await readers.everyone({ id: p.id }), [t, tree] = await Promise.all([talkOver(me, p, them), treeOf(me, p, them)]), first = words => String(words || '').split('\n').find(l => l.trim()) || '';
-    const rows = tree.ids.length ? await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], id)`, [tree.ids]) : [], leads = [];
-    for (const r of rows) { const words = await readAs(r, me); if (words !== null) leads.push({ id: N(r.id), post: r.hashtag, title: first(words), chars: Math.min(words.length, TREE_EACH) }); }
-    return { talk: talks.fit(t.notes).notes.filter(n => !n.hidden).map(n => ({ id: n.id, post: n.hashtag, title: first(n.words), chars: n.words.length + n.ideas.reduce((a, x) => a + x.words.length, 0) })), leads };
-  }
-  // What an AI is told of a note another one leads to, for everybody of `them` to read (apps/7723776.js, the context of a note): { text, files, ids, posts, levels }
-  const treeTold = (me, id, them) => treeOf(me, { id: 0, leads: [N(id)] }, them);
-  return { notebooks: agents, treeTold, lately, tagDraft, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
-    // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
-    // reads, or (alone) one only its member reads; what their guardrails never tell is left out (`never`), and `mask` is what they mask.
-    // `spaces`: as for a note that names these spaces, with the closed notes of these alone
-    contextFor: async (site, me, text, alone, spaces = null) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
-      const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true || !!spaces, line: false, ...(spaces ? { spaces, draft: { users: spaces, posts: [], limits: '', work: [] } } : {}) }); return { used: told.used || {}, never, mask: t => g.mask.out(String(t || '')) }; },
+  return { notebooks: agents, lately, tagDraft, previewDraft, agents, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, chainUp,
+    // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
+    guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
+    depthOf: async me => (await harnessOf(me)).depth,        // how far what a note of theirs references is followed (@ContextDepth; context.js)
+    // what a question in this note brings of the sources it references, as an answer to it would be told, for everybody of `them` to read (apps/7723776.js)
+    toldOf: async (me, id, text, them) => { const over = await talkOver(me, { id }, them), tree = await treeOf(me, { id }, them); return context.of({ me, p: { id }, text, them, also: [...over.ids, ...tree.ids], depth: (await harnessOf(me, id)).depth }); },
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    whoHears, showsOf, standingAt, askOnceMore, hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
+module.exports.SAYS = SAYS;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)
 module.exports.drawModel = drawModel;
 module.exports.why = why;

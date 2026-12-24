@@ -3,9 +3,10 @@
 // Knowledge Sources: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
 //
 // On the ledger, and nowhere else. Nothing new is written there for this app but its place among the apps:
-//   a document     is what it was before this app (brief.js): a post that references @AIKnowledge, and every post it
-//                  leads to is a part of it. An answer is told the parts that share words with the post it answers.
-//   its source     the document also references @KnowledgeSources, and the value of that reference says where its
+//   a document     a note that references the source it was added to (its member, a project, a home), and leads to its parts. It is
+//                  context of that source as any note about it is (context.js): where there is no room for all of it, the parts that
+//                  share words with what is asked.
+//   its origin     the document also references @KnowledgeSources, and the value of that reference says where its
 //                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.
@@ -32,7 +33,7 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const step = require('./7694820.step'), spaces = require('../spaces');
 
 const N = Number, NEXT = 4228, MENTION = 31835;
-const BORN = { app: 'KnowledgeSources', knowledge: 'AIKnowledge' };
+const BORN = { app: 'KnowledgeSources' };
 const MOST = { parts: reader.MOST.parts, each: reader.MOST.each, title: 120, name: 120, address: 300, docs: 200, page: 3 * 1048576, hops: 3, hour: 30, body: 1500000, sample: 400 };
 
 /* ---------- what needs no ledger ---------- */
@@ -50,8 +51,8 @@ function partsFrom(list) {
 }
 // One part as a post: its name first, its limit right under it (before a block of code can open), then its words, made inert
 const partText = (only, name, text) => inert(oneLine(name, 140)).replace(/^[\s`~]+/, '') + (only ? '\n;@' + N(only) : '') + '\n\n' + inert(text).replace(/^\n+|\s+$/g, '');
-// The post that holds a document together: its name, its limit, what makes it knowledge, where it came from, its parts in their order, and a line in words
-const rootText = ({ only, title, knowledge, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(only ? [';@' + N(only)] : []), '@' + N(knowledge), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
+// The note that holds a document together: its name, its limit, the source it is about, where it came from, its parts in their order, and a line in words
+const rootText = ({ only, title, about, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(only ? [';@' + N(only)] : []), ...(about ? ['@' + N(about)] : []), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
 // An address as it is asked: https, nothing after a #. Null when it is not one
 function addressOf(typed) {
   let s = String(typed || '').trim(); if (!s || s.length > MOST.address || /\s/.test(s)) return null;
@@ -61,13 +62,13 @@ function addressOf(typed) {
   u.hash = ''; return u.href;
 }
 
-module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => null, claims = null, told = async () => new Map(), most = { docs: 12, parts: 600 }, log = () => {} }) => {
+module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => null, claims = null, context = null, about = { list: async _me => [], id: async me => N(me.id) }, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
   }
   const known = () => made('the sources of Knowledge Sources', async () => {
-    const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0, knowledge: N(at[BORN.knowledge.toLowerCase()]) || 0 };
+    const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0 };
     return v;
   });
   const repos = step({ q, pub, write, known, pms, claims, LIMITS, log });
@@ -77,7 +78,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const t = spaces.find(await spaces.now(), typed); if (!t || !(await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToASpaceYouAreIn', "Keep it to {a space} you are in"));
     return N(t.id);
   }
-  const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "{Knowledge Sources} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "{Knowledge Sources} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
   // address, as AI_BASE_ENDPOINTS does for an AI service: "https://pages.standin.dev=http://127.0.0.1:4031".
@@ -86,31 +87,32 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     require('http').get(standIn[1] + String(url).slice(standIn[0].length), res => { const parts = []; res.on('data', x => parts.push(x)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') })); }).on('error', () => done({ status: 0 })); });
   const asked = often(MOST.hour);                                   // the addresses a member had read this hour
 
-  // A member's documents: every post of theirs that references @AIKnowledge, the newest first, each with its parts counted
+  // A member's documents: every note of theirs that says where it came from, the newest first, each with its parts counted and the source it is about
   async function docs(me, k, run = q) {
     const rows = await run(`SELECT p.id, p.hashtag, p.body,
-        (SELECT m.value FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $3 AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
-        (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = $4 AND n.post_out IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL) AS parts,
-        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = p.id AND n.type = $4 AND n.user_in IS NULL AND n.user_out IS NULL) AS chars,
-        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($5::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only
-      FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $6 AND l.user_out IS NULL AND l.post_out IS NULL)
-      ORDER BY p.id DESC LIMIT $7`, [me.id, k.knowledge, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
-    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, source: sourceRead(r.source) }));
+        (SELECT m.value FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $2 AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
+        (SELECT m.user_in FROM mench.links m WHERE m.post_in = p.id AND m.type = $5 AND m.user_in <> $2 AND m.user_out IS NULL AND m.post_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about,
+        (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = $3 AND n.post_out IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL) AS parts,
+        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = p.id AND n.type = $3 AND n.user_in IS NULL AND n.user_out IS NULL) AS chars,
+        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($4::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only
+      FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $5 AND l.value ~ '^[fwr]:' AND l.user_out IS NULL AND l.post_out IS NULL)
+      ORDER BY p.id DESC LIMIT $6`, [me.id, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
+    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
   }
-  async function page(site, me) {
+  async function page(site, me, { of = '' } = {}) {      // of: the source whose Context this was opened from
     mayUse(me);
     const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [k.app]) : [];
-    const on = !!(k.app && k.knowledge), list = on ? await docs(me, k) : [], used = await told(me, list.map(d => d.id)).catch(() => new Map());
+    const on = !!k.app, list = on ? await docs(me, k) : [], used = context ? await context.usedOf(list.map(d => d.id)).catch(() => new Map()) : new Map();
     const kept = new Map(); for (const r of on ? await repos.roots(k, { me }) : []) kept.set(r.id, { ...await repos.said(r), name: r.name });
-    const open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
-    return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address, read: most },
+    const at = context ? new Map((await context.readSources([...new Set(list.map(d => d.about).filter(Boolean))], N(me.id))).map(u => [u.id, u.handle])) : new Map(), open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
+    return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address }, abouts: await about.list(me, of),
       // the repositories of the member's own connections, and the spaces a document can be kept to
       repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), spaces: open.map(t => ({ handle: t.handle, name: t.name })),
-      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
+      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), about: at.get(d.about) || '', space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
         source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
-  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app || !k.knowledge) return 0;
-    return N((await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $3 AND l.user_out IS NULL AND l.post_out IS NULL)`, [me.id, k.knowledge, MENTION]))[0].n); };
+  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
+    return N((await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $3 AND l.value ~ '^[fwr]:' AND l.user_out IS NULL AND l.post_out IS NULL)`, [me.id, k.app, MENTION]))[0].n); };
 
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {
@@ -139,7 +141,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   // Add a document: its parts as posts, then the post that leads to them. body: { title, parts, alone, file: { name } | url }
   async function add(site, me, body) {
     mayUse(me);
-    const k = await ready(), title = oneLine(body.title, MOST.title), only = await onlyFor(me, body);
+    const k = await ready(), title = oneLine(body.title, MOST.title), only = await onlyFor(me, body), of = await about.id(me, body.about);
     let parts; try { parts = partsFrom(body.parts); } catch (e) { throw refusal(e); }
     if (!title) throw new Say(Sx('SayGiveTheDocumentAName', "Give the document a name"));
     const url = body.url ? addressOf(body.url) : null, name = url || oneLine((body.file || {}).name, MOST.name);
@@ -153,7 +155,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
       for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(only, partName(title, i), parts[i]) });
         if (only && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         ids.push(res.id); chains += res.chains; }
-      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ only, title, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ only, title, about: of, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
       if (only && !res.limited) throw new Error('A document was not limited to its member');
       return { post: res.hashtag, parts: ids.length, chains: chains + res.chains };
     });
@@ -190,7 +192,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
       }
       for (const old of now.leads.slice(got.parts.length)) gone.push(old);
       const value = sourceValue('w', mark, got.url);
-      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ only: d.only, title: d.title, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ only: d.only, title: d.title, about: d.about, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
       if (d.only && !res.limited) throw new Error('A document was not limited to its member');
       return { post: res.hashtag, parts: ids.length, changed, added };
     });
@@ -216,7 +218,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     mayUse(me); body = body && typeof body === 'object' ? body : {};
     if (body.do === 'read') { await ready(); const got = await fetched(me, body.url); return { ok: true, ...got, sample: got.parts[0].slice(0, MOST.sample) }; }
     if (body.do === 'holds') { await ready(); if (!asked(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, service: h.service, folders: h.folders, cut: h.cut }; }
-    if (body.do === 'follow') { await ready(); return said(async () => repos.add(site, me, body, await onlyFor(me, body))); }
+    if (body.do === 'follow') { await ready(); return said(async () => repos.add(site, me, body, await onlyFor(me, body), await about.id(me, body.about))); }
     if (body.do === 'add') return add(site, me, body);
     if (body.do === 'refresh') return refresh(site, me, body);
     if (body.do === 'remove') return remove(site, me, body);

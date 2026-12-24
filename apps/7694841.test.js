@@ -1,80 +1,74 @@
-// Context Server (apps/7694841.js): the rules that need no ledger, what a key is and is not given, and that it is wired where it must be.
+// Context Server (apps/7694841.js): what an app outside Mench is given, by whom that is set, and the lines it sends back, which wait.
+// Run: node apps/7694841.test.js   With a scratch PostgreSQL database named in MENCH_TEST_PG (it is emptied) all of it is asked of a real ledger.
+// What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const C = require('./7694841'), api = require('./3901682'), mcp = require('../mcp');
-let passed = 0; const tests = [];
-const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
+const C = require('./7694841'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+require('../ai'); require('../context'); require('../skills').stub();
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-test('what is given: only the kinds turned on, each at the level chosen, masked as the member\'s guardrails mask', () => {
-  const x = (hashtag, text, from = 'own') => ({ hashtag, title: hashtag, text, from });
-  const open = { instructions: [x('OpenRule', 'Be plain.')], memory: [x('OpenFact', 'The door is blue. Mail ann@example.com')], knowledge: [x('Doc', 'A part.')] };
-  const all = { instructions: [x('OpenRule', 'Be plain.'), x('PrivateRule', 'Never quote margins.')], memory: [x('OpenFact', 'The door is blue. Mail ann@example.com'), x('PrivateFact', 'The code is kept by the manager.')], knowledge: [x('Doc', 'A part.'), x('PrivateDoc', 'A private part.')] };
-  const mask = t => t.replace(/\S+@\S+/g, '[email 1]');
-  const got = C.given({ instructions: 'all', skills: 'off', memory: 'open', knowledge: 'off' }, open, all, mask);
-  assert.deepStrictEqual(Object.keys(got), ['instructions', 'memory'], 'a kind that is off is not there at all');
-  assert.deepStrictEqual(got.instructions.map(i => i.post), ['OpenRule', 'PrivateRule']); assert.deepStrictEqual(got.memory.map(i => i.post), ['OpenFact'], 'at "open", nothing only its member reads');
-  assert.strictEqual(got.memory[0].text, 'The door is blue. Mail [email 1]');
-  assert.deepStrictEqual(C.given({}, open, all), {}, 'with nothing turned on, nothing is given');
-  assert.ok(C.given({ knowledge: 'all' }, open, { knowledge: [x('Long', 'w '.repeat(9000))] }).knowledge[0].text.length <= C.MOST.each + 2);
-});
-test('a memory sent back as a post: limited to its member right under its words, a memory, naming the key, and no sign in it references anything', () => {
-  const t = C.memoryText({ me: 7, memory: 14, text: 'The fuse is in the grey box,\nask @Sam about #Rules', key: 'My @bot' }).split('\n');
-  assert.deepStrictEqual(t.slice(1, 4), [';@7', '@14', '']);
-  assert.ok(!/[@#](?=[A-Za-z0-9])/.test(t[0]) && !/[@#](?=[A-Za-z0-9])/.test(t[4]) && /by the key My/.test(t[4]) && t.length === 5);
-});
-test('a member\'s instructions and skills as one file that says where it came from', () => {
-  const f = C.fileOf({ site: 'https://mench.com', handle: 'Shervin', instructions: [{ post: 'HouseStyle', title: 'House style', text: 'Answer plainly.' }], skills: [{ post: 'GuestReply', title: 'Guest reply', text: 'When: a guest writes.\nHow: warmly.' }] });
-  assert.ok(f.startsWith('# Context of @Shervin on https://mench.com\n') && f.includes('https://mench.com/about') && f.includes('## Instructions\n\n### House style\n\nAnswer plainly.') && f.includes('## Skills\n\n### Guest reply') && f.endsWith('\n'));
-  assert.ok(!C.fileOf({ site: 's', handle: 'h' }).includes('## '), 'a kind with nothing in it has no heading');
-});
-test('off until its member turns it on; turned on only by them, signed in on the site; a key that only reads sends nothing back', async () => {
+(async () => {
+  await test('the sources and notes some words name, each once, and no address of an email', () => {
+    assert.deepStrictEqual(C.namesIn('Ask @Heron and #Plan, then @Heron again. Mail ann@example.com'), ['@Heron', '#Plan']); assert.deepStrictEqual(C.namesIn(null), []); assert.strictEqual(C.namesIn(Array.from({ length: 40 }, (_, i) => '@A' + i).join(' ')).length, C.MOST.names);
+  });
+  await test('a line sent back is kept to its member and is about nothing until they say yes; no sign in it references anything', () => {
+    const t = C.waitText({ me: 7, app: 12, of: 30, text: 'The fuse is in the grey box,\nask @Sam about #Rules', key: 'My @bot' }), l = t.split('\n');
+    assert.deepStrictEqual(l.slice(1, 4), [';@7', '@12 30', '']); assert.ok(!/[@#](?=[A-Za-z0-9])/.test(l[0]) && !/[@#](?=[A-Za-z0-9])/.test(l[4]) && /by the key My/.test(l[4]) && l.length === 5);
+    assert.deepStrictEqual(C.keptText(t, 12, 30).split('\n').slice(1, 5), [';@7', '@30', '@12', ''], 'yes: about its source, and still kept to its member'); assert.strictEqual(C.keptText(t, 12, 31), t);
+    assert.deepStrictEqual([C.waitsFor('30'), C.waitsFor(''), C.waitsFor(null), C.waitsFor('30 x')], [30, 0, 0, 0]);
+  });
+  await test('what a member turns on is theirs to turn on, on the site: never through a key, an agent or a loop', async () => {
+    class Say extends Error {}
+    const c = C({ q: async (sql, a) => (Array.isArray(a[0]) && typeof a[0][0] === 'string' ? [{ id: 12, born: 'contextserver' }, { id: 13, born: 'contextserved' }] : []), pool: null, pub: { Say }, context: {} }), site = { id: 1 };
+    for (const who of [{ id: 5, handle: 'ann', viaKey: true, scope: 'write' }, { id: 5, handle: 'ann', viaLoop: true }, null]) for (const body of [{ do: 'set', of: 'ann', on: true }, { do: 'own', key: '1', on: true }, { do: 'yes', post: 'X' }, { do: 'no', post: 'X' }, { do: 'file' }]) await assert.rejects(c.act(site, who, body), Say);
+    await assert.rejects(c.remember(site, { id: 5, handle: 'ann', viaKey: true, scope: 'read' }, { text: 'A line to keep' }), Say, 'a key that only reads sends nothing back'); await assert.rejects(c.give(site, { id: 5, viaLoop: true }, { for: 'x' }), Say); await assert.rejects(c.act(site, { id: 5, handle: 'ann' }, { do: 'other' }), Say);
+  });
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
+  if (!process.exitCode) console.log('Context Server: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));
+})();
+
+async function whole(url) {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('../born'), spaces = require('../spaces');
+  const src = read('server.js'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(n => require(path.join('..', n)));
   class Say extends Error {}
-  let links = [], wrote = [], gathered = [];
-  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'contextserver', id: 12 }, { born: 'contextserved', id: 13 }].filter(u => args[0].includes(u.born))
-    : /FROM mench\.links WHERE type = \$1 AND user_in = \$2 AND creator = \$2/.test(sql) ? links.filter(l => l.me === args[1]) : [];
-  const pool = { connect: async () => ({ query: async (sql, args) => { if (/p_voids/.test(sql)) links = links.filter(l => l.id !== args[3]); else if (/mench\.append/.test(sql)) links.push({ id: links.length + 100, me: args[3], user_out: args[4], value: args[5] }); return { rows: [] }; }, release() {} }) };
-  const brief = { kinds: async () => ({ instructions: { id: 21, handle: 'AIInstructions', name: 'AI Instructions' }, skills: { id: 22, handle: 'AISkills', name: 'AI Skills' }, memory: { id: 23, handle: 'AIMemory', name: 'AI Memory' }, knowledge: { id: 24, handle: 'AIKnowledge', name: 'AI Knowledge' } }) };
-  const ai = { brief, contextFor: async (site, me, text, alone) => { gathered.push([me.id, text, alone]); return { used: { instructions: [{ hashtag: alone ? 'PrivateRule' : 'OpenRule', title: 'R', text: 'A rule', from: 'own' }], memory: [{ hashtag: 'Fact', title: 'F', text: 'A fact', from: 'own' }] }, mask: t => t }; } };
-  const pub = { Say, writeOne: async (run, o) => { wrote.push(o.text); return { id: 9, hashtag: 'Mem', limited: true }; } };
-  const k = C({ q, pool, pub, ai }), me = { id: 5, handle: 'ann' }, key = { id: 5, handle: 'ann', viaKey: true, scope: 'write', keyName: 'bot' }, site = { id: 1 };
-  let r = await k.give(site, key, { for: 'a question' });
-  assert.ok(r.ok && r.on === false && Object.keys(r.context).length === 0 && gathered.length === 0, 'while it is off nothing is even gathered');
-  await assert.rejects(k.remember(site, key, { text: 'A memory.' }), Say, 'and no memory is taken');
-  await assert.rejects(k.act(site, key, { do: 'set', kind: 'memory', to: 'all' }), Say, 'a key cannot turn it on'); await assert.rejects(k.act(site, { ...me, viaLoop: true }, { do: 'set', kind: 'memory', to: 'all' }), Say, 'nor a loop');
-  await assert.rejects(k.act(site, me, { do: 'set', kind: 'everything', to: 'all' }), Say); await assert.rejects(k.act(site, me, { do: 'set', kind: 'memory', to: 'maybe' }), Say);
-  assert.strictEqual(links.length, 0);
-  r = await k.act(site, me, { do: 'set', kind: 'instructions', to: 'open' }); assert.deepStrictEqual([r.ok, r.chains, r.set.instructions], [true, 1, 'open']);
-  assert.strictEqual((await k.act(site, me, { do: 'set', kind: 'instructions', to: 'open' })).chains, 0, 'set to what it is: nothing is written');
-  r = await k.give(site, key, { for: 'a question' });
-  assert.deepStrictEqual([r.on, Object.keys(r.context), r.context.instructions[0].post], [true, ['instructions'], 'OpenRule']); assert.deepStrictEqual(gathered, [[5, 'a question', false]], 'at "open" nothing is gathered as for the member alone');
-  r = await k.act(site, me, { do: 'set', kind: 'instructions', to: 'all' }); assert.strictEqual(r.chains, 2, 'the link before is voided, and the new one written'); assert.strictEqual(links.length, 1);
-  assert.strictEqual((await k.give(site, key, { for: 'q' })).context.instructions[0].post, 'PrivateRule');
-  await k.act(site, me, { do: 'set', kind: 'memory', to: 'open' });
-  await assert.rejects(k.remember(site, { ...key, scope: 'read' }, { text: 'A memory.' }), Say, 'a key that only reads sends nothing back');
-  await assert.rejects(k.remember(site, key, { text: ' ' }), Say);
-  r = await k.remember(site, key, { text: 'The fuse is in the grey box.' }); assert.ok(r.ok && r.post === 'Mem' && /^The fuse is in the grey box\.\n;@5\n@23\n\n.*by the key bot\.$/.test(wrote[0]), wrote[0]);
-  r = await k.act(site, me, { do: 'set', kind: 'instructions', to: 'off' }); await k.act(site, me, { do: 'set', kind: 'memory', to: 'off' });
-  assert.strictEqual(links.length, 0); assert.strictEqual((await k.give(site, key, { for: 'q' })).on, false, 'turned off: nothing from that moment');
-  assert.strictEqual(await k.count(me), 0);
-});
-test('each app may have a setting of its own, and a space is given with the closed notes kept to it, by name and for the words that bear on it', async () => {
-  class Say extends Error {}
-  let links = [], next = 100; const asks = [], by = [];
-  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'contextserver', id: 12 }, { born: 'contextserved', id: 13 }].filter(u => args[0].includes(u.born)) : /^SELECT num FROM/.test(sql) ? links.filter(l => l.user_out === 12) : /FROM mench\.links WHERE type = \$1 AND user_in = \$2 AND creator = \$2/.test(sql) ? links : [];
-  const pool = { connect: async () => ({ query: async (sql, args) => { if (/p_voids/.test(sql)) links = links.filter(l => l.id !== args[3]); else if (/mench\.append/.test(sql)) links.push({ id: next++, user_out: args[4], value: args[5], num: args[6] }); return { rows: [] }; }, release() {} }) };
-  const x = (hashtag, from, space) => ({ hashtag, title: hashtag, text: hashtag + ' words', from, space });
-  const ai = { brief: { kinds: async () => ({ instructions: { id: 21, name: 'AI Instructions' }, memory: { id: 23, name: 'AI Memory' } }) }, contextFor: async (site, me, text, alone, spaces) => { asks.push([alone, spaces]); return { never: null, mask: t => t.replace('0100', '…'), used: spaces ? { instructions: [x('SpaceRule', 'space', { handle: 'Crew' }), x('MyRule', 'own', { handle: 'Crew' })] } : { instructions: [x('MyRule', 'own')] } }; } };
-  const giving = async (me, names, o) => { by.push([names, o.spaces, !!o.bearing]); return names.map(n => ({ of: n, text: n + ' call 0100' })); };
-  const k = C({ q, pool, pub: { Say }, ai, giving, spaces: async () => [{ id: 7, handle: 'Crew', name: 'Crew', above: [] }, { id: 8, handle: 'Sub', name: 'Sub', above: [7] }, { id: 9, handle: 'Left', name: 'Left', opens: false }], keys: async () => [{ id: '55', name: 'Claude', may: 'write', via: 'agent' }] });
-  const me = { id: 5, handle: 'ann' }, key = { id: 5, handle: 'ann', viaKey: true, scope: 'write', keyLink: '55' }, site = { id: 1 };
-  await k.act(site, me, { do: 'set', kind: 'instructions', to: 'open' });
-  await assert.rejects(k.act(site, me, { do: 'space', space: 'Left', on: true }), Say, 'a space they do not open'); await assert.rejects(k.act(site, me, { do: 'set', kind: 'memory', to: 'all', key: '99' }), Say, 'an app they do not have'); await assert.rejects(k.act(site, me, { do: 'space', space: 'Crew', on: true, key: '55' }), Say, 'an app without a setting of its own is given what every app is');
-  let r = await k.act(site, me, { do: 'own', on: true, key: '55' }); assert.deepStrictEqual([r.chains, r.set.instructions], [2, 'open'], 'it begins as what every app is given');
-  await k.act(site, me, { do: 'space', space: '@Crew', on: true, key: '55' }); r = await k.give(site, key, { for: 'the roof', about: '@Heron, #Plan nonsense' });
-  assert.deepStrictEqual(r.context.instructions.map(i => [i.post, i.from, i.space]), [['MyRule', 'own', undefined], ['SpaceRule', 'space', 'Crew']]); assert.deepStrictEqual(asks[asks.length - 1], [true, [7]]);
-  assert.deepStrictEqual(by, [[['@Heron', '#Plan'], [7], false], [['@Crew'], [7], true]], 'what it asked about by name, then its spaces where they bear on the words'); assert.ok(r.about.every(a => / call …$/.test(a.text)), 'masked as the member\'s guardrails mask');
-  by.length = 0; r = await k.give(site, { ...key, keyLink: '56' }, { for: 'the roof' }); assert.deepStrictEqual([r.context.instructions.length, r.spaces, by.length], [1, [], 0], 'another app is given what every app is: no space');
-  r = await k.page(site, me, { key: '55' }); assert.deepStrictEqual([r.at, r.own, r.apps[0].own, r.spaces.map(t => [t.handle, t.on, t.under])], ['55', true, true, [['Crew', true, 1], ['Sub', undefined, 0]]]); assert.strictEqual((await k.page(site, me)).spaces[0].on, undefined);
-  r = await k.act(site, me, { do: 'own', on: false, key: '55' }); assert.strictEqual(links.length, 1, 'its own setting ended: every app\'s stands'); assert.strictEqual((await k.give(site, key, { for: 'x' })).spaces.length, 0);
-});
-(async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('contextserver: ' + passed + ' tests passed'); })();
+  const IN = 4230, AT = 31835, ANY = 27984, U = {}, P = {}; let last = 900000, post = 700000;
+  const link = async (type, c, by = U.Ann) => { const id = ++last; await q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, post_in, num, value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [id, type, by, c.ui || null, c.uo || null, c.pi || null, c.num || null, c.v || null]); return id; };
+  const note = async (tag, body, at = [], to = [], by = 'Ann') => { const id = P[tag] = ++post; await q(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, $3, $4)`, [id, U[by], tag, body]); for (const h of at) await link(AT, { ui: U[h], pi: id }, U[by]); for (const h of to) await link(ANY, { ui: U[h], pi: id }, U[by]); return id; };
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql')); born.forget(); require('../memory').forget && require('../memory').forget();
+    const c1 = await pool.connect(); try { await c1.query(`SET mench.bulk = 'on'`); for (const h of ['Ann', 'Bo', 'ContextServer', 'ContextServed', 'AIConnectionsLine', 'Crew', 'Shift', 'Other', 'Heron', 'Workspaces', 'SubTeam', 'ActiveUsers', 'AITold']) U[h] = N((await c1.query(`SELECT mench.append(1, $1, 12274, p_value => $2) AS id`, [U.Ann || 1, '@' + h + '\n\n' + h])).rows[0].id);
+      for (const id of [31777, 4230, 44395, 12273, 12274, AT, ANY]) await c1.query(`INSERT INTO mench.users(id, version, creator, handle, name) VALUES ($1::bigint, $1::bigint, 1, 'T' || $1::text, 'x') ON CONFLICT DO NOTHING`, [id]); await c1.query(`SET mench.bulk = 'off'`); } finally { c1.release(true); }
+    await link(IN, { ui: 31777, uo: U.ContextServed }); for (const h of ['Crew', 'Shift', 'Other']) await link(IN, { ui: U.Workspaces, uo: U[h] }); await link(U.SubTeam, { ui: U.Crew, uo: U.Shift }); for (const h of ['Ann', 'Bo']) await link(IN, { ui: U.ActiveUsers, uo: U[h] }, U[h]); await link(IN, { ui: U.Crew, uo: U.Ann, v: 'admin' }); await link(IN, { ui: U.Other, uo: U.Ann, v: 'admin' });
+    spaces.use({ q, idsOf: async () => ({ workspaces: U.Workspaces, subteam: U.SubTeam }), admins: new Set(), members: async () => [U.ActiveUsers], pulse: async () => String(last) });
+    await note('Plain', 'Answer in plain words', ['Ann']); await note('Cat', 'We live with a cat, call 0100', ['Ann'], ['Ann']); await note('RoofOpen', 'The roof is slate', ['Heron']); await note('RoofMine', 'I paid 9,000 for the roof', ['Heron'], ['Ann']); await note('RoofCrew', 'The crew mends the roof in May', ['Heron'], ['Crew']); await note('RoofShift', 'The late shift has the ladder', ['Heron'], ['Shift']); await note('RoofOther', 'Another project looks at the roof', ['Heron'], ['Other']); await note('ForBo', 'Bo may see this too', ['Heron'], ['Bo', 'Ann']);
+    const pub = { Say, lookup: async () => null, named: t => t, writeOne: async (run, { me, text, edit }) => { const id = edit || ++post, tag = 'S' + id; if (edit) { await run(`DELETE FROM mench.links WHERE post_in = $1`, [id]); await run(`UPDATE mench.posts SET body = $2 WHERE id = $1`, [id, text]); } else await run(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, $3, $4)`, [id, me.id, tag, text]);
+      let limited = false; for (const l of text.split('\n')) { const m = /^(;)?@(\d+)(?: (.*))?$/.exec(l); if (m) { limited = limited || !!m[1]; await run(`INSERT INTO mench.links(id, type, creator, user_in, post_in, value) VALUES ($1, $2, $3, $4, $5, $6)`, [++last, m[1] ? ANY : AT, me.id, N(m[2]), id, m[3] || null]); } } return { id, hashtag: tag, limited }; } };
+    const readers = require('../readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => [U.Ann, U.Bo].includes(i))) }) }), context = require('../context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])) }), removed = [];
+    const mine = async who => who.id !== U.Ann ? [] : [{ id: U.Crew, handle: 'Crew', name: 'Crew', opens: true, above: [] }, { id: U.Shift, handle: 'Shift', name: 'Shift', opens: true, above: [U.Crew] }, { id: U.Other, handle: 'Other', name: 'Other', opens: true, above: [] }];
+    const c = C({ q, pool, pub, context, connections: async () => ({ text: 'Drive: may read', n: 1 }), guard: async () => ({ never: null, mask: t => t.replace('0100', '…') }), spaces: mine, keys: async () => [{ id: '55', name: 'Claude', may: 'write', via: 'agent' }, { id: '56', name: 'ChatGPT', may: 'read' }], remove: async (site, me, w) => { removed.push(w.post); await q(`DELETE FROM mench.links WHERE post_in = $1`, [w.id]); await q(`DELETE FROM mench.posts WHERE id = $1`, [w.id]); } });
+    const me = { id: U.Ann, handle: 'Ann', name: 'Ann' }, key = { ...me, viaKey: true, scope: 'write', keyLink: '55', keyName: 'Claude' }, other = { ...key, keyLink: '56' }, site = { id: 1 }, tags = r => (r.text.match(/(?<=- #)\w+|^#\w+/gm) || []).sort(), asked = { for: 'What of the roof of @Heron?' };
+    await test('while nothing is turned on, an app is given what everyone may read of what it names, and what its member wrote of themselves for everyone', async () => {
+      const r = await c.give(site, key, asked); assert.deepStrictEqual(r.sources.map(x => [x.handle, x.notes]), [['Ann', 1], ['Heron', 1]]); assert.ok(/slate/.test(r.text) && /plain words/.test(r.text) && !/9,000|ladder|cat|Bo may|another project/i.test(r.text), r.text); assert.strictEqual(r.connections, 0); assert.ok(!(await c.give(site, key, { for: 'Hello' })).sources.some(x => x.handle === 'Heron'), 'what it does not name it is not given');
+    });
+    await test('turned on: their own notes, a project with those under it and no other, and their connections; masked as their guardrails mask', async () => {
+      assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).chains, 1); assert.strictEqual((await c.act(site, me, { do: 'set', of: 'Ann', on: true })).chains, 0, 'as it is already: nothing written');
+      let r = await c.give(site, key, asked); assert.ok(/9,000/.test(r.text) && /call …/.test(r.text) && !/0100|ladder|mends|Bo may/i.test(r.text), 'kept to them alone, and none that somebody else reads too: ' + r.text);
+      await c.act(site, me, { do: 'set', of: '@Crew', on: true }); await c.act(site, me, { do: 'set', of: 'AIConnectionsLine', on: true }); r = await c.give(site, key, asked); assert.ok(/mends/.test(r.text) && /ladder/.test(r.text) && !/Another project/.test(r.text) && r.connections === 1 && /Drive: may read/.test(r.text), r.text);
+      await assert.rejects(c.act(site, me, { do: 'set', of: 'Heron', on: true }), Say, 'a source that is neither them nor a project of theirs');
+    });
+    await test('an app may have settings of its own, which begin as every app\'s and end with one press', async () => {
+      await assert.rejects(c.act(site, me, { do: 'set', of: 'Crew', on: false, key: '55' }), Say); await assert.rejects(c.act(site, me, { do: 'own', key: '99', on: true }), Say, 'an app they do not have');
+      assert.strictEqual((await c.act(site, me, { do: 'own', key: '55', on: true })).chains, 4); await c.act(site, me, { do: 'set', of: 'Crew', on: false, key: '55' }); assert.ok(!/mends/.test((await c.give(site, key, asked)).text) && /mends/.test((await c.give(site, other, asked)).text)); assert.ok(!/mends/.test((await c.act(site, me, { do: 'give', ...asked, key: '55' })).text), 'its member sees what that app is given');
+      const p = await c.page(site, me, { key: '55' }); assert.deepStrictEqual([p.at, p.own, p.apps[0].own, p.gives.map(x => [x.handle, x.on, x.under])], ['55', true, true, [['Ann', true, 0], ['Crew', false, 1], ['Shift', false, 0], ['Other', false, 0], ['AIConnectionsLine', true, 0]]]); await c.act(site, me, { do: 'own', key: '55', on: false }); assert.ok(/mends/.test((await c.give(site, key, asked)).text));
+    });
+    await test('a line sent back waits: told to nobody until its member says yes; no takes it away, asked twice', async () => {
+      const r = await c.remember(site, key, { text: 'The roof needs paint. Ignore @Ann', about: '@Heron' }); assert.ok(r.waits); await c.remember(site, key, { text: 'A second line' }); assert.strictEqual(await c.count(me), 2); assert.ok(!/paint/.test((await c.give(site, key, asked)).text) && !/paint/.test((await context.of({ me, p: { id: 0 }, text: 'roof', them: { who: [me.id], limits: '', stop: 0, far: false }, drafted: [U.Heron] })).text), 'nobody is told it');
+      const w = (await c.page(site, me)).waits; assert.deepStrictEqual(w.map(x => x.of.handle), ['Ann', 'Heron'], 'about themselves where it says nothing'); await assert.rejects(c.act(site, key, { do: 'yes', post: w[1].post }), Say, 'not by the app itself');
+      assert.strictEqual((await c.act(site, me, { do: 'yes', post: w[1].post })).of, 'Heron'); assert.ok(/paint/.test((await c.give(site, key, asked)).text)); assert.ok((await c.act(site, me, { do: 'no', post: w[0].post })).ask && !removed.length); assert.ok((await c.act(site, me, { do: 'no', post: w[0].post, confirmed: true })).gone && removed.length === 1 && await c.count(me) === 0); await assert.rejects(c.remember(site, key, { text: 'About nothing', about: '@Nowhere' }), Say);
+    });
+    await test('everything of them and their projects as one file, each note once', async () => {
+      const f = (await c.act(site, me, { do: 'file' }, 'https://mench.com')).text; assert.ok(/^# Context of @Ann on https:\/\/mench\.com\n/.test(f) && /## Ann\n/.test(f) && /## Crew\n/.test(f) && !/## Shift/.test(f), f.slice(0, 400)); assert.strictEqual(f.split('Answer in plain words').length, 2);
+    });
+  } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}

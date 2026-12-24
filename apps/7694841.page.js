@@ -1,37 +1,33 @@
-  /* Context Server (apps/7694841.js): the AI apps a member connected from outside Mench (through /mcp or the API) are
-     given the context Mench would tell, of the kinds and the spaces the member turns on here, and can send back a memory. It
-     is off until they turn it on, kind by kind and space by space, for every app or for one of them. "Try it" shows what such
-     an app would be given for some words, and a file of their own instructions and skills can be taken away. */
+  /* Context Server (apps/7694841.js): what the AI apps a member connected from outside Mench are given. The context of whatever such an app names,
+     as an AI model on Mench is told it; and of what is not open to everyone, only what the member turns on here, for every app or for one of them.
+     The lines such an app sends back wait here for their yes: until then they are about nothing, and no model is told them. */
   const cv = { data: null, tried: null, ask: '', key: '' };                 // key: the app whose setting is shown, '' for every app
-  const cvLineOn = () => Tx('SayGivenWhatYouConnectedAndWhatAnAIOnMenchMayDo8de5', "Given: what you connected, and what an AI on Mench may do there");
-  const cvLevel = l => l === 'all' ? Tx('SayEverythingOfYours', "Everything of yours") : l === 'open' ? Tx('SayOpenNotesOnly', "Open {notes} only") : Tx('SayOff', "Off");
+  // the lines that wait, each with the source it would be about
+  const cvWaits = d => !d.waits.length ? '' : '<section class="agnew"><h2 class="sec"><span>' + Hx('SayWaitForYourYes', "Wait for your yes") + '</span><b>' + n(d.waits.length) + '</b></h2><ul class="ctxl">'
+    + d.waits.map(w => '<li class="ctxr"><span class="ctxt"><a href="/' + esc(w.post) + '">' + esc(w.text) + '</a><small class="dim">' + (w.of ? Hx('SayAbout4p3r', "about {}", '<a class="u" href="/@' + esc(w.of.handle) + '">' + esc(w.of.name) + '</a>') : Hx('SayAboutASourceThatIsGone67op', "about a {source} that is gone")) + '</small></span>'
+      + '<span class="cvyn">' + (w.of ? '<button type="button" class="btn small" data-cvyes="' + esc(w.post) + '">' + Hx('SayKeep', "Keep") + '</button>' : '') + '<button type="button" class="btn small line" data-cvno="' + esc(w.post) + '">' + Hx('SayNo', "No") + '</button></span></li>').join('') + '</ul></section>';
   function cvHtml(d) {
     const mcp = location.origin + '/mcp', t = cv.tried, one = d.apps.find(x => x.id === d.at), theirs = !!one && !d.own;      // theirs: one app, given what every app is
-    // which app: every one of them, or one
     const who = d.apps.length ? '<div class="ctxwho" role="group" aria-label="' + Hx('SayWhichAppThisIsFor', "Which app this is for") + '"><button type="button" class="pfchip" data-cvapp="" aria-pressed="' + !d.at + '">' + Hx('SayEveryApp', "Every app") + '</button>'
       + d.apps.map(x => '<button type="button" class="pfchip" data-cvapp="' + esc(x.id) + '" aria-pressed="' + (d.at === x.id) + '">' + (x.agent ? icon('robot') : icon('key')) + ' ' + esc(x.name) + (x.own ? ' <small class="dim">' + Hx('SayItsOwn5eo4', "its own") + '</small>' : '') + '</button>').join('') + '</div>' : '';
-    const off = theirs ? ' disabled' : '', on = d.spaces.filter(x => x.on), more = d.spaces.filter(x => !x.on);
-    const spaces = d.spaces.length ? '<div class="agr cvk"><label for="cv-space"><b>' + esc(W('Workspaces')) + '</b></label><span class="cvspaces">' + on.map(x => '<span class="ctxu">' + coverIcon(x.cover, 'users') + '<span>' + esc(x.name) + (x.under ? ' <small class="dim">' + Hx('SayAndUnderIt7nvj', "and {} under it", n(x.under)) + '</small>' : '') + '</span>'
-          + (theirs ? '' : '<button type="button" class="cvx" data-cvspaceoff="' + esc(x.handle) + '" aria-label="' + Hx('SayGiveNoMore8e0w', "Give {} no more", esc(x.name)) + '">' + icon('times') + '</button>') + '</span>').join('')
-        + (more.length ? '<select class="field" id="cv-space" data-cvspace' + off + '><option value="">' + (on.length ? Hx('SayAddASpace', "Add {a space}") : Hx('SayNoSpace', "No {space}")) + '</option>' + more.map(x => '<option value="' + esc(x.handle) + '">' + esc(x.name) + '</option>').join('') + '</select>' : '') + '</span></div>' : '';    return appHead('ContextServer') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
+    const row = g => '<div class="cvgive"><span>' + coverIcon(g.cover, g.you ? 'user' : g.line ? 'plug' : 'users') + ' <b>' + esc(g.name) + '</b><small class="dim">' + (g.you ? Hx('SayTheNotesOnlyYouCanRead0ony', "the {notes} only you can read") : g.line ? Hx('SayWhatYouConnectedAndWhatAnAIMayDoThere9lyv', "what you connected, and what an AI may do there") : g.under ? Hx('SayTheNotesItsMembersReadAndThoseOfTheUnderIt9zpk', "the {notes} its {members} read, and those of the {} under it", n(g.under)) : Hx('SayTheNotesItsMembersRead0w5q', "the {notes} its {members} read")) + '</small></span>'
+      + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!g.on + '" data-cvgive="' + esc(g.handle) + '"' + (theirs ? ' disabled' : '') + ' aria-label="' + Hx('SayGive6249', "Give {}", esc(g.name)) + '"><i></i></button></div>';
+    // the member, their connections and each project that is on, a switch each; the other projects in one list to choose from
+    const rows = [...d.gives.filter(g => !g.space), ...d.gives.filter(g => g.space && g.on)], rest = d.gives.filter(g => g.space && !g.on);
+    const more = rest.length && !theirs ? '<select class="field" data-cvmore aria-label="' + Hx('SayGiveASpaceToo', "Give {a space} too") + '"><option value="">' + Hx('SayGiveASpaceToo5g52', "Give {a space} too…") + '</option>' + rest.map(g => '<option value="' + esc(g.handle) + '">' + esc(g.name) + '</option>').join('') + '</select>' : '';
+    return appHead('ContextServer') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '') + cvWaits(d)
       + '<div class="agnew"><h2 class="sec"><span>' + Hx('SayWhatYourConnectedAppsAreGiven', "What your connected apps are given") + '</span></h2>'
         + who + (!one ? '' : '<p class="cvown">' + (d.own ? Hx('SayHasASettingOfItsOwn70a5', "{} has a setting of its own.", '<b>' + esc(one.name) + '</b>') + ' <button type="button" class="btn small line" data-cvown="off">' + Hx('SayGiveItWhatEveryAppIsGiven', "Give it what every app is given") + '</button>'
             : Hx('SayIsGivenWhatEveryAppIsGiven5jlw', "{} is given what every app is given.", '<b>' + esc(one.name) + '</b>') + ' <button type="button" class="btn small" data-cvown="on">' + Hx('SaySetItApart', "Set it apart") + '</button>') + '</p>')
-        + '<p class="hint">' + (d.on ? Hx('SayOnForTheKindsBelowAnAppYouConnectedCanAskFor8lgo', "On for the kinds below. An app you connected can ask for the {context} that bears on what you ask it.") : Hx('SayOffNoAppYouConnectedIsGivenAnyOfYourContextT6x5l', "Off: no app you connected is given any of your {context}. Turn a kind on to share it.")) + '</p>'
-        + d.kinds.map(k => '<div class="agr cvk"><label for="cv-' + k.kind + '"><b>' + esc(k.name) + '</b></label><select class="field" id="cv-' + k.kind + '" data-cvkind="' + k.kind + '"' + off + '>' + (k.levels || ['off', 'open', 'all']).map(l => '<option value="' + l + '"' + (k.level === l ? ' selected' : '') + '>' + esc(k.levels && l === 'open' ? cvLineOn() : cvLevel(l)) + '</option>').join('') + '</select></div>').join('') + spaces
-        + '<p class="hint">' + Hx('SayASpaceWhatItSetsForItsMembersAndWhatBearsOnT0fqd', "{A space}: what it sets for its {members}, and what bears on the words among the {notes} about it, those kept to it and to the {spaces} under it too. Never what only those who run it read.") + '</p>'
-        + '<p class="hint">' + Hx('SayOpenNotesOnlyWhatEveryoneCanReadAlreadyEvery8b5i', "Open {notes} only: what everyone can read already. Everything of yours: also what only you can read. What your guardrails mask is masked here too, and what you switched off in {} is not given.", '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>'
-        + '<p class="hint">' + icon('triangle-exclamation') + ' ' + Hx('SayAnAppOutsideMenchIsNotRunByMenchWhatItDoesWi63it', "An app outside Mench is not run by Mench: what it does with what it is given is its own. With memory on, an app whose key may write can also send back memories, each kept as {a note} only you read.") + '</p></div>'
+        + '<p class="hint">' + Hx('SayOfWhateverItNamesWhatEveryoneMayReadAndOfThe5ib4', "Of whatever it names, what everyone may read. And of these, only what you turn on:") + '</p>' + rows.map(row).join('') + more
+        + '<p class="hint">' + icon('triangle-exclamation') + ' ' + Hx('SayAnAppOutsideMenchIsNotRunByMenchWhatItDoesWi9v8u', "An app outside Mench is not run by Mench: what it does with what it is given is its own.") + '</p></div>'
       + '<div class="agnew"><h2 class="sec"><span>' + Hx('SayConnectAnApp', "Connect an app") + '</span></h2>'
         + '<p class="ksn">' + Hx('SayAddThisAddressToClaudeChatGPTOrAnotherAIAgen5pow', "Add this address to Claude, ChatGPT or another {AI agent} as {a connector}, and sign in once:") + '</p><p class="cvaddr"><code>' + esc(mcp) + '</code> <button type="button" class="btn small line" data-cvcopy="' + esc(mcp) + '">' + icon('copy') + ' ' + Hx('SayCopy', "Copy") + '</button></p>'
-        + '<p class="hint">' + Hx('SayTheAppThenHasTwoMoreToolsOneThatAsksForYourC5lo1', "The app then has two more tools: one that asks for your {context}, and for that of any {source} or {note} by its name, and one that sends back a memory. Keys, and what each may do, are in {}.", '<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>') + '</p></div>'
+        + '<p class="hint">' + Hx('SayItCanThenAskForTheContextOfAnySourceOrNoteBy8gx7', "It can then ask for the {context} of any {source} or {note} by its name, and send you a line to remember. Keys, and what each may do, are in {}.", '<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>') + '</p></div>'
       + '<form class="agnew" data-cvtry novalidate><h2 class="sec"><span>' + Hx('SayTryIt', "Try it") + '</span></h2>'
-        + fl('cvask', Tx('SayWhatYouWouldAskTheApp', "What you would ask the app"), '<input class="field" id="cvask" name="ask" maxlength="2000" autocomplete="off" value="' + esc(cv.ask) + '">', Hx('SayShowsWhatAConnectedAppWouldBeGivenForTheseWo0d0d', "Shows what a connected app would be given for these words. Name a @{source} or a #{note} in them to see its {context} too. Nothing is sent anywhere."))
-        + '<div class="dlgbtns"><button type="button" class="btn line" data-cvfile>' + icon('file-arrow-down') + ' ' + Hx('SayDownloadMyInstructionsAndSkillsAsAFile', "Download my instructions and {skills} as a file") + '</button><button class="btn line">' + Hx('SaySeeWhatItWouldBeGiven', "See what it would be given") + '</button></div>'
-        + (t && t.on && (t.about || []).length ? t.about.map(x => '<h3 class="cvh">' + esc(x.of) + '</h3>' + (x.text ? '<pre class="ctxcard" tabindex="0">' + esc(x.text) + '</pre>' : '<p class="dim">' + Hx('SayThereIsNoneOrItIsNotOpenToThisApp26qi', "There is none, or it is not open to this app.") + '</p>')).join('') : '')
-        + (t ? (t.on ? (Object.keys(t.context).some(k => t.context[k].length) ? Object.entries(t.context).filter(([, list]) => list.length).map(([kind, list]) => '<h3 class="cvh">' + esc((d.kinds.find(k => k.kind === kind) || { name: kind }).name) + ' <span class="dim">' + n(list.length) + '</span></h3>'
-              + list.map(x => '<div class="cvit"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || '#' + x.post) + '</b></a>' + (x.space ? ' <span class="dim">@' + esc(x.space) + '</span>' : '') + '<p>' + esc(x.text.slice(0, 400)) + (x.text.length > 400 ? ' …' : '') + '</p></div>').join('')).join('') : (t.about || []).length ? '' : '<p class="dim">' + Hx('SayNothingOfTheKindsYouTurnedOnBearsOnThoseWord16bk', "Nothing of the kinds you turned on bears on those words.") + '</p>')
-            + '<p class="hint">' + esc(t.note || '') + '</p>' : '<p class="dim">' + esc(t.note || '') + '</p>') : '') + '</form></div>';
+        + fl('cvask', Tx('SayWhatYouWouldAskTheApp', "What you would ask the app"), '<input class="field" id="cvask" name="ask" maxlength="2000" autocomplete="off" value="' + esc(cv.ask) + '">', Hx('SayNameSourcesAndNotesInItSuchAsOrAboutNothingI24rl', "Name {sources} and {notes} in it, such as @{} or #about. Nothing is sent anywhere.", esc(ME.handle)))
+        + '<div class="dlgbtns"><button type="button" class="btn line" data-cvfile>' + icon('file-arrow-down') + ' ' + Hx('SayTakeAllOfItWithYou', "Take all of it with you") + '</button><button class="btn line">' + Hx('SaySeeWhatItWouldBeGiven', "See what it would be given") + '</button></div>'
+        + (t ? (t.text ? '<pre class="ctxcard" tabindex="0">' + esc(t.text) + '</pre>' : '') + '<p class="hint">' + esc(t.note || '') + '</p>' : '') + '</form></div>';
   }
   views.contextserver = async () => {
     if (!ME) return signInFirst();
@@ -42,42 +38,33 @@
     return cvHtml(r);
   };
   const cvAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
-  const cvSend = async body => { const r = await post('/api/contextserver', { ...body, key: cv.key }).catch(() => null); return r && r.ok ? r : { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; };
-  document.addEventListener('change', async e => {
-    const space = e.target.closest && e.target.closest('[data-cvspace]');
-    if (space && cv.data && space.value) {                                    // a space's closed notes for an app outside Mench: asked once more, as everything of one's own is
-      const t = cv.data.spaces.find(x => x.handle === space.value);
-      if (!t || !(await sure(Tx('SayGiveConnectedAppsTheContextOf1akl', "Give connected apps the {context} of {}?", t.name), Tx('SayGiveIt', "Give it"), Tx('SayThatIncludesNotesOnlyItsMembersReadAnAppOuts55vo', "That includes {notes} only its {members} read. An app outside Mench is not run by Mench: what it does with them is its own.")))) { space.value = ''; return; }
-      space.disabled = true; const r = await cvSend({ do: 'space', space: t.handle, on: true }); if (!r.ok) { space.disabled = false; space.value = ''; return toast(r.error); }
-      cv.tried = null; return cvAgain();
-    }
-    const sel = e.target.closest && e.target.closest('[data-cvkind]'); if (!sel || !cv.data) return;
-    const kind = sel.dataset.cvkind, was = (cv.data.kinds.find(k => k.kind === kind) || {}).level || 'off', to = sel.value;
-    // giving an app outside Mench what only the member can read is asked once more; turning something off, or down, is not
-    if (to === 'all' && !(await sure(Tx('SayGiveConnectedAppsEverythingOfYoursOfThisKind18ul', "Give connected apps everything of yours of this kind?"), Tx('SayGiveIt', "Give it"), Tx('SayThatIncludesWhatOnlyYouCanReadAnAppOutsideMe3kpe', "That includes what only you can read. An app outside Mench is not run by Mench: what it does with it is its own.")))) { sel.value = was; return; }
-    sel.disabled = true; const r = await cvSend({ do: 'set', kind, to });
-    if (!r.ok) { sel.disabled = false; sel.value = was; return toast(r.error); }
-    cv.tried = null; toast(to === 'off' ? Tx('SayOffConnectedAppsAreGivenNoneOfIt6m8k', "Off: connected apps are given none of it") : Tx('SayOn4jnb', "On: {}", cvLevel(to))); return cvAgain();
-  });
+  const cvSend = async body => { const r = await post('/api/contextserver', { ...body, key: cv.key }).catch(() => null); return r && (r.ok || r.ask) ? r : { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; };
+  // what is not open to everyone, for an app outside Mench: asked once more as it is turned on, never as it is turned off
+  async function cvGive(handle, b) {
+    const g = cv.data.gives.find(x => x.handle === handle), say = g && (g.line ? Tx('SayALineForEachServiceYouConnectedNeverAPasswor6yu9', "A line for each service you connected. Never a password or a key.") : Tx('SayThatIncludesNotesNotEveryoneCanReadAnAppOuts67br', "That includes {notes} not everyone can read. An app outside Mench is not run by Mench: what it does with them is its own.")); if (!g) return;
+    if (!g.on && !(await sure(Tx('SayGiveConnectedApps2hov', "Give connected apps {}?", g.name), Tx('SayGiveIt', "Give it"), say))) { if (b.matches('select')) b.value = ''; return; }
+    b.disabled = true; const r = await cvSend({ do: 'set', of: g.handle, on: !g.on }); if (!r.ok) { b.disabled = false; return toast(r.error); } cv.tried = null; return cvAgain();
+  }
+  document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-cvmore]'); if (s && s.value && cv.data) cvGive(s.value, s); });
   document.addEventListener('click', async e => {
-    const app = e.target.closest('[data-cvapp]'), own = e.target.closest('[data-cvown]'), less = e.target.closest('[data-cvspaceoff]');
-    if (cv.data && app) { cv.key = app.dataset.cvapp; cv.tried = null; return cvAgain(); }
-    if (cv.data && (own || less)) {
-      if (own && own.dataset.cvown === 'off' && !(await sure(Tx('SayEndTheSettingOfItsOwnItIsThenGivenWhatEveryA79ny', "End the setting of its own? It is then given what every app is given."), Tx('SayEndIt', "End it")))) return;
-      const b = own || less; b.disabled = true; const r = await cvSend(own ? { do: 'own', on: own.dataset.cvown === 'on' } : { do: 'space', space: less.dataset.cvspaceoff, on: false });
-      if (!r.ok) { b.disabled = false; return toast(r.error); } cv.tried = null; return cvAgain();
+    if (!cv.data) return; const t = a => e.target.closest('[data-' + a + ']');
+    const app = t('cvapp'), own = t('cvown'), give = t('cvgive'), yes = t('cvyes'), no = t('cvno'), copy = t('cvcopy'), file = t('cvfile');
+    if (app) { cv.key = app.dataset.cvapp; cv.tried = null; return cvAgain(); }
+    if (own || give || yes || no) {
+      const b = own || give || yes || no; if (b.disabled) return; if (give) return cvGive(give.dataset.cvgive, b); let body;
+      if (own) { if (own.dataset.cvown === 'off' && !(await sure(Tx('SayEndTheSettingOfItsOwnItIsThenGivenWhatEveryA79ny', "End the setting of its own? It is then given what every app is given."), Tx('SayEndIt', "End it")))) return; body = { do: 'own', on: own.dataset.cvown === 'on' }; }
+      else body = { do: yes ? 'yes' : 'no', post: (yes || no).dataset[yes ? 'cvyes' : 'cvno'] };
+      b.disabled = true; let r = await cvSend(body); if (r.ask) { if (!(await sure(r.ask, Tx('SayTakeItAway', "Take it away")))) { b.disabled = false; return; } r = await cvSend({ ...body, confirmed: true }); }
+      if (!r.ok) { b.disabled = false; return toast(r.error); } if (yes) toast(Tx('SayKept', "Kept"), '/' + r.post, '#' + r.post); cv.tried = null; return cvAgain();
     }
-    const copy = e.target.closest('[data-cvcopy]'), file = e.target.closest('[data-cvfile]'); if (!cv.data || !(copy || file)) return;
-    e.preventDefault();
-    if (copy) { try { await navigator.clipboard.writeText(copy.dataset.cvcopy); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(copy.dataset.cvcopy); } return; }
-    if (file.disabled) return; file.disabled = true; const r = await cvSend({ do: 'file' }); file.disabled = false;
-    if (!r.ok) return toast(r.error);
+    if (!(copy || file)) return; e.preventDefault();
+    if (copy) return copyText(copy.dataset.cvcopy);
+    if (file.disabled) return; file.disabled = true; const r = await cvSend({ do: 'file' }); file.disabled = false; if (!r.ok) return toast(r.error);
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.text], { type: 'text/markdown' })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-cvtry]') ? e.target : null; if (!f) return;
     e.preventDefault(); if (!cv.data) return;
-    cv.ask = f.elements.ask.value.trim(); const r = await cvSend({ do: 'give', for: cv.ask, about: (cv.ask.match(/(?<![A-Za-z0-9_@#])[@#][A-Za-z0-9_]+/g) || []).slice(0, 6).join(' ') });
-    if (!r.ok) return toast(r.error);
+    cv.ask = f.elements.ask.value.trim(); const r = await cvSend({ do: 'give', for: cv.ask }); if (!r.ok) return toast(r.error);
     cv.tried = r; return cvAgain();
   });

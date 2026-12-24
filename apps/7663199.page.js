@@ -215,7 +215,7 @@
   async function mdMemory() {
     const r = await ask('/api/mydata/memory');
     if (!r || !r.ok) return null;
-    return [r.memory.length ? Tx('SayWhatToRememberAboutMe4opn', "What to remember about me:") + '\n' + r.memory.map(t => '- ' + t.replace(/\s*\n\s*/g, ' ')).join('\n') : '', r.instructions.length ? Tx('SayHowIWantYouToAnswer01ie', "How I want you to answer:") + '\n' + r.instructions.map(t => '- ' + t.replace(/\s*\n\s*/g, ' ')).join('\n') : ''].filter(Boolean).join('\n\n');
+    return r.memory.length ? Tx('SayWhatToRememberAboutMe4opn', "What to remember about me:") + '\n' + r.memory.map(t => '- ' + t.replace(/\s*\n\s*/g, ' ')).join('\n') : '';
   }
 
   /* ---------- the page ---------- */
@@ -247,10 +247,10 @@
       + (s.unread || s.bad ? '<p class="dim">' + Hx('SayEntriesInItWereNotConversationsOrCouldNotBeR9z4k', "{} entries in it were not {conversations}, or could not be read, and are left out.", n(s.unread + s.bad)) + '</p>' : '')
       + '<div class="mdwants">'
       + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.posts ? Hx('SayNotesOnlyYouCanOpenOneForEachConversationAnd8ed8', "{} {notes} only you can open: one for each {conversation} and one for each {message}, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '',
-        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesAsAIMemoryToldToTheAgentThatAnswersANot33uw', "{} lines, as {AI Memory}: told to the {agent} that answers {a note} of yours, when it bears on it", n(st.memory.length))) : '',
-        instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayAsAIInstructionsWhichEveryAgentThatAnswersYo8ekl', "As {AI Instructions}, which every {agent} that answers you follows. Off unless you tick it")) : '',
+        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesEachANoteThatNamesYouTheyGoWithEveryQue29m6', "{} lines, each {a note} that names you: they go with every question of yours", n(st.memory.length))) : '',
+        instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayANoteThatNamesYouSoItGoesWithEveryQuestionOf71vs', "{A note} that names you, so it goes with every question of yours. Off unless you tick it")) : '',
         docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsNotes285u', "{} documents, {} {notes}", n(st.docs.length), n(st.docPosts))) : '',
-        knowledge: st.docs.length ? tick('knowledge', esc(menuSay('MyDataParts', 'knowledge')), Hx('SayAsAIKnowledgeTheTwelveNewestDocumentsYouKeep65xg', "As {AI Knowledge}. The twelve newest documents you keep that way are searched for an answer")) : '',
+        knowledge: st.docs.length ? tick('knowledge', esc(menuSay('MyDataParts', 'knowledge')), Hx('SayTheyNameYouTooSoThePartsThatShareWordsWithAQ05pj', "They name you too, so the parts that share words with a question of yours go with it")) : '',
         file: tick('file', esc(menuSay('MyDataParts', 'file')), st.bytes > MD_KEEP ? Hx('SayItIsLargerThanTheThatAreKept4l73', "It is larger than the {} that are kept", mdBytes(MD_KEEP)) : Hx('SaySealedInThisSitesFileStoreItOpensOnlyForYou2bbj', "Sealed in this site's file store: it opens only for you"), st.bytes > MD_KEEP) })
       + '</div>'
       + (st.left !== undefined && st.posts + st.docPosts > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMoreNotesTodayOfADayItStopsTher64sa', "You can bring in {} more {notes} today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
@@ -297,7 +297,7 @@
       + '<p class="mdgo">' + menuPairs('MyDataShapes').map(([k, name]) => b(k, name)).join(' ') + '</p>'
       + (busy ? '<p class="dim" data-mdoutsaid aria-live="polite">' + Hx('SayReadingYourConversations081o', "Reading your {conversations}: {}", n(busy.got)) + '</p>' : '') + '</div>'
       + '<h2 class="sec"><span>' + Hx('SayWhatAgentsHereAreToldAboutYou', "What {agents} here are told about you") + '</span><b>' + n(r.total.memory) + '</b></h2>'
-      + '<div class="mdout"><p>' + Hx('SayWhatYouAskedAIsToRememberAndHowYouToldThemTo1of1', "What you asked AIs to remember and how you told them to answer, as a few lines of words to paste into another service.") + '</p>'
+      + '<div class="mdout"><p>' + Hx('SayTheNotesYouWroteThatNameYouAsAFewLinesOfWord062a', "The {notes} you wrote that name you, as a few lines of words to paste into another service.") + '</p>'
       + '<p class="mdgo"><button type="button" class="btn small" data-mdmem="copy">' + icon('copy') + '<span>' + Hx('SayCopyTheMemoryText', "Copy the memory text") + '</span></button> <button type="button" class="btn small line" data-mdmem="save">' + Hx('SayDownloadItMd6rfd', "Download it (.md)") + '</button></p></div>'
       + '<h2 class="sec"><span>' + Hx('SayEverythingYouWroteOnThisSite', "Everything you wrote on this site") + '</span></h2>'
       + '<div class="mdout"><p>' + Hx('SayYourNotesAndYourLinksAsTheLedgerKeepsThemPri2umq', "Your {notes} and your {links} as the {ledger} keeps them, private ones included.") + '</p><p class="mdgo"><a class="btn small line" href="/api/export.json" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsJSON30m8', "Download as JSON") + '</a> <a class="btn small line" href="/api/export.md" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsMarkdown4l44', "Download as Markdown") + '</a></p></div>'

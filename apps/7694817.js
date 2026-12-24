@@ -18,11 +18,10 @@
 //                    (pasted words). <kinds> is one letter a piece, in their order: f a fact, d a decision, t a task,
 //                    q an open question; and after a ~ one letter a name: p a person, l a place, t a thing. Voided when the
 //                    member takes the distillation off their list. With `s:<n>`: the source chosen for one of its names.
-//   a kept piece     a post its member wrote by ticking it: the piece's words; @AIMemory for a fact or a decision (so
-//                    their AIs are told it), @todo for a task, nothing more for an open question; a reference to
-//                    @Distill whose value is `k:<the distillation's id>:<the piece's number>`; the sources chosen for the
-//                    names it is about, each on a line of its own; and, where what was read is a post, that post, so the
-//                    piece leads back to its source.
+//   a kept piece     a post its member wrote by ticking it: the piece's words; @todo for a task; a reference to @Distill whose
+//                    value is `k:<the distillation's id>:<the piece's number>`; the sources it is about, each on a line of its
+//                    own (the one it was distilled for, and those chosen for the names in it), so that whoever references one of
+//                    them has it told (context.js); and, where what was read is a post, that post, so the piece leads back to it.
 //
 // Who reads a kept piece is its member's to choose, only they or everyone, but a piece taken from words only some may
 // read is always limited to its member: nothing private is opened by keeping it.
@@ -38,7 +37,7 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const aboutOf = require('./7694817.about');
 
 const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = [31834, 42337, 1734047];
-const BORN = { app: 'Distill', type: 'Distilled', memory: 'AIMemory', todo: 'todo' };
+const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, posts: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
 
@@ -77,7 +76,7 @@ function pointed(from) {
   return { from: 't', text: s };
 }
 
-module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle, sources, log = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], quiet, freeHandle, sources, log = () => {} }) => {
   const { Say } = pub, whoAndWhat = aboutOf({ q, pub, quiet, freeHandle, may: sources });
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -108,11 +107,8 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.posts) { seen.add(id); order.push(id); } }
     }
     const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])`, [order]), by = new Map(rows.map(r => [N(r.id), r]));
-    // a post asked off the record (@OffTheRecord, harness.js), and each answer to it, is not read: its member asked that nothing be kept of it
-    const quiet = ai.offRecordAmong ? await ai.offRecordAmong(order).catch(() => new Set()) : new Set();
-    if (quiet.has(N(p.id))) throw new Say(Sx('SayWasAskedOffTheRecordSoNothingIsDistilledFrom4ejg', "#{} was asked off the record, so nothing is distilled from it", at.tag));
     const lim = await limitedAmong(order), parts = []; let size = 0, cut = 0, read = 0, limited = false, title = '';
-    for (const id of order) { if (quiet.has(id)) continue; const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (a post its member may not read is not read for them)
+    for (const id of order) { const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (a post its member may not read is not read for them)
       if (!title) title = oneLine(String(words).split('\n')[0].replace(/[@#]/g, ''), MOST.title);
       const piece = '#' + r.hashtag + ' by @' + r.handle + ':\n' + String(words).slice(0, MOST.each);
       if (size + piece.length > MOST.read) { cut++; continue; }
@@ -160,17 +156,17 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
         pieces: pieces.map(p => ({ n: p.n, kind: KINDS[p.kind], text: p.text, kept: keptAt.get(N(r.id) + ':' + p.n) || '' })), about: aboutOf.linesRead(lines.slice(1).join('\n'), src.names) }); }
     return out;
   }
-  async function page(site, me, post = '') {
+  async function page(site, me, post = '', of = '') {      // of: the source whose Context this was opened from
     mayUse(me);
     const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [k.app]) : [];
-    const base = { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, most: { paste: MOST.paste, read: MOST.read, pieces: MOST.pieces, hour: MOST.hour } };
+    const base = { ok: true, abouts: await abouts.list(me, of), app: app || { handle: BORN.app, name: BORN.app, about: '' }, most: { paste: MOST.paste, read: MOST.read, pieces: MOST.pieces, hour: MOST.hour } };
     if (!k.app || !k.type) return { ...base, connected: false, choices: [], dflt: null, list: [] };
     if (post) { const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(post).replace(/^#/, '')]), [one] = p ? await mine(me, k, N(p.id)) : [];
       if (!one) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
       const { limited, notes } = await wasRead(me, one.source.id), at = one.about.length ? await whoAndWhat.kinds() : {}, had = one.about.length ? await whoAndWhat.chosen(me, k.type, one.id) : new Map(), found = await whoAndWhat.found(me, one.about.filter(x => !had.has(x.n)).map(x => x.name), notes);
       const names = new Map(had.size ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...had.values()]])).map(u => [N(u.id), u.handle]) : []);
       const about = one.about.filter(x => at[x.kind]).map(x => ({ n: x.n, kind: { name: at[x.kind].name, cover: at[x.kind].cover }, name: x.name, says: x.says, pieces: x.pieces.length, kept: names.get(had.get(x.n)) || '', found: (found.get(x.name) || []).map(({ handle, name, cover, says, named }) => ({ handle, name, cover, says, named })) }));
-      return { ok: true, one: { ...one, id: undefined, link: undefined, limited, about, mayMake: about.length ? await whoAndWhat.mayMake(me) : false } }; }
+      return { ok: true, abouts: base.abouts, one: { ...one, id: undefined, link: undefined, limited, about, mayMake: about.length ? await whoAndWhat.mayMake(me) : false } }; }
     const choices = await ai.modelChoices(me).catch(() => []), d = await ai.resolveModel(me, '').catch(() => null), list = await mine(me, k);
     return { ...base, connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null,
       list: list.map(x => ({ post: x.post, title: x.title, by: x.by, source: { kind: x.source.kind, post: x.source.post, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
@@ -191,10 +187,10 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
     // a name is one of the sources it was found as, or a new one with the line its member wrote: never with words of the model they did not send back themselves
     const found = names.length ? await whoAndWhat.found(me, names.map(x => x.name), read.notes) : new Map(), chosen = names.map(x => { const t = ticked.get(x.n), use = String(t.use || '').replace(/^@/, '').toLowerCase(), hit = use ? (found.get(x.name) || []).find(f => f.handle.toLowerCase() === use) : null;
       if (use && !hit) throw new Say(Sx('SayIsNotASourceOfThatNameChooseAgain8eld', "@{} is not {a source} of that name. Choose again", use)); return { n: x.n, kind: x.kind, name: x.name, use: hit ? hit.id : 0, says: String(t.says || '') }; });
-    const kindOf = { fact: k.memory, decision: k.memory, task: k.todo, question: 0 };
+    const of = body.of ? await abouts.id(me, body.of) : 0, self = N(me.id);      // the source it was distilled for. A piece about nothing else is about its member
     const made = await write(async run => { const out = [], at = d.about.length ? await whoAndWhat.settle(run, site, me, k.type, d.id, chosen) : { at: new Map(), made: 0, linked: 0 };
       for (const n of picks) { const piece = d.pieces.find(x => x.n === n);
-        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: kindOf[piece.kind], app: k.app, of: d.id, n, about: [...new Set(d.about.filter(x => x.pieces.includes(n) && at.at.has(x.n)).map(x => at.at.get(x.n)))], source }) });
+        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: piece.kind === 'task' ? k.todo : 0, app: k.app, of: d.id, n, about: (list => (list.length ? list : [self]))([...new Set([...(of ? [of] : []), ...d.about.filter(x => x.pieces.includes(n) && at.at.has(x.n)).map(x => at.at.get(x.n))])]), source }) });
         if (alone && !res.limited) throw new Error('A kept piece was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         out.push(res.hashtag); }
       return { posts: out, made: at.made, linked: at.linked }; });

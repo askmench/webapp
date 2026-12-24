@@ -30,6 +30,7 @@
    until its owner has read it. The tray is emptied once the ledger holds it: see that file. */
 const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
 const tray = require('./tray');                                // the ones the ledger is still to be given
+const terms = require('./terms');                              // the words a text takes from sources: { space }
 const born = require('./born');
 
 const N = Number, POST = 12273, MENTION = 31835, EVERY = 300000;
@@ -97,14 +98,14 @@ function wrong(spec, words) {
   const c = compile(t);
   if (c.error) return c.error === 'end' || c.error === 'else' ? Sx('SayAnAndItsDoNotMatch4re2', "an {} and its {} do not match", '{{if}}', '{{end}}') : Sx('SayIsNotSomethingMenchCanRead59ze', "{} is not something Mench can read", '{{' + c.error + '}}');
   const known = new Set([...spec.needs, ...spec.may, ...Object.keys(spec.lists).map(n => n.split('.').pop()), ...[...Object.values(spec.lists), ...Object.values(spec.lines)].flat().map(v => v.replace(/\?$/, ''))]);
-  for (const n of c.names) if (!known.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing Mench fills in here", '{{' + n + '}}');
+  const said = Object.keys(spec.lines).length ? sayings(t) : null, spare = new Set([...(said || [])].filter(([n]) => !Object.hasOwn(spec.lines, n)).flatMap(([, l]) => [...compile(l.words).names]));      // (a saying the code no longer reads says what it likes)
+  for (const n of c.names) if (!known.has(n) && !spare.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing Mench fills in here", '{{' + n + '}}');
   const lists = new Map(Object.entries(spec.lists).map(([n, of]) => [n.split('.').pop(), of]));      // a list inside another is declared as actions.takes
   for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this {skill}", '{{each ' + n + '}}');
   for (const n of spec.needs) if (!c.names.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + n + '}}');
   for (const [n, of] of lists) if (!c.lists.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{each ' + n + '}}'); else for (const v of of) if (!v.endsWith('?') && !c.names.has(v)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + v + '}}');
   for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the {reply} is read by", h);
   if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
-  const said = Object.keys(spec.lines).length ? sayings(t) : null;
   if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
   return '';
 }
@@ -118,7 +119,7 @@ class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
 // The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from tray.js
-const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, String(n.words).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
+const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
 const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: the ledger does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
 

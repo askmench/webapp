@@ -3,7 +3,7 @@
 'use strict';
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
-module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
+module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
   TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
@@ -14,6 +14,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
   //   @Mentions    the posts that reference this user             @Followers   the users under this one
   //   @Views       what this user did on posts, and what          @Follows     the links this user made between
   //                was sent to or by them                                      two other users
+  //   @Context     what an AI model is told when a note references it
   // An entry with nothing in it is not offered. Visitors see the posts and the mentions that are open to everyone; the
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
@@ -46,6 +47,8 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
       [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
       [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
+    // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
+    const ctx = tab === COUNTS_ONLY ? 0 : await context.tabOf(Number(u.id)); if (ctx) KNOWN[ctx] = { open: true, shape: 'context' };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
     // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page
@@ -62,11 +65,12 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};
       // four at a time: a profile is counted in the time of its slowest few entries, not of all of them one after another
-      const todo = menu.slice(), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args); };      // (null: not known, and the entry stands without a number)
+      const todo = menu.filter(e => e.id !== ctx), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args); };      // (null: not known, and the entry stands without a number)
       await Promise.all([counting(), counting(), counting(), counting()]);
       if (profileCounts.size > 500) profileCounts.clear();
       profileCounts.set(memoKey, { at: Date.now(), counts });
     }
+    if (ctx) counts = { ...counts, [ctx]: null };
     // An entry with nothing in it is not offered. The ledger names the ones to offer all the same (@ShowEvenifEmpty); here that
     // holds for an administrator, who can add to them.
     const evenEmpty = admin ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
@@ -105,7 +109,7 @@ module.exports = ({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDG
     if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
-    out.shape = k.shape;
+    out.shape = k.shape; if (k.shape === 'context') return out;
     // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
     if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end

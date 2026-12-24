@@ -4,8 +4,8 @@
 // A repository a connection brought in is a source. Its documents become notes that reference it: its context, as anything written
 // about a source is. Nothing of it is kept anywhere else:
 //
-//   the repository's note   its member's: a knowledge document as any other (apps/7694820.js). It references @AIKnowledge, the
-//                           repository, and @KnowledgeSources with `g:<mark>:<name>` (one folder of it: `<name>/<folder>/`), and leads
+//   the repository's note   its member's: a document as any other (apps/7694820.js). It references the source it was added to, the
+//                           repository, and @KnowledgeSources with `r:<mark>:<name>` (one folder of it: `<name>/<folder>/`), and leads
 //                           to a note for each document
 //   a document's note       written as the connection it came through: its title and its path, the repository, `g:<mark>:<path>`, and
 //                           its words, or the parts it leads to where one note does not hold them
@@ -34,9 +34,9 @@ const MOST = { files: 200, each: 1800, parts: 200, few: 500, notes: 40, folders:
 const FIELDS = { full: 'PMSTitle', branch: 'PMSBranch', seen: 'PMSVisibility' };      // what the ledger holds of a repository, by the handles its fields were born with
 
 /* ---------- what needs no ledger ---------- */
-// The value of a note's reference to the app: `g:<mark>:<path>`, and the same read back. A path is told apart by every sign in it
-const valueOf = (mark, name) => 'g:' + mark + ':' + String(name).replace(/[%@#\s]/g, c => encodeURIComponent(c).padStart(2, '%'));
-const valueRead = v => { const m = /^g:([0-9a-f]{16}):(\S+)$/.exec(String(v || '').trim()); if (!m) return null; try { return { mark: m[1], name: decodeURIComponent(m[2].replace(/%(?![0-9A-F]{2})/gi, '%25')) }; } catch (e) { return { mark: m[1], name: m[2] }; } };
+// The value of a note's reference to the app: `g:<mark>:<path>` of a document, `r:<mark>:<name>` of the repository's note, and the same read back. A path is told apart by every sign in it
+const valueOf = (mark, name, kind = 'g') => kind + ':' + mark + ':' + String(name).replace(/[%@#\s]/g, c => encodeURIComponent(c).padStart(2, '%'));
+const valueRead = v => { const m = /^[gr]:([0-9a-f]{16}):(\S+)$/.exec(String(v || '').trim()); if (!m) return null; try { return { mark: m[1], name: decodeURIComponent(m[2].replace(/%(?![0-9A-F]{2})/gi, '%25')) }; } catch (e) { return { mark: m[1], name: m[2] }; } };
 // the fingerprint of a set of documents: another path or another mark makes another
 const markOf = files => crypto.createHash('sha256').update(files.map(f => f.path + ' ' + f.mark).sort().join('\n')).digest('hex').slice(0, 16);
 // a heading as a name: without the marks of its writing
@@ -92,11 +92,12 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   // The notes that stand for a repository, all of them or one member's: [{ id, hashtag, title, creator, only, mark, name, thing, since }]
   async function roots(k, { me = null, id = 0 } = {}, run = q) {
     const rows = await run(`SELECT p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, s.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since,
-        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($3::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only,
-        (SELECT array_agg(x.user_in) FROM mench.links x WHERE x.post_in = p.id AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL) AS refs
-      FROM mench.links s JOIN mench.posts p ON p.id = s.post_in WHERE s.user_in = $1 AND s.value LIKE 'g:%' AND s.user_out IS NULL AND s.post_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = p.id AND a.user_in = $2 AND a.user_out IS NULL AND a.post_out IS NULL) AND ($4::bigint IS NULL OR p.creator = $4) AND ($5::bigint IS NULL OR p.id = $5) ORDER BY p.id`, [k.app, k.knowledge, LIMITS, me ? me.id : null, id || null]);
-    return rows.map(r => { const v = valueRead(r.value); return v && { id: N(r.id), hashtag: r.hashtag, title: String(r.title || '').replace(/\u2060/g, ''), creator: N(r.creator), only: N(r.only) || 0, mark: v.mark, name: v.name, refs: (r.refs || []).map(N), since: r.since }; }).filter(Boolean);
+        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($2::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only,
+        (SELECT array_agg(x.user_in) FROM mench.links x WHERE x.post_in = p.id AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL) AS refs,
+        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = 31835 AND x.user_in <> $1 AND x.user_out IS NULL AND x.post_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about
+      FROM mench.links s JOIN mench.posts p ON p.id = s.post_in WHERE s.user_in = $1 AND s.value LIKE 'r:%' AND s.user_out IS NULL AND s.post_out IS NULL
+        AND ($3::bigint IS NULL OR p.creator = $3) AND ($4::bigint IS NULL OR p.id = $4) ORDER BY p.id`, [k.app, LIMITS, me ? me.id : null, id || null]);
+    return rows.map(r => { const v = valueRead(r.value); return v && { id: N(r.id), hashtag: r.hashtag, title: String(r.title || '').replace(/\u2060/g, ''), creator: N(r.creator), only: N(r.only) || 0, mark: v.mark, name: v.name, refs: (r.refs || []).map(N), about: N(r.about) || 0, since: r.since }; }).filter(Boolean);
   }
   // what one leads to: each document's note by its path, { id, mark, creator }
   const held = async (k, root, run = q) => new Map((await run(`SELECT b.id, b.creator, s.value FROM mench.links n JOIN mench.posts b ON b.id = n.post_out JOIN mench.links s ON s.post_in = b.id AND s.user_in = $2 AND s.value LIKE 'g:%' AND s.user_out IS NULL AND s.post_out IS NULL
@@ -126,7 +127,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     return { id, wrote };
   }
   // the repository's note as it stands from now on. Its title is its member's to change, and is kept
-  const writeRoot = (run, site, k, root, t, mark, leads, n) => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: root.creator, admin: false }, edit: root.id || undefined, text: noteText({ title: root.title, only: root.only, refs: ['@' + k.knowledge, '@' + t.id, '@' + k.app + ' ' + valueOf(mark, root.name)], leads,
+  const writeRoot = (run, site, k, root, t, mark, leads, n) => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: root.creator, admin: false }, edit: root.id || undefined, text: noteText({ title: root.title, only: root.only, refs: [...(root.about && root.about !== t.id ? ['@' + root.about] : []), '@' + t.id, '@' + k.app + ' ' + valueOf(mark, root.name, 'r')], leads,
     words: Sx('SayDocumentsOfFromAndKeptInStepWithIt9aia', "{} documents of {}, from {} and kept in step with it.", n, t.full, t.conn.service) }) }).then(res => { if (root.only && !res.limited) throw new Error('A repository was not limited to those it is for'); return res; });
 
   /* Read what changed since the last look, and write it. `t`: the repository as things() says it. { same } where nothing did, else { read, gone, n } */
@@ -168,7 +169,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // Every repository somebody added, looked at in its turn: the work of @JobKnowledge. What it did in words, '' where nothing changed
   async function follow(site) {
-    const k = await known(); if (!k.app || !k.knowledge || !pms()) return ''; let read = 0, gone = 0;
+    const k = await known(); if (!k.app || !pms()) return ''; let read = 0, gone = 0;
     for (const r of await roots(k)) { if ((stand.get(r.id) || {}).next > now()) continue; const did = await look(site, k, r); if (did && !did.same) { read += did.read; gone += did.gone; } }
     gone += await sweep(site, k);
     return read || gone ? [read ? (read === 1 ? Sx('Say1DocumentReadAgain9vol', "1 document read again") : Sx('SayDocumentsReadAgain58oa', "{} documents read again", read)) : '', gone ? Sx('SayTakenOff7aas', "{} taken off", gone) : ''].filter(Boolean).join(', ') : '';
@@ -176,8 +177,8 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   // Documents nothing leads to any more are taken off, some at a time so nobody waits long to write: the note they stood under was removed
   async function sweep(site, k) {
     let gone = 0; if (claims && !(await claims.take('knowledge:sweep').catch(() => false))) return 0;
-    try { for (let turn = 0; turn < 100; turn++) { const left = (await q(`SELECT b.id, b.creator FROM mench.links s JOIN mench.posts b ON b.id = s.post_in WHERE s.user_in = $1 AND s.value LIKE 'g:%' AND s.user_out IS NULL AND s.post_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = b.id AND a.user_in = $2 AND a.user_out IS NULL AND a.post_out IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.post_out = b.id AND n.type = ${NEXT} AND n.user_in IS NULL AND n.user_out IS NULL) LIMIT ${MOST.sweep}`, [k.app, k.knowledge])).map(r => ({ id: N(r.id), creator: N(r.creator) }));
+    try { for (let turn = 0; turn < 100; turn++) { const left = (await q(`SELECT b.id, b.creator FROM mench.links s JOIN mench.posts b ON b.id = s.post_in WHERE s.user_in = $1 AND s.value LIKE 'g:%' AND s.user_out IS NULL AND s.post_out IS NULL
+      AND NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.post_out = b.id AND n.type = ${NEXT} AND n.user_in IS NULL AND n.user_out IS NULL) LIMIT ${MOST.sweep}`, [k.app])).map(r => ({ id: N(r.id), creator: N(r.creator) }));
       if (!left.length) break; gone += await write(run => drop(run, site, left)); } return gone; } finally { if (claims) await claims.free('knowledge:sweep').catch(() => {}); }
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
@@ -186,13 +187,13 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     const client = await pms().clientFor(t.conn.id), got = await t.D.list(client, t, await t.D.at(client, t)); if (!got.files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", t.full));
     return { t, name: t.full, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
   }
-  // Added: its note is written, and what it leads to follows by itself. only: the member or the space it is kept to, 0 for everyone
-  async function add(site, me, body, only) {
+  // Added: its note is written, and what it leads to follows by itself. only: the member or the space it is kept to, 0 for everyone; about: the source it is added to
+  async function add(site, me, body, only, about = 0) {
     const k = await known(), under = underOf(body.under); if (under === null) throw new Say(Sx('SayThatIsNotAFolderOfIt', "That is not a folder of it"));
     const h = await holds(me, body.repository), t = h.t, files = h.files.filter(f => inFolder(f.path, under)), name = t.full + (under ? '/' + under : '');
     if (!files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", name));
     if (files.length > MOST.files) throw new Say(Sx('SayHoldsDocumentsAndAtTheMostAreKeptInStepChoos5fz8', "{} holds {} documents, and {} at the most are kept in step: choose one of its folders", name, files.length, MOST.files));
-    const root = { id: 0, title: under === './' ? Sx('SayTheDocumentsAtItsTop6rcy', "{}, the documents at its top", t.full) : name.replace(/\/$/, ''), creator: me.id, only, name, mark: NONE, refs: [t.id] };
+    const root = { id: 0, title: under === './' ? Sx('SayTheDocumentsAtItsTop6rcy', "{}, the documents at its top", t.full) : name.replace(/\/$/, ''), creator: me.id, only, about, name, mark: NONE, refs: [t.id] };
     const res = await write(async run => { if ((await roots(k, { me }, run)).some(r => r.name === name)) throw new Say(Sx('SayIsInYourKnowledgeAlready7f8n', "{} is in your knowledge already", name)); return writeRoot(run, site, k, root, t, NONE, [], files.length); });
     look(site, k, { ...root, id: N(res.id) }).catch(e => log('a repository was not read: ' + e.message)); stand.set(N(res.id), { n: 0, of: files.length });
     return { ok: true, post: res.hashtag, files: files.length };

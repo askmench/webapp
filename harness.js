@@ -32,12 +32,7 @@
 //   @BatchRun               a hidden type of link, a view: the member at the post, while its batch is at the maker.
 //                           Its number is the AI app, its value the model and the maker's id for the batch. It is voided
 //                           the moment the batch comes back and is answered
-//   @AIContext              a list: what an AI is told beyond the post it answers (brief.js). Under it, four users that a
-//                           post mentions to become that kind of thing:
-//     @AIInstructions       told to every AI that answers its writer (or a space's posts, or a site's)
-//     @AISkills             a skill: a name, when to use it, how. Told whole when it fits the post
-//     @AIMemory             something its writer asked AIs to remember. Told when it bears on the post
-//     @AIKnowledge          a document; every post its tree leads to is a part. The parts that bear on a post are told
+//   @ContextDepth           a field of @AIHarness: how far what a note references is followed, and how much of it is told (context.js)
 //   @AnswerSeconds, @ActionRounds   counts under @AIUsage: how long an answer took to come, and how many rounds it
 //                           acted through a connection. An answer says them beside its other counts
 //   @FailedAnswer           a hidden type of link, a view: the member at the post an AI app was asked and did not answer.
@@ -75,12 +70,7 @@ const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerR
 //   @DeepThinking, @QuickAnswer            how heavy @Auto takes a post to be. Words such as analyze or translate decided it
 //   @WebSearch, @MakePicture, @MakeVideo   what the model @Auto chooses must be able to do. Words such as latest or draw decided it
 //   @EmailAnswer                           a loop's answer is emailed. The word email in the loop's own words decided it
-const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' };      // what ai.js is told a note asks, by the handle each command was born with
-// Off the Record. One more command, after the ones above and the two the arena brought (apps/7694832.js). What it
-// leaves out is what is the member's own to switch: their instructions, skills, memories and documents, what they saved
-// from others, their packs, an agent's own context and notebook, and what they keep of the conversation. What a site or a
-// space sets for every answer is not theirs to switch off (Context Hub says so), and is told as always.
-const offRecordSays = () => Sx('SayAnsweredOffTheRecordToldNoneOfYourStoredCont6w1r', "Answered off the record: told none of your stored {context}, and left out of thread memory and of what Distill reads.");
+const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films' };      // what ai.js is told a note asks, by the handle each command was born with
 // every handle above, as it was born: what ai.js looks up
 const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', alertHalf: 'alertathalf', alert80: 'alertat80', alertSpent: 'alertatspent', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
@@ -229,11 +219,11 @@ const quietWrong = (value, name) => { const zone = (/\s([A-Za-z][A-Za-z0-9_+\-/]
      TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
 const ANY_NOTE = { airouting: 'routebalanced routelowestcost routebestquality routemypicks', aifallback: 'fallbackon fallbackoff', airesponsedelay: 'delayinstant delay5seconds delay10seconds delay30seconds',
   aianswerlength: 'answerlengthshort answerlengthstandard answerlengthlong', aireasoningeffort: 'effortofthemodel effortlow effortmedium efforthigh', aianswertimeout: 'timeoutusual timeout2minutes timeout1minute timeout30seconds',
-  airetry: 'retryoff retryonce', aiactions: 'actionsasconnections actionsreadonly actionsoff', aimedia: 'mediaall mediapictures medianone', aiansweremail: 'answeremailoff answeremailon', aiconnectionsline: 'connectionslineon connectionslineoff', aifollowups: 'followupson followupsoff' };
+  airetry: 'retryoff retryonce', aiactions: 'actionsasconnections actionsreadonly actionsoff', aimedia: 'mediaall mediapictures medianone', aiansweremail: 'answeremailoff answeremailon', aiconnectionsline: 'connectionslineon connectionslineoff', contextdepth: 'contextall contextnotes contextsources', aifollowups: 'followupson followupsoff' };
 const AMOUNTS = ['aibudgetanswer', 'aimaxmodels'], TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
 const FIELD_OF = new Map(Object.entries(ANY_NOTE).flatMap(([field, choices]) => choices.split(' ').map((h, at) => [h, { field, at }])));      // a choice, by the handle it was born with → its field, and its place there
 for (const [twin, h] of Object.entries(TWINS)) FIELD_OF.set(twin, FIELD_OF.get(h));
-const LESS = new Set(['aiactions', 'aimedia', 'aifollowups']);      // of these fields each choice allows less than the one before it
+const LESS = new Set(['aiactions', 'aimedia', 'aifollowups', 'contextdepth']), USUAL = { contextdepth: 1 };      // of these fields each choice allows less than the one before it; USUAL: the place of the choice that holds where a member made none, where it is not the first
 const CHOSEN = [...new Set([...FIELD_OF.keys(), ...AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'alertathalf', 'alertat80', 'alertatspent', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'])];      // everything read of a member, by the handle it was born with
 // rows, note: [{ user_in, value }], oldest first; `ids`: the id of each of CHOSEN
 function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
@@ -242,7 +232,7 @@ function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
     if (f) said.set(f.field, f.at);
     else if (h && AMOUNTS.includes(h)) { const v = amountOf(h, r.value); if (v) amounts.set(h, v); } }
   const mine = h => !!ids[h] && rows.some(r => N(r.user_in) === N(ids[h]));
-  if (byKey) for (const f of LESS) if (said.has(f)) { const own = Math.max(0, ...[...FIELD_OF].filter(([h, x]) => x.field === f && !TWINS[h] && mine(h)).map(([, x]) => x.at)); if (said.get(f) < own) said.delete(f); }
+  if (byKey) for (const f of LESS) if (said.has(f)) { const own = Math.max(USUAL[f] || 0, ...[...FIELD_OF].filter(([h, x]) => x.field === f && !TWINS[h] && mine(h)).map(([, x]) => x.at)); if (said.get(f) < own) said.delete(f); }
   const on = h => { const f = FIELD_OF.get(h); return f && said.has(f.field) ? said.get(f.field) === f.at : mine(h); };
   const last = h => rows.filter(x => ids[h] && N(x.user_in) === N(ids[h])).pop(), own = h => { const r = last(h); return r ? number(r.value) : null; };
   const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m ? Math.min(m, n) : n; };
@@ -256,6 +246,7 @@ function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
     askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
     actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
     line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine): told where nothing is chosen
+    depth: on('contextall') ? 3 : on('contextsources') ? 1 : 2,      // how far what a note references is followed (@ContextDepth; context.js)
     inNote: { answer: amounts.get(B.answerCap) || null, maxModels: amounts.get(B.maxModels) || null } };      // what the note itself says, for the words that say why
 }
 // a number as a member writes one: "2.50", "$2.50", "US$ 1,200", "3 models". Null where it does not begin with one
@@ -302,4 +293,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyANoteYouWriteY3yka', "Not asked: it is inside your {} ({}), when only {a note} you write yourself asks {an AI model}.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inNote) => (inNote ? Sx('SayOfTheModelsThisNoteAsksAnsweredTheBestScored4o1c', "{} of the {} {models} this {note} asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisNoteAsksAnsweredTheBestScored4wd2', "{} of the {} {models} this {note} asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your profile says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your profile says none is.", plainName(field))).slice(0, 300);
-module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_NOTE, CHOSEN, FIELD_OF, TWINS, AMOUNTS, offRecordSays, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_NOTE, CHOSEN, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

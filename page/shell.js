@@ -14,6 +14,7 @@
     // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
     // has nothing to open, so it is the Apps page asking which post.
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', urlOf('spaces') + (second ? '/' + second : '') + location.search + location.hash); return ['spaces', second || '']; }      // the addresses Spaces had before still lead to it
+    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { history.replaceState(null, '', urlOf('context') + (ME ? '/' + encodeURIComponent('@' + ME.handle) : '')); return ['context', ME ? '@' + ME.handle : '']; }      // what those showed is on each source's own Context
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
     if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['post', second]; appsOpen = 'Post'; return ['apps', '']; }
     if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['user', second.replace(/^@/, '')] : ME ? ['user', ME.handle] : ['login', ''];

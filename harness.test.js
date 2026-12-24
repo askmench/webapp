@@ -117,10 +117,6 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
   assert.ok(!/console\.log\([^\n]*x\.title/.test(server), 'the log never holds the answer\'s words');
   assert.ok(/answered your note/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
-// Off the Record
-test('Off the Record: what is the member\'s own is left out wherever an answer would be told or kept it', () => {
-  assert.ok(/off the record/.test(harness.offRecordSays()));
-});
 test('quiet hours nobody can read are said where they are typed', () => {
   assert.strictEqual(harness.quietWrong('22:00-07:00 America/Vancouver', 'AI Quiet Hours'), ''); assert.strictEqual(harness.quietWrong('22-7', 'AI Quiet Hours'), '');
   assert.ok(/two times of the day/.test(harness.quietWrong('at night', 'AI Quiet Hours'))); assert.ok(/time zone nobody knows, Vancouver/.test(harness.quietWrong('22:00-07:00 Vancouver', 'AI Quiet Hours')));

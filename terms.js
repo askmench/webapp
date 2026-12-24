@@ -18,6 +18,7 @@
      say(key, nameOf, handleOf)   what a key says today. The two give the name and the handle of a source, by the one it was born with
      fill(text, now)              a text with its keys said: `now` holds those that differ from how the text is written
      plain(text)                  a text as it reads where nothing was renamed
+     through(thing, now)          a thing with every text in it filled: what tray.js lays
      keysIn(text)                 the keys of a text
      bornOf(key)                  the handle the source behind a key was born with, or '' where the code knows no such term
      swaps(was, now)              every form of a name with what takes its place, for the names people wrote (related.js) */
@@ -107,12 +108,14 @@ function say(key, nameOf, handleOf = () => '') {
   return art ? like(art, article(name)) + ' ' + name : name;
 }
 
-const KEY = /\{(@?[A-Za-z][A-Za-z0-9 '’&+-]*)\}/g;
+const KEY = /(?<!\{)\{(@?[A-Za-z][A-Za-z0-9 '’&+-]*)\}(?!\})/g;      // ({{two of them}} are a skill's own: a value the code fills in)
 const keysIn = (/** @type {string} */ text) => [...String(text).matchAll(KEY)].map(m => m[1]);
 /** @param {string} text @param {Record<string, string>} [now] */
 const fill = (text, now = {}) => text.indexOf('{') < 0 ? text : text.replace(KEY, (all, key, at) => { const w = now[key]; if (w === undefined) return key;
   return /^[A-Z]/.test(key) && /^[a-z]/.test(w) && /(?:^|[.!?:]\s+)$/.test(text.slice(0, at)) ? w[0].toUpperCase() + w.slice(1) : w; });      // a sentence that began with "AI models" still begins with a capital
 const plain = (/** @type {string} */ text) => fill(text);
+/** the same through a whole thing: every text in it, at any depth (what tray.js lays) @param {any} x @param {Record<string, string>} [now] @returns {any} */
+const through = (x, now = {}) => typeof x === 'string' ? fill(x, now) : Array.isArray(x) ? x.map(y => through(y, now)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, through(y, now)])) : x;
 const bornOf = (/** @type {string} */ key) => (find(parts(key).said) || { born: '' }).born;
 
 /* Every form of a name beside the same form of another, longest first: [["AI Models", "Assistants"], ["AI models", "assistants"], …]
@@ -125,4 +128,4 @@ function swaps(was, now) {
     if (!out.has(form)) out.set(form, form === a ? b : /^[A-Z][a-z]/.test(form) && / [a-z]/.test(form) ? b[0].toUpperCase() + worn('x', b).slice(1) : /^[A-Z][a-z]/.test(form) ? b : worn('x', b));
   return /** @type {[string, string][]} */ ([...out].filter(([a, b]) => a !== b).sort((x, y) => y[0].length - x[0].length));
 }
-module.exports = { TERMS, NAMES, LOW, OFTEN, apart, say, fill, plain, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };
+module.exports = { TERMS, NAMES, LOW, OFTEN, apart, say, fill, plain, through, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };

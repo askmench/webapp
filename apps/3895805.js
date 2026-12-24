@@ -47,9 +47,9 @@ const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor
 const N = Number;
 
 // `weight`: how much of a model each needs, as @Auto weighs a note. `writes`: asked by the New Note window, as its writer writes
-const FEATURES = [{ handle: 'PostHashtagSuggestion', weight: 'light', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', weight: 'standard', writes: 'refs' }, { handle: 'GenieGuestReplies', weight: 'standard' }, { handle: 'ThreadMemory', weight: 'standard' }];
+const FEATURES = [{ handle: 'PostHashtagSuggestion', weight: 'light', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', weight: 'standard', writes: 'refs' }, { handle: 'GenieGuestReplies', weight: 'standard' }];
 // each, by the handle it was born with: what the code looks them up by
-const BORN = { list: 'aifeatures', off: 'aifeatureoff', auto: 'auto', dflt: 'defaultai', thread: 'threadmemory', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
+const BORN = { list: 'aifeatures', off: 'aifeatureoff', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
 
 /* Who does a feature for a member. Fixed rules, no AI:
      chosen     the source their newest link of the feature's type points to (an id), or 0 where they never turned it on

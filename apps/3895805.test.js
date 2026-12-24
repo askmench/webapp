@@ -53,21 +53,21 @@ test('naming a post no longer searches for posts that may say the same, and the 
 // The part on the ledger, with a ledger that is a few rows: what is on, who does it, what is written when one is turned on
 const waiting = [];
 waiting.push(['off until turned on; turned on with nobody chosen it is given to @Auto; the page is told which of them the New Note window asks', async () => {
-  const at = { aifeatures: 1, aifeatureoff: 99, auto: 77, defaultai: 88, threadmemory: 4, posthashtagsuggestion: 2, postreferencesuggestion: 3, genieguestreplies: 5 }, links = [], wrote = []; let next = 1000;
-  const users = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Sources' }, { id: 4, handle: 'ThreadMemory', name: 'Thread Memory' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
+  const at = { aifeatures: 1, aifeatureoff: 99, auto: 77, defaultai: 88, posthashtagsuggestion: 2, postreferencesuggestion: 3, genieguestreplies: 5 }, links = [], wrote = []; let next = 1000;
+  const users = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Sources' }, { id: 5, handle: 'GenieGuestReplies', name: 'Genie Guest Replies' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
   const q = async (sql, a) => /FROM mench\.links WHERE user_in = \$1 AND type = ANY/.test(sql) ? links.filter(l => a[1].map(Number).includes(l.type)).map(l => ({ ...l }))
     : /SELECT id, user_out FROM mench\.links/.test(sql) ? links.filter(l => l.type === Number(a[1])) : /l\.user_in = \$1 AND l\.type = 4230/.test(sql) ? users.slice(1, 4) : /lower\(handle\) = \$1/.test(sql) ? users.filter(u => u.handle.toLowerCase() === a[0]) : /WHERE id = \$1/.test(sql) ? users.filter(u => u.id === Number(a[0])) : [];
   const app = { id: 10, handle: 'ChatGPT', name: 'ChatGPT', service: {} }, picks = [];
   const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, user_out: c.user_out }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
     auto: async (me, weight) => { picks.push(weight); return { app, name: 'Small ' + weight, cost: 0.0002 }; }, did: async () => new Map([[2, { times: 5, cost: 0.0229, last: 'x' }]]), VOID: 44395, Say: Error, Refuse: Error }), me = { id: 1 };
   assert.deepStrictEqual(await part.writing(me), []); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null, 'on before its member turned it on');
-  let s = await part.shown(me); assert.deepStrictEqual(s.features.map(f => [f.handle, f.on, f.to, f.auto.name]), [['NoteHashtagSuggestion', false, '', 'Small light'], ['NoteReferenceSuggestion', false, '', 'Small standard'], ['ThreadMemory', false, '', 'Small standard']]);
+  let s = await part.shown(me); assert.deepStrictEqual(s.features.map(f => [f.handle, f.on, f.to, f.auto.name]), [['NoteHashtagSuggestion', false, '', 'Small light'], ['NoteReferenceSuggestion', false, '', 'Small standard'], ['GenieGuestReplies', false, '', 'Small standard']]);
   assert.deepStrictEqual(s.features[0].did, { times: 5, cost: 0.0229, last: 'x' }); assert.deepStrictEqual(picks.sort(), ['light', 'standard'], 'the rules are asked once for each weight');
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: '' }); assert.deepStrictEqual(wrote, [{ type: 2, user_in: 1, user_out: 77 }], 'turned on, it is given to @Auto');
   const d = await part.doerOf(me, F.BORN.hashtag); assert.deepStrictEqual([d.how, d.weight, d.app], ['auto', 'light', null]); assert.deepStrictEqual(await part.writing(me), ['hashtag']);
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'DefaultAI' }); assert.strictEqual((await part.doerOf(me, F.BORN.hashtag)).app, app); assert.strictEqual((await part.shown(me)).features[0].to, 'DefaultAI');
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'off' }); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null); assert.deepStrictEqual(await part.writing(me), []);
-  assert.deepStrictEqual((await part.offered()).map(f => f.name), ['Hashtag', 'Sources', 'Thread Memory'], 'what is said to whoever connects their first AI app');
+  assert.deepStrictEqual((await part.offered()).map(f => f.name), ['Hashtag', 'Sources', 'Genie Guest Replies'], 'what is said to whoever connects their first AI app');
 }]);
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } }
 if (!process.exitCode) console.log('aifeatures: ' + passed + ' tests passed'); })();

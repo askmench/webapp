@@ -194,8 +194,7 @@ async function ran(id) {
     UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.user_in = $3 AND s.user_out = $2 AND s.type = ${IN} AND s.value IN ('member', 'out') AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
   return (who, chain) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(chain) && (!x.b || N(x.b) > N(chain)));
 }
-/* The spaces whose notes of context an AI is told for a member (brief.js): the ones they open, and those above them, since a
-   space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
+/* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
 async function told(me) {
   const p = await now(), how = stand(p, N(me && me.id)), out = new Map();
   const put = id => { const t = p.byId.get(id); if (!out.has(id)) out.set(id, { id, handle: t.handle, name: t.name, cover: t.cover, runs: how.runs.has(id), opens: how.opens.has(id), above: above$(p, id) }); };

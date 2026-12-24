@@ -3,7 +3,7 @@
 'use strict';
 const conversation = require('../conversation'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
-module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
   readers, social, typesNow, under, viaOf }) => {
   // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
@@ -37,6 +37,7 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
     //   @Quotes "References"   the posts this one links to, in the order its author gave them
     //   @Mentions              the users it references, with what each reference says
     //   @Views                 what people did on it (its author and administrators)
+    //   @Context               what an AI model is told when a note leads to it, and what a question in it brings
     // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IdeaLoadingOrder).
     const typeTree = await typesNow();
     const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
@@ -54,6 +55,8 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
       [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' } };
+    // its Context, which the page asks for when it is opened (apps/7723776.js)
+    const ctx = quick || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
     // Every entry is open to whoever can open the post, with the types the ledger hides (@HiddenTransaction) left out; its
     // author and administrators read all of it.
     // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
@@ -65,7 +68,7 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
       if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEDGER.references && marks.includes(T.startUser)));      // (the steps of a walk are met one at a time: inside.js)
-      e.args = [p.id, e.types, LIMITS]; counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
+      e.args = [p.id, e.types, LIMITS]; counts[e.id] = e.id === ctx ? null : await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
@@ -76,7 +79,7 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
     const order = (await under(LEDGER.postOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
     const now = tabs.find(isAsked) || first;
     const list = { tab: now ? now.key : '', first: first ? first.key : '', shape: '', rows: [], posts: [], more: null, only: null, types: [] };
-    if (now) {
+    if (now && now.id === ctx) list.shape = 'context'; else if (now) {
       const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
       list.shape = k.shape;
       // Views open on Start when there are any: where a reader began says the most. "All" is still there to press.
@@ -116,15 +119,13 @@ module.exports = ({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LI
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
     const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
-    // a pack (brief.js): what it bundles, as this reader may read it, so it can be copied in one press
     const flow = await ai.flowOf(me, p.id).catch(() => null) || undefined;      // a workflow (ai.js): how many steps, and for its writer its latest runs
     const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // a post that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under a post: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
-    const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
     // who follows this hashtag, and whether this reader does (follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(user_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, p.id, mine]);
-    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at a note was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at a note was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   }

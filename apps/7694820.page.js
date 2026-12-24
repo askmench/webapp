@@ -20,15 +20,15 @@
     : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAWordFileDo4u72', "That is not a kind of file this reads: a PDF, a Word file (.docx), a text file or a page of HTML");
   // who may read it: only its member, everyone, or a space of theirs
   const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.spaces.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
-    Hx('SayYourAIsAreToldItOnlyWhereEverybodyWhoWillRea34zc', "Your AIs are told it only where everybody who will read the answer may read it too. {A space}'s {members} are told it as well, in {notes} that name the {space}."));
+    Hx('SayAnAIModelIsToldItOnlyWhereEverybodyWhoWillRe293f', "An {AI model} is told it only where everybody who will read the answer may read it too."));
   // a repository, before anything of it is kept: which of its folders, and who may read it
   function ksRepo(p, d) {
     const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + '), ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4)));
     return '<form class="agnew kspre" data-ksfollow novalidate><h2 class="sec"><span>' + esc(p.name) + '</span></h2>'
       + fl('ksunder', Tx('SayWhatToKeep', "What to keep"), '<select class="field" id="ksunder" name="under">' + p.folders.map(f => '<option value="' + esc(f.under) + '"' + (f.under === p.under ? ' selected' : '') + '>' + esc(said(f)) + '</option>').join('') + '</select>',
-        Hx('SayItsTextFilesREADMEFilesAndDocumentationNotIt0upx', "Its text files: README files and documentation, not its code. An answer is told a few parts of them at the most, the ones that bear on what you ask."))
-      + ksWho(p, d) + (p.open ? '' : '<p class="hint">' + icon('lock') + ' ' + Hx('SayItIsPrivateAtWhoeverMayReadItHereReadsItsWor8wqu', "It is private at {}. Whoever may read it here reads its words.", esc(p.service)) + '</p>')
-      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddToMyKnowledge', "Add to my knowledge") + '</button></div></form>';
+        Hx('SayItsTextFilesREADMEFilesAndDocumentationNotIt56dt', "Its text files: README files and documentation, not its code. Of what does not fit, an answer is told the parts that share words with what is asked."))
+      + ctxAbout(d.abouts, p.about) + ksWho(p, d) + (p.open ? '' : '<p class="hint">' + icon('lock') + ' ' + Hx('SayItIsPrivateAtWhoeverMayReadItHereReadsItsWor8wqu', "It is private at {}. Whoever may read it here reads its words.", esc(p.service)) + '</p>')
+      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddIt', "Add it") + '</button></div></form>';
   }
   function ksPre(p, d) {
     if (p.folders) return ksRepo(p, d);
@@ -39,8 +39,8 @@
       + '<p class="ksn"><b>' + (p.parts.length === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(p.parts.length))) + '</b> <span class="dim">' + Hx('SayCharactersAboutTokensWhenAllOfItIsTold2jxq', "{} characters, about {} tokens when all of it is told", n(p.chars), n(tokens)) + (p.pages ? ', ' + (p.pages === 1 ? Hx('Say1Page5ro1', "1 page") : Hx('SayPages1zxe', "{} pages", n(p.pages))) : '') + '</span></p>'
       + (p.over ? '<p class="err">' + Hx('SayItIsLongerThanADocumentHoldsTheFirstPartsAre0knp', "It is longer than a document holds: the first {} parts are kept, and {} more are left out. Split the file to keep all of it.", n(d.most.parts), n(p.over)) + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'
-      + ksWho(p, d)
-      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddToMyKnowledge', "Add to my knowledge") + '</button></div></form>';
+      + ctxAbout(d.abouts, p.about) + ksWho(p, d)
+      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddIt', "Add it") + '</button></div></form>';
   }
   // how a repository stands: being read, in step, or why it is not
   const ksStep = s => s.reading ? icon('spinner') + ' <span role="status">' + (s.reading.of ? Hx('SayReadingOfDocuments46nm', "Reading: {} of {} documents", n(s.reading.n), n(s.reading.of)) : Hx('SayToBeReadWithinAMinute', "To be read within a minute")) + '</span>'
@@ -50,13 +50,13 @@
     const from = x.step ? ksStep(x.step) : x.source ? (x.source.kind === 'web' ? icon('globe') : icon('file-lines')) + ' <span>' + esc(x.source.name) + '</span>' : icon('pen') + ' <span>' + Hx('SayWrittenOnMench6jq2', "Written on Mench") + '</span>';
     return '<article class="agc ksd" data-ksdoc="' + esc(x.post) + '"><div class="agh"><span class="agi">' + icon(x.alone || x.space ? 'lock' : 'book-open') + '</span><div class="agn"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || x.post) + '</b></a>'
       + '<p class="dim ksfrom">' + from + '</p></div></div>'
-      + '<div class="agr aga"><span class="dim">' + (x.step ? (x.files === 1 ? Hx('Say1Document1hci', "1 document") : Hx('SayDocuments93kl', "{} documents", n(x.files))) + ' · ' : '') + (x.parts === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(x.parts))) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", n(x.tokens)) + ' · ' + (x.alone ? Hx('SayOnlyYou', "Only you") : x.space ? esc(x.space) : Hx('SayEveryone', "Everyone")) + '</span><span>'
+      + '<div class="agr aga"><span class="dim">' + (x.step ? (x.files === 1 ? Hx('Say1Document1hci', "1 document") : Hx('SayDocuments93kl', "{} documents", n(x.files))) + ' · ' : '') + (x.parts === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(x.parts))) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", n(x.tokens)) + (x.told ? ' · ' + (x.told === 1 ? Hx('SayToldOnce5sdk', "told once") : Hx('SayToldTimes8mgz', "told {} times", n(x.told))) : '') + (x.about ? ' · ' + Hx('SayAbout4p3r', "about {}", '<a class="u" href="' + ctxAt('@' + x.about) + '">@' + esc(x.about) + '</a>') : '') + ' · ' + (x.alone ? Hx('SayOnlyYou', "Only you") : x.space ? esc(x.space) : Hx('SayEveryone', "Everyone")) + '</span><span>'
       + (x.step && !x.step.reading ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayLookNow', "Look now") + '</button> ' : '')
       + (x.source && x.source.kind === 'web' ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayReadAgain', "Read again") + '</button> ' : '')
       + (x.source ? '<button type="button" class="btn small line" data-ksremove="' + esc(x.post) + '">' + icon('trash') + ' ' + Hx('SayRemove', "Remove") + '</button>' : '') + '</span></div></article>';
   }
   function ksHtml(d) {
-    const busy = ks.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ks.busy) + '</p>' : '', over = d.docs.length > d.most.read.docs;
+    const busy = ks.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ks.busy) + '</p>' : '';
     return appHead('KnowledgeSources') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (ks.pre ? ksPre(ks.pre, d) : '<div class="agnew ksnew"><h2 class="sec"><span>' + Hx('SayAddADocument', "Add a document") + '</span></h2>'
         + '<div class="ksadd"><label class="btn line ksfile">' + icon('file-arrow-up') + ' ' + Hx('SayChooseAFile', "Choose a file") + '<input type="file" id="ksfile" hidden accept=".pdf,.docx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.log,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>'
@@ -65,15 +65,13 @@
         + (ks.said ? '<p class="err" role="alert">' + esc(ks.said) + '</p>' : '') + busy
         + '<p class="hint">' + Hx('SayAPDFAWordFileDocxATextFileOrAWebPageAFileIsR45j2', "A PDF, a Word file (.docx), a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No AI is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
-      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouKeepNoDocumentAsKnowledgeYet', "You keep no document as knowledge yet"), Tx('SayAddAFileOrAWebPageAboveYourAIsAreThenToldThe7g2y', "Add a file or a web page above. Your AIs are then told the parts that bear on the {note} they answer.")))
-      + (over ? '<p class="hint">' + Hx('SayYourAIsReadYourNewestDocumentsAndPartsOfThem8d3g', "Your AIs read your {} newest documents, and {} parts of them at the most. {} switches one off.", n(d.most.read.docs), n(d.most.read.parts), '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>'
-        : d.docs.length ? '<p class="hint">' + Hx('SayShowsWhenEachWasLastToldAndWhatItCostAndSwit15m7', "{} shows when each was last told and what it cost, and switches one off.", '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>' : '')
+      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAboveAndSayWhatItIsAbout3sqq', "Add a file or a web page above, and say what it is about.")))
       + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect GitHub in {} and a repository can be kept here, in step by itself.", '<a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and {a presentation} are not read.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();
     document.title = W('KnowledgeSources') + ' | ' + SITE.name;
-    const r = await get('/api/knowledgesources').catch(e => ({ ok: false, error: e.message }));
+    const r = await get('/api/knowledgesources' + (ctxFrom() ? '?of=' + encodeURIComponent(ctxFrom()) : '')).catch(e => ({ ok: false, error: e.message }));
     if (!r || !r.ok) return appHead('KnowledgeSources') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     ks.data = r;
     return ksHtml(r);
@@ -112,8 +110,8 @@
   document.addEventListener('submit', async e => {
     const repo = e.target.matches && e.target.matches('form[data-ksfollow]') ? e.target : null;
     if (repo) { e.preventDefault(); const p = ks.pre, btn = repo.querySelector('button.btn:not(.line)'); if (!p || btn.disabled) return;
-      p.under = repo.elements.under.value; p.who = repo.elements.who.value; btn.disabled = true; repo.querySelector('[data-msg]').textContent = '';
-      const r = await ksSend({ do: 'follow', repository: p.repository, under: p.under, who: p.who }); if (!r.ok) { btn.disabled = false; repo.querySelector('[data-msg]').textContent = r.error; return; }
+      p.under = repo.elements.under.value; p.who = repo.elements.who.value; p.about = repo.elements.about.value; btn.disabled = true; repo.querySelector('[data-msg]').textContent = '';
+      const r = await ksSend({ do: 'follow', repository: p.repository, under: p.under, who: p.who, about: p.about }); if (!r.ok) { btn.disabled = false; repo.querySelector('[data-msg]').textContent = r.error; return; }
       ks.pre = null; toast(Tx('SayAddedItsDocumentsAreBeingRead07iu', "Added. Its documents are being read")); return ksAgain(); }
     const url = e.target.matches && e.target.matches('form[data-ksurl]') ? e.target : null, add = e.target.matches && e.target.matches('form[data-ksadd]') ? e.target : null;
     if (!url && !add) return;
@@ -126,10 +124,10 @@
       return ksAgain();
     }
     const p = ks.pre, msg = add.querySelector('[data-msg]'), btn = add.querySelector('button.btn:not(.line)'); if (!p || btn.disabled) return;
-    p.title = add.elements.title.value.trim(); p.who = add.elements.who.value;
+    p.title = add.elements.title.value.trim(); p.who = add.elements.who.value; p.about = add.elements.about.value;
     if (!p.title) { msg.textContent = Tx('SayGiveTheDocumentAName', "Give the document a name"); return add.elements.title.focus(); }
     btn.disabled = true; msg.textContent = '';
-    const r = await ksSend({ do: 'add', title: p.title, parts: p.parts, who: p.who, ...(p.url ? { url: p.url } : { file: { name: p.name } }) });
+    const r = await ksSend({ do: 'add', title: p.title, parts: p.parts, who: p.who, about: p.about, ...(p.url ? { url: p.url } : { file: { name: p.name } }) });
     if (!r.ok) { btn.disabled = false; msg.textContent = r.error; return; }
-    ks.pre = null; toast(r.parts === 1 ? Tx('SayAddedToYourKnowledge1Part188l', "Added to your knowledge: 1 part") : Tx('SayAddedToYourKnowledgeParts13pi', "Added to your knowledge: {} parts", n(r.parts))); return ksAgain();
+    ks.pre = null; toast(r.parts === 1 ? Tx('SayAdded1Part748k', "Added: 1 part") : Tx('SayAddedParts7mzl', "Added: {} parts", n(r.parts))); return ksAgain();
   });

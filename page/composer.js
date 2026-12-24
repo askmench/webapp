@@ -1,11 +1,11 @@
   /* ---------- writing in a window over the page ----------
      A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
-  const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
+  const replyMark = (as = draft.as) => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };      // as: 'CommunityNotes', a note that says another is not right
   // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited note is kept to
   // that note's readers (readers.js), so it is not called public
   const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
-  const replyIs = () => replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
+  const replyIs = () => draft.as ? W(draft.as) : replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
   /* Who can read a note is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the note
      it answers, and the last choice follows its member to every device).
        Public               no limit on the note: everyone reads it. What a new note is
@@ -101,7 +101,7 @@
     const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button'), wait = !!draft.reply && draft.keep === undefined;
     if (l) { const word = wait ? '…' : whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on || w.pub.length > 0); b.title = whoSays(w); }
     whoReach(wait ? { ...w, ps: [] } : w); whoTicks(w);
-    if (draft.reply) {                                        // and what the window calls the reply: public, or not
+    if (draft.reply && !draft.as) {                           // and what the window calls the reply: public, or not
       const word = replyIs(), ta = $('ta'), pub = $('pub'), was = [replyWord(true), replyWord(false)];
       document.querySelectorAll('#wr [data-reword]').forEach(x => { if (x.textContent !== word) x.textContent = word; });
       if (ta && ta.placeholder !== word) ta.placeholder = word;
@@ -150,7 +150,7 @@
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "{Note} text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "{Note} text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -162,7 +162,7 @@
       // The file chooser of an upload stays here, unseen: the Upload line of the plus menu opens it.
       + (SITE.uploads ? '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + barBtns()
-      + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(replyIs()) : Hx('SayPublish', "Publish")) + '</button></div>'
+      + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply && !draft.as ? esc(replyIs()) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div>'      // under the bar: the menu that is open
       + '<p class="wreach" id="wreach" aria-live="polite" hidden></p>'      // and who can read the note, where it is kept to spaces (whoReach)
       // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
@@ -190,7 +190,7 @@
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
   });
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
-  const pubWord = () => draft.edit ? 'Save' : draft.reply ? replyIs() : Tx('SayPublish', "Publish");
+  const pubWord = () => draft.edit ? 'Save' : draft.reply && !draft.as ? replyIs() : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
   function tagCheck(now) {
@@ -330,19 +330,19 @@
         if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeANo0fgx', "#{} cannot be changed here: only its author can change {a note}", o.edit));
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
       }
-      // opened to add one line to a post (Context Hub: share an item with a space, apps/7694814.page.js): the line is put at
+      // opened to add one line to a note: the line is put at
       // its end unless the post has it already, and nothing is written until its writer presses Publish
       if (o.addLine) { const line = String(o.addLine).trim(); if (line && !String(draft.text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase())) draft.text = String(draft.text || '').replace(/\s+$/, '') + '\n' + line; }
-    } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply, lim: !!o.limited }; }
+    } else if (o.reply) { if (draft.reply !== o.reply || (draft.as || '') !== (o.as || '')) draft = { ...BLANK(), reply: o.reply, as: o.as || '', lim: !!o.limited }; }
     else if (draft.edit || draft.reply) draft = BLANK();
     if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
     if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the post opens at once it is published (/sheet/), else none
     draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new note starts with who read the last one: Just me or a space (whoDue)
-    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) { draft.keep = r && r.lines && r.lines.length ? r : null; draft.hears = (r && r.ai) || null; } }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); aiSync(); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
+    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) { draft.keep = r && r.lines && r.lines.length ? r : null; draft.hears = (!draft.as && r && r.ai) || null; } }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); aiSync(); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
-      d.addEventListener('close', () => { wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
+      d.addEventListener('close', () => { spvEnd(); wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
       // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;

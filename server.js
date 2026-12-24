@@ -192,15 +192,15 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, ContextHub: 0, ContextCosts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextStore: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, ThreadMemory: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
   usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
   LinkSource: 26013, Unlink: 10673, DeleteIdea: 42648, SourceDeleted: 42649,
   FilterBy: 32599, SortBy: 32598, ExcludesAny: 43514,
-  VoteUp: 42292, Follow: 3453406, Subscribe: 32486, Mute: 42580, Block: 3484679, ReportUser: 3464720, ReportPost: 3464734, PublicReply: 31834 };
+  VoteUp: 42292, Follow: 3453406, Subscribe: 32486, Mute: 42580, Block: 3484679, ReportUser: 3464720, ReportPost: 3464734, PublicReply: 31834, CommunityNotes: 42337 };
 // The fields of a chain. The ledger lists them under @ideachains, each a user with its own name and icon; this says which
 // column of a chain each of those users stands for. The ledger page shows the fields the ledger lists, in the ledger's order.
 const CHAIN_FIELD = new Map([[4367, 'id'], [44395, 'voids'], [4362, 'time'], [4593, 'type'], [14870, 'site'], [4364, 'by'], [4366, 'ui'], [4429, 'uo'], [4368, 'pi'], [4369, 'po'], [4370, 'num'], [4372, 'value']]);
@@ -506,14 +506,12 @@ const menuCount = require('./menucount')({
   agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
-  contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the kinds of context the member turned on for connected apps (apps/7694841.js)
-  contextstore: async (site, me) => storeApp.count(me),   // Context Store: the open packs and skills on the shelf (apps/7694847.js)
+  contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the lines an app outside Mench sent, which wait for the member (apps/7694841.js)
   shareresults: async (site, me) => shareApp.count(me),   // Share Results: the copies the member shared (apps/7694844.js)
   modelarena: async (site, me) => arenaApp.count(me),   // Model Arena: the posts several models answered for the member (apps/7694832.js)
   distill: async (site, me) => distillApp.count(me),   // Distill: the distillations on the member's list (apps/7694817.js)
   knowledgesources: async (site, me) => knowledge.count(me),   // Knowledge Sources: the documents the member keeps as knowledge (apps/7694820.js)
   customagents: async (site, me) => ai.agents.count(me),   // Custom Agents: the agents the member made (apps/7694826.js)
-  contexthub: async (site, me) => ai.hub.count(me),      // Context Hub: the posts of context the member has switched on (apps/7694814.js)
   mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
@@ -833,13 +831,13 @@ const saidNow = () => made('the texts renamed', async () => {
 // What the terms of the texts are called today (terms.js), where that is not how the texts are written: { space: 'project',
 // 'a space': 'a project' }. Every page is sent it with the texts, and say.js is told, so that renaming one source changes every text
 // that says it, with nothing else written. A text renamed on the ledger may say terms of its own.
-const meantNow = () => made('the terms', async () => {
-  const keys = [...new Set([...(SAYS.keys || []), ...Object.values(await saidNow()).flatMap(terms.keysIn)])], ids = await born.idsOf(q, [...new Set(keys.map(terms.bornOf).filter(Boolean))]);
+const meantNow = () => made('the terms', async () => { const out = await meant([...(SAYS.keys || []), ...Object.values(await saidNow()).flatMap(terms.keysIn)]); Sx.meant(out); return out; });
+async function meant(said) {
+  const keys = [...new Set(said)], ids = await born.idsOf(q, [...new Set(keys.map(terms.bornOf).filter(Boolean))]);
   const byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [[...new Set(Object.values(ids))].sort((a, b) => a - b)])).map(r => [Number(r.id), r])), of = h => byId.get(Number(ids[String(h).toLowerCase()])) || {}, out = {};
   for (const key of keys) { const now = terms.say(key, h => of(h).name, h => of(h).handle); if (now !== key) out[key] = now; }
-  Sx.meant(out);
   return out;
-});
+}
 
 // The organisations: every user placed under one of the kinds @OrganizationTypes lists (a company, an LLC, a partnership,
 // a non-profit, a government body...). The page draws their pictures square and everyone else's round, so the same
@@ -1073,7 +1071,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   // what an AI app proposed through a connection, on the answer that carries it (acts.js): shown to the member who made that
   // connection, signed in on the site, and to nobody else. Connectors is open to administrators for now, so nobody else is asked about
   const asker = readerNow(), asks = asker && !asker.viaKey && isAdmin(asker) && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
-  // which of these are answers an AI wrote for the reader: such a post's dropdown offers its sources (apps/7694814.js)
+  // which of these are answers an AI wrote for the reader: such a note's dropdown offers what it was told (apps/7723776.js)
   const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // which of these offer the reader a new version of a note of theirs (aiedit.js)
   const offered = asker && asker.id && !asker.viaKey && ids.length ? await aiEdit.offers(asker, ids.map(Number)).catch(() => new Map()) : new Map();
@@ -1261,26 +1259,6 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
-  // What on Mench bears on a post, for an AI that answers it: the users and posts the post names, then those a search on
-  // its words finds. Only what is open to everyone, so an answer never points into a post its readers may not open.
-  // (The site's own parts are left out: its icons, its words, its menus and its test cases. A search on the word "list" finds
-  // fifteen of them, and no answer has use for one.)
-  async aiAround(site, me, text, postId) {
-    const quiet = await quietIds(), inner = await innerIds(), users = new Map(), posts = new Map(), files = new Set();
-    const named = await q(`SELECT u.id, u.handle, u.name, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [postId]);
-    for (const f of (await filesAmong(named.map(r => Number(r.id)))).keys()) files.add(f);
-    for (const r of named) if (!quiet.has(Number(r.id)) && !files.has(Number(r.id))) users.set(r.handle.toLowerCase(), { handle: r.handle, name: r.name || r.handle, about: String(r.bio || '').split('\n')[0].slice(0, 140) });
-    for (const r of await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND ${OPEN.replace('$L', '$2')} ORDER BY l.id`, [postId, LIMITS]))
-      posts.set(r.hashtag.toLowerCase(), { hashtag: r.hashtag, title: r.title || '#' + r.hashtag });
-    const { words } = pub.intentTag(text, String(text).split('\n')[0]);
-    for (let n = Math.min(words.length, 3); n >= 1 && (users.size < 15 || posts.size < 20); n--)
-      for (let i = 0; i + n <= words.length && (users.size < 15 || posts.size < 20); i++) {
-        const said = words.slice(i, i + n).join(' '), found = await api.search(site, said, null, true);
-        for (const u of found.users) if (users.size < 15 && !quiet.has(Number(u.id)) && !inner.has(Number(u.id)) && !users.has(u.handle.toLowerCase())) users.set(u.handle.toLowerCase(), { handle: u.handle, name: u.name || u.handle, about: String(u.bio || '').split('\n')[0].slice(0, 140) });
-        for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !engine.isCore(c.id) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
-      }
-    return { users: [...users.values()], posts: [...posts.values()] };
-  },
   // Before a new post is published: a hashtag that says what the post is for, free to take. It is made from the title with
   // simple rules and no AI (pub.titleTag; no tokens are spent naming a post). A smarter hashtag is the member's own AI's
   // to suggest, where their AI feature @PostHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
@@ -2006,7 +1984,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -2142,7 +2120,11 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // the cases and groups as the ledger names them today, by the handles they were born with
   tree: (handle, deep) => sources.tree(kept, handle, deep)
 });
-const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, usersContext: o => contextApp.told(o),
+// The context of a note (context.js): what an AI model is told of the sources and the notes it references. The one rule: every answer, what is shown
+// of it before, the Context of every source and note and what an app outside Mench is given are read through it
+const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me),
+  seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, log: line => console.log('[context] ' + line) });
+const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
@@ -2170,12 +2152,7 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   filesAmong: ids => filesAmong(ids),                         // which of these users are files, for a post still being written
-  filesOf: async postId => {                                  // the photos and videos a post shows, in the order it references them
-    const ids = [...new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postId])).map(r => Number(r.user_in)))];
-    const files = await filesAmong(ids);
-    return ids.filter(id => files.has(id)).map(id => files.get(id));
-  },
-  context: (site, me, text, postId) => aiContext(site, me, text, postId),
+  filesOf: async id => (await filesOn([id])).get(Number(id)) || [],      // the photos and videos a note shows, in the order it references them
   // each version's score, as All Models adds it up from what the ledger holds (apps/3895802.js): what @Auto's rules read
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
@@ -2210,13 +2187,13 @@ const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === 
 const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
 // My Data (apps/7663199.js): what a member brings in from other AI services, written as posts only they open, and its file kept
 // sealed
-const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
+const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a) }, context,
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge Sources (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
-const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, most: { docs: require('./brief').MOST.knowledge.roots, parts: require('./brief').MOST.knowledge.parts }, log: line => console.log('[knowledge] ' + line) });
+const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
-const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), offRecordAmong: (...a) => ai.offRecordAmong(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, LIMITS, quiet: (alias, me) => quietUsers(alias, '', false, me.id), freeHandle,
+const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, quiet: (alias, me) => quietUsers(alias, '', false, me.id), freeHandle,
   sources: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'source', 15))) }, log: line => console.log('[distill] ' + line) });      // who makes a source, and how many an hour: as by hand (managing)
 // The versions of a note (versions.js): a new one saved, the ones before read and brought back, by whoever wrote the note. What the site itself wrote is its administrators' to change
 const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...a), owns: async (p, me) => !!me && (Number(p.creator) === me.id || (Number(p.creator) === HOME.id && isAdmin(me)) || !!(await tasks.adminOf(me, p).catch(() => false))),
@@ -2233,17 +2210,16 @@ async function valuesFor(rows, them, me) {
   const keep = onSite && rows.some(brought) ? (await Promise.all(others.map(id => portfolio.keepersOf({ id }).catch(() => [])))).map(list => new Set(list.map(Number))) : null;
   return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every(k => k.has(Number(r.creator))) : !hiddenValue(r) && others.every(id => id === Number(r.user_out) || id === Number(r.creator)))).map(r => ({ ...r, value: unpack.unpack(r.value) ? unpack.plain(r.value) : String(r.value) }));
 }
-// Context (apps/7723776.js): any user's context, what an AI is told of it when a post names it, and Optimize Context
-const contextApp = require('./apps/7723776')({ pool, q, pub, readers, values: valuesFor, seen: FILE_SEEN, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), under: id => under(id), LIMITS, site: () => HOME, theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens), hidden: me => social.hidden(me),
-  ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), treeTold: (...a) => ai.treeTold(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
+// Context (apps/7723776.js): the context of any source and any note, as an AI is told it, and Optimize Context
+const contextApp = require('./apps/7723776')({ pool, q, pub, context, readers, under: id => under(id), theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens),
+  ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), depthOf: (...a) => ai.depthOf(...a), toldOf: (...a) => ai.toldOf(...a), answeredFor: (...a) => ai.answeredFor(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
 const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, spaces: async me => (await spaces.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
-// Context Store (apps/7694847.js): the open packs and skills, as a shelf. It reads what the ledger holds and writes nothing. `ai` and `social` are made further down, so they are read when they are used
-const storeApp = require('./apps/7694847')({ q, pub, ai: { readAs: (...a) => ai.readAs(...a), get brief() { return ai.brief; } }, social: { hidden: (...a) => social.hidden(...a) }, LIMITS, log: line => console.log('[store] ' + line) });
-// Context Server (apps/7694841.js): what an AI app connected from outside Mench is given of its member's context, kind by kind as they turned it on. `ai` is made further down, so it is read when it is used
-const ctxServer = require('./apps/7694841')({ q, pool, pub, spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys, giving: (...a) => contextApp.giving(...a), ai: { contextFor: (...a) => ai.contextFor(...a), connectionsFor: (...a) => ai.connectionsFor(...a), get brief() { return ai.brief; } }, log: line => console.log('[contextserver] ' + line) });
+// Context Server (apps/7694841.js): what an AI app a member connected from outside Mench is given, and the lines it sends, which wait for them
+const ctxServer = require('./apps/7694841')({ q, pool, pub, context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys,
+  remove: (site, me, w) => manage.removePost(site, { id: me.id, admin: false }, String(w.id), { confirm: '#' + w.post }), log: line => console.log('[contextserver] ' + line) });
 const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
   const log = (dataKept.get(id) || []).filter(t => now - t < 86400000);
@@ -2551,15 +2527,14 @@ async function fileUser(site, me, kept) {
 // The files among these users: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.post asked for one note to open where it stands, with the notes inside it (inside.js)
 const COUNTS_ONLY = '\u0000counts';                         // api.user and api.post asked for their menu's counts alone (a glance)
-Object.assign(api, require('./apps/5736771')({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS,
+Object.assign(api, require('./apps/5736771')({ context: contextApp, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
   present, q, quiet, readers, social, typesNow, under, viaOf }));      // Note: the page of a note
-Object.assign(api, require('./apps/5736774')({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
+Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
   OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
-const aiContext = (...a) => api.aiAround(...a);
 // A file's address as a page reads it: an encrypted one (a file of a limited post) is read from the site the reader is on (its address on the ledger names
 // the site it was sent from), so a member's own sign-in comes with the request.
 const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg))$/;
@@ -2570,6 +2545,12 @@ async function filesAmong(ids) {
   for (const r of await q(`SELECT u.id, u.handle, u.cover, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.users u WHERE u.id = ANY($1) AND u.cover ~ '^https://'`, [ids, Object.values(FILE_KIND), pub.INCLUDE]))
     if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: kindOfFile(r.kind), sealed: SEALED_FILE.test(r.cover) || undefined });
+  return out;
+}
+// the photos and videos each of these notes shows, in the order it references them: Map(note → [file])
+async function filesOn(ids) {
+  const rows = ids.length ? await q(`SELECT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [ids.map(Number)]) : [], files = await filesAmong([...new Set(rows.map(r => Number(r.user_in)))]), out = new Map();
+  for (const r of rows) { const f = files.get(Number(r.user_in)), id = Number(r.post_in), had = out.get(id) || []; if (f && !had.includes(f)) out.set(id, [...had, f]); }
   return out;
 }
 // a sealed file as bytes, for a model shown the note it is in (ai.js): as media.read hands over one that is not sealed
@@ -2829,13 +2810,14 @@ async function start() {
     await searchReady().catch(failed('search'));
     await settleBirths().catch(failed('merge', 'the births merged users answer to were not read: '));      // which user each birth the code knows is now, merges followed, before anything is looked for by its birth
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    const laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its source is called today)
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: laid.sources, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: tray.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
-    await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
+    await engine.write({ pool, q, pub, site: HOME, all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there
-    await engine.write({ pool, q, pub, site: HOME, all: tray.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
-    await engine.sayAnew({ pool, q, pub, site: HOME, changes: tray.changes.filter(c => c.note), log: line => console.log('[notes] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[notes] ' + n + ' notes of the site said anew'); } }).catch(failed('notes', 'not said anew: '));
+    await engine.write({ pool, q, pub, site: HOME, all: laid.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
+    await engine.sayAnew({ pool, q, pub, site: HOME, changes: laid.changes.filter(c => c.note), log: line => console.log('[notes] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[notes] ' + n + ' notes of the site said anew'); } }).catch(failed('notes', 'not said anew: '));
     // what is looked up once and used all the time
     await standSpaces().catch(failed('spaces', 'the standing spaces were not written: '));
     await spaces.now().catch(failed('spaces', 'the spaces were not read: '));      // (spaces.js, read by GRANTED above)
@@ -3153,7 +3135,7 @@ const DOORS = new Map(Object.entries({
     naming: async (site, me, body) => ({ ok: true, ...(await api.naming(site, body, me)) }),      // a hashtag for the note about to be published, made from its title
     shown: (site, me, body) => social.listed(site, me, body),             // suggestions of who to follow were listed to a member: written as List User
     act: (site, me, body) => social.act(site, me, body), report: (site, me, body) => social.report(site, me, body), react: (site, me, body) => api.react(site, me, body),
-    step: stepOn, 'packs/copy': copyPack, 'skills/import': bringSkill, website: (site, me, body) => website(site, me, body),
+    step: stepOn, website: (site, me, body) => website(site, me, body),
     'agreements/remove': (site, me, body) => agreements.remove(site, me, body.id), 'drive/remove': (site, me, body) => drive.remove(site, me, body.id),
     invoices: (site, me, body) => asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)).catch(e => { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return []; }).then(list => ({ ok: true, invoices: list })),
     'notifications/opened': (site, me) => notify.opened(site, me), keep: (site, me, body) => keeps.keep(site, me, String(body.what || ''), body.value),      // a width, the emoji used last ...: what a member keeps for themselves
@@ -3197,8 +3179,9 @@ const DOORS = new Map(Object.entries({
     'pms/serve': async (site, me, body) => { const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from }); awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
     'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
     // AI, in windows of the site
-    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.post), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, without: body.without, public: body.public }),
-    contexthub: (site, me, body) => (body.keep ? ai.hub.keep(site, me, body.keep) : body.until ? ai.hub.until(site, me, body) : body.add ? ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body.thread ? ai.hub.threadSet(site, me, body) : ai.hub.set(site, me, body)),
+    // a page saved from the browser: the note that would keep it, for its writer to read first (apps/7722704.keep.js)
+    'chromeextension/keep': async (site, me, body) => { const made = require('./apps/7722704.keep').keepText({ ...body, me: me.handle }); if (!made) throw new pub.Say(Sx('SayThereIsNothingToSaveFromThatPageItNeedsAWebA6a95', "There is nothing to save from that page: it needs a web address and either a title or something selected")); return { ok: true, ...made }; },
+    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.post), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, public: body.public }),
     genieai: (site, me, body) => genie.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body),
     'inbox/act': (site, me, body) => inbox.act(site, me, body), 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
     // rentals
@@ -3298,8 +3281,7 @@ const READS = new Map(Object.entries({
     'calendar/count': async (site, me, arg) => ({ upcoming: me ? (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming : 0 }),      // the events still to come on the member's day (only=tasks: the number beside Calendar at the foot of Tasks' list)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
-    skill: async (site, me, arg) => { const x = await ai.brief.skillMd(me, arg('post')); return x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such {skill}, or it is not open to you") }; },
-    context: (site, me, arg, rest) => told(contextApp.page(site, onSite(me), { user: rest[0] || arg('user') || '', before: arg('before') })),
+    context: (site, me, arg, rest) => told(arg('answer') ? contextApp.answered(me, arg('answer')) : contextApp.page(site, onSite(me), { of: rest[0] || arg('of') || '', asked: arg('asked') || '', all: arg('all') === '1' })),
     agents: async (site, me, arg, rest, req) => ({ ...(await agents.list(onSite(me), whereOf(req))), signin: !onSite(me) || undefined }), connect: async (site, me, arg, rest, req) => onSite(me) ? connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true },
     keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: KEY_MAX, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
     apidocs: (site, me, arg, rest, req) => apiPage(req, site),
@@ -3329,8 +3311,8 @@ const READS = new Map(Object.entries({
   here: {
     gifs: site => gifsFor(site),                                            // what the GIF picker asks GIPHY with, from the member's own browser (apps/6293.js)
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('post'))),
-    contexthub: (site, me, arg) => arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me), contextstore: (site, me) => storeApp.page(site, me), shareresults: (site, me) => shareApp.page(site, me),
-    modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('post'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('post'))), knowledgesources: (site, me) => knowledge.page(site, me), customagents: (site, me) => ai.agents.page(site, me),
+    shareresults: (site, me) => shareApp.page(site, me),
+    modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('post'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('post') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
     duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')),
     skills: (site, me, arg) => told(skills.page(me, some(arg, 'space'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
     'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'space')))
@@ -3384,8 +3366,6 @@ async function previewNote(site, me, body) {
   if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note or a photo that is not open to its writer: said, and nothing of it shown
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
-  if (me && pv.refs.some(x => x.id)) { const of = (sign, is = () => true) => [...new Set(pv.refs.filter(x => x.sign === sign && x.id && is(x)).map(x => Number(x.id)))];      // how many pictures an AI it asks would be shown, none too (page/sendpreview.js, spvLine)
-    const shows = await ai.showsOf(me, { users: of('@'), replies: of('#', x => ANSWERS.includes(x.as)), leads: of('#', x => x.as === T.next), work: of('@', x => given.TYPES().includes(x.as)), limits: [...new Set(pv.refs.filter(x => x.limit).map(x => x.as + (x.sign === '@' ? ':' + x.id + ':' : '::' + x.id)))].sort().join(' ') }).catch(() => null); if (shows !== null) pv.shows = shows; }
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
   return { ok: true, ...pv };
 }
@@ -3406,8 +3386,6 @@ async function writeNote(site, me, body) {
   const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
-  // Send Preview: the posts of their context its writer left out for this one post, written before any AI is asked (sendpreview.js)
-  if (Array.isArray(body.without) && body.without.length && !me.viaKey) await ai.leaveOut(site, me, done, body.without).catch(e => console.error('[sendpreview] ' + quiet(e)));
   // an AI app or agent the post references answers it; an edit asks only the ones it added (done.added). The reader does not wait
   if (!edit || (done.added && (done.added.users.length || done.added.posts.length))) try {
     const asks = done.asks = await ai.wake(site, me, done);
@@ -3455,34 +3433,6 @@ async function stepOn(site, me, body) {
     }
   }
   return done;
-}
-// a pack copied (brief.js): each post it bundles written again as this member's own, joined to its original with a Post Copy link, then the pack itself leading to the copies
-async function copyPack(site, me, body) {
-  const t = (await pub.types(q)).byId.get(32247), mark = t && t.sign === '#' ? t.prefix + t.sign : '';
-  if (!mark) throw new pub.Say(Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This {ledger} has no {link} for a copy of {a note}, so a pack cannot be copied here"));
-  const plan = await ai.brief.packCopy(me, body.post, mark);
-  if (!plan) throw tell(404, Sx('SayThatPackDoesNotExistOrIsNotOpenToYou6yn7', "That pack does not exist, or is not open to you"));
-  if (plan.of.mine) throw new pub.Say(Sx('SayThatPackIsYoursAlready', "That pack is yours already"));
-  if (!plan.of.items.length) throw new pub.Say(Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, {skills}, memories or documents you can read"));
-  if (!mayPost(me.id)) throw tooMany();
-  const tags = new Map();
-  for (const x of plan.posts) { await social.guard(me, x.text, x.of); tags.set(x.of, (await pub.publish(pool, q, { site, me, text: x.text })).hashtag); }
-  // the pack itself, once: a copy this member made of it before is kept, and leads on to the new copies as well
-  const [had] = await q(`SELECT p.id, p.hashtag FROM mench.links c JOIN mench.posts p ON p.id = c.post_in WHERE c.type = 32247 AND c.post_out = $1 AND p.creator = $2 AND c.user_in IS NULL AND c.user_out IS NULL ORDER BY c.id LIMIT 1`, [plan.of.id, me.id]);
-  const text = plan.packText(tags);
-  await social.guard(me, text, plan.of.id);
-  const mine = await pub.publish(pool, q, { site, me, text, ...(had ? { edit: String(had.id) } : {}) });
-  console.log('[packs/copy] member ' + me.id + ' copied the pack #' + plan.of.post + ' as #' + mine.hashtag + ': ' + plan.posts.length + ' posts written, ' + plan.kept.length + ' theirs already');
-  return { ok: true, hashtag: mine.hashtag, wrote: plan.posts.length, kept: plan.kept.length };
-}
-// a SKILL.md brought in: written as a skill of this member's
-async function bringSkill(site, me, body) {
-  const text = await ai.brief.skillPost(me, body.md, body.private === true);
-  if (!text) throw new pub.Say(Sx('SayThatDoesNotReadAsASKILLMdItNeedsANameInItsHe70cl', "That does not read as a SKILL.md: it needs a name, in its head or as its first heading"));
-  if (!mayPost(me.id)) throw tooMany();
-  await social.guard(me, text);
-  const done = await pub.publish(pool, q, { site, me, text });
-  return { ok: true, hashtag: done.hashtag, id: done.id, chains: done.chains };
 }
 // changing the ledger by hand (manage.js): sources, notes, and the links between sources
 async function managing(site, me, body, { rest: [what, id, verb] }) {

@@ -41,14 +41,12 @@ const KINDS = {
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent
-  contextserver: 'total', // Context Server: the kinds of context turned on for connected apps
-  contextstore: 'total', // Context Store: the open packs and skills on the shelf
+  contextserver: 'total', // Context Server: the lines apps outside Mench sent, which wait for the member
   shareresults: 'total', // Share Results: the copies the member shared
   modelarena: 'total', // Model Arena: the posts several models answered for the member
   distill: 'total', // Distill: the distillations on the member's list
-  knowledgesources: 'total', // Knowledge Sources: the documents the member keeps as knowledge
+  knowledgesources: 'total', // Knowledge Sources: the documents the member added
   customagents: 'total', // Custom Agents: the agents the member made
-  contexthub: 'total',   // Context Hub: the posts the member's AIs are told beyond each post, that are switched on
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
@@ -99,14 +97,12 @@ const MEANS = {
   customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on {a listing} Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning {tasks} that were cancelled or moved, that need a look"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie {listings} that are active and listed in the PMS, the share with {a license}, in percent"),
-  contextserver: () => Sx('SayKindsOfContextYourConnectedAppsAreGiven', "Kinds of {context} your connected apps are given"),
-  contextstore: () => Sx('SayPacksAndSkillsOnTheShelf', "Packs and {skills} on the shelf"),
+  contextserver: () => Sx('SayLinesYourAppsOutsideMenchSentWhichWaitForYou4fna', "Lines your apps outside Mench sent, which wait for your yes"),
   shareresults: () => Sx('SayCopiesYouShared', "Copies you shared"),
   modelarena: () => Sx('SayNotesSeveralModelsAnsweredForYou', "{Notes} several {models} answered for you"),
   distill: () => Sx('SayDistillationsOnYourList', "Distillations on your list"),
-  knowledgesources: () => Sx('SayDocumentsYouKeepAsKnowledge', "Documents you keep as knowledge"),
+  knowledgesources: () => Sx('SayDocumentsYouAdded', "Documents you added"),
   customagents: () => Sx('SayAgentsYouMade', "{Agents} you made"),
-  contexthub: () => Sx('SayNotesYourAIsAreToldBeyondEachNoteSwitchedOn54tb', "{Notes} your AIs are told beyond each {note}, switched on"),
   duplicatecontacts: () => Sx('SayGroupsOfSourcesThatShareAnEmailAddressOrAPho4tfd', "Groups of {sources} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own domains, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),

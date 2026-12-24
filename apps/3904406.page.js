@@ -113,14 +113,7 @@
     toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); if (route()[0] === 'loops') render();
   });
   document.addEventListener('click', async e => {
-    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]'), told = e.target.closest('[data-briefnew]');
-    if (told) {                                              // a new post of a kind an AI is told (instructions, a skill, a memory, a document): its line in place, the caret above it
-      e.preventDefault();
-      draft = BLANK(); await composer();
-      const ta = $('ta'); if (!ta) return;
-      ta.value = '\n@' + told.dataset.briefnew + '\n'; ta.setSelectionRange(0, 0);
-      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); return;
-    }
+    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
     if (fresh) {                                             // a new loop: a new post with its line in place, the caret above it
       e.preventDefault();
       draft = BLANK(); await composer();

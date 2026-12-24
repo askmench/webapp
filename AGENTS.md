@@ -145,14 +145,14 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one note says over its writer's settings (`settings`).
 - `commands.js` AI commands: what a note references beside its AI to say how it is answered. One that only changes what the model is told
   needs no code: a source under `@AICommands`, and a skill that references it.
-- `brief.js` what an AI is told beyond the post it answers: instructions, skills, memory, knowledge.
-- `sendpreview.js` Send Preview: before a post that asks an AI is published, who would answer, what each would be sent and what that is taken to cost; and what its writer leaves out of that one post.
-- `threadmemory.js` Thread Memory: the running summary a member keeps of a long conversation, and the posts they pinned to it.
+- `context.js` the context of a note: what it references, and nothing else. The one rule of what an AI model is told: a note it leads to with
+  its whole tree, a source it references with that source's notes, as far as its member goes, and only what everybody who reads the answer may read.
+- `sendpreview.js` what an answer to a note is made of and what each part comes to, counted before the note is published.
 - `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
 - `rank.js` a ranking: several models rank the same things.
 - `replies.js` who answers a reply to a note an AI wrote.
-- `conversation.js` a conversation: the notes above a reply up to the first, and how much of them an AI is told. An answer, Send Preview, Thread
-  Memory and the page of a note all read it here.
+- `conversation.js` a conversation: the notes above a reply up to the first, and how much of them an AI is told. An answer, what is shown before
+  one is asked for, and the page of a note all read it here.
 - `aiedit.js` AI Edit, from a note's dropdown: up to three of a member's models write a new version of the note, or of the notes inside it too, and the member keeps the parts that are better.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
@@ -253,7 +253,8 @@ the handle it was born with, which never changes.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`sources.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
-   A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written.
+   A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written. What Mench calls a
+   thing stands in braces in the tray too (`{a space}`), and is written as its source is called that day.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.
 

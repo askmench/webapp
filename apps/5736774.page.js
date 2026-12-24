@@ -15,8 +15,8 @@
     document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
     const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
-    const list = listOf(u);
-    ready = () => { stripHold(); pointsFill(); };
+    const list = u.shape === 'context' ? ctxTab('@' + u.handle) : listOf(u);
+    ready = () => { stripHold(); pointsFill(); ctxFill(); };
     views.backHref = '/';
     const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
     const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''

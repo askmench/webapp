@@ -54,4 +54,9 @@ test('every term the site says is one the code knows, and each text says its ter
   const want = words.want(words.sources(__dirname)), odd = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))].filter(k => !terms.bornOf(k));
   assert.deepStrictEqual(odd, []); assert.deepStrictEqual(want.split || [], []);
 });
+test('what the tray lays says its terms too, at any depth, and a value a skill fills in is none', () => {
+  const laid = { sources: [{ bio: 'What is kept to {a space}', under: [['X', 1, 'follow']] }], skills: [{ words: '{{source}} of {a space}: {{each notes}}{{note}}{{end}}' }], by: '', n: 3, none: null };
+  assert.deepStrictEqual(terms.keysIn(JSON.stringify(laid)), ['a space', 'a space']);
+  assert.deepStrictEqual(terms.through(laid, { 'a space': 'a project' }), { sources: [{ bio: 'What is kept to a project', under: [['X', 1, 'follow']] }], skills: [{ words: '{{source}} of a project: {{each notes}}{{note}}{{end}}' }], by: '', n: 3, none: null });
+});
 console.log(failed ? 'terms: some tests failed' : 'terms: ' + passed + ' tests passed'); if (failed) process.exitCode = 1;

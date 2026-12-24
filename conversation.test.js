@@ -1,10 +1,9 @@
 // node conversation.test.js: what of a conversation is told to an AI, and in what length
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path');
+const assert = require('assert');
 const talks = require('./conversation');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const quiet = new Set([10, 11, 12]), says = new Set(['asked, with their own key', 'paid']);
 const own = body => talks.own(body, { quiet, says });
 
@@ -17,6 +16,7 @@ const own = body => talks.own(body, { quiet, says });
     assert.strictEqual(own('@12 these three hotels\n@10 0.10\n@11'), '@12 these three hotels');
     assert.strictEqual(own('See #501 for the plan\n#501 the plan\n+#500'), 'See #501 for the plan\n#501 the plan');
     assert.strictEqual(own(null), '');
+    assert.deepStrictEqual(talks.aloneIn(['When is it?\n@12\n@7 Friday\n;@9\nAsk @8\n@5 w:9f:https://example.org', null]), [12, 9, 5]); assert.strictEqual(talks.own('When is it?\n@12\n@7\n@12 Friday', { alone: new Set([12]) }), 'When is it?\n@7\n@12 Friday', 'an AI model it only asked says nothing of it'); assert.strictEqual(talks.own('A guide\n@5 w:9f:https://example.org\n@6 a: one', { alone: new Set([5, 6]) }), 'A guide\n@6 a: one', 'nor does a mark an app finds it by');
   });
   const note = (i, size, more) => ({ hashtag: 'N' + i, words: String(i).padEnd(size, 'x'), ideas: [], hidden: false, ...more });
   await test('a conversation of a usual length is told whole, and says so', () => {
@@ -25,9 +25,9 @@ const own = body => talks.own(body, { quiet, says });
     assert.deepStrictEqual(talks.fit([]), { notes: [], left: 0, short: 0, whole: true, chars: 0 });
   });
   await test('of a long one the first note and the last ones are whole, those between short, and the rest are counted where they were', () => {
-    const f = talks.fit(Array.from({ length: 40 }, (_, i) => note(i, i % 2 ? 3300 : 380, i % 2 ? { ideas: [{ hashtag: 'I' + i, words: 'an idea' }] } : {}))), all = f.notes;
+    const f = talks.fit(Array.from({ length: 80 }, (_, i) => note(i, i % 2 ? 6600 : 380, i % 2 ? { ideas: [{ hashtag: 'I' + i, words: 'an idea' }] } : {}))), all = f.notes;
     assert.ok(f.chars <= talks.MOST.all, String(f.chars));
-    assert.ok(all[0].hashtag === 'N0' && !all[0].short && all[all.length - 1].hashtag === 'N39' && !all[all.length - 1].short && all[all.length - 1].ideas.length === 1);
+    assert.ok(all[0].hashtag === 'N0' && !all[0].short && all[all.length - 1].hashtag === 'N79' && !all[all.length - 1].short && all[all.length - 1].ideas.length === 1);
     assert.ok(f.short > 0 && f.left > 0 && !f.whole);
     assert.strictEqual(all.reduce((a, x) => a + (x.gap || 0), 0), f.left, 'every note left out is counted right before the next one told');
     for (const x of all.filter(y => y.short)) assert.ok(x.words.length <= talks.MOST.short && x.words.endsWith('…') && !x.ideas.length);
@@ -38,28 +38,30 @@ const own = body => talks.own(body, { quiet, says });
     assert.strictEqual(f.notes[0].hashtag, 'N0');
   });
   await test('a note its reader may not read is told as one, and a short note between two long ones is not called shortened', () => {
-    const f = talks.fit([note(0, 100), note(1, 29000), { ...note(2, 100), hidden: true, words: '' }, note(3, 900)]);
+    const f = talks.fit([note(0, 100), note(1, 59000), { ...note(2, 100), hidden: true, words: '' }, note(3, 900)]);
     assert.ok(f.notes.some(x => x.hidden && !x.short));
-    assert.ok(!talks.fit(Array.from({ length: 30 }, (_, i) => note(i, i % 2 ? 3300 : 180))).notes.some(x => x.short && x.words.length < 200));
+    assert.ok(!talks.fit(Array.from({ length: 30 }, (_, i) => note(i, i % 2 ? 6600 : 180))).notes.some(x => x.short && x.words.length < 200));
   });
 
-  // The ledger's part, against a ledger of made-up rows: a question, its answer with two ideas, a reply to the second idea
-  const posts = { 1: ['Q', 'Which countertop?\n@9', 100], 2: ['A', 'Quartz\n+#1\n#3\n#4\n@100 asked, with their own key', 9], 3: ['I1', 'Quartz outlasts\n@100 asked, with their own key', 9], 4: ['I2', 'Granite needs care\n@100 asked, with their own key', 9], 5: ['R', 'How much care?\n+#4', 100] };
+  // The ledger's part, against a ledger of made-up rows: a question, its answer with two ideas, the second of which leads on to a step, and a reply to that idea
+  const posts = { 1: ['Q', 'Which countertop?\n@9', 100], 2: ['A', 'Quartz\n+#1\n#3\n#4\n@100 asked, with their own key', 9], 3: ['I1', 'Quartz outlasts\n@100 asked, with their own key', 9], 4: ['I2', 'Granite needs care\n#6\n@100 asked, with their own key', 9], 6: ['S', 'Seal it\nevery year', 9], 5: ['R', 'How much care?\n+#4', 100] };
   const q = shut => async (sql, args) => {
     if (/^WITH RECURSIVE up/.test(sql)) return args[0] === 5 ? [{ id: 4, how: 'answers' }, { id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : args[0] === 4 ? [{ id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : [];
     if (/^SELECT l\.post_out AS id/.test(sql)) return [{ id: 4 }];
-    if (/^SELECT l\.post_in AS up/.test(sql)) return args[0].includes(2) ? [{ up: 2, id: 3 }, { up: 2, id: 4 }] : [];
-    if (/^SELECT b\.id, b\.hashtag/.test(sql)) return args[0].map(id => ({ id, hashtag: posts[id][0], body: posts[id][1], creator: posts[id][2], handle: posts[id][2] === 9 ? 'Claude' : 'Shervin' }));
+    const row = id => ({ id, hashtag: posts[id][0], body: posts[id][1], creator: posts[id][2], handle: posts[id][2] === 9 ? 'Claude' : 'Shervin' });
+    if (/^SELECT l\.post_in AS up/.test(sql)) return [[2, 3], [2, 4], [4, 6]].filter(([up]) => args[0].includes(up)).map(([up, id]) => ({ up, ...row(id) }));
+    if (/^SELECT b\.id, b\.hashtag/.test(sql)) return args[0].map(row);
     throw new Error('not asked here: ' + sql);
   };
-  const talk = (shut = []) => talks({ q: q(shut), pub: { lookup: async () => new Map(), named: t => t }, openBody: async p => p.body, readers: { tells: async (them, ids) => new Set(ids.filter(id => !them.open || !shut.includes(id))) }, filesOf: async id => (id === 1 ? [{ handle: 'Photo', kind: 'image' }] : []), quiet: async () => new Set(), says });
+  const talk = (shut = []) => { const at = { q: q(shut), pub: { lookup: async () => new Map(), named: t => t }, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])), readers: { tells: async (them, ids) => new Set(ids.map(Number).filter(id => !them.open || !shut.includes(id))) }, files: async ids => new Map(ids.includes(1) ? [[1, [{ handle: 'Photo', kind: 'image' }]]] : []), quiet: async () => new Set(), says };
+    return talks({ ...at, down: require('./context')(at).down }); };
   await test('a reply to one idea is told the question, the whole answer, and which of its ideas it is about', async () => {
     const r = await talk().read({ id: 100 }, 5);
     assert.deepStrictEqual(r.notes.map(x => [x.hashtag, x.by, x.answers, x.idea]), [['Q', 'Shervin', '', ''], ['A', 'Claude', 'Q', 'I2']]);
-    assert.deepStrictEqual(r.notes[1].ideas.map(x => [x.hashtag, x.words]), [['I1', 'Quartz outlasts'], ['I2', 'Granite needs care']]);
+    assert.deepStrictEqual(r.notes[1].ideas.map(x => [x.hashtag, x.words]), [['I1', 'Quartz outlasts'], ['I2', 'Granite needs care\n  1 #S: Seal it\n    every year']], 'each idea with all it leads to, to the last note');
     assert.strictEqual(r.notes[1].words, 'Quartz');
     assert.deepStrictEqual(r.notes[0].files.map(f => f.handle), ['Photo'], 'the photo of the first question is there to be shown again');
-    assert.deepStrictEqual(r.ids.sort(), [1, 2, 3, 4], 'and none of them is offered a second time as a note near it');
+    assert.deepStrictEqual(r.ids.sort(), [1, 2, 3, 4, 6], 'and none of them is told a second time as a note about a source');
   });
   await test('what a note with fewer readers says is not told to an answer everyone reads', async () => {
     const open = await talk([1]).read({ id: 100 }, 5), kept = await talk([1]).read({ id: 100 }, 5, { them: { who: [1] } });
@@ -69,10 +71,6 @@ const own = body => talks.own(body, { quiet, says });
   await test('a draft that answers a note is told the same as the reply it will be', async () => {
     const r = await talk().read({ id: 100 }, 4, { from: true });
     assert.deepStrictEqual(r.notes.map(x => [x.hashtag, x.idea]), [['Q', ''], ['A', 'I2']]);
-  });
-  await test('one reading of a conversation: the answer, Send Preview, Thread Memory and the page of a note', () => {
-    const ai = read('ai.js');
-    assert.ok(!/LIMIT 4\b[^\n]*chain/.test(ai), 'no answer is told only the four notes above it any more');
   });
   if (!process.exitCode) console.log('conversation: ' + passed + ' tests passed');
 })();

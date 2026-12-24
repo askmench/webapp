@@ -15,8 +15,8 @@ const SITE = [
     posts: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', hidden: true, value: '' }], more: 54, social: { followers: 1, following: 2 } }],
   [/^\/api\/post\//, { id: 9, hashtag: 'Tag', title: 'A title', text: 'Its words', time: '2026-12-08T00:00:00.000Z', author: { handle: 'Cora', name: 'Cora Mendes' }, counts: { views: 1, next: 1, likes: 2, saves: 0, replies: 1, reposts: 0 },
     menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { posts: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] }],
-  [/^\/api\/contextserver\/remember$/, { ok: true, post: 'S4f1c2a9b7e3d10' }],      // Context Server (apps/7694841.js): a memory sent back
-  [/^\/api\/contextserver\?give=1&for=/, { ok: true, on: true, kinds: [{ kind: 'instructions', level: 'all', name: 'AI Instructions' }], context: { instructions: [{ post: 'HouseStyle', title: 'House style', from: 'own', text: 'Answer plainly.' }] }, note: 'Follow them.' }],
+  [/^\/api\/contextserver\/remember$/, { ok: true, post: 'S4f1c2a9b7e3d10', waits: true }],      // Context Server (apps/7694841.js): a line sent back, which waits
+  [/^\/api\/contextserver\?give=1&for=/, { ok: true, text: '@BlueHeron: Twelve rooms', sources: [{ handle: 'BlueHeron', name: 'Blue Heron', notes: 1, of: 1 }], notes: 1, connections: 0, note: 'What they wrote holds.' }],
   [/^\/api\/search/, { q: 'coffee', users: [{ handle: 'Cora', name: 'Cora Mendes' }], posts: [{ hashtag: 'Tag', title: 'A title' }] }],
   [/^\/api\/timeline/, { tab: 'foryou', seed: 'abc', tabs: [{ key: 'foryou', name: 'For You' }], posts: [{ hashtag: 'Tag', title: 'A title' }], more: 44 }],
   [/^\/api\/tree\//, { root: 'Tag', count: 2, posts: [{ hashtag: 'Tag', depth: 0, title: 'A title', next: ['Next'] }, { hashtag: 'Next', depth: 1, parent: 'Tag', closed: true, next: [] }] }],

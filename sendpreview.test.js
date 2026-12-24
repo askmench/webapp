@@ -1,4 +1,4 @@
-// Send Preview (sendpreview.js): what needs no ledger, and that previewing can neither ask a model nor write.
+// What a note would be answered with (sendpreview.js): what needs no ledger, and that previewing can neither ask a model nor write.
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');
@@ -11,10 +11,11 @@ test('a draft\'s references are read from what the parser made of its words', ()
   const d = preview.refsOf({ refs: [ref('@', 7, 100), ref('@', 8, 555), ref('#', 20, 31834), ref('#', 21, 4228), ref('#', 22, 777), ref('@', 7, 100), ref('#', 30, 4228, { creates: true }), ref('@', 9, 27984)] }, TYPES);
   assert.deepStrictEqual(d.mentions, [7], 'only a link of a kind that names a user asks an AI app');
   assert.deepStrictEqual(d.users, [7, 8, 9], 'every user referenced, each once');
-  assert.deepStrictEqual(d.replies, [20]);
+  assert.deepStrictEqual([d.replies, d.asking], [[20], [20]]); { const c = preview.refsOf({ refs: [ref('#', 20, 42337)] }, { ...TYPES, asking: [31834] }); assert.deepStrictEqual([c.replies, c.asking], [[20], []], 'a community note answers a note and asks nobody'); }
+  assert.deepStrictEqual(d.links, [[100, 7], [555, 8], [100, 7], [27984, 9]], 'each source with the type of its link');
   assert.deepStrictEqual(d.leads, [21], 'a post it would start is no post yet');
   assert.deepStrictEqual(d.posts, [20, 21, 22]);
-  assert.strictEqual(d.limits, '27984:9:', 'a limit is said as brief.js compares limits: type, user, post');
+  assert.strictEqual(d.limits, '27984:9:', 'a limit is said as readers.js compares limits: type, user, post');
 });
 
 test('limits are sorted and said once, for a user and for a post', () => {
@@ -22,13 +23,6 @@ test('limits are sorted and said once, for a user and for a post', () => {
   assert.strictEqual(d.limits, '27984:9: 900::40');
   assert.strictEqual(preview.refsOf({ refs: [] }, TYPES).limits, '');
   assert.strictEqual(preview.refsOf(null, TYPES).limits, '');
-});
-
-test('what is left out is a list of post ids, each once, forty at the most', () => {
-  assert.deepStrictEqual(preview.withoutOf([5, '6', 5, 'x', -1, 0, 1.5, null, '7; DROP', {}]), [5, 6]);
-  assert.deepStrictEqual(preview.withoutOf('5'), []);
-  assert.deepStrictEqual(preview.withoutOf(undefined), []);
-  assert.strictEqual(preview.withoutOf(Array.from({ length: 90 }, (_, i) => i + 1)).length, preview.OUT_MOST);
 });
 
 test('a size in tokens is the characters divided by four, and a part counted in tokens alone adds them', () => {
@@ -47,7 +41,7 @@ test('previewing asks no model, spends nothing and writes nothing', () => {
   assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(fn), 'only a member signed in on the site previews');
 });
 
-test('the page part is joined after the writing window, and the post carries what was left out', () => {
+test('the page part is joined after the writing window', () => {
   const order = JSON.parse(fs.readFileSync(path.join(__dirname, 'page/order.json'), 'utf8'));
   assert.ok(order.indexOf('page/sendpreview.js') > order.indexOf('page/composer.js'));
 });

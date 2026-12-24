@@ -321,24 +321,6 @@
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
-  // A pack (brief.js): a post that mentions @AIPacks bundles the instructions, skills, memories and documents it leads to.
-  // Under it: how many of each, by the names the ledger gives the kinds, and one press that writes a copy of each as the
-  // reader's own. Saving the pack, with the button every post has, uses it as its maker keeps it.
-  const packKinds = items => { const by = new Map(); for (const x of items) by.set(x.name, (by.get(x.name) || 0) + 1); return [...by].map(([name, c]) => n(c) + ' ' + name).join(', '); };
-  const packBar = p => !p.pack || !p.pack.items.length ? '' : '<div class="trn pkb">' + pic('AIPacks', 'box-open') + '<span>' + esc(W('AIPacks')) + ': ' + esc(packKinds(p.pack.items)) + '</span>'
-    + (ME && !p.pack.mine ? '<button type="button" class="btn line small" data-packcopy="' + esc(p.hashtag) + '">' + Hx('SayCopyThisPack', "Copy this pack") + '</button>' : '') + '</div>';
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-packcopy]'); if (!b || !ME || b.disabled) return;
-    e.preventDefault();
-    const p = transFor && transFor.hashtag === b.dataset.packcopy ? transFor : null; if (!p || !p.pack) return;
-    const todo = p.pack.items.filter(x => !x.own && !x.copy), have = p.pack.items.length - todo.length;
-    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryNoteInItIsYoursAlreadyOnlyThePackItself4ah6', "Every {note} in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
-    b.disabled = true;
-    const r = await post('/api/packs/copy', { post: p.hashtag }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    go('/' + r.hashtag); toast(Tx('SayCopiedNotesWrittenAsYours1pr1', "Copied: {} {notes} written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
-  });
   // A workflow (ai.js): under its post, how many steps it has, and for its writer what its latest run came to
   const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 step") : Hx('SaySteps4j5b', "{} steps", n(p.flow.steps))) + '</span>'
     + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your {reply}.") + '</span>' : '') + '</div>';

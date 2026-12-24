@@ -46,7 +46,7 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
-    if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; setsSync(); upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
+    if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; spvEnd(); spvButton(); setsSync(); upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
@@ -66,11 +66,11 @@
       + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
-      + (ME && (draft.reply || r.refs.some(x => !x.creates)) ? spvLine(r) : '')      // Send Preview (sendpreview.js): what an AI would be sent for this post, before it is published
+      + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (sendpreview.js)
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL5itf', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {note}.") + '</p>' : '');
-    setsSync();
+    setsSync(); spvButton();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
      Every entry is read from the ledger: the marks from its type tree, the forms and the AI apps from its own lists. */

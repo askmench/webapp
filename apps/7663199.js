@@ -20,10 +20,10 @@
 //                  what the member said written by the member, what the service answered written in the name of its AI
 //                  app. The post itself does not reference the AI app: it asks nothing of it, and nothing on the ledger
 //                  that looks for what a member asked an agent takes it for that
-//   a document     of a project: the same, its parts written by the member; one the member means AIs to draw on also
-//                  references @AIKnowledge, which is how the harness finds it (brief.js)
-//   memory         what a service remembered of its member, a thing a post, each referencing @AIMemory; and what the
-//                  member told it to do, each referencing @AIInstructions: told to the AI that answers them from then on
+//   a document     of a project: the same, its parts written by the member; one the member means AIs to draw on also names
+//                  the member
+//   memory         what a service remembered of its member, a thing a note, and what the member told it to do, each naming the
+//                  member: what somebody wrote that names them goes with every question of theirs (context.js)
 // Every one of those posts is limited to its member (;@ naming themselves): nobody else opens it on any site of the
 // ledger. Nothing is encrypted on the ledger, so whoever runs its database can read it, as with every post; and the
 // ledger never deletes, so taking an import back voids its posts and leaves the chains that wrote them.
@@ -53,7 +53,7 @@ const KINDS = { chat: 'c', doc: 'd', memory: 'm', instructions: 'i' };
 // How much: the posts one post leads to, the conversations of one request, the characters of one message, a day's posts
 // for a member, for an account in its first days and for an administrator, a member's imports, and the posts one step of
 // taking an import back voids.
-const MOST = { turns: 480, items: 40, piece: 14000, post: 19000, title: 140, ids: 2000, day: { member: 5000, fresh: 500, admin: 100000 }, imports: 300, step: 120, body: 700000, lines: 400 };
+const MOST = { turns: 480, items: 40, piece: 14000, post: 19000, title: 140, ids: 2000, day: { member: 5000, fresh: 500, admin: 100000 }, imports: 300, step: 120, body: 700000, lines: 400, held: 60000 };
 
 /* ---------- words from outside, written so the post grammar reads none of them as a name ---------- */
 // half a character left by a cut is dropped, and so are a zero byte and the joiner this file itself adds
@@ -95,7 +95,7 @@ function heldWords(text, own) {
 }
 const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+[a-z]:[0-9]+(?::[0-9]+)?)?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
 
-module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
+module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -161,9 +161,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     const imports = list.map(x => { const c = counts.get(x.id) || {}, n = v => (c[v] ? c[v].roots : 0), p = v => (c[v] ? c[v].posts : 0);
       total.chat += n('chat'); total.messages += p('chat'); total.doc += n('doc'); total.memory += p('memory'); total.instructions += p('instructions');
       return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), file: x.file ? { url: pathOf(x.file.url), bytes: x.file.bytes } : null }; });
-    const K = await ai.brief.kinds().catch(() => ({}));
     return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total,
-      kinds: Object.fromEntries(Object.entries(K).map(([key, u]) => [key, { handle: u.handle, name: u.name }])),
       limits: { day: await capOf(me), left: await leftToday(me), turns: MOST.turns, piece: MOST.piece, body: MOST.body, items: MOST.items, ids: MOST.ids } };
   }
   // how many conversations a member has brought in: the number beside My Data in the left menu
@@ -256,7 +254,6 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     const msgs = list.map(m => ({ r: m && m.r === 'a' && kind === 'chat' ? 'a' : 'u', t: whole(m && m.t).trim() })).filter(m => m.t);
     if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanANoteHolds', "{A message} is longer than {a note} holds"));
     const blind = blindOf(c.K, me, c.imp.provider, kind, id), began = N(it.at) > 0 && N(it.at) < 4e12 ? Math.floor(N(it.at) / 1000) : 0, listKind = kind === 'memory' || kind === 'instructions';
-    if (listKind && !c.kinds[kind]) throw new Say(Sx('SayTheAIHarnessIsNotSetUpOnThisLedgerYet2382', "The AI harness is not set up on this {ledger} yet"));
     return write(async run => {
       const mine = await mineIds(me, run), root = await rootOf(run, me, mine, kind, blind), leads = root ? root.leads : [];
       const mark = root ? root.mark : KINDS[kind] + ':' + blind + (kind === 'chat' && began ? ':' + began : '');      // (a mark once written is kept as it is: the post goes on, and its link with it)
@@ -270,7 +267,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
       if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayNotesADayTheRestC4nwh', "That is all you can bring in today: {} {notes} a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
       let chains = 0; const made = [];
       for (const m of todo) {
-        const text = messageText(me.id, m.t, { refs: listKind ? [c.kinds[kind].id] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
+        const text = messageText(me.id, m.t, { refs: listKind ? [N(me.id)] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
         const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, as: m.r === 'a' ? c.app.id : undefined, text, language: 'en' });
         if (!res.limited) throw new Error('A note brought in with My Data was not limited to its member');      // never written in the open: the whole change is taken back
         made.push(res.id); chains += res.chains;
@@ -278,7 +275,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
       if (!root && !made.length) return { id, have: 0, wrote: 0 };
       if (root && !made.length) return { id, have: leads.length, wrote: 0 };
       const all = [...leads, ...made], said = saidOf(c, kind, it, all.length);
-      const extra = kind === 'doc' && it.knowledge && c.kinds.knowledge ? [c.kinds.knowledge.id] : [];
+      const extra = kind === 'doc' && it.knowledge ? [N(me.id)] : [];
       const title = oneLine(it.title) || (kind === 'memory' ? Sx('SayWhatRemembered91hs', "What {} remembered", c.name) : kind === 'instructions' ? Sx('SayWhatYouToldToDo7bgd', "What you told {} to do", c.name)
         : /^\d{4}-\d{2}-\d{2}$/.test(String(it.day || '')) ? Sx('SayOn2yf6', "{} on {}", c.name, it.day) : Sx('SayAConversationWith7tdm', "{A conversation} with {}", c.name));
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: root ? root.post : undefined, language: 'en',
@@ -301,8 +298,8 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     mayUse(me);
     await ready();
     const imp = await importOf(me, body && body.import); if (!imp) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
-    const p = await provider(me, imp.provider), K = await keys(), kinds = await ai.brief.kinds().catch(() => ({})), cap = await capOf(me);
-    const c = { imp, K, kinds, cap, app: p && p.app ? p.app : null, name: p && p.app ? p.app.name : Sx('SayAnotherAIService7m2j', "another AI service"), left: await leftToday(me) };
+    const p = await provider(me, imp.provider), K = await keys(), cap = await capOf(me);
+    const c = { imp, K, cap, app: p && p.app ? p.app : null, name: p && p.app ? p.app.name : Sx('SayAnotherAIService7m2j', "another AI service"), left: await leftToday(me) };
     const out = []; let chains = 0, posts = 0;
     for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, MOST.items)) {
       if (!it || typeof it !== 'object') continue;
@@ -454,17 +451,11 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
       messages: rows.map(x => ({ r: isAi.has(N(x.creator)) ? 'a' : 'u', by: isAi.has(N(x.creator)) ? names.get(N(x.creator)) || '' : '', t: wordsOf(x.body), hashtag: x.hashtag })).filter(x => x.t),
       agents: mine.map(a => ({ handle: a.handle, name: a.name, cover: a.cover || '' })) };
   }
-  // What the harness keeps for the member, in words: what they asked AIs to remember, and what they told them to do
+  // What goes with every question of the member's, in words another service can be given: the notes they wrote that name them (context.js)
   async function memory(site, me) {
     mayUse(me);
-    const K = await ai.brief.kinds().catch(() => ({})), out = { memory: [], instructions: [] };
-    for (const kind of ['memory', 'instructions']) {
-      if (!K[kind]) continue;
-      const rows = (await ai.brief.postsOf(me, K[kind], { site }, 300).catch(() => [])).filter(r => r.from === 'own' && N(r.creator) === me.id);
-      const names = await pub.lookup(q, rows.map(r => r.body || ''), []);
-      for (const r of rows) { const t = heldWords(pub.named(String(r.body || ''), names), true); if (t) out[kind].push(t); }
-    }
-    return { ok: true, ...out };
+    const [u] = await context.readSources([N(me.id)], N(me.id)), got = u ? await context.source(u, { me, them: { who: [N(me.id)], limits: '', stop: 0, far: false }, room: MOST.held, asker: true }) : { notes: [] };
+    return { ok: true, memory: got.notes.map(x => heldWords(x.words, true)).filter(Boolean) };
   }
 
   return { BORN, PROVIDERS, MOST, known, state, total, owns, importIds: me => mineIds(me), BROUGHT, broughtAmong, conversation, begin, have, bring, fileKept, fileMay, files, remove, chats, memory, providers, leftToday };

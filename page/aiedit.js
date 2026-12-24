@@ -176,7 +176,7 @@
       const had = new Set(aeRefs(notes[0].was).map(x => x.toLowerCase())), words = notes[0].text.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has(m.toLowerCase()) ? sign + '\u2060' + name : m);
       const line = '@' + ae.data.app + ' ' + [...ae.rounds.slice(0, ae.at + 1).map(x => x.asked), aeNames(r).join(' + ')].filter(Boolean).join(', ').replace(/[@#\s]+/g, ' ').slice(0, 160).trim();
       ae.busy = Tx('SayPublishingYourReply1n4i', "Publishing your {reply}…"); aeDraw();
-      const x = await post('/api/posts', { text: words + '\n' + line + '\n' + replyMark() + tag }).catch(() => null);
+      const x = await post('/api/posts', { text: words + '\n' + line + '\n' + replyMark('') + tag }).catch(() => null);
       if (!d.open || ae.turn !== turn) return; ae.busy = '';
       if (!x || !x.ok) { ae.said = (x && x.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return aeDraw(); }
       d.dataset.dirty = ''; d.close(); toast(Tx('SayPublishedAsYourReplyTo2k92', "Published as your {reply} to #{}", tag), '/' + x.hashtag, '#' + x.hashtag); render();

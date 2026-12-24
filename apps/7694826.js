@@ -10,8 +10,8 @@
 //   an agent           a user: its name, its picture, and what it is for (its description, told to the model as its role)
 //   @AgentModel        a hidden type of link: from an agent to the AI app, or the one version of it, that answers as it.
 //                      With none, its maker's Default AI answers (apps/3895805.js)
-//   its context        the posts of its maker that mention @AIInstructions, @AISkills, @AIMemory or @AIKnowledge and name
-//                      the agent. They are told when the agent answers, and to no other answer (brief.js)
+//   its skills         the notes of its maker that reference @Skill and the agent: how it answers and what it knows. They are told
+//                      when the agent answers (context.js). Any other note that names it asks it something
 //   @AgentConnections  a hidden type of link: from an agent to a connection of its maker's it may use, one for each. With a link
 //                      to @Connections, the list of all of them, it may use those alone; without, whichever its member may
 //   @AIAgentBudget     a hidden type of link: from its maker to the agent, its value the most the answers written as it may cost
@@ -92,7 +92,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     const all = await usable(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
     const [r] = await q(`SELECT m.user_in FROM mench.links m WHERE m.user_in = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL AND (m.post_in = ANY($4::bigint[])
-      OR m.post_in IN (SELECT l.post_out FROM mench.links l WHERE l.post_in = $1 AND l.post_out IS NOT NULL AND l.type = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL)) ORDER BY m.id LIMIT 1`, [postId, all.map(a => a.id), [31834, 42337, 1734047], wholes]);
+      OR m.post_in IN (SELECT l.post_out FROM mench.links l WHERE l.post_in = $1 AND l.post_out IS NOT NULL AND l.type = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL)) ORDER BY m.id LIMIT 1`, [postId, all.map(a => a.id), [31834, 1734047], wholes]);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.user_in)) || null : null;
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker. 0 where nobody chose
@@ -197,7 +197,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     return gone.length || more.length ? write(async run => { for (const l of gone) await add(run, site, me.id, VOID, { voids: N(l.id) }); for (const w of more) await add(run, site, me.id, type, w); return gone.length + more.length; }) : 0;
   }
 
-  // What the app shows a member: their agents, each with who answers as it, its notebook, how many posts of context name it, the
+  // What the app shows a member: their agents, each with who answers as it, its notebook, how many skills it has, the
   // connections it may use, what it may spend and the spaces it is shared with; and the agents others share with their spaces
   async function page(site, me) {
     const at = await ids(), named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
@@ -206,7 +206,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     for (const a of all) {
       const own = a.makerId === N(me.id);
       const m = await modelOf(me, a).catch(() => null), nb = await notebookOf(me, a);
-      // its context: their posts that name it and mention one of the kinds of context on a line of its own
+      // its skills: their notes that name it and reference @Skill on a line of its own
       const [c] = kinds.length ? await q(`SELECT count(DISTINCT p.id)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND p.creator = $2
         AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = p.id AND k.user_in = ANY($3::bigint[]) AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '')`, [a.id, a.makerId, kinds]) : [];
       const uses = own ? await usesOf(a) : null, cap = own ? await limitOf(a) : null, shared = own && opens.length ? new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND creator = $3 AND user_out = ANY($4::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [a.id, INCLUDE, me.id, opens.map(t => N(t.id))])).map(r => N(r.user_out))) : new Set();
