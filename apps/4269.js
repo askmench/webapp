@@ -45,7 +45,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (!who && !fresh) return nowhere();                 // not an address at all
     for (const [k, v] of codes) if (v.until < now) codes.delete(k);
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
-    const words = (await legend()).words, called = (words.logincode || {}).name || 'sign-in code';
+    const words = (await legend()).words, called = (words.logincode || {}).name || Sx('SaySignInCode3gs1', "sign-in code");
     // The code's own message is said as the ledger has it, like every text of the server (say.js). Words that lost the code,
     // through a text renamed with no place left for it, would lock everyone out: then it is said as it is written here.
     const withCode = (said, written) => Sx.carrying(said, written, code);

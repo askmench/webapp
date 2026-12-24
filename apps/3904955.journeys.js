@@ -26,7 +26,7 @@ async function trial(pool, work, { most = 6000 } = {}) {
   const ask = (sql, args) => { const next = line.then(() => { if (gone) throw new Error('the trial is over'); return client.query(sql, args); }); line = next.then(() => {}, () => {}); return next; };
   const OWN = { BEGIN: 'SAVEPOINT a_trial', COMMIT: 'RELEASE SAVEPOINT a_trial', ROLLBACK: 'ROLLBACK TO SAVEPOINT a_trial' };      // where a change of its own begins and ends inside this one
   const inside = { release() {}, query: (sql, args) => { const own = typeof sql === 'string' && OWN[sql.trim().toUpperCase()]; return own ? ask(own) : ask(sql, args); } };
-  let end; const late = new Promise((_, stop) => { end = setTimeout(() => stop(new Error('it took longer than ' + most / 1000 + ' seconds')), most); });
+  let end; const late = new Promise((_, stop) => { end = setTimeout(() => stop(new Error(Sx('SayItTookLongerThanSeconds2c69', "it took longer than {} seconds", most / 1000))), most); });
   try {
     await ask('BEGIN'); await ask(`SET LOCAL statement_timeout = '4s'`); await ask(`SET LOCAL lock_timeout = '4s'`);
     return await Promise.race([work({ q: async (sql, args) => (await inside.query(sql, args)).rows, pool: { connect: async () => inside, query: inside.query } }), late]);

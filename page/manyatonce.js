@@ -38,7 +38,7 @@
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
     if (!p) return;
-    if (sel.kind && sel.kind !== p.kind) return toast(Tx('SayPickOnlyOrPressDoneAndStartAgain3bsd', "Pick {} only, or press {[Done]} and start again", sel.kind));
+    if (sel.kind && sel.kind !== p.kind) return toast(sel.kind === 'users' ? Tx('SayPickSourcesOnlyOrPressDoneAndStartAgain3y5g', "Pick {sources} only, or press {[Done]} and start again") : Tx('SayPickNotesOnlyOrPressDoneAndStartAgain6i8p', "Pick {notes} only, or press {[Done]} and start again"));
     if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();
@@ -50,9 +50,9 @@
     const a = bulkOf().find(x => String(x.id) === e.target.value), count = sel.items.size;
     e.target.value = '';
     if (!a || !count) return;
-    const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? 'links' : sel.kind;
+    const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? (count === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", n(count))) : sel.kind === 'users' ? (count === 1 ? Hx('Say1Source1uiw', "1 {source}") : Hx('SaySources1r0x', "{} {sources}", n(count))) : count === 1 ? Hx('Say1Note43ly', "1 {note}") : Hx('SayNotes6vfv', "{} {notes}", n(count));
     dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
-      '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the {ledger} keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each {link} is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
+      '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + what + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the {ledger} keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each {link} is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
       + a.ask.map(k => fl('bk_' + k, askOf(k)[0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(askOf(k)[1]))).join('')
       + (removes ? fl('bk_confirm', Tx('SayTypeToGoOn7ja6', "Type {} to go on", count), '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
       + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });

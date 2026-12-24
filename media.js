@@ -389,7 +389,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
     Object.assign(tried, { ok: null, at: null, where: '', why: '', off: '' });
-    if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no Amazon Web Services connection with a file bucket serves this site'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site')); }
+    if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: Sx('SayALocalFolder1z0y', "a local folder") }); else tried.off = Sx('SayNoAmazonWebServicesConnectionWithAFileBucket44f7', "no {Amazon Web Services} {connection} with a file bucket serves this {site}"); return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site')); }
     const { bucket, region, via } = at();
     tried.where = bucket + ' (' + region + '), through @' + via;
     const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';

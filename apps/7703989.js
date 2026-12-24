@@ -41,6 +41,7 @@ function closing(x) {
   if (x.state === 'ended') return ['Cancelled', Sx('SayItsStayEndedOnWhileItWasStillOnTheMultiUnit6lfn', "Its stay ended on {} while it was still on the {multi-unit}.", x.out || '')];
   return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The {reservation} is no longer brought in from its {PMS}.")];
 }
+const became = x => x.state === 'assigned' ? Sx('SayAssigned1gna', "assigned") : x.state === 'cancelled' ? Sx('SayCancelled6u8f', "cancelled") : x.state === 'ended' ? Sx('SayEnded9shx', "ended") : Sx('SayGone8lmf', "gone");
 
 module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
   const Say = pub.Say;
@@ -118,7 +119,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
       if (!tag || !state || ['Finished', 'Cancelled'].includes(state)) continue;
       const [to, why] = closing(x);
       try { await tasks.comment(site, me, { task: tag, text: why }); await tasks.setState(site, me, { task: tag, state: to }); report.closed.push({ hashtag: tag, state: to, booking: x.h || '' }); }
-      catch (e) { report.notes.push(Sx('SayWasNot8v78', "#{} was not {}: {}", tag, to.toLowerCase(), String(e && e.message || e).slice(0, 100))); }
+      catch (e) { report.notes.push(to === 'Finished' ? Sx('SayWasNotSetToFinished9ruc', "#{} was not set to {Finished}: {}", tag, String(e && e.message || e).slice(0, 100)) : Sx('SayWasNotSetToCancelled689s', "#{} was not set to {Cancelled}: {}", tag, String(e && e.message || e).slice(0, 100))); }
     }
     const fields = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.list, k.due].filter(Boolean)])).map(u => [N(u.id), u.handle]));
     const listH = fields.get(k.list) || 'Unassigned', dueH = fields.get(k.due) || 'DueDate';
@@ -151,9 +152,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
       if (r.trouble) return { found: [], trouble: r.trouble };
       const found = [];
       if (r.placed.length) found.push(Sx('SayReservationsParkedOnAMultiUnitAndPlacedUnder8x0k', "{Reservations} parked on {a multi-unit} and placed under {@Unassigned}: {}", r.placed.map(x => x.code || x.h).join(', ')));
-      if (r.taken.length) found.push(Sx('SayTakenOffUnassigned2wy9', "Taken off {@Unassigned}: {}", r.taken.map(x => (x.code || x.h || x.id) + ' (' + x.state + ')').join(', ')));
+      if (r.taken.length) found.push(Sx('SayTakenOffUnassigned2wy9', "Taken off {@Unassigned}: {}", r.taken.map(x => (x.code || x.h || x.id) + ' (' + became(x) + ')').join(', ')));
       if (r.tasks.length) found.push(Sx('SayTasksMade231h', "{Tasks} made: {}", r.tasks.map(t => '#' + t.hashtag).join(', ')));
-      if (r.closed.length) found.push(Sx('SayTasksClosed155c', "{Tasks} closed: {}", r.closed.map(t => '#' + t.hashtag + ' ' + t.state.toLowerCase()).join(', ')));
+      if (r.closed.length) found.push(Sx('SayTasksClosed155c', "{Tasks} closed: {}", r.closed.map(t => t.state === 'Finished' ? Sx('SayFinished7g44', "#{} ({Finished})", t.hashtag) : Sx('SayCancelled2bgh', "#{} ({Cancelled})", t.hashtag)).join(', ')));
       return { found, trouble: r.notes.slice(0, 6) };
     } catch (e) { return { found: [], trouble: [Sx('SayTheUnassignedReservationsWereNotChecked9wpg', "the unassigned {reservations} were not checked: {}", String(e && e.message || e).slice(0, 160))] }; }
   }

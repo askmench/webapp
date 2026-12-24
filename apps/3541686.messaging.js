@@ -190,7 +190,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (driver === 'twilio') {
       if (text.length > 1600) throw new Say(Sx('SayATextIs1600CharactersAtMost2li7', "A text is 1,600 characters at most"));
       const mine = (await ask(() => client.numbers())).find(n => T.addr(n.phone_number) === our);
-      if (!mine) throw new Say(Sx('SayIsNotOneOfThisAccountsNumbers8r23', "{} is not one of this account's numbers", our || 'That'));
+      if (!mine) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
       if (!their || their === our) throw new Say(Sx('SayThisConversationHasNoNumberToWriteTo', "This {conversation} has no number to write to"));
       const m = await ask(() => client.send({ from: our, to: their, body: text }));
       if (!m || !m.sid) throw new Say(Sx('SayTwilioDidNotSayItTookTheText', "{Twilio} did not say it took the text"));
@@ -204,7 +204,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     // WhatsApp: plain words, to someone who wrote in the last day. WhatsApp says so itself when it is later than that
     if (text.length > 4000) throw new Say(Sx('SayAWhatsAppMessageIs4000CharactersAtMost3tzt', "{A WhatsApp} {message} is 4,000 characters at most"));
     const num = (await ask(() => client.numbers())).map(W.number).filter(Boolean).find(n => n.id === our);
-    if (!num) throw new Say(Sx('SayIsNotOneOfThisAccountsNumbers8r23', "{} is not one of this account's numbers", our || 'That'));
+    if (!num) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
     if (!their && !wa) throw new Say(Sx('SayThisConversationHasNobodyToWriteTo', "This {conversation} has nobody to write to"));
     const got = await ask(() => client.send({ from: num.at.id, to: their, wa, body: text }));
     await writeChat(r.conn.id, { id: num.at.id + ':' + (W.phoneOf(their) || wa), our, their, wa, name, msgs: [{ id: got.id, at: now(), side: 'out', words: text, by: { user: me.id }, who: who.name || who.handle || '' }] });
@@ -250,7 +250,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     await maySend(t.r.conn.id, 'PMSTexts');
     if (!rung(me.id, 30)) throw new Say(Sx('SayThatIsALotOfCallsInOneHourTryAgainALittleLat783x', "That is a lot of calls in one hour. Try again a little later"));
     const client = await ask(() => pms.clientFor(t.r.conn.id)), mine = (await ask(() => client.numbers())).find(n => T.addr(n.phone_number) === our);
-    if (!mine) throw new Say(Sx('SayIsNotOneOfThisAccountsNumbers8r23', "{} is not one of this account's numbers", our || 'That'));
+    if (!mine) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
     const c = await ask(() => client.ring({ from: our, first: my, then: to }));
     if (!c || !c.sid) throw new Say(Sx('SayTwilioDidNotSayItPlacedTheCall', "{Twilio} did not say it placed the call"));
     // told in the thread when it has ended: the leg that rang the other side is the call, written in the name of whoever made it

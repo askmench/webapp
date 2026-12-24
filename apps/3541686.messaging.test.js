@@ -187,7 +187,7 @@ const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
     // a new text: through a number of the account, to a number with its country's code
     const fresh = world();
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: OUR, to: '555', text: 'Hi' }), /with its country code/);
-    await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: '+19990001111', to: '+1 250 555 0177', text: 'Hi' }), /not one of this account's numbers/);
+    await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: '+19990001111', to: '+1 250 555 0177', text: 'Hi' }), /is not one of this account's/);
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'WaTest', from: WA, to: '+12505550177', text: 'Hi' }), /Choose one of your phone connections/);
     await fresh.m.send({}, ME, { connection: 'TwilioTest', from: OUR, to: '(250) 555-0177', text: 'Hi' });
     assert.deepStrictEqual(fresh.tw.sent, [{ from: OUR, to: '+12505550177', body: 'Hi' }]);

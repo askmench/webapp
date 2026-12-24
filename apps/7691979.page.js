@@ -20,7 +20,7 @@
   const tmMade = t => '<small class="tmmade">' + esc(Tx('SayMadeOnMench2v0u', "Made on {Mench} {}", tmStamp(t.time))) + (t.author ? ' · ' + esc(t.author.name) : '') + '</small>';
   // a task: its title, a press away; its state; when it starts and is due; who it is given to; when it was made
   const tmTask = t => '<div class="tmtask"><a href="' + esc(taskHref(t.hashtag)) + '" data-tmtask="' + esc(t.hashtag) + '">' + icon('list-check') + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></a>'
-    + '<small><i class="tmts s-' + esc(low(t.state)) + '">' + esc(t.state) + '</i>' + (t.start || t.due ? ' ' + esc([tmHm(t.start), tmHm(t.due)].filter(Boolean).join('–')) : '') + '</small>'
+    + '<small><i class="tmts s-' + esc(low(t.state)) + '">' + esc(W(t.state)) + '</i>' + (t.start || t.due ? ' ' + esc([tmHm(t.start), tmHm(t.due)].filter(Boolean).join('–')) : '') + '</small>'
     + (t.people && t.people.length ? '<small class="dim">' + esc(t.people.map(p => p.name).join(', ')) + '</small>' : '') + tmMade(t) + '</div>';
   // the chips narrow the checkouts; Needs a look and the search narrow the changed tasks below them too
   const tmFits = (x, below) => {

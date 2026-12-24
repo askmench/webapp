@@ -23,7 +23,7 @@
   }
   function unaRow(x) {
     const nights = unaNights(x.in, x.out), soon = x.in && unaNights(new Date().toLocaleDateString('en-CA'), x.in) <= 1;
-    const task = x.task ? '<a class="unatask" href="/tasks?task=' + esc(x.task.hashtag) + '"><span class="unast s-' + esc(low(x.task.state)) + '">' + esc(x.task.state) + '</span>' + (x.task.people && x.task.people.length ? '<small>' + esc(x.task.people.join(', ')) + '</small>' : '') + '</a>'
+    const task = x.task ? '<a class="unatask" href="/tasks?task=' + esc(x.task.hashtag) + '"><span class="unast s-' + esc(low(x.task.state)) + '">' + esc(W(x.task.state)) + '</span>' + (x.task.people && x.task.people.length ? '<small>' + esc(x.task.people.join(', ')) + '</small>' : '') + '</a>'
       : x.since !== undefined ? '<span class="dim unatask">' + Hx('SayNoTaskYet', "No {task} yet") + '</span>' : '';
     return '<li class="unarow' + (soon ? ' soon' : '') + '">'
       + '<button type="button" class="unaguest" data-pfbook="' + esc(x.h) + '" title="' + esc(Tx('SayOpenTheReservation', "Open the {reservation}")) + '"><b>' + esc(x.guest || x.code || x.h) + '</b><small>' + esc([x.code, x.channel, x.guests ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · ')) + '</small></button>'

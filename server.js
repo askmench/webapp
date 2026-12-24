@@ -2016,7 +2016,7 @@ function healthGet(path, { host, method = 'GET', body, api, me = null, port = PO
         resolve({ status: res.statusCode, type, bytes: size, ms: Date.now() - t, text: /html/.test(type) ? text : '', data: said, location: String(res.headers.location || '') });
       });
     });
-    r.setTimeout(5000, () => r.destroy(new Error('no answer in five seconds')));
+    r.setTimeout(5000, () => r.destroy(new Error(Sx('SayNoAnswerInFiveSeconds0gv2', "no answer in five seconds"))));
     r.on('error', e => resolve({ status: 0, error: e.message, ms: Date.now() - t }));
     if (data) r.write(data);
     r.end();
@@ -2346,7 +2346,7 @@ const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.ha
    menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
    pins or widget choices they saved before stay on the ledger and are not applied while this holds. */
 async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
-const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only {members} who hold {} customize the {left menu}", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
+const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldIdeationCustomizeThe9la1', "For now, only {members} who hold {Ideation} customize the {left menu}");
 async function menuWhole(site, me) {
   if (!(await customizes(me))) return { own: null, pins: [] };
   const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });

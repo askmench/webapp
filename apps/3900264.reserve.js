@@ -161,7 +161,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       if (e.kind === 'network') throw new Say(Sx('SayDidNotAnswerLookThereBeforeYouTryAgainTheRes4l6y', "{} did not answer. Look there before you try again: the {reservation} may have been made", way.app));
       throw new Say(e.said ? Sx('SayDidNotMakeIt4m1o', "{} did not make it: {}", way.app, e.said)
         : e.status === 401 || e.status === 409 ? Sx('SayDeclinedItTheseNightsAreTakenThereOrTheListi4eff', "{} declined it: these nights are taken there, or the {listing}'s terms do not allow this stay", way.app)
-        : Sx('SayDidNotMakeItItAnswered7o5x', "{} did not make it (it answered {})", way.app, e.status || e.kind));
+        : e.status ? Sx('SayDidNotMakeItItAnswered7o5x', "{} did not make it (it answered {})", way.app, e.status) : Sx('SayDidNotMakeIt8hc1', "{} did not make it", way.app));
     } finally { making.delete(me.id); }
     if (!got || !got.id) throw new Say(Sx('SayAnsweredWithoutSayingWhatItMadeLookThereBefo39xv', "{} answered without saying what it made. Look there before you try again", way.app));
     log('[reserve] member ' + me.id + ' made ' + (kind === 'guest' ? 'a booking' : kind === 'family' ? "an owner's friends and family stay" : "an owner's stay") + ' through connection ' + way.id + ' (@' + way.handle + '): ' + (got.code || got.id) + ', ' + (got.status || seen.status) + ', ' + seen.nights + ' nights from ' + seen.in + (seen.from ? ', like #' + seen.from.code : ''));
