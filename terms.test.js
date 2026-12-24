@@ -54,6 +54,11 @@ test('every term the site says is one the code knows, and each text says its ter
   const want = words.want(words.sources(__dirname)), odd = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))].filter(k => !terms.bornOf(k));
   assert.deepStrictEqual(odd, []); assert.deepStrictEqual(want.split || [], []);
 });
+test('the article of a term stands inside its braces, since a new word may need the other one', () => {
+  assert.strictEqual(terms.say('A source', () => 'Entities'), 'An entity'); assert.strictEqual(terms.say('an AI model', () => 'Models'), 'a model');
+  const outside = words.want(words.sources(__dirname)).words.map(w => w.text).filter(t => /(?<![A-Za-z0-9{])[Aa]n? \**\{[A-Za-z]/.test(t));
+  assert.deepStrictEqual(outside, []);
+});
 test('what the tray lays says its terms too, at any depth, and a value a skill fills in is none', () => {
   const laid = { sources: [{ bio: 'What is kept to {a space}', under: [['X', 1, 'follow']] }], skills: [{ words: '{{source}} of {a space}: {{each notes}}{{note}}{{end}}' }], by: '', n: 3, none: null };
   assert.deepStrictEqual(terms.keysIn(JSON.stringify(laid)), ['a space', 'a space']);

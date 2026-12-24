@@ -80,13 +80,13 @@
   function ctxAdd(d) {
     const u = d.user; if (!d.signedIn || d.told.machine) return '';
     const space = u.space ? '<option value=";@' + esc(u.handle) + '">' + esc(u.name) + '</option>' : '';
-    return '<form class="ctxadd" data-ctxremember novalidate><label for="ctxrem">' + Hx('SayRememberThat', "Remember that") + '</label><input class="field" id="ctxrem" name="text" maxlength="1200" autocomplete="off" placeholder="' + (u.you ? Hx('SayIWantShortAnswersInPlainWords3xkv', "I want short answers, in plain words") : Hx('SayWhatAnAIModelShouldKnowOf86em', "What an {AI model} should know of {}", esc(u.name))) + '">'
+    return '<form class="ctxadd" data-ctxremember novalidate><label for="ctxrem">' + Hx('SayRememberThat', "Remember that") + '</label><input class="field" id="ctxrem" name="text" maxlength="1200" autocomplete="off" placeholder="' + (u.you ? Hx('SayIWantShortAnswersInPlainWords3xkv', "I want short answers, in plain words") : Hx('SayWhatAnAIModelShouldKnowOf86em', "What {an AI model} should know of {}", esc(u.name))) + '">'
       + '<select class="field" name="who" aria-label="' + esc(W('WhoCanReadIt')) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>'
       + '<button class="btn">' + Hx('SayRemember', "Remember") + '</button></form>';
   }
   // which source something added is about: the member, a project of theirs, or the source whose Context it was opened from (`list`: as the server says them)
   const ctxAbout = (list, now) => fl('ctxabout', Tx('SayWhatItIsAbout', "What it is about"), '<select class="field" id="ctxabout" name="about">' + (list || []).map((x, i) => '<option value="' + esc(x.handle) + '"' + ((now ? now.toLowerCase() === x.handle.toLowerCase() : !i) ? ' selected' : '') + '>' + esc(x.name) + (x.you ? ' (' + Hx('SayYou8pmq', "you") + ')' : '') + '</option>').join('') + '</select>',
-    Hx('SayAnAIModelIsToldItWhenANoteReferencesThisSour9mfd', "An {AI model} is told it when {a note} references this {source}. What is about you goes with every question of yours."));
+    Hx('SayAnAIModelIsToldItWhenANoteReferencesThisSour9mfd', "{An AI model} is told it when {a note} references this {source}. What is about you goes with every question of yours."));
   const ctxFrom = () => new URLSearchParams(location.search).get('of') || '';      // the source whose Context a page was opened from
   const ctxMore = d => { const u = d.user; if (!d.signedIn || d.told.machine) return '';
     const go = (view, ic, words, own) => '<a class="ctxgo2" href="' + urlOf(view) + (own ? '' : '?of=' + encodeURIComponent(u.handle)) + '">' + icon(ic) + '<span>' + words + '</span></a>';
@@ -102,7 +102,7 @@
   }
   // what goes with every question of the member's own
   const ctxEvery = d => !d.every ? '' : '<section class="ctxevery"><h2 class="sec"><span>' + Hx('SayGoesWithEveryQuestionOfYours', "Goes with every question of yours") + '</span><b>' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(d.every.tokens || 0)) + '</b></h2>'
-    + (d.every.notes.length ? '<ul class="ctxl">' + d.every.notes.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayYourNameAndWhatYourProfileSaysOfYouANoteOfYo65re', "Your name and what your {profile} says of you. A {note} of yours with your {handle} on a line of its own goes with it: add the first above.") + '</p>') + '</section>';
+    + (d.every.notes.length ? '<ul class="ctxl">' + d.every.notes.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayYourNameAndWhatYourProfileSaysOfYouANoteOfYo65re', "Your name and what your {profile} says of you. {A note} of yours with your {handle} on a line of its own goes with it: add the first above.") + '</p>') + '</section>';
   function ctxSource(d) {
     const u = d.user, seen = new Set(((d.every || {}).notes || []).map(r => r.post)), rest = d.every ? { ...d, notes: d.notes.filter(r => !seen.has(r.post)), count: Math.max(0, d.count - seen.size), here: Math.max(0, d.here - d.notes.filter(r => seen.has(r.post)).length) } : d;
     return ctxAdd(d) + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenANoteReferencesYou', "Told when {a note} references you") : Hx('SayToldWhenANoteReferences1esx', "Told when {a note} references {}", esc(u.name))) + ctxNotes(rest) + ctxMore(d) + ctxOptimize(d);

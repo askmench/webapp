@@ -36,7 +36,7 @@
     return '<div class="spvmore">' + (r.asks.length ? '<ul class="spvl">' + r.asks.map(ask).join('') + '</ul>' : '')
       + (r.runs.length ? '<p class="say">' + Hx('SayThisNoteSetsOffWhichChoosesItsModelsAsItRuns4jil', "This {note} sets off {}, which chooses its {models} as it runs: they are not listed or costed here.", names(r.runs)) + '</p>' : '') + (r.more.length ? '<p class="say dim">' + Hx('SayItAlsoAsksForWhatThatAddsIsNotCountedHere2j8m', "It also asks for {}: what that adds is not counted here.", names(r.more)) + '</p>' : '')
       + '<ul class="spvp">' + r.parts.map(p => '<li><span>' + part(p) + closed(p) + '</span><span class="dim">' + Hx('SayTokens9dz0', "~{} tokens", esc(tok(p.tokens !== undefined ? p.tokens : Math.ceil((p.chars || 0) / 4)))) + '</span></li>').join('') + '</ul>'
-      + '<p class="dim small">' + Hx('SayASourceThisNoteReferencesBringsTheNotesAbout4j58', "A {source} this {note} references brings the {notes} about it. To leave one out, take its reference out of the words. A cost is the list price of the {model}, with an answer of its usual length.") + '</p></div>';
+      + '<p class="dim small">' + Hx('SayASourceThisNoteReferencesBringsTheNotesAbout4j58', "{A source} this {note} references brings the {notes} about it. To leave one out, take its reference out of the words. A cost is the list price of the {model}, with an answer of its usual length.") + '</p></div>';
   }
   async function spvRead() {
     const key = spvKey(), mine = ++spv.turn; if (!key) return; spv.key = key;

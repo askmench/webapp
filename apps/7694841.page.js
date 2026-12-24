@@ -4,7 +4,7 @@
   const cv = { data: null, tried: null, ask: '', key: '' };                 // key: the app whose setting is shown, '' for every app
   // the lines that wait, each with the source it would be about
   const cvWaits = d => !d.waits.length ? '' : '<section class="agnew"><h2 class="sec"><span>' + Hx('SayWaitForYourYes', "Wait for your yes") + '</span><b>' + n(d.waits.length) + '</b></h2><ul class="ctxl">'
-    + d.waits.map(w => '<li class="ctxr"><span class="ctxt"><a href="/' + esc(w.post) + '">' + esc(w.text) + '</a><small class="dim">' + (w.of ? Hx('SayAbout4p3r', "about {}", '<a class="u" href="/@' + esc(w.of.handle) + '">' + esc(w.of.name) + '</a>') : Hx('SayAboutASourceThatIsGone67op', "about a {source} that is gone")) + '</small></span>'
+    + d.waits.map(w => '<li class="ctxr"><span class="ctxt"><a href="/' + esc(w.post) + '">' + esc(w.text) + '</a><small class="dim">' + (w.of ? Hx('SayAbout4p3r', "about {}", '<a class="u" href="/@' + esc(w.of.handle) + '">' + esc(w.of.name) + '</a>') : Hx('SayAboutASourceThatIsGone67op', "about {a source} that is gone")) + '</small></span>'
       + '<span class="cvyn">' + (w.of ? '<button type="button" class="btn small" data-cvyes="' + esc(w.post) + '">' + Hx('SayKeep', "Keep") + '</button>' : '') + '<button type="button" class="btn small line" data-cvno="' + esc(w.post) + '">' + Hx('SayNo', "No") + '</button></span></li>').join('') + '</ul></section>';
   function cvHtml(d) {
     const mcp = location.origin + '/mcp', t = cv.tried, one = d.apps.find(x => x.id === d.at), theirs = !!one && !d.own;      // theirs: one app, given what every app is

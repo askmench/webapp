@@ -20,7 +20,7 @@
     : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAWordFileDo4u72', "That is not a kind of file this reads: a PDF, a Word file (.docx), a text file or a page of HTML");
   // who may read it: only its member, everyone, or a space of theirs
   const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.spaces.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
-    Hx('SayAnAIModelIsToldItOnlyWhereEverybodyWhoWillRe293f', "An {AI model} is told it only where everybody who will read the answer may read it too."));
+    Hx('SayAnAIModelIsToldItOnlyWhereEverybodyWhoWillRe293f', "{An AI model} is told it only where everybody who will read the answer may read it too."));
   // a repository, before anything of it is kept: which of its folders, and who may read it
   function ksRepo(p, d) {
     const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + '), ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4)));
