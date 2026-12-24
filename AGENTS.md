@@ -226,6 +226,8 @@ today. So renaming one source changes it everywhere, and the code never knows: i
 - `node tools/words.js --write` puts the braces in a new text of the page and `--fix` in one of the server; `node tools/words.js` fails where a term
   stands bare. It leaves the words that mean something else as often as not (a link to a page, to reply) to whoever writes the text.
 - Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it.
+- What a sentence is handed is a word too. A key of the code is never shown: `W(t.state)` says a state by its name, and a text each stands for
+  `'users'` or `'stopped'`.
 - A name or a description laid in `tray.js` says a term in braces too, and is written on the ledger with the word of that day.
 - What the server writes itself is a text too: the description of a source it makes, the title of a note, the lines of an email, what a loop did.
 
