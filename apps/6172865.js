@@ -24,6 +24,7 @@
 //
 // This file is the keeping of them, with nothing of the server in it: server.js says what each job does.
 'use strict';
+const Sx = require('../say');                                  // what a turn that is kept says: Background View shows it
 
 // What Background View reads of the ledger, by the handles they were born with: the app and the list of its jobs, the two
 // hidden types of link it writes, and its three buttons. A job is found by the key it was added with (server.js)
@@ -88,7 +89,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
       note(j, e);
       // kept on the ledger: a failure (the first of a row), the turn that works again, one run by hand, and what the job asks to be kept
       if ((e.state === 'failed' && j.row === 1) || mended || by || e.keep) {
-        const kept = mended && e.state === 'none' ? { ...e, said: 'works again, after ' + mended + (mended === 1 ? ' turn' : ' turns') + ' that failed' } : e;
+        const kept = mended && e.state === 'none' ? { ...e, said: mended === 1 ? Sx('SayWorksAgainAfter1TurnThatFailed1vmr', "works again, after 1 turn that failed") : Sx('SayWorksAgainAfterTurnsThatFailed33xt', "works again, after {} turns that failed", mended) } : e;
         await Promise.resolve(record(j, kept, by || null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on the ledger: ' + quiet(err)));
       }
       return e;

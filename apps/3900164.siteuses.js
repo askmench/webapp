@@ -56,11 +56,11 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = a
   // An administrator sets the site they are on to use a connection, or takes that back. `from`: the number texts go out from.
   async function set(site, me, { connection, on = true, from = '' } = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!admins.has(N(me.id))) throw new Refuse(Sx('SayWhichConnectionASiteUsesIsAnAdministratorsTo6kps', "Which {connection} a site uses is {an administrator}'s to say"));
+    if (!admins.has(N(me.id))) throw new Refuse(Sx('SayWhichConnectionASiteUsesIsAnAdministratorsTo6kps', "Which {connection} {a site} uses is {an administrator}'s to say"));
     const want = String(connection || '').replace(/^@/, '').toLowerCase(); await fresh();      // a connection made a moment ago is known: it is assigned to the home space as it is made
     let found = null, app = '';
     for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
-    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService8wyc', "A site uses {a connection} of Twilio, Amazon Web Services, PayPal or GIPHY that {an administrator} made and that belongs to {a space}"));
+    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService8wyc', "{A site} uses {a connection} of {Twilio}, {Amazon Web Services}, {PayPal} or {GIPHY} that {an administrator} made and that belongs to {a space}"));
     // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
     const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));

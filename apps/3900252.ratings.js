@@ -47,30 +47,8 @@ function scoreFits(value, s) {
 }
 
 /* ---------- the patterns ----------
-   What a rating is mapped to: the users the ledger places under @RatingPatterns (registry.js writes these once; a user
-   placed there later is offered to the AI like the rest, by its name and what it says of itself). */
-const PATTERNS = [
-  ['Cleanliness', 'Cleanliness', 'How clean the place was on arrival: floors, bathroom, kitchen, linens, dust, hair, stains, bins.'],
-  ['CheckIn', 'Check-in and access', 'Getting in and out: instructions, codes, keys, locks, timing, early check-in, late check-out, finding the entrance.'],
-  ['Communication', 'Communication', 'How fast and how well the host answered, before and during the stay.'],
-  ['Accuracy', 'Listing accuracy', 'Whether the place matched its photos and description: size, beds, view, what was promised.'],
-  ['Maintenance', 'Things broken', 'Anything that did not work or was damaged: appliances, plumbing, lights, doors, furniture.'],
-  ['Amenities', 'Amenities and supplies', 'What was missing or ran out: towels, toiletries, kitchenware, coffee, paper, hangers, extra bedding.'],
-  ['Comfort', 'Beds and comfort', 'Mattress, pillows, bedding, sofa bed, seating, room to rest.'],
-  ['Temperature', 'Heating, cooling and hot water', 'Too hot, too cold, air conditioning, heating, hot water that ran out.'],
-  ['Noise', 'Noise', 'Street, neighbours, building works, thin walls, appliances that hum.'],
-  ['Wifi', 'Wi-Fi and TV', 'Internet speed and drops, passwords, streaming, remote controls.'],
-  ['Smell', 'Smells and air', 'Smoke, damp, mould, drains, cooking smells, stale air.'],
-  ['Pests', 'Pests', 'Insects, rodents, or signs of them.'],
-  ['Safety', 'Safety and security', 'Locks, lighting, the building, the street at night, alarms, strangers.'],
-  ['Parking', 'Parking and getting there', 'Parking, the lift, stairs, luggage, transit, finding the building.'],
-  ['Location', 'Location', 'The neighbourhood and what is near: shops, sights, transit, the view.'],
-  ['Value', 'Value for money', 'The price against what was received: fees, deposits, refunds.'],
-  ['Hospitality', 'Host and welcome', 'Kindness, flexibility, help given, welcome touches, how a problem was handled.'],
-  ['Rules', 'House rules and policies', 'Rules, cancellations, extra charges, check-out chores, what was allowed.'],
-  ['Overall', 'The stay as a whole', 'General praise or disappointment with no particular cause named.'],
-  ['NoReason', 'No reason given', 'A rating below 10 whose guest said nothing about why.']
-].map(([key, name, about]) => ({ key: key.toLowerCase(), handle: 'Pattern' + key, name, about }));
+   What a rating is mapped to: the users the ledger places under @RatingPatterns, each offered to the AI by its name and what it says
+   of itself. Two of them need no cause: no reason given, and the stay as a whole. */
 const NO_REASON = 'noreason', OVERALL = 'overall';
 // the key a pattern goes by when an AI is asked: what it was born as, without "Pattern"
 const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, '');
@@ -80,7 +58,7 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
    with no words needs no AI: a 10 says nothing to do, and one below 10 is mapped to "No reason given" with the one task
    there is, to ask the guest. */
 const MOST = { batch: 8, reasons: 4, tasks: 3, title: 90, what: 320, why: 120, words: 1500 };
-const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW1uc5', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the booking site, thank them, and ask what one thing would have made it a 10. Note the answer on this rating so it can be mapped.", rating);
+const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW6vmh', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the {channel}, thank them, and ask what one thing would have made it a 10. Note the answer on this {rating} so it can be mapped.", rating);
 const needsAI = row => !!String(row.words || '').trim();
 // what a rating with no words comes to, with no AI asked: null when there is nothing to do (a 10)
 const silent = row => row.value >= 10 ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE(), what: ASK_WHAT(row.value) }] };
@@ -115,7 +93,7 @@ function answer(text, batch, patterns) {
       tasks.push({ pattern: p, title, what });
     }
     if (!reasons.length) reasons.push(row.value >= 10 ? { pattern: OVERALL, feel: 1, why: Sx('SayA10WithNothingParticularNamed2tld', "A 10 with nothing particular named") } : { pattern: tasks[0] ? tasks[0].pattern : NO_REASON, feel: -1, why: Sx('SayRatedOutOf10TheWordsNameNoClearCause6tn1', "Rated {} out of 10; the words name no clear cause", row.value) });
-    if (row.value < 10 && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE(), what: Sx('SayTheyRatedTheStayOutOf10AndTheirWordsDoNotSay3z5g', "They rated the stay {} out of 10 and their words do not say what cost the points. Message them through the booking site and ask what one thing would have made it a 10.", row.value) });
+    if (row.value < 10 && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE(), what: Sx('SayTheyRatedTheStayOutOf10AndTheirWordsDoNotSay00el', "They rated the stay {} out of 10 and their words do not say what cost the points. Message them through the {channel} and ask what one thing would have made it a 10.", row.value) });
     return { reasons, tasks };
   });
 }
@@ -146,4 +124,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { WINDOWS, WINDOW, windowOf, rolling, scoreOf, scoreFits, PATTERNS, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };
+module.exports = { WINDOWS, WINDOW, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

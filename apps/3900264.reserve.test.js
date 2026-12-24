@@ -44,7 +44,7 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
     const theirs = await world({ creator: 2 }).reserve.form(me);
     assert.strictEqual(theirs.can, false); assert.match(theirs.why, /Only the member who made/);
     const cannot = await world({ books: false }).reserve.form(me);
-    assert.strictEqual(cannot.can, false); assert.match(cannot.why, /cannot make a booking from Mench yet/);
+    assert.strictEqual(cannot.can, false); assert.match(cannot.why, /cannot make a reservation from Mench yet/);
   });
 
   await test('nothing is sent until it is confirmed: the first answer is what would be made, with what is already on those nights', async () => {
@@ -53,7 +53,7 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
     const p = r.preview;
     assert.deepStrictEqual([p.kind, p.listing.t, p.nights, p.status, p.guest, p.fare, p.cleaning, p.from.code], ['guest', 'Kits Beach Loft', 4, 'confirmed', { name: 'Dana Lee', h: 'Dana', existing: true }, 800, null, 'HM-1']);
     assert.deepStrictEqual(p.clashes.map(c => c.code), ['HM-1']);
-    assert.ok(p.warnings.some(x => /already holds a booking/.test(x)));
+    assert.ok(p.warnings.some(x => /already holds a reservation/.test(x)));
     const off = (await w.reserve.make(site, me, stay({ listing: 'Gastown', guests: { adults: 2, children: 1 } }))).preview;
     assert.ok(off.warnings.some(x => /Genie is not on/.test(x)) && off.warnings.some(x => /sleeps 2/.test(x)));
   });
@@ -116,7 +116,7 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
   await test('twenty in an hour for one member, and no more', async () => {
     const w = world();
     for (let i = 0; i < 20; i++) await w.reserve.make(site, me, stay({ confirm: true }));
-    await assert.rejects(w.reserve.make(site, me, stay({ confirm: true })), e => e instanceof Say && /a lot of bookings/.test(e.message));
+    await assert.rejects(w.reserve.make(site, me, stay({ confirm: true })), e => e instanceof Say && /a lot of reservations/.test(e.message));
     assert.strictEqual(w.sent.length, 20);
     await w.reserve.make(site, { id: 2 }, stay()).catch(e => assert.ok(e instanceof Refuse));      // another member is counted apart (and here did not make the connection)
   });

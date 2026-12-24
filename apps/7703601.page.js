@@ -10,7 +10,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/supplyorders' + (spo.space ? '?space=' + encodeURIComponent(spo.space) : ''));
     if (!r || !r.ok) return appHead('SupplyOrders') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    if (!r.ready) return appHead('SupplyOrders') + empty(Tx('SayTheSupplyOrderFormIsNotOnThisSiteYet', "The supply order form is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
+    if (!r.ready) return appHead('SupplyOrders') + empty(Tx('SayTheSupplyOrderFormIsNotOnThisSiteYet', "The supply order form is not on this {site} yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
     spo.data = r; spo.space = r.space;
     if (spo.listing) spo.listing = r.listings.find(l => l.h === spo.listing.h) || null;
     if (r.loading || (spo.listing && r.checkouts === false)) setTimeout(() => { if (route()[0] === 'supplyorders' && !spo.busy) render(); }, 4000);
@@ -55,7 +55,7 @@
   function spoOptions(s, r) {
     return s.options.map(o => {
       const day = o.checkout ? (spo.listing ? spo.listing.next : '') : r.today;
-      const sub = o.checkout ? (!spo.listing ? Tx('SayChooseThePropertyFirst', "Choose the property first") : r.checkouts === false || spo.listing.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? spoDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked")) : spoDay(day);
+      const sub = o.checkout ? (!spo.listing ? Tx('SayChooseTheListingFirst', "Choose the {listing} first") : r.checkouts === false || spo.listing.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? spoDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked")) : spoDay(day);
       const off = o.checkout && !day;
       return '<label class="spoopt' + (spo.delivery === o.hashtag && !off ? ' on' : '') + (off ? ' off' : '') + '"><input type="radio" name="spowhen" value="' + esc(o.hashtag) + '"' + (spo.delivery === o.hashtag && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>'
         + '<span><b>' + esc(o.title) + '</b><small>' + esc(sub) + '</small>' + (o.text ? '<small>' + esc(o.text) + '</small>' : '') + '</span></label>';
@@ -73,7 +73,7 @@
     box.hidden = !q.value.trim(); q.setAttribute('aria-expanded', String(!box.hidden));
     spo.hot = found.length ? Math.min(Math.max(spo.hot, 0), found.length - 1) : -1;
     box.innerHTML = found.length ? found.map((l, i) => '<li role="option" id="spoo' + i + '" data-spol="' + esc(l.h) + '"' + (i === spo.hot ? ' aria-selected="true" class="hot"' : '') + '><b>' + esc(l.t) + '</b><small>' + esc([l.address, l.parent].filter(Boolean).join(' · ')) + '</small></li>').join('')
-      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} Genie is on for fits") + '</li>';
+      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} {Genie} is on for fits") + '</li>';
     if (spo.hot >= 0) q.setAttribute('aria-activedescendant', 'spoo' + spo.hot); else q.removeAttribute('aria-activedescendant');
   }
   function spoRedrawWhen() {
@@ -100,7 +100,7 @@
     if (spo.busy) return;
     const r = spo.data, custom = (($('spocustom') || {}).value || '').trim();
     spo.custom = custom;
-    const miss = !spo.listing ? Tx('SayChooseTheProperty', "Choose the property") : !spo.delivery ? Tx('SayChooseWhenItShouldBeDelivered', "Choose when it should be delivered")
+    const miss = !spo.listing ? Tx('SayChooseTheListing', "Choose the {listing}") : !spo.delivery ? Tx('SayChooseWhenItShouldBeDelivered', "Choose when it should be delivered")
       : !spoTotal() && !custom ? Tx('SayEnterHowManyOfAtLeastOneItemOrWriteACustomOr62n9', "Enter how many of at least one item, or write a custom order") : '';
     if (miss) return spoSay(esc(miss), true);
     spo.busy = true; const go = $('spogo'); if (go) go.disabled = true;

@@ -50,4 +50,7 @@ Sx.meant = meant => (meant ? (MEANT = Object.assign(Object.create(null), meant))
 // as it is written in the source once a renamed text has lost its place for it. Nobody is locked out by a rename.
 Sx.carrying = (said, written, ...must) => must.every(m => String(said).includes(String(m))) ? said : written;
 
+// A text kept in a table: said each time it is read. late(() => Sx(…)) stands wherever a string is put into another or sent
+Sx.late = says => ({ toString: says, toJSON: says });
+
 module.exports = Sx;

@@ -31,11 +31,12 @@
 // This file is the deciding, with nothing of the server in it: server.js says how the ledger is read and written and how
 // a run is made (loopRun), so the deciding can be tried without a server (apps/3904406.loopclock.test.js).
 'use strict';
+const Sx = require('../say');                                  // what a turn says it did: Background View shows it
 
 const CATCHUP = 24 * 60, AGAIN = 2;
 const keyOf = post => 'mench-loop-' + post;                   // the name of a loop's claim
 const at = minute => new Date(minute * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-const took = ms => (ms < 1000 ? Math.max(0, Math.round(ms)) + ' ms' : ms < 90000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min');      // how long a run took, said shortly
+const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(ms))) : ms < 90000 ? Sx('SayS4n1c', "{} s", (ms / 1000).toFixed(1)) : Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)));      // how long a run took, said shortly
 
 // now(): the time. log(line), error(line). claims: claims.js. cron: apps/3904406.cron.js. loops: apps/3904406.js (how a view reads).
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
@@ -101,7 +102,7 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
               // twice, and an update is taken up again by Connectors itself: the view is closed with what the run had
               // done, and the run is not made again.
               await writeCut(loop, v, loops.cutLate(v));
-              state.cut++; state.did.push('closed #' + loop.hashtag + ', cut off after it had done its part');
+              state.cut++; state.did.push(Sx('SayClosedCutOffAfterItHadDoneItsPart0lcv', "closed #{}, cut off after it had done its part", loop.hashtag));
               log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off after its first part was done, the server running it stopped: not run again (what it asks was asked), and an update that was cut short goes on by itself');
               continue;
             }
@@ -110,17 +111,17 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
             await writeCut(loop, v, left ? loops.leftCut(cut + 1) : loops.cutOff());
             state.cut++;
             log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off, the server running it stopped' + (left ? ' (' + (cut + 1) + ' times for that minute): left until its next time' : ': run again now'));
-            if (left) { state.did.push('left #' + loop.hashtag + ' after it was cut off ' + (cut + 1) + ' times'); continue; }
+            if (left) { state.did.push(Sx('SayLeftAfterItWasCutOffTimes8kwp', "left #{} after it was cut off {} times", loop.hashtag, cut + 1)); continue; }
             owed = v.num; again = cut + 1;
           }
           const began = now(), r = await run(loop, owed, { done: () => { claims.free(key).catch(() => {}); } });
           keep = !!(r && r.open);                              // it goes on (a connection being updated): the claim is its own to free when it ends
           if (!r) continue;
           // what the turn of @JobLoops that comes after says: which loop, and how long its run took (the turn itself only reports it)
-          const how = ' in ' + took(now() - began) + (keep ? ', and it goes on' : '');
-          if (again) state.did.push('ran #' + loop.hashtag + ' again after it was cut off' + how);
-          else if (owed < minute) { state.did.push('made up #' + loop.hashtag + ' for ' + at(owed) + how); state.madeUp++; log('[loops] #' + loop.hashtag + ' was owed its run of ' + at(owed) + ', which no server had made: made up now'); }
-          else state.did.push('ran #' + loop.hashtag + how);
+          const long = took(now() - began), on = keep ? Sx('SayAndItGoesOn2web', ", and it goes on") : '';
+          if (again) state.did.push(Sx('SayRanAgainAfterItWasCutOffIn9wt5', "ran #{} again after it was cut off in {}{}", loop.hashtag, long, on));
+          else if (owed < minute) { state.did.push(Sx('SayMadeUpForIn8f0e', "made up #{} for {} in {}{}", loop.hashtag, at(owed), long, on)); state.madeUp++; log('[loops] #' + loop.hashtag + ' was owed its run of ' + at(owed) + ', which no server had made: made up now'); }
+          else state.did.push(Sx('SayRanIn6uam', "ran #{} in {}{}", loop.hashtag, long, on));
         } finally { if (!keep) await claims.free(key).catch(() => {}); }
       } catch (e) { trouble('[loops] #' + loop.hashtag + ': ' + quiet(e)); }
       finally { runs.delete(loop.post); }

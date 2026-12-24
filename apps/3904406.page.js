@@ -6,7 +6,7 @@
   let loopsNow = { app: null, open: {}, asked: 0 };
   const loopWide = new Set();                                  // the loops whose line stands open, by hashtag, while the page is open
   // how long until a loop runs next, as short as the times of its last run are said: "9m", "8h", "3d"
-  const loopUntil = t => { const s = (new Date(t).getTime() - Date.now()) / 1000; return !(s > 30) ? Tx('SayAMoment8apw', "a moment") : s < 3600 ? Math.max(1, Math.round(s / 60)) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
+  const loopUntil = t => { const s = (new Date(t).getTime() - Date.now()) / 1000; return !(s > 30) ? Tx('SayAMoment8apw', "a moment") : s < 3600 ? Tx('SayM26r3', "{}m", Math.max(1, Math.round(s / 60))) : s < 86400 ? Tx('SayH7zlk', "{}h", Math.round(s / 3600)) : Tx('SayD9grl', "{}d", Math.round(s / 86400)); };
   // a loop's line opens on what stands under it, or closes; the page is not drawn again
   function loopOpenUp(card, open) {
     const key = card.dataset.loop.toLowerCase(); if (open) loopWide.add(key); else loopWide.delete(key);
@@ -26,10 +26,10 @@
     if (open) { const l = of(open.dataset.loopbook), b = l && l.notebook.books[Number(open.dataset.i)]; return b ? agBook({ name: (l.title || '#' + l.hashtag) + ', ' + b.app.name, text: b.text, form: 'data-loopnsave="' + esc(l.hashtag) + '" data-app="' + esc(b.app.handle) + '"',
       hint: Hx('SayWhatItReportedWhatItLearnedWhatIsPendingYour7lot', "What it reported, what it learned, what is pending. Your words stand until its next run, which starts from them. Emptied, it starts again from nothing.") }) : undefined; }
     const l = of(sw.dataset.loopbookon), on = !!(l && l.notebook.on); if (!l || sw.disabled) return;
-    if (on && l.notebook.books.length && !(await sure(Tx('SayTurnTheNotebookOffWhatItWroteDownIsLetGoOf0ybn', "Turn the notebook off? What it wrote down is let go of."), Tx('SayTurnItOff', "Turn it off")))) return;
+    if (on && l.notebook.books.length && !(await sure(Tx('SayTurnTheNotebookOffWhatItWroteDownIsLetGoOf0ybn', "Turn the {notebook} off? What it wrote down is let go of."), Tx('SayTurnItOff', "Turn it off")))) return;
     sw.disabled = true; const r = await post('/api/loops/notebook', { hashtag: l.hashtag, on: !on }).catch(() => null);
     if (!r || !r.ok) { sw.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayItKeepsNoNotebookNow', "It keeps no notebook now") : Tx('SayItKeepsANotebookFromItsNextRun', "It keeps a notebook from its next run")); if (route()[0] === 'loops') render();
+    toast(on ? Tx('SayItKeepsNoNotebookNow', "It keeps no {notebook} now") : Tx('SayItKeepsANotebookFromItsNextRun', "It keeps {a notebook} from its next run")); if (route()[0] === 'loops') render();
   });
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-loopnsave]') ? e.target : null; if (!f) return;
@@ -168,7 +168,7 @@
           : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>')
           + (l.mine ? '' : '<a class="lby" href="/@' + esc(l.author.handle) + '">' + Hx('SayBy0l3o', "by {}", '@' + esc(l.author.handle)) + '</a>') + '</p>'
         + '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no {AI model}, so a run asks nobody.") + '</span>') + '</p>'
-        + (l.notebook && l.asks.length ? '<p class="lbook"><button type="button" class="lmesw" role="switch" aria-checked="' + !!l.notebook.on + '" data-loopbookon="' + tag + '" aria-label="' + Hx('SayKeepsANotebookBetweenItsRuns7qey', "{} keeps a notebook between its runs", esc(l.title || '#' + l.hashtag)) + '"><i></i></button><span>' + icon('book') + ' ' + (l.notebook.on ? Hx('SayItKeepsANotebookEachRunGoesOnFromTheLastOne65uj', "It keeps a notebook: each run goes on from the last one.") : Hx('SayNoNotebookEachRunStartsAfreshWithOneItIsTold5ekg', "No notebook: each run starts afresh. With one, it is told what it wrote down on the last run, for a few more tokens.")) + '</span>'
+        + (l.notebook && l.asks.length ? '<p class="lbook"><button type="button" class="lmesw" role="switch" aria-checked="' + !!l.notebook.on + '" data-loopbookon="' + tag + '" aria-label="' + Hx('SayKeepsANotebookBetweenItsRuns7qey', "{} keeps {a notebook} between its runs", esc(l.title || '#' + l.hashtag)) + '"><i></i></button><span>' + icon('book') + ' ' + (l.notebook.on ? Hx('SayItKeepsANotebookEachRunGoesOnFromTheLastOne65uj', "It keeps {a notebook}: each run goes on from the last one.") : Hx('SayNoNotebookEachRunStartsAfreshWithOneItIsTold5ekg', "No {notebook}: each run starts afresh. With one, it is told what it wrote down on the last run, for a few more tokens.")) + '</span>'
             + l.notebook.books.map((b, i) => '<button type="button" class="btn small line" data-loopbook="' + tag + '" data-i="' + i + '">' + esc(b.app.name) + (b.mine ? ' <small class="dim">' + Hx('SayYourWords3c38', "your words") + '</small>' : '') + '</button>').join('') + '</p>' : '')
         + '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'
         + '<div class="lbtns">' + (edit ? '<button type="button" class="btn small" data-loopedit="' + tag + '">' + pic('IdeaEditor', 'feather') + '<span>' + Hx('SayEditLoop', "Edit {loop}") + '</span></button>' : '')

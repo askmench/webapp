@@ -115,11 +115,11 @@ export function analyze(d) {
 }
 
 // The post a snap becomes: the page's title, its source, the key ideas, the sources it cites, and @Auto when asked
-export function postText({ title, page, ideas, refs, auto }) {
+export function postText({ title, page, ideas, refs, auto, asks }) {
   const lines = [String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200)];
   if (page) lines.push('@' + page);
   if (ideas.length) lines.push('', ...ideas.map(i => '- ' + String(i).replace(/\s+/g, ' ').trim()));
   if (refs.length) lines.push('', ...refs.map(r => '@' + r));
-  if (auto) lines.push('', '@' + auto + ' list the key ideas of this page, one a line');
+  if (auto) lines.push('', '@' + auto + ' ' + asks);
   return lines.join('\n').slice(0, 6000);
 }

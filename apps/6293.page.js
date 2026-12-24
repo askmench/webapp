@@ -12,8 +12,8 @@
     box.hidden = false; box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
     if (!GIF.key) { const r = await get('/api/gifs').catch(() => null); if (!r || !r.ok) { box.innerHTML = '<p class="warn">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; } GIF.key = r.key; GIF.rating = r.rating; }
     if (box.hidden) return;
-    box.innerHTML = '<div class="emohead"><input class="field" id="gifq" type="search" maxlength="50" placeholder="' + Hx('SaySearchGIPHY2lj8', "Search GIPHY") + '" aria-label="' + Hx('SaySearchGIPHY2lj8', "Search GIPHY") + '" autocomplete="off">'
-      + '<button type="button" class="ins" data-gifx aria-label="' + Hx('SayClose', "Close") + '" title="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="giflist" id="giflist" tabindex="-1"></div><p class="gifby">' + Hx('SayPoweredByGIPHY1wxd', "Powered By GIPHY") + '</p>';
+    box.innerHTML = '<div class="emohead"><input class="field" id="gifq" type="search" maxlength="50" placeholder="' + Hx('SaySearchGIPHY2lj8', "Search {GIPHY}") + '" aria-label="' + Hx('SaySearchGIPHY2lj8', "Search {GIPHY}") + '" autocomplete="off">'
+      + '<button type="button" class="ins" data-gifx aria-label="' + Hx('SayClose', "Close") + '" title="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="giflist" id="giflist" tabindex="-1"></div><p class="gifby">' + Hx('SayPoweredByGIPHY1wxd', "Powered By {GIPHY}") + '</p>';
     $('giflist').addEventListener('scroll', e => { const l = e.target; if (GIF.more && !GIF.busy && l.scrollTop + l.clientHeight > l.scrollHeight - 60) gifRead(); }, { passive: true });
     $('gifq').focus(); box.scrollIntoView({ block: 'nearest' }); gifFind('');
   }
@@ -24,11 +24,11 @@
     let r = null; try { r = await fetch('https://api.giphy.com/v1/gifs/' + (GIF.q ? 'search' : 'trending') + '?' + new URLSearchParams({ api_key: GIF.key, ...(GIF.q ? { q: GIF.q, lang: (navigator.language || 'en').slice(0, 2) } : {}), limit: GIF_EACH, offset: GIF.at, rating: GIF.rating }), { credentials: 'omit' }); } catch (e) { r = null; }
     const got = r && r.ok ? await r.json().catch(() => null) : null, list = $('giflist'); if (turn !== GIF.turn || !list) return;      // asked for something else meanwhile, or closed
     GIF.busy = false;
-    if (!got) { GIF.more = false; if (first) gifSay(r && r.status === 429 ? Hx('SayGIPHYHasBeenAskedTooOftenInThisHourTryAgainA5pkx', "GIPHY has been asked too often in this hour. Try again a little later") : r && (r.status === 401 || r.status === 403) ? Hx('SayGIPHYDidNotTakeThisSitesKey50t2', "GIPHY did not take this site's key") : Hx('SayGIPHYDidNotAnswerTryAgain5jic', "GIPHY did not answer. Try again")); return; }
+    if (!got) { GIF.more = false; if (first) gifSay(r && r.status === 429 ? Hx('SayGIPHYHasBeenAskedTooOftenInThisHourTryAgainA5pkx', "{GIPHY} has been asked too often in this hour. Try again a little later") : r && (r.status === 401 || r.status === 403) ? Hx('SayGIPHYDidNotTakeThisSitesKey50t2', "{GIPHY} did not take this {site}'s key") : Hx('SayGIPHYDidNotAnswerTryAgain5jic', "{GIPHY} did not answer. Try again")); return; }
     const all = (got.data || []).map(g => { const i = g.images || {}, small = i.fixed_width || i.fixed_height || {}, whole = [i.downsized_medium, i.downsized, i.original].find(x => x && x.url) || {}; return { small, whole: whole.url || '', says: String(g.alt_text || g.title || '') }; }).filter(g => /^https:\/\//.test(g.small.url || '') && MEDIA.test(g.whole));
     GIF.at += (got.data || []).length; GIF.more = (got.data || []).length === GIF_EACH && GIF.at < 480;
     const html = all.map(g => '<button type="button" data-gif="' + esc(g.whole) + '" title="' + esc(g.says) + '" aria-label="' + esc(g.says || Tx('SayGIF3adf', "GIF")) + '"><img src="' + esc(g.small.url) + '" alt="" width="' + (Number(g.small.width) || 200) + '" height="' + (Number(g.small.height) || 150) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></button>').join('');
-    if (first) { list.innerHTML = html ? '<div class="gifgrid">' + html + '</div>' : '<p class="dim">' + Hx('SayGIPHYFoundNone2jz5', "GIPHY found none.") + '</p>'; list.scrollTop = 0; } else list.querySelector('.gifgrid').insertAdjacentHTML('beforeend', html);
+    if (first) { list.innerHTML = html ? '<div class="gifgrid">' + html + '</div>' : '<p class="dim">' + Hx('SayGIPHYFoundNone2jz5', "{GIPHY} found none.") + '</p>'; list.scrollTop = 0; } else list.querySelector('.gifgrid').insertAdjacentHTML('beforeend', html);
   }
   const gifShut = () => { const box = $('gif'); if (box) box.hidden = true; GIF.turn++; const b = document.querySelector('[data-wdrop="add"]'); if (b) b.focus(); };
   document.addEventListener('click', e => {

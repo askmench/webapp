@@ -27,6 +27,6 @@ test('the key goes to whoever is signed in on the site itself, and to nobody els
 });
 test('the browser asks GIPHY itself, with no cookie; what is picked is GIPHY\'s own address, and nothing is kept', () => {
   assert.ok(/fetch\('https:\/\/api\.giphy\.com\/v1\/gifs\//.test(page) && /credentials: 'omit'/.test(page) && /rating: GIF\.rating/.test(page));
-  assert.ok(!/localStorage|sessionStorage|caches\b|post\(/.test(page), 'no result and no pick is kept or sent to Mench'); assert.ok(/Powered By GIPHY/.test(page), 'GIPHY\'s name stands with its results'); assert.ok(/insLine\(pick\.dataset\.gif\)/.test(page));
+  assert.ok(!/localStorage|sessionStorage|caches\b|post\(/.test(page), 'no result and no pick is kept or sent to Mench'); assert.ok(/Powered By \{GIPHY\}/.test(page), 'GIPHY\'s name stands with its results'); assert.ok(/insLine\(pick\.dataset\.gif\)/.test(page));
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('giphy: ' + passed + ' tests passed'); })();

@@ -139,7 +139,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   async function noteKeep(site, me, agent, said, by, { had = [], id = 0, closed = false } = {}) {
     const text = noteOf(said); if (!text) return null;
     const at = await ids(), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]), alone = await forAlone(me); if (!nu || !alone) return null;
-    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), body: text, refs: [nu.handle, agent.handle], limits: [alone], more: fromLines([...had, ...(closed && id ? [id] : [])]) });
+    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), body: text, refs: [nu.handle, agent.handle], limits: [alone], more: fromLines([...had, ...(closed && id ? [id] : [])]) });
     await notebookSet(site, me, agent, made.id);
     return made;
   }
@@ -176,7 +176,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   // After a run of such a loop: what this app wrote down is kept, by the version that wrote it, where it is not what stood there
   async function loopKeep(site, me, loop, app, said, by, { was = '', among = 0 } = {}) {
     const text = noteOf(said), at = await ids(), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]), alone = await forAlone(me); if (!text || text === was || !nu || !alone) return null;
-    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "Notebook of {}", '#' + loop.hashtag), body: text, refs: [nu.handle], limits: [alone], more: ['#' + loop.hashtag] });
+    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag), body: text, refs: [nu.handle], limits: [alone], more: ['#' + loop.hashtag] });
     await loopSet(site, me, loop.id, N(app), made.id, among === 1);
     return made;
   }
@@ -185,9 +185,9 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (body.text === undefined) return { ok: true, chains: await loopSet(site, me, loop.id, 0, !!body.on) };
     const app = apps.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()), at = await ids(), words = String(body.text ?? '').replace(/\r/g, '').trim().slice(0, MOST.notebook + 300), had = app ? await loopBook(me, loop.id, app.id) : { on: false };
-    if (!app || !had.on) throw new Say(Sx('SayThatLoopKeepsNoNotebook', "That {loop} keeps no notebook"));
+    if (!app || !had.on) throw new Say(Sx('SayThatLoopKeepsNoNotebook', "That {loop} keeps no {notebook}"));
     if (!words) return { ok: true, chains: await loopSet(site, me, loop.id, app.id, 0) }; if (words === had.text) return { ok: true, chains: 0 };
-    const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks]]), done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", '#' + loop.hashtag).replace(/#(?=\w)/g, '#\u2060'), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '#' + loop.hashtag, alone].join('\n'));
+    const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks]]), done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag).replace(/#(?=\w)/g, '#\u2060'), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '#' + loop.hashtag, alone].join('\n'));
     return { ok: true, chains: 1 + await loopSet(site, me, loop.id, app.id, N(done.id)) };
   }
 
@@ -268,11 +268,11 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       if (!words) return { ok: true, agent: agent.handle, chains: await notebookSet(site, me, agent, 0) };
       if (nb.on && nb.id && words === nb.text) return { ok: true, agent: agent.handle, chains: 0 };
       const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
-      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone, ...fromLines(nb.from)].join('\n'));
+      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone, ...fromLines(nb.from)].join('\n'));
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {
-      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentNotesThatReferenceItAreThenAns39ec', "Remove the {agent} {}? {Notes} that reference it are then answered by nobody as it. Its {source}, its notebook and the {notes} that name it stay on the {ledger}.", agent.name) };
+      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentNotesThatReferenceItAreThenAns39ec', "Remove the {agent} {}? {Notes} that reference it are then answered by nobody as it. Its {source}, its {notebook} and the {notes} that name it stay on the {ledger}.", agent.name) };
       const n = await write(async run => { const had = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [at[BORN.list], agent.id, INCLUDE, me.id]);
         for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) }); return had.length; });
       return { ok: true, agent: agent.handle, chains: n, removed: true };

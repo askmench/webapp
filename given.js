@@ -27,11 +27,11 @@ const rx = (/** @type {string} */ s) => String(s).replace(/[^A-Za-z0-9_]/g, c =>
     is theirs, and anywhere else it says nothing, so a line that says only that goes.
     @param {string} text @param {{ handle: string, id: number, task: boolean, mark?: string }} who @returns {string} */
 function own(text, { handle, id, task, mark = MARK }) {
-  const name = '(?:' + rx(handle) + '|' + Number(id) + ')(?![A-Za-z0-9_]|\\.[A-Za-z0-9])', says = new RegExp('(^|[^A-Za-z0-9_.])_@(' + name + ')', 'gim');
+  const called = '(?:' + rx(handle) + '|' + Number(id) + ')(?![A-Za-z0-9_]|\\.[A-Za-z0-9])', says = new RegExp('(^|[^A-Za-z0-9_.])_@(' + called + ')', 'gim');
   if (!says.test(text)) return text;
   says.lastIndex = 0;
   if (task) return text.replace(says, '$1' + mark.replace(/\$/g, '$$$$') + '$2');
-  const line = new RegExp('^[ \\t]*_@' + name + '[ \\t]*$', 'i');
+  const line = new RegExp('^[ \\t]*_@' + called + '[ \\t]*$', 'i');
   return text.split('\n').filter(l => !line.test(l)).join('\n').replace(says, '$1@$2');
 }
 module.exports = { RUNS, BORN, MARK, type, TYPES, own };

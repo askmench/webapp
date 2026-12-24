@@ -181,7 +181,7 @@ t('the properties of a skill are chosen among those Genie is on for in its space
   const rows = [{ id: 1, pid: 0, h: 'S0123456789abcd', t: 'Suite' }], { a, wrote } = app({ choices: { rows } });
   await a.add('site', ME, { space: 'Superhost', name: 'Hot tub', how: 'It is heated from 8 am.', listings: ['S0123456789abcd'] });
   assert.match(wrote[0].text, /\n@Skill\n@S0123456789abcd\n;@Superhost$/);
-  await refused(a.add('site', ME, { space: 'Superhost', name: 'Hot tub', how: 'It is heated.', listings: ['Sfedcba9876543210'.slice(0, 15)] }), /Choose the properties from the list/);
+  await refused(a.add('site', ME, { space: 'Superhost', name: 'Hot tub', how: 'It is heated.', listings: ['Sfedcba9876543210'.slice(0, 15)] }), /Choose the listings from the list/);
   const loading = app({ choices: null });
   await refused(loading.a.add('site', ME, { space: 'Superhost', name: 'Hot tub', how: 'It is heated.', listings: ['S0123456789abcd'] }), /still being read/);
 });

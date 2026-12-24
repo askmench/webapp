@@ -14,7 +14,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/duplicatecontacts' + (dc.later.size ? '?later=' + [...dc.later].slice(-DC_LATER).join(',') : ''));
     if (!r || r.signin) return signInFirst();
-    if (r.locked) return appHead('DuplicateContacts') + empty(Tx('SayForAdministrators', "For {administrators}"), Tx('SayMergingSourcesIsForMembersWhoHoldTheSuperpow2d5x', "Merging {sources} is for {members} who hold the {superpower} of Ideation."));
+    if (r.locked) return appHead('DuplicateContacts') + empty(Tx('SayForAdministrators', "For {administrators}"), Tx('SayMergingSourcesIsForMembersWhoHoldTheSuperpow2d5x', "Merging {sources} is for {members} who hold the {superpower} of {Ideation}."));
     // What was chosen stays chosen while a group holds the same users: the page may be read again under the reader (a
     // name on the ledger changed, a press was refused), and what he set must be what is sent.
     const sig = g => g.users.map(u => u.id).sort((a, b) => a - b).join(','), had = new Map(((dc.data && dc.data.groups) || []).map((g, gi) => [sig(g), { keep: dc.keep[gi], does: dc.does }]));
@@ -44,7 +44,7 @@
   const dcKind = s => (s.kind === 'email' ? Tx('SaySameEmailAddress', "Same email address") : s.kind === 'phone' ? Tx('SaySamePhoneNumber', "Same phone number") : Tx('SaySame9pzk', "Same {}", s.field));
   // one group: what its users share, said at its top, then each user
   function dcGroup(g, gi) {
-    const tip = Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "A private value, shown to you because you may read it");
+    const tip = Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "{A private value}, shown to you because you may read it");
     const share = g.share.map(s => '<span class="dcs"><b>' + esc(dcKind(s)) + '</b><span class="dcval" title="' + tip + '">' + icon('lock') + ' ' + esc(s.value) + '</span>'
       + (s.users < g.users.length ? '<small>' + Hx('SayOfThe5kov', "{} of the {}", n(s.users), n(g.users.length)) + '</small>' : '') + '</span>').join('');
     const all = g.users.length > 2 && dc.keep[gi] ? '<span class="dcall">' + Hx('SayAllOthers1t7z', "All others:") + ' ' + menuPairs('DuplicatesAllBecome').map(([k, name]) => '<button type="button" class="dclink" data-dcset="' + k + '">' + name + '</button>').join('') + '</span>' : '';

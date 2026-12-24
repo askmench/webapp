@@ -328,7 +328,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(caseOf(r, 'TestLoopsLooked').ok);
     r = await health(world({ jobs: async () => [job('JobLoops', 'paused', { by: 'Shervin' })], loops: () => 1765270000000 - 900000 }).x).run();
     c = caseOf(r, 'TestLoopsLooked');
-    assert.ok(!c.ok && /Loops are paused in Background View, by @Shervin: no loop runs by the clock until they are set going again/.test(c.says), c.says);
+    assert.ok(!c.ok && /@Shervin paused loops in Background View: no loop runs by the clock until they are set going again/.test(c.says), c.says);
     assert.ok(!caseOf(await health(world({ jobs: async () => [] }).x).run(), 'TestJobsRun').ok);
     // a run that was cut off and is still not run again
     c = caseOf(await health(world().x).run(), 'TestLoopsWhole');
@@ -359,11 +359,11 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     c = await of({}, 'TestAnswersWhole');
     assert.ok(c.ok && /1200 answers in the last 15 minutes, 0 of them an error of the server/.test(c.says), c.says);
     c = await of({ answers: () => ({ minutes: 15, total: 1200, bad: 3, last: [{ at: '', path: '/api/timeline', status: 500 }] }) }, 'TestAnswersWhole');
-    assert.ok(c.ok && /3 of them an error of the server \(500 at \/api\/timeline\)/.test(c.says), 'a few among many are said, and are no failure: ' + c.says);
+    assert.ok(c.ok && /3 of them an error of the server \(500 \/api\/timeline\)/.test(c.says), 'a few among many are said, and are no failure: ' + c.says);
     c = await of({ answers: () => ({ minutes: 15, total: 900, bad: 0, early: 41, last: [] }) }, 'TestAnswersWhole');
     assert.ok(c.ok && /0 of them an error of the server\. 41 were told the server was not ready yet, while it started/.test(c.says), 'what a starting server answers is its start, and is counted apart: ' + c.says);
     c = await of({ answers: () => ({ minutes: 15, total: 200, bad: 31, last: [{ at: '', path: '/api/timeline', status: 500 }, { at: '', path: '/api/feed', status: 503 }] }) }, 'TestAnswersWhole');
-    assert.ok(!c.ok && /31 of the 200 answers of the last 15 minutes were an error of the server\. The last: 500 at \/api\/timeline, 503 at \/api\/feed/.test(c.says), c.says);
+    assert.ok(!c.ok && /31 of the 200 answers of the last 15 minutes were an error of the server\. The last: 500 \/api\/timeline, 503 \/api\/feed/.test(c.says), c.says);
     c = await of({}, 'TestServerSteady');
     assert.ok(c.ok && /Last started 58 minutes ago, on code abc1234\. Starts in the last hour: 1, 1 of them on the code running now/.test(c.says), c.says);
     const at = ms => new Date(T0 - ms).toISOString();

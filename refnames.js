@@ -148,11 +148,11 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   // written by nobody: the counts are said and a person decides.
   async function sweep({ domain, by, most = 5000, dry = false }) {
     const t0 = Date.now(), found = await plan(), n = found.posts.length + found.bios.length;
-    const said = 'posts naming a user or a post by text that it links to: ' + found.posts.length + '; descriptions naming one by a name it no longer goes by: ' + found.bios.length
+    const line = 'posts naming a user or a post by text that it links to: ' + found.posts.length + '; descriptions naming one by a name it no longer goes by: ' + found.bios.length
       + '; names left as written: ' + found.unlinked + ' in posts with no link to what they name, ' + found.nobody + ' that nobody held when written, ' + found.gone + ' of a user or post since removed';
-    if (dry || n > most) { log('[refs] ' + (n > most ? 'NOT written, more than ' + most + ': ' : 'would write: ') + said + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)'); return { ...found, written: null }; }
+    if (dry || n > most) { log('[refs] ' + (n > most ? 'NOT written, more than ' + most + ': ' : 'would write: ') + line + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)'); return { ...found, written: null }; }
     const w = n ? await write(found, { domain, by }) : { posts: 0, bios: 0 };
-    log('[refs] ' + said + '. Written as member ' + by + ': ' + w.posts + ' posts, ' + w.bios + ' descriptions (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
+    log('[refs] ' + line + '. Written as member ' + by + ': ' + w.posts + ' posts, ' + w.bios + ' descriptions (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
     return { ...found, written: w };
   }
 

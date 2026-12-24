@@ -188,12 +188,11 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       people: b.people, file: 'mench-basic-' + day + '.sql' };
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     const head = [
-      '-- A basic Mench: the schema and the sources the code needs, to start a Mench of your own on an empty PostgreSQL database.',
-      '-- Made ' + about.made + (commit ? ' from build ' + commit : '') + ' by the app @fork at mench.com/fork.',
-      '-- ' + about.users + ' users, ' + about.posts + ' posts, ' + about.links + ' links, in ' + about.chains + ' chains. No member, no private value, no key.',
-      '-- Load it once, into an empty database:   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + about.file,
-      '-- then run the code (github.com/askmench/webapp) with DATABASE_URL set. Read mench.com/fork for the rest.',
-      ''].join('\n');
+      Sx('SayABasicMenchTheSchemaAndTheSourcesTheCodeNeed5ae2', "A basic {Mench}: the schema and the {sources} the code needs, to start {a Mench} of your own on an empty {PostgreSQL} database."),
+      Sx('SayMadeFromBuildAt7sxi', "Made {} from build {}, at {}.", about.made, commit || '?', 'mench.com/fork'),
+      Sx('SaySourcesNotesAndLinksInChainsNoMemberNoPrivat54a7', "{} {sources}, {} {notes} and {} {links}, in {} {chains}. No {member}, no {private value}, no key.", about.users, about.posts, about.links, about.chains),
+      Sx('SayLoadItOnceIntoAnEmptyDatabase2vtj', "Load it once, into an empty database: {}", 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + about.file),
+      Sx('SayThenRunTheCodeWithSetReadForTheRest2mfq', "Then run the code ({}) with {} set. Read {} for the rest.", 'github.com/askmench/webapp', 'DATABASE_URL', 'mench.com/fork')].map(l => '-- ' + l.replace(/\s+/g, ' ') + '\n').join('');
     const body = ['BEGIN;', 'COPY mench.chains (' + COLUMNS.join(', ') + ') FROM stdin;',
       ...chains.map(c => COLUMNS.map(k => cell(k === 'time' && c.time instanceof Date ? c.time.toISOString() : c[k])).join('\t')), '\\.',
       '-- the three caches, from the last state of the chains (mench.rebuild() replays them, which this needs no more), and the next chain number',
@@ -258,12 +257,12 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     if (!t) return say(Sx('SayEnterTheFirstAdministratorsPhoneNumberWithIt7em1', "Enter the first {administrator}'s phone number, with its country code"));
     const all = await sites(), host = String(domain || '').trim().toLowerCase();
     const site = all.find(x => String(x.hosts || '').split(/[\s,]+/).includes(host));
-    if (!site) return say(Sx('SayChooseTheDomainTheForkLaunchesOnFromTheDomai7u0z', "Choose the domain the fork launches on, from the domains this Mench serves"));
-    if (!pool) return say(Sx('SayNoDatabaseToMakeTheForkIn', "No database to make the fork in"));
+    if (!site) return say(Sx('SayChooseTheDomainTheForkLaunchesOnFromTheDomai7u0z', "Choose the {domain} the {fork} launches on, from the {domains} this {Mench} serves"));
+    if (!pool) return say(Sx('SayNoDatabaseToMakeTheForkIn', "No database to make the {fork} in"));
     if ((await q(`SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = ANY($1::text[])`, [['chains', 'users', 'posts', 'links'].map(x => x + '_' + sfx)])).length)
       return say(Sx('SayThisDatabaseAlreadyHoldsSomethingNamedWithTh5kul', "This database already holds something named with the postfix {}: choose another", sfx));
     const t0 = Date.now(), b = await basic(true);
-    if (!b.chains.some(c => S$(c.id) === S$(site.id))) return say(Sx('SayTheSiteOfCouldNotBeCarriedIntoTheFork0dl4', "The site of {} could not be carried into the fork", host));
+    if (!b.chains.some(c => S$(c.id) === S$(site.id))) return say(Sx('SayTheSiteOfCouldNotBeCarriedIntoTheFork0dl4', "The {site} of {} could not be carried into the {fork}", host));
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     const rows = b.chains.map(c => ({ ...c, time: c.time instanceof Date ? c.time.toISOString() : c.time }));
     const client = await pool.connect();
@@ -274,7 +273,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       await client.query(`INSERT INTO mench.chains_${sfx} (${COLUMNS.join(', ')}) SELECT ${COLUMNS.join(', ')} FROM json_to_recordset($1::json)
         AS x(id bigint, time timestamptz, domain bigint, creator bigint, type bigint, user_in bigint, user_out bigint, post_in bigint, post_out bigint, num bigint, voids bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);
       for (const line of under(CACHES.join('\n'), sfx).split(/;\n/)) if (line.trim()) await client.query(line);
-      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error(Sx('SayIsTheHandleOfASourceEveryMenchStartsWithChoo4a5m', "@{} is the {handle} of {a source} every Mench starts with: choose another username", h)), { said: true });
+      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error(Sx('SayIsTheHandleOfASourceEveryMenchStartsWithChoo4a5m', "@{} is the {handle} of {a source} every {Mench} starts with: choose another username", h)), { said: true });
       // the first member, written through the fork's own append on the site it launches on, as a sign-up writes one
       const add = async (creator, c) => N((await client.query(`SELECT mench.append_${sfx}($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [N(site.id), creator, c.type || N(INCLUDE), c.user_in ?? null, c.user_out ?? null, c.value ?? null])).rows[0].id);
       const power = (await client.query(`SELECT id FROM mench.users_${sfx} WHERE lower(handle) = 'superpowerofideation' OR id = ANY($1::bigint[]) ORDER BY (lower(handle) = 'superpowerofideation') DESC LIMIT 1`, [[N(await born.idOf(q, 'SuperpowerOfIdeation').catch(() => 0))].filter(Boolean)])).rows[0];
@@ -294,7 +293,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       await client.query('ROLLBACK').catch(() => {});
       if (err.said) return say(err.message);
       log('a fork under the postfix ' + sfx + ' was not made: ' + err.message);
-      return say(Sx('SayTheForkWasNotMadeAndNothingWasLeftBehind7eri', "The fork was not made, and nothing was left behind: {}", (String(err.message).slice(0, 200))));
+      return say(Sx('SayTheForkWasNotMadeAndNothingWasLeftBehind7eri', "The {fork} was not made, and nothing was left behind: {}", (String(err.message).slice(0, 200))));
     } finally { client.release(); }
   }
   return { get, about: async () => (await get()).about, inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };

@@ -1,7 +1,7 @@
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + esc(r.stored) + '</code>' : '';
   // a private value this reader may read (an administrator, or the connection's own members) is shown with a lock beside it
-  const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val' + (r.private ? ' priv' : '') + '"' + (r.private ? ' title="' + Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "A private value, shown to you because you may read it") + '"' : '') + '>' + (r.private ? icon('lock') + ' ' : '') + esc(r.value) + '</div>' : '';
+  const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val' + (r.private ? ' priv' : '') + '"' + (r.private ? ' title="' + Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "{A private value}, shown to you because you may read it") + '"' : '') + '>' + (r.private ? icon('lock') + ' ' : '') + esc(r.value) + '</div>' : '';
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
@@ -11,7 +11,7 @@
     ? '<button type="button" class="btn small rfol" data-act="follow" data-user="' + esc(r.handle) + '" data-inrow aria-pressed="false" aria-label="' + esc(W('Follow')) + ' @' + esc(r.handle) + '">' + esc(W('Follow')) + '</button>' : '';
   // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each
   // under the picture and the name the ledger gives that entry of the user menu.
-  const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), n(count) + ' ' + W(key) + '. See them', true);
+  const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), Tx('SaySeeThem07s5', "{} {}. See them", n(count), W(key)), true);
   const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
   // where the link puts it in a list sorted by hand: the number the chain holds, whatever wrote it (Spaces, a menu, Sort)
   const placeOf = r => r.num ? '<span class="dim">' + esc(W('chainkey')) + ' ' + n(r.num) + '</span>' : '';

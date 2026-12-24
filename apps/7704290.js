@@ -254,27 +254,27 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   // POST /api/skills { space, name, when, how, listings: [handles] }: one skill, written as the member, kept to the space
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the site adds {a skill}"));
+    if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the {site} adds {a skill}"));
     const K = await kinds();
-    if (!K.own) throw new Say(Sx('SayGenieSkillsIsNotReadyOnThisSiteYet946s', "{Genie Skills} is not ready on this site yet"));
+    if (!K.own) throw new Say(Sx('SayGenieSkillsIsNotReadyOnThisSiteYet946s', "{Genie Skills} is not ready on this {site} yet"));
     forget(me);
     const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    if (!p.runs) throw new Say(Sx('SayGenieAnswersGuestsByItsSkillsSoOnlyWhoeverRu6zp1', "Genie answers {guests} by its {skills}, so only whoever runs {} adds one", p.name));
+    if (!p.runs) throw new Say(Sx('SayGenieAnswersGuestsByItsSkillsSoOnlyWhoeverRu6zp1', "{Genie} answers {guests} by its {skills}, so only whoever runs {} adds one", p.name));
     const name = String(body.name || '').replace(/\s+/g, ' ').trim(), when = String(body.when || '').replace(/\s+/g, ' ').trim(), how = String(body.how || '').replace(/\r\n?/g, '\n').trim();
     if (name.length < 3) throw new Say(Sx('SayGiveTheSkillAName', "Give the {skill} a name"));
     if (name.length > MOST.name) throw new Say(Sx('SayTheNameIsTooLongCharactersAtMost1rop', "The name is too long: {} characters at most", MOST.name));
     if (when.length > MOST.when) throw new Say(Sx('SayWhenItAppliesIsTooLongCharactersAtMost6cbz', "When it applies is too long: {} characters at most", MOST.when));
-    if (how.length < 3) throw new Say(Sx('SayWriteWhatGenieSaysOrDoes8l6o', "Write what Genie says or does"));
-    if (how.length > MOST.how) throw new Say(Sx('SayWhatGenieSaysOrDoesIsTooLongCharactersAtMost10n5', "What Genie says or does is too long: {} characters at most", MOST.how.toLocaleString('en-US')));
+    if (how.length < 3) throw new Say(Sx('SayWriteWhatGenieSaysOrDoes8l6o', "Write what {Genie} says or does"));
+    if (how.length > MOST.how) throw new Say(Sx('SayWhatGenieSaysOrDoesIsTooLongCharactersAtMost10n5', "What {Genie} says or does is too long: {} characters at most", MOST.how.toLocaleString('en-US')));
     const asked = [...new Set((Array.isArray(body.listings) ? body.listings : []).map(h => String(h || '').replace(/^@/, '')).filter(h => LISTING_HANDLE.test(h)))];
-    if (asked.length > MOST.listings) throw new Say(Sx('SayASkillIsForPropertiesAtMostLeaveThemOutToHav4c7e', "{A skill} is for {} properties at most: leave them out to have it apply to every one", MOST.listings));
+    if (asked.length > MOST.listings) throw new Say(Sx('SayASkillIsForListingsAtMostLeaveThemOutToHaveI60pz', "{A skill} is for {} {listings} at most: leave them out to have it apply to every one", MOST.listings));
     let listings = [];
     if (asked.length) {
       const choices = await portfolio.genieChoices(me, [...p.conns]);
       if (choices === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
       const known = new Set((choices.rows || []).map(l => l.h));
-      if (asked.some(h => !known.has(h))) throw new Say(Sx('SayChooseThePropertiesFromTheListTheOnesGenieIs83d2', "Choose the properties from the list: the ones Genie is on for in {}", p.name));
+      if (asked.some(h => !known.has(h))) throw new Say(Sx('SayChooseTheListingsFromTheListTheOnesGenieIsOn2ni9', "Choose the {listings} from the list: the ones {Genie} is on for in {}", p.name));
       listings = asked;
     }
     const text = compose({ name, when, how, kind: K.own.handle, listings, space: p.handle });

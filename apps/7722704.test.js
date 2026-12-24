@@ -163,7 +163,7 @@ function unzip(buf) {
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com/login'), 2); assert.strictEqual(fit({ url: 'https://example.com' }, 'https://id.example.com/'), 1);
     assert.strictEqual(fit({ url: 'https://example.com' }, 'http://example.com/login'), 0, 'a secure site\'s password is never offered on a plain page');
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com.evil.net/'), 0); assert.strictEqual(fit({ url: '', title: 'airbnb.com' }, 'https://www.airbnb.com/'), 2);
-    assert.strictEqual(read.postText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
+    assert.strictEqual(read.postText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto', asks: 'list the key ideas of this page, one a line' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
   });
   console.log('Mench for Chrome: ' + passed + ' tests passed');
 })();

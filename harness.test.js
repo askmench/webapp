@@ -7,7 +7,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
-  assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the note, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a note is sent to no AI.');
+  assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the note, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a note is sent to no AI model.');
   assert.strictEqual(harness.capSays('Claude Fable 5.2', 0.0281, 0.02, 'AI Budget for One Answer'), 'Not asked of Claude Fable 5.2: this answer is taken to cost about US$0.028, more than the US$0.020 that AI Budget for One Answer in your profile allows for one answer.');
   assert.strictEqual(harness.capNoneSays(0.000001, 0.000312, 'AI Budget for One Answer'), 'Not asked: the lowest cost model your keys offer is taken to cost about US$0.00031 for this answer, more than the US$0.000001 that AI Budget for One Answer in your profile allows for one answer.'.replace('US$0.000001', harness.money(0.000001)));
   assert.strictEqual(harness.maskSays('Anthropic', 'Email Addresses 2, Phone Numbers 1'), 'Masked before Anthropic saw this note: Email Addresses 2, Phone Numbers 1.');

@@ -57,14 +57,14 @@ export async function account() {
 export class Refused extends Error { constructor(message, status, data) { super(message); this.status = status; this.data = data; } }
 export async function api(path, { method = 'GET', body } = {}) {
   const [base, acc] = await Promise.all([server(), account()]);
-  if (!acc && !/^\/api\/ext\/(pair|browsers)/.test(path)) throw new Refused(Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to Mench"), 401, { connect: true });
+  if (!acc && !/^\/api\/ext\/(pair|browsers)/.test(path)) throw new Refused(Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to {Mench}"), 401, { connect: true });
   let r;
   try {
     r = await fetch(base + path, { method, credentials: 'omit', cache: 'no-store', headers: { accept: 'application/json', ...(acc ? { authorization: 'Bearer ' + acc.token } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
-  } catch (e) { throw new Refused(Tx('SayMenchCouldNotBeReachedCheckYourConnectionAnd6suf', "Mench could not be reached. Check your connection and try again."), 0); }
+  } catch (e) { throw new Refused(Tx('SayMenchCouldNotBeReachedCheckYourConnectionAnd6suf', "{Mench} could not be reached. Check your connection and try again."), 0); }
   let data = null; try { data = await r.json(); } catch (e) { /* not JSON */ }
   if (r.status === 401 && data && data.connect) { await chrome.storage.local.remove(['token', 'member']); chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {}); }
-  if (!r.ok || (data && data.ok === false)) throw new Refused((data && data.error) || Tx('SayMenchDidNotAnswer9ovi', "Mench did not answer ({})", r.status), r.status, data);
+  if (!r.ok || (data && data.ok === false)) throw new Refused((data && data.error) || Tx('SayMenchDidNotAnswer9ovi', "{Mench} did not answer ({})", r.status), r.status, data);
   return data;
 }
 

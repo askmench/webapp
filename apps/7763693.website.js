@@ -43,7 +43,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
       beat.at = 0; return out; };
     if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
     const domain = domainOf(body.domain);
-    if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter a domain, such as example.com"));
+    if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter {a domain}, such as example.com"));
     const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };
     if (!body.check) return how;
     if (!checked(me.id)) throw new pub.Say(Sx('SayThatIsALotOfChecksInOneHourTryAgainALittleLa7936', "That is a lot of checks in one hour. Try again a little later"));

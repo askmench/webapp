@@ -13,19 +13,16 @@ module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendE
     const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (apps/3895802.js)
     const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
     const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
-    const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
-      + (failed.length ? '; offered but did not answer in writing, so not added: ' + failed.join(', ') : '') + (gone.length ? '; taken off its list, as it does not write: ' + gone.join(', ') : '')
-      + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '')
-      + (facts && !facts.error ? '; index: ' + facts.wrote + ' facts written (Artificial Analysis ' + (facts.aa.error || facts.aa.met + ' met') + ', Arena ' + (facts.arena.error || facts.arena.met + ' met') + ')' : '');
     if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
     // for the loop's view (apps/3904406.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
     const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
-    const did = [added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : '', gone.length ? 'taken off its list, as it does not write: ' + gone.join(', ') : '',
-      facts && !facts.error && facts.wrote ? 'index: ' + facts.wrote + (facts.wrote === 1 ? ' fact' : ' facts') + ' written' : ''].filter(Boolean);
-    const not = [!asked.length ? Sx('SayNoAIModelCouldBeAskedWhichVersionsItOffers5ru2', "no {AI model} could be asked which {versions} it offers") + (missed.length ? ': ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '') : unasked.length ? 'not asked: ' + unasked.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '',
-      failed.length ? 'offered but did not answer in writing, so not added: ' + failed.join(', ') : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
+    const listed = rs => rs.map(r => '@' + r.app + ' (' + r.note + ')').join(', ');
+    const did = [added.length ? Sx('SayAdded7mti', "added {}", added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ')) : '', gone.length ? Sx('SayTakenOffItsListAsItDoesNotWrite7t40', "taken off its list, as it does not write: {}", gone.join(', ')) : '',
+      !facts || facts.error || !facts.wrote ? '' : facts.wrote === 1 ? Sx('Say1FactOfTheIndexWritten7fqk', "1 fact of the index written") : Sx('SayFactsOfTheIndexWritten9jj5', "{} facts of the index written", facts.wrote)].filter(Boolean);
+    const not = [!asked.length ? Sx('SayNoAIModelCouldBeAskedWhichVersionsItOffers5ru2', "no {AI model} could be asked which {versions} it offers") + (missed.length ? ': ' + listed(missed) : '') : unasked.length ? Sx('SayNotAsked6x93', "not asked: {}", listed(unasked)) : '',
+      failed.length ? Sx('SayOfferedButDidNotAnswerInWritingSoNotAdded9hze', "offered but did not answer in writing, so not added: {}", failed.join(', ')) : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
       !facts || facts.error ? Sx('SayTheIndexOfModelsWasNotRead7zsa', "the index of {models} was not read") : ''].filter(Boolean);
-    return { said: said.slice(0, 1500), added, found: did, trouble: not };
+    return { added, found: did, trouble: not };
   }
   async function newModelsEmail(site, me, loop, found, added) {
     const address = await contactOf(Number(me.id), EMAIL);
@@ -57,17 +54,17 @@ module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendE
     const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
     if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
       const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
-      const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · offered by ' + esc(m.offered.map(o => o.who).join(', ')) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
+      const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · ' + esc(Sx('SayOfferedBy7lh4', "offered by {}", m.offered.map(o => o.who).join(', '))) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
         + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
       const promos = list.filter(m => m.promo);
-      const title = Sx('SayAllAIModelsRankedPricesReleaseDatesAndScores90wt', "All {AI models}, ranked: prices, release dates and scores"), about = Sx('SayAIModelsOnRankedByTotalScoreWithTheirInputAn0sns', "{} {AI models} on {}, ranked by total score, with their input and output prices, release dates and Arena score.", list.length, site.name);
+      const title = Sx('SayAllAIModelsRankedPricesReleaseDatesAndScores90wt', "All {AI models}, ranked: prices, release dates and scores"), about = Sx('SayAIModelsOnRankedByTotalScoreWithTheirInputAn0sns', "{} {AI models} on {}, ranked by total score, with their input and output prices, release dates and {Arena} score.", list.length, site.name);
       const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
-        + (promos.length ? '<h2>Free periods and promotions</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
-        + '<table><thead><tr><th>Rank</th><th>' + esc(Sx('SayModel', "{Model}")) + '</th><th>Total score</th><th>Released</th><th>Arena score</th><th>Price per 1M tokens, in / out</th></tr></thead><tbody>' + rows + '</tbody></table>'
-        + '<p>Arena score: <a href="https://arena.ai/leaderboard/text">Arena</a>, text, with style control. Release dates: <a href="https://artificialanalysis.ai/">Artificial Analysis</a>, each maker\'s own lists and announcements.</p></div>';
+        + (promos.length ? '<h2>' + esc(Sx('SayFreePeriodsAndPromotions', "Free periods and promotions")) + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
+        + '<table><thead><tr>' + [Sx('SayRank', "Rank"), Sx('SayModel', "{Model}"), Sx('SayTotalScore', "Total score"), Sx('SayReleased', "Released"), Sx('SayArenaScore', "{Arena} score"), Sx('SayPricePer1MTokensInOut5yxv', "Price per 1M tokens, in / out")].map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>'
+        + '<p>' + esc(Sx('SayArenaScoreTextWithStyleControlReleaseDatesEa46ak', "{Arena} score: {}, text, with style control. Release dates: {}, each maker's own lists and announcements.", '\u0001', '\u0002')).replace('\u0001', '<a href="https://arena.ai/leaderboard/text">' + esc(Sx('SayArena', "{Arena}")) + '</a>').replace('\u0002', '<a href="https://artificialanalysis.ai/">' + esc(Sx('SayArtificialAnalysis9i2e', "{Artificial Analysis}")) + '</a>') + '</p></div>';
       const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
-        itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: 'AI model', url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
-          ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: 'per million input tokens' } } : {}) } })) };
+        itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: Sx('SayAIModel46ib', "{AI model}"), url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
+          ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: Sx('SayPerMillionInputTokens46k1', "per million input tokens") } } : {}) } })) };
       allModelsMemo.at = Date.now(); allModelsMemo.key = key;
       allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<link rel="canonical" href="' + esc(key) + '">\n<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
     }

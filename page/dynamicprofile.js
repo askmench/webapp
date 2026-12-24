@@ -13,11 +13,11 @@
      on a phone): what is in the menu, checked, in its order, dragged into place by its grip as in the Left Menu Editor
      (rowSorter); and what can be added, A to Z. Checking one puts it at the foot of the first list, unchecking one takes
      it back to the second. Saving writes the site's follows and blocks, and its order and widgets (leftmenu.js). */
-  const dpMenuSaid = (a, ofA, w, ofW) => Hx('SayOfAppsAndOfWidgetsAreInThisSitesMenu0mcu', "{} of {} {apps} and {} of {} widgets are in this site's menu", a, ofA, w, ofW);
+  const dpMenuSaid = (a, ofA, w, ofW) => Hx('SayOfAppsAndOfWidgetsAreInThisSitesMenu0mcu', "{} of {} {apps} and {} of {} {widgets} are in this {site}'s menu", a, ofA, w, ofW);
   const dpMenuGrip = name => '<button type="button" class="lmegrip" data-lmegrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(name)) + '"></button>';
   const dpMenuRow = (f, o, group, on) => '<li class="dpmi" data-dpmid="' + o.id + '"' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '>' + (on && !f.locked ? dpMenuGrip(o.name) : '')
     + '<label><input type="checkbox" data-dpmk="' + group + '" value="' + o.id + '"' + (on ? ' checked' : '') + (o.on ? ' data-was' : '') + (f.locked ? ' disabled' : '') + '><span class="dpmic">' + coverIcon(o.cover, 'grid') + '</span><span class="dpmn">' + esc(o.name) + '</span></label></li>';
-  const dpMenuNone = group => '<li class="dpmnone dim">' + (group === 'apps' ? Hx('SayNoAppIsInTheMenuCheckOneToAddIt1s68', "No {app} is in the menu. Check one to add it.") : Hx('SayNoWidgetIsShownCheckOneToShowIt6kb5', "No widget is shown. Check one to show it.")) + '</li>';
+  const dpMenuNone = group => '<li class="dpmnone dim">' + (group === 'apps' ? Hx('SayNoAppIsInTheMenuCheckOneToAddIt1s68', "No {app} is in the menu. Check one to add it.") : Hx('SayNoWidgetIsShownCheckOneToShowIt6kb5', "No {widget} is shown. Check one to show it.")) + '</li>';
   const dpMenuGroup = (f, group, items, onHead, offHead) => {
     const on = items.filter(o => o.on), off = items.filter(o => !o.on).sort((x, y) => String(x.name).localeCompare(String(y.name)));
     return '<div class="dpmg" data-dpmg="' + group + '" data-was="' + on.map(o => o.id).join(',') + '">'

@@ -172,7 +172,7 @@
     // year on. Months and years are counted on the calendar, in UTC, as the day is kept.
     const now = new Date(), r = new Date(t), d = Math.max(0, Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - t) / 86400000));
     const months = Math.max(0, (now.getUTCFullYear() - r.getUTCFullYear()) * 12 + now.getUTCMonth() - r.getUTCMonth() - (now.getUTCDate() < r.getUTCDate() ? 1 : 0));
-    const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? d + 'D' : months < 12 ? months + 'M' : Math.floor(months / 12) + 'Y';
+    const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? Tx('SayD76zi', "{}D", d) : months < 12 ? Tx('SayM0wz0', "{}M", months) : Tx('SayY04cy', "{}Y", Math.floor(months / 12));
     const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
     return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + esc(said) + '</span>'; };
   const wrow = (attr, inner, handle, extra) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
@@ -418,7 +418,7 @@
     const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
-      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal {forms} are offered once a PayPal {connection} is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "{Spaces}") + '</a>') + '</p>' : '')) : '';
+      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The {PayPal} {forms} are offered once {a PayPal} {connection} is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "{Spaces}") + '</a>') + '</p>' : '')) : '';
     // the AI, headed by the entry that holds their list
     const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
@@ -689,7 +689,7 @@
     el.querySelectorAll('.wsg').forEach(b => b.setAttribute('aria-expanded', String(!!g && b.dataset.wsg === key))); };
   // the panel as the words now stand: which AIs it is about, what each group has chosen, and the ticks of the open one
   function aiTicks(el, on, text, asked) {
-    const h = el.querySelector('.wsaih'), k = asked.names.length, say = !k ? Tx('SayHowYourDefaultAIAnswers2hga', "How your {Default AI} answers") : k > 3 ? Tx('SayHowTheAIsYouAskedAnswer8n88', "How the {} AIs you asked answer", n(k)) : k > 1 ? Tx('SayHowAnswer95xd', "How {} answer", namesOf(asked.names)) : Tx('SayHowAnswers06j4', "How {} answers", asked.names[0]);
+    const h = el.querySelector('.wsaih'), k = asked.names.length, say = !k ? Tx('SayHowYourDefaultAIAnswers2hga', "How your {Default AI} answers") : k > 3 ? Tx('SayHowTheAIModelsYouAskedAnswer7nmd', "How the {} {AI models} you asked answer", n(k)) : k > 1 ? Tx('SayHowAnswer95xd', "How {} answer", namesOf(asked.names)) : Tx('SayHowAnswers06j4', "How {} answers", asked.names[0]);
     if (h.textContent !== say) h.textContent = say;
     const by = new Map(aiGroups().map(g => [g.key, g.items]));
     el.querySelectorAll('.wsg').forEach(b => { const got = (by.get(b.dataset.wsg) || []).filter(x => hasRef(on, x.handle)).map(x => { const v = x.kind ? lineOf(text, x.handle) : ''; return x.name + (v ? ' ' + v : ''); }), t = b.querySelector('b');

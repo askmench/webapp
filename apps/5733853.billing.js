@@ -103,8 +103,8 @@ const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US'
 
 // An invoice as a post's words: its first line, the sum, and a line a property
 function invoiceText({ company, ym, currency, total }, rows) {
-  const lines = [Sx('SayGenieInvoiceFor7spr', "Genie invoice for {}, {}", nameOf(ym), String(currency).toUpperCase()),
-    total.props === 1 ? Sx('SayForOnEarnedBy1GenieProperty7rqg', "For {}: {}, on {} earned by 1 Genie property.", company, money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieProperties44mf', "For {}: {}, on {} earned by {} Genie properties.", company, money(total.fee, currency), money(total.income, currency), total.props), ''];
+  const lines = [Sx('SayGenieInvoiceFor7spr', "{Genie} {invoice} for {}, {}", nameOf(ym), String(currency).toUpperCase()),
+    total.props === 1 ? Sx('SayForOnEarnedBy1GenieListing6jip', "For {}: {}, on {} earned by 1 {Genie} {listing}.", company, money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieListings0r7x', "For {}: {}, on {} earned by {} {Genie} {listings}.", company, money(total.fee, currency), money(total.income, currency), total.props), ''];
   for (const r of rows) if (r.fee[currency]) lines.push('- ' + (r.share < 1 ? Sx('SayOfOfTheMonth97lt', "{}: {}% of {} × {}% of the month = {}", String(r.title).replace(/[@#]/g, ''), r.rate, money(r.income[currency], currency), Math.round(r.share * 1000) / 10, money(r.fee[currency], currency)) : Sx('SayOf6q4y', "{}: {}% of {} = {}", String(r.title).replace(/[@#]/g, ''), r.rate, money(r.income[currency], currency), money(r.fee[currency], currency))));
   return lines.join('\n');
 }

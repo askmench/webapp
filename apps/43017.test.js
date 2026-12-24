@@ -229,18 +229,18 @@ function stub(c, routes) {
       : call.path === C + '/c7/posts' || call.path === C + '/c8/posts' ? answer(200, { data: { posts: [{ _id: 'p1', createdAt: '2026-12-22T10:00:00.000Z', sentBy: 'guest', body: 'Is it free?' }] } }) : null);
     const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'i', token: 'T' }), book = async (id, hint = {}) => { const got = await g.one.Reservations(cl, {}, id, hint); return [got && got.reservationId, !!(got && got.money), hint.tried]; };
     // named by its id alone: among the newest first, one request; else by its id, whose code finds it with its money; else as the plain list gives it
-    assert.deepStrictEqual(await book('r1'), ['r1', true, ['the newest']]);
+    assert.deepStrictEqual(await book('r1'), ['r1', true, ['newest']]);
     assert.strictEqual(s.calls.length, 1);
-    assert.deepStrictEqual(await book('r2'), ['r2', true, ['the newest', 'its id', 'the code its id gave']]);
-    assert.deepStrictEqual(await book('r3'), ['r3', false, ['the newest', 'its id', 'the code its id gave']]);
-    assert.deepStrictEqual(await book('r4'), [null, false, ['the newest', 'its id']]);
-    assert.deepStrictEqual((await book('r2', { code: 'HM2' }))[2], ['its code']);
+    assert.deepStrictEqual(await book('r2'), ['r2', true, ['newest', 'id', 'code-of-id']]);
+    assert.deepStrictEqual(await book('r3'), ['r3', false, ['newest', 'id', 'code-of-id']]);
+    assert.deepStrictEqual(await book('r4'), [null, false, ['newest', 'id']]);
+    assert.deepStrictEqual((await book('r2', { code: 'HM2' }))[2], ['code']);
     // a conversation: by its booking where the list has it, else by its own id, with the name the call gave where the answer leaves it out
     const talk = async (id, hint) => { const got = await g.one.Conversations(cl, {}, id, hint); return got && g.kinds.find(k => k.born === 'Conversations').shape(got); };
     const a = { reservation: 'r8', guest: 'g8' }, one = await talk('c8', a);
-    assert.deepStrictEqual([one.id, one.msgs.length, a.tried], ['c8', 1, ['its booking']]);
+    assert.deepStrictEqual([one.id, one.msgs.length, a.tried], ['c8', 1, ['booking']]);
     const b = { reservation: 'r7', guest: 'g7', said: { meta: { guest: { _id: 'g7', fullName: 'Ana Lima' }, reservations: [{ _id: 'r7' }] } } }, two = await talk('c7', b);
-    assert.deepStrictEqual([two.id, two.title, two.links.Reservations, two.links.Guests, two.msgs.length, b.tried], ['c7', 'Conversation with Ana Lima', ['r7'], ['g7'], 1, ['its booking', 'its id']]);
+    assert.deepStrictEqual([two.id, two.title, two.links.Reservations, two.links.Guests, two.msgs.length, b.tried], ['c7', 'Conversation with Ana Lima', ['r7'], ['g7'], 1, ['booking', 'id']]);
     // one Guesty gives no way at all is not made up from the call, until it is asked for the last time
     const d = { guest: 'g5', said: { meta: { guest: { _id: 'g5', fullName: 'Bo' }, reservations: [{ _id: 'r5' }] } } };
     assert.strictEqual(await g.one.Conversations(cl, {}, 'c5', { ...d }), null);

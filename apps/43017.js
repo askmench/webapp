@@ -35,8 +35,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 
   // What a member is asked for, by the handles the fields were born with on the ledger.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
-  const looksRight = c => !/^[A-Za-z0-9]{8,80}$/.test(String(c.clientId || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientID87gm', "That does not look like a Guesty client ID")
-    : !/^[A-Za-z0-9_\-.~+/=]{20,300}$/.test(String(c.clientSecret || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientSecret9t1a', "That does not look like a Guesty client secret") : '';
+  const looksRight = c => !/^[A-Za-z0-9]{8,80}$/.test(String(c.clientId || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientID87gm', "That does not look like {a Guesty} client ID")
+    : !/^[A-Za-z0-9_\-.~+/=]{20,300}$/.test(String(c.clientSecret || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientSecret9t1a', "That does not look like {a Guesty} client secret") : '';
 
   // The pair for a token. { token, until }: `until` is when to stop using it, an hour before Guesty ends it.
   async function issue(c) {
@@ -45,17 +45,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       res = await ask(tokenUrl, { method: 'POST', signal: waitAtMost(30000), headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'open-api', client_id: String(c.clientId), client_secret: String(c.clientSecret) }).toString() });
       text = await res.text();
-    } catch (e) { throw new PmsError(Sx('SayGuestyDidNotAnswerTryAgainInAMoment9vy1', "Guesty did not answer. Try again in a moment"), { kind: 'network' }); }
+    } catch (e) { throw new PmsError(Sx('SayGuestyDidNotAnswerTryAgainInAMoment9vy1', "{Guesty} did not answer. Try again in a moment"), { kind: 'network' }); }
     if (res.status === 429) {
       const s = N(res.headers.get('ratelimit-reset')) || N(res.headers.get('retry-after')) || 0, hours = Math.ceil(s / 3600);
-      throw new PmsError(s <= 0 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH2dvp', "Guesty gives one pair five tokens a day, and this pair has had them. A pair made only for Mench has five of its own")
-        : hours > 1 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH40rl', "Guesty gives one pair five tokens a day, and this pair has had them. The next one comes in about {} hours. A pair made only for Mench has five of its own", hours)
-        : Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH0e9d', "Guesty gives one pair five tokens a day, and this pair has had them. The next one comes in about an hour. A pair made only for Mench has five of its own"), { kind: 'tokens', status: 429 });
+      throw new PmsError(s <= 0 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH2dvp', "{Guesty} gives one pair five tokens a day, and this pair has had them. A pair made only for {Mench} has five of its own")
+        : hours > 1 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH40rl', "{Guesty} gives one pair five tokens a day, and this pair has had them. The next one comes in about {} hours. A pair made only for {Mench} has five of its own", hours)
+        : Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH0e9d', "{Guesty} gives one pair five tokens a day, and this pair has had them. The next one comes in about an hour. A pair made only for {Mench} has five of its own"), { kind: 'tokens', status: 429 });
     }
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new PmsError(Sx('SayGuestyDidNotAcceptThisClientIDAndSecret3n2j', "Guesty did not accept this client ID and secret"), { kind: 'pair', status: res.status });
-    if (res.status < 200 || res.status >= 300) throw new PmsError(Sx('SayGuestyAnsweredWhenAskedForATokenTryAgainInAM9cl1', "Guesty answered {} when asked for a token. Try again in a moment", res.status), { kind: 'error', status: res.status });
+    if (res.status === 400 || res.status === 401 || res.status === 403) throw new PmsError(Sx('SayGuestyDidNotAcceptThisClientIDAndSecret3n2j', "{Guesty} did not accept this client ID and secret"), { kind: 'pair', status: res.status });
+    if (res.status < 200 || res.status >= 300) throw new PmsError(Sx('SayGuestyAnsweredWhenAskedForATokenTryAgainInAM9cl1', "{Guesty} answered {} when asked for a token. Try again in a moment", res.status), { kind: 'error', status: res.status });
     let got = null; try { got = JSON.parse(text); } catch (e) { /* said below */ }
-    if (!got || !got.access_token) throw new PmsError(Sx('SayGuestyGaveNoTokenTryAgainInAMoment810l', "Guesty gave no token. Try again in a moment"), { kind: 'error' });
+    if (!got || !got.access_token) throw new PmsError(Sx('SayGuestyGaveNoTokenTryAgainInAMoment810l', "{Guesty} gave no token. Try again in a moment"), { kind: 'error' });
     const life = Math.max(600, (N(got.expires_in) || 86400) - 3600);
     return { token: String(got.access_token), until: now() + life * 1000 };
   }
@@ -80,18 +80,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         try { await lane.enter(); res = await ask(url, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, signal: waitAtMost(90000) }); text = await res.text(); }      // an answer that never comes is given up on, and asked for again
         catch (e) { res = null; }
         finally { lane.give(); }
-        if (!res) { if (attempt >= 4) throw new PmsError(Sx('SayGuestyDidNotAnswer', "Guesty did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (!res) { if (attempt >= 4) throw new PmsError(Sx('SayGuestyDidNotAnswer', "{Guesty} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         note(res);
-        if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { throw new PmsError(Sx('SayGuestyAnsweredWithSomethingThatIsNotJSON36vj', "Guesty answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
+        if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { throw new PmsError(Sx('SayGuestyAnsweredWithSomethingThatIsNotJSON36vj', "{Guesty} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 429) {                              // the whole lane stands still for as long as Guesty asks
           const s = N(res.headers.get('retry-after'));
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, s > 0 ? s : 2 * attempt) * 1000 + 250);
-          if (attempt >= 8) throw new PmsError(Sx('SayGuestyKeptRefusingForBeingAskedTooOften', "Guesty kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
+          if (attempt >= 8) throw new PmsError(Sx('SayGuestyKeptRefusingForBeingAskedTooOften', "{Guesty} kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
           continue;
         }
         if (res.status === 401 && renew && !renewed) { renewed = true; token = await renew(); continue; }
         if (res.status >= 500 && attempt < 4) { await sleep(900 * attempt); continue; }
-        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : 'error', path, status: res.status });
+        throw new PmsError(Sx('SayGuestyAnswered36cc', "{Guesty} answered {}", res.status), { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : 'error', path, status: res.status });
       }
     }
     // Every page of a list that pages by skip and limit. `list` finds the rows in an answer.
@@ -124,13 +124,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         try { await lane.enter(); res = await ask(url, { method, headers: { authorization: 'Bearer ' + token, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); text = await res.text(); }
         catch (e) { res = null; }
         finally { lane.give(); }
-        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError(Sx('SayGuestyDidNotAnswer', "Guesty did not answer"), { kind: 'network', path }); }
+        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError(Sx('SayGuestyDidNotAnswer', "{Guesty} did not answer"), { kind: 'network', path }); }
         note(res);
         if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { return null; } }
         if (res.status === 429 && attempt < 6) { const w = N(res.headers.get('retry-after')); lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, w > 0 ? w : 2 * attempt) * 1000 + 250); continue; }
         if (res.status === 401 && renew && !renewed && !plain401) { renewed = true; token = await renew(); continue; }
         let said = ''; try { const j = JSON.parse(text), m = j && (j.message || (j.error && (j.error.message || j.error))); said = typeof m === 'string' ? m.replace(/\s+/g, ' ').trim().slice(0, 200) : ''; } catch (e) { said = ''; }
-        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 && !plain401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
+        throw new PmsError(Sx('SayGuestyAnswered36cc', "{Guesty} answered {}", res.status), { kind: res.status === 401 && !plain401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
       }
     }
     return { get, send, pages, cursor, spent: () => ({ requests: lane.made, limited: lane.limited }) };
@@ -140,7 +140,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   async function account(client) {
     const me = await client.get('/accounts/me');
     const id = me && (me._id || me.id || (me.account && me.account._id));
-    if (!id) throw new PmsError(Sx('SayGuestyDidNotSayWhichAccountThisIs', "Guesty did not say which account this is"), { kind: 'error' });
+    if (!id) throw new PmsError(Sx('SayGuestyDidNotSayWhichAccountThisIs', "{Guesty} did not say which account this is"), { kind: 'error' });
     return { id: String(id), name: String((me && (me.name || me.title || me.companyName)) || '').slice(0, 120), raw: me };
   }
 
@@ -188,10 +188,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       : l === 'manual' ? 'Manual' : ['direct', 'website', 'websitebookings', 'bookingengine', 'be', 'guestywebsite'].includes(l) ? 'Direct'
       : l.includes('tripadvisor') ? 'Tripadvisor' : l.includes('rentalsunited') ? 'Rentals United' : l.includes('agoda') ? 'Agoda' : l.includes('google') ? 'Google' : t.slice(0, 60);
   };
-  const STATUS = { confirmed: 'Confirmed', reserved: 'Reserved', awaiting_payment: 'Awaiting Payment', inquiry: 'Inquiry', canceled: 'Canceled', cancelled: 'Canceled', closed: 'Closed', declined: 'Declined', expired: 'Expired',
-    alteration: 'Alteration', completed: 'Completed', checked_in: 'Checked In', checked_out: 'Checked Out' };
   const LISTING_TYPE = { SINGLE: 'Single Unit', MTL: 'Multi-Unit', MTL_CHILD: 'Sub-Unit' };
   const title = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, m => m.toUpperCase()).slice(0, 60);
+  const statusOf = s => title(String(s || '').toLowerCase() === 'cancelled' ? 'canceled' : s);      // (the option it stands for is found by every name it was ever called: apps/3900164.pmsimport.js)
   // Someone, whatever part they have in the account. `name`, `emails` and `phones` are what the same person is found again by.
   function person(o, more = {}) {
     const emails = words([o.email, o.guestEmail, o.emails, o.guestOtherEmails]), phones = words([o.phone, o.guestPhone, o.phones, o.guestOtherPhones]);
@@ -229,7 +228,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (!key || out[key]) continue;
       const direct = first(ig.listingUrl, ig.externalUrl, ig.url, pick(ig, 'airbnb2', 'listingUrl'), pick(ig, 'airbnb2', 'url'), pick(ig, 'homeaway2', 'listingUrl'), pick(ig, 'homeaway2', 'url'), pick(ig, 'bookingCom', 'listingUrl'), pick(ig, 'bookingCom', 'url'));
       const ext = first(ig.externalId, ig.id, ig.listingId, pick(ig, 'airbnb2', 'id'), pick(ig, 'airbnb2', 'listingId'), pick(ig, 'homeaway2', 'id'), pick(ig, 'homeaway2', 'listingId'), pick(ig, 'homeaway2', 'unitId'), pick(ig, 'bookingCom', 'id'), pick(ig, 'bookingCom', 'hotelId'), pick(ig, 'bookingCom', 'roomId'));
-      out[key] = typeof direct === 'string' && /^https?:\/\//i.test(direct) ? direct : ext && key === 'airbnb' ? 'https://www.airbnb.com/rooms/' + ext : ext && key === 'vrbo' ? 'https://www.vrbo.com/' + ext : ext ? 'ID: ' + ext : undefined;
+      out[key] = typeof direct === 'string' && /^https?:\/\//i.test(direct) ? direct : ext && key === 'airbnb' ? 'https://www.airbnb.com/rooms/' + ext : ext && key === 'vrbo' ? 'https://www.vrbo.com/' + ext : ext ? Sx('SayID2u98', "ID: {}", ext) : undefined;
     }
     return out;
   }
@@ -327,7 +326,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       PlannedArrival: r.plannedArrival, PlannedDeparture: r.plannedDeparture, GuestNotes: first(notes.guestNotes, notes.guest, text(r.guestNotes)), CleaningNotes: first(notes.cleaningNotes, notes.cleaning), OtherNotes: first(notes.otherNotes, notes.other),
       SpecialRequests: notes.specialRequests, KeyCode: notes.keyCode, Currency: m.currency, AccommodationFare: m.fareAccommodation, CleaningFare: m.fareCleaning, Subtotal: m.subTotalPrice, TotalTaxes: m.totalTaxes, TotalFees: m.totalFees,
       HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, FullyPaid: m.isFullyPaid, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
-      options: { ReservationStatus: [STATUS[String(r.status || '').toLowerCase()] || title(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
+      options: { ReservationStatus: [statusOf(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
       // every listing the booking names: the one it was made on, the unit it was given and, of a multi-unit, the listing that unit belongs to. Guesty names them
       // differently from list to list (listingId, unitId, unitTypeId, on the booking or on each part of its stay), so each is taken where it is found;
       // the import ties the booking to the ones it holds, and to a unit's multi-unit whether Guesty named it or not (apps/3900164.pmsimport.js, settle)
@@ -349,7 +348,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const idsIn = (v, out = [], depth = 0) => { if (depth > 6 || out.length >= 400) return out; if (typeof v === 'string') { if (/^[a-f0-9]{24}$/i.test(v) && !out.includes(v)) out.push(v); } else if (Array.isArray(v)) for (const x of v) idsIn(x, out, depth + 1);
     else if (v && typeof v === 'object') for (const x of Object.values(v)) idsIn(x, out, depth + 1); return out; };
   const savedReply = r => {
-    return { id: first(r._id, r.id), title: first(text(r.question), text(r.title), text(r.name), 'Saved reply'), text: plain(first(r.answer, r.body, r.text, r.message)), lang: tongue(r.language),
+    return { id: first(r._id, r.id), title: first(text(r.question), text(r.title), text(r.name), Sx('SaySavedReply', "Saved {reply}")), text: plain(first(r.answer, r.body, r.text, r.message)), lang: tongue(r.language),
       fields: { ReplyFolder: named(r.folder), ReplyType: title(text(r.type)) || undefined, Language: text(r.language) }, links: { Listings: idsIn([r.filters, r.listingIds, r.listings, r.listingId]) } };
   };
   // A review reads its own way on each booking site. Airbnb: overall_rating out of 5, public_review, private_feedback and
@@ -368,17 +367,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const overall = num(first(raw.overall_rating, sc && sc.review_score, raw.starRatingOverall, raw.rating)), headline = first(text(pick(raw, 'content', 'headline')), text(pick(raw, 'title', 'value')), text(raw.title));
     const shown = first(text(raw.public_review), text(pick(raw, 'body', 'value')), text(raw.body), text(raw.comments), text(raw.review)), good = text(pick(raw, 'content', 'positive')), bad = text(pick(raw, 'content', 'negative'));
     const hidden = text(raw.private_feedback), answer = first(text(raw.reviewee_response), text(pick(raw, 'response', 'body')), text(pick(raw, 'reply', 'body')), text(raw.reply));
-    const lines = [headline && plain(headline), shown && plain(shown), good && 'Liked: ' + plain(good), bad && 'Disliked: ' + plain(bad), ...said, hidden && 'Private feedback: ' + plain(hidden)].filter(Boolean);
+    const lines = [headline && plain(headline), shown && plain(shown), good && Sx('SayLiked2vb3', "Liked: {}", plain(good)), bad && Sx('SayDisliked0tm9', "Disliked: {}", plain(bad)), ...said, hidden && Sx('SayPrivateFeedback9ikc', "Private feedback: {}", plain(hidden))].filter(Boolean);
     if (overall === undefined && !lines.length && !answer) return null;
     // the scale the site gave them on: Booking.com's is 10, a rating above 5 can only be out of 10, every other is out of 5
     const outOf = sc || [overall, ...marks.map(k => fields[k])].some(n => n > 5) ? 10 : 5, ten = n => n === undefined ? undefined : Math.round(Math.min(10, Math.max(0, n * 10 / outOf)) * 10) / 10;
     for (const k of marks) fields[k] = ten(fields[k]);
     const rating = ten(overall), at = when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), guest = first(v.guestId, idOf(v.guest));
     // A review is a thread: what the guest wrote, in the guest's name, and then the host's answer, each a post of its own.
-    const said$ = who => '[' + [String(at || '').slice(0, 16).replace('T', ' ') + (at ? ' UTC' : ''), who, ch ? ch + ' review' : 'Review'].filter(Boolean).join(' · ') + ']';
-    const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$('Guest') + '\n' + (lines.join('\n\n') || (rating !== undefined ? rating + ' out of 10' : '(no words)')) },
-      ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$('Host') + '\n' + plain(answer) }] : [])];
-    return { id: first(v._id, v.id), title: (rating !== undefined ? rating + ' out of 10 · ' : '') + (ch ? ch + ' review' : 'Guest review'), msgs, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
+    const said$ = who => '[' + [String(at || '').slice(0, 16).replace('T', ' ') + (at ? ' UTC' : ''), who, ch ? Sx('SayReview3h3e', "{} {review}", ch) : Sx('SayReview', "{Review}")].filter(Boolean).join(' · ') + ']', scored = rating === undefined ? '' : Sx('SayOutOf101kvl', "{} out of 10", rating);
+    const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$(Sx('SayGuest', "{Guest}")) + '\n' + (lines.join('\n\n') || scored || Sx('SayNoWords4xjg', "(no words)")) },
+      ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$(Sx('SayHost', "Host")) + '\n' + plain(answer) }] : [])];
+    return { id: first(v._id, v.id), title: (scored ? scored + ' · ' : '') + (ch ? Sx('SayReview3h3e', "{} {review}", ch) : Sx('SayGuestReview', "{Guest} {review}")), msgs, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
       fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
       options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
@@ -387,7 +386,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const convStamp = cv => JSON.stringify([pick(cv, 'state', 'read'), pick(cv, 'state', 'status'), cv.priority, idOf(cv.assignee), list(pick(cv, 'meta', 'reservations')).map(r => r && [r._id, r.status, r.checkIn, r.checkOut])]);
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
-  const VIA = { airbnb2: 'Airbnb', airbnb: 'Airbnb', bookingcom: 'Booking.com', homeaway2: 'Vrbo', homeaway: 'Vrbo', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', note: 'Note', log: 'Log' };
+  const VIA = { airbnb2: () => Sx('SayAirbnb', "{Airbnb}"), airbnb: () => Sx('SayAirbnb', "{Airbnb}"), bookingcom: () => Sx('SayBookingCom9yax', "{Booking.com}"), homeaway2: () => Sx('SayVrbo', "{Vrbo}"), homeaway: () => Sx('SayVrbo', "{Vrbo}"), email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}"), note: () => '', log: () => '' };
   // A conversation is a thread: each message a post of its own, in the name of whoever sent it. A message from the
   // guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by itself (a
   // scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
@@ -397,14 +396,15 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const msgs = list(cv.posts).filter(m => m && typeof m === 'object').sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const one = m => {
       const via = String(pick(m, 'module', 'type') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), by = String(m.sentBy || pick(m, 'from', 'type') || '').toLowerCase(), who = text(pick(m, 'from', 'fullName'));
-      const said = via === 'note' ? 'Note' + (who ? ' by ' + who : '') : via === 'log' || by === 'log' ? 'Log' : by === 'guest' ? 'Guest' + (first(who, text(g.fullName)) ? ', ' + first(who, text(g.fullName)) : '') : by === 'host' || by === 'user' ? 'Host' + (who ? ', ' + who : '') : who || title(by) || 'Message';
+      const guests = first(who, text(g.fullName)), said = via === 'note' ? (who ? Sx('SayNoteBy6zj0', "{Note} by {}", who) : Sx('SayNote', "{Note}")) : via === 'log' || by === 'log' ? Sx('SayLog', "Log") : by === 'guest' ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
+        : by === 'host' || by === 'user' ? (who ? Sx('SayHost390a', "Host, {}", who) : Sx('SayHost', "Host")) : who || title(by) || Sx('SayMessage', "{Message}");
       const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
       const own = m.isAutomatic === true || via === 'log' || by === 'log', side = via === 'note' || via === 'log' || by === 'log' ? 'note' : by === 'guest' ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
       const member = side === 'in' || own ? undefined : first(idOf(m.from), text(m.sentById), idOf(m.user), text(m.userId), idOf(m.createdBy));
       return { id: first(m._id, m.id), at: when(m.createdAt), side, from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
-        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] || (via && via !== 'note' && via !== 'log' ? title(via) : '')].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (files ? '\n(' + files + (files === 1 ? ' attachment)' : ' attachments)') : '') };
+        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] ? VIA[via]() : title(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
     };
-    return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), msgs: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
+    return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
       fields: { ConversationID: String(first(cv._id, cv.id) || '') },      // what Guesty knows it by: what an answer from Messages is sent to
       options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
       // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (apps/3900164.pmsimport.js, settle)
@@ -415,22 +415,24 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // conversation by the way it is told: POST /communication/conversations/{id}/send-message { module: { type }, body },
   // where type is the booking channel (airbnb2 for Airbnb, platform for any other), email, sms or whatsapp. It answers
   // with the message as it keeps it. A request that got no answer is not sent again: a guest is never written to twice.
-  const OWN_WAYS = ['Email', 'SMS', 'WhatsApp'], SENT_AS = { Airbnb: 'airbnb2', 'Booking.com': 'bookingCom', Vrbo: 'homeaway2' };
+  const OWN_WAYS = ['email', 'sms', 'whatsapp'], SENT_AS = { airbnb2: 'airbnb2', bookingcom: 'bookingCom', homeaway2: 'homeaway2' };
+  // the way a message says it went, as Guesty writes it: by what it is called today, or by its own word where the message is older than a rename
+  const squeezed = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), wayOf = v => { const s = squeezed(v); return s ? Object.keys(VIA).find(k => VIA[k]() && squeezed(VIA[k]()) === s) || Object.keys(VIA).find(k => k.startsWith(s)) || '' : ''; };
   const answers = {
     born: 'Conversations', most: 5000,
     // The ways this conversation can be answered, the one to offer first: [{ key, name, channel? }]. `said`: what its
     // messages say of themselves, oldest first ({ way: 'in' | 'out' | 'note', via }). The booking channel is offered only
     // where a message went through one, and the way the guest last wrote comes first.
     ways(said) {
-      const real = list(said).filter(m => m && m.way !== 'note' && m.via), chan = [...real].reverse().map(m => m.via).find(v => !OWN_WAYS.includes(v)) || '';
-      const all = [...(chan ? [{ key: 'channel', name: chan, channel: chan }] : []), { key: 'email', name: 'Email' }, { key: 'sms', name: 'SMS' }, { key: 'whatsapp', name: 'WhatsApp' }];
-      const last = [...real].reverse().find(m => m.way === 'in') || real[real.length - 1], pickd = (last && all.find(w => w.name === last.via)) || all[0];
+      const real = list(said).filter(m => m && m.way !== 'note' && m.via), chan = [...real].reverse().map(m => m.via).find(v => !OWN_WAYS.includes(wayOf(v))) || '';
+      const all = [...(chan ? [{ key: 'channel', name: chan, channel: chan }] : []), ...OWN_WAYS.map(k => ({ key: k, name: VIA[k]() }))];
+      const last = [...real].reverse().find(m => m.way === 'in') || real[real.length - 1], pickd = (last && all.find(w => w.name === last.via || (!w.channel && w.key === wayOf(last.via)))) || all[0];
       return [pickd, ...all.filter(w => w !== pickd)];
     },
     // Send it. Gives { id, at, way } as Guesty kept it.
     async send(c, id, { text: words, way }) {
-      const type = way && way.key === 'channel' ? (way.channel === 'Airbnb' ? 'airbnb2' : 'platform') : way && ['email', 'sms', 'whatsapp'].includes(way.key) ? way.key : '';
-      if (!id || !type) throw new PmsError(Sx('SayGuestyWasNotToldHowToSendIt', "Guesty was not told how to send it"), { kind: 'error' });
+      const type = way && way.key === 'channel' ? (wayOf(way.channel) === 'airbnb2' ? 'airbnb2' : 'platform') : way && ['email', 'sms', 'whatsapp'].includes(way.key) ? way.key : '';
+      if (!id || !type) throw new PmsError(Sx('SayGuestyWasNotToldHowToSendIt', "{Guesty} was not told how to send it"), { kind: 'error' });
       const r = await c.send('POST', '/communication/conversations/' + encodeURIComponent(id) + '/send-message', { module: { type }, body: String(words) });
       const d = (r && typeof r.data === 'object' && r.data) || (r && typeof r === 'object' ? r : {}) || {};
       return { id: first(d._id, d.id), at: d.createdAt || '', way };
@@ -438,7 +440,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // The record of that one message, as the import reads a conversation: it is added to the thread the ledger holds, in
     // the name of the member who sent it. `to`: whom it went to, as a user on the ledger.
     said(id, sent, { text: words, who, user, to }) {
-      const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[sent.way.channel] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
+      const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[wayOf(sent.way.channel)] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
       rec.title = ''; delete rec.stamp;                         // (no word of Guesty's list: the next look reads the conversation whole again)
       rec.options = {}; rec.links = {};
       for (const m of rec.msgs) { m.from = user ? { user } : null; m.to = to ? [{ user: to }] : []; }
@@ -478,7 +480,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const localTime = (v, zone) => { const iso = when(v); if (!iso) return undefined; try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; } catch (e) { return iso.slice(0, 16).replace('T', ' '); } };
   const task = (t, ctx) => { const zone = ctx && ctx.account && ctx.account.raw && typeof ctx.account.raw.timezone === 'string' ? ctx.account.raw.timezone : 'UTC', status = val(t.status);
     const from = first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), by = first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))), at = first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined);
-    return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), 'Task'), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: TASK_STATE[String(status || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Pending', due: localTime(first(by, at), zone), start: localTime(from, zone),
+    return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), Sx('SayTask', "{Task}")), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: TASK_STATE[String(status || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Pending', due: localTime(first(by, at), zone), start: localTime(from, zone),
       fields: { TaskTitle: val(t.taskTitle), TaskStatus: status, TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: at, EndTime: val(t.endTime), CanStartAfter: from, MustFinishBefore: by },
       links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'), typeof t.listing === 'string' ? t.listing : undefined, typeof t.listingId === 'string' ? t.listingId : undefined)],
         Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined, typeof t.reservationId === 'string' ? t.reservationId : undefined)],
@@ -588,13 +590,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     Reservations: async (c, ctx, id, hint = {}) => {
       const from = async query => { const r = await c.get('/reservations-reports/reservations/search', { ...query, limit: 100 }); return arr(r && r.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id)); };
       const tried = hint.tried = [];
-      if (hint.code) { tried.push('its code'); const row = await from({ 'filter[confirmationCode]': hint.code }); if (row) return row; }
-      if (hint.createdAt) { tried.push('when it was made'); const row = await from({ sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt }); if (row) return row; }
-      if (!hint.code && !hint.createdAt) { tried.push('the newest'); const row = await from({ sort: '-createdAt' }); if (row) return row; }
-      tried.push('its id');
+      if (hint.code) { tried.push('code'); const row = await from({ 'filter[confirmationCode]': hint.code }); if (row) return row; }
+      if (hint.createdAt) { tried.push('made'); const row = await from({ sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt }); if (row) return row; }
+      if (!hint.code && !hint.createdAt) { tried.push('newest'); const row = await from({ sort: '-createdAt' }); if (row) return row; }
+      tried.push('id');
       const plain$ = await c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 }), got = arr(plain$ && plain$.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id));
       if (!got) return null;
-      if (got.confirmationCode && got.confirmationCode !== hint.code) { tried.push('the code its id gave'); const row = await from({ 'filter[confirmationCode]': got.confirmationCode }); if (row) return row; }
+      if (got.confirmationCode && got.confirmationCode !== hint.code) { tried.push('code-of-id'); const row = await from({ 'filter[confirmationCode]': got.confirmationCode }); if (row) return row; }
       return got;                                                // the list with money does not hold it: the booking as the plain list gives it
     },
     Guests: async (c, ctx, id) => { const g = await c.get('/guests-crud/' + encodeURIComponent(id), { columns: GUEST_COLUMNS }); return g && first(g._id, g.id) ? g : null; },
@@ -604,12 +606,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     Conversations: async (c, ctx, id, hint = {}) => {
       const tried = hint.tried = [], from = async (field, value) => { const r = await c.get('/communication/conversations', { filters: JSON.stringify([{ field, operator: '$eq', value }]), limit: 100 }), rows = arr(r && r.data && r.data.conversations); return id ? rows.find(x => x && String(x._id) === String(id)) : rows[0]; };
       let cv = null;
-      if (hint.reservation) { tried.push('its booking'); cv = await from('reservation._id', hint.reservation); }
-      if (!cv && id) { tried.push('its id'); try { const r = await c.get('/communication/conversations/' + encodeURIComponent(id)), d = r && r.data && typeof r.data === 'object' ? r.data : r; if (d && String(d._id) === String(id)) cv = d; } catch (e) { if (!(e instanceof PmsError) || (e.kind !== 'missing' && e.kind !== 'error')) throw e; } }
+      if (hint.reservation) { tried.push('booking'); cv = await from('reservation._id', hint.reservation); }
+      if (!cv && id) { tried.push('id'); try { const r = await c.get('/communication/conversations/' + encodeURIComponent(id)), d = r && r.data && typeof r.data === 'object' ? r.data : r; if (d && String(d._id) === String(id)) cv = d; } catch (e) { if (!(e instanceof PmsError) || (e.kind !== 'missing' && e.kind !== 'error')) throw e; } }
       // (a call that names a booking and no conversation: the booking itself may say which one it is in)
-      if (!cv && !id && hint.reservation) { tried.push('what its booking says'); const r = await c.get('/reservations-v3', { reservationIds: hint.reservation }).catch(e => { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; return null; }), of = text(pick(arr(r), 0, 'conversationId')); if (of) { const d = await c.get('/communication/conversations/' + encodeURIComponent(of)); if (d && d.data && String(d.data._id) === of) cv = d.data; } }
-      if (!cv && hint.guest) { tried.push('its guest'); cv = await from('guest._id', hint.guest); }
-      if (!cv && id && hint.last && hint.said) { tried.push('what the call said'); cv = { _id: String(id), ...hint.said }; }
+      if (!cv && !id && hint.reservation) { tried.push('booking-says'); const r = await c.get('/reservations-v3', { reservationIds: hint.reservation }).catch(e => { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; return null; }), of = text(pick(arr(r), 0, 'conversationId')); if (of) { const d = await c.get('/communication/conversations/' + encodeURIComponent(of)); if (d && d.data && String(d.data._id) === of) cv = d.data; } }
+      if (!cv && hint.guest) { tried.push('guest'); cv = await from('guest._id', hint.guest); }
+      if (!cv && id && hint.last && hint.said) { tried.push('call-said'); cv = { _id: String(id), ...hint.said }; }
       if (!cv || !cv._id) return null;
       // who it is with, where the answer names them by their id alone: the call said their name
       if (hint.said && hint.said.meta) { const g = pick(cv, 'meta', 'guest') || {}, w = hint.said.meta.guest || {}; if (!text(g.fullName) && text(w.fullName) && (!g._id || !w._id || String(g._id) === String(w._id))) cv.meta = { ...(cv.meta || {}), guest: { ...w, ...g, fullName: w.fullName } }; }
@@ -648,7 +650,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const guestOf = g => ({ firstName: String(g.first).trim(), lastName: String(g.last).trim(), phones: [String(g.phone).trim()], email: String(g.email).trim() });
   const madeOf = r => { const d = (r && typeof r === 'object' && r) || {}; return { id: String(first(d.reservationId, d._id, d.id) || ''), code: String(d.confirmationCode || ''), status: String(d.status || '') }; };
   const stayOf = w => {
-    if (!w || !w.listing || !DAY.test(String(w.in)) || !DAY.test(String(w.out)) || String(w.out) <= String(w.in)) throw new PmsError(Sx('SayGuestyWasNotToldWhichListingAndWhichNights', "Guesty was not told which {listing} and which nights"), { kind: 'error' });
+    if (!w || !w.listing || !DAY.test(String(w.in)) || !DAY.test(String(w.out)) || String(w.out) <= String(w.in)) throw new PmsError(Sx('SayGuestyWasNotToldWhichListingAndWhichNights', "{Guesty} was not told which {listing} and which nights"), { kind: 'error' });
     const adults = Math.max(1, count(w.adults)), children = count(w.children), infants = count(w.infants), pets = count(w.pets);
     return { listingId: String(w.listing), checkInDateLocalized: String(w.in), checkOutDateLocalized: String(w.out), guestsCount: adults + children,
       numberOfGuests: { numberOfAdults: adults, ...(children ? { numberOfChildren: children } : {}), ...(infants ? { numberOfInfants: infants } : {}), ...(pets ? { numberOfPets: pets } : {}) },
@@ -660,8 +662,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // fare, cleaning, skip: { calendar, terms }, source }. Gives { id, code, status } as Guesty made it.
     async make(c, want) {
       const body = stayOf(want);
-      if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "Guesty was not told who the {guest} is"), { kind: 'error' });
-      if (!books.statuses.includes(want.status)) throw new PmsError(Sx('SayGuestyDoesNotMakeABookingInThatState', "Guesty does not make a booking in that state"), { kind: 'error' });
+      if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "{Guesty} was not told who the {guest} is"), { kind: 'error' });
+      if (!books.statuses.includes(want.status)) throw new PmsError(Sx('SayGuestyDoesNotMakeAReservationInThatState', "{Guesty} does not make {a reservation} in that state"), { kind: 'error' });
       const fare = want.fare === undefined || want.fare === null || want.fare === '' ? null : N(want.fare), cleaning = want.cleaning === undefined || want.cleaning === null || want.cleaning === '' ? null : N(want.cleaning), skip = want.skip || {};
       return madeOf(await c.send('POST', '/reservations-v3', { ...body, status: want.status, source: String(want.source || 'Mench').slice(0, 50),
         ...(fare !== null && fare >= 0 ? { accommodationFare: fare } : {}), ...(cleaning !== null && cleaning >= 0 ? { cleaningFee: cleaning } : {}),
@@ -671,7 +673,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // `family`: friends or family of the owner stay, not the owner.
     async owner(c, want) {
       const body = stayOf(want), o = want.owner || {};
-      if (!o.id) throw new PmsError(Sx('SayGuestyWasNotToldWhichOwnerItIsFor', "Guesty was not told which owner it is for"), { kind: 'error' });
+      if (!o.id) throw new PmsError(Sx('SayGuestyWasNotToldWhichOwnerItIsFor', "{Guesty} was not told which owner it is for"), { kind: 'error' });
       const note = String(want.note || '').trim().slice(0, 2000);
       return madeOf(await c.send('POST', '/reservations-v3/owner/confirmed', { ...body, source: want.family ? 'owner-guest' : 'owner',
         creationInfo: { owner: { _id: String(o.id), ...(o.name ? { fullName: String(o.name) } : {}), ...(o.email ? { email: String(o.email) } : {}), ...(o.phone ? { phone: String(o.phone) } : {}) } },
@@ -705,7 +707,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const got = had ? await c.send('PUT', '/webhooks/' + encodeURIComponent(first(had._id, had.id)), { url, events: HOOK_EVENTS }) : await c.send('POST', '/webhooks', { url, events: HOOK_EVENTS });
       const id = first(got && got._id, got && got.id, had && had._id, had && had.id), k = await c.get('/webhooks-v2/secret', { url });
       const secret = text(typeof k === 'string' ? k : first(k && k.secret, k && k.key, k && k.signingSecret, k && k.data && k.data.secret, k && k.data && k.data.key));
-      if (!id || !secret) throw new PmsError(Sx('SayGuestyDidNotGiveTheKeyItsCallsAreSignedWith', "Guesty did not give the key its calls are signed with"), { kind: 'error' });
+      if (!id || !secret) throw new PmsError(Sx('SayGuestyDidNotGiveTheKeyItsCallsAreSignedWith', "{Guesty} did not give the key its calls are signed with"), { kind: 'error' });
       return { id: String(id), secret };
     },
     // the subscription this address has already is given the events asked for now; false where Guesty holds none by that id for it
@@ -760,7 +762,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'ReservationCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), shape: customField },
     { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },
     { born: 'Amenities', read: whole('/properties-api/amenities/supported'), pull: once('/properties-api/amenities/supported'),
-      shape: a => { const name = typeof a === 'string' ? a : a && a.name; return name ? { id: name, name, about: a && a.group ? 'Something a listing offers its guests, in the group ' + String(a.group).slice(0, 60) + '.' : '' } : null; } },
+      shape: a => { const name = typeof a === 'string' ? a : a && a.name; return name ? { id: name, name, about: a && a.group ? Sx('SaySomethingAListingOffersItsGuestsInTheGroup9oqn', "Something {a listing} offers its {guests}, in the group {}.", String(a.group).slice(0, 60)) : '' } : null; } },
     { born: 'Complexes', read: whole('/properties-api/complexes'), pull: once('/properties-api/complexes'), shape: x => ({ id: first(x.id, x._id), fields: { Title: x.title, Nickname: x.nickname, Tags: words(x.tags) }, links: { Listings: list(x.propertyIds).map(idOf) } }) },
     // only what names a channel is asked for: Guesty's whole answer carries each booking site's own sign-in tokens, which nothing here has a use for.
     // An account that refuses the shorter question is asked the whole one; either way the platform's name is all that is read.
@@ -790,14 +792,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       // counted on the plain list; what one holds is read from the list that carries its money, where the account is given it
       const n = await walked('/reservations-v3/search', { sort: '_id' }, { most: 400 })(c);
       try { const rich = (await c.get('/reservations-reports/reservations/search', { limit: 100, skip: 0, sort: 'createdAt' })) || {}; if (Array.isArray(rich.results) && rich.results.length) n.sample = rich.results; }
-      catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = Sx('SayWithoutWhatEachBookingIsWorthThisAccountIsNo31hy', "Without what each booking is worth: this account is not given that list"); }
+      catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = Sx('SayWithoutWhatEachReservationIsWorthThisAccount8slb', "Without what each {reservation} is worth: this account is not given that list"); }
       return n;
     }, pull: allReservations, shape: reservation },
     // a preview reads the messages of a few conversations too, so it can say about how many posts their words come to
     { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [], weigh = [];
       for (const cv of rows.slice(0, 6)) { try { weigh.push({ ...cv, posts: await messagesOf(c, cv._id) }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; } }
       return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: [...weigh, ...rows.slice(weigh.length)], weigh: weigh.length ? weigh : undefined,
-        note: Sx('SayEachWithItsMessagesOneMoreRequestToGuestyFor03v9', "Each with its {messages}: one more request to Guesty for every {conversation}, so the first import of these takes about an hour for every 3,000") }; }, pull: allConversations, shape: conversation },
+        note: Sx('SayEachWithItsMessagesOneMoreRequestToGuestyFor03v9', "Each with its {messages}: one more request to {Guesty} for every {conversation}, so the first import of these takes about an hour for every 3,000") }; }, pull: allConversations, shape: conversation },
     { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }), ...shaped('/reviews', {}, { list: reviews }), shape: review },
     { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }), ...shaped('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr }), shape: task },
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
@@ -809,7 +811,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

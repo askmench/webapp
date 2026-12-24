@@ -59,5 +59,5 @@ test('money: cents, the least charged, and an invoice in words', () => {
   assert.deepStrictEqual([B.cents(19.5, 'CAD'), B.cents(19.505, 'usd'), B.cents(1200, 'JPY')], [1950, 1951, 1200]);
   assert.strictEqual(B.money(1234.5, 'CAD'), 'CA$1,234.50');
   const text = B.invoiceText({ company: 'Superhost Management', ym: '2026-11', currency: 'CAD', total: { income: 1300, fee: 19.5, props: 1 } }, [{ title: 'Loft @1 #2', rate: 1.5, share: 1, income: { CAD: 1300 }, fee: { CAD: 19.5 } }, { title: 'Studio', rate: 4.5, share: 0.5, income: { USD: 400 }, fee: { USD: 9 } }]);
-  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie property.\n\n- Loft 1 2: 1.5% of CA$1,300.00 = CA$19.50');
+  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie listing.\n\n- Loft 1 2: 1.5% of CA$1,300.00 = CA$19.50');
 });

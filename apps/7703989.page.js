@@ -8,9 +8,9 @@
     if (!ME) return signInFirst();
     const r = await get('/api/unassign');
     if (!r || !r.ok) return appHead('Unassign') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    if (!r.ready) return appHead('Unassign') + empty(Tx('SayUnassignIsNotReadyOnThisSiteYet', "Unassign is not ready on this site yet"), '');
+    if (!r.ready) return appHead('Unassign') + empty(Tx('SayUnassignIsNotReadyOnThisSiteYet', "Unassign is not ready on this {site} yet"), '');
     if (r.loading) setTimeout(() => { if (route()[0] === 'unassign') render(); }, 5000);
-    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : r.rows.length ? Hx('SayReservationsParkedOnAMultiUnitWaitingForAUni0tnz', "{} {reservations} parked on a multi-unit, waiting for a unit", '<b>' + n(r.rows.length) + '</b>') : Hx('SayNoReservationIsParkedOnAMultiUnit5g14', "No {reservation} is parked on a multi-unit."))
+    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : r.rows.length ? Hx('SayReservationsParkedOnAMultiUnitWaitingForAUni0tnz', "{} {reservations} parked on {a multi-unit}, waiting for a unit", '<b>' + n(r.rows.length) + '</b>') : Hx('SayNoReservationIsParkedOnAMultiUnit5g14', "No {reservation} is parked on {a multi-unit}."))
       + '</p>' + unaLoops(r) + (r.may ? '<button type="button" class="btn small line" data-unacheck>' + icon('redo') + ' ' + Hx('SayCheckNow', "Check now") + '</button>' : '') + '</div><p class="exsay" id="unasay" role="status" hidden></p>';
     const list = r.rows.length ? '<ul class="unalist">' + r.rows.map(unaRow).join('') + '</ul>' : '';
     const waiting = (r.waiting || []).length ? '<h3 class="exh">' + Hx('SayParkedNowPlacedUnderUnassignedAtTheNextCheck58ys', "Parked now, placed under {Unassigned} at the next check") + ' <small>' + n(r.waiting.length) + '</small></h3><ul class="unalist">' + r.waiting.map(unaRow).join('') + '</ul>' : '';
@@ -28,7 +28,7 @@
     return '<li class="unarow' + (soon ? ' soon' : '') + '">'
       + '<button type="button" class="unaguest" data-pfbook="' + esc(x.h) + '" title="' + esc(Tx('SayOpenTheReservation', "Open the {reservation}")) + '"><b>' + esc(x.guest || x.code || x.h) + '</b><small>' + esc([x.code, x.channel, x.guests ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · ')) + '</small></button>'
       + '<span class="unadates"><b>' + esc(pfDay(x.in)) + ' → ' + esc(pfDay(x.out)) + '</b><small>' + esc([nights ? Tx('SayNights2p49', "{} nights", nights) : '', unaWhen(x)].filter(Boolean).join(' · ')) + '</small></span>'
-      + (x.multi ? '<button type="button" class="unamulti" data-pfone="' + esc(x.multi.h) + '" title="' + esc(Tx('SayOpenTheMultiUnit81um', "Open the multi-unit")) + '"><b>' + esc(x.multi.t) + '</b><small>' + esc(Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", x.multi.units || '?')) + '</small></button>' : '<span></span>')
+      + (x.multi ? '<button type="button" class="unamulti" data-pfone="' + esc(x.multi.h) + '" title="' + esc(Tx('SayOpenTheMultiUnit81um', "Open the {multi-unit}")) + '"><b>' + esc(x.multi.t) + '</b><small>' + esc(Tx('SayMultiUnitUnits7ohd', "{Multi-unit} · {} units", x.multi.units || '?')) + '</small></button>' : '<span></span>')
       + '<span class="unaend">' + task + (x.pms ? '<a class="unapms" href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayOpenItIn92ed', "Open it in {}", x.pms.name)) + '">' + esc(x.pms.name) + ' ↗</a>' : '')
       + (x.since ? '<small class="dim">' + esc(Tx('SayParkedSince87y3', "Parked since {}", tmStamp(x.since))) + '</small>' : '') + '</span></li>';
   }
@@ -42,7 +42,7 @@
     const b = e.target.closest && e.target.closest('[data-unacheck]');
     if (!b || una.busy) return;
     una.busy = true; b.disabled = true;
-    const say = $('unasay'); if (say) { say.hidden = false; say.className = 'exsay'; say.textContent = Tx('SayCheckingEveryReservationAndReadingTheParkedO4ew2', "Checking every {reservation}, and reading the parked ones again from their PMS…"); }
+    const say = $('unasay'); if (say) { say.hidden = false; say.className = 'exsay'; say.textContent = Tx('SayCheckingEveryReservationAndReadingTheParkedO4ew2', "Checking every {reservation}, and reading the parked ones again from their {PMS}…"); }
     const r = await post('/api/unassign', { do: 'check' }).catch(() => null);
     una.busy = false; b.disabled = false;
     if (!r || !r.ok) { if (say) { say.className = 'exsay bad'; say.textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); } return; }

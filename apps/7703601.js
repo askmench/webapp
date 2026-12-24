@@ -178,21 +178,21 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const f = await form();
-    if (!f) throw new Say(Sx('SaySupplyOrdersIsNotReadyOnThisSiteYet19jc', "Supply Orders is not ready on this site yet"));
+    if (!f) throw new Say(Sx('SaySuppliesIsNotReadyOnThisSiteYet', "{Supplies} is not ready on this {site} yet"));
     const mine = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase();
     const p = mine.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const list = await portfolio.genieChoices(me, p.conns, { next: true });
     if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);
-    if (!l) throw new Say(Sx('SayChooseAPropertyFromTheList', "Choose a property from the list"));
+    if (!l) throw new Say(Sx('SayChooseAListingFromTheList', "Choose {a listing} from the list"));
     const choice = f.steps.find(s => s.kind === 'choice'), o = choice && choice.options.find(x => x.hashtag.toLowerCase() === String(body.delivery || '').replace(/^#/, '').toLowerCase());
     if (!o) throw new Say(Sx('SayChooseWhenItShouldBeDelivered', "Choose when it should be delivered"));
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
     let when = today;
     if (o.checkout) {
       if (!list.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The {reservations} are still being read. Try again in a moment"));
-      if (!l.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisPropertyCho46h1', "No upcoming checkout is booked for this property: choose another delivery"));
+      if (!l.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisListingChoo12h1', "No upcoming checkout is booked for this {listing}: choose another delivery"));
       when = l.next;
     }
     const given = body.items && typeof body.items === 'object' ? body.items : {}, items = [];

@@ -30,8 +30,8 @@
     const BROWSE_STEP = 55, BROWSE_MOST = 250; let browse = BROWSE_STEP, more = null;
     const wid = Object.fromEntries((r.widgets || []).map(w => [w.handle, !!w.on])), widWas = { ...wid };
     let wlist = (r.widgets || []).slice();                    // the widgets in this member's order
-    const title = W('LeftMenuEditor') === 'LeftMenuEditor' ? Tx('SayLeftMenuEditor0bms', "{Left Menu} Editor") : W('LeftMenuEditor');
-    const widgetsName = W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "{Left Menu} Widgets") : W('LeftMenuWidgets');
+    const title = W('LeftMenuEditor');
+    const widgetsName = W('LeftMenuWidgets');
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg lme'; d.setAttribute('aria-label', title);
     const pic = x => '<span class="mmic">' + (opener(x) ? coverIcon(opener(x).cover, 'grid') : x.kind === 'user' ? avatar(x) : x.kind === 'post' ? (x.cover ? coverIcon(x.cover, 'hashtag') : icon('hashtag')) : coverIcon(x.cover, 'grid')) + '</span>';
     const say = w => { d.querySelector('[data-msg]').textContent = w; };
@@ -91,15 +91,15 @@
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + esc(title) + ' <span class="dim lmesite">' + esc(r.site) + '</span></b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="lmebody"><div class="lmecols">'
         + '<section class="lmecol lmemenu" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><div class="lmecolh"><b>' + Hx('SayInYourMenu', "In your menu") + '</b>' + help(Hx('SayHowYourMenuIsPutInOrder', "How your menu is put in order")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayDragARowToWhereYouWantItTheDotsAtItsLeftEdge3ks4', "Drag a row to where you want it. The dots at its left edge show when the pointer is on the row, and the up and down arrow keys move it from there. {A source} or {a note} says which {app} opens it: choose one in its row. Press the x of a row to take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayDragARowToWhereYouWantItTheDotsAtItsLeftEdge3ks4', "Drag a row to where you want it. The dots at its left edge show when the pointer is on the row, and the up and down arrow keys move it from there. {A source} or {a note} says which {app} opens it: choose one in its row. Press the x of a row to take it out. Nothing is saved until you press {[Save]} menu.") + '</p>'
           + '<ol class="lmerows lmelist"></ol>'
           // under the menu's own list: how much it holds of what it may, and the user on the ledger that keeps it
           + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p></section>'
         + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + '"><div class="lmecolh"><b>' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + ' <span class="dim lmeavail" data-lmeavail></span></b>' + help(Hx('SayHowToFindAnAppToAdd', "How to find {an app} to add")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA9njc', "Every {app} you can open that is not in your menu yet, the {App} Store's featured {apps} first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search {sources}, or with # to search {notes}. Press the plus of one to add it to your menu, where you can drag it into place or take it out. {An app} that opens {a note}, such as {}, asks which one. Nothing is saved until you press Save menu.", esc(W('doc'))) + '</p>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA9njc', "Every {app} you can open that is not in your menu yet, the {App} Store's featured {apps} first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search {sources}, or with # to search {notes}. Press the plus of one to add it to your menu, where you can drag it into place or take it out. {An app} that opens {a note}, such as {}, asks which one. Nothing is saved until you press {[Save]} menu.", esc(W('doc'))) + '</p>'
           + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search {apps}, @ for {sources}, # for {notes}") + '" aria-label="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search {apps}, @ for {sources}, # for {notes}") + '" autocomplete="off"></div>'
           + '<ul class="lmerows mmfound" aria-live="polite"></ul></section>'
-        + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the widgets work")) + '</div>'
+        + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the {widgets} work")) + '</div>'
           + '<p class="hint lmehelp" hidden>' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd50wn', "Shown under your menu, for you, on {}. Turn each on or off, and drag them into the order you want.", esc(r.site)) + '</p>'
           + '<ol class="lmerows lmewl"></ol></section></div>'
       + '<span class="vh" role="status" aria-live="polite" data-lmelive></span></div>'
@@ -151,7 +151,7 @@
         // nothing of their own saved on this site: the window goes back to the site's menu, and nothing is written
         if (!r.own && !r.sorted) { list = [...apps0, ...pins0].sort((a, b) => a.at - b.at);
           wlist = (r.widgets || []).slice(); Object.assign(wid, widWas); say(''); drawList(); drawFound(); drawWidgets(); return d.querySelector('[data-lmelive]').textContent = Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", r.site); }
-        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM7abz', "Your {apps} and widgets on {} go back to the site's default menu, in its order. Your pinned {sources} and {notes} stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
+        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM7abz', "Your {apps} and {widgets} on {} go back to the {site}'s default menu, in its order. Your pinned {sources} and {notes} stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
     });
     d.addEventListener('change', e => { if (!e.target.matches('[data-lmeopen]')) return; const li = e.target.closest('li'), x = list.find(y => keyOf(y) === li.dataset.k); if (!x) return;
       const was = x.app; x.app = e.target.value; if (list.some(y => y !== x && same(x, y))) { x.app = was; e.target.value = was; return say(Tx('SayItIsInYourMenuSoAlready', "It is in your menu so already")); }
@@ -175,12 +175,12 @@
   function newUser(under, from) {
     if (!ME) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? (from.name + ' copy').slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? Tx('SayCopy4hip', "{} copy", from.name).slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
       // Duplicate: the copy takes the original's links to other users with it
-      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every {link} @{} has to other {sources}, with its value: who follows it, whom it follows, the lists it is in and the {sources} under it. Not copied: its views, the {notes} that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
+      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every {link} @{} has to other {sources}, with its value: who follows it, whom it follows, the lists it is in and the {sources} under it. Not copied: its views, the {notes} that reference it, its email and phone number, and {private values}.", esc(from.handle)) + '</p>' : '')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
   }
 

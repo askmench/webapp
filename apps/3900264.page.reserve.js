@@ -12,7 +12,7 @@
     const say = text => dialog(title, icon('calendar'), '<p class="hint">' + text + '</p>' + dlgEnd());
     if (!r || !r.ok) return say(Hx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again."));
     if (r.loading) return say(Hx('SayYourListingsAreStillBeingReadTryAgainInAMome1byj', "Your {listings} are still being read. Try again in a moment."));
-    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeABookingYet9fot', "No {connection} of yours can make a booking yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>');
+    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeAReservationYet8ae8', "No {connection} of yours can make {a reservation} yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>');
     const src = r.from || null, first = (src && r.listings.find(x => x.h === src.listing)) || r.listings.find(x => x.h === r.start) || r.listings[0];
     pfn.form = r; pfn.seen = null; pfn.found = [];
     pfn.d = { kind: 'guest', listing: first.h, in: '', out: '', adults: src && src.guests ? String(Math.max(1, src.guests)) : '2', children: '0', infants: '0', pets: '0', gmode: src && src.guestOf ? 'same' : 'new', guest: '', guestName: '', gq: '',
@@ -34,7 +34,7 @@
       + '</fieldset>';
     const body = (src ? '<p class="hint">' + icon('copy') + ' ' + Hx('SayLikeOfItsListingGuestAndPriceAreFilledInChoo7qju', "Like {} of {}: its {listing}, {guest} and price are filled in. Choose the nights.", esc(src.code || ''), esc(src.guest || '')) + '</p>' : '')
       + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('NewReservationKinds')) + '">' + pfnKinds().map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
-      + fl('pfnl', Tx('SayListing', "{Listing}"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "Genie off") + ')'), x.h === l.h)).join('') + '</select>',
+      + fl('pfnl', Tx('SayListing', "{Listing}"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "{Genie} off") + ')'), x.h === l.h)).join('') + '</select>',
         Hx('SayMadeAtThrough6spb', "Made at {} through {}.", esc(conn.app || ''), esc(conn.name)) + (l.max ? ' ' + Hx('SaySleeps5eqb', "Sleeps {}.", esc(l.max)) : ''))
       + '<div class="pfnrow">' + textf('in', Hx('SayArrival', "Arrival"), 'date', ' required') + textf('out', Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>'
       + '<div class="pfnrow four">' + menuPairs('NewReservationGuests').map(([k, name]) => numf(k, name, k === 'adults' ? 1 : 0)).join('') + '</div>'

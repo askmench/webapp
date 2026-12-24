@@ -225,7 +225,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported(me.id);
-    const done = await pub.publish(pool, q, { site, me, text: 'Report: ' + (why || 'no reason given') + '\n' + line + '\n:@' + mods.handle });
+    const done = await pub.publish(pool, q, { site, me, text: Sx('SayReport9o98', "Report: {}", why || Sx('SayNoReasonGiven98uh', "no reason given")) + '\n' + line + '\n:@' + mods.handle });
     return { ok: true, reported: target, chains: done.chains };
   }
   // The reports, newest first, for administrators: who reported what, and why.
@@ -238,7 +238,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
     // a report is limited to the moderators, so its words are read only by a moderator
     if (bodies) { const open = await bodies(rows.map(r => ({ id: r.pid, body: r.body, creator: r.creator })), me); for (const r of rows) if (r.title === null) r.title = String(open.get(String(r.pid)) || '').split('\n')[0] || '#' + r.hashtag; }
     const names = await lookup(rows.map(r => r.title));
-    return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };
+    return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : Sx('SaySomethingThatWasRemoved5kyg', "something that was removed") })) };
   }
 
   // Types of link the server finds on the ledger once it starts (registry.js writes them): a press of that name writes one,

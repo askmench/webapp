@@ -80,19 +80,19 @@ function make() {
     for (const r of [none, before, soon, after]) for (const k of ['HostPayout', 'CleaningNotes', 'GuestNotes', 'OtherNotes', 'ListingNotes', 'CleaningInstructions', 'BasePrice']) assert.ok(!has(r, k), k);
   });
   await test('anyone is told what a listing says of itself; where it is and how to get in, only a confirmed guest near their stay', async () => {
-    const lets = t => [t.s.has('Key code'), t.p.has('Check-in instructions'), t.p.has('Address')];
+    const lets = t => [t.s.has('KeyCode'), t.p.has('CheckInInstructions'), t.p.has('Address')];
     const nobody = told(null);
     assert.strictEqual(nobody.stay, null); assert.deepStrictEqual(lets(nobody), [false, false, false]);
-    assert.deepStrictEqual([nobody.p.get('Property type'), nobody.p.get('Check-out time'), nobody.p.get('House rules'), nobody.p.get('Amenities')], ['Apartment', '11:00', 'No smoking.', 'Wifi, Washer']);
+    assert.deepStrictEqual([nobody.p.get('PropertyType'), nobody.p.get('CheckOutTime'), nobody.p.get('HouseRules'), nobody.p.get('Amenities')], ['Apartment', '11:00', 'No smoking.', 'Wifi, Washer']);
     // who asked, holds the dates or has yet to pay, even for a stay that starts today: the dates they asked about, and no more
     for (const w of ['Inquiry', 'Reserved', 'Awaiting Payment', 'Canceled', 'Alteration']) { const t = told(w, '2026-12-16', '2026-12-19');
-      assert.deepStrictEqual(lets(t), [false, false, false], w); assert.deepStrictEqual([...t.s.keys()], ['Guest', 'Booking status', 'Booked through', 'Check-in date', 'Check-out date', 'Nights', 'Guests'], w); assert.strictEqual(t.stay.booked, false); }
+      assert.deepStrictEqual(lets(t), [false, false, false], w); assert.deepStrictEqual([...t.s.keys()], ['GuestName', 'ReservationStatus', 'Channels', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], w); assert.strictEqual(t.stay.booked, false); }
     const before = told('Confirmed', '2026-12-26', '2026-12-29'), soon = told('Confirmed', '2026-12-18', '2026-12-21'), during = told('Checked In', '2026-12-15', '2026-12-18'), after = told('Checked Out', '2026-12-10', '2026-12-13');
     assert.deepStrictEqual(lets(before), [false, false, true], 'ten days ahead: where it is, not how to get in');
-    assert.deepStrictEqual([before.s.get('Confirmation code'), before.s.get('Paid so far'), before.p.get('Address')], ['HM123', '900', '5658 Elizabeth Street, Vancouver, BC V5Y 3J9']);
-    assert.deepStrictEqual(lets(soon), [true, true, true]); assert.deepStrictEqual([soon.s.get('Key code'), soon.p.get('Check-in instructions')], ['4321', 'The lockbox is by the side door.']);
+    assert.deepStrictEqual([before.s.get('ConfirmationCode'), before.s.get('TotalPaid'), before.p.get('Address')], ['HM123', '900', '5658 Elizabeth Street, Vancouver, BC V5Y 3J9']);
+    assert.deepStrictEqual(lets(soon), [true, true, true]); assert.deepStrictEqual([soon.s.get('KeyCode'), soon.p.get('CheckInInstructions')], ['4321', 'The lockbox is by the side door.']);
     assert.deepStrictEqual(lets(during), [true, true, true]);
-    assert.deepStrictEqual(lets(after), [false, false, false], 'once the stay is over'); assert.strictEqual(after.s.get('Paid so far'), '900');
+    assert.deepStrictEqual(lets(after), [false, false, false], 'once the stay is over'); assert.strictEqual(after.s.get('TotalPaid'), '900');
     // the space's own is told to nobody
     for (const t of [nobody, told('Inquiry', '2026-12-16', '2026-12-19'), before, soon, during, after]) for (const w of ['700', 'mess', 'Complained', 'Owner is away', 'linen', 'VIP owner', '210']) assert.ok(!t.all.includes(w), w);
   });

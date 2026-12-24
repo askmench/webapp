@@ -60,7 +60,7 @@ function number(n) {
   const phone = phoneOf(n.display_phone_number), id = idOf(n.id);
   if (!phone || !id) return null;
   return { id: phone, at: { id }, name: text(n.verified_name) || phone,
-    fields: { Phone: phone, Nickname: text(n.verified_name), VerifiedName: text(n.verified_name), NumberType: 'WhatsApp business number', NumberCan: 'WhatsApp', NumberStatus: calm(n.status) || undefined, QualityRating: calm(n.quality_rating) || undefined }, options: {}, links: {} };
+    fields: { Phone: phone, Nickname: text(n.verified_name), VerifiedName: text(n.verified_name), NumberType: Sx('SayWhatsAppBusinessNumber6onz', "{WhatsApp} business number"), NumberCan: Sx('SayWhatsApp7zy8', "{WhatsApp}"), NumberStatus: calm(n.status) || undefined, QualityRating: calm(n.quality_rating) || undefined }, options: {}, links: {} };
 }
 
 // What one message says, as words: its own, or what it carries.
@@ -116,11 +116,11 @@ function taken(body) {
 // A message that came in is in the name of whoever wrote it; one that went out names whom it is for.
 function chat(raw) {
   if (!raw || !raw.id) return null;
-  const their = phoneOf(raw.their), wa = userOf(raw.wa), name = text(raw.name) || '', called = name && their ? name + ' (' + their + ')' : name || their || 'Someone on WhatsApp', person = their || wa ? { ...(their ? { phone: their } : {}), ...(wa ? { wa } : {}), name } : null;
+  const their = phoneOf(raw.their), wa = userOf(raw.wa), name = text(raw.name) || '', called = name && their ? name + ' (' + their + ')' : name || their || Sx('SaySomeoneOnWhatsApp2loc', "Someone on {WhatsApp}"), person = their || wa ? { ...(their ? { phone: their } : {}), ...(wa ? { wa } : {}), name } : null;
   const msgs = (Array.isArray(raw.msgs) ? raw.msgs : []).filter(m => m && m.id && m.words).map(m => {
     const side = m.side === 'out' || m.side === 'note' ? m.side : 'in';
     return { id: String(m.id), at: N(m.at) || undefined, side, from: side === 'in' ? person : m.by || null, to: side === 'out' && person ? [person] : [], lines: m.lines,
-      text: '[' + [stamped(m.at), side === 'in' ? called : side === 'note' ? 'WhatsApp' : (m.who ? m.who + ' to ' : 'To ') + called, m.how || 'WhatsApp'].filter(Boolean).join(' · ') + ']\n' + m.words };
+      text: '[' + [stamped(m.at), side === 'in' ? called : side === 'note' ? Sx('SayWhatsApp7zy8', "{WhatsApp}") : m.who ? Sx('SayTo22du', "{} to {}", m.who, called) : Sx('SayTo4wrm', "To {}", called), m.how || Sx('SayWhatsApp7zy8', "{WhatsApp}")].filter(Boolean).join(' · ') + ']\n' + m.words };
   });
   if (!msgs.length) return null;
   return { id: String(raw.id), title: called, msgs, lang: 'en', stamp: String(msgs[msgs.length - 1].id), fields: { Phone: their || undefined, ViaNumber: phoneOf(raw.our) || undefined, WhatsAppUser: wa || undefined }, options: {}, links: phoneOf(raw.our) ? { PhoneNumbers: [phoneOf(raw.our)] } : {} };
@@ -136,12 +136,12 @@ function signed(secret, raw, given) {
 // Why WhatsApp refused to send something, in words a person can act on. Meta's own numbers for each (its error codes).
 function told(e) {
   const code = N(e && e.code) || 0;
-  if (code === 131047) return Sx('SayWhatsAppOnlyLetsABusinessWriteFreelyFor24Hou5fac', "WhatsApp only lets a business write freely for 24 hours after a person last wrote. After that it takes a message template Meta approved");
-  if (code === 131026) return Sx('SayWhatsAppCouldNotDeliverThisTheNumberMayNotBe3qgl', "WhatsApp could not deliver this: the number may not be on WhatsApp, or has not accepted its latest terms");
-  if (code === 131030) return Sx('SayThisWhatsAppNumberIsStillATestNumberItOnlyWr69fl', "This WhatsApp number is still a test number: it only writes to the numbers listed for it at Meta");
-  if (code === 131056 || code === 130429 || code === 131048) return Sx('SayWhatsAppIsHoldingThisNumberBackForSendingToo1f0c', "WhatsApp is holding this number back for sending too much in a short time. Try again in a little while");
-  if (code === 131031 || code === 131045) return Sx('SayMetaHasLockedThisWhatsAppAccountOrNumberLook2acn', "Meta has locked this WhatsApp account or number. Look in WhatsApp Manager");
-  if (code === 131042) return Sx('SayMetaSaysThereIsAPaymentProblemOnThisWhatsApp17wm', "Meta says there is a payment problem on this WhatsApp account. Look in WhatsApp Manager");
+  if (code === 131047) return Sx('SayWhatsAppOnlyLetsABusinessWriteFreelyFor24Hou5fac', "{WhatsApp} only lets a business write freely for 24 hours after a person last wrote. After that it takes a message template {Meta} approved");
+  if (code === 131026) return Sx('SayWhatsAppCouldNotDeliverThisTheNumberMayNotBe3qgl', "{WhatsApp} could not deliver this: the number may not be on {WhatsApp}, or has not accepted its latest terms");
+  if (code === 131030) return Sx('SayThisWhatsAppNumberIsStillATestNumberItOnlyWr69fl', "This {WhatsApp} number is still a test number: it only writes to the numbers listed for it at {Meta}");
+  if (code === 131056 || code === 130429 || code === 131048) return Sx('SayWhatsAppIsHoldingThisNumberBackForSendingToo1f0c', "{WhatsApp} is holding this number back for sending too much in a short time. Try again in a little while");
+  if (code === 131031 || code === 131045) return Sx('SayMetaHasLockedThisWhatsAppAccountOrNumberLook2acn', "{Meta} has locked this {WhatsApp} account or number. Look in {WhatsApp} Manager");
+  if (code === 131042) return Sx('SayMetaSaysThereIsAPaymentProblemOnThisWhatsApp17wm', "{Meta} says there is a payment problem on this {WhatsApp} account. Look in {WhatsApp} Manager");
   return '';
 }
 
@@ -150,9 +150,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'waba', born: 'PMSAccountID' }, { key: 'token', born: 'PMSPersonalToken', secret: true }, { key: 'secret', born: 'PMSAPISecret', secret: true }];
-  const looksRight = c => !idOf(String(c.waba || '').trim()) ? Sx('SayThatDoesNotLookLikeAWhatsAppBusinessAccountI2zv9', "That does not look like a WhatsApp Business Account ID: it is a number")
-    : !/^[A-Za-z0-9_|.-]{40,400}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeAMetaAccessToken9bbc', "That does not look like a Meta access token")
-    : !/^[0-9a-fA-F]{32}$/.test(String(c.secret || '').trim()) ? Sx('SayThatDoesNotLookLikeAMetaAppSecretItIs32Lette7vob', "That does not look like a Meta app secret: it is 32 letters and digits") : '';
+  const looksRight = c => !idOf(String(c.waba || '').trim()) ? Sx('SayThatDoesNotLookLikeAWhatsAppBusinessAccountI2zv9', "That does not look like {a WhatsApp} Business Account ID: it is a number")
+    : !/^[A-Za-z0-9_|.-]{40,400}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeAMetaAccessToken9bbc', "That does not look like {a Meta} access token")
+    : !/^[0-9a-fA-F]{32}$/.test(String(c.secret || '').trim()) ? Sx('SayThatDoesNotLookLikeAMetaAppSecretItIs32Lette7vob', "That does not look like {a Meta} app secret: it is 32 letters and digits") : '';
   // The three are what Meta takes on every request: nothing is exchanged for them.
   const issue = async c => ({ token: JSON.stringify({ w: String(c.waba).trim(), t: String(c.token).trim(), s: String(c.secret).trim() }), until: now() + 3650 * 86400000 });
 
@@ -170,20 +170,20 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
         try { await lane.enter(); res = await ask(url, { method, headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // something sent that got no answer is not sent a second time: WhatsApp may have taken it, and a message would go out twice
-        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayWhatsAppDidNotAnswer56c9', "WhatsApp did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayWhatsAppDidNotAnswer56c9', "{WhatsApp} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         let j = null; try { j = got ? JSON.parse(got) : null; } catch (e) { j = null; }
-        if (res.status >= 200 && res.status < 300) { if (got && j === null) throw new PmsError(Sx('SayWhatsAppAnsweredWithSomethingThatIsNotJSON28y8', "WhatsApp answered with something that is not JSON"), { kind: 'error', path, status: res.status }); return j; }
+        if (res.status >= 200 && res.status < 300) { if (got && j === null) throw new PmsError(Sx('SayWhatsAppAnsweredWithSomethingThatIsNotJSON28y8', "{WhatsApp} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); return j; }
         const err = j && j.error && typeof j.error === 'object' ? j.error : {}, code = N(err.code) || 0, clean = s => [tok, secret, proof].filter(Boolean).reduce((x, k) => x.split(k).join('…'), String(s || '').replace(/\s+/g, ' ').trim().slice(0, 200));
         if (res.status === 429 || [4, 80007, 130429, 131056].includes(code)) {
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 3 * attempt) * 1000);
-          if (attempt >= 5 || method !== 'GET') throw new PmsError(told({ code }) || Sx('SayWhatsAppKeptRefusingForBeingAskedTooOften2xm6', "WhatsApp kept refusing for being asked too often"), { kind: 'busy', path, status: res.status, code });
+          if (attempt >= 5 || method !== 'GET') throw new PmsError(told({ code }) || Sx('SayWhatsAppKeptRefusingForBeingAskedTooOften2xm6', "{WhatsApp} kept refusing for being asked too often"), { kind: 'busy', path, status: res.status, code });
           continue;
         }
         if (res.status >= 500 && method === 'GET' && attempt < 3) { await sleep(900 * attempt); continue; }
-        if (code === 100 && /appsecret_proof/i.test(String(err.message || ''))) throw new PmsError(Sx('SayMetaDidNotAcceptThisAppSecretForThisAccessTo6t53', "Meta did not accept this app secret for this access token. The secret is in the app the token belongs to, under App settings, Basic"), { kind: 'pair', path, status: res.status, code });
-        if (res.status === 401 || code === 190) throw new PmsError(Sx('SayMetaDidNotAcceptThisAccessTokenMakeAPermanen2zpx', "Meta did not accept this access token. Make a permanent one for a system user of your business, allowed whatsapp_business_messaging and whatsapp_business_management"), { kind: 'pair', path, status: res.status, code });
-        if (res.status === 403 || code === 10 || (code >= 200 && code <= 299)) throw new PmsError(Sx('SayMetaDoesNotLetThisAccessTokenDoThatItNeedsWh2ksf', "Meta does not let this access token do that: it needs whatsapp_business_messaging and whatsapp_business_management for this account"), { kind: 'refused', path, status: res.status, code });
-        throw new PmsError(told({ code }) || Sx('SayWhatsAppAnswered0d4h', "WhatsApp answered {}", code || res.status), { kind: res.status === 404 || (code === 100 && N(err.error_subcode) === 33) ? 'missing' : 'error', path, status: res.status, code, said: clean(err.error_user_msg || (err.error_data && err.error_data.details) || err.message) });
+        if (code === 100 && /appsecret_proof/i.test(String(err.message || ''))) throw new PmsError(Sx('SayMetaDidNotAcceptThisAppSecretForThisAccessTo6t53', "{Meta} did not accept this app secret for this access token. The secret is in the app the token belongs to, under App settings, Basic"), { kind: 'pair', path, status: res.status, code });
+        if (res.status === 401 || code === 190) throw new PmsError(Sx('SayMetaDidNotAcceptThisAccessTokenMakeAPermanen2zpx', "{Meta} did not accept this access token. Make a permanent one for a system user of your business, allowed whatsapp_business_messaging and whatsapp_business_management"), { kind: 'pair', path, status: res.status, code });
+        if (res.status === 403 || code === 10 || (code >= 200 && code <= 299)) throw new PmsError(Sx('SayMetaDoesNotLetThisAccessTokenDoThatItNeedsWh2ksf', "{Meta} does not let this access token do that: it needs whatsapp_business_messaging and whatsapp_business_management for this account"), { kind: 'refused', path, status: res.status, code });
+        throw new PmsError(told({ code }) || Sx('SayWhatsAppAnswered0d4h', "{WhatsApp} answered {}", code || res.status), { kind: res.status === 404 || (code === 100 && N(err.error_subcode) === 33) ? 'missing' : 'error', path, status: res.status, code, said: clean(err.error_user_msg || (err.error_data && err.error_data.details) || err.message) });
       }
     }
     const me = () => call('GET', '/' + waba, { query: { fields: 'id,name' } });
@@ -205,7 +205,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
     async function send({ from, to, wa, body }) {
       const r = await call('POST', '/' + idOf(from) + '/messages', { body: { messaging_product: 'whatsapp', recipient_type: 'individual', ...(phoneOf(to) ? { to: phoneOf(to) } : { recipient: userOf(wa) }), type: 'text', text: { preview_url: false, body: String(body) } } });
       const id = r && Array.isArray(r.messages) && r.messages[0] && r.messages[0].id ? String(r.messages[0].id) : '';
-      if (!id) throw new PmsError(Sx('SayWhatsAppDidNotSayItTookTheMessage8j1u', "WhatsApp did not say it took the {message}"), { kind: 'error' });
+      if (!id) throw new PmsError(Sx('SayWhatsAppDidNotSayItTookTheMessage8j1u', "{WhatsApp} did not say it took the {message}"), { kind: 'error' });
       return { id };
     }
     // Where what a number receives goes now: its own address when it has one, else the account's, else the app's.
@@ -224,18 +224,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
   // Which account the three open: its id is the one that was typed, and it is called what Meta calls it.
   async function account(client) {
     const a = await client.me();
-    if (!a || !idOf(a.id)) throw new PmsError(Sx('SayMetaDidNotSayWhichWhatsAppAccountThisIs32m8', "Meta did not say which WhatsApp account this is"), { kind: 'error' });
+    if (!a || !idOf(a.id)) throw new PmsError(Sx('SayMetaDidNotSayWhichWhatsAppAccountThisIs32m8', "{Meta} did not say which {WhatsApp} account this is"), { kind: 'error' });
     return { id: String(a.id), name: text(a.name) || String(a.id), raw: {} };
   }
   const kinds = [
     { born: 'PhoneNumbers', read: async c => { const all = await c.numbers(true); return { total: all.length, exact: true, sample: all.slice(0, 20), weigh: all.slice(0, 20) }; }, pull: async function* (c) { yield await c.numbers(true); }, shape: number },
     // WhatsApp keeps no history to ask for: a chat is written from the moment its number is answered on Mench. Ticked, it says those chats are to be kept
-    { born: 'PMSWhatsApp', read: async () => ({ total: 0, exact: true, sample: [], weigh: [], note: Sx('SayWhatsAppGivesNoHistoryChatsAreWrittenFromThe25g4', "WhatsApp gives no history. Chats are written from the moment a number is answered on Mench") }), pull: async function* () { /* nothing to read back */ }, shape: chat }];
+    { born: 'PMSWhatsApp', read: async () => ({ total: 0, exact: true, sample: [], weigh: [], note: Sx('SayWhatsAppGivesNoHistoryChatsAreWrittenFromThe25g4', "{WhatsApp} gives no history. Chats are written from the moment a number is answered on {Mench}") }), pull: async function* () { /* nothing to read back */ }, shape: chat }];
 
   // what read and write means here: a number may be switched over to Mench and back; a chat may be answered, by a person or by the number's assistant
   const sends = { PhoneNumbers: true, PMSWhatsApp: true };
-  return { born: 'WhatsApp', who: 'WhatsApp', asks, looksRight, issue, keyed: true, lines: 'whatsapp', sends, open, account, kinds,
-    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From Meta: the WhatsApp Business Account ID (WhatsApp Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the Meta app that token belongs to. That app must be subscribed to the account, with the {messages} field switched on under its WhatsApp webhooks. Connecting changes nothing at Meta. WhatsApp gives no history: a chat is written once its number is answered on Mench, so give {Phone Numbers} read and write, then switch the number over. Give WhatsApp Chats read and write to answer from {Messages} or by its AI assistant."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'WhatsApp', get who() { return Sx('SayWhatsApp7zy8', "{WhatsApp}"); }, asks, looksRight, issue, keyed: true, lines: 'whatsapp', sends, open, account, kinds,
+    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From {Meta}: the {WhatsApp} Business Account ID ({WhatsApp} Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the {Meta} app that token belongs to. That app must be subscribed to the account, with the {messages} field switched on under its {WhatsApp} webhooks. Connecting changes nothing at {Meta}. {WhatsApp} gives no history: a chat is written once its number is answered on {Mench}, so give {Phone Numbers} read and write, then switch the number over. Give {WhatsApp Chats} read and write to answer from {Messages} or by its AI assistant."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.number = number;
 module.exports.taken = taken;

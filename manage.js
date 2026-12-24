@@ -363,8 +363,8 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveASourceSomebodyE3drj', "Only {an administrator} can remove {a source} somebody else made"));
     const why = N(u.id) === me.id ? Sx('SayYouCannotRemoveYourself', "You cannot remove yourself")
       : mine ? mine
-      : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsASourceTheSiteItselfReadsSoItStaysItCanSti4sez', "@{} is {a source} the site itself reads, so it stays. It can still be renamed", u.handle)
-      : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is a site. Take its domain off it first", u.handle)
+      : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsASourceTheSiteItselfReadsSoItStaysItCanSti4sez', "@{} is {a source} the {site} itself reads, so it stays. It can still be renamed", u.handle)
+      : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
       : c.typing || typed > MOST || (typed && !me.admin) ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that {chains} on the {ledger} carry, so it stays", u.handle)
       : posts === 1 ? Sx('SayWrote1NoteRemoveItFirst8pco', "@{} wrote 1 {note}. Remove it first", u.handle)
       : posts ? Sx('SayWroteNotesRemoveThemFirst5ijt', "@{} wrote {} {notes}. Remove them first", u.handle, posts.toLocaleString('en'))
@@ -373,7 +373,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   }
   async function postRemoval(run, p) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE post_in = $1 OR post_out = $1) AS links`, [p.id]);
-    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "Mench works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
+    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
     return { kind: 'post', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, posts: 0, typed: links > TYPED };
   }
   const findPost = async (run, ref) => {
@@ -448,10 +448,10 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       try {
         let r = null;
         if (kind === 'links') {
-          name = 'link ' + id; r = await unlink(site, me, id);
+          name = Sx('SayLink58xx', "{link} {}", id); r = await unlink(site, me, id);
         } else if (kind === 'users') {
           const u = await findUser(q, id);
-          if (!u) { skip('user ' + id, Sx('SayItNoLongerExists', "It no longer exists")); continue; }
+          if (!u) { skip(Sx('SaySource8fjm', "{source} {}", id), Sx('SayItNoLongerExists', "It no longer exists")); continue; }
           name = '@' + u.handle;
           const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' }, save = now => saveUser(site, me, String(u.id), { ...was, ...now });
           const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -471,7 +471,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
           else if (entry.does === 'coverReplace') r = await save({ cover: was.cover.split(text('find')).join(text('with')) });
         } else {
           const p = await findPost(q, id);
-          if (!p) { skip('post ' + id, Sx('SayItNoLongerExists', "It no longer exists")); continue; }
+          if (!p) { skip(Sx('SayNote7viy', "{note} {}", id), Sx('SayItNoLongerExists', "It no longer exists")); continue; }
           name = '#' + p.hashtag;
           const pid = String(p.id);
           if (entry.does === 'removePost') r = await removePost(site, me, pid, { confirm: name });

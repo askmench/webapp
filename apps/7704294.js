@@ -139,7 +139,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return out;
   });
   const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
-  const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the site does that")); };
+  const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
   /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the space (apps/7704290.js spacesOf);
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: chat:<key>
@@ -197,7 +197,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function setAuto(site, me, body = {}) {
     person(me);
     const U = await users(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
-    if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this site yet"));
+    if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether {Genie AI} answers by itself", p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
@@ -260,12 +260,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function setTell(site, me, body = {}) {
     person(me);
     const U = await users(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
-    if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this site yet"));
+    if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what {Genie AI} tells {a guest}", p.name));
     if (tier !== 'off' && !TIERS.includes(tier)) throw new Say(Sx('SayChooseWhoIsTold', "Choose who is told"));
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
-    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose a custom field of this {space}'s {connections}"));
+    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose {a custom field} of this {space}'s {connections}"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
     toldKept.delete(p.id);
@@ -319,7 +319,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!me) return { signin: true };
     const lh = String(query.listing || '').replace(/^@/, ''), sh = String(query.stay || '').replace(/^@/, '');
     const p = lh ? (await skills.spacesOf(me)).find(x => (x.listings || []).some(l => l.h === lh)) : null;
-    if (!p) throw new Say(Sx('SayChooseAPropertyGenieIsOnFor8i9z', "Choose a property Genie is on for"));
+    if (!p) throw new Say(Sx('SayChooseAListingGenieIsOnFor7rcj', "Choose {a listing} {Genie} is on for"));
     const facts = await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) });
     if (facts === null) return { ok: true, loading: true };
     return { ok: true, text: factsText(facts), stay: facts.stay ? { booked: facts.stay.booked, phase: facts.stay.phase } : undefined };
@@ -335,10 +335,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
-    if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAPropertyGenieIsOnForIn9d75', "Choose a property Genie is on for in {}", p.name));
+    if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
     const facts = lh || sh ? await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) }) : { listing: null, stay: null };
     if (facts === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    if (sh && !facts.stay) throw new Say(Sx('SayThatStayIsNotOneOfThisPropertys2eth', "That stay is not one of this property's"));
+    if (sh && !facts.stay) throw new Say(Sx('SayThatStayIsNotOneOfThisListings7hxg', "That stay is not one of this {listing}'s"));
     const key = KEY.test(String(body.chat || '')) ? String(body.chat) : crypto.randomBytes(6).toString('hex');
     const before = KEY.test(String(body.chat || '')) ? [...(await readingsOf((await chatRows(me, key)).map(r => N(r.id)))).entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];
     const turns = before.flatMap(t => [{ way: 'in', text: t.asked }, ...(t.skill ? [{ way: 'out', text: t.reply }] : [])]);      // what found no skill was never said to the guest
@@ -416,7 +416,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const auto = await autoOf(p);
     if (sends(got, auto)) {
       const [by] = await q(`SELECT id FROM mench.users WHERE handle = $1`, [got.reading.by.handle]);
-      const done = by ? await messaging.genieSend(me, head.hashtag, { text: got.reply, by: N(by.id), who: 'Genie AI (' + got.reading.model + ')' }) : { ok: false, why: Sx('SayItsWriterWasNotFound0yd8', "its writer was not found") };
+      const done = by ? await messaging.genieSend(me, head.hashtag, { text: got.reply, by: N(by.id), who: Sx('SayGenieAI0iz1', "{Genie AI} ({})", got.reading.model) }) : { ok: false, why: Sx('SayItsWriterWasNotFound0yd8', "its writer was not found") };
       if (done.ok) await stand(site, me.id, got.reading.id, N(e.head), 'auto', N(lastPost.id));
       else log('[genie] #' + got.reading.tag + ' was not sent by itself: ' + String(done.why).slice(0, 160));
     }

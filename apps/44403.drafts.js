@@ -25,7 +25,7 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
     return { ok: true, drafts: out };
   }
   async function draftSave(site, me, body) {
-    const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisLedgerYet', "Drafts are not set up on this {ledger} yet"));
+    const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisLedgerYet', "{Drafts} are not set up on this {ledger} yet"));
     const id = /^\d{1,18}$/.test(String(body.id || '')) ? String(body.id) : null, lines = v => String(v ?? '').replace(/\r/g, '').slice(0, 20000);
     let kept = null, when = null;
     if (!body.remove) {
@@ -41,7 +41,7 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
       else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
       let made = null;
       if (kept) {
-        if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} drafts. Publish or delete one first", DRAFT_MOST));
+        if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} {drafts}. Publish or delete one first", DRAFT_MOST));
         [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
       }
       return { ok: true, id: made ? String(made) : null, when };

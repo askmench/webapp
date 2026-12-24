@@ -22,7 +22,7 @@ const page = (status, body, url) => async () => ({ status, url, text: async () =
     assert.deepStrictEqual(await L.read('https://www.airbnb.com/rooms/1', { fetcher: page(410, '', 'https://www.airbnb.ca/rooms/1') }), { lost: '410' });
     assert.deepStrictEqual(await L.read('https://booking.com/hotel/ca/a.html', { fetcher: page(200, '<html></html>', 'https://www.booking.com/searchresults.en-gb.html?closed_msg=17543042&dest_id=-575268') }), { lost: 'closed' });
     assert.deepStrictEqual(await L.read('https://www.vrbo.com/1', { fetcher: page(429, '', 'https://www.vrbo.com/1') }), { refused: '429' });
-    assert.deepStrictEqual(await L.read('https://www.vrbo.com/1', { fetcher: page(200, '<title>Bot or Not?</title> please complete the captcha', 'https://www.vrbo.com/1') }), { refused: 'challenge' });
+    assert.deepStrictEqual(await L.read('https://www.vrbo.com/1', { fetcher: page(200, '<title>Bot or Not?</title> please complete the captcha', 'https://www.vrbo.com/1') }), { refused: 'it asks for a person' });
     assert.deepStrictEqual(await L.read('https://x.com/1', { fetcher: async () => { throw new Error('ENOTFOUND'); } }), { refused: 'could not be reached' });
   });
   await t('a page read, and who it says it is', async () => {

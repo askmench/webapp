@@ -96,10 +96,10 @@ function wrong(spec, words) {
   const t = String(words || '');
   if (!t.trim()) return Sx('SayItSaysNothingAfterItsFirstEmptyLine89y8', "it says nothing after its first empty line");
   const c = compile(t);
-  if (c.error) return c.error === 'end' || c.error === 'else' ? Sx('SayAnAndItsDoNotMatch4re2', "an {} and its {} do not match", '{{if}}', '{{end}}') : Sx('SayIsNotSomethingMenchCanRead59ze', "{} is not something Mench can read", '{{' + c.error + '}}');
+  if (c.error) return c.error === 'end' || c.error === 'else' ? Sx('SayAnAndItsDoNotMatch4re2', "an {} and its {} do not match", '{{if}}', '{{end}}') : Sx('SayIsNotSomethingMenchCanRead59ze', "{} is not something {Mench} can read", '{{' + c.error + '}}');
   const known = new Set([...spec.needs, ...spec.may, ...Object.keys(spec.lists).map(n => n.split('.').pop()), ...[...Object.values(spec.lists), ...Object.values(spec.lines)].flat().map(v => v.replace(/\?$/, ''))]);
   const said = Object.keys(spec.lines).length ? sayings(t) : null, spare = new Set([...(said || [])].filter(([n]) => !Object.hasOwn(spec.lines, n)).flatMap(([, l]) => [...compile(l.words).names]));      // (a saying the code no longer reads says what it likes)
-  for (const n of c.names) if (!known.has(n) && !spare.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing Mench fills in here", '{{' + n + '}}');
+  for (const n of c.names) if (!known.has(n) && !spare.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing {Mench} fills in here", '{{' + n + '}}');
   const lists = new Map(Object.entries(spec.lists).map(([n, of]) => [n.split('.').pop(), of]));      // a list inside another is declared as actions.takes
   for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this {skill}", '{{each ' + n + '}}');
   for (const n of spec.needs) if (!c.names.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + n + '}}');
@@ -230,7 +230,7 @@ const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));
 function refusal(id, parsed) {
   const key = [...ids].find(([, i]) => i === N(id)); if (!key || !declared.has(key[0])) return '';
   const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))));
-  return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The site works by this {skill}, so this change was not taken: {}", why) : '';
+  return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The {site} works by this {skill}, so this change was not taken: {}", why) : '';
 }
 const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => !held.has(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
 

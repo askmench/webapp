@@ -59,7 +59,7 @@
   }
   function prHistRow(r, h) {
     const b = h.breakdown, when = [h.current ? Tx('SayInProgress', "In progress") : '', h.pay ? Tx('SayPayDay3dol', "pay day {}", prDay(h.pay)) : ''].filter(Boolean).join(' · ');
-    const brief = [b.hours ? Tx('SayH37at', "{} h", b.hours) : '', b.fixed.count === 1 ? Tx('Say1Task5avy', "1 {task}") : b.fixed.count ? Tx('SayTasks3pk6', "{} {tasks}", n(b.fixed.count)) : '', b.reimbursed.count === 1 ? Tx('Say1Reimbursement6jwx', "1 reimbursement") : b.reimbursed.count ? Tx('SayReimbursements8lbn', "{} reimbursements", n(b.reimbursed.count)) : ''].filter(Boolean).join(' · ');
+    const brief = [b.hours ? Tx('SayH37at', "{} h", b.hours) : '', b.fixed.count === 1 ? Tx('Say1Task5avy', "1 {task}") : b.fixed.count ? Tx('SayTasks3pk6', "{} {tasks}", n(b.fixed.count)) : '', b.reimbursed.count === 1 ? Tx('Say1Reimbursement6jwx', "1 {reimbursement}") : b.reimbursed.count ? Tx('SayReimbursements8lbn', "{} {reimbursements}", n(b.reimbursed.count)) : ''].filter(Boolean).join(' · ');
     return '<li class="prh' + (h.current ? ' prnow' : '') + '"><button type="button" class="prhrow" aria-expanded="false">' + icon('chevron-right')
       + '<span class="prhwhen"><b>' + esc(prSpan(h)) + '</b><small class="dim">' + esc([when, brief].filter(Boolean).join(' · ')) + '</small></span><b class="prhnet">' + prMoney(h.net) + '</b></button>'
       + '<div class="prhmore" hidden>' + prParts(r, h) + prLinesOf(r, { tasks: h.lines.tasks, expenses: h.lines.reimbursements, adjustments: h.lines.adjustments, rent: h.lines.rent }, true)
@@ -70,8 +70,8 @@
     const b = h.breakdown, cur = r.currency && r.currency.code, tile = (label, value, note) => '<div><small>' + esc(label) + '</small><b>' + value + '</b>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</div>';
     const parts = [tile(Tx('SayHours', "Hours"), b.hours ? esc(Tx('SayH37at', "{} h", b.hours)) : '–', [Object.keys(b.hourly).length ? prMoney(b.hourly) : '', h.rate !== null && h.rate !== undefined && cur ? esc(Tx('SayAtAnHour1zfh', "at {} an hour", gbMoney(h.rate, cur))) : '', b.unpriced ? esc(Tx('SayHWithNoRate0lh2', "{} h with no rate", b.unpriced)) : ''].filter(Boolean).join(' · ')),
       tile(Tx('SayTasksWithAFixedPayout', "{Tasks} with a fixed payout"), n(b.fixed.count), b.fixed.count ? prMoney(b.fixed.paid) : ''),
-      tile(Tx('SayReimbursements', "Reimbursements"), n(b.reimbursed.count), b.reimbursed.count ? prMoney(b.reimbursed.paid) : '')];
-    if (b.adjusted.count) parts.push(tile(Tx('SayAdjustments', "Adjustments"), n(b.adjusted.count), prMoney(b.adjusted.paid)));
+      tile(Tx('SayReimbursements', "{Reimbursements}"), n(b.reimbursed.count), b.reimbursed.count ? prMoney(b.reimbursed.paid) : '')];
+    if (b.adjusted.count) parts.push(tile(Tx('SayAdjustments', "{Adjustments}"), n(b.adjusted.count), prMoney(b.adjusted.paid)));
     if (b.rent) parts.push(tile(Tx('SayRent', "Rent"), '−' + esc(gbMoney(b.rent, cur)), ''));
     parts.push(tile(Tx('SayTotal', "Total"), prMoney(h.net), ''));
     return '<div class="prparts">' + parts.join('') + '</div>';
@@ -80,18 +80,18 @@
   function prLinesOf(r, s, dated) {
     const day = t => dated && t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     const out = s.tasks.map(t => '<li><a href="/' + esc(t.hashtag) + '">' + esc(t.title) + '</a><span class="dim">' + esc([day(t.finished), t.custom ? Tx('SayH37at', "{} h", t.hours) + (t.amount === null ? ' · ' + Tx('SayNoRate0i0u', "no rate") : '') : t.split > 1 ? Tx('SaySharedBy7qrk', "shared by {}", n(t.split)) : ''].filter(Boolean).join(' · ')) + '</span><b>' + (t.amount === null ? '–' : esc(gbMoney(t.amount, t.cur))) + '</b></li>');
-    for (const x of s.expenses) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayReimbursement9erj', "reimbursement")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
-    for (const x of s.adjustments) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayAdjustment8t6n', "adjustment")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
+    for (const x of s.expenses) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayReimbursement9erj', "{reimbursement}")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
+    for (const x of s.adjustments) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayAdjustment8t6n', "{adjustment}")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
     if (s.rent) out.push('<li><span>' + Hx('SayRent', "Rent") + '</span><span></span><b>−' + esc(gbMoney(s.rent, r.currency && r.currency.code)) + '</b></li>');
     return out.length ? '<ul class="prlines">' + out.join('') + '</ul>' : '<p class="dim">' + Hx('SayNothingInThisPeriod8iox', "Nothing in this period.") + '</p>';
   }
   // the member's reimbursements in this space, and the plus that adds one
   function prReimb(r) {
-    const head = '<div class="prsec"><h3>' + Hx('SayReimbursements', "Reimbursements") + '</h3>' + (r.canAdd ? '<button type="button" class="btn small prplus" data-prplus="' + esc(r.space.handle) + '" aria-label="' + Hx('SayAddAReimbursement', "Add a reimbursement") + '" title="' + Hx('SayAddAReimbursement', "Add a reimbursement") + '">' + icon('plus') + '</button>' : '') + '</div>';
+    const head = '<div class="prsec"><h3>' + Hx('SayReimbursements', "{Reimbursements}") + '</h3>' + (r.canAdd ? '<button type="button" class="btn small prplus" data-prplus="' + esc(r.space.handle) + '" aria-label="' + Hx('SayAddAReimbursement', "Add {a reimbursement}") + '" title="' + Hx('SayAddAReimbursement', "Add {a reimbursement}") + '">' + icon('plus') + '</button>' : '') + '</div>';
     const list = r.reimbursements.length ? '<ul class="exmine">' + r.reimbursements.map(x => '<li><a href="/' + esc(x.hashtag) + '"><span class="ext"><b>' + esc(x.title || '#' + x.hashtag) + '</b><small>'
         + esc([x.place, tmStamp(x.time), x.period ? Tx('SayInThePayroll06yx', "in the {} {payroll}", prSpan(x.period)) : '', x.by ? Tx('SayAddedBy8px7', "added by {}", x.by.name || x.by.handle) : ''].filter(Boolean).join(' · ')) + '</small></span>'
         + '<span class="exa">' + (x.amount !== null ? esc(x.currency ? gbMoney(x.amount, x.currency) : String(x.amount)) : '') + '</span></a></li>').join('') + '</ul>'
-      : '<p class="pad dim">' + (r.canAdd ? Hx('SayNoReimbursementYetPressToAddOneWithAPhotoOfT9hiw', "No reimbursement yet. Press + to add one, with a photo of the receipt.") : r.currency ? Hx('SayNoReimbursementYet8qbn', "No reimbursement yet.") : Hx('SayAReimbursementIsAddedInTheSpacesCurrencyAskW6evj', "A reimbursement is added in the {space}'s currency: ask whoever runs it to set one in {Spaces}.")) + '</p>';
+      : '<p class="pad dim">' + (r.canAdd ? Hx('SayNoReimbursementYetPressToAddOneWithAPhotoOfT9hiw', "No {reimbursement} yet. Press + to add one, with a photo of the receipt.") : r.currency ? Hx('SayNoReimbursementYet8qbn', "No {reimbursement} yet.") : Hx('SayAReimbursementIsAddedInTheSpacesCurrencyAskW6evj', "{A reimbursement} is added in the {space}'s currency: ask whoever runs it to set one in {Spaces}.")) + '</p>';
     return '<section class="prbox ex">' + head + '<div class="prrbbox" id="prrbform" hidden></div>' + list + '</section>';
   }
   function prPeriodBar(r, tabKey) {
@@ -104,7 +104,7 @@
   function prPayroll(r) {
     const p = r.period, people = new Map(r.people.map(x => [x.handle, x])), set = r.settings;
     const state = p.added ? '<p class="prstate ok">' + icon('circle-check') + '<span>' + Hx('SayAddedAs7b2t', "Added as {}", '<a href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a>') + '</span></p>'
-      : set.saved ? '<p class="prstate">' + icon('circle-info') + '<span>' + Hx('SayThisIsAPreviewAddThisPayrollToAddReimburseme66sx', "This is a preview. Add this {payroll} to add reimbursements and adjustments to it.") + '</span><button type="button" class="btn small" data-pradd="' + esc(p.start) + '">' + Hx('SayAddThisPayroll', "Add this {payroll}") + '</button></p>'
+      : set.saved ? '<p class="prstate">' + icon('circle-info') + '<span>' + Hx('SayThisIsAPreviewAddThisPayrollToAddReimburseme66sx', "This is a preview. Add this {payroll} to add {reimbursements} and {adjustments} to it.") + '</span><button type="button" class="btn small" data-pradd="' + esc(p.start) + '">' + Hx('SayAddThisPayroll', "Add this {payroll}") + '</button></p>'
       : '<p class="prstate">' + icon('circle-info') + '<span>' + Hx('SayShownTwiceAMonthPaidOnThe22ndAndThe7thSaveTh6xjg', "Shown twice a month, paid on the 22nd and the 7th. Save the settings below to keep them and add each {payroll}.") + '</span></p>';
     const totals = '<div class="prtot">' + (Object.keys(r.totals).length ? Object.entries(r.totals).map(([c, v]) => '<div><b>' + esc(gbMoney(v, c)) + '</b><small>' + Hx('SayToPayIn33te', "to pay in {}", esc(c)) + '</small></div>').join('') : '<div><b>' + esc(gbMoney(0, (r.currency && r.currency.code) || 'CAD')) + '</b><small>' + Hx('SayNothingToPayYet1ff9', "nothing to pay yet") + '</small></div>')
       + '<div><b>' + n(r.sheet.filter(s => Object.values(s.net).some(v => v)).length) + '</b><small>' + Hx('SayOfPeoplePaid16av', "of {} people paid", n(r.people.length)) + '</small></div><div><b>' + n(r.tasks.length) + '</b><small>' + Hx('SayTasks1h66', "{tasks}") + '</small></div></div>';
@@ -117,11 +117,11 @@
           extra: '<td class="num">' + prMoney(extra(s)) + '</td>', rent: '<td class="num">' + (s.rent ? '−' + esc(gbMoney(s.rent, r.currency && r.currency.code)) : '<span class="dim">–</span>') + '</td>', pay: '<td class="num"><b>' + prMoney(s.net) + '</b></td>' }) + '</tr>'
           + '<tr class="prmore" hidden><td colspan="' + menuChoices('PayrollColumns').length + '">' + lines(s) + '</td></tr>'; }).join('') + '</tbody></table></div>'
       : '<p class="pad dim">' + Hx('SayNoOneIsInThisSpaceYetAddItsPeopleIn42u1', "No one is in this {space} yet. Add its people in {}.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>';
-    const item = p.added && r.people.length ? '<form class="pradd" data-pritem="' + esc(p.hashtag) + '" autocomplete="off"><h3>' + Hx('SayAddAReimbursementOrAnAdjustment', "Add a reimbursement or an adjustment") + '</h3>'
+    const item = p.added && r.people.length ? '<form class="pradd" data-pritem="' + esc(p.hashtag) + '" autocomplete="off"><h3>' + Hx('SayAddAReimbursementOrAnAdjustment', "Add {a reimbursement} or {an adjustment}") + '</h3>'
       + '<select name="person" required aria-label="' + Hx('SayPerson', "Person") + '"><option value="">' + Hx('SayWho1hsk', "Who…") + '</option>' + r.people.map(x => '<option value="' + esc(x.handle) + '">' + esc(x.name) + '</option>').join('') + '</select>'
       + '<select name="kind" aria-label="' + esc(W('PayrollAdds')) + '">' + menuOpts('PayrollAdds', null) + '</select>'
       + '<input name="amount" required inputmode="decimal" placeholder="' + Hx('SayAmountIn894i', "Amount in {}", esc((r.currency && r.currency.code) || '')) + '" aria-label="' + Hx('SayAmount', "Amount") + '"><input name="note" maxlength="120" placeholder="' + Hx('SayWhatItIsFor', "What it is for") + '" aria-label="' + Hx('SayWhatItIsFor', "What it is for") + '"><button class="btn small">' + Hx('SayAdd', "Add") + '</button>'
-      + '<p class="hint">' + Hx('SayAnAdjustmentCanBeNegativeToTakeAnAmountOff1h7i', "An adjustment can be negative, to take an amount off.") + '</p></form>' : '';
+      + '<p class="hint">' + Hx('SayAnAdjustmentCanBeNegativeToTakeAnAmountOff1h7i', "{An adjustment} can be negative, to take an amount off.") + '</p></form>' : '';
     const freq = PR_FREQ(), weeks = set.freq === 'weekly' || set.freq === 'biweekly';
     const settings = '<details class="prsettings"' + (set.saved ? '' : ' open') + '><summary>' + icon('gear') + Hx('SayPayrollSettings', "{Payroll} settings") + (set.saved ? ' <small class="dim">' + esc(menuSay('PayrollEvery', set.freq)) + '</small>' : '') + '</summary>'
       + '<form data-prsettings autocomplete="off"><label><span>' + esc(W('PayrollEvery')) + '</span><select name="freq">' + Object.entries(freq).map(([k, v]) => '<option value="' + k + '"' + (set.freq === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></label>'

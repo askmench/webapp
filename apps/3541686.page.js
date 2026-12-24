@@ -37,7 +37,7 @@
     if (!right || !side || getComputedStyle(side).display === 'none') return window.scrollTo(0, document.documentElement.scrollHeight);
     const over = right.getBoundingClientRect().bottom - window.innerHeight; if (over > 1) window.scrollBy(0, over); };
   const threadOf = key => /^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key);
-  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh43aw', "{A message} is {a note} limited with {} to the people in its chat: only they can read it. {A conversation} with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
+  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh3s9j', "{A message} is {a note} limited with {} to the people in its chat: only they can read it. {A conversation} with {an AI model} holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public.
   // What a connection brought in sits in the same list: a conversation with a guest, an email thread, a review. Each is a
@@ -60,7 +60,7 @@
     if (g === 'date') { const k = x.key, w = { today: 'MessagesToday', yesterday: 'MessagesYesterday', week: 'MessagesLast7Days', month: 'MessagesLast30Days' }[k];
       if (w) return W(w); const m = /^(\d{4})-(\d\d)$/.exec(k); return m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : k; }
     if (g === 'state') return W(x.key === 'done' ? 'MessagesDone' : x.key === 'snoozed' ? 'MessagesSnoozed' : 'MessagesPending');
-    if (g === 'listing' && x.key === 'none') return Tx('SayAboutNoProperty', "About no property");
+    if (g === 'listing' && x.key === 'none') return Tx('SayAboutNoListing', "About no {listing}");
     return x.name || x.key;
   }
   // Read what the list holds afresh from the first page (a new list), or merge that page into what it holds (the same list
@@ -116,7 +116,7 @@
     return s.count ? '<ul class="chats">' + s.html + '</ul>' + sideEnd(s.src, s.showAsks)
       : s.src === 'dm' || !s.inbox ? empty(Tx('SayNoMessagesYet', "No {messages} yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New {message}, name one person or several, and write. Only the people you name will read it."))
       : inFilters() ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
-      : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAPropertyGenieIsOnFor48fj', "No {conversation} about a property Genie is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutPropertiesGenieIsOn5pd4', "Only the {conversations} about properties Genie is on for are listed here. Turn Genie on for a property in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
+      : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAListingGenieIsOnFor1vxs', "No {conversation} about {a listing} {Genie} is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutListingsGenieIsOnFo4le2', "Only the {conversations} about {listings} {Genie} is on for are listed here. Turn {Genie} on for {a listing} in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
       : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
       : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every {conversation} here has been marked as done. A new {message} brings its {conversation} back."));
   }
@@ -140,7 +140,7 @@
       + '<label><span>' + esc(W('MessagesDates')) + '</span><select class="field" data-indate>' + inOrder('MessagesDates', MSG_DATES, x => x[1]).map(([v, h]) => opt(v, chatState.date, esc(W(h)))).join('') + '</select></label>'
       + (chatState.date === 'between' ? '<span class="inbetween"><input class="field" type="date" data-infrom value="' + esc(from) + '" aria-label="' + Hx('SayFrom', "From") + '"><input class="field" type="date" data-into value="' + esc(to) + '" aria-label="' + Hx('SayTo', "To") + '"></span>' : '')
       + '<label><span>' + esc(W('MessagesByProperty')) + '</span><select class="field" data-inlisting>' + opt('', chatState.listing, esc(menuSay('MessagesEvery', 'listing')))
-        + lists.map(l => opt(l.handle, chatState.listing, (l.handle === 'none' ? Hx('SayAboutNoProperty', "About no property") : esc(l.name)) + ' (' + n(l.count) + ')')).join('') + '</select></label>'
+        + lists.map(l => opt(l.handle, chatState.listing, (l.handle === 'none' ? Hx('SayAboutNoListing', "About no {listing}") : esc(l.name)) + ' (' + n(l.count) + ')')).join('') + '</select></label>'
       + '<label><span>' + esc(W('MessagesByKind')) + '</span><select class="field" data-inkind>' + opt('', chatState.kind, esc(menuSay('MessagesEvery', 'kind'))) + kinds.map(k => opt(k.kind, chatState.kind, esc(k.name) + ' (' + n(k.count) + ')')).join('') + '</select></label>'
       + ((box.assignees || []).length ? '<label><span>' + esc(W('MessagesAssignTo')) + '</span><select class="field" data-inassignee>' + opt('', chatState.assignee, esc(menuSay('MessagesEvery', 'assignee'))) + box.assignees.map(a => opt(a.handle, chatState.assignee, esc(a.name) + ' (' + n(a.count) + ')')).join('') + '</select></label>' : '')
       + (f ? '<button type="button" class="btn line small" data-inclear>' + Hx('SayClearTheFilters', "Clear the filters") + '</button>' : '') + '</div>';
@@ -155,9 +155,9 @@
       // only the sources that brought in a conversation of this status, each with how many; the one chosen stays
       + sources.map(x => [x, chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct {messages}")) + '</select>' + status + '</div>'
-      + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their {conversations} show here once it is read.") + '</p>' : '')
+      + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
-      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one {note} each, as they were first brought in. Press Update on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
+      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one {note} each, as they were first brought in. Press {[Update]} on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(list, at, box) {

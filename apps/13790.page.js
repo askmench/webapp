@@ -23,7 +23,7 @@
     const th = c => {
       const label = c.kind === 'post' ? c.title : c.name, pic = c.kind === 'post' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') && kit ? iconBy(c.cover) : '<code>@</code>';
       const total = c.sum !== undefined ? n(c.sum) : n(c.count);
-      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'post' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', "of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
+      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'post' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', " of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
     };
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';

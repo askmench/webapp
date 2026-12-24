@@ -150,7 +150,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   // what the site would be called. Nothing is written and nothing is promised.
   const seen = new Map();                                     // a host's DNS for twenty seconds, so that typing does not ask it again at every letter
   async function dnsOf(host, fresh = false) { const h = seen.get(host); if (!fresh && h && now() - h.at < 20000) return h.d; const d = await read(host); if (seen.size > 500) seen.clear(); seen.set(host, { at: now(), d }); return d; }
-  const BAD = bad => (bad === 'suffix' ? Sx('SayThatIsAnEndingManyDomainsShareTypeTheWholeDo0cj6', "That is an ending many domains share. Type the whole domain, such as mybrand.com") : Sx('SayThatIsNotADomainTypeItAsItIsSaidSuchAsMybran3x2s', "That is not a domain. Type it as it is said, such as mybrand.com or shop.mybrand.com"));
+  const BAD = bad => (bad === 'suffix' ? Sx('SayThatIsAnEndingManyDomainsShareTypeTheWholeDo0cj6', "That is an ending many {domains} share. Type the whole {domain}, such as mybrand.com") : Sx('SayThatIsNotADomainTypeItAsItIsSaidSuchAsMybran3x2s', "That is not {a domain}. Type it as it is said, such as mybrand.com or shop.mybrand.com"));
   async function look(me, typed) {
     const t = tidy(typed); if (t.bad) return { ok: false, bad: t.bad, say: t.bad === 'empty' ? '' : BAD(t.bad) };
     const [d, all, on] = await Promise.all([dnsOf(t.host), listed(), claims(t.host)]), site = all.find(s => s.hosts.includes(t.host)), name = nameFrom(t.host), mine = on.find(c => theirs(me, c));
@@ -189,7 +189,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const n = needs(d, { target, txt }); out.lines = n.lines;
     if (!n.ok) return { ...out, stage: 'records' };
     if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
-    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge3mpb', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your site and its {notes} are kept: connect another domain to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
+    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge3mpb', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {notes} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
     if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('the administrators were not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
     troubled.delete(c.host);
@@ -209,7 +209,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(), gone = await write(async run => { const l = [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]; for (const x of l) await add(run, HOME.id, HOME.id, VOID, { voids: N(x.id) }); return l.length; });
     if (!gone) return;
     forget(); log(c.host + ' is live as @' + c.handle);
-    await tell(c.creator, Sx('SayIsLive34sk', "{} is live", c.host), [Sx('SayYourSiteIsLiveHttps4rl3', "Your site is live: https://{}", c.host), Sx('SaySignInThereWithTheSameEmailItsNamePictureBac1bdc', "Sign in there with the same email. Its name, picture, background, menu and how visitors reach you are in its Website Settings: open @{} and press Edit.", c.handle)], c).catch(e => log('the owner of ' + c.host + ' was not told: ' + e.message));
+    await tell(c.creator, Sx('SayIsLive34sk', "{} is live", c.host), [Sx('SayYourSiteIsLiveHttps4rl3', "Your {site} is live: https://{}", c.host), Sx('SaySignInThereWithTheSameEmailItsNamePictureBac1bdc', "Sign in there with the same email. Its name, picture, background, menu and how visitors reach you are in its {Website Settings}: open @{} and press {[Edit]}.", c.handle)], c).catch(e => log('the owner of ' + c.host + ' was not told: ' + e.message));
     const t = await taskOf(c).catch(() => '');
     if (t) await tasks.settle({ id: HOME.id, handle: HOME.handle }, { task: t, state: 'Finished', text: Sx('SayIsLiveNothingIsLeftToDo16ki', "{} is live. Nothing is left to do.", c.host) }).catch(e => log('the task of ' + c.host + ' was not finished: ' + e.message));
   }
@@ -224,8 +224,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.post_in = a.post_in JOIN mench.posts p ON p.id = a.post_in
       WHERE a.user_in = $1 AND b.user_in = $2 AND a.user_out IS NULL AND a.post_out IS NULL AND b.user_out IS NULL AND b.post_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
-    const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no Render {connection} of {an administrator} serves Mench. Connect one in {Connectors}, and it goes on by itself.", c.host)
-      : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the Render {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)
+    const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no {Render} {connection} of {an administrator} serves {Mench}. Connect one in {Connectors}, and it goes on by itself.", c.host)
+      : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the {Render} {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)
       : Sx('SayIsProvedAndWaitsForOurHostWhichSaid3qnl', "{} is proved and waits for our host, which said: {}", c.host, why);
     log(say); const t = await taskOf(c); if (t) await tasks.settle({ id: HOME.id, handle: HOME.handle }, { task: t, text: say });
   }
@@ -236,19 +236,19 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   const words = v => pub.clean(String(v ?? '')).trim().slice(0, 4000);
   async function make(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey) throw new Refuse(Sx('SayASiteIsMadeByItsOwnerSignedInOnMench741r', "A site is made by its owner, signed in on Mench"));
-    const k = await ids(); if (!k.waiting || !k.spaces) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "Domains is being prepared. Try again in a minute"));
-    const t = tidy(body.domain); if (t.bad) throw new Say(t.bad === 'empty' ? Sx('SayTypeYourDomainFirst', "Type your domain first") : BAD(t.bad));
+    if (me.viaKey) throw new Refuse(Sx('SayASiteIsMadeByItsOwnerSignedInOnMench741r', "{A site} is made by its owner, signed in on {Mench}"));
+    const k = await ids(); if (!k.waiting || !k.spaces) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "{Domains} is being prepared. Try again in a minute"));
+    const t = tidy(body.domain); if (t.bad) throw new Say(t.bad === 'empty' ? Sx('SayTypeYourDomainFirst', "Type your {domain} first") : BAD(t.bad));
     const all = await listed(), on = await claims(), admin = isAdmin(me), taken = all.find(s => s.hosts.includes(t.host)), wanted = String(body.site || '').replace(/^@/, '').toLowerCase();
     const there = taken || (wanted ? all.find(s => s.handle.toLowerCase() === wanted) || (await owned(me, wanted)) : null);
-    if (taken && !theirs(me, taken)) throw new Say(Sx('SayIsASiteOnMenchAlready7t6e', "{} is a site on Mench already: @{}", t.host, taken.handle));
-    if (wanted && (!there || !theirs(me, there))) throw new Refuse(Sx('SayThatIsNotASiteOfYours', "That is not a site of yours"));
-    if (taken && taken.site === HOME.id) throw new Say(Sx('SayIsMenchItself9yx9', "{} is Mench itself", t.host));
+    if (taken && !theirs(me, taken)) throw new Say(Sx('SayIsASiteOnMenchAlready7t6e', "{} is {a site} on {Mench} already: @{}", t.host, taken.handle));
+    if (wanted && (!there || !theirs(me, there))) throw new Refuse(Sx('SayThatIsNotASiteOfYours', "That is not {a site} of yours"));
+    if (taken && taken.site === HOME.id) throw new Say(Sx('SayIsMenchItself9yx9', "{} is {Mench} itself", t.host));
     if (on.some(c => c.host === t.host && theirs(me, c) && (!admin || c.creator === me.id))) throw new Say(Sx('SayIsOnItsWayAlready7qgj', "{} is on its way already", t.host));
     if (!admin) {
       const mine = new Set([...on.filter(c => c.creator === me.id).map(c => c.host), ...all.filter(s => s.owner === me.id).flatMap(s => s.hosts)]), per = await setting(k.per, 3), most = await setting(k.most, 25);
-      if (mine.size >= per) throw new Say(Sx('SayYouHaveDomainsHereWhichIsAsManyAsOneMemberMa4h87', "You have {} domains here, which is as many as one {member} may have. Close one first", mine.size));
-      if (used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowAnAdminist9fzw', "No more domains can be connected just now. {An administrator} of Mench says how many there may be"));
+      if (mine.size >= per) throw new Say(Sx('SayYouHaveDomainsHereWhichIsAsManyAsOneMemberMa4h87', "You have {} {domains} here, which is as many as one {member} may have. Close one first", mine.size));
+      if (used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowAnAdminist9fzw', "No more {domains} can be connected just now. {An administrator} of {Mench} says how many there may be"));
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
@@ -258,7 +258,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
       return { ok: true, host: t.host, site: there.handle };
     }
     const kind = KINDS.includes(body.kind) ? body.kind : 'community', name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), note = words(body.note);
-    if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your site a name of two letters or more"));
+    if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your {site} a name of two letters or more"));
     let cover = '';
     const pic = /^@?([A-Za-z0-9]{1,60})$/.exec(String(body.cover || '').trim());
     if (pic) { const [f] = await q(`SELECT cover, creator FROM mench.users WHERE lower(handle) = lower($1)`, [pic[1]]); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
@@ -296,10 +296,10 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   async function askAdmins(site, me, c, a, day) {
     const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');
-    const said = await choices('SiteKinds', a.kind).catch(() => a.kind), text = [Sx('SayNewSite6mda', "New site: {}", c.host), '',
-      Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The site is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
-      Sx('SayDomain90qv', "Domain: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.note ? [Sx('SayFirstNote9i54', "First {note}: {}", quiet(a.note.split('\n')[0]).slice(0, 200))] : []),
-      a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The domain is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
+    const said = await choices('SiteKinds', a.kind).catch(() => a.kind), text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
+      Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
+      Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.note ? [Sx('SayFirstNote9i54', "First {note}: {}", quiet(a.note.split('\n')[0]).slice(0, 200))] : []),
+      a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
       '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });
   }
@@ -311,7 +311,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const t = tidy(body.host); if (t.bad) throw new Say(BAD(t.bad));
     const c = (await claims(t.host)).find(x => theirs(me, x)), s = c ? null : (await listed()).find(x => x.hosts.includes(t.host));
     if (c) return { ok: true, site: c.handle, ...(await advance(c, true)) };
-    if (!s || !theirs(me, s)) throw new Refuse(Sx('SayThatIsNotADomainOfYours', "That is not a domain of yours"));
+    if (!s || !theirs(me, s)) throw new Refuse(Sx('SayThatIsNotADomainOfYours', "That is not {a domain} of yours"));
     const [d, up] = await Promise.all([dnsOf(t.host, true), answers(t.host, s.handle).catch(() => false)]), n = d.gone || !d.zone ? { lines: [] } : needs(d, { target });
     return { ok: true, site: s.handle, host: t.host, provider: providerOf(d.ns), gone: !!d.gone || undefined, lines: up ? n.lines.filter(l => l.state === 'ok') : n.lines, stage: up ? 'live' : 'off', at: new Date(now()).toISOString() };
   }
@@ -320,9 +320,9 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const t = tidy(body.host); if (t.bad) throw new Say(BAD(t.bad));
     const on = (await claims(t.host)).filter(x => theirs(me, x)), s = (await listed()).find(x => x.hosts.includes(t.host) && theirs(me, x));
-    if (!on.length && !s) throw new Refuse(Sx('SayThatIsNotADomainOfYours', "That is not a domain of yours"));
-    if (s && s.site === HOME.id) throw new Refuse(Sx('SayIsMenchItself9yx9', "{} is Mench itself", t.host));
-    if (body.confirm !== true) throw new Say(Sx('SayClosingADomainHasToBeConfirmed', "Closing a domain has to be confirmed"));
+    if (!on.length && !s) throw new Refuse(Sx('SayThatIsNotADomainOfYours', "That is not {a domain} of yours"));
+    if (s && s.site === HOME.id) throw new Refuse(Sx('SayIsMenchItself9yx9', "{} is {Mench} itself", t.host));
+    if (body.confirm !== true) throw new Say(Sx('SayClosingADomainHasToBeConfirmed', "Closing {a domain} has to be confirmed"));
     const k = await ids(), who = s || on[0];
     await write(async run => {
       for (const c of on) for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
@@ -368,11 +368,11 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
       const r = await advance(c, true).catch(e => { log(c.host + ' was not looked at: ' + e.message); return null; }); if (r && r.stage === 'live') did++;
     }
     for (const id of next.keys()) if (!all.some(c => c.id === id)) next.delete(id);
-    return did ? did + ' of ' + all.length : '';
+    return did ? Sx('SayOf0d97', "{} of {}", did, all.length) : '';
   }
   async function leave(c) {
     const k = await ids(); await write(async run => { for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
-    await tell(c.creator, Sx('SayIsNotPointedAtMenchYet7da6', "{} is not pointed at Mench yet", c.host), [Sx('SayWeLookedForItsRecordsForTwoWeeksAndStoppedYo08v0', "We looked for its records for two weeks and stopped. Your site @{} is kept as you made it: open Domains and connect the domain again whenever you are ready.", c.handle)], c);
+    await tell(c.creator, Sx('SayIsNotPointedAtMenchYet7da6', "{} is not pointed at {Mench} yet", c.host), [Sx('SayWeLookedForItsRecordsForTwoWeeksAndStoppedYo08v0', "We looked for its records for two weeks and stopped. Your {site} @{} is kept as you made it: open {Domains} and connect the {domain} again whenever you are ready.", c.handle)], c);
   }
   return { page, count, look, make, check, close, tick, claims, advance };
 };

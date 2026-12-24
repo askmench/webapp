@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
           const [cards, c] = await Promise.all([st.client.cards(cus.id), st.client.customer(cus.id)]), order = await orderOf(K, co.id, sc), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '';
           const rank = id => { const i = order.list.indexOf(id); return id === def ? -1 : i < 0 ? 999 : i; };
           out.cards = cards.sort((a, b) => rank(a.id) - rank(b.id)).map((k, i) => ({ ...k, default: i === 0 }));
-        } catch (e) { out.cardsWhy = e && e.message ? String(e.message).slice(0, 200) : Sx('SayStripeCouldNotBeAskedForTheCards', "Stripe could not be asked for the cards"); }
+        } catch (e) { out.cardsWhy = e && e.message ? String(e.message).slice(0, 200) : Sx('SayStripeCouldNotBeAskedForTheCards', "{Stripe} could not be asked for the cards"); }
       }
     }
     if (admin) out.everyone = await everyone(K, set, data);
@@ -132,14 +132,14 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     let cus = await customerOf(K, co.id, sc);
     if (!cus) {
       const made = await st.client.newCustomer({ name: co.name, company: co.id });
-      if (!made || !made.id) throw new Say(Sx('SayStripeDidNotMakeTheCustomer', "Stripe did not make the customer"));
+      if (!made || !made.id) throw new Say(Sx('SayStripeDidNotMakeTheCustomer', "{Stripe} did not make the customer"));
       await write(run => add(run, site.id, me.id, K.StripeCustomer, { user_in: co.id, user_out: sc, value: String(made.id) }));
       cus = { id: String(made.id) };
       log('[billing] company ' + co.id + ' is a customer at Stripe now');
     }
     const back = origin + '/geniebilling?company=' + encodeURIComponent(co.handle) + '&card={CHECKOUT_SESSION_ID}', away = origin + '/geniebilling?company=' + encodeURIComponent(co.handle);
     const s = await st.client.setup({ customer: cus.id, back, away });
-    if (!s || !s.url) throw new Say(Sx('SayStripeDidNotGiveAPageToAddTheCardOn', "Stripe did not give a page to add the card on"));
+    if (!s || !s.url) throw new Say(Sx('SayStripeDidNotGiveAPageToAddTheCardOn', "{Stripe} did not give a page to add the card on"));
     return { ok: true, url: String(s.url) };
   }
   // Back from Stripe's page: the card it kept is added to the company's cards, the default when it is the first. body: { company, session }
@@ -182,10 +182,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     return { ok: true };
   }
   async function asMember(me, handle) {
-    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
+    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const data = await portfolio.billingOf(me, 15000); if (!data) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMinu71t2', "Your {listings} are still being read. Try again in a minute"));
     const co = mayRead(await companiesOf(me, data), handle); if (!co) throw new Say(Sx('SayThatIsNotASpaceOfYours', "That is not {a space} of yours"));
-    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to Stripe yet"));
+    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
     return { co, st, K: await ids(), data };
   }
 
@@ -211,7 +211,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   }
   // An invoice charged: the default card, then each backup, until one is taken. by: whoever charges it
   async function charge(site, by, K, company, inv) {
-    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to Stripe yet"));
+    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
     const sc = st.conn.id, cus = await customerOf(K, company, sc); if (!cus) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
     const cards = await st.client.cards(cus.id), c = await st.client.customer(cus.id), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '', order = await orderOf(K, company, sc);
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
@@ -222,10 +222,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     for (const pm of list) {
       const k = cards.find(x => x.id === pm);
       try {
-        const pi = await st.client.charge({ amount: B.cents(inv.amount, inv.currency), currency: inv.currency, customer: cus.id, pm, description: 'Genie invoice ' + inv.month, invoice: inv.tag, once: 'inv-' + inv.post + '-' + pm + '-' + tries });
+        const pi = await st.client.charge({ amount: B.cents(inv.amount, inv.currency), currency: inv.currency, customer: cus.id, pm, description: Sx('SayGenieInvoice20o3', "{Genie} {invoice} {}", inv.month), invoice: inv.tag, once: 'inv-' + inv.post + '-' + pm + '-' + tries });
         if (pi && pi.status === 'succeeded') { await note('paid', k, { pi: String(pi.id || '') }); log('[billing] invoice ' + inv.post + ' was paid'); return { ok: true, paid: true, card: k }; }
         lastSaid = Sx('SayTheCardNeedsItsHolderToConfirmThePayment', "The card needs its holder to confirm the payment");
-      } catch (e) { lastSaid = e && e.stripe && e.stripe.message ? e.stripe.message : e && e.message ? String(e.message) : ''; if (!(e && e.status === 402)) { await note('failed', k, { said: lastSaid.slice(0, 200) }); throw new Say(lastSaid || Sx('SayStripeCouldNotBeAsked', "Stripe could not be asked")); } }
+      } catch (e) { lastSaid = e && e.stripe && e.stripe.message ? e.stripe.message : e && e.message ? String(e.message) : ''; if (!(e && e.status === 402)) { await note('failed', k, { said: lastSaid.slice(0, 200) }); throw new Say(lastSaid || Sx('SayStripeCouldNotBeAsked', "{Stripe} could not be asked")); } }
     }
     await note('failed', cards.find(x => x.id === list[list.length - 1]), { said: String(lastSaid).slice(0, 200) });
     log('[billing] invoice ' + inv.post + ' was not paid: every card was refused');
@@ -233,12 +233,12 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   }
   // An invoice paid now, by a member of its company or an administrator. body: { company, invoice: its hashtag, confirmed }
   async function pay(site, me, body) {
-    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
+    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     if (body.confirmed !== true) throw new Say(Sx('SayAPaymentHasToBeConfirmed', "A payment has to be confirmed"));
     const data = await portfolio.billingOf(me, 15000); if (!data) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMinu71t2', "Your {listings} are still being read. Try again in a minute"));
     const co = mayRead(await companiesOf(me, data), body.company); if (!co) throw new Say(Sx('SayThatIsNotASpaceOfYours', "That is not {a space} of yours"));
     const K = await ids(), inv = (await invoicesOf(K, co.id)).find(i => i.tag.toLowerCase() === String(body.invoice || '').replace(/^#/, '').toLowerCase());
-    if (!inv) throw new Say(Sx('SayThatInvoiceWasNotFound', "That invoice was not found"));
+    if (!inv) throw new Say(Sx('SayThatInvoiceWasNotFound', "That {invoice} was not found"));
     if (inv.state === 'paid') return { ok: true, paid: true };
     return charge(site, me.id, K, co.id, inv);
   }

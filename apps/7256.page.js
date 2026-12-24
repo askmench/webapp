@@ -26,13 +26,14 @@
     guideFresh();
     const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
+    const say = Tx('SaySocialNetwork8y3i', "social network");
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
       + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome1n39', "Type what you are looking for. People and {sources} come first, then {notes}. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
           + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
-        every: ['social network'], quotes: ['"social network"'], minus: ['social -network'], at: ['@' + site.toLowerCase()], hash: ['#' + (post || 'ledger').toLowerCase()],
-        all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: ['ledger ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
-        ...(post ? { post: [':#' + post, ':#'], posts: ['how ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
+        every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (post || Tx('SayLedger0rpq', "{ledger}")).toLowerCase()],
+        all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayLedger0rpq', "{ledger}") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
+        ...(post ? { post: [':#' + post, ':#'], posts: [Tx('SayHow9g0q', "how") + ' ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
       + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1md1', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows {a note} you may not open.", esc(site)) + '</p></section>';
   }
   // The address of a search keeps its words after a # (page/start.js, question, says why). One that still carries them

@@ -54,7 +54,7 @@ const card = pm => pm && pm.id && pm.card ? { id: String(pm.id), brand: text(pm.
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   base = String(base || BASE).replace(/\/+$/, '');
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
-  const looksRight = c => /^(sk|rk)_(live|test)_[A-Za-z0-9]{16,250}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeAStripeSecretKeyItStartsW8mbc', "That does not look like a Stripe secret key: it starts with sk_live_, sk_test_, rk_live_ or rk_test_");
+  const looksRight = c => /^(sk|rk)_(live|test)_[A-Za-z0-9]{16,250}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeAStripeSecretKeyItStartsW8mbc', "That does not look like {a Stripe} secret key: it starts with sk_live_, sk_test_, rk_live_ or rk_test_");
   const issue = async c => ({ token: String(c.apiKey).trim(), until: now() + 3650 * 86400000 });
   const saidBy = body => { let b = null; try { b = JSON.parse(body); } catch (e) { return {}; } const e = b && b.error && typeof b.error === 'object' ? b.error : {}; return { message: text(e.message), code: text(e.code), decline: text(e.decline_code), type: text(e.type), intent: e.payment_intent && typeof e.payment_intent === 'object' ? { id: text(e.payment_intent.id), status: text(e.payment_intent.status) } : null }; };
 
@@ -67,14 +67,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
         try { lane.made++; res = await ask(base + path, { method, headers: { authorization: 'Bearer ' + key, accept: 'application/json', ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...(idem ? { 'idempotency-key': idem } : {}) }, body: body ? form(body).toString() : undefined, signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // a change that got no answer is sent again only with its own key, which Stripe takes once
-        if (!res) { if ((method !== 'GET' && !idem) || attempt >= 3) throw new PmsError(Sx('SayStripeDidNotAnswer', "Stripe did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status >= 200 && res.status < 300) { try { return JSON.parse(got || '{}'); } catch (e) { throw new PmsError(Sx('SayStripeAnsweredWithSomethingThatIsNotJSON1ryl', "Stripe answered with something that is not JSON"), { kind: 'error', path }); } }
+        if (!res) { if ((method !== 'GET' && !idem) || attempt >= 3) throw new PmsError(Sx('SayStripeDidNotAnswer', "{Stripe} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (res.status >= 200 && res.status < 300) { try { return JSON.parse(got || '{}'); } catch (e) { throw new PmsError(Sx('SayStripeAnsweredWithSomethingThatIsNotJSON1ryl', "{Stripe} answered with something that is not JSON"), { kind: 'error', path }); } }
         if (res.status === 429 && attempt < 4) { lane.limited++; await sleep(1500 * attempt); continue; }
         if (res.status >= 500 && (method === 'GET' || idem) && attempt < 3) { await sleep(900 * attempt); continue; }
         const said = saidBy(got);
-        if (res.status === 401) throw new PmsError(Sx('SayStripeDidNotAcceptThisKeyMakeANewOneInTheStr877z', "Stripe did not accept this key. Make a new one in the Stripe Dashboard, under Developers, API keys"), { kind: 'auth', path, status: 401 });
-        if (res.status === 403) throw new PmsError(Sx('SayThisStripeKeyMayNotDoThatARestrictedKeyNeeds1xjm', "This Stripe key may not do that. A restricted key needs Customers, Checkout Sessions, Payment Intents and Payment Methods set to Write"), { kind: 'auth', path, status: 403 });
-        const err = new PmsError(said.message ? Sx('SayStripeSaid7fto', "Stripe said: {}", said.message.split(key).join('…')) : Sx('SayStripeAnswered5ljk', "Stripe answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 402 ? 'card' : 'error', path, status: res.status });
+        if (res.status === 401) throw new PmsError(Sx('SayStripeDidNotAcceptThisKeyMakeANewOneInTheStr877z', "{Stripe} did not accept this key. Make a new one in the {Stripe} Dashboard, under Developers, API keys"), { kind: 'auth', path, status: 401 });
+        if (res.status === 403) throw new PmsError(Sx('SayThisStripeKeyMayNotDoThatARestrictedKeyNeeds1xjm', "This {Stripe} key may not do that. A restricted key needs Customers, Checkout Sessions, Payment Intents and Payment Methods set to Write"), { kind: 'auth', path, status: 403 });
+        const err = new PmsError(said.message ? Sx('SayStripeSaid7fto', "{Stripe} said: {}", said.message.split(key).join('…')) : Sx('SayStripeAnswered5ljk', "{Stripe} answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 402 ? 'card' : 'error', path, status: res.status });
         err.stripe = said;
         throw err;
       }
@@ -97,14 +97,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
   // Which account the key opens, and what it is called
   async function account(client) {
     const a = await client.account();
-    if (!a || !a.id) throw new PmsError(Sx('SayStripeDidNotSayWhichAccountThisKeyOpens', "Stripe did not say which account this key opens"), { kind: 'error' });
+    if (!a || !a.id) throw new PmsError(Sx('SayStripeDidNotSayWhichAccountThisKeyOpens', "{Stripe} did not say which account this key opens"), { kind: 'error' });
     const name = text(a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || text(a.business_profile && a.business_profile.name) || String(a.id);
     return { id: String(a.id), name, email: text(a.email), raw: { id: String(a.id), name, email: text(a.email), currency: text(a.default_currency).toUpperCase(), country: text(a.country), charges: a.charges_enabled === true } };
   }
   const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: a.name, AccountEmail: a.email || undefined, AccountCurrency: a.currency || undefined, AccountCountry: a.country || undefined } });
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
-  return { born: 'Stripe', who: 'Stripe', asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 } };      /* its account read once a day */
+  return { born: 'Stripe', get who() { return Sx('SayStripe', "{Stripe}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 } };      /* its account read once a day */
 };
 module.exports.form = form;
 module.exports.card = card;

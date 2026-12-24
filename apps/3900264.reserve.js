@@ -49,9 +49,9 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
   const usable = w => !!(w && w.mine && w.perm === 'write');
   const waysOf = async (me, l, memo) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo)))).filter(Boolean);
   // why none of a listing's connections can be used, in the member's words
-  const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeABookingF5o7y', "The app this {listing} came from cannot make a booking from Mench yet")
+  const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeAReservat0fxp', "The app this {listing} came from cannot make {a reservation} from {Mench} yet")
     : ways.some(w => w.mine) ? Sx('SayReadsReservationsAndDoesNotMakeThemInConnect1x6s', "{} reads {reservations} and does not make them. In {Connectors}, give it {Read and write} for {Reservations}", ways.find(w => w.mine).name)
-    : Sx('SayOnlyTheMemberWhoMadeMakesABookingThroughIt0pt2', "Only the {member} who made {} makes a booking through it", ways[0].name);
+    : Sx('SayOnlyTheMemberWhoMadeMakesAReservationThrough9j5h', "Only the {member} who made {} makes {a reservation} through it", ways[0].name);
 
   // What the window offers. query: { from: a booking to make another like, listing: one to start on }
   async function form(me, query = {}) {
@@ -98,7 +98,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     const warnings = [];
     if (b <= today) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));
     if (l.max && adults + children > l.max) warnings.push(Sx('SayThisListingSleepsAndYouEntered4319', "This {listing} sleeps {}, and you entered {}", l.max, adults + children));
-    if (!l.genie) warnings.push(Sx('SayGenieIsNotOnForThisListingSoTheBookingWillNo6cpf', "Genie is not on for this {listing}, so the booking will not show in {Reservations}"));
+    if (!l.genie) warnings.push(Sx('SayGenieIsNotOnForThisListingSoTheReservationWi5m10', "{Genie} is not on for this {listing}, so the {reservation} will not show in {Reservations}"));
     if (!l.active) warnings.push(Sx('SayThisListingIsNotActiveAt5jk5', "This {listing} is not active at {}", way.app));
     // the guest: one this connection keeps, or a new one with all four of what the app asks
     let guest = null, guestId = '', shown = null;
@@ -134,7 +134,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       Object.assign(seen, { status: 'confirmed', owner: { h: o.h, name: o.name || '@' + o.h }, note });
     }
     seen.clashes = P.clashes(l.h, a, b);
-    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayTheLedgerAlreadyHoldsABookingOnTheseNightsIs9x8m', "The {ledger} already holds a booking on these nights: {} is likely to decline this one", way.app));
+    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayTheLedgerAlreadyHoldsAReservationOnTheseNigh2j7h', "The {ledger} already holds {a reservation} on these nights: {} is likely to decline this one", way.app));
     seen.warnings = warnings;
     if (body.from) { const src = P.booking(body.from); if (src) seen.from = { h: src.h, code: src.code }; }
     return { kind, way, want, seen };
@@ -147,9 +147,9 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const { kind, way, want, seen } = await read(me, body);
     if (!body.confirm) return { ok: true, preview: seen };
-    if (me.viaKey) throw new Refuse(Sx('SayABookingIsMadeByAMemberSignedInOnTheSiteNotT0r0g', "A booking is made by {a member} signed in on the site, not through a key"));
-    if (making.has(me.id)) throw new Say(Sx('SayYourLastBookingIsStillBeingMade', "Your last booking is still being made"));
-    if (!mayMake(me.id)) throw new Say(Sx('SayThatIsALotOfBookingsInOneHourTryAgainALittle29ok', "That is a lot of bookings in one hour. Try again a little later"));
+    if (me.viaKey) throw new Refuse(Sx('SayAReservationIsMadeByAMemberSignedInOnTheSite1glf', "{A reservation} is made by {a member} signed in on the {site}, not through a key"));
+    if (making.has(me.id)) throw new Say(Sx('SayYourLastReservationIsStillBeingMade', "Your last {reservation} is still being made"));
+    if (!mayMake(me.id)) throw new Say(Sx('SayThatIsALotOfReservationsInOneHourTryAgainALi5bki', "That is a lot of {reservations} in one hour. Try again a little later"));
     making.add(me.id);
     let got;
     try {
@@ -158,7 +158,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     } catch (e) {
       if (!(e instanceof PmsError)) throw e;
       log('[reserve] a booking by member ' + me.id + ' through connection ' + way.id + ' was not made: ' + way.app + ' answered ' + (e.status || e.kind));
-      if (e.kind === 'network') throw new Say(Sx('SayDidNotAnswerLookThereBeforeYouTryAgainTheBoo7wvs', "{} did not answer. Look there before you try again: the booking may have been made", way.app));
+      if (e.kind === 'network') throw new Say(Sx('SayDidNotAnswerLookThereBeforeYouTryAgainTheRes4l6y', "{} did not answer. Look there before you try again: the {reservation} may have been made", way.app));
       throw new Say(e.said ? Sx('SayDidNotMakeIt4m1o', "{} did not make it: {}", way.app, e.said)
         : e.status === 401 || e.status === 409 ? Sx('SayDeclinedItTheseNightsAreTakenThereOrTheListi4eff', "{} declined it: these nights are taken there, or the {listing}'s terms do not allow this stay", way.app)
         : Sx('SayDidNotMakeItItAnswered7o5x', "{} did not make it (it answered {})", way.app, e.status || e.kind));

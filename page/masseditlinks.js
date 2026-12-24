@@ -15,7 +15,7 @@
     return changed;
   };
   async function linkValuesOpen(handle, entry) {
-    const title = entry.name || W('MassEditLinks') || Tx('SayMassEditLinks227u', "Mass Edit {Links}"), cover = coverIcon(entry.cover, LACKS.linkValues);
+    const title = entry.name || W('MassEditLinks'), cover = coverIcon(entry.cover, LACKS.linkValues);
     let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReadingTheNotesThatReference7l8v', "Reading the {notes} that reference @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     d.addEventListener('close', () => d.classList.remove('wide'), { once: true });      // the next window opens at its own width

@@ -49,7 +49,7 @@ module.exports = ({ q, pool, pub, context, depth = async _me => 2, connections =
     return { app: id(BORN.app), type: id(BORN.type), line: l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null };
   });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "{Context Server} is not set up on this {ledger} yet")); return k; };
-  const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); };
+  const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   const theirs = async me => (await spaces(me)).filter(t => t.opens !== false);
   /* What a member turned on, for one key or for every app (0): { own: this key has settings of its own, on: Map(source → the links that say so), marks } */
   async function settings(me, k, key = 0) {

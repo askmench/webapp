@@ -262,7 +262,7 @@ t('what the chat refuses: nobody signed in, no AI app, a property or a stay that
   await refused(w.a.ask({ id: 3 }, null, ok), /Sign in first/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, text: ' ' }), /Write what the guest asks/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, space: 'Nowhere' }), /Choose a space of yours/);
-  await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a listing Genie is on for/);
   await refused(world({ connected: false }).a.ask({ id: 3 }, ME, ok), /connect one first/);
   await refused(world({ answer: 'I would say yes.' }).a.ask({ id: 3 }, ME, ok), /could not be read/);
 });
@@ -270,7 +270,7 @@ t('a member sees what Genie AI would be told of a property and a stay of theirs,
   const w = world();
   const k = await w.a.known(ME, { listing: 'S00000000000001', stay: 'S00000000000002' });
   assert.deepStrictEqual(k, { ok: true, text: '(TellGenieAboutAStay)\nproperty = Suite 201\nfacts of the property = Check-out time: 11:00\nstay = true\nfacts of the stay = Guest: Ana\ntoday = 2026-12-16', stay: { booked: true, phase: 'soon' } });
-  await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/); await refused(w.a.known(ME, {}), /Choose a property/);
+  await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a listing Genie is on for/); await refused(w.a.known(ME, {}), /Choose a listing/);
   assert.deepStrictEqual(await w.a.known(null, { listing: 'S00000000000001' }), { signin: true }); assert.strictEqual(w.asks.length, 0, 'no AI is asked');
 });
 t('whoever runs the space says who is told each custom field of its connections; until they do, none is told', async () => {

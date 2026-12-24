@@ -806,7 +806,7 @@ body.selecting #main .row .dd, body.selecting #main article.post .dd { visibilit
   .selbar { left: 8px; right: 8px; bottom: 66px; transform: none; max-width: none; gap: 6px; padding: 6px; }
   .selbar b { padding: 0 2px 0 8px; }
   .selbar .field { flex: 1; max-width: none; }
-  .selbar [data-sel=all] { font-size: 0; } .selbar [data-sel=all]::after { content: 'All'; font-size: 14px; }
+  .selbar [data-sel=all] { font-size: 0; } .selbar [data-sel=all]::after { content: attr(data-short); font-size: 14px; }
   .selbar:has([data-sel=on]) { left: auto; right: 8px; }
 }
 

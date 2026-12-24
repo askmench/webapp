@@ -27,11 +27,11 @@ happens between them is a link of a type that is itself a user, under one of the
 read live with its own name, picture and description. A list is the users placed under another user, in the order of
 `num` on the links that place them. The site invents no names.
 
-**The site says source, note, space and AI model.** The code, the tables and the addresses of the API still say user, post
+**What a thing is called is the ledger's to say**, today source, note, project and AI model, and the texts in the code say it in braces, by the
+word they were written with (`{note}`, `{space}`). The code, the tables and the addresses of the API still say user, post
 and AI app: names of the code, which nobody but a developer reads. A space that was born under an older word is found by the
-handle it was born with (`Workspaces`, `SubTeam`, `OnlyThisTeam`), which never changes. A text, a name or a description never does
-(`#CallThingsByOneName`; `words.test.js` fails where one would). None of those words is typed in the code: each is what one source is called
-today ("Saying what Mench calls a thing").
+handle it was born with (`Workspaces`, `SubTeam`, `OnlyThisTeam`), which never changes. No text, name or description
+says user, post or AI app to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). See "Saying what Mench calls a thing".
 
 **A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
@@ -55,7 +55,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
-| `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
+| `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | What no app owns: `ledger.md` (how sources, notes and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
@@ -204,21 +204,29 @@ text, and takes off the ledger each one that is said no more (`[words]` in the l
 What is put into the page as HTML is escaped first: `esc()` around whatever somebody wrote, `Hx` in place of `Tx` for a text of the site
 (`escape.test.js` fails where one is not).
 
+A word kept in a table (the maker of an AI model, where a key is made) is `Sx.late(() => Sx('', "…"))`: said each time it is read.
+What a reader sees is never compared with a typed word: keep a key beside it, and say the words where they are shown.
+
 A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
 follow the ledger when its user is renamed.
 
 ### Saying what Mench calls a thing
 
-The words Mench speaks in (note, source, space, AI model, connector and the rest) are sources, listed under `@Terminology`. A text says one in
-braces, as the code calls it, and it is said as that source is called today. So renaming one source changes it everywhere.
+The words Mench speaks in (note, source, space, AI model, connector, site, listing, invoice and the rest) are sources, listed under `@Terminology`,
+and so is every app, service and company a text names. A text says one in braces, as the code calls it, and it is said as that source is called
+today. So renaming one source changes it everywhere, and the code never knows: it says `{space}`, whatever `@Spaces` is called by now.
 
 - `"Nobody else is in this {space}"`, `"Share it with {a space}"`, `"{Spaces} you belong to"`: one or several, small or capital. The article stands
   inside, because a new word may need the other one (a note, an idea). `TERMS` in `terms.js` says which source is behind a word.
-- `{model}` is the last word of a longer name (AI Models). `{AI Settings}` is what one app, page or button is called, letter for letter.
+- `{model}` is the last word of a longer name (AI Models). `{AI Settings}`, `{Stripe}`, `{a PMS}` is what one app, page, service or company is called,
+  letter for letter; the ones that mean nothing else are in `CALLED` (`terms.js`), and the tool puts them in braces by itself.
+- `{[Publish]}` is what a button says: the button's own text, where another text speaks of it.
+- One thing has one name in every text: a stay somebody booked is a `{reservation}`, a place that is let a `{listing}`, a program that answers an `{AI model}`.
   `{@Skill}` is the handle a source goes by today.
 - `node tools/words.js --write` puts the braces in a new text of the page and `--fix` in one of the server; `node tools/words.js` fails where a term
   stands bare. It leaves the words that mean something else as often as not (a link to a page, to reply) to whoever writes the text.
 - Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it.
+- A name or a description laid in `tray.js` says a term in braces too, and is written on the ledger with the word of that day.
 - What the server writes itself is a text too: the description of a source it makes, the title of a note, the lines of an email, what a loop did.
 
 **A source whose name comes from another follows it with the link `@NamedAfter`**: New Note follows Note. Whoever renames Note is shown New Note

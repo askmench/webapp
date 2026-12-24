@@ -59,7 +59,7 @@
   const reachOf = w => !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); });
   const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
     r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
-    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the site") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the site", n(r.site)))].filter(Boolean));
+    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
     if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this {note}");
@@ -190,7 +190,7 @@
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
   });
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
-  const pubWord = () => draft.edit ? 'Save' : draft.reply && !draft.as ? replyIs() : Tx('SayPublish', "Publish");
+  const pubWord = () => draft.edit ? Tx('SaySave', "Save") : draft.reply && !draft.as ? replyIs() : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
   function tagCheck(now) {
@@ -244,7 +244,7 @@
   let tagAsk = 0;
   async function tagIt(f, naming) {
     const out = $('tagai'), mine = ++tagAsk; if (!out) return;
-    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIIsReadingYourNoteToSuggestAHashtagThat0acg', "Your AI is reading your {note}, to suggest {a hashtag} that says what it is for…") + '</span></p>';
+    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIModelIsReadingYourNoteToSuggestAHashta9ivr', "Your {AI model} is reading your {note}, to suggest {a hashtag} that says what it is for…") + '</span></p>';
     const r = await naming, box = $('tag');
     if (mine !== tagAsk || !$('tagai') || !box || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
     draft.tagged = r && r.ok && r.hashtag ? r : null;
@@ -302,7 +302,7 @@
     const now = new Set([...($('ta') ? $('ta').value : '').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
     const on = t => set || !!(t.found && t.found.thing);      // a thing Mench holds is referenced
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
-      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewSource', "New {source}")) + '</i></label>';
+      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On {Mench}") : Hx('SayNewSource', "New {source}")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;
     box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this {note} names") : Hx('SayThingsThisNoteNames2476', "{} things this {note} names", r.things.length)) + '</h3>'
         + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your {note} when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made {a source} first, so everyone who answers names the same one.") : '.') + '</p>'
@@ -346,7 +346,7 @@
       // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
-        if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as a draft first.")))) return;
+        if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as {a draft} first.")))) return;
         if (changed) draft = BLANK();
         d.close();
       };

@@ -186,7 +186,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     if (!fu || !(isDefault || FEATURES.some(f => at[f.handle.toLowerCase()] === N(fu.id)))) throw new Say(Sx('SayThatIsNotAnAIFeature0se4', "That is not an AI feature"));
     const typed = String(body.to ?? '').replace(/^@/, '').trim().slice(0, 60);
     let to = 0;
-    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIIsOneOfTheAIModelsYouConnectedC32py', "Your default AI is one of the {AI models} you connected: choose which"));
+    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIModelIsOneOfTheAIModelsYouConne6kjm', "Your default {AI model} is one of the {AI models} you connected: choose which"));
     const [du] = at[BORN.dflt] ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.dflt]]) : [];
     if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet")); }
     else if (typed && !isDefault && du && typed.toLowerCase() === du.handle.toLowerCase()) to = at[BORN.dflt];

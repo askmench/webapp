@@ -365,7 +365,7 @@ async function orderSave(site, me, body) {
   const { u, rows } = await orderOf(me, body.user);
   if (rows.length > ORDER_MOST) throw new pub.Say(Sx('SayThisListHoldsMoreThanTooManyToPutInOrderByHa7oae', "This list holds more than {}, too many to put in order by hand", ORDER_MOST));
   await privateFields();
-  if (rows.some(r => r.value && hiddenValue({ type: r.type, user_in: u.id }))) throw new pub.Say(Sx('SayThisListHoldsPrivateValuesSoItIsNotPutInOrde2ctk', "This list holds private values, so it is not put in order by hand"));
+  if (rows.some(r => r.value && hiddenValue({ type: r.type, user_in: u.id }))) throw new pub.Say(Sx('SayThisListHoldsPrivateValuesSoItIsNotPutInOrde2ctk', "This list holds {private values}, so it is not put in order by hand"));
   const byId = new Map(rows.map(r => [String(r.id), r]));
   let want;
   if (body.reset) want = rows.filter(r => Number(r.num) > 0).sort((a, b) => new Date(a.since) - new Date(b.since)).map(r => [r, 0]);      // oldest first, so the newest stay first
@@ -649,7 +649,7 @@ async function batchesDue() {
       if (did) { beat.at = 0; n++; }
     }
   } finally { batchState.busy = false; }
-  return n ? (n === 1 ? '1 batch came back and was answered' : n + ' batches came back and were answered') : '';
+  return !n ? '' : n === 1 ? Sx('Say1BatchCameBackAndWasAnswered8zak', "1 {batch} came back and was answered") : Sx('SayBatchesCameBackAndWereAnswered95my', "{} {batches} came back and were answered", n);
 }
 // An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain). The server that stops notes each
 // answer still with its maker at its post. Twice a minute the server that follows looks for those notes and asks each answer
@@ -668,8 +668,8 @@ async function answersDue() {
         let who = me, leave = '', as = work => work();
         if (run.loop) {
           const loop = (await loopLinks(me.id).catch(() => [])).find(l => l.post === run.post);
-          if (!loop) leave = 'its note is no longer a loop';
-          else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = 'its loop is paused';
+          if (!loop) leave = Sx('SayItsNoteIsNoLongerALoop640h', "its {note} is no longer {a loop}");
+          else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = Sx('SayItsLoopIsPaused9sj5', "its {loop} is paused");
           else { const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '' }; });
             who = { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }; as = work => asApp('Loops', work); }
         }
@@ -678,7 +678,7 @@ async function answersDue() {
       if (did) { asked += did.asked; left += did.left; beat.at = 0; }
     }
   } finally { againState.busy = false; }
-  return asked || left ? [asked ? (asked === 1 ? '1 answer a restart cut off was asked again' : asked + ' answers a restart cut off were asked again') : '', left ? (left === 1 ? '1 was left as not answered' : left + ' were left as not answered') : ''].filter(Boolean).join('; ') : '';
+  return [!asked ? '' : asked === 1 ? Sx('Say1AnswerARestartCutOffWasAskedAgain0azb', "1 answer a restart cut off was asked again") : Sx('SayAnswersARestartCutOffWereAskedAgain2q2n', "{} answers a restart cut off were asked again", asked), !left ? '' : left === 1 ? Sx('Say1WasLeftAsNotAnswered0h2l', "1 was left as not answered") : Sx('SayWereLeftAsNotAnswered9b95', "{} were left as not answered", left)].filter(Boolean).join('; ');
 }
 // A2A agents (apps/5707369.a2aout.js): a task an agent is still working at is a hidden link at the post that asked. Once a minute
 // every such link is looked at: the agent is asked where its task stands (no tokens), and when it has ended its answer is
@@ -835,7 +835,7 @@ const meantNow = () => made('the terms', async () => { const out = await meant([
 async function meant(said) {
   const keys = [...new Set(said)], ids = await born.idsOf(q, [...new Set(keys.map(terms.bornOf).filter(Boolean))]);
   const byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [[...new Set(Object.values(ids))].sort((a, b) => a - b)])).map(r => [Number(r.id), r])), of = h => byId.get(Number(ids[String(h).toLowerCase()])) || {}, out = {};
-  for (const key of keys) { const now = terms.say(key, h => of(h).name, h => of(h).handle); if (now !== key) out[key] = now; }
+  for (const key of keys) { const now = terms.say(key, h => of(h).name, h => of(h).handle); if (now !== terms.reads(key)) out[key] = now; }
   return out;
 }
 
@@ -912,7 +912,7 @@ async function legendRead() {
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own user, its links
 // under @Domains and @Background.
 const hostsOf = s => require('./apps/7763693').hostsIn(s.hosts);      // the hosts a site holds, each whole: brand.com is no part of mybrand.com
-const HOME = { id: 2738, handle: 'MENCH', name: 'Mench', tagline: '', cover: '', background: '' };
+const HOME = { id: 2738, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, tagline: '', cover: '', background: '' };
 const loadSites = async () => pool ? made('the sites', async () => {
   const rows = await q(`SELECT d.user_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(d.value) AS hosts,
       (SELECT b.value FROM mench.links b WHERE b.user_in = $2 AND b.user_out = d.user_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background,
@@ -1159,8 +1159,8 @@ const appSeen = async (site, me, born, on) => {
     if (chains) beat.at = 0;
   } catch (e) { console.error('[apps] a view of @' + born + ' was not written: ' + quiet(e)); }
 };
-const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
-  power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for {superpowers}, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old {ledger} without a page of its own") };
+const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's {steps} and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for {PayPal}"),
+  power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for {superpowers}, since it opens or changes {private values}"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old {ledger} without a page of its own") };
 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
@@ -1767,7 +1767,7 @@ async function quietNow(id) {
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
   let base = String(wanted).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
-  if (!/[A-Za-z]/.test(base)) base = 'Source' + base;       // a handle needs a letter
+  if (!/[A-Za-z]/.test(base)) base = (Sx('SaySource', "{Source}").replace(/[^A-Za-z0-9]/g, '') || 'Source') + base;       // a handle needs a letter
   const taken = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE lower(handle) = lower($1) OR lower(handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
   let name = base, n = 0;
   while (taken.has(name.toLowerCase())) name = base + (++n);
@@ -1829,7 +1829,7 @@ const connectorTell = {
       Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its {connector} is not built yet, and nothing is read from it.", r.app.name), '',
       ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
       ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
-      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as a private value on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as {a private value} on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
       ...(r.left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", r.left.join(', '))] : []), '',
       Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is {a task} given to you, with two choices:"),
       '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its {connector} is built, and this {connection} and the next ones start working."),
@@ -1922,7 +1922,7 @@ async function paypalRefused(site, text) {
   if (await paypalOn(site)) return '';
   const names = (await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[])`, [PAYPAL_FORMS])).map(r => r.handle);
   if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
-  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The PayPal {forms} need a PayPal {connection} of this domain's own. Connect PayPal and assign it to {} on the {Spaces} page first", site.host || site.name || '');
+  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The {PayPal} {forms} need {a PayPal} {connection} of this {domain}'s own. Connect {PayPal} and assign it to {} on the {Spaces} page first", site.host || site.name || '');
 }
 const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
@@ -2020,10 +2020,10 @@ let testCasesLogged = '';
 function testCasesSay(r) {
   if (!r || !r.at || r.at === testCasesLogged) return;
   testCasesLogged = r.at;
-  const bad = [], twice = [], all = []; for (const g of r.groups || []) for (const c of g.cases || []) { all.push(c); if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (the first time: ' + String(c.first || '').slice(0, 160) + ')'); }
+  const bad = [], twice = [], all = []; for (const g of r.groups || []) for (const c of g.cases || []) { all.push(c); if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (' + String(c.first || '').slice(0, 160) + ')'); }
   // the three cases that took longest, each with its time (both askings, for one asked twice): a page that is slow is seen here before it fails
   const slow = all.filter(c => c.ms >= 1000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(c => '@' + c.handle + ' ' + c.ms + ' ms');
-  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
+  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking, and the first time: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
 }
 // The last two weeks, as the turns kept on the ledger tell them (a turn is kept when which cases fail has changed): [[when, how many failed, of how many]], oldest first
 async function testTurns(days = 15) {
@@ -2060,7 +2060,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   names: async () => { const w = (await legend()).words, want = Object.keys(WORDS), said = [...new Set(SAYS.keys.map(terms.bornOf).filter(Boolean))], held = await born.idsOf(q, said);
     return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the sources the texts say their words by (terms.js)
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
-    loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.users u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : 'type ' + r.type)) }; },
+    loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.users u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q),
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such a user under @apps
@@ -2097,7 +2097,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     const via = pool ? await uses.of('twilio', HOME.id).catch(() => null) : null;
     if (via && via.conn) {                                     // the connection the home site uses: its account, its leave to send, and the number texts go out from
       try {
-        if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its Texts & Calls are not set to {Read and write}, so nothing is sent through it") };
+        if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its {Texts & Calls} are not set to {Read and write}, so nothing is sent through it") };
         const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client), me = await client.me();
         if (!from) return { set: true, via: via.conn.handle, error: Sx('SayItsAccountHasNoNumberThatCanText04r2', "its account has no number that can text") };
         return { set: true, via: via.conn.handle, from, status: String((me && me.status) || '') };
@@ -2129,9 +2129,9 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] a spend alert for member ' + me.id + ' was not sent: no email address');
-    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.IS('u', "'aiusage'")} LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
-    const at = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.alertTitle(rows);
-    const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name || app.handle, at);
+    const harness = require('./harness'), { aiusage: app } = await sources.named(kept, ['AIUsage']);
+    const at = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.alertTitle(rows);
+    const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name, at);
     if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
     await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
   },
@@ -2141,10 +2141,9 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] an answer was not emailed to member ' + me.id + ': no email address');
     if (await quietNow(me.id).catch(() => false)) return console.log('[ai] an answer was not emailed to member ' + me.id + ': notifications are off');
-    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.IS('u', "'aiusage'")} LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
-    const field = (await q(`SELECT u.name FROM mench.users u WHERE ${born.IS('u', '$1')} LIMIT 1`, [harness.BORN.answerEmailField]).catch(() => []))[0] || { name: 'AI Answer Notifications' };
-    const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.answerMailTitle(x.by);
-    const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name || app.handle, settings);
+    const harness = require('./harness'), key = harness.BORN.answerEmailField, of = await sources.named(kept, ['AIUsage', key]), app = of.aiusage, field = of[key.toLowerCase()];
+    const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.answerMailTitle(x.by);
+    const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name, settings);
     if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
     await sendEmail(address, subject, text, site); console.log('[ai] member ' + me.id + ' was emailed that #' + x.answer + ' answers their post');
   },
@@ -2403,7 +2402,7 @@ const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation") };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}") };
   const got = await portfolio.cleaningSetup(me);
   if (!got) return { ok: false, error: Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute") };
   const l = got.listings;
@@ -2413,7 +2412,7 @@ async function checkoutSetup(me) {
 // has, with the value it holds for this listing or none
 async function listingCustom(site, me, handle) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation") };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}") };
   const [l] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').slice(0, 80)]);
   if (!l) return { ok: false, error: Sx('SayNotFound', "Not found") };
   const keepers = (await portfolio.keepersOf(me)).map(Number);
@@ -2508,7 +2507,7 @@ const genieBillingRates = require('./apps/5733853.billing');                 // 
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model: what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
-const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const sizeSaid = b => b >= 1048576 ? Sx('SayMB2heh', "{} MB", (b / 1048576).toFixed(1)) : Sx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
 async function fileUser(site, me, kept) {
   return together(pool, async run => {                       // (two people who send the same file at once still make one source)
     const [had] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE u.cover = $1 AND ${IS_FILE} ORDER BY u.id LIMIT 1`, [kept.url]);
@@ -2518,7 +2517,7 @@ async function fileUser(site, me, kept) {
     let handle = '', len = 12;
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
     const about = kept.sealed ? Sx('SayKeptEncryptedItOpensOnlyForThoseWhoMayReadAN5rki', "{}, kept encrypted: it opens only for those who may read {a note} that shows it", kept.type)
-      : kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
+      : [kept.type, kept.wide ? kept.wide + ' \u00d7 ' + kept.high : '', sizeSaid(kept.bytes)].filter(Boolean).join(', ') + '\n' + Sx('SaySHA256550n', "SHA-256 {}", kept.sha);
     const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
     return { id: Number(id), handle, created: true };
@@ -2709,17 +2708,17 @@ async function testCasesByClock() {
   const me = await anAdministrator(); if (!me) return '';
   const r = await health.run({ old: 240000, me }); testCasesSay(r); await watch.after(r);
   const failing = []; for (const g of r.groups || []) for (const c of g.cases || []) if (!c.ok) failing.push('@' + c.handle);
-  const said = r.passed + ' of ' + r.total + ' pass' + (failing.length ? '. Failing: ' + [...new Set(failing)].sort().join(' ') : '');
+  const which = [...new Set(failing)].sort().join(' '), said = which ? Sx('SayOfPassFailing1nxk', "{} of {} pass. Failing: {}", r.passed, r.total, which) : Sx('SayOfPass55n3', "{} of {} pass", r.passed, r.total);
   const users = await jobUsers(), job = users.jobtestcases, [was] = job ? await jobViews(job.id, 1) : [];
-  const before = was && was.said.includes('Failing: ') ? was.said.split('Failing: ')[1].trim() : '', now = failing.length ? [...new Set(failing)].sort().join(' ') : '';
-  return { said, keep: before !== now };
+  const before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');      // (the cases that failed then: the sources it names)
+  return { said, keep: before !== which };
 }
 // Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js). What was told is a hidden link at @TestCases:
 // its value says since when, of how many, and whether it was told that it grew, then the cases themselves
 const toldAt = async () => { const at = await born.idsOf(q, ['TestCases', 'TestCasesTold']); if (!at.testcases || !at.testcasestold) return null;
   const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at.testcasestold, at.testcases, HOME.id]);
   return { app: at.testcases, type: at.testcasestold, link: l ? Number(l.id) : 0, value: l ? String(l.value || '') : '' }; };
-const watch = require('./apps/3904955.watch')({ site: HOME.name, link: 'https://mench.com/testcases', log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
+const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: 'https://mench.com/testcases', log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
   read: async () => { const t = await toldAt(), m = t && /^(\S+) (\d+) ([01])/.exec(t.value); return m && Date.parse(m[1]) ? { since: Date.parse(m[1]), count: Number(m[2]), grew: m[3] === '1' } : null; },
   keep: async open => { const t = await toldAt(); if (!t) return;
     if (t.link) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, t.app, LEDGER.voided, t.link]);
@@ -2733,7 +2732,8 @@ setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
 async function serverStarts(limit = 12) {
   const users = await jobUsers(), job = users.jobserverstart; if (!job) return [];
-  return (await jobViews(job.id, limit)).map(v => ({ at: v.at, code: (/code (\w+)/.exec(v.said) || [])[1] || '', server: (/server (\w+)/.exec(v.said) || [])[1] || '' }));
+  // (which code and which server stand in brackets, whatever words stand around them)
+  return (await jobViews(job.id, limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
 const BATCH_EVERY = Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000;
 const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord });
@@ -2743,7 +2743,7 @@ jobs.add({ key: 'JobAIBatches', every: BATCH_EVERY, app: 'AllAIAgents', single: 
 jobs.add({ key: 'JobAgentTasks', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
 jobs.add({ key: 'JobAnswersAgain', every: 30000, app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
 jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
-  return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: h.connections + (h.connections === 1 ? ' connection' : ' connections') + (h.running ? ', ' + h.running + (h.running === 1 ? ' import' : ' imports') + ' under way' : ''),
+  return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: (h.connections === 1 ? Sx('Say1Connection6h2b', "1 {connection}") : Sx('SayConnections8lre', "{} {connections}", h.connections)) + (h.running ? Sx('SayImportsUnderWay4bzf', ", {} imports under way", h.running) : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
 jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission posts were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
 jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
@@ -2770,7 +2770,7 @@ async function backgroundOf(me) {
 }
 // A job run once now, or paused, or set going again, by an administrator. body: { job: its handle, pause: true | false }
 async function backgroundDo(site, me, body, what) {
-  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "Background jobs are managed by {administrators}"));
+  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "{Background jobs} are managed by {administrators}"));
   const users = await jobUsers(), want = String(body.job || '').replace(/^@/, '').toLowerCase(), key = jobs.keys().find(k => users[k.toLowerCase()] && users[k.toLowerCase()].handle.toLowerCase() === want) || jobs.keys().find(k => k.toLowerCase() === want);
   const j = key ? (await jobs.list()).find(x => x.key === key) : null, u = key ? users[key.toLowerCase()] : null;
   if (!j || !u) throw new pub.Say(Sx('SayThatJobWasNotFound', "That job was not found"));
@@ -2842,12 +2842,12 @@ async function start() {
     media.check().catch(failed('media', 'the check did not run: '));      // can this server write to the bucket? said once in the log
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
-      jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', whole after ' + Math.round((state.whole - STARTED) / 1000) + ' s, using ' + Math.round(m.used / 1048576) + ' of ' + Math.round(m.most / 1048576) + ' MB', { ms: state.whole - STARTED }).catch(() => {}); }
+      jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
     if (!state.warm) await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: '));
   } catch (e) {
     console.error('[start] ' + e.message);
     if (state.ready) { jobs.start();                         // a start that stumbled after sign-in opened still does its work by itself, and says so where the jobs are read
-      jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', and stumbled after sign-in opened: ' + jobsOf.quiet(e), { failed: true, ms: Date.now() - STARTED }).catch(() => {}); }
+      jobs.said('JobServerStart', Sx('SayStartedAndStumbledAfterSignInOpened8u46', "started ({}, {}), and stumbled after sign-in opened: {}", BUILD.slice(0, 7), SERVER, jobsOf.quiet(e)), { failed: true, ms: Date.now() - STARTED }).catch(() => {}); }
     if (!state.ready) { state.trouble = e.message; keyring = null; setTimeout(start, ++state.tries < 30 ? 60000 : 300000).unref(); }   // try again each minute for half an hour, then every five minutes: a ledger that is put right opens by itself
   }
 }
@@ -3076,7 +3076,7 @@ async function connector(req, res, u, site) {
   if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
   const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('PMSImporter');      // where agents are connected (Connectors, AI Models)
   const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
-  if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use Mench here. {An agent} is connected at {}", '' + where + page));
+  if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use {Mench} here. {An agent} is connected at {}", '' + where + page));
   // agents reach this address from servers many members share, so a key that is known is never held up by the unknown ones the same address sent
   const k = await keyOwner(sent[1]), [usr] = k && (!k.aud || k.aud === oauth.resourceOf(where)) ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
   if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow) }, { 'retry-after': String(slow) }); }
@@ -3211,8 +3211,8 @@ const doorOf = path => { if (DOORS.has(path)) return { ...DOORS.get(path), rest:
 function shut(who, me, req) {
   if (who === 'anyone') return null;
   const here = who !== 'member';
-  if (!me || (here && me.viaKey) || (who === 'person' && me.viaLoop)) return [401, here ? Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") : Sx('SaySignInFirst', "Sign in first")];
-  return here && req.headers['sec-fetch-site'] === 'cross-site' ? [400, Sx('SayAnswerFromThisSite', "Answer from this site")] : null;
+  if (!me || (here && me.viaKey) || (who === 'person' && me.viaLoop)) return [401, here ? Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") : Sx('SaySignInFirst', "Sign in first")];
+  return here && req.headers['sec-fetch-site'] === 'cross-site' ? [400, Sx('SayAnswerFromThisSite', "Answer from this {site}")] : null;
 }
 async function through(door, req, res, site, me) {
   const why = shut(door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
@@ -3251,7 +3251,7 @@ const READS = new Map(Object.entries({
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. An administrator is also told the forks this database holds and the domains one can launch on
       try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
         return { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }; }
-      catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); throw tell(503, Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute")); }
+      catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); throw tell(503, Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")); }
     },
     // sources and notes
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
@@ -3331,7 +3331,7 @@ const READS = new Map(Object.entries({
     channels: async (site, me, arg) => ({ ...(await portfolio.ratings(me, some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'))), reading: ratingsRead.status(me) || undefined }), 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
     listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
     multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')),
-    customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)
+    customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));
 // A thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
@@ -3421,7 +3421,7 @@ async function stepOn(site, me, body) {
   if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
   // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (apps/43758.js).
   // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
-  const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
+  const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your {invoice} could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
   if (inv) done.invoice = inv;
   // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
   // asked only of administrators, and of a post chosen in as a form is (the post is its own start)
@@ -3463,7 +3463,7 @@ async function agentAnswered(site, me, body, { req }) {
 }
 // the checkouts of the Genie listings and their cleaning tasks brought in step (apps/7691979.checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
 async function checkoutSync(site, me, body) {
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation"));
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}"));
   const tag = String(body.loop || '').replace(/^#/, '');
   if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only {a loop} of your own"));
   return checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days });
@@ -3476,7 +3476,7 @@ async function modelsAgain(site, me) {
 }
 // a fork inside this database, for a domain that is not a site here yet
 async function makeFork(site, me, body) {
-  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by {an administrator}"));
+  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "{A fork} inside this database is made by {an administrator}"));
   const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
   if (made.ok) console.log('[fork/make] made by member ' + me.id + ' under the postfix ' + made.postfix);
   return made;
@@ -3509,7 +3509,7 @@ const serve = async (req, res) => {
     }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
-      return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceLedgerOfSourcesNotesA74g5', "{} runs on Mench ({}), an open-source {ledger} of {sources}, {notes} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
+      return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceLedgerOfSourcesNotesA74g5', "{} runs on {Mench} ({}), an open-source {ledger} of {sources}, {notes} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
         + Sx('SayAIModelsAndBotsListsWhatThereIsToReadAndIntr3pco', "{AI models} and bots: {} lists what there is to read, and {} introduces the protocol and its API.", '/llms.txt', '/api.md') + '\n\nUser-agent: *\nAllow: /\n');
     }
     // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
@@ -3529,7 +3529,7 @@ const serve = async (req, res) => {
         const f = await forkOf().get();
         res.writeHead(200, { 'content-type': 'application/sql; charset=utf-8', 'content-disposition': 'attachment; filename="' + f.about.file + '"', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
         return res.end(f.sql);
-      } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
+      } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute") }); }
     }
     // /relaunch.md was once the briefing handed to an AI joining the work. About's plain text says all of it now, so whoever
     // still holds the old address is sent on to it.
@@ -3601,8 +3601,8 @@ const serve = async (req, res) => {
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, await siteSaid(site));
       // how things stand, in words that give nothing away: the detail is in the server's log
-      if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
-        signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database',
+      if (url === '/status.json') return json(res, 200, { database: !pool ? Sx('SayNotConnected3fnt', "not connected") : state.ledger ? Sx('SayLedgerLoaded13g4', "{ledger} loaded") : Sx('SayConnectedNoLedgerFoundYet4m6x', "connected, no {ledger} found yet"),
+        signIn: state.ready ? Sx('SayOpen7qst', "open") : state.trouble ? Sx('SayNotAvailable9bji', "not available") : pool ? Sx('SayBeingPrepared72fb', "being prepared") : Sx('SayWaitingForTheDatabase1h04', "waiting for the database"),
         // the names, menus and lists every page is sent (legend): how often they were read from the ledger since this server started, and when last.
         // They are read again when a user or a link between two users changed, and not when a post did (the second pulse)
         names: { read: legendHeld.read, since: new Date(STARTED).toISOString(), last: legendHeld.at ? new Date(legendHeld.at).toISOString() : undefined, mark: (legendHeld.data || {}).mark || undefined, memory: kept.counts() } });
@@ -3618,7 +3618,7 @@ const serve = async (req, res) => {
       if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
-        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this site"));
+        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this {site}"));
         if (!me) return refuse(401, Sx('SaySignInFirst', "Sign in first"));
         if (!media.on) return refuse(503, Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"));
         if (!mayUpload(me.id)) return refuse(429, Sx('SayThatIsALotOfFilesWaitAWhileAndTryAgain5s7x', "That is a lot of files. Wait a while and try again"));
@@ -3635,7 +3635,7 @@ const serve = async (req, res) => {
       }
       if (req.method === 'POST' && url === '/api/mydata/file') {                      // My Data: the file of an import, as the body of the request. Kept sealed, and opened for its member alone
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
-        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this site"));
+        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this {site}"));
         if (!me || me.viaKey || me.viaLoop) return refuse(401, Sx('SaySignInFirst', "Sign in first"));
         if (!media.on) return refuse(503, Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"));
         if (!(await myData.owns(me, u.searchParams.get('import')))) return refuse(400, Sx('SayThatImportIsNotYours', "That import is not yours"));
@@ -3730,8 +3730,8 @@ const serve = async (req, res) => {
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : '/apple-touch-icon.png'),
-            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn, pulse: beat.v };
-          let page$ = data.toString('utf8').replace(/\{\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse)\}\}/g, (all, key) => fillIn[key]);
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn, pulse: beat.v, home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
+          let page$ = data.toString('utf8').replace(/\{\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse|home|menu)\}\}/g, (all, key) => fillIn[key]);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);
           if (enc) head['content-encoding'] = enc;

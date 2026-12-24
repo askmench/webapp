@@ -52,15 +52,15 @@ async function newcomer(x) {
       const asked = await door.loginStart(site, { contact, by: 'email' }, 'trial'), code = codeIn(mail[0]);
       if (!asked.ok || !code) throw new Error(asked.error || Sx('SayNoCodeCameForANewAddress52qw', "no code came for a new address"));
       const taken = await door.loginVerify({ contact, code, ticket: asked.ticket }); if (!taken.ok || !taken.fresh) throw new Error(taken.error || Sx('SayTheCodeWasNotTakenAsSomebodyNews0zv3', "the code was not taken as somebody new's"));
-      const made = await door.signup(site, { ticket: taken.ticket, name: 'Trial Member' }, 'trial'); if (!made.ok || !made.cookie) throw new Error(made.error || Sx('SayNoAccountWasMade9px8', "no account was made"));
+      const made = await door.signup(site, { ticket: taken.ticket, name: Sx('SayTrialMember35h6', "Trial {Member}") }, 'trial'); if (!made.ok || !made.cookie) throw new Error(made.error || Sx('SayNoAccountWasMade9px8', "no account was made"));
       const [u] = await T.q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnTheLedger6ubb', "the account that was made is not on the {ledger}"));
       took('joined'); out.at = 'published';
       const me = { id: N(u.id), handle: u.handle, name: u.name, cover: '', admin: false };
-      const note = await x.pub.publish(T.pool, T.q, { site, me, text: 'A trial of publishing, taken back at once\n@' + app.handle });
+      const note = await x.pub.publish(T.pool, T.q, { site, me, text: Sx('SayATrialOfPublishingTakenBackAtOnce22ck', "A trial of publishing, taken back at once") + '\n@' + app.handle });
       const [held] = await T.q(`SELECT p.hashtag, (SELECT count(*) FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2) AS refs FROM mench.posts p WHERE p.id = $1 AND p.creator = $3`, [note.id, app.id, me.id]);
       if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheNoteWasWrittenWithoutItsReference9ni4', "the {note} was written without its reference") : Sx('SayTheNoteWasNotOnTheLedgerOnceItWasPublished2cv8', "the {note} was not on the {ledger} once it was published"));
       took('published'); out.at = 'done';
-      const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: 'A trial of a task, taken back at once', people: [me.handle] });
+      const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: Sx('SayATrialOfATaskTakenBackAtOnce1bqt', "A trial of {a task}, taken back at once"), people: [me.handle] });
       const theirs = async () => ((await desk.list(site, me)).tasks || []).find(t => t.hashtag === task.hashtag), before = await theirs(); if (!before || before.done) throw new Error(Sx('SayItWasNotInTheTasksOfWhoeverItWasGivenTo5mm4', "it was not in the {tasks} of whoever it was given to"));
       const end = await desk.setState(site, me, { task: task.hashtag, state: 'Finished' }); if (!end.ok || end.state !== 'Finished') throw new Error(end.error || Sx('SayWhoeverWasGivenTheTaskCouldNotFinishIt9vje', "whoever was given the {task} could not finish it"));
       const after = await theirs(); if (after && !after.done) throw new Error(Sx('SayItWasStillOpenInTheirTasksOnceItWasFinished31u9', "it was still open in their {tasks} once it was finished"));
@@ -95,7 +95,7 @@ const RUN = {
   TestTaskDone: (x, m) => step(x, m, 'done', ms => Sx('SayATaskWasGivenToAMemberWhoFinishedItInItWasTa1840', "{A task} was given to {a member}, who finished it, in {}. It was taken back at once", ms), why => Sx('SayATaskCouldNotBeGivenAndFinished6tse', "{A task} could not be given and finished: {}", why)),
   // What was asked of AI models in the last day, by everybody, on their own keys
   async TestAIAnswers(x) {
-    const a = await x.answered(DAY / 3600), all = a.came.length + a.missed.length, figure = Sx('SayOf0d97', "{} of {}", a.came.length, all); if (!all) return pass(Sx('SayNobodyAskedAnAIInTheLastDay3fxc', "Nobody asked an AI in the last day"));
+    const a = await x.answered(DAY / 3600), all = a.came.length + a.missed.length, figure = Sx('SayOf0d97', "{} of {}", a.came.length, all); if (!all) return pass(Sx('SayNobodyAskedAnAIModelInTheLastDay8g37', "Nobody asked {an AI model} in the last day"));
     const of = kind => a.missed.filter(k => k.kind === kind).length, rest = a.missed.length - of('credit') - of('busy') - of('key');
     const why = [of('credit') && Sx('SayBecauseTheMakersCreditWasUsedUp805f', "{} because the maker's credit was used up", of('credit')), of('busy') && Sx('SayBecauseTheMakerTookNoMoreRequests1bfc', "{} because the maker took no more requests", of('busy')), of('key') && Sx('SayBecauseTheKeyWasNotAccepted6ju0', "{} because the key was not accepted", of('key')), rest && Sx('SayForAnotherReason5njl', "{} for another reason", rest)].filter(Boolean).join(', ');
     const times = a.came.filter(t => t !== null), said = Sx('SayOfTheAnswersAskedForInTheLastDayCame5rlc', "{} of the {} answers asked for in the last day came", a.came.length, all) + (times.length ? ', ' + Sx('SayHalfOfThemWithin24dr', "half of them within {}", secs(middle(times) * 1000)) : '') + (why ? '. ' + Sx('SayNotAnswered57x1', "Not answered: {}", why) : '');

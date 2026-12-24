@@ -40,7 +40,7 @@ Notes {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{notes count}
 })();
 
 async function whole(url) {
-  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('./born'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('./born'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const src = read('server.js'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(name => name.endsWith('/spaces') ? spaces : require(name));
   const IN = 4230, AT = 31835, ANY = 27984, NEXT = 4228, PIN = 34513, AGAINST = 42337, U = {}, P = {}; let last = 5000, post = 900;
   const link = async (type, c, by = U.Shervin) => { const id = ++last; await q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, post_in, post_out, num, value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [id, type, by, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null]); return id; };
@@ -49,7 +49,7 @@ async function whole(url) {
   const note = async (tag, words, { at = [], to = [], leads = [], by = 'Shervin', not = null } = {}) => { const id = P[tag] = ++post; await q(`INSERT INTO mench.posts(id, version, creator, hashtag, body) VALUES ($1::bigint, $1::bigint, $2, $3, $4)`, [id, U[by], tag, words]);
     for (const h of at) await link(AT, { ui: U[h], pi: id }, U[by]); for (const h of to) await link(ANY, { ui: U[h], pi: id }, U[by]); for (const [i, t] of leads.entries()) await link(NEXT, { pi: id, po: P[t], num: i + 1 }, U[by]); if (not) await link(AGAINST, { pi: id, po: P[not] }, U[by]); return id; };
   try {
-    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql')); await q(`SET mench.bulk = 'on'`); born.forget(); require('./memory').forget && require('./memory').forget();
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql')); born.forget(); require('./memory').forget && require('./memory').forget();
     for (const h of ['Shervin', 'Bo', 'Cy', 'Stranger', 'MENCH']) await source(h, h, h === 'Shervin' ? 'Runs a few homes' : '', 1);
     for (const h of ['Workspaces', 'SubTeam', 'ActiveUsers', 'ContextLinks', 'ContextEnds', 'ContextDepth', 'ContextSources', 'ContextNotes', 'ContextAll', 'NamedAfter', 'AITold', 'Skill', 'AIApps', 'Claude', 'DynamicInputField', 'CheckIn', 'Phone']) await source(h, h === 'CheckIn' ? 'Check-in' : h);
     for (const [i, h] of ['ContextSources', 'ContextNotes', 'ContextAll'].entries()) await link(IN, { ui: U.ContextDepth, uo: U[h], num: i + 1, v: ['2000', '6000', '20000'][i] });

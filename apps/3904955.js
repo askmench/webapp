@@ -42,13 +42,12 @@ const Sx = require('../say');                                  // what the serve
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
 
 const N = Number;
-const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
-const ago = (t, now) => { const s = Math.max(0, Math.round((now - new Date(t).getTime()) / 1000)); return s < 90 ? s + ' seconds ago' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 129600 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago'; };
+const ago = (t, now) => { const s = Math.max(0, Math.round((now - new Date(t).getTime()) / 1000)); return s < 90 ? Sx('SaySecondsAgo1zxu', "{} seconds ago", s) : s < 5400 ? Sx('SayMinutesAgo3j8p', "{} minutes ago", Math.round(s / 60)) : s < 129600 ? Sx('SayHoursAgo1d5r', "{} hours ago", Math.round(s / 3600)) : Sx('SayDaysAgo3c6z', "{} days ago", Math.round(s / 86400)); };
 const clip = (s, most = 300) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
-const list = (items, most = 8) => items.slice(0, most).join(', ') + (items.length > most ? ' and ' + (items.length - most) + ' more' : '');
+const list = (items, most = 8) => items.length > most ? Sx('SayAndMore1e7y', "{} and {} more", items.slice(0, most).join(', '), items.length - most) : items.join(', ');
 const pass = says => ({ ok: true, says: clip(says) }), fail = says => ({ ok: false, says: clip(says, 600) });
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
-const size = n => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB');
+const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
 const START = 600000;                                        // how long a server may take to start before what waits for its start is a failure
 // the background jobs as they stand, read once in a run
 const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
@@ -68,7 +67,7 @@ const RUN = {
     const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
       (SELECT count(*) FROM (SELECT version FROM mench.users ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS users,
       (SELECT count(*) FROM (SELECT version FROM mench.posts ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS posts`);
-    const lost = [N(r.links) && many(N(r.links), 'link', 'links'), N(r.users) && many(N(r.users), 'user', 'users'), N(r.posts) && many(N(r.posts), 'post', 'posts')].filter(Boolean);
+    const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.users) && (N(r.users) === 1 ? Sx('Say1Source1uiw', "1 {source}") : Sx('SaySources1r0x', "{} {sources}", N(r.users))), N(r.posts) && (N(r.posts) === 1 ? Sx('Say1Note43ly', "1 {note}") : Sx('SayNotes6vfv', "{} {notes}", N(r.posts)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no {chain}: what the pages show and what the {ledger} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000SourcesAnd1000NotesEac0mr6', "The newest 3,000 {links}, 1,000 {sources} and 1,000 {notes} each go back to their {chain}"));
   },
   async TestChainWriter(x) {
@@ -114,13 +113,13 @@ const RUN = {
     const used = N(r.used), most = N(r.most), own = N(r.own), holds = size(N(r.size));
     if (!most) return pass(Sx('SayConnectionsAreInUseTheDatabaseDoesNotSayHowM16e0', "{} connections are in use; the database does not say how many it takes. It holds {}", used, holds));
     return used > most * 0.85
-      ? fail(Sx('SayOfTheConnectionsTheDatabaseTakesAreInUseOfTh1wso', "{} of the {} connections the database takes are in use, {} of them this site's: once all are taken, nothing new can connect, and that includes a new server at the next deploy", used, most, own))
-      : pass(Sx('SayOfConnectionsAreInUseOfThemThisSitesTheDatab34wf', "{} of {} connections are in use, {} of them this site's. The database holds {}", used, most, own, holds));
+      ? fail(Sx('SayOfTheConnectionsTheDatabaseTakesAreInUseOfTh1wso', "{} of the {} connections the database takes are in use, {} of them this {site}'s: once all are taken, nothing new can connect, and that includes a new server at the next deploy", used, most, own))
+      : pass(Sx('SayOfConnectionsAreInUseOfThemThisSitesTheDatab34wf', "{} of {} connections are in use, {} of them this {site}'s. The database holds {}", used, most, own, holds));
   },
   async TestDatabaseTransactions(x) {
-    const rows = await x.q(`SELECT round(extract(epoch FROM now() - xact_start) / 60) AS min, coalesce(nullif(application_name, ''), 'a connection with no name') AS by FROM pg_stat_activity
+    const rows = await x.q(`SELECT round(extract(epoch FROM now() - xact_start) / 60) AS min, coalesce(nullif(application_name, ''), '') AS by FROM pg_stat_activity
       WHERE datname = current_database() AND state IN ('idle in transaction', 'idle in transaction (aborted)') AND now() - xact_start > interval '5 minutes' AND pid <> pg_backend_pid() ORDER BY xact_start LIMIT 5`);
-    return rows.length ? fail((rows.length === 1 ? Sx('Say1ChangeToTheDatabaseWasLeftHalfMade3kl2', "1 change to the database was left half made: {}", rows.map(r => r.min + ' minutes ago, by ' + clip(r.by, 40)).join('; ')) : Sx('SayChangesToTheDatabaseWereLeftHalfMade1850', "{} changes to the database were left half made: {}", rows.length, rows.map(r => r.min + ' minutes ago, by ' + clip(r.by, 40)).join('; '))))
+    return rows.length ? fail((rows.length === 1 ? Sx('Say1ChangeToTheDatabaseWasLeftHalfMade3kl2', "1 change to the database was left half made: {}", rows.map(r => Sx('SayMinutesAgoBy0you', "{} minutes ago, by {}", r.min, r.by ? clip(r.by, 40) : Sx('SayAConnectionWithNoName4x3z', "{a connection} with no name"))).join('; ')) : Sx('SayChangesToTheDatabaseWereLeftHalfMade1850', "{} changes to the database were left half made: {}", rows.length, rows.map(r => Sx('SayMinutesAgoBy0you', "{} minutes ago, by {}", r.min, r.by ? clip(r.by, 40) : Sx('SayAConnectionWithNoName4x3z', "{a connection} with no name"))).join('; '))))
       : pass(Sx('SayNoneIsLeftOpen', "None is left open"));
   },
 
@@ -131,7 +130,7 @@ const RUN = {
   },
   async TestSiteKeyReady(x) {
     const k = await x.keys();
-    if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadTheSettingMENCHSITEK99n8', "The site key could not be read: the setting MENCH_SITE_KEY holds none"));
+    if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadTheSettingMENCHSITEK99n8', "The {site} key could not be read: the setting MENCH_SITE_KEY holds none"));
     // where it is read from
     return pass(await x.keyKept() === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere3fgq', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it")
       : Sx('SayAKeyForThisRunOnlyEverySignInEndsWhenTheServ67ze', "A key for this run only: every sign-in ends when the server stops"));
@@ -163,12 +162,12 @@ const RUN = {
   },
   async TestMenuHeld(x) {
     const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;
-    const lacks = [!plain && Sx('SayAnEntryForEveryone6ydm', "an entry for everyone"), !has('profile') && Sx('SayTheMembersOwnProfile3yyd', "the {member}'s own profile"), !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && Sx('SayTheButtonForAMember2b4m', "the button for {a member}"), !menu.some(e => e.says.button && e.says.visitor) && Sx('SayTheButtonForAVisitor2qju', "the button for a visitor")].filter(Boolean);
+    const lacks = [!plain && Sx('SayAnEntryForEveryone6ydm', "an entry for everyone"), !has('profile') && Sx('SayTheMembersOwnProfile3yyd', "the {member}'s own {profile}"), !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && Sx('SayTheButtonForAMember2b4m', "the button for {a member}"), !menu.some(e => e.says.button && e.says.visitor) && Sx('SayTheButtonForAVisitor2qju', "the button for a visitor")].filter(Boolean);
     return !menu.length ? fail(Sx('SayTheLedgerHoldsNoLeftMenuThePageFallsBackOnTh5cuf', "The {ledger} holds no {@LeftMenu}: the page falls back on the few entries the code keeps")) : lacks.length ? fail(Sx('SayTheLeftMenuLacks2z7m', "The {left menu} lacks {}", lacks.join(', '))) : pass(Sx('SayEntriesUnderLeftMenu5ne4', "{} entries under {@LeftMenu}", menu.length));
   },
   async TestModelHeld(x, m) {
     const i = await (m.importer = m.importer || x.importer());
-    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, profile, field and choice is on the {ledger}")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The {ledger} lacks 1 {source} of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The {ledger} lacks {} {sources} of the model: {}", i.lacks.length, list(i.lacks))));
+    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, {profile}, field and choice is on the {ledger}")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The {ledger} lacks 1 {source} of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The {ledger} lacks {} {sources} of the model: {}", i.lacks.length, list(i.lacks))));
   },
   async TestAppsHeld(x) {
     const a = await x.pagesHeld();
@@ -177,7 +176,7 @@ const RUN = {
 
   async TestSkillsHeld(x) {
     const s = x.skills(), said = [...s.missing.map(k => '#' + k), ...s.troubles.map(t => '#' + t.skill + ' (' + t.why + ')')];
-    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The site is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} {skills}, each {a note}, read again {}", s.of, ago(s.at, x.now())));
+    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The {site} is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} {skills}, each {a note}, read again {}", s.of, ago(s.at, x.now())));
   },
   async TestSourcesHeld(x) {
     const gone = x.lacking();
@@ -211,12 +210,12 @@ const RUN = {
     // an agent that has not signed anyone in is told where to: that refusal is the answer looked for
     const mcp = await x.get('/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
     if (![200, 401].includes(mcp.status)) bad.push(Sx('SayAnswered2639', "{} answered {}", '/mcp', (mcp.status || mcp.error)));
-    return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks {an agent} to sign {a member} in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))));
+    return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks {an agent} to sign {a member} in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))));
   },
 
   async TestEmailGoes(x) {
     const e = await x.email();
-    if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No Amazon Web Services {connection} serves this site, so no sign-in code and no {message} can be emailed: connect one in {Connectors} and set the site to use it"));
+    if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No {Amazon Web Services} {connection} serves this {site}, so no sign-in code and no {message} can be emailed: connect one in {Connectors} and set the {site} to use it"));
     const by = Sx('SayThroughTheConnection3h4e', ", through the {connection} @{}", e.via);
     if (e.error) return fail(Sx('SayAmazonSESDidNotAnswer8q9c', "Amazon SES did not answer: {}", e.error));
     if (e.unasked) return pass(Sx('SayTheKeyIsSetItMaySendAndIsNotAllowedToSayHowT3gcd', "The key is set. It may send, and is not allowed to say how the account stands (ses:GetAccount)") + by);
@@ -225,10 +224,10 @@ const RUN = {
   },
   async TestTextsGo(x) {
     const t = await x.texts();
-    if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No Twilio {connection} serves this site, so no sign-in code can be sent as a text: connect one in {Connectors} and set the site to use it"));
-    if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The {connection} @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "Twilio did not answer: {}", t.error));
-    return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "Twilio says the account is {}", t.status))
-      : pass(Sx('SayTwiliosAccountIsActive6crk', "Twilio's account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the {connection} @{}, and texts go out from {}", t.via, t.from));
+    if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No {Twilio} {connection} serves this {site}, so no sign-in code can be sent as a text: connect one in {Connectors} and set the {site} to use it"));
+    if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The {connection} @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "{Twilio} did not answer: {}", t.error));
+    return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "{Twilio} says the account is {}", t.status))
+      : pass(Sx('SayTwiliosAccountIsActive6crk', "{Twilio}'s account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the {connection} @{}, and texts go out from {}", t.via, t.from));
   },
   async TestFilesKept(x) {
     const f = x.files();
@@ -237,7 +236,7 @@ const RUN = {
     return f.ok ? pass(Sx('SayWrittenToAndReadBack3zyr', "Written to {} and read back, {}", f.where, (ago(f.at, x.now())))) : fail(Sx('SayTheServerCouldNotWriteToWhenItTried64hz', "The server could not write to {} when it tried {}: {}", f.where, (ago(f.at, x.now())), f.why));
   },
   async TestVideoRead(x) {
-    return (await x.ffmpeg()) ? pass(Sx('SayFfmpegIsOnTheServer9biq', "ffmpeg is on the server")) : fail(Sx('SayFfmpegIsNotOnTheServerAVideoIsKeptUnmeasured2l6v', "ffmpeg is not on the server: a video is kept unmeasured, and an AI that cannot watch one is only told it is there"));
+    return (await x.ffmpeg()) ? pass(Sx('SayFfmpegIsOnTheServer9biq', "ffmpeg is on the server")) : fail(Sx('SayFfmpegIsNotOnTheServerAVideoIsKeptUnmeasured3ip2', "ffmpeg is not on the server: a video is kept unmeasured, and {an AI model} that cannot watch one is only told it is there"));
   },
 
   async TestStartedWhole(x) {
@@ -247,7 +246,7 @@ const RUN = {
   async TestLoopsLooked(x, m) {
     const at = x.loops(), now = x.now(), whole = x.whole ? x.whole() : x.started, job = (await jobsOf(x, m)).find(j => j.key === 'JobLoops');
     // paused from Background View: no loop runs by the clock, which is what this case is there to say
-    if (job && job.state === 'paused') return fail(Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh73wb', "{Loops} are paused in {Background View}{}: no {loop} runs by the clock until they are set going again", job.by ? ', by @' + job.by : ''));
+    if (job && job.state === 'paused') return fail(job.by ? Sx('SayPausedLoopsInBackgroundViewNoLoopRunsByTheCl586u', "@{} paused {loops} in {Background View}: no {loop} runs by the clock until they are set going again", job.by) : Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh1lni', "{Loops} are paused in {Background View}: no {loop} runs by the clock until they are set going again"));
     if (!at) {
       // loops are looked at from the end of a server's start. A run whose minute came meanwhile is made up then
       if (!whole) return now - x.started < START ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): {loops} are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
@@ -278,7 +277,7 @@ const RUN = {
     if (bad.length) return fail(bad.map(j => '@' + j.handle + ' ' + WHY[j.state] + (j.said ? ' (' + clip(j.said, 140) + ')' : '')).join('; '));
     // a job is set going at the end of a server's start: one that still waits after that was never set going
     if (waiting.length && (whole || now - x.started >= START)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
-    if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no background job"));
+    if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no {background job}"));
     return pass(Sx('SayJobsEachHadItsTurnWhenItWasDue6i3a', "{} jobs, each had its turn when it was due", jobs.length - paused.length - waiting.length)
       + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in {Background View}: {}", list(paused.map(j => '@' + j.handle))) : '')
       + (waiting.length ? Sx('SayWaitForTheServerToFinishStarting9shq', ". {} wait for the server to finish starting", waiting.length) : ''));
@@ -286,7 +285,7 @@ const RUN = {
   async TestLoopsWhole(x) {
     const s = await x.loopsStand(), long = s.long || [];
     // a run this server began long ago and has not ended holds its loop, and every loop after it in its round
-    if (long.length) { const which = long.map(r => '#' + r.hashtag + ' (' + r.minutes + ' minutes)').join(', ');
+    if (long.length) { const which = long.map(r => Sx('SayMinutes256q', "#{} ({} minutes)", r.hashtag, r.minutes)).join(', ');
       return fail(long.length === 1 ? Sx('Say1RunHasBeenGoingFarLongerThanARunTakes4ddd', "1 run has been going far longer than a run takes: {}", which) : Sx('SayRunsHaveBeenGoingFarLongerThanARunTakes2rs8', "{} runs have been going far longer than a run takes: {}", long.length, which)); }
     // A run the server before this one left unfinished is taken up at this server's first look at its loops, which comes
     // as its start ends. Until then, and for two minutes after, one that waits is said and is no failure.
@@ -312,8 +311,8 @@ const RUN = {
   async TestAnswersWhole(x) {
     const a = x.answers();
     return a.bad >= 5 && a.bad > a.total * 0.02
-      ? fail(Sx('SayOfTheAnswersOfTheLastMinutesWereAnErrorOfThe35xp', "{} of the {} answers of the last {} minutes were an error of the server. The last: {}", a.bad, a.total, a.minutes, a.last.map(e => e.status + ' at ' + e.path).join(', ')))
-      : pass(Sx('SayAnswersInTheLastMinutesOfThemAnErrorOfTheSer2vpg', "{} answers in the last {} minutes, {} of them an error of the server", a.total, a.minutes, a.bad) + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '')
+      ? fail(Sx('SayOfTheAnswersOfTheLastMinutesWereAnErrorOfThe35xp', "{} of the {} answers of the last {} minutes were an error of the server. The last: {}", a.bad, a.total, a.minutes, a.last.map(e => e.status + ' ' + e.path).join(', ')))
+      : pass(Sx('SayAnswersInTheLastMinutesOfThemAnErrorOfTheSer2vpg', "{} answers in the last {} minutes, {} of them an error of the server", a.total, a.minutes, a.bad) + (a.bad ? ' (' + a.last.map(e => e.status + ' ' + e.path).join(', ') + ')' : '')
         + (a.early ? Sx('SayWereToldTheServerWasNotReadyYetWhileItStarte1y19', ". {} were told the server was not ready yet, while it started", a.early) : ''));
   },
   async TestServerSteady(x) {
@@ -322,8 +321,8 @@ const RUN = {
     // a server that starts twice under one name was stopped and started again where it stood: it stopped by itself
     const names = new Map(); for (const s of hour) if (s.server) names.set(s.server, (names.get(s.server) || 0) + 1);
     const twice = [...names].filter(([, n]) => n > 1);
-    if (twice.length) return fail(Sx('SayAServerStoppedByItselfAndWasStartedAgainInTh31us', "A server stopped by itself and was started again, in the last hour: {}. Its log says why", twice.map(([name, n]) => name + ' ' + n + ' times').join(', ')));
-    if (same.length >= 6) return fail(Sx('SayThisCodeWasStartedTimesInTheLastHourASetting5xoe', "This code ({}) was started {} times in the last hour. A setting changed on Render, or a restart asked for there, starts it once each; otherwise the server is stopping by itself, and its log says why", code, same.length));
+    if (twice.length) return fail(Sx('SayAServerStoppedByItselfAndWasStartedAgainInTh31us', "A server stopped by itself and was started again, in the last hour: {}. Its log says why", twice.map(([name, n]) => Sx('SayTimes9ga0', "{} {} times", name, n)).join(', ')));
+    if (same.length >= 6) return fail(Sx('SayThisCodeWasStartedTimesInTheLastHourASetting5xoe', "This code ({}) was started {} times in the last hour. A setting changed on {Render}, or a restart asked for there, starts it once each; otherwise the server is stopping by itself, and its log says why", code, same.length));
     if (!starts.length) return pass(Sx('SayNoStartIsKeptOnTheLedgerYetThisOneIsOnceItEn34qc', "No start is kept on the {ledger} yet: this one is, once it ends"));
     return pass(Sx('SayLastStartedOnCodeStartsInTheLastHourOfThemOn08ht', "Last started {}, on code {}. Starts in the last hour: {}, {} of them on the code running now", ago(starts[0].at, now), starts[0].code || '?', hour.length, same.length));
   }
@@ -332,7 +331,7 @@ const RUN = {
 function shell(got, path) {
   if (got.error) return fail(Sx('SayWasNotAnswered2a0y', "{} was not answered: {}", path, got.error));
   if ([301, 302, 303, 307, 308].includes(got.status)) return pass(Sx('SayLeadsOnToInMs5qhw', "Leads on to {}, in {} ms", (clip(got.location || Sx('SayAnotherAddress40gk', "another address"), 80)), got.ms));
-  if (got.status !== 200) return fail(path + ' answered ' + got.status);
+  if (got.status !== 200) return fail(Sx('SayAnswered2639', "{} answered {}", path, got.status));
   if (!/text\/html/.test(got.type || '')) return fail(Sx('SayWasAnsweredAsNotAsAPage4hdh', "{} was answered as {}, not as a page", path, (got.type || Sx('SayNothing4bon', "nothing"))));
   if (!/<script[^>]+src="\/app\.js/.test(got.text || '')) return fail(Sx('SayWasAnsweredWithoutThePagesOwnScriptThePageWo5odv', "{} was answered without the page's own script: the page would stay empty", path));
   return pass(Sx('SayAnsweredInMs3zux', "Answered in {} ms", got.ms));
@@ -362,7 +361,7 @@ const ROWS = {
     return (await x.endpoints()).map(e => ({ user: e, run: async () => {
       let path = e.path.replace('{handle}', encodeURIComponent(site.handle)).replace('{id}', '1');
       if (e.needs !== 'none') path = path.replace('{hashtag}', 'x').replace('{list}', 'x');      // refused before the address is looked at
-      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the feed lists no {note}")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
+      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the {feed} lists no {note}")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
       if (path.includes('{list}')) {
         const of = path.slice(0, path.indexOf('/{list}')), up = await x.get(of, { api: true }), lists = (up.data && up.data.lists) || [];
         if (up.status !== 200) return fail(Sx('SayGETWhoseListsThisReadsAnswered6r5x', "GET {}, whose lists this reads, answered {}", of, (up.status || up.error)));
@@ -384,7 +383,7 @@ const ROWS = {
       const got = await x.get('/', { host: s.host }), ok = shell(got, 'https://' + s.host + '/');
       if (!ok.ok || got.status !== 200) return ok;
       const named = String(got.text || '').toLowerCase().includes(String(s.name || s.handle).toLowerCase().replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-      return named ? pass(Sx('SayAnsweredAsInMs1grt', "{} answered as {} in {} ms", s.host, s.name, got.ms)) : fail(Sx('SayAnsweredButNotUnderItsOwnNameAVisitorThereIs1vzv', "{} answered, but not under its own name, {}: a visitor there is shown another site", s.host, s.name));
+      return named ? pass(Sx('SayAnsweredAsInMs1grt', "{} answered as {} in {} ms", s.host, s.name, got.ms)) : fail(Sx('SayAnsweredButNotUnderItsOwnNameAVisitorThereIs1vzv', "{} answered, but not under its own name, {}: a visitor there is shown another {site}", s.host, s.name));
     } }));
   }
 };

@@ -84,13 +84,13 @@
     const near = t.sign === '@'
       ? (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && hit(u.handle, u.name)).map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover, note: ws.name }))
       : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: Tx('SayATaskOfYours4bbj', "{a task} of yours") }));
-    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindANoteOrATaskItBecomesAStepOfThisOn34n4', "Type to find {a note} or {a task}: it becomes a step of this one. {A hashtag} nobody has yet starts a new {task}."));
+    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindANoteOrATaskItBecomesAStepOfThisOn34n4', "Type to find {a note} or {a task}: it becomes {a step} of this one. {A hashtag} nobody has yet starts a new {task}."));
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* what is close by, this time */ }
     const now = $('tadd') && trigger($('tadd'));
     if (mine !== tsg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
     const seen = new Set(near.map(i => i.name.toLowerCase())), all = [...near, ...items.filter(i => !seen.has(i.name.toLowerCase()))].slice(0, 8);
     const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !all.some(i => i.name.toLowerCase() === q);
-    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the {task} starts it as a step: {a task} of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name."));
+    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the {task} starts it as {a step}: {a task} of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name."));
   }
   const taskSugSoon = ta => { clearTimeout(tsg.timer); tsg.timer = setTimeout(() => taskSug(ta), 110); };
   function taskSugPick(k) {
@@ -209,11 +209,11 @@
     if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) a post or a task there already is
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), v = f.elements.title.value.trim(), tag = f.dataset.tstepadd, link = /^#([A-Za-z0-9]+)$/.exec(v);
-      if (!v) { msg.textContent = Tx('SaySayWhatTheStepIs', "Say what the step is"); return; }
+      if (!v) { msg.textContent = Tx('SaySayWhatTheStepIs', "Say what the {step} is"); return; }
       btn.disabled = true; msg.textContent = '';
       const r = await post(link ? '/api/tasks/edit' : '/api/tasks', link ? { task: tag, addStep: link[1] } : { text: v, under: tag }).catch(() => null);
       btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourStepIsStillHereT9w6z', "That did not reach the server. Your step is still here: try again"); return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourStepIsStillHereT9w6z', "That did not reach the server. Your {step} is still here: try again"); return; }
       await taskAfter();
       const again = $('tdlg') && $('tdlg').querySelector('[data-tstepadd] input'); if (again) again.focus();
       return;

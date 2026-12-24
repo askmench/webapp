@@ -122,14 +122,14 @@ module.exports = function browserExt(d) {
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
     const rows = await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [f, me.id, pub.INCLUDE]);
-    const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || 'Chrome'), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
+    const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
     return { ok: true, total: out.length, most: MOST, rows: out, ready: true, version: version() };
   }
   async function make(site, me, body = {}) {
-    if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
+    if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
     if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MOST));
-    const name = oneLine(body.name, 60) || 'Chrome', token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
+    const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_value => $6) AS id`,
       [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4) })]);
     memo.delete(dd); moved();
@@ -245,15 +245,15 @@ module.exports = function browserExt(d) {
       const body = post ? await readJson(req, sub === 'sources' ? 60000 : 20000) : {};
       if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says() });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
-        if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-        if (post && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { ok: false, error: Sx('SayConnectABrowserFromThisSite', "Connect a browser from this site") });
+        if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
+        if (post && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { ok: false, error: Sx('SayConnectABrowserFromThisSite', "Connect a browser from this {site}") });
         if (sub === 'browsers' && !post) return json(res, 200, await list(me));
         if (sub === 'pair' && post) return json(res, 200, await make(site, me, body));
         if (sub === 'forget' && post) { await drop(site, me, body.id); return json(res, 200, await list(me)); }
         return json(res, 405, { ok: false });
       }
       const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || '')), who = m ? await owner(m[1]) : null;
-      if (!who) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from Mench"), connect: true });
+      if (!who) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from {Mench}"), connect: true });
       const x = who.member;
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
       const wait = apiMay('ext:' + who.link, SEARCHES_A_MINUTE);
@@ -287,15 +287,17 @@ module.exports = function browserExt(d) {
     const own = await says(), [app] = await q(`SELECT name FROM mench.users WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
-    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your Mench passwords where you sign in, any page snapped to see what Mench holds of it, any page or selection saved to your {context}").slice(0, 132);      // (as long as Chrome takes)
-    manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to Mench");
+    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your {Mench} passwords where you sign in, any page snapped to see what {Mench} holds of it, any page or selection saved to your {context}").slice(0, 132);      // (as long as Chrome takes)
+    manifest.short_name = manifest.action.default_title = Sx('SayMench', "{Mench}");
+    manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to {Mench}");
     const given = { 'defaults.json': { server: origin }, 'words.json': own, 'manifest.json': manifest }, key = JSON.stringify([origin, own, manifest]);
     if (!zips.has(key)) {
       const files = [...extensionFiles().filter(f => !given[f.name]), ...Object.entries(given).map(([name, value]) => ({ name, data: Buffer.from(JSON.stringify(value, null, 2) + '\n') }))];
       if (zips.size > 20) zips.clear();
       zips.set(key, zip(files.map(f => ({ ...f, name: ZIP_NAME + '/' + f.name }))));
     }
-    return { name: ZIP_NAME + '-' + (version() || '1') + '.zip', data: zips.get(key) };
+    const file = ZIP_NAME + '-' + (version() || '1') + '.zip';
+    return { name: file, data: zips.get(key) };
   }
 
   return { handle, list, make, drop, owner, check, sources, page, search, about, download, version };

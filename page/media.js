@@ -3,7 +3,7 @@
      own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its
      long side), which also leaves behind what the camera wrote into it; the server checks and cleans whatever arrives. */
   const UP = { busy: 0 };
-  const sizeOf = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const sizeOf = b => b >= 1048576 ? Tx('SayMB2heh', "{} MB", (b / 1048576).toFixed(b >= 10485760 ? 0 : 1)) : Tx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
   async function smaller(file) {                            // a JPEG, PNG or WebP, drawn again no larger than it needs to be; anything else as it is
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap || file.size <= SITE.uploads.photo) return file;      // only a photo too large to take: the same file must stay the same bytes, so the ledger knows it again
     try {
@@ -44,7 +44,7 @@
     UP.busy = 1; $('pub').disabled = true;
     let failed = '';
     for (let i = 0; i < list.length; i++) {
-      const f = list[i], video = /^video\//.test(f.type), label = (list.length > 1 ? (i + 1) + ' of ' + list.length + ': ' : '') + (f.name || (video ? 'video' : 'photo'));
+      const f = list[i], video = /^video\//.test(f.type), name = f.name || (video ? Tx('SayVideo4m90', "video") : Tx('SayPhoto793q', "photo")), label = list.length > 1 ? Tx('SayOf8xj0', "{} of {}: {}", i + 1, list.length, name) : name;
       if (!/^(image|video)\//.test(f.type)) { failed = Tx('SayIsNotAPhotoOrAVideo0dff', "{} is not a photo or a video", f.name || Tx('SayThatFile', "That file")); continue; }
       say(Tx('SayPreparing1gz1', "Preparing {}…", label));
       const blob = video ? f : await smaller(f);

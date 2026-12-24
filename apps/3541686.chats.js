@@ -133,7 +133,7 @@ module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, 
     if (to.length > 49) throw new pub.Say(Sx('SayAChatHolds50MembersAtMost2xr0', "A chat holds 50 {members} at most"));
     const found = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [to]);
     const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
-    if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on Mench", (missing[0])));
+    if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on {Mench}", (missing[0])));
     const away = await social.hidden(me);
     const shut = found.find(f => away.has(Number(f.id)));
     if (shut) throw new pub.Say(Sx('SayYouCannotMessageOneOfYouHasMutedOrBlockedThe3y9p', "You cannot message @{}: one of you has muted or blocked the other", shut.handle));

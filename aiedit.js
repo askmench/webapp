@@ -30,7 +30,7 @@ const Sx = require('./say');
 const skills = require('./skills');
 const skill = skills.reads({
   WriteANewVersionOfANote: { needs: 'to do, own words, words, so far', may: 'title', both: true },
-  WriteNewVersionsOfTheNotesInsideANote: { needs: 'to do, own words, notes', both: true } });
+  WriteNewVersionsOfTheNotesInsideANote: { needs: 'to do, own words, notes', holds: ['NOTE'], both: true } });      // (NOTE and its number: the line each begins with, in what the model is shown and in what it sends back)
 const { idsOf } = require('./born');
 const spaces = require('./spaces');
 const V = require('./versions');

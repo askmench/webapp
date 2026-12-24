@@ -1,8 +1,11 @@
   /* ---------- small renderers ---------- */
-  const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 31536000 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 31536000) + 'y'; };
-  const secs = x => { const d = Math.round(Number(x || 0) * 10) / 10; return d < 60 ? d + ' s' : Math.floor(d / 60) + ' min ' + Math.round(d % 60) + ' s'; };      // seconds of video
+  const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? Tx('SayNow3bn6', "now") : s < 3600 ? Tx('SayM26r3', "{}m", Math.floor(s / 60)) : s < 86400 ? Tx('SayH7zlk', "{}h", Math.floor(s / 3600)) : s < 31536000 ? Tx('SayD9grl', "{}d", Math.floor(s / 86400)) : Tx('SayY2e51', "{}y", Math.floor(s / 31536000)); };
+  const secs = x => { const d = Math.round(Number(x || 0) * 10) / 10; return d < 60 ? Tx('SayS4n1c', "{} s", d) : Tx('SayMinS6f9y', "{} min {} s", Math.floor(d / 60), Math.round(d % 60)); };      // seconds of video
+  const listed = list => list.length > 1 ? Tx('SayAnd8uyy', "{} and {}", list.slice(0, -1).join(', '), list[list.length - 1]) : list[0] || '';      // "@A, @B and @C"
   const cash = x => { const d = Number(x || 0); return '$' + (d && d < 1 ? d.toFixed(4).replace(/0{1,2}$/, '') : d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };      // an amount of money: under a dollar, to as many as four places
-  const num = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
+  // a large number said short, as the reader's own language does: 1.2K, 3.4M. `shortNum` leaves out the tenths where there is little room: 12K
+  const COMPACT = [0, 1].map(d => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: d }));
+  const num = x => COMPACT[1].format(x || 0), shortNum = x => COMPACT[x >= 1e4 && x < 1e6 ? 0 : 1].format(x || 0);
   // Is this user an organisation? The ledger says (LEDGER.orgs: the users placed under a kind of @OrganizationTypes), by handle.
   let orgsOf = null, orgSet = new Set();
   const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.user || '').toLowerCase(); return !!h && orgSet.has(h); };
@@ -66,7 +69,7 @@
   }
   function zoomOpen(items, at) {
     if (!zoom.box) {
-      const d = document.createElement('dialog'); d.className = 'zoom'; d.setAttribute('aria-label', 'Photos and videos');
+      const d = document.createElement('dialog'); d.className = 'zoom'; d.setAttribute('aria-label', Tx('SayPhotosAndVideos', "Photos and videos"));
       d.innerHTML = '<button type="button" class="zx" data-zclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button><button type="button" class="zprev" data-zstep="-1" aria-label="' + Hx('SayTheOneBefore', "The one before") + '">' + icon('chevron-left') + '</button>'
         + '<div class="zstage"></div><button type="button" class="znext" data-zstep="1" aria-label="' + Hx('SayTheNextOne', "The next one") + '">' + icon('chevron-right') + '</button><div class="zfoot"></div>';
       document.body.appendChild(d); zoom.box = d;

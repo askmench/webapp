@@ -141,7 +141,7 @@ const PICTURE = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
 const baseTag = title => {
   const shown = PICTURE.exec(String(title).trim()); if (shown) return shown[1].toUpperCase();      // a note that is a picture and nothing else: GIF, JPG
   let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
-  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Note' + base;
+  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = Sx('SayNote', "{Note}").replace(/[^A-Za-z0-9]/g, '') + base;
   return base;
 };
 // A note's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
@@ -222,7 +222,7 @@ async function preview(q, text, me, edit) {
   const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
     return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
   const limited = isLimited(parsed);
-  return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: parsed.problems, refs, removes, editing: !!current,
+  return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: parsed.lost.map(h => Sx('SayDoesNotExistSoItStaysAsPlainText8f14', "@{} does not exist, so it stays as plain text", h)), refs, removes, editing: !!current,
     language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
@@ -362,7 +362,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       const write = async w => add(w);
       if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }
       else {
-        if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the site adds that reference: it cannot be added through an API key"));
+        if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
         await write(want); written++;
         if (had && want.user_in && !had.users.has(Number(want.user_in)) && !added.users.includes(Number(want.user_in))) added.users.push(Number(want.user_in));
         if (had && want.post_out && !had.posts.has(Number(want.post_out)) && !added.posts.includes(Number(want.post_out))) added.posts.push(Number(want.post_out));

@@ -14,7 +14,6 @@
     const top = Math.max(0, ...(msgs || []).map(m => Number(m.id) || 0)); if (!key || !top || (chatSeen[key] || 0) >= top) return;
     chatSeen[key] = top; menuPaint();
   }
-  const shortNum = v => v >= 1e6 ? (Math.round(v / 1e5) / 10 + 'M').replace('.0M', 'M') : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (Math.round(v / 100) / 10 + 'K').replace('.0K', 'K') : String(v);
   function menuPaint() {
     const g = menuNumsGot;
     // Messages: every pending conversation a connection brought in, and each chat with something unread
@@ -52,5 +51,5 @@
     const r = await ask('/api/notifications/count').catch(() => null), n = r && r.unread ? r.unread : 0;
     document.querySelectorAll('[data-nbadge]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); });
     if (r) menuNumsGot.counts.notifications = n; menuNumsGot.kinds.notifications = 'new'; menuPaint();      // none unread: 0
-    document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', W('Notifications') + (n ? ', ' + n + ' new' : '')));
+    document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', n ? Tx('SayNew5p47', "{}, {} new", W('Notifications'), n) : W('Notifications')));
   }

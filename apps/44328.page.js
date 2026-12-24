@@ -32,19 +32,19 @@
     return { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) || sign ? a.value : undefined, file: p.input === 'file' ? a.file : undefined, drawn: sign ? (a.mode === 'draw' ? a.drawn : '') : undefined, agree: sign ? !!a.agree : undefined }; };
   // why the reader cannot go on from here, or '' when they can
   function fxHeld(p) {
-    if (p.pay) return Tx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.");
+    if (p.pay) return Tx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This {step} takes a payment, and payments are not connected yet.");
     if (fxAnswered(p)) return '';
     if (fxMulti(p)) {                                         // several things asked: all of them, or (where the step may be passed) none
       const parts = fxParts(p), any = parts.some(x => x.given), must = p.required || parts.some(x => x.kind === 'single' || x.kind === 'sign');
       if (!any && !must) return '';
-      if (!fx.data.signed && parts.some(x => x.kind !== 'single' && x.kind !== 'multi')) return Tx('SaySignInToAnswerThisStep', "Sign in to answer this step");
+      if (!fx.data.signed && parts.some(x => x.kind !== 'single' && x.kind !== 'multi')) return Tx('SaySignInToAnswerThisStep', "Sign in to answer this {step}");
       const names = Object.fromEntries(['single', 'multi', 'file', 'sign', 'text', 'date', 'number', 'url'].map(k => [k, menuSay('FormStillMissing', k)]));
-      return Tx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This step asks for all of its answers together. Still missing: {}", parts.filter(x => !x.given).map(x => names[x.kind]).join(', '));
+      return Tx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This {step} asks for all of its answers together. Still missing: {}", parts.filter(x => !x.given).map(x => names[x.kind]).join(', '));
     }
     if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
     if (p.input === 'sign') { const a = fxAns(p.hashtag); return !fx.data.signed ? Tx('SaySignInToSignThis', "Sign in to sign this") : !a.value.trim() ? Tx('SayWriteYourFullNameToSign', "Write your full name to sign") : a.mode === 'draw' && !a.drawn ? Tx('SayDrawYourSignatureInTheBoxOrWriteItInstead43jr', "Draw your signature in the box, or write it instead") : Tx('SayAgreeToTheTermsOfSigningToSign', "Agree to the terms of signing to sign"); }
     if (!p.required) return '';
-    return !fx.data.signed && !fxChoice(p) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this step") : p.input === 'multi' ? Tx('SayPickAtLeastOneToGoOn', "Pick at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This step asks for an answer");
+    return !fx.data.signed && !fxChoice(p) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this {step}") : p.input === 'multi' ? Tx('SayPickAtLeastOneToGoOn', "Pick at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This {step} asks for an answer");
   }
   // where the way leads from a step: what was picked (or everything it leads to), then what was waiting, each post once
   function fxAfter(c) {
@@ -83,7 +83,7 @@
       + '<div class="fxsigmode" role="group" aria-label="' + esc(W('SignModes')) + '">' + menuChoices('SignModes').map(e => '<button type="button" class="btn small line" data-fx="sig' + e.key + '" aria-pressed="' + (draw === (e.key === 'draw')) + '">' + coverIcon(e.cover, 'pen') + ' ' + esc(e.name) + '</button>').join('') + '</div>'
       + '<div class="fxsigbox write" id="fxsigtb"' + (draw ? ' hidden' : '') + '><span class="agrsig hand" id="fxsigt" data-blank="' + esc(blank) + '">' + esc(a.value.trim() || blank) + '</span></div>'
       + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim">' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
-      + '<details class="fxterms"><summary>' + Hx('SayTheTermsOfSigning', "The terms of signing") + '</summary><p>' + Hx('SayBySigningYouAgreeThatTheNameYouWriteOrTheSig4mpy', "By signing you agree that the name you write or the signature you draw here is your electronic signature and stands for your handwritten one; that you have read this {note} and agree to what it says; that you sign as yourself, with the account you are signed in to; and that your name, your signature and the time you signed are kept on the Mench {ledger}, where the author of this {note} and its {administrators} can read them. They, or you, can take the signature back later, which is recorded too.") + '</p></details>'
+      + '<details class="fxterms"><summary>' + Hx('SayTheTermsOfSigning', "The terms of signing") + '</summary><p>' + Hx('SayBySigningYouAgreeThatTheNameYouWriteOrTheSig4mpy', "By signing you agree that the name you write or the signature you draw here is your electronic signature and stands for your handwritten one; that you have read this {note} and agree to what it says; that you sign as yourself, with the account you are signed in to; and that your name, your signature and the time you signed are kept on the {Mench} {ledger}, where the author of this {note} and its {administrators} can read them. They, or you, can take the signature back later, which is recorded too.") + '</p></details>'
       + '<label class="fxagree"><input type="checkbox" id="fxagree"' + (a.agree ? ' checked' : '') + '><span>' + Hx('SayIHaveReadThisNoteAndIAgreeToTheTermsOfSignin5e7g', "I have read this {note} and I agree to the terms of signing") + '</span></label></div>';
   }
   function fxSigDoes(does) {
@@ -105,7 +105,7 @@
   }
   function fxSlide(p) {
     const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
-    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this step.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
+    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this {step}.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
     const several = fxMulti(p), mark = several ? '' : must, pk = fxPickKind(p);
     // each thing a post can ask, drawn the same whether it asks one of them or several
     const opts = () => '<div class="fxopts" role="group" aria-label="' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + mark + '</p>'
@@ -118,10 +118,10 @@
         + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="5000">' + esc(v) + '</textarea>'
           : '<input ' + id + ' ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = '';
-    if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.") + '</span></p>';
+    if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This {step} takes a payment, and payments are not connected yet.") + '</span></p>';
     else if (several) {                                       // everything it asks, in the order the post names it, answered together
       const kinds = fxKinds(p), mine = kinds.filter(k => !(k === 'single' || k === 'multi'));
-      ask = '<div class="fxmany"><p class="fxhow fxall">' + Hx('SayThisStepAsksForThingsAnswerThemAllToGoOn4jja', "This step asks for {} things. Answer them all to go on.", String(kinds.filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).length)) + must + '</p>'
+      ask = '<div class="fxmany"><p class="fxhow fxall">' + Hx('SayThisStepAsksForThingsAnswerThemAllToGoOn4jja', "This {step} asks for {} things. Answer them all to go on.", String(kinds.filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).length)) + must + '</p>'
         + kinds.map(k => k === 'single' || k === 'multi' ? (fxChoice(p) ? opts() : '') : !signed ? '' : k === 'file' ? file() : k === 'sign' ? fxSign(p, a) : typed(k)).join('')
         + (!signed && mine.length ? login : '') + '</div>';
     }
@@ -130,7 +130,7 @@
     else if (p.input === 'sign') ask = !signed ? login : fxSign(p, a);
     else if (fxTyped(p)) ask = !signed ? login : typed(p.input);
     // the post that starts the part of a tree an invoice is made from: said before anything is picked
-    const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, PayPal emails you the invoice, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into a PayPal invoice. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
+    const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, {PayPal} emails you the {invoice}, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into {a PayPal} {invoice}. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
     const had = p.invoice && fx.had ? fx.had.find(v => v.post === p.hashtag) : null;
     const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';
     return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + hadLine + ask + '</div>';
@@ -138,21 +138,21 @@
   // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
   const fxHadSays = v => {
     const st = String(v.status || ''), n = esc(v.number || ''), c = esc(v.currency || ''), t = esc(v.total || ''), settled = /^(PAID|MARKED_AS_PAID)$/.test(st), over = settled || st === 'CANCELLED' || /REFUND/.test(st);
-    const says = settled ? Hx('SayYourInvoiceForIsPaid207h', "Your invoice {} for {} {} is paid.", n, c, t) : st === 'PARTIALLY_PAID' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your invoice {} for {} {} is partly paid.", n, c, t)
-      : st === 'CANCELLED' ? Hx('SayYourInvoiceForWasCancelled87um', "Your invoice {} for {} {} was cancelled.", n, c, t) : /REFUND/.test(st) ? Hx('SayYourInvoiceForWasRefunded23ng', "Your invoice {} for {} {} was refunded.", n, c, t)
-      : Hx('SayYourInvoiceForWasSentAndIsNotPaidYet9dpz', "Your invoice {} for {} {} was sent and is not paid yet.", n, c, t);
-    return says + (v.url && /^https:\/\//.test(v.url) ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + (over ? Hx('SayViewTheInvoice', "View the invoice") : Hx('SayViewAndPay', "View and pay")) + '</a>' : '');
+    const says = settled ? Hx('SayYourInvoiceForIsPaid207h', "Your {invoice} {} for {} {} is paid.", n, c, t) : st === 'PARTIALLY_PAID' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your {invoice} {} for {} {} is partly paid.", n, c, t)
+      : st === 'CANCELLED' ? Hx('SayYourInvoiceForWasCancelled87um', "Your {invoice} {} for {} {} was cancelled.", n, c, t) : /REFUND/.test(st) ? Hx('SayYourInvoiceForWasRefunded23ng', "Your {invoice} {} for {} {} was refunded.", n, c, t)
+      : Hx('SayYourInvoiceForWasSentAndIsNotPaidYet9dpz', "Your {invoice} {} for {} {} was sent and is not paid yet.", n, c, t);
+    return says + (v.url && /^https:\/\//.test(v.url) ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + (over ? Hx('SayViewTheInvoice', "View the {invoice}") : Hx('SayViewAndPay', "View and pay")) + '</a>' : '');
   };
   // What the server said of an invoice after a step: sent (or already standing), held back and why, or nothing to bill.
   // Said at once, and kept for the last screen of the walk.
-  const fxBillSays = v => v.sent ? Hx('SayYourInvoiceForWasEmailedToByPayPal3oni', "Your invoice {} for {} {} was emailed to {} by PayPal.", esc(v.sent.number || ''), esc(v.sent.currency), esc(v.sent.total), esc(v.to || ''))
-    : v.stands ? (v.paid ? esc(v.paid) : Hx('SayYourInvoiceForStandsAsItWasSent372z', "Your invoice {} for {} {} stands as it was sent.", esc(v.stands.number || ''), esc(v.stands.currency), esc(v.stands.total)))
+  const fxBillSays = v => v.sent ? Hx('SayYourInvoiceForWasEmailedToByPayPal3oni', "Your {invoice} {} for {} {} was emailed to {} by {PayPal}.", esc(v.sent.number || ''), esc(v.sent.currency), esc(v.sent.total), esc(v.to || ''))
+    : v.stands ? (v.paid ? esc(v.paid) : Hx('SayYourInvoiceForStandsAsItWasSent372z', "Your {invoice} {} for {} {} stands as it was sent.", esc(v.stands.number || ''), esc(v.stands.currency), esc(v.stands.total)))
     : esc(v.held || v.nothing || '');
   const fxBillLink = v => { const u = (v.sent || v.stands || {}).url; return u && /^https:\/\//.test(u) ? ' <a class="u" href="' + esc(u) + '" target="_blank" rel="noopener">' + Hx('SayViewAndPay', "View and pay") + '</a>' : ''; };
   function fxBilled(v) {
     fx.bill = v;
     if (v.sent) { fx.had = null; for (const k of document.querySelectorAll('[data-fxhad]')) k.hidden = true; }      // the one read when the walk opened is not the last word any more
-    const text = (v.sent ? Tx('SayYourInvoiceWasEmailedToYouByPayPal3l2t', "Your invoice was emailed to you by PayPal") : v.stands ? Tx('SayYourInvoiceStandsAsItWasSent', "Your invoice stands as it was sent") : v.held || v.nothing || '');
+    const text = (v.sent ? Tx('SayYourInvoiceWasEmailedToYouByPayPal3l2t', "Your {invoice} was emailed to you by {PayPal}") : v.stands ? Tx('SayYourInvoiceStandsAsItWasSent', "Your {invoice} stands as it was sent") : v.held || v.nothing || '');
     if (text) toast(text);
     const k = document.getElementById('fxbill'); if (k) { k.innerHTML = fxBillSays(v) + fxBillLink(v); k.hidden = false; }
   }
@@ -192,7 +192,7 @@
     fx.saving = fx.saving.then(async () => {
       let r = null; try { r = await post('/api/step', body); } catch (e) { /* said below */ }
       if (r && r.ok && r.agreement) fx.whole = true;
-      if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || Tx('SayAStepWasNotSavedCheckYourConnection0ozc', "A step was not saved. Check your connection"); } else { fx.failed = ''; fx.data.started = true; }
+      if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || Tx('SayAStepWasNotSavedCheckYourConnection0ozc', "{A step} was not saved. Check your connection"); } else { fx.failed = ''; fx.data.started = true; }
       if (r && r.ok && r.invoice) fxBilled(r.invoice);
       if (fx.box && fx.box.open) fxFoot();
     });
@@ -227,10 +227,10 @@
     const count = fx.path.filter(x => !x.echo).length, signed = fx.data.signed;
     fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayNote7r1b', "{note}") : ' ' + Hx('SayNotes6upm', "{notes}"))) + '</p>'
       + '<p class="fxkept fxbilled" id="fxbill"' + (fx.bill || (fx.had && fx.had.length) ? '' : ' hidden') + '>' + (fx.bill ? fxBillSays(fx.bill) + fxBillLink(fx.bill) : fx.had && fx.had.length ? fx.had.map(fxHadSays).join('<br>') : '') + '</p>'
-      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your steps…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your steps and answers stay with you.", '<a href="' + urlOf('login') + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
-    if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnTheLedger26kl', "Your steps and answers are on the {ledger}.");
+      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your {steps}…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your {steps} and answers stay with you.", '<a href="' + urlOf('login') + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
+    if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnTheLedger26kl', "Your {steps} and answers are on the {ledger}.");
       if (k && fx.whole && !fx.failed) k.insertAdjacentHTML('beforeend', ' ' + Hx('SayYourAgreementIsCompleteItIsKeptInAndInYour2otk', "Your {agreement} is complete: it is kept in {} and in your {}.", '<a href="' + urlOf('agreements') + '">' + esc(W('Agreements')) + '</a>', '<a href="' + urlOf('drive') + '?tab=agreements">' + esc(W('Drive')) + '</a>')); if (fx.box && fx.box.open) fxFoot();
-      if (k && !fx.failed) get('/api/points').then(r => { if (r && r.reading && k.isConnected) k.insertAdjacentHTML('beforeend', '<br>' + Hx('SayYouHavePointsNowGoingThroughNotesOthersWrote4suu', "You have {} points now. Going through {notes} others wrote earns them.", '<b>' + n(r.points) + '</b>')); }).catch(() => {}); });
+      if (k && !fx.failed) get('/api/points').then(r => { if (r && r.reading && k.isConnected) k.insertAdjacentHTML('beforeend', '<br>' + Hx('SayYouHavePointsNowGoingThroughNotesOthersWrote4suu', "You have {} {points} now. Going through {notes} others wrote earns them.", '<b>' + n(r.points) + '</b>')); }).catch(() => {}); });
   }
   // leaving, at the end or before it: back on the page that was under it, read again so its numbers are current
   function fxLeave(href) {
@@ -241,7 +241,7 @@
   }
   function fxBox() {
     if (fx.box) return fx.box;
-    const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', 'One post at a time');
+    const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', Tx('SayOneNoteAtATime', "One {note} at a time"));
     d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="' + Hx('SayLeaveAndGoBackToThePage', "Leave and go back to the page") + '" title="' + Hx('SayLeave', "Leave") + '">' + icon('times') + '</button>'
       + '<div class="fxbar" role="progressbar" aria-label="' + Hx('SayHowFarThrough', "How far through") + '" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span></header>'
       + '<div class="fxstage"></div>'

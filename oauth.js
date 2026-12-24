@@ -90,9 +90,9 @@ function register(box, body) {
   const backs = uris.map(parseBack);
   if (backs.some(b => !b)) throw new Refuse('invalid_redirect_uri', Sx('SayEachRedirectAddressIsAnHttpsAddressOrAnHttpA8ikc', "Each redirect address is an https address, or an http address on the device itself (localhost or 127.0.0.1), with no fragment"));
   const grants = Array.isArray(body.grant_types) ? body.grant_types.map(String) : ['authorization_code'];
-  if (!grants.includes('authorization_code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteSignsAgentsInWithAuthorizationCodeAn9wto', "This site signs agents in with authorization_code and nothing else"));
-  if (Array.isArray(body.response_types) && !body.response_types.map(String).includes('code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This site answers with a code and nothing else"));
-  const name = cleanName(body.client_name) || 'An app', at = now();
+  if (!grants.includes('authorization_code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteSignsAgentsInWithAuthorizationCodeAn9wto', "This {site} signs agents in with authorization_code and nothing else"));
+  if (Array.isArray(body.response_types) && !body.response_types.map(String).includes('code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This {site} answers with a code and nothing else"));
+  const name = cleanName(body.client_name) || Sx('SayAnApp', "An app"), at = now();
   const head = Buffer.alloc(6); head[0] = 1; head.writeUInt32BE(at, 1); head[5] = backs.length;
   const id = 'mc_' + box.sealBytes('client', Buffer.concat([head, ...backs.map(b => digest8(b.norm)), Buffer.from(name, 'utf8')]));
   return { client_id: id, client_id_issued_at: at, client_name: name, redirect_uris: uris.map(String), grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none',
@@ -180,15 +180,15 @@ async function ask(box, params, where, deps) {
   const id = get('client_id'), back = get('redirect_uri');
   if (!id) throw new Refuse('invalid_request', Sx('SayThisSignInNamesNoAppClientIdIsMissing96i5', "This sign-in names no app: client_id is missing"));
   const client = await clientOf(box, id, deps);
-  if (!client) throw new Refuse('invalid_client', Sx('SayMenchDoesNotKnowTheAppThatSentYouHereItMayNe9thb', "Mench does not know the app that sent you here. It may need to be added again where you came from"));
+  if (!client) throw new Refuse('invalid_client', Sx('SayMenchDoesNotKnowTheAppThatSentYouHereItMayNe9thb', "{Mench} does not know the app that sent you here. It may need to be added again where you came from"));
   if (!back || !client.may(back)) throw new Refuse('invalid_request', Sx('SayTheAppThatSentYouHereAskedToBeAnsweredAtAnAd6nd3', "The app that sent you here asked to be answered at an address it did not register"));
   const state = get('state');
   const wrong = (error, error_description) => ({ back: backWith(back, where, { error, error_description, state: state.slice(0, STATE_MOST) }) });
   if (state.length > STATE_MOST) return wrong('invalid_request', Sx('SayStateIsTooLong4d2t', "state is too long"));
-  if (get('response_type') !== 'code') return wrong('unsupported_response_type', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This site answers with a code and nothing else"));
+  if (get('response_type') !== 'code') return wrong('unsupported_response_type', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This {site} answers with a code and nothing else"));
   if (!/^[A-Za-z0-9_-]{43}$/.test(get('code_challenge')) || get('code_challenge_method') !== 'S256') return wrong('invalid_request', Sx('SayACodeChallengeMadeWithS256IsNeededPKCE16ug', "A code_challenge made with S256 is needed (PKCE)"));
   const asked = get('resource');
-  if (asked && canon(asked).toLowerCase() !== resourceOf(where).toLowerCase()) return wrong('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this site signs in for is {}", resourceOf(where)));
+  if (asked && canon(asked).toLowerCase() !== resourceOf(where).toLowerCase()) return wrong('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this {site} signs in for is {}", resourceOf(where)));
   const p = parseBack(back);
   return { ask: box.seal('ask', { c: sha(client.id).subarray(0, 16).toString('base64url'), n: client.name, d: client.kind === 'document' ? client.host : '', r: back, s: state, k: get('code_challenge'), a: where, p: scopesOf(get('scope')).join(' '), x: now() + ASK_SECONDS }),
     client: { name: client.name, kind: client.kind, host: client.host || '' }, returns: { host: p.host, loop: p.loop, shown: p.shown } };
@@ -199,7 +199,7 @@ function asked(box, word, where) {
   if (!a || a.x < now() || a.a !== where || !parseBack(a.r)) return null;
   const p = parseBack(a.r);
   const want = scopesOf(a.p);                                // reading is always on offer; writing only to an app that asked for it
-  return { client: { name: String(a.n || 'An app'), document: String(a.d || '') }, back: { host: p.host, loop: p.loop, shown: p.shown, uri: a.r }, scopes: want.includes('write') ? ['read', 'write'] : ['read'], left: a.x - now(), raw: a };
+  return { client: { name: String(a.n || Sx('SayAnApp', "An app")), document: String(a.d || '') }, back: { host: p.host, loop: p.loop, shown: p.shown, uri: a.r }, scopes: want.includes('write') ? ['read', 'write'] : ['read'], left: a.x - now(), raw: a };
 }
 // The member's answer: no, or what the agent may do. Where to send them is the agent's return address, with a code
 // that opens once, or with the refusal.
@@ -220,7 +220,7 @@ const spent = new Map();                                     // codes opened in 
 // `again` (when set) is what a second use of the same code has to undo.
 function redeem(box, form, where) {
   const get = k => { const v = form.get(k); return typeof v === 'string' ? v : ''; };
-  if (get('grant_type') !== 'authorization_code') throw new Refuse('unsupported_grant_type', Sx('SayThisSiteExchangesACodeAndNothingElseGrantTyp6x0w', "This site exchanges a code and nothing else: grant_type=authorization_code"));
+  if (get('grant_type') !== 'authorization_code') throw new Refuse('unsupported_grant_type', Sx('SayThisSiteExchangesACodeAndNothingElseGrantTyp6x0w', "This {site} exchanges a code and nothing else: grant_type=authorization_code"));
   const c = box.open('code', get('code'));
   if (!c || c.x < now() || c.a !== where) throw new Refuse('invalid_grant', Sx('SayThatCodeIsNotKnownHereOrItsMinuteHasPassed64g0', "That code is not known here, or its minute has passed"));
   for (const [k, v] of spent) if (v.until < Date.now()) spent.delete(k);
@@ -233,10 +233,10 @@ function redeem(box, form, where) {
   if (get('redirect_uri') && get('redirect_uri') !== c.r) throw new Refuse('invalid_grant', Sx('SayRedirectUriIsNotTheOneTheCodeWasSentTo6fw7', "redirect_uri is not the one the code was sent to"));
   const verifier = get('code_verifier');
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || String(c.k).length !== 43 || !crypto.timingSafeEqual(Buffer.from(b64u(sha(verifier))), Buffer.from(String(c.k)))) throw new Refuse('invalid_grant', Sx('SayCodeVerifierDoesNotMatchTheChallengeTheSignI718f', "code_verifier does not match the challenge the sign-in began with"));
-  if (get('resource') && canon(get('resource')).toLowerCase() !== resourceOf(where).toLowerCase()) throw new Refuse('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this site signs in for is {}", resourceOf(where)));
+  if (get('resource') && canon(get('resource')).toLowerCase() !== resourceOf(where).toLowerCase()) throw new Refuse('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this {site} signs in for is {}", resourceOf(where)));
   const entry = { until: Date.now() + (CODE_SECONDS + 30) * 1000, made: null };
   spent.set(c.j, entry);
-  return { member: Number(c.m), scope: c.p, may: c.p === 'read write' ? 'write' : 'read', name: String(c.n || 'An app'), back: c.r, resource: resourceOf(where), mark: made => { entry.made = made; } };
+  return { member: Number(c.m), scope: c.p, may: c.p === 'read write' ? 'write' : 'read', name: String(c.n || Sx('SayAnApp', "An app")), back: c.r, resource: resourceOf(where), mark: made => { entry.made = made; } };
 }
 
 module.exports = { Refuse, SCOPES, MCP, PATHS, ASK_SECONDS, serverMeta, resourceMeta, resourceOf, challenge, boxer, parseBack, sameBack, register, registered, documented, documentAddress, publicAddress, clientOf, ask, asked, answer, redeem, canon, scopesOf, cleanName };

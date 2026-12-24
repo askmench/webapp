@@ -38,7 +38,7 @@ function request(method, path, { query = '', body = {}, me = { handle: 'Cora', n
 const refused = async (run, status) => { try { await run(); } catch (e) { assert.ok(e instanceof api.Fail, 'a refusal is a Fail, not ' + e); assert.strictEqual(e.status, status); return e; } assert.fail('expected a refusal with ' + status); };
 // a path with every {name} filled in
 const filled = e => e.path.replace(/\{hashtag\}/, 'Tag').replace(/\{handle\}/, 'Cora').replace(/\{list\}/, e.path.startsWith('/posts') ? 'Quoted' : 'Followers').replace(/\{id\}/, '77');
-const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, p.eg || 'x']));
+const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, p.eg || 'x']))));
 
 (async () => {
   await test('every endpoint says what it is, what it takes and what it answers', () => {
@@ -182,7 +182,7 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
     const md = api.markdown(d), spec = api.openapi(d), list = api.listing(d.where, named);
     assert.strictEqual(list.length, api.ENDPOINTS.length);
     for (const e of list) {
-      assert.ok(md.includes('#### ' + e.name) && md.includes('`' + e.methods.join('` or `') + ' ' + e.path + '`'), e.key + ' is in the plain text');
+      assert.ok(md.includes('#### ' + e.name) && md.includes('`' + e.methods.join('`, `') + ' ' + e.path + '`'), e.key + ' is in the plain text');
       assert.ok(md.includes(e.curl) && e.curl.startsWith('curl ') && e.curl.includes('https://mench.com/api/v1'), e.key + ' has an example');
       assert.strictEqual(e.needs === 'none', !/Authorization/.test(e.curl), e.key + ': an example sends a key exactly when one is needed');
       const path = spec.paths[e.path.slice(api.BASE.length) || '/']; assert.ok(path && e.methods.every(m => path[m.toLowerCase()]), e.key + ' is in the OpenAPI document');

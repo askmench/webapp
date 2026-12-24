@@ -165,7 +165,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         if (p) f.about = [f.about, p.state === 'refused' ? Sx('SayNotTakenByItStillHolds3m94', "Not taken by {}. It still holds: {}.", k.pms + (p.error ? ': ' + p.error : ''), short(f.held))
           : p.sent ? Sx('SaySentToTheLedgerTakesItWhenWhatIsUnderWayOnIt56bh', "Sent to {}. The {ledger} takes it when what is under way on its {connection} ends.", k.pms) : Sx('SayWaitingToBeSentToItHolds8ixf', "Waiting to be sent to {}. It holds: {}.", k.pms + (p.error ? ' (' + p.error + ')' : ''), short(f.held))].filter(Boolean).join(' ');
       }
-      const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its PMS");
+      const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its {PMS}");
       const note = by.length ? Sx('SayKeptByWhatItHoldsIsOpenedHereForYou8hj0', "Kept by {}: what it holds is opened here for you.", named(by.map(c => '@' + c.handle))) + (writes.size ? ' ' + Sx('SayAFieldThatIsOpenIsChangedHereSavingSendsItTo1sih', "A field that is open is changed here: saving sends it to {}, and the {ledger} takes what {} then holds. The others are changed in {}.", pms, pms, pms)
           : ' ' + Sx('SayItIsChangedInAndTheNextUpdateBringsTheChange5a5u', "It is changed in {}, and the next update brings the change here.", pms))
         : Sx('SayKeptByAConnectionYouDoNotReadItsValuesAreNot4ysr', "Kept by {a connection} you do not read: its values are not shown.");
@@ -185,12 +185,12 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // Whether a value fits its data type: said in words when it does not.
   function fits(type, value, name) {
     const digits = value.replace(/\D/g, '');
-    if (type === TYPE.url) { let ok = false; try { ok = /^https?:$/.test(new URL(value).protocol); } catch (e) { /* not an address */ } if (!ok) return name + ' is a web address, starting with https://'; }
-    else if (type === TYPE.decimal && !/^-?(\d+\.?\d*|\.\d+)$/.test(value)) return name + ' is a number';
-    else if (type === TYPE.percent && !(/^(\d+\.?\d*|\.\d+)$/.test(value) && N(value) >= 0 && N(value) <= 1)) return name + ' is a number from 0 to 1';
-    else if (type === TYPE.phone && (digits.length < 10 || digits.length > 14)) return name + ' is a phone number of 10 to 14 digits, with its country code';
-    else if ((type === TYPE.time || type === TYPE.date) && Number.isNaN(Date.parse(value))) return name + ' is a date';
-    else if (type === TYPE.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return name + ' is an email address';
+    if (type === TYPE.url) { let ok = false; try { ok = /^https?:$/.test(new URL(value).protocol); } catch (e) { /* not an address */ } if (!ok) return Sx('SayIsAWebAddressStartingWithHttps160q', "{} is a web address, starting with https://", name); }
+    else if (type === TYPE.decimal && !/^-?(\d+\.?\d*|\.\d+)$/.test(value)) return Sx('SayIsANumber1eec', "{} is a number", name);
+    else if (type === TYPE.percent && !(/^(\d+\.?\d*|\.\d+)$/.test(value) && N(value) >= 0 && N(value) <= 1)) return Sx('SayIsANumberFrom0To15l01', "{} is a number from 0 to 1", name);
+    else if (type === TYPE.phone && (digits.length < 10 || digits.length > 14)) return Sx('SayIsAPhoneNumberOf10To14DigitsWithItsCountryCo8003', "{} is a phone number of 10 to 14 digits, with its country code", name);
+    else if ((type === TYPE.time || type === TYPE.date) && Number.isNaN(Date.parse(value))) return Sx('SayIsADate08xq', "{} is a date", name);
+    else if (type === TYPE.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return Sx('SayIsAnEmailAddress6wac', "{} is an email address", name);
     return '';
   }
 

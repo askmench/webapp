@@ -204,9 +204,9 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function remove(site, me, body) {
     mayUse(me);
     const k = await ready(), root = await repoOf(me, k, body.post);
-    if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIsAreToldNoneOfItA452b', "Remove {} and its documents? Your AIs are told none of it after that, and it is followed no longer. The repository itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
+    if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone798b', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. The {repository} itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
     const d = await mine(me, k, body.post);
-    if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIsAreToldNoneOfItAfter5a3s', "Remove {} and its {} parts? Your AIs are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
+    if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIModelsAreToldNoneOfIt6w99', "Remove {} and its {} parts? Your {AI models} are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
     let chains = 0;
     for (const p of d.leads) chains += (await manage.removePost(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
     chains += (await manage.removePost(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.post })).chains;

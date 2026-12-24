@@ -135,14 +135,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, endpoint = AMAZON, sleep = ms
     if (kept.elsewhere) throw new PmsError(Sx('SayTheBucketIsInTheRegionNotWriteThatRegion1ajk', "The bucket {} is in the region {}, not {}. Write that region", client.bucket, kept.elsewhere, client.region), { kind: 'error', path: 's3' });
     if (kept.status) throw new PmsError(Sx('SayAmazonAnsweredWhenAskedForTheBucket0q0h', "Amazon answered {} when asked for the bucket {}", kept.status, client.bucket), { kind: 'error', path: 's3', status: kept.status });
     const sends = await client.mail().catch(() => ({ unread: true }));
-    const email = sends.unread ? '' : !sends.sending ? 'sending is paused' : sends.production ? 'sends email, up to ' + sends.max.toLocaleString('en-US') + ' a day' : 'sends email to verified addresses only (the SES sandbox)';
-    const name = who.user + ' in account ' + who.account;
+    const email = sends.unread ? '' : !sends.sending ? Sx('SaySendingIsPaused9qll', "sending is paused") : sends.production ? Sx('SaySendsEmailUpToADay1qfr', "sends email, up to {} a day", sends.max.toLocaleString('en-US')) : Sx('SaySendsEmailToVerifiedAddressesOnlyTheSESSandb3hj2', "sends email to verified addresses only (the SES sandbox)");
+    const name = Sx('SayInAccount5fcm', "{} in account {}", who.user, who.account);
     return { id: who.arn, name, raw: { id: who.arn, name, region: client.region, bucket: client.bucket, email } };
   }
-  const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: [a.name, a.region, a.bucket ? 'files in ' + a.bucket : '', a.email].filter(Boolean).join(' · ') } });
+  const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: [a.name, a.region, a.bucket ? Sx('SayFilesIn1wqe', "files in {}", a.bucket) : '', a.email].filter(Boolean).join(' · ') } });
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
-  return { born: 'AWS', who: 'Amazon Web Services', asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 } };      /* its account read once a day */
+  return { born: 'AWS', get who() { return Sx('SayAmazonWebServices5u20', "{Amazon Web Services}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 } };      /* its account read once a day */
 };
 module.exports.signed = signed;
 module.exports.AMAZON = AMAZON;

@@ -293,7 +293,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where
     // whoever makes it runs that one
     if (what === 'duplicate') {
-      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await q(`SELECT name, cover, bio FROM mench.users WHERE id = $1`, [t.id]), out = await act(site, me, { do: 'new', under: up, name: String(u.name).slice(0, MOST - 5) + ' copy', cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
+      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await q(`SELECT name, cover, bio FROM mench.users WHERE id = $1`, [t.id]), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MOST - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
       const folk = [...t.people].filter(([id]) => id !== me.id);
       if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { user_in: out.id, user_out: id, value: role }); });
       return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, chains: out.chains + folk.length });
@@ -302,7 +302,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // go up to the very place it stood at
     if (what === 'delete') {
       mustRun(t); if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-      if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also a site, or has {connections}: put it away instead", t.name));
+      if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also {a site}, or has {connections}: put it away instead", t.name));
       const to = t.up ? p.byId.get(t.up) : null, plan = to && t.kids.length ? arrange(p, { ...how, id: me.id, runs: new Set(p.byId.keys()) }, new Map(), t.kids.map(k => ({ t: p.byId.get(k), to, before: t }))) : { hang: [], own: [] };
       const chains = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
         for (const l of await run(`SELECT id FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND ${BARE('mench.links')} ORDER BY id`, [t.id])) { await take(run, site, me, l.id); n++; }
@@ -335,7 +335,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       if ((what === 'letin' || what === 'decline') && !t.asking.includes(id)) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That {member} has not asked to join"));
       if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisSpace', "That {member} is not in this {space}"));
       if ((what === 'decline' || out) && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-      if (what === 'add' && !(await isMember(id))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToASpace3e94', "Only {a member} of Mench can be added to {a space}"));
+      if (what === 'add' && !(await isMember(id))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToASpace3e94', "Only {a member} of {Mench} can be added to {a space}"));
       const places = what === 'add' || what === 'letin' ? spaces.placed(p, t.id, id) : [], go = places.filter(x => !x.shut);
       if (go.length && !['out', 'keep'].includes(body.below)) { const pays = await paying(places.map(x => x.id)).catch(() => new Set());
         return { ok: false, name: u.name, places: places.map(x => ({ ...shown(p.byId.get(x.id)), role: x.role, ...(x.shut ? { shut: true } : {}), ...(pays.has(x.id) ? { pays: true } : {}) })),

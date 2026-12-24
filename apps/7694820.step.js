@@ -183,7 +183,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
   async function holds(me, handle) {
-    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOfAConnectionOfYours', "That is not a repository of {a connection} of yours"));
+    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOfAConnectionOfYours', "That is not {a repository} of {a connection} of yours"));
     const client = await pms().clientFor(t.conn.id), got = await t.D.list(client, t, await t.D.at(client, t)); if (!got.files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", t.full));
     return { t, name: t.full, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
   }

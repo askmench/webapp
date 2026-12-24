@@ -371,7 +371,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   // A member makes a language their primary one, as their profile does: placed under it, and under no other language
   async function setPrimary(site, me, body = {}) {
-    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
+    if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const L = await pub.languages(q), want = String(body.language || '').replace(/^@/, '').toLowerCase();
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguage', "Choose a language"));
@@ -403,7 +403,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const k = await markIds();
     await q(`SELECT mench.append($1, $2, $3, p_post_in => $4, p_post_out => $5, p_value => $6)`, [site.id, me.id, k.ConversationAside, from, to, value]);
   };
-  const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the site does that")); };
+  const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
   // A summary of a thread, made by the member's own AI app at their press, in their primary language (or English)
   async function summarize(site, me, body = {}) {
@@ -414,7 +414,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!aside || !k.ConversationAside || !k.ConversationSummary) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const words = await wordsOf(f, 200);
     if (!words.length) throw new Say(Sx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet."));
-    const tongue = (await primaryOf(me)) || { name: 'English', code: 'en' }, head = read(await open(f.post));
+    const tongue = (await primaryOf(me)) || { name: Sx('SayEnglish', "{English}"), code: 'en' }, head = read(await open(f.post));
     const messages = words.map(m => skill('ShowAMessageOfAConversation', { time: m.time.slice(0, 16).replace('T', ' '), 'from them': m.way === 'in', 'a note': m.way === 'note', 'to them': m.way !== 'in' && m.way !== 'note', who: m.who, words: m.text.slice(0, 3000) })).join('\n\n').slice(-50000);
     const h = await handlesOf([k.ConversationSummary]);
     const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en', words: true });
@@ -503,7 +503,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         const tm = await staffOf(me, f.source, 15000);
         if (!tm) throw new Say(Sx('SayYourTeamIsStillBeingReadTryAgainInAMoment3qb0', "Your team is still being read. Try again in a moment"));
         to = tm.find(t => String(t.handle).toLowerCase() === String(body.to || '').replace(/^@/, '').toLowerCase());
-        if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff {member} Genie is on for, of this {conversation}'s {connection}"));
+        if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff {member} {Genie} is on for, of this {conversation}'s {connection}"));
         if (r.assigned === N(to.id)) continue;
       }
       // what does not change is not written again
@@ -526,7 +526,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // written by that person. Refused through an API key: an agent holds a key, a person signs in.
   async function mark(site, me, body) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteSaysAConversatio9lys', "Only a person signed in on the site says {a conversation} is done: it cannot be done through an API key"));
+    if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteSaysAConversatio9lys', "Only a person signed in on the {site} says {a conversation} is done: it cannot be done through an API key"));
     const tags = [...new Set((Array.isArray(body.threads) ? body.threads : [body.thread]).map(t => String(t || '').replace(/^#/, '')).filter(t => /^[A-Za-z0-9]{1,55}$/.test(t)))].slice(0, 100), on = body.done !== false;
     if (!tags.length) throw new Say(Sx('SayChooseAConversation', "Choose {a conversation}"));
     forget(me);

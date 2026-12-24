@@ -84,8 +84,8 @@ async function keep(tab, selected = '') {
 async function menus() {
   await ready();
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'snap', title: Tx('SaySnapThisPageToMench0dzk', "Snap this page to Mench"), contexts: ['page', 'selection', 'link', 'image'] });
-    chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my {context} on Mench"), contexts: ['page', 'selection'] });
+    chrome.contextMenus.create({ id: 'snap', title: Tx('SaySnapThisPageToMench0dzk', "Snap this page to {Mench}"), contexts: ['page', 'selection', 'link', 'image'] });
+    chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my {context} on {Mench}"), contexts: ['page', 'selection'] });
   });
 }
 chrome.runtime.onInstalled.addListener(() => { menus(); });
@@ -102,9 +102,9 @@ async function connect(tabId) {
 }
 async function paired(msg, sender) {
   const base = await server(), { pair } = await chrome.storage.session.get('pair');
-  if (!sender.origin || sender.origin !== base) return { ok: false, error: Tx('SayThisPageIsNotTheMenchThisBrowserConnectsTo513d', "This page is not the Mench this browser connects to.") };
-  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open {Mench for Chrome} and press Connect again.") };
-  if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: Tx('SayThatIsNotAKeyMenchMakes3fwt', "That is not a key Mench makes.") };
+  if (!sender.origin || sender.origin !== base) return { ok: false, error: Tx('SayThisPageIsNotTheMenchThisBrowserConnectsTo513d', "This page is not the {Mench} this browser connects to.") };
+  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open {Mench for Chrome} and press {[Connect]} again.") };
+  if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: Tx('SayThatIsNotAKeyMenchMakes3fwt', "That is not a key {Mench} makes.") };
   await chrome.storage.session.remove('pair');
   await chrome.storage.local.set({ token: msg.token, member: msg.member || null });
   list = null;
@@ -161,7 +161,7 @@ async function answer(msg, sender) {
 // ---- a password, handed to the page it is for ----
 async function reveal(id, address) {
   const c = await credentials(), row = c.rows.find(r => r.id === String(id));
-  if (!row) throw new Refused(Tx('SayThatCredentialIsNotInYourVault6x4i', "That {credential} is not in your vault."), 404);
+  if (!row) throw new Refused(Tx('SayThatCredentialIsNotInYourVault6x4i', "That {credential} is not in your {vault}."), 404);
   if (address !== undefined && !fit(row, address)) throw new Refused(Tx('SayThatCredentialIsForAnotherSite8obc', "That {credential} is for another site."), 403);
   const r = await api('/api/ext/vault', { method: 'POST', body: { reveal: row.id } });
   return { username: row.username || '', password: r.password || '' };
@@ -204,7 +204,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'add': { const r = await api('/api/ext/vault', { method: 'POST', body: { add: msg.entry } }); await credentials(true); return { ok: true, total: r.total }; }
       case 'snap': return snap(await chrome.tabs.get(msg.tab));
       case 'keep': return keep(await chrome.tabs.get(msg.tab));
-      case 'setServer': { const v = String(msg.server || '').trim().replace(/\/+$/, ''); if (v && !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v)) return { ok: false, error: 'Write it as https:// and the host.' };
+      case 'setServer': { const v = String(msg.server || '').trim().replace(/\/+$/, ''); if (v && !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v)) return { ok: false, error: Tx('SayWriteItAsHttpsAndTheHost66tv', "Write it as https:// and the host.") };
         await disconnect(); if (v) await chrome.storage.local.set({ server: v }); else await chrome.storage.local.remove('server'); return { ok: true }; }
       default: return null;
     }

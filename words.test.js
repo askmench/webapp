@@ -166,6 +166,18 @@ test('no refusal of the server is written bare, and none is read before it is sa
   }
 });
 
+// What a text says of something else, it says by that thing's own source: a company, an app, and a button, which is a text of the site
+test('a button a text speaks of is there by those words, and the tool puts in braces what a text calls a thing or a company', () => {
+  const all = words.want(sources).words, has = new Set(all.map(w => w.handle));
+  for (const w of all) for (const k of terms.keysIn(w.text)) if (k[0] === '[') assert.ok(has.has(terms.bornOf(k)), '"' + w.text.slice(0, 80) + '" speaks of a button no text of the site is on: ' + k);
+  const tool = require('./tools/words.js'), put = t => tool.mark(t, true);
+  assert.strictEqual(put('Stripe did not answer. An invoice of your listing is kept on Mench, and GitHub\'s own'), '{Stripe} did not answer. {An invoice} of your {listing} is kept on {Mench}, and {GitHub}\'s own');
+  assert.strictEqual(put('Press {[Publish]} at https://github.com or in `Mench`'), 'Press {[Publish]} at https://github.com or in `Mench`');
+  const acorn = tool.findAcorn(); if (!acorn) return;
+  const { edits, report } = tool.wrap("const f = n => ({ said: 'sent ' + n + ' changes', state: 'sent all', title: 'A report' }), g = a => a.push('kept ' + 1 + ' things', 'x');", acorn, { server: true });
+  assert.deepStrictEqual([edits.map(x => x.text), report.skipped], [['sent {} changes', 'A report', 'kept {} things'], []]);
+});
+
 // The words Mench uses: a source, a note, a space, an AI model. What is let through is another company's own word (Amazon's IAM
 // user, a project in Google Cloud, the documents of a project in Claude), a login's user name, a name of the API, in `quotes` like these,
 // and a team that is one: who works for a host, and the AI models that share a note out (AI Team).
@@ -173,6 +185,7 @@ test('no text of the site, and nothing laid for the ledger, says user, post, pro
   const OLD = /(?<!`)\b(users?|posts?|posted|posting|projects?|workspaces?|(?:sub)?teams?|task groups?|AI apps?)\b/i, tray = require('./tray');
   const THEIRS = /user name|fa-user|\bIAM\b|s3:|system user|takes POST|Cleaning Task Group|Google Cloud|as "user"|^Team User$|your team's own|your team, vendors|^The guests, team, owners|^(?:Reading your team|Your team is still being read)|of the team's work on|(?:the|of the) team's \{\} parts|which team this key opens|every team you belong to\. Connecting|Enterprise team cannot|your projects' documents|^project documents$|people and projects I mention/i;
   const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, terms.plain(c.text)])), ...[...tray.sources.map(s => s.name + '. ' + (s.bio || '')), ...tray.changes.map(c => c.now), ...[...tray.skills, ...tray.notes].map(n => n.title + '. ' + (n.when || '') + ' ' + n.words)].map(t => ['tray.js', terms.plain(t)])];
+  for (const t of [...tray.sources.map(s => s.bio || ''), ...tray.changes.filter(c => terms.bornOf(c.now) !== c.handle).map(c => c.now)]) assert.strictEqual(require('./tools/words.js').mark(t, true), t, 'tray.js: a term stands in braces in what is laid for the ledger');
   for (const [file, text] of says) assert.ok(!OLD.test(text) || THEIRS.test(text), file + ' says "' + (OLD.exec(text) || [])[0] + '": a user is a source (a member, where it is a person who signs in), a post a note, a project, a workspace or a team a space, an AI app an AI model. The text: ' + text.slice(0, 120));
 });
 

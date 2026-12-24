@@ -32,10 +32,10 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
   // body.most: only the latest so many of the ratings not read yet (a first try before the rest)
   async function start(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey) throw new Say(Sx('SayRatingsAreReadForAMemberSignedInOnTheSiteNot59fi', "Ratings are read for {a member} signed in on the site, not through a key"));
+    if (me.viaKey) throw new Say(Sx('SayRatingsAreReadForAMemberSignedInOnTheSiteNot59fi', "{Ratings} are read for {a member} signed in on the {site}, not through a key"));
     const had = runs.get(me.id);
     if (had && had.state === 'running') return brief(had);
-    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsWhatR01fj', "Connect {an AI model} with your own key first: it is what reads your ratings"));
+    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsWhatR01fj', "Connect {an AI model} with your own key first: it is what reads your {ratings}"));
     const run = { state: 'running', started: new Date().toISOString(), finished: null, of: 0, done: 0, asked: 0, tasks: 0, reasons: 0, left: 0, why: '', model: '', stop: false };
     runs.set(me.id, run);
     work(site, me, run, Math.min(5000, Math.max(1, Math.floor(N(body.most)) || 5000))).catch(e => { run.state = 'failed'; run.why = e instanceof Say ? e.message : Sx('SayTheReadingStoppedOnAnErrorWhatItWroteStays54cp', "The reading stopped on an error. What it wrote stays"); log('[ratings] the reading for member ' + me.id + ' stopped: ' + String(e && e.message).slice(0, 200)); })
@@ -49,7 +49,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const got = await portfolio.ratingsToRead(me, most);
     if (!got) throw new Say(Sx('SayYourListingsAndReservationsAreStillBeingRead3w7r', "Your {listings} and {reservations} are still being read. Try again in a minute"));
     const { items, K } = got, writer = N(await born.idOf(q, 'Channels'));
-    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisLedgerYet', "Ratings cannot be read on this {ledger} yet"));
+    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisLedgerYet', "{Ratings} cannot be read on this {ledger} yet"));
     run.of = items.length;
     log('[ratings] reading for member ' + me.id + ': ' + items.length + ' of ' + got.total + ' ratings are not read yet, ' + items.filter(RT.needsAI).length + ' of them with words');
     const pats = K.patterns.map(p => ({ key: p.key, name: p.name, about: p.about }));
@@ -76,7 +76,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       const note = async () => {
         if (!by || !lines.length) return;
         const [u] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [writer]), [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
-        const text = [(of => read === 1 ? Sx('SayRead1RatingOfAGuestFor6d7r', "Read 1 rating of {a guest} for {}", of) : Sx('SayReadRatingsOfGuestsFor698t', "Read {} ratings of {guests} for {}", read, of))(u ? u.name || u.handle : Sx('SayReviews', "{Reviews}")), Sx('SayWhatLiesBehindEachWasMappedToAPatternAndWhat2dxv', "What lies behind each was mapped to a pattern, and what to do about it was suggested as {tasks}."), '', ...(u ? ['@' + u.handle] : []), ...RT.addLines(lines), ...(asker ? [';@' + asker.handle] : [])].join('\n');
+        const text = [(of => read === 1 ? Sx('SayRead1RatingOfAGuestFor6d7r', "Read 1 {rating} of {a guest} for {}", of) : Sx('SayReadRatingsOfGuestsFor698t', "Read {} {ratings} of {guests} for {}", read, of))(u ? u.name || u.handle : Sx('SayReviews', "{Reviews}")), Sx('SayWhatLiesBehindEachWasMappedToAPatternAndWhat2dxv', "What lies behind each was mapped to a pattern, and what to do about it was suggested as {tasks}."), '', ...(u ? ['@' + u.handle] : []), ...RT.addLines(lines), ...(asker ? [';@' + asker.handle] : [])].join('\n');
         lines = []; read = 0;
         try { if (pub.isLimited(await pub.parse(q, text))) await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }); }
         catch (e) { log('[ratings] what a reading for member ' + me.id + ' took was not written: ' + String(e && e.message).slice(0, 160)); }
@@ -96,7 +96,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
             }
             run.asked++; by = said.by; run.model = said.model || ''; lines.push(said.lines || []);
             const outs = RT.answer(said.text, batch, pats), j = RT.parse(said.text);      // an answer that is no list at all counts against the run; one that leaves ratings out does not
-            if (!(j && Array.isArray(j.ratings)) && ++misses >= 3) run.why = run.why || Sx('SayTheAIsAnswersCouldNotBeReadThreeTimesOver8xta', "The AI's answers could not be read three times over");
+            if (!(j && Array.isArray(j.ratings)) && ++misses >= 3) run.why = run.why || Sx('SayTheAIModelsAnswersCouldNotBeReadThreeTimesOv9x9j', "The {AI model}'s answers could not be read three times over");
             writing = writing.then(async () => {
               for (let k = 0; k < batch.length; k++) if (outs[k]) { await write(batch[k], outs[k]); read++; } else missed.push(batch[k]);
               if (run.asked % NOTE_EVERY === 0) await note();
@@ -121,7 +121,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
   async function task(site, me, body) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const got = await portfolio.ratingTask(me, body.tag), what = String(body.do || '');
-    if (!got) throw new Say(Sx('SayThatSuggestionWasNotFoundAmongYourRatings', "That suggestion was not found among your ratings"));
+    if (!got) throw new Say(Sx('SayThatSuggestionWasNotFoundAmongYourRatings', "That suggestion was not found among your {ratings}"));
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
     const undo = async () => { for (const l of await q(`SELECT id FROM mench.links WHERE type = $1 AND post_out = $2`, [K.dismissed, t.post])) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); };
     if (what === 'make') {

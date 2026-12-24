@@ -113,7 +113,7 @@ t('a loop\'s run says what was placed, taken off, made and closed', async () => 
   const w = world({ parked: [B(101, 'parked')], also: [B(102, 'assigned')], listed: [[102, 7002]], tasksHad: { 102: 'Task2' } });
   const r = await w.a.loopRun(SITE, ME, { hashtag: 'FindUnassignedReservations' });
   assert.strictEqual(r.found.length, 4);
-  assert.match(r.found[0], /1 reservation parked on a multi-unit placed under @Unassigned: HM101/);
+  assert.match(r.found[0], /Reservations parked on a multi-unit and placed under @Unassigned: HM101/);
   assert.match(r.found[1], /HM102 \(assigned\)/);
 });
 

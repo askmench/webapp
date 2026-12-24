@@ -32,7 +32,7 @@ const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeo
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   base = String(base || BASE).replace(/\/+$/, '');
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
-  const looksRight = c => /^[A-Za-z0-9]{20,64}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeAGIPHYAPIKeyItIs32Letters1gdv', "That does not look like a GIPHY API key: it is 32 letters and digits");
+  const looksRight = c => /^[A-Za-z0-9]{20,64}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeAGIPHYAPIKeyItIs32Letters1gdv', "That does not look like {a GIPHY} API key: it is 32 letters and digits");
   const issue = async c => ({ token: String(c.apiKey).trim(), until: now() + 3650 * 86400000 });
   function open({ token }) {
     const key = String(token || ''), lane = { made: 0, limited: 0 };
@@ -41,9 +41,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       for (let attempt = 1; ; attempt++) {
         let res = null; try { lane.made++; res = await ask(base + '/v1/randomid?' + new URLSearchParams({ api_key: key }), { headers: { accept: 'application/json' }, signal: waitAtMost(15000) }); } catch (e) { res = null; }
         if (res && res.status === 200) return true;
-        if (res && (res.status === 401 || res.status === 403)) throw new PmsError(Sx('SayGIPHYDidNotAcceptThisKeyCopyTheAPIKeyOfYourA9xci', "GIPHY did not accept this key. Copy the API key of your app at developers.giphy.com"), { kind: 'auth', path: '/v1/randomid', status: res.status });
+        if (res && (res.status === 401 || res.status === 403)) throw new PmsError(Sx('SayGIPHYDidNotAcceptThisKeyCopyTheAPIKeyOfYourA9xci', "{GIPHY} did not accept this key. Copy the API key of your app at developers.giphy.com"), { kind: 'auth', path: '/v1/randomid', status: res.status });
         if (res && res.status === 429) { lane.limited++; return true; }      // asked too often is asked with a key it knows
-        if (attempt >= 3) throw new PmsError(res ? Sx('SayGIPHYAnswered3ekd', "GIPHY answered {}", res.status) : Sx('SayGIPHYDidNotAnswer0mb1', "GIPHY did not answer"), { kind: res ? 'error' : 'network', path: '/v1/randomid' });
+        if (attempt >= 3) throw new PmsError(res ? Sx('SayGIPHYAnswered3ekd', "{GIPHY} answered {}", res.status) : Sx('SayGIPHYDidNotAnswer0mb1', "{GIPHY} did not answer"), { kind: res ? 'error' : 'network', path: '/v1/randomid' });
         await sleep(800 * attempt);
       }
     }
@@ -54,11 +54,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
   return { born: 'GIPHY', who: 'GIPHY', pictures: ['giphy.com'], asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 },      /* its key tried once a day */
-    get where() { return Sx('SayAtDevelopersGiphyComSignInPressCreateAnAppCh7lpv', "At developers.giphy.com: sign in, press Create an App, choose API, and copy its API key here. Then assign the {connection} to {}, or press Use it: GIF is in the plus of the {New Note} window from then on. GIPHY has every search made by the {member}'s own browser, so this key is handed to each {member} who opens the picker. It opens GIPHY's public library and nothing else. A new key takes 100 searches an hour for the whole site; more is asked for at GIPHY.", '@MENCH'); } };
+    get where() { return Sx('SayAtDevelopersGiphyComSignInPressCreateAnAppCh7lpv', "At developers.giphy.com: sign in, press Create an App, choose API, and copy its API key here. Then assign the {connection} to {}, or press Use it: GIF is in the plus of the {New Note} window from then on. {GIPHY} has every search made by the {member}'s own browser, so this key is handed to each {member} who opens the picker. It opens {GIPHY}'s public library and nothing else. A new key takes 100 searches an hour for the whole site; more is asked for at {GIPHY}.", '@MENCH'); } };
 };
 /* What the picker asks with, for a member signed in on the site: { ok, key, rating }. uses: the connection each site uses; pms: Connectors */
 module.exports.pickerOf = ({ uses, pms }) => async site => {
   const via = await uses.of('GIPHY', site.id).catch(() => null), key = via && via.conn ? await pms.clientFor(via.conn.id).then(c => c.key(), () => '') : '';
-  return key ? { ok: true, key, rating: RATING } : { ok: false, error: Sx('SayNoGIPHYConnectionServesThisSiteYetAnAdminist44a9', "No GIPHY {connection} serves this site yet. {An administrator} makes one in {Connectors}") };
+  return key ? { ok: true, key, rating: RATING } : { ok: false, error: Sx('SayNoGIPHYConnectionServesThisSiteYetAnAdminist44a9', "No {GIPHY} {connection} serves this {site} yet. {An administrator} makes one in {Connectors}") };
 };
 module.exports.RATING = RATING;

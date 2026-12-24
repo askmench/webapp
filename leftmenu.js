@@ -156,8 +156,8 @@ const adds = (run, domain, by) => async c => N((await run(`SELECT mench.append($
 // chains that took }, or null where @SiteLeftMenus is not on this ledger yet, and it waits for the next start
 async function keeper(run, { domain, by, siteId, siteName, freeHandle }) {
   const { kind, user } = await siteHolder(run, siteId); if (!kind || user) return user && { ...user, made: 0 };
-  const name = Sx('SayDefaultLeftMenu6df3', "{} Default {Left Menu}", String(siteName || '').replace(/\s+/g, ' ').trim()).trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
-  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheDefaultLeftMenuOfThisSiteTheAppsPlacedUnd8w16', "The default {left menu} of this site: the {apps} placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default {Left Menu}).") });
+  const name = Sx('SayDefaultLeftMenu6df3', "{} {Default Left Menu}", String(siteName || '').replace(/\s+/g, ' ').trim()).trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
+  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheDefaultLeftMenuOfThisSiteTheAppsPlacedUnd8w16', "The default {left menu} of this {site}: the {apps} placed under it, in the order of their numbers, and the {widgets} everyone here has. Set in the {Website Settings} of the {site} ({Default Left Menu}).") });
   await add({ user_in: kind, user_out: id });
   await add({ user_in: N(siteId), user_out: id });
   return { id, handle, name, made: 3 };

@@ -28,11 +28,10 @@ test('the score filter: and up, below, between, and one rating itself', () => {
   assert.strictEqual(R.scoreOf({ min: 'x', below: '11', max: '' }), null, 'what is not a rating is no filter');
 });
 
-test('the patterns: twenty, each a handle of its own, with the two that need no cause', () => {
-  assert.strictEqual(R.PATTERNS.length, 20);
-  assert.strictEqual(new Set(R.PATTERNS.map(p => p.handle)).size, 20);
-  assert.ok(R.PATTERNS.every(p => /^Pattern[A-Z][A-Za-z]+$/.test(p.handle) && p.key === R.keyOf(p.handle) && p.name && p.about.length > 20));
-  assert.ok(R.PATTERNS.some(p => p.key === R.NO_REASON) && R.PATTERNS.some(p => p.key === R.OVERALL));
+// a few patterns, as the ledger would give them
+const PATTERNS = ['NoReason', 'Overall', 'Cleanliness', 'Noise'].map(k => ({ key: R.keyOf('Pattern' + k), name: k, about: 'What ' + k + ' is about.' }));
+test('a pattern goes by what it was born as, and the two that need no cause are among them', () => {
+  assert.deepStrictEqual(PATTERNS.map(p => p.key), [R.NO_REASON, R.OVERALL, 'cleanliness', 'noise']);
   assert.strictEqual(R.keyOf('Pattern'), 'pattern', 'a user born @Pattern keeps its name');
 });
 
@@ -45,8 +44,8 @@ test('a rating with no words is not sent to an AI: a 10 has nothing to do, one b
 });
 
 test('what is asked: every pattern by its key, each rating by its number, and nothing that references', () => {
-  const { system, text } = R.askFor(R.PATTERNS, [{ value: 6, site: 'Airbnb', place: 'Loft @ Main #2', sub: { Cleanliness: 4, Location: 10 }, words: 'Dirty floor. Email me @ x#1' }, { value: 10, site: '', words: 'Great' }]);
-  assert.ok(R.PATTERNS.every(p => system.includes('- ' + p.key + ': ' + p.name)));
+  const { system, text } = R.askFor(PATTERNS, [{ value: 6, site: 'Airbnb', place: 'Loft @ Main #2', sub: { Cleanliness: 4, Location: 10 }, words: 'Dirty floor. Email me @ x#1' }, { value: 10, site: '', words: 'Great' }]);
+  assert.ok(PATTERNS.every(p => system.includes('- ' + p.key + ': ' + p.name)));
   assert.ok(text.includes('ratings: n = 1; score = 6; site = Airbnb; place = Loft Main 2; categories = Cleanliness 4, Location 10; words = Dirty floor. Email me   x 1;'), text);
   assert.ok(text.includes('ratings: n = 2; score = 10; words = Great;'));
 });
@@ -58,15 +57,15 @@ test('an answer is checked: patterns that exist, plain words, and never a rating
       tasks: [{ pattern: 'cleanliness', title: 'Add a floor check to the turnover checklist #1', what: 'The guest found dirty floors.' }, { pattern: 'cleanliness', title: 'add a floor check to the turnover checklist 1', what: 'twice' }, { pattern: 'x', title: 'No', what: '' }] },
     { n: 2, reasons: [], tasks: [] },
     { n: 3, reasons: [{ pattern: 'noise', feel: 'lacking', why: 'Street noise at night' }], tasks: [] }] }) + '\n```';
-  const out = R.answer(said, batch, R.PATTERNS);
+  const out = R.answer(said, batch, PATTERNS);
   assert.deepStrictEqual(out[0].reasons, [{ pattern: 'cleanliness', feel: -1, why: 'Floors were dirty on arrival home' }, { pattern: 'overall', feel: 1, why: 'Nice host' }]);
   assert.deepStrictEqual(out[0].tasks, [{ pattern: 'cleanliness', title: 'Add a floor check to the turnover checklist 1', what: 'The guest found dirty floors.' }]);
   assert.deepStrictEqual(out[1], { reasons: [{ pattern: 'overall', feel: 1, why: 'A 10 with nothing particular named' }], tasks: [] });
   assert.strictEqual(out[2].tasks.length, 1, 'an 8 with no task given is given the one to ask the guest');
   assert.deepStrictEqual([out[2].tasks[0].pattern, out[2].tasks[0].title], ['noreason', R.ASK_TITLE]);
   assert.strictEqual(out[3], null, 'a rating the answer left out is read again another time');
-  assert.deepStrictEqual(R.answer('I cannot help with that', batch, R.PATTERNS), [null, null, null, null]);
-  assert.deepStrictEqual(R.answer('{"ratings": "none"}', batch, R.PATTERNS), [null, null, null, null]);
+  assert.deepStrictEqual(R.answer('I cannot help with that', batch, PATTERNS), [null, null, null, null]);
+  assert.deepStrictEqual(R.answer('{"ratings": "none"}', batch, PATTERNS), [null, null, null, null]);
   // asked twice and still nothing: it is mapped to no particular cause, and one below 10 gets the task to ask
   assert.deepStrictEqual(R.fallback({ value: 10, words: 'x' }), { reasons: [{ pattern: 'overall', feel: 1, why: 'A 10 with nothing particular named' }], tasks: [] });
   const f = R.fallback({ value: 7, words: 'x' });

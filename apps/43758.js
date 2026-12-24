@@ -173,22 +173,22 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   async function send(site, me, tree, start, way) {
     const head = tree.posts.get(start);
     const conn = await connFor(site);
-    if (!conn) return { held: Sx('SayThisPartMakesAnInvoiceAndNoPayPalAccountIsCo02op', "This part makes an invoice, and no PayPal account is connected for this site yet. Your answers are kept") };
+    if (!conn) return { held: Sx('SayThisPartMakesAnInvoiceAndNoPayPalAccountIsCo02op', "This part makes {an invoice}, and no {PayPal} account is connected for this {site} yet. Your answers are kept") };
     const may = creator => admins.has(N(creator)) || N(creator) === N(conn.creator);
     if (!may(head.creator)) { log('[invoice] #' + head.hashtag + ' sends nothing: its writer is not an administrator and did not make @' + conn.handle); return null; }
     const inv = invoiceOf(tree, start, way, may), had = await sentFor(me, tree, start);
-    if (!inv.lines.length || inv.total <= 0) return had ? null : { nothing: Sx('SayNothingYouChoseHereHasAPriceSoNoInvoiceWasMa97xz', "Nothing you chose here has a price, so no invoice was made") };
-    if (!inv.currency) { log('[invoice] #' + head.hashtag + ' names no currency: no invoice for member ' + me.id); return { held: Sx('SayThisInvoiceNamesNoCurrencyYetSoItWasNotSentY1231', "This invoice names no currency yet, so it was not sent. Your answers are kept, and whoever wrote this was told") }; }
+    if (!inv.lines.length || inv.total <= 0) return had ? null : { nothing: Sx('SayNothingYouChoseHereHasAPriceSoNoInvoiceWasMa97xz', "Nothing you chose here has a price, so no {invoice} was made") };
+    if (!inv.currency) { log('[invoice] #' + head.hashtag + ' names no currency: no invoice for member ' + me.id); return { held: Sx('SayThisInvoiceNamesNoCurrencyYetSoItWasNotSentY1231', "This {invoice} names no currency yet, so it was not sent. Your answers are kept, and whoever wrote this was told") }; }
     if (had && had.print === inv.print && had.status !== 'CANCELLED') return { stands: shown(had, inv) };
     const client = await clientFor(conn.id);
     // answers changed: the earlier invoice is cancelled at PayPal unless something was paid on it already
     if (had && had.status !== 'CANCELLED') {
       const now = await client.invoices.get(had.id).catch(() => null);
-      if (now && PAID.has(now.status)) return { stands: shown({ ...had, status: now.status, url: now.url || had.url }, null), paid: Sx('SayYourInvoiceIsAlreadyPaidSoItStaysAsItIsWrite2wsk', "Your invoice {} is already paid, so it stays as it is. Write to the organiser to change it", had.number || had.id) };
+      if (now && PAID.has(now.status)) return { stands: shown({ ...had, status: now.status, url: now.url || had.url }, null), paid: Sx('SayYourInvoiceIsAlreadyPaidSoItStaysAsItIsWrite2wsk', "Your {invoice} {} is already paid, so it stays as it is. Write to the organiser to change it", had.number || had.id) };
     }
     const email = String(await emailOf(me.id) || '').trim();
-    if (!email) return { held: Sx('SayYourInvoiceIsReadyAndYouKeepNoEmailAddressTo1yrc', "Your invoice is ready, and you keep no email address to send it to. Add one to your profile, then go through this step again") };
-    if (!maySend(me.id)) return { held: Sx('SayThatIsALotOfInvoicesInOneHourTryAgainALittle6e8u', "That is a lot of invoices in one hour. Try again a little later") };
+    if (!email) return { held: Sx('SayYourInvoiceIsReadyAndYouKeepNoEmailAddressTo1yrc', "Your {invoice} is ready, and you keep no email address to send it to. Add one to your {profile}, then go through this step again") };
+    if (!maySend(me.id)) return { held: Sx('SayThatIsALotOfInvoicesInOneHourTryAgainALittle6e8u', "That is a lot of {invoices} in one hour. Try again a little later") };
     // whose account it goes out under, where the app may read that: PayPal asks for the merchant's own address
     const names = String(me.name || me.handle || '').trim().split(/\s+/), who = conn.email ? null : await client.me().catch(() => null), acct = conn.email || (who && who.email) || '';
     const draft = {

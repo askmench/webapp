@@ -9,7 +9,7 @@
   // what it says in a page, as words.js has it: a script in a page cannot read that file, so the background hands it the words
   let now = {};
   const words = async () => { now = (await ask({ type: 'words' })) || {}; };
-  const plain = text => String(text).replace(/\{([A-Za-z@][^{}]*)\}/g, '$1');      // {credential}: what Mench calls that thing, said as it is written here
+  const plain = text => String(text).replace(/\{\[?([A-Za-z@][^{}\]]*)\]?\}/g, '$1');      // {credential}: what Mench calls that thing, said as it is written here
   const Hx = (handle, text, ...values) => { const parts = plain(now[handle] || text).split('{}'); return parts.map((part, i) => esc(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); }, Tx = (handle, text) => plain(now[handle] || text);
 
   // ---------- on the Mench site: the app's page and this browser ----------
@@ -74,7 +74,7 @@
     const rows = kind === 'new' ? [] : matches.rows, strong = kind === 'new' ? (await ask({ type: 'strong' }) || {}).password : '';
     if ((!rows.length && !strong) || filling || !field.matches(':focus')) return;      // (filled meanwhile, or the member moved on)
     close(); box = host('mench-list'); boxFor = field;
-    box.root.innerHTML = '<style>' + STYLE + '</style><div class="m" role="listbox" aria-label="' + Hx('SayMenchPasswords', "Mench passwords") + '"><div class="h"><img src="' + LOGO + '" alt="">' + Hx('SayMenchPasswords', "Mench passwords") + '</div>'
+    box.root.innerHTML = '<style>' + STYLE + '</style><div class="m" role="listbox" aria-label="' + Hx('SayMenchPasswords', "{Mench} passwords") + '"><div class="h"><img src="' + LOGO + '" alt="">' + Hx('SayMenchPasswords', "{Mench} passwords") + '</div>'
       + rows.map(r => '<button type="button" class="r" role="option" data-id="' + esc(r.id) + '"><span class="a">' + esc((r.username || r.title || '?').slice(0, 1).toUpperCase()) + '</span><span class="w"><b>' + esc(r.username || r.title) + '</b><small>' + esc(r.username ? r.title : Tx('SayNoUserName', "No user name")) + '</small></span></button>').join('')
       + (strong ? '<button type="button" class="r" data-strong="' + esc(strong) + '"><span class="a">✦</span><span class="w"><b>' + Hx('SayUseAStrongPassword', "Use a strong password") + '</b><small class="k">' + esc(strong) + '</small></span></button>' : '') + '</div>';
     box.root.addEventListener('mousedown', e => e.preventDefault());           // the field keeps the focus
@@ -147,14 +147,14 @@
       .b{display:flex;gap:8px;justify-content:flex-end;align-items:center}.b button{border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;border:1px solid #e7e9ec;background:none;color:inherit}.b .y{background:#000;color:#fff;border-color:#000}
       .n{margin-right:auto;border:0!important;padding:8px 0!important;font-weight:500!important;color:#5d6673!important;font-size:12.5px!important}
       @media (prefers-color-scheme:dark){.d,label,.n{color:#8b95a3!important}input,.b button{border-color:#262a30}.b .y{background:#f2f3f5;color:#000;border-color:#f2f3f5}}</style>`
-      + '<div class="m" role="dialog" aria-label="Mench"><div class="t"><img src="' + LOGO + '" alt=""><b>' + (update ? Hx('SayUpdateYourPasswordInMench75mv', "Update your password in Mench?") : Hx('SaySaveThisPasswordToMench0tnj', "Save this password to Mench?")) + '</b></div>'
-      + '<div class="d">' + (update ? Hx('SayMenchKeepsAnotherPasswordForOnReplaceItWithT1srl', "Mench keeps another password for {} on {}. Replace it with the one you just used?", '<b>' + esc(p.username) + '</b>', esc(p.host)) : Hx('SayForItIsKeptInYourMenchVaultAndOfferedHereNex8qob', "For {}. It is kept in your Mench vault and offered here next time.", esc(p.host))) + '</div>'
+      + '<div class="m" role="dialog" aria-label="' + Hx('SayMench', "{Mench}") + '"><div class="t"><img src="' + LOGO + '" alt=""><b>' + (update ? Hx('SayUpdateYourPasswordInMench75mv', "Update your password in {Mench}?") : Hx('SaySaveThisPasswordToMench0tnj', "Save this password to {Mench}?")) + '</b></div>'
+      + '<div class="d">' + (update ? Hx('SayMenchKeepsAnotherPasswordForOnReplaceItWithT1srl', "{Mench} keeps another password for {} on {}. Replace it with the one you just used?", '<b>' + esc(p.username) + '</b>', esc(p.host)) : Hx('SayForItIsKeptInYourMenchVaultAndOfferedHereNex8qob', "For {}. It is kept in your {Mench} {vault} and offered here next time.", esc(p.host))) + '</div>'
       + (update ? '' : '<label>' + Hx('SayUserName', "User name") + '<input name="u" value="' + esc(p.username) + '" autocomplete="off" spellcheck="false"></label>')
       + '<div class="b">' + (update ? '' : '<button type="button" class="n" data-c="never">' + Hx('SayNeverForThisSite', "Never for this site") + '</button>') + '<button type="button" data-c="later">' + Hx('SayNotNow', "Not now") + '</button><button type="button" class="y" data-c="' + (update ? 'update' : 'save') + '">' + (update ? Hx('SayUpdate', "Update") : Hx('SaySave', "Save")) + '</button></div></div>';
     bar.root.addEventListener('click', async e => {
       const b = e.target.closest('[data-c]'); if (!b) return;
       const u = bar.root.querySelector('input[name=u]'), r = await ask({ type: 'answer', choice: b.dataset.c, username: u ? u.value.trim() : undefined });
-      if ((b.dataset.c === 'save' || b.dataset.c === 'update') && r && r.ok) { bar.root.querySelector('.m').innerHTML = '<div class="t"><img src="' + LOGO + '" alt=""><b>' + (b.dataset.c === 'update' ? Hx('SayUpdatedInMench0u6c', "Updated in Mench") : Hx('SaySavedToMench6kok', "Saved to Mench")) + '</b></div>'; matches = null; setTimeout(() => { if (bar) { bar.h.remove(); bar = null; } }, 2200); return; }
+      if ((b.dataset.c === 'save' || b.dataset.c === 'update') && r && r.ok) { bar.root.querySelector('.m').innerHTML = '<div class="t"><img src="' + LOGO + '" alt=""><b>' + (b.dataset.c === 'update' ? Hx('SayUpdatedInMench0u6c', "Updated in {Mench}") : Hx('SaySavedToMench6kok', "Saved to {Mench}")) + '</b></div>'; matches = null; setTimeout(() => { if (bar) { bar.h.remove(); bar = null; } }, 2200); return; }
       if (r && r.ok === false && r.error) { bar.root.querySelector('.d').textContent = r.error; return; }
       bar.h.remove(); bar = null;
     });

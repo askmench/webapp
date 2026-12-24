@@ -70,16 +70,16 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
     if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only {an administrator} connects the {sources} of the index"));
-    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "Artificial Analysis is not on this {ledger} yet"));
+    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {
       if (body.confirmed !== true) throw new Say(Sx('SayRemovingTheKeyIsConfirmedInASecondStep', "Removing the key is confirmed in a second step"));
       return write(async run => { let n = 0; for (const r of await keyLink(run, me, at)) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); n++; } return { ok: true, removed: n }; });
     }
-    if (!/^[\w.:-]{16,200}$/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnArtificialAnalysisKey2nur', "That does not look like an Artificial Analysis key"));
+    if (!/^[\w.:-]{16,200}$/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnArtificialAnalysisKey2nur', "That does not look like {an Artificial Analysis} key"));
     const r = await get(AA + '?page=1', { 'x-api-key': key });
-    if (r.status === 401 || r.status === 403) throw new Say(Sx('SayArtificialAnalysisDidNotAcceptThatKeyCheckTh11qo', "Artificial Analysis did not accept that key. Check that it is copied whole and still active"));
-    if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "Artificial Analysis could not be reached. Try again in a moment"));
+    if (r.status === 401 || r.status === 403) throw new Say(Sx('SayArtificialAnalysisDidNotAcceptThatKeyCheckTh11qo', "{Artificial Analysis} did not accept that key. Check that it is copied whole and still active"));
+    if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "{Artificial Analysis} could not be reached. Try again in a moment"));
     const value = JSON.stringify({ k: key });
     await write(async run => {
       for (const old of await keyLink(run, me, at)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, old.id]);
@@ -162,7 +162,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (r) set('ArenaScore', short(r.score, 0));
       if (a && a.input !== null && !v.facts.InputPrice) set('InputPrice', short(a.input, 4));
       if (a && a.output !== null && !v.facts.OutputPrice) set('OutputPrice', short(a.output, 4));
-      if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', 'Free: Artificial Analysis lists both its prices at nothing');
+      if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', Sx('SayFreeArtificialAnalysisListsBothItsPricesAtNo54yp', "Free: {Artificial Analysis} lists both its prices at nothing"));
     }
     if (want.length) await write(async run => {
       for (const w of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, at[w.h.toLowerCase()], w.v, w.value, w.old]);

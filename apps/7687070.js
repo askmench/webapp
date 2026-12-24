@@ -414,7 +414,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
         const t = (staff || []).find(x => x.id === uid);
         if (!t) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff {member} your {connections} brought in"));
         const on = body.on === true || body.on === 'true';
-        if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn Genie on for them in {People} first"));
+        if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn {Genie} on for them in {People} first"));
         if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
         const byConn = t.spaces.includes(pid);
         await write(async run => { await voidAll(run, k.ProjectTeamUser, uid); if (on !== byConn) await link(run, k.ProjectTeamUser, uid, on ? 'in' : 'out'); });
@@ -443,10 +443,10 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       if (!who) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
-      const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');
-      const typeH = (await q(`SELECT handle FROM mench.users WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]))[0].handle;
+      const [type] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]), typeH = type.handle;
+      const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || type.name;
       // read by who runs the space (@OnlyWhoRunsTheSpace: spaces.js), and by whom it is for
-      const text = [(kind === 'expense' ? 'Reimbursement' : 'Adjustment') + ' for ' + who.name + ': ' + note, '@' + typeH + ' ' + amount, (who.id === me.id ? '@' : ';@') + who.handle, '+#' + per.hashtag, ';@' + p.space.handle].join('\n');
+      const text = [Sx('SayFor47q2', "{} for {}: {}", type.name, who.name, note), '@' + typeH + ' ' + amount, (who.id === me.id ? '@' : ';@') + who.handle, '+#' + per.hashtag, ';@' + p.space.handle].join('\n');
       const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
       log('[payroll] member ' + me.id + ' added ' + (kind === 'expense' ? 'a reimbursement' : 'an adjustment') + ' to payroll #' + per.hashtag);
       return { ok: true, hashtag: done.hashtag };
@@ -460,7 +460,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (had) return { ok: true, already: true, hashtag: had.hashtag, period };
     const hs = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate]])).map(u => [N(u.id), u.handle]));
     const label = d => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
-    const year = parts(period.end)[0], title = 'Payroll: ' + p.space.name + ', ' + label(period.start) + ' to ' + label(period.end) + ', ' + year;
+    const year = parts(period.end)[0], title = Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", p.space.name, label(period.start), label(period.end), year);
     const text = [title, '@' + hs.get(k.PayrollStart) + ' ' + period.start, '@' + hs.get(k.PayrollEnd) + ' ' + period.end, '@' + hs.get(k.PayrollPayDate) + ' ' + period.pay, '@' + hs.get(k.Payroll), loopTag ? '+#' + loopTag : '', ';@' + p.space.handle].filter(Boolean).join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
     log('[payroll] member ' + me.id + ' added the payroll of space ' + p.space.id + ' for ' + period.start + ' to ' + period.end + ' as #' + done.hashtag + (loopTag ? ', for the loop #' + loopTag : ''));

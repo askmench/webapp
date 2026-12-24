@@ -88,27 +88,27 @@ function thread(raw, mailbox) {
     const from = addresses(headerOf(m, 'from'))[0] || null, to = [...addresses(headerOf(m, 'to')), ...addresses(headerOf(m, 'cc'))].filter(a => a.email !== own);
     const out = (Array.isArray(m.labelIds) && m.labelIds.includes('SENT')) || (!!from && from.email === own), w = wordsOf(m);
     return { id: m.id, at: N(m.internalDate) || undefined, side: out ? 'out' : 'in', from: out || !from ? null : { email: from.email, name: from.name }, to: out ? to.slice(0, 8).map(a => ({ email: a.email, name: a.name })) : [],
-      text: '[' + [stamped(m.internalDate), out ? 'To ' + (said(to[0]) || 'nobody named') + (to.length > 1 ? ' and ' + (to.length - 1) + ' more' : '') : said(from) || 'Sender not named', 'Email'].filter(Boolean).join(' · ') + ']\n'
-        + (w.text || '(no words)') + (w.files ? '\n(' + w.files + (w.files === 1 ? ' attachment)' : ' attachments)') : '') };
+      text: '[' + [stamped(m.internalDate), out ? (whom => to.length > 1 ? Sx('SayToAndMore6wot', "To {} and {} more", whom, to.length - 1) : Sx('SayTo4wrm', "To {}", whom))(said(to[0]) || Sx('SayNobodyNamed91m7', "nobody named")) : said(from) || Sx('SaySenderNotNamed', "Sender not named"), Sx('SayEmail', "Email")].filter(Boolean).join(' · ') + ']\n'
+        + (w.text || Sx('SayNoWords4xjg', "(no words)")) + (!w.files ? '' : '\n' + (w.files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", w.files))) };
   };
   const subject = headerOf(msgs[0], 'subject').replace(/\s+/g, ' ').trim();
-  return { id: String(raw.id), title: subject || '(no subject)', msgs: msgs.map(one), lang: 'en', stamp: String(raw.historyId || msgs.length + ':' + msgs[msgs.length - 1].id), fields: {}, options: {}, links: {} };
+  return { id: String(raw.id), title: subject || Sx('SayNoSubject57pd', "(no subject)"), msgs: msgs.map(one), lang: 'en', stamp: String(raw.historyId || msgs.length + ':' + msgs[msgs.length - 1].id), fields: {}, options: {}, links: {} };
 }
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, authUrl = AUTH_URL, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each mailbox (lanes.js)
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
-  const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like a Google client ID: it ends in .apps.googleusercontent.com")
-    : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like a Google client secret") : '';
+  const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like {a Google} client ID: it ends in .apps.googleusercontent.com")
+    : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like {a Google} client secret") : '';
   // Google's answer to a request for a token, or why it gave none: in its own short word, never the secret or the code.
   async function token(form) {
     let res, got = null;
     try { res = await ask(tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams(form).toString(), signal: waitAtMost(30000) }); got = await res.json().catch(() => null); }
-    catch (e) { throw new PmsError(Sx('SayGoogleDidNotAnswer', "Google did not answer"), { kind: 'network' }); }
+    catch (e) { throw new PmsError(Sx('SayGoogleDidNotAnswer', "{Google} did not answer"), { kind: 'network' }); }
     if (!res.ok || !got || !got.access_token) {
       const why = got && typeof got.error === 'string' ? got.error.replace(/[^a-z_]/gi, '').slice(0, 40) : '';
-      throw new PmsError(why === 'invalid_grant' ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "Google no longer takes this sign-in. Sign in with Google again") : why === 'invalid_client' ? Sx('SayGoogleDidNotAcceptThisClientIDAndSecret3npj', "Google did not accept this client ID and secret") : Sx('SayGoogleGaveNoToken48xl', "Google gave no token ({})", why || res.status), { kind: why === 'invalid_grant' || why === 'invalid_client' ? 'pair' : 'error', status: res.status });
+      throw new PmsError(why === 'invalid_grant' ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : why === 'invalid_client' ? Sx('SayGoogleDidNotAcceptThisClientIDAndSecret3npj', "{Google} did not accept this client ID and secret") : Sx('SayGoogleGaveNoToken48xl', "{Google} gave no token ({})", why || res.status), { kind: why === 'invalid_grant' || why === 'invalid_client' ? 'pair' : 'error', status: res.status });
     }
     return { token: String(got.access_token), until: now() + Math.max(60, (N(got.expires_in) || 3600) - 120) * 1000, refresh: got.refresh_token ? String(got.refresh_token) : '' };
   }
@@ -120,7 +120,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   };
   // A new token to read with, for the one kept to renew it with (`had.r`). Without that one the member signs in again.
   const issue = async (c, had) => {
-    if (!had || !had.r) throw new PmsError(Sx('SayThisMailboxIsNotSignedInYetSignInWithGoogleT3jkq', "This mailbox is not signed in yet. Sign in with Google to finish connecting it"), { kind: 'pair' });
+    if (!had || !had.r) throw new PmsError(Sx('SayThisMailboxIsNotSignedInYetSignInWithGoogleT3jkq', "This mailbox is not signed in yet. Sign in with {Google} to finish connecting it"), { kind: 'pair' });
     return token({ grant_type: 'refresh_token', refresh_token: String(had.r), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim() });
   };
 
@@ -135,18 +135,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         let res, got = '';
         try { await lane.enter(); res = await ask(base + path + (qs ? '?' + qs : ''), { method: sending ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(sending ? { 'content-type': 'application/json' } : {}) }, ...(sending ? { body: JSON.stringify(body) } : {}), signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
-        if (!res) { if (attempt >= 3 || sending) throw new PmsError(Sx('SayGmailDidNotAnswer', "Gmail did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchSendFromThisMailboxYetIn4yem', "Google has not let Mench send from this mailbox yet. In {Connectors}, open the mailbox and sign in with Google again: Google asks once whether Mench may send"), { kind: 'refused', path, status: 403 });
-        if (res.status >= 200 && res.status < 300) { try { return got ? JSON.parse(got) : null; } catch (e) { throw new PmsError(Sx('SayGmailAnsweredWithSomethingThatIsNotJSON4tws', "Gmail answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
+        if (!res) { if (attempt >= 3 || sending) throw new PmsError(Sx('SayGmailDidNotAnswer', "{Gmail} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (res.status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchSendFromThisMailboxYetIn4yem', "{Google} has not let {Mench} send from this mailbox yet. In {Connectors}, open the mailbox and sign in with {Google} again: {Google} asks once whether {Mench} may send"), { kind: 'refused', path, status: 403 });
+        if (res.status >= 200 && res.status < 300) { try { return got ? JSON.parse(got) : null; } catch (e) { throw new PmsError(Sx('SayGmailAnsweredWithSomethingThatIsNotJSON4tws', "{Gmail} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 401 && renew && !renewed) { renewed = true; tok = String(await renew()); continue; }
         if (res.status === 429 || (res.status === 403 && /rateLimitExceeded|userRateLimitExceeded/.test(got))) {
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 2 * attempt) * 1000);
-          if (attempt >= 6) throw new PmsError(Sx('SayGmailKeptRefusingForBeingAskedTooOften', "Gmail kept refusing for being asked too often"), { kind: 'busy', path, status: res.status });
+          if (attempt >= 6) throw new PmsError(Sx('SayGmailKeptRefusingForBeingAskedTooOften', "{Gmail} kept refusing for being asked too often"), { kind: 'busy', path, status: res.status });
           continue;
         }
         if (res.status >= 500 && attempt < 3 && !sending) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "Google no longer takes this sign-in. Sign in with Google again") : Sx('SayGoogleDoesNotLetThisApplicationReadTheMailbo9erd', "Google does not let this application read the mailbox: the Gmail API has to be switched on for it"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
-        throw new PmsError(Sx('SayGmailAnswered4klc', "Gmail answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status });
+        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : Sx('SayGoogleDoesNotLetThisApplicationReadTheMailbo9erd', "{Google} does not let this application read the mailbox: the {Gmail} API has to be switched on for it"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
+        throw new PmsError(Sx('SayGmailAnswered4klc', "{Gmail} answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status });
       }
     }
     // every thread with mail since a second, a page at a time: [{ id, historyId }]
@@ -167,7 +167,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // Which mailbox the sign-in opens: its address is its id.
   async function account(client) {
     const p = await client.profile(), email = String((p && p.emailAddress) || '').trim().toLowerCase();
-    if (!email) throw new PmsError(Sx('SayGoogleDidNotSayWhichMailboxThisIs', "Google did not say which mailbox this is"), { kind: 'error' });
+    if (!email) throw new PmsError(Sx('SayGoogleDidNotSayWhichMailboxThisIs', "{Google} did not say which mailbox this is"), { kind: 'error' });
     return { id: email, name: email, raw: { messagesTotal: N(p.messagesTotal) || 0, threadsTotal: N(p.threadsTotal) || 0 } };
   }
   const sinceOf = ctx => Math.floor((N(ctx && ctx.since) || now() - 86400000) / 1000);
@@ -232,8 +232,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         if (!subject) throw new PmsError(Sx('SaySayTheEmailsSubject5fsw', "Say the email's subject"), { kind: 'asked' });
         const p = await client.profile(), from = String((p && p.emailAddress) || '');
         return { on: from, with: { to: to.map(named), cc: cc.map(named), subject, body, thread, reply, refs },
-          says: Sx('SaySendAnEmailFromTo7mqg', "Send an email from {} to {}: {}", from, to.map(x => x.email).join(', ') + (cc.length ? ' (copied: ' + cc.map(x => x.email).join(', ') + ')' : ''), subject),
-          shows: [{ path: subject, what: thread ? 'reply' : 'new', lines: ['To: ' + to.map(named).join(', '), ...(cc.length ? ['Cc: ' + cc.map(named).join(', ')] : []), 'Subject: ' + subject, '', ...body.split('\n')] }] };
+          says: Sx('SaySendAnEmailFromTo7mqg', "Send an email from {} to {}: {}", from, to.map(x => x.email).join(', ') + (cc.length ? Sx('SayCopied08v6', " (copied: {})", cc.map(x => x.email).join(', ')) : ''), subject),
+          shows: [{ path: subject, what: thread ? 'reply' : 'new', lines: [Sx('SayTo4fg5', "To: {}", to.map(named).join(', ')), ...(cc.length ? [Sx('SayCopied3gcc', "Copied: {}", cc.map(named).join(', '))] : []), Sx('SaySubject55q4', "Subject: {}", subject), '', ...body.split('\n')] }] };
       },
       run: async (client, w) => {
         const lines = ['To: ' + w.to.map(head1).join(', '), ...(w.cc && w.cc.length ? ['Cc: ' + w.cc.map(head1).join(', ')] : []), 'Subject: ' + enc(head1(w.subject)),
@@ -241,13 +241,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
           Buffer.from(String(w.body), 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n')];
         const raw = Buffer.from(lines.join('\r\n'), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sent = await client.send(raw, w.thread || '');
-        return { said: Sx('SayGmailSentItTo1cgq', "Gmail sent it to {}", w.to.map(x => head1(x).replace(/^.*<([^>]+)>$/, '$1')).join(', ')) + (sent && sent.id ? ' (' + String(sent.id) + ')' : '') };
+        return { said: Sx('SayGmailSentItTo1cgq', "{Gmail} sent it to {}", w.to.map(x => head1(x).replace(/^.*<([^>]+)>$/, '$1')).join(', ')) + (sent && sent.id ? ' (' + String(sent.id) + ')' : '') };
       } }];
   // what the model is told the connection holds: the mailbox it is
-  const holds = async client => { const p = await client.profile(); return ['the mailbox ' + String((p && p.emailAddress) || '')]; };
+  const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
-  return { born: 'GoogleWorkspace', who: 'Gmail', skill: 'WorkInGmail', asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
-    get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In Google Cloud, inside your Workspace organization: make a project, switch the Gmail API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at Google as the mailbox."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, skill: 'WorkInGmail', asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
+    get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.thread = thread;
 module.exports.addresses = addresses;

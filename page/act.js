@@ -1,6 +1,6 @@
   async function websiteAsk() {
     const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
-      + fl('wsdomain', Tx('SayYourDomain', "Your domain"), '<input class="field" id="wsdomain" name="domain" placeholder="' + Hx('SayExampleCom8car', "example.com") + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
+      + fl('wsdomain', Tx('SayYourDomain', "Your {domain}"), '<input class="field" id="wsdomain" name="domain" placeholder="' + Hx('SayExampleCom8car', "example.com") + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
       + '<div id="wshow"></div></div>' + dlgEnd(Tx('SayNext', "Next")), { website: '1' });
     return d;
   }
@@ -14,8 +14,8 @@
     if (!r || (!r.ok && !r.token)) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (r.website && r.website === r.domain && r.by) { $('dlg').close(); toast(Tx('SayIsVerified5qmm', "{} is verified", r.domain)); return render(); }
     f.dataset.step = 'check'; btn.textContent = Tx('SayCheckNow', "Check now"); f.domain.readOnly = true;
-    how.innerHTML = '<p>' + Hx('SayDoOneOfTheseTwoOnThenPressCheckNow38dg', "Do one of these two on {}, then press Check now.", '<b>' + esc(r.domain) + '</b>') + '</p>'
-      + '<p class="wsopt"><b>' + Hx('SayADNSRecord4lzq', "A DNS record") + '</b><span class="dim">' + Hx('SayAddATXTRecordToTheDomainWithThisValue3t9w', "Add a TXT record to the domain with this value:") + '</span><code class="wscode" data-copy="' + esc(r.token) + '">' + esc(r.token) + '</code></p>'
+    how.innerHTML = '<p>' + Hx('SayDoOneOfTheseTwoOnThenPressCheckNow38dg', "Do one of these two on {}, then press {[Check now]}.", '<b>' + esc(r.domain) + '</b>') + '</p>'
+      + '<p class="wsopt"><b>' + Hx('SayADNSRecord4lzq', "A DNS record") + '</b><span class="dim">' + Hx('SayAddATXTRecordToTheDomainWithThisValue3t9w', "Add a TXT record to the {domain} with this value:") + '</span><code class="wscode" data-copy="' + esc(r.token) + '">' + esc(r.token) + '</code></p>'
       + '<p class="wsopt"><b>' + Hx('SayOrAFile', "Or a file") + '</b><span class="dim">' + Hx('SayPutATextFileWithThatSameLineAt2lbk', "Put a text file with that same line at:") + '</span><code class="wscode" data-copy="' + esc(r.file) + '">' + esc(r.file) + '</code></p>';
     if (check) sayIn(f, r.error || Tx('SayNotFoundYet', "Not found yet"));
   });
@@ -95,7 +95,7 @@
           : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
             + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
-              l.hidden ? Hx('SayAPrivateValueItIsNotShownOrChangedHere0adi', "A private value: it is not shown or changed here.") : l.kept ? Hx('SayKeptInTheServersSettingsNotOnTheLedger5q4s', "Kept in the server's settings, not on the {ledger}.") : '')
+              l.hidden ? Hx('SayAPrivateValueItIsNotShownOrChangedHere0adi', "{A private value}: it is not shown or changed here.") : l.kept ? Hx('SayKeptInTheServersSettingsNotOnTheLedger5q4s', "Kept in the server's settings, not on the {ledger}.") : '')
             + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Hx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
           + dpHtml(ed.profile, c.open)
           + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
@@ -112,7 +112,7 @@
       if (!r) return toast(Tx('SayIsAlreadyGone81f1', "{} is already gone", (user ? '@' + c.user : '#' + c.post)));
       if (!r.may) return dialog(entry.name, coverIcon(entry.cover, LACKS[does]), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
       return dialog(entry.name, coverIcon(entry.cover, LACKS[does]),
-        '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The site stops showing it. The {ledger} keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "{link}") : ' ' + Hx('SayLinks2zy6', "{links}"))) + (r.ofType ? Hx('SayItsPlaceAboveAndUnderOtherSourcesWhatTiesItT5f35', ": its place above and under other {sources}, what ties it to {notes}, and every {link} of its type") : user ? Hx('SayItsPlaceAboveAndUnderOtherSourcesAndWhatTies1no2', ": its place above and under other {sources}, and what ties it to {notes}") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
+        '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The {site} stops showing it. The {ledger} keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "{link}") : ' ' + Hx('SayLinks2zy6', "{links}"))) + (r.ofType ? Hx('SayItsPlaceAboveAndUnderOtherSourcesWhatTiesItT5f35', ": its place above and under other {sources}, what ties it to {notes}, and every {link} of its type") : user ? Hx('SayItsPlaceAboveAndUnderOtherSourcesAndWhatTies1no2', ": its place above and under other {sources}, and what ties it to {notes}") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
         + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
         + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }

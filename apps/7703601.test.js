@@ -94,7 +94,7 @@ t('what is needed: a space of theirs, a Genie property, a delivery the form offe
   await refused(app().a.add('site', ME, { ...good, space: 'Empty' }), /space/);
   await refused(app().a.add('site', ME, { ...good, space: 'MENCH' }), /space/);
   assert.deepStrictEqual((await app().a.spacesOf(ME)).map(p => p.handle), ['SuperhostManagement'], 'a space with no Genie property is not offered');
-  await refused(app().a.add('site', ME, { ...good, listing: 'NotGenie' }), /property/);
+  await refused(app().a.add('site', ME, { ...good, listing: 'NotGenie' }), /a listing from the list/);
   await refused(app().a.add('site', ME, { ...good, delivery: 'SupplyPillows' }), /delivered/);
   await refused(app().a.add('site', ME, { ...good, items: {} }), /at least one item/);
   await refused(app().a.add('site', ME, { ...good, items: { SupplyPillows: 1.5 } }), /whole number/);

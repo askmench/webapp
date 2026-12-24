@@ -533,7 +533,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!spec || spec.as !== 'field' || !list || !objKind) return { why: 'missing' };
     const marks = await marksOf(list, conn), mark = marks.find(r => markOf(r.value).id === String(field));
     if (!mark) return { why: 'missing' };
-    const from = N(mark.id), m = markOf(mark.value), name = whole(String(m.name || mark.name || mark.handle).replace(/\s+/g, ' ').trim().slice(0, 80)).trim() || 'Field';
+    const from = N(mark.id), m = markOf(mark.value), name = whole(String(m.name || mark.name || mark.handle).replace(/\s+/g, ' ').trim().slice(0, 80)).trim() || Sx('SayField', "Field");
     let target = 0;
     if (to !== 'new') {
       target = N(to);
@@ -940,7 +940,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // `k` is which part it is, from 1; `head` the first part's post, which a later part answers.
   function postLines(c, born, rec, s, k, body, blind, head) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), lines = [];
-    lines.push((oneLine(rec.title, 160) || spec.one()) + (k > 1 ? ', part ' + k : ''));
+    const title = oneLine(rec.title, 160) || spec.one(); lines.push(k > 1 ? Sx('SayPart499w', "{}, part {}", title, k) : title);
     // it names its connection, and nothing else of whose it is: the connection is what sits under its site, its company and
     // its member. Limited to the connection's own user, which is what keeps it to them, and who is under that user reads it
     lines.push(';@' + c.by);
@@ -971,7 +971,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = Sx('SayTasks5z3d', "{} {Tasks}", whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)));
-      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} a PMS {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
+      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} {a PMS} {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
       const placing = sited(c, [id]);
       await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
       return id;
@@ -1136,7 +1136,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const side = m.side === 'in' || m.side === 'note' ? m.side : 'out';
     let body = inert(m.text).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     if (!body) return null;
-    if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n(the message goes on: it is longer than a note holds)';
+    if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n' + Sx('SayTheMessageGoesOnItIsLongerThanANoteHolds553c', "(the {message} goes on: it is longer than {a note} holds)");
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
     // (`lines`: what the post of this one message references besides, each "@handle words": who asked an AI for it and what the answer took. Given by this server's own code alone)

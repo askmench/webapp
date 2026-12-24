@@ -26,12 +26,12 @@ const REASONS = {
   lock: 'it can only hide more: what is private is said by @PrivateValues'
 };
 const ACCEPTED = {
-  own: ['/^(0|none)$/i', '/server (\\w+)/', '/\\{\\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse)\\}\\}/g', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(words|say)\\.js$/',
+  own: ['/^(0|none)$/i', '/\\{\\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse|home|menu)\\}\\}/g', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(words|say)\\.js$/',
     '/^summary:/', '/^translation:([a-z-]{2,8}):/', '/^(anyone|confirmed|near):(Listings|Reservations)$/', '/^chat:([a-f0-9]{12})$/', '/^genie:(read|sent|auto|dismissed):(\\d+)$/', '/^thread:(\\d+)$/', '/^@?personal$/i', '/^last (\\d{1,4})$/', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/^(yes|true|1)$/i',                                       // as the import writes a yes
-    '/^updating (@\\S+(?: @\\S+)*)$/', '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
+    '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
   born: ['/^hiddenapps?$/', '/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/'],
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
   sent: ['/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/', '/licen[cs]|permit|regulat|registr|complian|legal/i', '/^(PAID|MARKED_AS_PAID)$/', '/REFUND/', '/\\.(dns-parking|hostinger)\\.com$/', '/flags|symbols/i', '/skin tone/', '/smileys/i',

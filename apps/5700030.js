@@ -63,7 +63,7 @@ const enc = encodeURIComponent;
 /* ---------- Render's answers, in the one shape (apps/3900164.pmsmodel.js) ---------- */
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
 const when = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : undefined; };
-const TYPES = { web_service: 'Web service', static_site: 'Static site', private_service: 'Private service', background_worker: 'Background worker', cron_job: 'Cron job' };
+const typeOf = t => ({ web_service: () => Sx('SayWebService', "Web service"), static_site: () => Sx('SayStaticSite', "Static site"), private_service: () => Sx('SayPrivateService', "Private service"), background_worker: () => Sx('SayBackgroundWorker', "Background worker"), cron_job: () => Sx('SayCronJob', "Cron job") }[t] || (() => ''))();
 // The repository a service is built from, as its owner and its name: never the whole address, which may carry a token.
 const repoOf = url => { const m = /^(?:https?:\/\/|ssh:\/\/|git@)?(?:[^/@\s]+@)?(?:github\.com|gitlab\.com|bitbucket\.org)[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(String(url || '').trim()); return m ? m[1] + '/' + m[2] : undefined; };
 // One service as Render gives it, alone or beside its cursor in a list.
@@ -72,7 +72,7 @@ function service(s) {
   if (!s || typeof s !== 'object' || !text(s.id)) return null;
   const d = s.serviceDetails && typeof s.serviceDetails === 'object' ? s.serviceDetails : {};
   return { id: String(s.id).trim(), at: { id: String(s.id).trim(), owner: text(s.ownerId) || '' }, name: text(s.name) || String(s.id).trim(),
-    fields: { Title: text(s.name), ServiceType: TYPES[s.type] || text(s.type), ServicePlan: text(d.plan), Region: text(d.region), Runtime: text(d.runtime) || text(d.env),
+    fields: { Title: text(s.name), ServiceType: typeOf(s.type) || text(s.type), ServicePlan: text(d.plan), Region: text(d.region), Runtime: text(d.runtime) || text(d.env),
       WebAddress: text(d.url) && /^https:\/\/[^\s]+$/.test(d.url.trim()) ? d.url.trim() : undefined, Repository: repoOf(s.repo), Branch: text(s.branch),
       AutoDeploy: s.autoDeploy === 'yes' ? 'Yes' : s.autoDeploy === 'no' ? 'No' : undefined, Active: s.suspended === 'suspended' ? 'No' : s.suspended === 'not_suspended' ? 'Yes' : undefined,
       CreatedAt: when(s.createdAt), UpdatedAt: when(s.updatedAt) }, options: {}, links: {} };
@@ -107,7 +107,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
-  const looksRight = c => /^rnd_[A-Za-z0-9_-]{16,200}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeARenderAPIKeyItStartsWith7wl5', "That does not look like a Render API key: it starts with rnd_");
+  const looksRight = c => /^rnd_[A-Za-z0-9_-]{16,200}$/.test(String(c.apiKey || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeARenderAPIKeyItStartsWith7wl5', "That does not look like {a Render} API key: it starts with rnd_");
   // The key is what Render takes on every request: nothing is exchanged for it, and it does not run out until it is revoked there.
   const issue = async c => ({ token: String(c.apiKey).trim(), until: now() + 3650 * 86400000 });
 
@@ -124,17 +124,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
         try { await lane.enter(); res = await ask(base + path, { method, headers: { authorization: 'Bearer ' + key, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // a change that got no answer is not sent a second time: Render may have taken it
-        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayRenderDidNotAnswer', "Render did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status >= 200 && res.status < 300) { if (!got.trim()) return null; try { return JSON.parse(got); } catch (e) { if (method !== 'GET') return null; throw new PmsError(Sx('SayRenderAnsweredWithSomethingThatIsNotJSON8bv2', "Render answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
+        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayRenderDidNotAnswer', "{Render} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (res.status >= 200 && res.status < 300) { if (!got.trim()) return null; try { return JSON.parse(got); } catch (e) { if (method !== 'GET') return null; throw new PmsError(Sx('SayRenderAnsweredWithSomethingThatIsNotJSON8bv2', "{Render} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 429) {
           const s = N(res.headers.get('retry-after')) || N(res.headers.get('ratelimit-reset'));
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, s > 0 ? s : 5 * attempt) * 1000);
-          if (attempt >= 5 || method !== 'GET') throw new PmsError(Sx('SayRenderKeptRefusingForBeingAskedTooOften', "Render kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
+          if (attempt >= 5 || method !== 'GET') throw new PmsError(Sx('SayRenderKeptRefusingForBeingAskedTooOften', "{Render} kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
           continue;
         }
         if (res.status >= 500 && method === 'GET' && attempt < 3) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayRenderDidNotAcceptThisAPIKeyMakeANewOneInThe30hj', "Render did not accept this API key. Make a new one in the Render Dashboard, under Account Settings, API Keys") : Sx('SayRenderDoesNotLetThisAPIKeyDoThat5uf9', "Render does not let this API key do that"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
-        throw new PmsError(Sx('SayRenderAnswered0bry', "Render answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status, said: key ? saidBy(got).split(key).join('…') : saidBy(got) });      // its own words, and never the key, should it ever repeat
+        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayRenderDidNotAcceptThisAPIKeyMakeANewOneInThe30hj', "{Render} did not accept this API key. Make a new one in the {Render} Dashboard, under Account Settings, API Keys") : Sx('SayRenderDoesNotLetThisAPIKeyDoThat5uf9', "{Render} does not let this API key do that"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
+        throw new PmsError(Sx('SayRenderAnswered0bry', "{Render} answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status, said: key ? saidBy(got).split(key).join('…') : saidBy(got) });      // its own words, and never the key, should it ever repeat
       }
     }
     // Every page of a list, a hundred at a time, up to `most` of them.
@@ -190,7 +190,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   // Which account the key opens: the workspaces its maker belongs to. It is known by the first of them, and called what they are called.
   async function account(client) {
     const all = (await client.owners()).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    if (!all.length) throw new PmsError(Sx('SayRenderDidNotSayWhichTeamThisKeyOpens', "Render did not say which team this key opens"), { kind: 'error' });
+    if (!all.length) throw new PmsError(Sx('SayRenderDidNotSayWhichTeamThisKeyOpens', "{Render} did not say which team this key opens"), { kind: 'error' });
     return { id: String(all[0].id), name: all.map(o => text(o.name)).filter(Boolean).slice(0, 3).join(', ') || String(all[0].id), email: text(all[0].email) || '', raw: { workspaces: all.length, type: text(all[0].type) || '' } };
   }
 
@@ -232,27 +232,27 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
           : text(s.branch) ? (clear ? Sx('SayDeployFromTheNewestCommitOfBuildingWithoutTh42r8', "Deploy {} from the newest commit of {}, building without the cache", s.name, s.branch) : Sx('SayDeployFromTheNewestCommitOf1kca', "Deploy {} from the newest commit of {}", s.name, s.branch))
           : clear ? Sx('SayDeployAsItStandsBuildingWithoutTheCache7ref', "Deploy {} as it stands, building without the cache", s.name) : Sx('SayDeployAsItStands6pan', "Deploy {} as it stands", s.name);
         return { on: s.name, with: { id: s.id, commit, clear }, says }; },
-      run: async (client, w) => { const d = deploy(await client.deploy(w.id, { clearCache: w.clear ? 'clear' : 'do_not_clear', ...(w.commit ? { commitId: w.commit } : {}) })); return { said: d ? Sx('SayRenderStartedDeploy9o75', "Render started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderQueuedTheDeploy', "Render queued the deploy") }; } },
+      run: async (client, w) => { const d = deploy(await client.deploy(w.id, { clearCache: w.clear ? 'clear' : 'do_not_clear', ...(w.commit ? { commitId: w.commit } : {}) })); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderQueuedTheDeploy', "{Render} queued the deploy") }; } },
     { key: 'restart', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); return { on: s.name, with: { id: s.id }, says: Sx('SayRestart6i9d', "Restart {}", s.name) }; },
-      run: async (client, w) => { await client.restart(w.id); return { said: Sx('SayRenderIsRestartingIt', "Render is restarting it") }; } },
+      run: async (client, w) => { await client.restart(w.id); return { said: Sx('SayRenderIsRestartingIt', "{Render} is restarting it") }; } },
     { key: 'rollback', kind: 'PMSServices', changes: true, takes: ['service', 'deploy'], plan: async (client, given) => { const s = await found(client, given), d = (await client.deploys(s.id, 50)).find(x => x.id === String(given.deploy || '').trim());
         if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
         return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayRollBackToDeploy6r2e', "Roll {} back to deploy {} ({})", s.name, d.id, [d.commit.slice(0, 7), d.message, d.created.slice(0, 10)].filter(Boolean).join(', ') || d.status) }; },
-      run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "Render started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderIsRollingItBack', "Render is rolling it back") }; } },
+      run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderIsRollingItBack', "{Render} is rolling it back") }; } },
     { key: 'cancel_deploy', kind: 'PMSServices', changes: true, takes: ['service', 'deploy?'], plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
         if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
         if (DONE.has(d.status)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
         return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayCancelDeployOfWhichIsUnderWay7h14', "Cancel deploy {} of {}, which is under way", d.id, s.name) }; },
-      run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "Render says the deploy is {}", d.status || 'canceled') : Sx('SayRenderCancelledTheDeploy', "Render cancelled the deploy") }; } },
+      run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "{Render} says the deploy is {}", d.status || 'canceled') : Sx('SayRenderCancelledTheDeploy', "{Render} cancelled the deploy") }; } },
     { key: 'suspend', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },
-      run: async (client, w) => { await client.suspend(w.id); return { said: Sx('SayRenderIsSuspendingIt', "Render is suspending it") }; } },
+      run: async (client, w) => { await client.suspend(w.id); return { said: Sx('SayRenderIsSuspendingIt', "{Render} is suspending it") }; } },
     { key: 'resume', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended !== 'suspended') throw new PmsError(Sx('SayIsNotSuspended3kxu', "{} is not suspended", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SayResume423h', "Resume {}", s.name) }; },
-      run: async (client, w) => { await client.resume(w.id); return { said: Sx('SayRenderIsResumingIt', "Render is resuming it") }; } }];
+      run: async (client, w) => { await client.resume(w.id); return { said: Sx('SayRenderIsResumingIt', "{Render} is resuming it") }; } }];
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
-  const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? 'suspended' : '', t.repository ? 'built from ' + t.repository + (t.branch ? ' ' + t.branch : '') : ''].filter(Boolean).join(', ') + ')'; });
+  const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? Sx('SaySuspended890p', "suspended") : '', t.repository ? Sx('SayBuiltFrom345y', "built from {}", t.repository + (t.branch ? ' ' + t.branch : '')) : ''].filter(Boolean).join(', ') + ')'; });
 
-  return { born: 'Render', who: 'Render', skill: 'WorkInRender', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
-    get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the Render Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: Render shows it once. It opens every team you belong to. Connecting changes nothing at Render."); } };      // read when it is said, never at load
+  return { born: 'Render', get who() { return Sx('SayRender', "{Render}"); }, skill: 'WorkInRender', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
+    get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the {Render} Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: {Render} shows it once. It opens every team you belong to. Connecting changes nothing at {Render}."); } };      // read when it is said, never at load
 };
 module.exports.service = service;
 module.exports.deploy = deploy;

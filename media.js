@@ -171,9 +171,9 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
             if (!ext) return fail(new Refuse(Sx('SayThatIsNotAFileAnAIServiceExportsAZipOrAJson3ep3', "That is not a file an AI service exports: a .zip or a .json")));
           } else if (head.length >= 12) {
             ext = sniff(head);
-            if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this site takes"))); }
+            if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this {site} takes"))); }
             if (ext === 'heic') return fail(new Refuse(Sx('SayThatIsAHEICOrAVIFPictureWhichBrowsersDoNotSh02r9', "That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG")));
-            if (!ext) return fail(new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakesJPEGPNGG4ff2', "That is not a photo or a video this site takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM")));
+            if (!ext) return fail(new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakesJPEGPNGG4ff2', "That is not a photo or a video this {site} takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM")));
             limit = LIMIT[KINDS[ext][0]];
           }
         }
@@ -214,7 +214,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   async function takeBytes(bytes, base, sealing) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     const ext = sniff(bytes.subarray(0, 16));
-    if (!ext || ext === 'heic') throw new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakes', "That is not a photo or a video this site takes"));
+    if (!ext || ext === 'heic') throw new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakes', "That is not a photo or a video this {site} takes"));
     if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse(Sx('SayThatFileIsTooLarge', "That file is too large"), 413);
     const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex'));
     await fs.promises.writeFile(tmp, bytes, { mode: 0o600 });

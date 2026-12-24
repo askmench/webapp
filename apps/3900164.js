@@ -244,7 +244,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const usersSaid = async list => { const ids = [...new Set(list.map(N).filter(Boolean))]; return new Map((ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }])); };
   // A site as the page names it: its user's handle, name and cover, and the address it answers at.
   // As the ledger names it, with the address the ledger gives it; the site a request came in on stands in when the ledger has no such site.
-  const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: 'another site', cover: '', host: '' }; };
+  const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: Sx('SayAnotherSite12vb', "another {site}"), cover: '', host: '' }; };
   const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none
     const [l] = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} AND value IS NOT NULL ORDER BY id + 0 DESC LIMIT 1`, [field, conn.id, INCLUDE]);
     return l ? { link: N(l.id), text: l.value } : null;
@@ -500,9 +500,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // one account of a PMS, one connection for a member: found by the blind index, among the connections still on the list
       const [had] = await run(`SELECT c.handle, (SELECT bc.domain FROM mench.chains bc WHERE bc.id = c.id) AS site FROM mench.links a JOIN mench.users c ON c.id = a.user_out AND c.creator = $3
         WHERE a.user_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $5 AND l.user_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections]);
-      if (had) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
+      if (had) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs794r', "This {} account is already connected, as {}", pms.name, await onSite(had, site)));
       const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt558m', "A {} account connected to Mench. What it imports is written as this {source}.", pms.name) });
+      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt558m', "A {} account connected to {Mench}. What it imports is written as this {source}.", pms.name) });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
@@ -525,8 +525,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: made.handle, name, pms: pms.handle, account: oneLine(account.name, 120), reads: true, site: site.handle, company: company.handle, run: brief(run) };
   }
 
-  // ", on Talk To Genie" when a connection found belongs to another site than the one asked on.
-  const onSite = async (had, site) => N(had.site) && N(had.site) !== site.id ? ', on ' + (await siteSaid(N(had.site))).name : '';
+  // "@Host, on Talk To Genie": a connection that was found, and its site where that is another than the one asked on
+  const onSite = async (had, site) => N(had.site) && N(had.site) !== site.id ? Sx('SayOn6ctw', "@{}, on {}", had.handle, (await siteSaid(N(had.site))).name) : '@' + had.handle;
   // Connect a PMS this code cannot read from yet: what was typed is kept on a new connection, exactly as it is for one
   // that can, and nothing is sent anywhere. It is not tried with the PMS, so it has no token and no account, and it is
   // not previewed or imported until that PMS's adapter is written; then its credentials are what the adapter uses.
@@ -542,11 +542,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         : await run(`SELECT c.handle, (SELECT bc.domain FROM mench.chains bc WHERE bc.id = c.id) AS site FROM mench.links p JOIN mench.users c ON c.id = p.user_out AND c.creator = $2
         WHERE p.user_in = $1 AND p.type = $3 AND ${LIVE('p')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $4 AND l.user_out = c.id AND l.type = $3 AND ${LIVE('l')})
           AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = ANY($5::bigint[]) AND a.user_out = c.id AND a.type = $3 AND ${LIVE('a')}) LIMIT 1`, [pms.id, me.id, INCLUDE, at.pmsconnections, pms.asks.map(a => a.id)]);
-      if (had && (!first || pms.asks.every(x => x.optional))) throw new Say(Sx('SayYouHaveAlreadyAskedForAs9npj', "You have already asked for {}, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
+      if (had && (!first || pms.asks.every(x => x.optional))) throw new Say(Sx('SayYouHaveAlreadyAskedForAs9kco', "You have already asked for {}, as {}", pms.name, await onSite(had, site)));
       // (an app signed in to at its maker may open several accounts with one client ID and secret, a mailbox each: there, the account the sign-in opens is what must not be connected twice, and oauthBack looks at that)
-      if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs3j3q', "These {} {credentials} are already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
+      if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs9wbk', "These {} {credentials} are already connected, as {}", pms.name, await onSite(had, site)));
       const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt558m', "A {} account connected to Mench. What it imports is written as this {source}.", pms.name) });
+      const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt558m', "A {} account connected to {Mench}. What it imports is written as this {source}.", pms.name) });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
@@ -571,7 +571,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // (the task carries the two choices, as a poll carries its options; each administrator is emailed as it is written
   // (`tell.requested`, the server's); being given the task is their notification. What they choose is read by decide(),
   // below)
-  const CHOICES = ['Yes, approve', 'No, decline'];
+  const choices = () => [Sx('SayYesApprove18ta', "Yes, approve"), Sx('SayNoDecline49v4', "No, decline")];
   async function review(site, me, at, pms, kept, company, creds, body) {
     if (!task || !at.connectorrequests || pms.asked || reviewing.has(pms.id)) return {};
     reviewing.add(pms.id);
@@ -587,11 +587,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const text = [Sx('SayApproveTheConnectorFor61br', "Approve the {connector} for {}?", pms.name), '',
         Sx('SayAskedForAsForItIsTheFirstRequestForAndNothin4gk9', "@{} asked for @{} as @{}, for @{}. It is the first request for {}, and nothing is read from it yet.", me.handle, pms.handle, kept.connection, company.handle, pms.name),
         ...(need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", need)] : []),
-        gave.length ? Sx('SayWhatTheyEnteredKeptAsPrivateValuesOnTheConne4yh4', "What they entered: {} (kept as private values on the {connection}).", gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+        gave.length ? Sx('SayWhatTheyEnteredKeptAsPrivateValuesOnTheConne4yh4', "What they entered: {} (kept as {private values} on the {connection}).", gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
         ...(left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", left.join(', '))] : []),
-        Sx('SayChooseYesToHaveItsConnectorBuiltSoThatThisCo1ldk', "Choose Yes to have its {connector} built, so that this {connection} and the next ones start working. Choose No to decline it."), '',
+        Sx('SayChooseYesToHaveItsConnectorBuiltSoThatThisCo1ldk', "Choose {Yes} to have its {connector} built, so that this {connection} and the next ones start working. Choose {No} to decline it."), '',
         '@' + list.handle, ...people.map(p => '_@' + p.handle), '@DueDate ' + dayFor(body.day)].join('\n');
-      const done = await task(site, me, { text, private: true }, { options: CHOICES });
+      const done = await task(site, me, { text, private: true }, { options: choices() });
       // a request made again after one was declined starts over: the app is no longer among the declined
       await write(async run => {
         await add(run, site, me.id, INCLUDE, { user_in: at.connectorrequests, user_out: pms.id, value: '#' + done.hashtag });
@@ -619,11 +619,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // the choice as it stands: the option this administrator picked, the first of the task's two being Yes
     const [p] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tagOf]);
     if (!p) return null;
-    const options = await q(`SELECT o.id, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [p.id, NEXT]);
+    const options = await q(`SELECT o.id FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [p.id, NEXT]);
     const [pick] = await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[]) ORDER BY id + 0 DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
     if (!pick) return null;
-    const said = String((options.find(o => String(o.id) === String(pick.post_out)) || {}).body || '').split('\n')[0].trim().toLowerCase();
-    const yes = said === CHOICES[0].toLowerCase() ? true : said === CHOICES[1].toLowerCase() ? false : String(options[0] && options[0].id) === String(pick.post_out);      // by its words, or by its place: Yes is the first
+    const yes = String(options[0] && options[0].id) === String(pick.post_out);      // by its place: Yes is the first
     const [app] = await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [appId]);
     if (!app) return null;
     let wrote = false;
@@ -676,7 +675,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // The same for a connection that was made and never signed in to, or whose sign-in its maker stopped taking.
   async function signin(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
-    if (me.viaKey) throw new Refuse(Sx('SayAMailboxIsSignedInToByAMemberSignedInOnTheSi88y5', "A mailbox is signed in to by {a member} signed in on the site"));
+    if (me.viaKey) throw new Refuse(Sx('SayAMailboxIsSignedInToByAMemberSignedInOnTheSi88y5', "A mailbox is signed in to by {a member} signed in on the {site}"));
     if (!conn.pms || !conn.pms.adapter || !conn.pms.adapter.signin) throw new Say(Sx('SayThisConnectionIsNotOneThatIsSignedInTo', "This {connection} is not one that is signed in to"));
     const was = await openOf(q, conn, at.pmsaccount);      // signed in before: its maker is told which account, so that one is offered
     return { ok: true, connection: conn.handle, signin: conn.pms.adapter.signin.url(await credsOf(conn), returnTo(body.origin), await stateFor(at, conn.id, me, body.origin), was ? was.text.split('\n')[0] : '') };
@@ -697,7 +696,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), back = (ok, say, handle = '') => { if (me && me.id) { if (cameBack.size > 5000) cameBack.clear(); cameBack.set(me.id, { ok, say: String(say), connection: handle, at: now() }); } return { ok, say, connection: handle }; };
     const st = await stateOf(at, query.state);
     if (!st) return back(false, Sx('SayThatSignInCouldNotBeFollowedBackToAConnectio292b', "That sign-in could not be followed back to {a connection}, or took more than a quarter of an hour. Start it again from the {connection}"));
-    if (!me || me.id !== N(st.m) || me.viaKey) return back(false, Sx('SaySignInToMenchAsTheMemberWhoMadeTheConnection55lw', "Sign in to Mench as the {member} who made the {connection}, then start the sign-in again"));
+    if (!me || me.id !== N(st.m) || me.viaKey) return back(false, Sx('SaySignInToMenchAsTheMemberWhoMadeTheConnection55lw', "Sign in to {Mench} as the {member} who made the {connection}, then start the sign-in again"));
     const conn = await connById(at, st.c);
     if (!conn || conn.creator !== me.id || !conn.pms || !conn.pms.adapter || !conn.pms.adapter.signin) return back(false, Sx('SayThatConnectionIsNoLongerThere', "That {connection} is no longer there"));
     if (query.error || !query.code) return back(false, Sx('SayTheSignInWasNotFinishedAtTheConnectionIsKept9erl', "The sign-in was not finished at {}. The {connection} is kept: sign in from its line when you are ready", conn.pms.name), conn.handle);
@@ -712,7 +711,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     let kept = null; try { kept = had ? JSON.parse(had.text) : null; } catch (e) { kept = null; }
     const refresh = got.refresh || (kept && kept.r) || '';
     // (an app whose token does not run out gives none to renew it with: `lasts` says its sign-in is kept as it is, for as long as its maker takes it)
-    if (!refresh && !adapter.signin.lasts) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your Google account, take this application's access away, then sign in again", conn.pms.name), conn.handle);
+    if (!refresh && !adapter.signin.lasts) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your {Google} account, take this application's access away, then sign in again", conn.pms.name), conn.handle);
     const k = await keys(), blind = sitekey.blind(k, at.pmsaccount, conn.pms.id + ':' + account.id);
     try {
       await write(async run => {
@@ -845,13 +844,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   /* ---------- the preview ---------- */
   const brief = r => r ? { what: r.what, how: r.how || undefined, state: r.state, started: r.started, finished: r.finished || null, done: r.kinds.filter(k => k.state !== 'waiting' && k.state !== 'reading').length, of: r.kinds.length, requests: r.requests, chains: r.chains || 0,
     stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
-  const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The PMS kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The PMS did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The PMS no longer accepts this {connection}") };      // each read when it is said, so it follows the ledger
+  const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The {PMS} kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The {PMS} did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The {PMS} no longer accepts this {connection}") };      // each read when it is said, so it follows the ledger
   // what an import creates is placed under its connection alone; the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
   const NEEDS = () => Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the {space} this {connection} imports for first");
   async function preview(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
-    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s PMS cannot be asked yet"));
+    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
     if (!conn.company) throw new Say(NEEDS());
     const had = runs.get(conn.id);
     if (had && had.state === 'running') { if (had.what === 'import') throw new Say(Sx('SayAnImportIsUnderWayAPreviewCanFollowIt1c0q', "An import is under way. A preview can follow it")); return { ok: true, connection: conn.handle, run: brief(had) }; }
@@ -893,7 +892,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
               k.est = { users: 0, posts: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
               const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
-              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisSpaceCanBeMatchedYetImp8bo4', "No PMS {connection} of this {space} can be matched yet: import its PMS first, then preview again")
+              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisSpaceCanBeMatchedYetImp8bo4', "No {PMS} {connection} of this {space} can be matched yet: import its {PMS} first, then preview again")
                 : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnTheLedger9jg7', "None of the {} is {a listing} already on the {ledger}", k.total)
                   : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnTheLedgerThrough8np5', "1 of {} is {a listing} already on the {ledger}, through {}", k.total, through.join(', '))
                   : Sx('SayOfAreListingsAlreadyOnTheLedgerThrough7mjb', "{} of {} are {listings} already on the {ledger}, through {}", fit.matched, k.total, through.join(', ')))
@@ -934,7 +933,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // kinds: [the handles left ticked] }
   async function importNow(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
-    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s PMS cannot be asked yet"));
+    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? Sx('SayAnImportIsAlreadyUnderWay', "An import is already under way") : Sx('SayWaitForThePreviewToFinishFirst', "Wait for the preview to finish first"));
     if (changing.has(conn.id)) throw new Say(Sx('SayAChangeOfItsSettingsIsBeingSentRightNowTryAg4rh2', "A change of its settings is being sent right now. Try again in a moment"));
@@ -986,7 +985,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const u = named.find(x => x.born === k.born.toLowerCase()), hit = typed.find(([h]) => h === k.born.toLowerCase() || (u && h === String(u.handle).toLowerCase()));
       if (!hit) { if (every) out.set(k.born, 'none'); continue; }
       if (!PERMS.includes(hit[1])) throw new Say(Sx('SaySayWhatItMayDoWithNoneReadOrReadAndWrite2nm7', "Say what it may do with {}: none, read, or read and write", u ? u.name || u.handle : k.born));
-      if (hit[1] === 'write' && !mayChange(pms.adapter, k.born)) throw new Say(Sx('SayCannotBeChangedAtFromMenchYetChooseReadOrNon9jtp', "{} cannot be changed at {} from Mench yet: choose Read or None for it", u ? u.name || u.handle : k.born, pms.name));
+      if (hit[1] === 'write' && !mayChange(pms.adapter, k.born)) throw new Say(Sx('SayCannotBeChangedAtFromMenchYetChooseReadOrNon9jtp', "{} cannot be changed at {} from {Mench} yet: choose {Read} or {None} for it", u ? u.name || u.handle : k.born, pms.name));
       out.set(k.born, hit[1]);
     }
     return out;
@@ -1007,8 +1006,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A kind newly given to read is brought in at once; one taken away is left as it stands on the ledger and no longer read or sent.
   async function permit(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
-    if (me.viaKey) throw new Refuse(Sx('SayWhatAConnectionMayReadAndChangeIsSaidByAMemb3i5c', "What {a connection} may read and change is said by {a member} signed in on the site, not through a key"));
-    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s PMS cannot be asked yet"));
+    if (me.viaKey) throw new Refuse(Sx('SayWhatAConnectionMayReadAndChangeIsSaidByAMemb3i5c', "What {a connection} may read and change is said by {a member} signed in on the {site}, not through a key"));
+    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
     if (optionsOf(at).size < 3) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     const want = await wanted(at, conn.pms, body.set);
     if (!want.size) throw new Say(Sx('SaySayWhatItMayDoNoneReadOrReadAndWrite4e0m', "Say what it may do: none, read, or read and write"));
@@ -1075,7 +1074,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // answers now by each of its routes, what the ledger holds, and which of the two differ. Reads only; `fix` writes the listing
   // again from what the PMS answered, as a call from the PMS about it would.
   async function auditCustom(site, me, handle, fix = false) {
-    if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteToCompareAListingWithItsPMS3hyu', "Sign in on the site to compare {a listing} with its PMS"));
+    if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteToCompareAListingWithItsPMS3hyu', "Sign in on the {site} to compare {a listing} with its {PMS}"));
     const at = await ids(), all = await pmss(at), [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').trim().slice(0, 80)]);
     if (!u) throw new Say(Sx('SayNotFound', "Not found"));
     const keepers = new Set((await engine.keepers(u.id, 'Listings')).map(N)), out = [];
@@ -1118,9 +1117,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function customFields(site, me, handle) {
     if (!String(handle || '').trim()) return customFieldsAll(site, me);
     const { at, conn } = await mine(me, handle), adapter = conn.pms && conn.pms.adapter;
-    if (!adapter) throw new Say(Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s PMS cannot be asked yet"));
+    if (!adapter) throw new Say(Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
     const kinds = offers(adapter).filter(k => (M.KINDS[k.born] || {}).as === 'field');
-    if (!kinds.length) throw new Say(Sx('SayHasNoCustomFieldsToMap92of', "{} has no custom fields to map", conn.pms.name));
+    if (!kinds.length) throw new Say(Sx('SayHasNoCustomFieldsToMap92of', "{} has no {custom fields} to map", conn.pms.name));
     const perms = await permsOf(at, conn), named = await kindsNamed(at), all = await pmss(at), others = new Map((await connectionsOf(me, at, all)).map(c => [N(c.id), c]));
     const out = [];
     for (const k of [...kinds].sort((a, b) => (a.born === 'ReservationCustomFields' ? 0 : 1) - (b.born === 'ReservationCustomFields' ? 0 : 1))) {      // bookings first, as he named them
@@ -1164,7 +1163,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // body: { connection, kind: ReservationCustomFields | ListingCustomFields, field: its id at the PMS, to: a field user's handle, or 'new' }
   async function mapCustom(site, me, body) {
     const { conn } = await mine(me, body.connection);
-    if (me.viaKey) throw new Refuse(Sx('SayCustomFieldsAreMappedByAMemberSignedInOnTheS8ikb', "Custom fields are mapped by {a member} signed in on the site, not through a key"));
+    if (me.viaKey) throw new Refuse(Sx('SayCustomFieldsAreMappedByAMemberSignedInOnTheS8ikb', "{Custom fields} are mapped by {a member} signed in on the {site}, not through a key"));
     if (N(conn.creator) !== N(me.id)) throw new Refuse(Sx('SayOnlyTheMemberWhoMadeMapsItsFields33la', "Only the {member} who made {} maps its fields", conn.name));
     const born = String(body.kind || ''), spec = M.KINDS[born];
     if (!spec || spec.as !== 'field' || !conn.pms || !conn.pms.adapter || !offers(conn.pms.adapter).some(k => k.born === born)) throw new Say(Sx('SayChooseReservationOrListingFields', "Choose {reservation} or {listing} fields"));
@@ -1191,13 +1190,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // Update: what changed in the PMS since the last import, for the same kinds, without a preview.
   async function update(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
-    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s PMS cannot be asked yet"));
+    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow', "It is being brought in right now") : Sx('SayWaitForThePreviewToFinishFirst', "Wait for the preview to finish first"));
     if (changing.has(conn.id)) throw new Say(Sx('SayAChangeOfItsSettingsIsBeingSentRightNowTryAg4rh2', "A change of its settings is being sent right now. Try again in a moment"));
     if (!conn.company) throw new Say(NEEDS());
     const { kinds, perms } = await lastKinds(at, conn);
-    if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something Read under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
+    if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something {Read} under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
     if (conn.pms.adapter.signin && !(await openOf(q, conn, at.pmsaccount))) throw new Say(Sx('SaySignInAtFirst2dq2', "Sign in at {} first", conn.pms.name));
     if (!starts(me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
     // pressed Sync: every kind it reads, now. The clock then counts from here, so the same kinds are not read again a minute
@@ -1224,16 +1223,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
       if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
       if (!why && !starts(me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
-      if (why) { out.push({ handle: conn.handle, started: false, said: '@' + conn.handle + ' was not updated: ' + why }); continue; }
+      if (why) { out.push({ handle: conn.handle, started: false, said: Sx('SayWasNotUpdated20pc', "@{} was not updated: {}", conn.handle, why) }); continue; }
       let sentFirst = { sent: 0, waiting: 0 }; try { sentFirst = await sendWaiting(conn.id); } catch (e) { /* said by the clock's own try */ }
       // how it ended is told in words and in numbers: the loop's view says what was added or changed, or nothing (apps/3904406.js)
       begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async (told, ran) => {
         const n = key => N(told[key]) || 0, bad = told.kinds.filter(k => k.state !== 'done').map(k => k.born);
-        if (done) await done(conn.handle, '@' + conn.handle + ' ' + (told.state === 'done' ? 'updated' : told.state) + ': ' + n('made') + ' new, ' + n('changed') + ' changed' + (n('gone') ? ', ' + n('gone') + ' gone' : '') + (n('failed') ? ', ' + n('failed') + ' not written' : '')
-          + ', ' + n('chains') + ' chains, ' + n('requests') + ' requests' + (bad.length ? '. Not finished: ' + bad.slice(0, 6).join(', ') : ''),
+        const did = [Sx('SayNew704c', "{} new", n('made')), Sx('SayChanged1gge', "{} changed", n('changed')), n('gone') && Sx('SayGone6yhr', "{} gone", n('gone')), n('failed') && Sx('SayNotWritten34we', "{} not written", n('failed')), Sx('SayChains1gay', "{} {chains}", n('chains')), Sx('SayRequests7fy5', "{} requests", n('requests'))].filter(Boolean).join(', ') + (bad.length ? Sx('SayNotFinished4esg', ". Not finished: {}", bad.slice(0, 6).join(', ')) : '');
+        if (done) await done(conn.handle, told.state === 'done' ? Sx('SayUpdated6pr4', "@{} updated: {}", conn.handle, did) : Sx('SayWasNotUpdatedToTheEnd343d', "@{} was not updated to the end: {}", conn.handle, did),
           { state: told.state, made: n('made'), changed: n('changed'), gone: n('gone'), posts: n('posts'), failed: n('failed'), chains: n('chains'), bad, error: told.state === 'failed' && ran && ran.error ? String(ran.error) : '' });
       }, from);
-      out.push({ handle: conn.handle, started: true, sent: N(sentFirst.sent) || 0, waiting: N(sentFirst.waiting) || 0, said: (sentFirst.sent || sentFirst.waiting ? sentFirst.sent + ' changes sent to @' + conn.handle + (sentFirst.waiting ? ', ' + sentFirst.waiting + ' still waiting' : '') + ', ' : '') + 'updating @' + conn.handle });
+      out.push({ handle: conn.handle, started: true, sent: N(sentFirst.sent) || 0, waiting: N(sentFirst.waiting) || 0, said: [sentFirst.sent || sentFirst.waiting ? Sx('SayChangesSentTo18n9', "{} changes sent to @{}", sentFirst.sent, conn.handle) : '', sentFirst.waiting ? Sx('SayStillWaiting2si9', "{} still waiting", sentFirst.waiting) : '', Sx('SayUpdating7mfq', "updating @{}", conn.handle)].filter(Boolean).join(', ') });
     }
     return out;
   }
@@ -1675,7 +1674,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const f of tool.fields) {
       const v = body.set[f.key];
       if (v === undefined || v === null || v === '') continue;
-      if (f.is === 'flag') { if (![true, false, 'Yes', 'No'].includes(v)) throw new Say(Sx('SayIsYesOrNo8u5s', "{} is Yes or No", (word$(f.key).name))); want[f.key] = v === true || v === 'Yes'; }
+      if (f.is === 'flag') { if (![true, false, 'Yes', 'No'].includes(v)) throw new Say(Sx('SayIsYesOrNo8u5s', "{} is {Yes} or {No}", (word$(f.key).name))); want[f.key] = v === true || v === 'Yes'; }
       else { const n = typeof v === 'number' ? v : /^\d{1,7}(\.\d{1,2})?$/.test(String(v).trim()) ? N(String(v).trim()) : NaN; if (!Number.isFinite(n) || n <= 0 || n > 9999999) throw new Say(Sx('SayIsAPriceAboveZeroSuchAs180Or179507fsr', "{} is a price above zero, such as 180 or 179.50", (word$(f.key).name))); want[f.key] = Math.round(n * 100) / 100; }
     }
     const review = tool.fields.filter(f => want[f.key] !== undefined && shown(want[f.key]) !== shown(rec.fields[f.key])).map(f => ({ ...word$(f.key), from: shown(rec.fields[f.key]), to: shown(want[f.key]) }));
@@ -1683,7 +1682,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (wrong) throw new Say(wrong);
     if (body.confirmed !== true) return { ...base, review };
     // sending it: an administrator, on the site, to what was shown
-    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the site, not through a key"));
+    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the {site}, not through a key"));
     { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", conn.pms.name)); }
     if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only {an administrator} sends a change to {}", conn.pms.name));
     if (!review.length) throw new Say(Sx('SayNothingWouldChangeAlreadyHoldsThis5eo7', "Nothing would change: {} already holds this", conn.pms.name));
@@ -1706,7 +1705,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const took = [], kept = [];
       for (const c of review) { const has = after ? shown(after.fields[c.key]) : ''; (after && has === c.to ? took : kept).push({ ...c, holds: has }); }
       // the approval, on the ledger as the administrator's own link: what changed, and what was asked for and not taken
-      const lines = [...took.map(c => c.name + ': ' + (c.from || 'nothing') + ' → ' + c.to), ...kept.map(c => c.name + ': ' + c.to + ' was asked for' + (after ? ', and ' + conn.pms.name + ' holds ' + (c.holds || 'nothing') : ', and ' + conn.pms.name + ' could not be read afterwards'))];
+      const lines = [...took.map(c => c.name + ': ' + (c.from || Sx('SayNothing4bon', "nothing")) + ' → ' + c.to), ...kept.map(c => after ? Sx('SayWasAskedForAndHolds8brw', "{}: {} was asked for, and {} holds {}", c.name, c.to, conn.pms.name, c.holds || Sx('SayNothing4bon', "nothing")) : Sx('SayWasAskedForAndCouldNotBeReadAfterwards8pmj', "{}: {} was asked for, and {} could not be read afterwards", c.name, c.to, conn.pms.name))];
       await write(async run => { await add(run, own, me.id, INCLUDE, { user_in: at.pmspricechanges, user_out: held.obj, value: (lines.join('\n')) }); });
       let chains = 0;
       if (after) {
@@ -1795,16 +1794,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
   const fitsPms = (f, name, v) => {
-    if (v === '') return f.must ? name + ' cannot be left empty' : '';
-    if (f.is === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? '' : name + ' is a time of day, such as 16:00';
-    if (f.is === 'whole') return /^\d{1,5}$/.test(v) ? '' : name + ' is a whole number';
-    if (f.is === 'number') return /^\d{1,7}(\.\d{1,2})?$/.test(v) ? '' : name + ' is a number, such as 120 or 119.50';
-    return v.length > 4000 ? name + ' is 4,000 characters at most' : '';
+    if (v === '') return f.must ? Sx('SayCannotBeLeftEmpty7qsc', "{} cannot be left empty", name) : '';
+    if (f.is === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? '' : Sx('SayIsATimeOfDaySuchAs16006i5s', "{} is a time of day, such as 16:00", name);
+    if (f.is === 'whole') return /^\d{1,5}$/.test(v) ? '' : Sx('SayIsAWholeNumber8te6', "{} is a whole number", name);
+    if (f.is === 'number') return /^\d{1,7}(\.\d{1,2})?$/.test(v) ? '' : Sx('SayIsANumberSuchAs120Or119504fhk', "{} is a number, such as 120 or 119.50", name);
+    return v.length > 4000 ? Sx('SayIs4000CharactersAtMost5400', "{} is 4,000 characters at most", name) : '';
   };
   // Inside the transaction that saves the user (profiles.js save): list = [{ field: a field's id, name, to }]. Gives the chains written.
   // `part`: a part of the record's kind that the change is of (PMSLicenses on a listing), sent and read back as that part
   async function record(run, site, me, objId, list, part = '') {
-    if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What a PMS keeps is changed by {a member} signed in on the site, not through a key"));
+    if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What {a PMS} keeps is changed by {a member} signed in on the {site}, not through a key"));
     const at = await ids(), whole = await engine.bornOf(objId), born = part && M.KINDS[part] && M.KINDS[part].as === 'part' && M.KINDS[part].of === whole ? part : part ? '' : whole;
     if (!born || !at.pmschanges || !(await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
     const all = await pmss(at), keep = await engine.keepers(objId, whole), conn = (await connectionsOf(me, at, all)).find(c => keep.includes(c.id) && c.company);
@@ -2031,17 +2030,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const { at, conn, own } = await mine(me, body.connection), hk = conn.pms && conn.pms.adapter && conn.pms.adapter.hooks, poll = conn.pms && conn.pms.adapter && conn.pms.adapter.poll;
     if (poll && !hk) {      // a mailbox: asked once a minute for new mail while this link stands (tick)
       if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
-      if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the site"));
+      if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the {site}"));
       const had = await openOf(q, conn, at.pmswebhook), on = body.on !== false;
       if (on && !had) await write(async run => { await add(run, own, me.id, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, value: (JSON.stringify({ poll: true })) }); });
       if (!on && had) await write(run => add(run, own, me.id, VOID, { voids: had.link }));
       if (on !== !!had) { moved(); log('[pms] member ' + me.id + ' switched live updates ' + (on ? 'on' : 'off') + ' for connection ' + conn.id); }
       return { ok: true, connection: conn.handle, live: on };
     }
-    if (!hk) throw new Say(conn.pms ? Sx('SayCannotCallMenchYet3xht', "{} cannot call Mench yet", conn.pms.name) : Sx('SayThisAppCannotCallMenchYet6n1c', "This {app} cannot call Mench yet"));
+    if (!hk) throw new Say(conn.pms ? Sx('SayCannotCallMenchYet3xht', "{} cannot call {Mench} yet", conn.pms.name) : Sx('SayThisAppCannotCallMenchYet6n1c', "This {app} cannot call {Mench} yet"));
     if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     if (!conn.company) throw new Say(NEEDS);
-    if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the site"));
+    if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the {site}"));
     const had = await openOf(q, conn, at.pmswebhook), said = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
     let client; try { client = await clientOf(own, me, at, conn); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; }
     if (body.on === false) {
@@ -2417,7 +2416,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // Synchronize: every license read again now, through each of the member's own connections that reads them (a light read:
   // a few requests for all the listings). One under way already is left to finish. Gives { started, busy, off }.
   async function licenseSync(site, me) {
-    if (!me || me.viaKey) throw new Refuse(Sx('SayLicensesAreSynchronizedByAMemberSignedInOnTh9par', "{Licenses} are synchronized by {a member} signed in on the site, not through a key"));
+    if (!me || me.viaKey) throw new Refuse(Sx('SayLicensesAreSynchronizedByAMemberSignedInOnTh9par', "{Licenses} are synchronized by {a member} signed in on the {site}, not through a key"));
     const at = await ids(), all = await pmss(at), out = { started: [], busy: [], off: [] };
     if (!(await allowed(me, at))) return out;
     for (const conn of await connectionsOf(me, at, all)) {

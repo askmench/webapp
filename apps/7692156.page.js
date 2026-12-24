@@ -21,13 +21,13 @@
   const cfShown = r => r.fields.map((f, i) => i).filter(i => cf.empty || r.fields[i].n);
   function cfBar(r) {
     const full = r.fields.filter(f => f.n).length, none = r.fields.length - full, vals = r.rows.reduce((s, x) => s + x.cells.filter(c => c && !c.up).length, 0);
-    return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} {listings} Genie is on for, and {} custom fields that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
-      + '<small class="dim">' + Hx('SayEachCellBeginsTheNewestValueOnMenchAsBrought3283', "Each cell begins the newest value on Mench, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. A gray one is a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
+    return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} {listings} {Genie} is on for, and {} {custom fields} that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
+      + '<small class="dim">' + Hx('SayEachCellBeginsTheNewestValueOnMenchAsBrought3283', "Each cell begins the newest value on {Mench}, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. A gray one is a room's {multi-unit}'s value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "{Listing} or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the {listings} and their values")) + '"></div>'
       + (none ? '<div class="pfrow"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '') + '</div>';
   }
   function cfGrid(r) {
-    if (!r.fields.length) return empty(Tx('SayNoCustomFieldsYet', "No custom fields yet"), Tx('SayNoneOfYourPMSConnectionsHasBroughtCustomFiel54l7', "None of your PMS {connections} has brought custom fields in. Give its {Listing} {Custom Fields} Read in its settings."));
+    if (!r.fields.length) return empty(Tx('SayNoCustomFieldsYet', "No {custom fields} yet"), Tx('SayNoneOfYourPMSConnectionsHasBroughtCustomFiel54l7', "None of your {PMS} {connections} has brought {custom fields} in. Give its {Listing} {Custom Fields} {Read} in its settings."));
     const cols = cfShown(r), want = low(cf.q).split(/\s+/).filter(Boolean);
     let rows = r.rows.filter(x => !want.length || want.every(w => low([x.t, x.parent, ...cols.map(i => x.cells[i] && x.cells[i].v)].filter(Boolean).join(' ')).includes(w)));
     if (cf.sort >= 0) { const i = cf.sort, val = x => x.cells[i] ? x.cells[i].v : null;
@@ -35,13 +35,13 @@
     const mark = i => cf.sort === i ? '<i class="cford">' + (cf.dir > 0 ? '↑' : '↓') + '</i>' : '';
     const head = '<thead><tr><th scope="col" class="cfl" data-cfsort="-1" title="' + esc(Tx('SayBackToTheListingsOrder0km7', "Back to the {listings}' order")) + '">' + esc(W('Listings')) + ' <small>' + n(rows.length) + '</small></th>'
       // the listing's custom fields at its PMS, a press away
-      + '<th scope="col" class="cfh cfuh" title="' + esc(Tx('SayEachListingsCustomFieldsAtItsPMSOpenedInANew5eee', "Each {listing}'s custom fields at its PMS, opened in a new tab")) + '"><span class="cfv">' + esc(Tx('SayPMSURL6veg', "PMS URL")) + '</span></th>'
+      + '<th scope="col" class="cfh cfuh" title="' + esc(Tx('SayEachListingsCustomFieldsAtItsPMSOpenedInANew5eee', "Each {listing}'s {custom fields} at its {PMS}, opened in a new tab")) + '"><span class="cfv">' + esc(Tx('SayPMSURL6veg', "{PMS} URL")) + '</span></th>'
       + cols.map(i => { const f = r.fields[i]; return '<th scope="col" class="cfh" data-cfsort="' + i + '" title="' + esc([f.name, Tx('SayListings8f6b', "{} {listings}", n(f.n)), '@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfv">' + esc(f.name) + ' <small>' + n(f.n) + '</small>' + mark(i) + '</span></th>'; }).join('') + '</tr></thead>';
     const cell = (x, i) => { const c = x.cells[i];
       if (!c) return '<td class="cfc none"></td>';
       return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><span class="cfpv">' + esc([...(cfLine(c.v)[0] || c.v)].slice(0, 6).join('')) + '</span></td>'; };      // the first few characters, in a very small type
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
-        + (x.pms ? '<td class="cfc cfu"><a href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(x.pms.own ? Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name) : Tx('SayOpenIn0bbd', "Open {} in {}", x.t, x.pms.name)) + '" aria-label="' + esc(Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name)) + '">' + icon('arrow-up-right-from-square') + '</a></td>' : '<td class="cfc none"></td>')
+        + (x.pms ? '<td class="cfc cfu"><a href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(x.pms.own ? Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the {custom fields} of {} in {}", x.t, x.pms.name) : Tx('SayOpenIn0bbd', "Open {} in {}", x.t, x.pms.name)) + '" aria-label="' + esc(Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the {custom fields} of {} in {}", x.t, x.pms.name)) + '">' + icon('arrow-up-right-from-square') + '</a></td>' : '<td class="cfc none"></td>')
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
   }
@@ -66,7 +66,7 @@
     if (!c || !f) { if (tip) tip.hidden = true; return; }
     const th = td.closest('table').querySelector('thead th[data-cfsort="' + i + '"]'); if (th) th.classList.add('hot');
     if (!tip) { tip = document.createElement('div'); tip.id = 'cftip'; tip.className = 'cftip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
-    tip.innerHTML = '<b>' + esc(f.name) + '</b><small>' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayItsMultiUnitsValue6fik', "its multi-unit's value")) : '') + '</small><div class="cftv">' + esc(c.v) + '</div><small>' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + '</small>';
+    tip.innerHTML = '<b>' + esc(f.name) + '</b><small>' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayItsMultiUnitsValue6fik', "its {multi-unit}'s value")) : '') + '</small><div class="cftv">' + esc(c.v) + '</div><small>' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + '</small>';
     tip.hidden = false;
     const b = td.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     let left = b.right + 8, top = b.top - 6;
@@ -84,7 +84,7 @@
     if (!c || !f) return;
     const d = document.createElement('dialog'); d.className = 'dlg cfdlg'; d.setAttribute('aria-label', f.name);
     d.innerHTML = '<div class="sortform"><div class="dhead"><b>' + esc(f.name) + '</b><button type="button" class="tdots" data-close aria-label="' + esc(Tx('SayClose', "Close")) + '">' + icon('times') + '</button></div>'
-      + '<div class="cfwin"><p class="dim">' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayTheValueOfItsMultiUnit8nld', "the value of its multi-unit {}", x.parent)) : '') + '</p><pre class="cfval">' + esc(c.v) + '</pre>'
+      + '<div class="cfwin"><p class="dim">' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayTheValueOfItsMultiUnit8nld', "the value of its {multi-unit} {}", x.parent)) : '') + '</p><pre class="cfval">' + esc(c.v) + '</pre>'
       + '<p class="dim">' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + ' · <a class="u" href="/@' + esc(f.h) + '">@' + esc(f.h) + '</a>' + (f.as.length ? ' · ' + esc(f.as.map(a => a.name ? a.conn + ': ' + a.name : a.conn).join(', ')) : '') + '</p></div>'
       + '<div class="dfoot"><span></span><span><button type="button" class="btn line" data-cfcopy>' + icon('copy') + ' ' + esc(Tx('SayCopy', "Copy")) + '</button> <button type="button" class="btn" data-close>' + esc(Tx('SayDone', "Done")) + '</button></span></div></div>';
     cfTip(null); document.body.appendChild(d); d.showModal();

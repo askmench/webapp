@@ -54,10 +54,10 @@ const stamped = ms => { const d = new Date(N(ms)); return isNaN(d) || !N(ms) ? '
 // name of a channel (whatsapp:+16045551234). Kept as it is; `phoneOf` gives the number in it, when it is one.
 const addr = v => String(v ?? '').replace(/\s+/g, '').slice(0, 80);
 const phoneOf = a => { const s = String(a || '').replace(/^[a-z]+:/i, ''); return /^\+[1-9]\d{6,14}$/.test(s) ? s : ''; };
-const channel = a => /^whatsapp:/i.test(a) ? 'WhatsApp' : /^messenger:/i.test(a) ? 'Messenger' : /^(client|sip):/i.test(a) ? 'App call' : '';
+const channel = a => /^whatsapp:/i.test(a) ? Sx('SayWhatsApp7zy8', "{WhatsApp}") : /^messenger:/i.test(a) ? Sx('SayMessenger', "Messenger") : /^(client|sip):/i.test(a) ? Sx('SayAppCall', "{App} call") : '';
 // Only the name of the server an address points to: never its path, which may carry a key of its own.
 const hostOf = url => { try { return new URL(String(url)).hostname.toLowerCase().slice(0, 120); } catch (e) { return ''; } };
-const lasted = s => { s = Math.max(0, Math.round(N(s) || 0)); return s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s'; };
+const lasted = s => { s = Math.max(0, Math.round(N(s) || 0)); return s >= 3600 ? Sx('SayHMin5qlf', "{} h {} min", Math.floor(s / 3600), Math.floor(s % 3600 / 60)) : s >= 60 ? Sx('SayMinS6f9y', "{} min {} s", Math.floor(s / 60), s % 60) : Sx('SayS4n1c', "{} s", s); };
 const CODE = /^\s*(?:[A-Za-z]{1,3}-)?\d{4,8} is your\b/i;          // a text that opens with a code and says so: "482913 is your sign-in code for Mench"
 // This site's own text with a sign-in code, in the words the ledger has for it today (server.js, loginStart): whoever words it anew hides it as well
 let own = { said: '', re: CODE };
@@ -75,10 +75,10 @@ function number(n) {
   const phone = phoneOf(addr(n.phone_number)) || addr(n.phone_number);
   if (!phone) return null;
   const can = n.capabilities && typeof n.capabilities === 'object' ? n.capabilities : {}, yes = v => v === true || v === 'true';
-  const goes = (url, app, more) => app ? 'A Twilio application' : more ? more : url ? hostOf(url) || 'Another address' : undefined;
+  const goes = (url, app, more) => app ? Sx('SayATwilioApplication4hsb', "{A Twilio} application") : more ? more : url ? hostOf(url) || Sx('SayAnotherAddress', "Another address") : undefined;
   return { id: phone, at: { sid: text(n.sid) || '' }, name: text(n.friendly_name) || phone,
-    fields: { Phone: phone, Nickname: text(n.friendly_name), NumberType: text(n.type), NumberCan: [yes(can.sms) && 'texts', yes(can.mms) && 'picture messages', yes(can.voice) && 'calls'].filter(Boolean).join(', ') || undefined,
-      NumberStatus: text(n.status), TextsGoTo: goes(n.sms_url, text(n.sms_application_sid)), CallsGoTo: goes(n.voice_url, text(n.voice_application_sid), text(n.trunk_sid) ? 'A SIP trunk' : ''),
+    fields: { Phone: phone, Nickname: text(n.friendly_name), NumberType: text(n.type), NumberCan: [yes(can.sms) && Sx('SayTexts5bph', "texts"), yes(can.mms) && Sx('SayPictureMessages1fo5', "picture {messages}"), yes(can.voice) && Sx('SayCalls42c1', "calls")].filter(Boolean).join(', ') || undefined,
+      NumberStatus: text(n.status), TextsGoTo: goes(n.sms_url, text(n.sms_application_sid)), CallsGoTo: goes(n.voice_url, text(n.voice_application_sid), text(n.trunk_sid) ? Sx('SayASIPTrunk0ck1', "A SIP trunk") : ''),
       CreatedAt: when(n.date_created) ? new Date(when(n.date_created)).toISOString() : undefined }, options: {}, links: {} };
 }
 
@@ -126,17 +126,17 @@ function callWords(c) {
 function textOf(m, their, all = false) {
   const inbound = m.direction === 'inbound', at = when(m.date_sent) || when(m.date_created), media = N(m.num_media) || 0, body = String(m.body ?? '').replace(/\r/g, '').trim(), tel = phoneOf(their);
   if (!m.sid || (!inbound && (UNSENT.has(m.status) || (!all && isCode(body))))) return [];
-  const how = channel(their) || (media ? 'Picture message' : 'Text');
+  const how = channel(their) || (media ? Sx('SayPictureMessage', "Picture {message}") : Sx('SayText', "Text"));
   const out = [{ id: String(m.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
-    text: '[' + [stamped(at), inbound ? their : 'To ' + their, how].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (media ? '\n(' + media + (media === 1 ? ' picture or file)' : ' pictures or files)') : '') }];
+    text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), how].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!media ? '' : '\n' + (media === 1 ? Sx('Say1PictureOrFile8qwm', "(1 picture or file)") : Sx('SayPicturesOrFiles3e86', "({} pictures or files)", media))) }];
   if (!inbound && LOST.has(m.status)) out.push({ id: m.sid + ':x', at: at || undefined, side: 'note', from: null, to: [],
-    text: '[' + [stamped(at), 'Twilio', 'Not delivered'].filter(Boolean).join(' · ') + ']\nThis did not reach ' + their + (m.error_code ? ' (Twilio error ' + String(m.error_code).replace(/[^0-9]/g, '').slice(0, 8) + ')' : '') + '.' });
+    text: '[' + [stamped(at), Sx('SayTwilio', "{Twilio}"), Sx('SayNotDelivered', "Not delivered")].filter(Boolean).join(' · ') + ']\n' + (m.error_code ? Sx('SayThisDidNotReachTwilioError13mv', "This did not reach {} ({Twilio} error {}).", their, String(m.error_code).replace(/[^0-9]/g, '').slice(0, 8)) : Sx('SayThisDidNotReach8oc4', "This did not reach {}.", their)) });
   return out;
 }
 function callOf(c, their) {
   const at = when(c.start_time) || when(c.end_time) || when(c.date_created), tel = phoneOf(their), inbound = c.way === 'in';
   return { id: String(c.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
-    text: '[' + [stamped(at), inbound ? their : 'To ' + their, 'Call'].filter(Boolean).join(' · ') + ']\n' + callWords(c) };
+    text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), Sx('SayCall', "Call")].filter(Boolean).join(' · ') + ']\n' + callWords(c) };
 }
 // A thread as gathered, in the one shape a thread is written from. Its id is the pair; its first post keeps the two
 // addresses (private, as every value of a limited post is), which is what an answer from Mench is sent by.
@@ -177,8 +177,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'sid', born: 'TwilioAccountSID' }, { key: 'token', born: 'TwilioAuthToken', secret: true }];
-  const looksRight = c => !/^AC[0-9a-fA-F]{32}$/.test(String(c.sid || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAccountSIDItStarts8k2y', "That does not look like a Twilio Account SID: it starts with AC and is 34 characters long")
-    : !/^[0-9a-zA-Z]{24,64}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAuthToken0j0n', "That does not look like a Twilio Auth Token") : '';
+  const looksRight = c => !/^AC[0-9a-fA-F]{32}$/.test(String(c.sid || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAccountSIDItStarts8k2y', "That does not look like {a Twilio} Account SID: it starts with AC and is 34 characters long")
+    : !/^[0-9a-zA-Z]{24,64}$/.test(String(c.token || '').trim()) ? Sx('SayThatDoesNotLookLikeATwilioAuthToken0j0n', "That does not look like {a Twilio} Auth Token") : '';
   // The pair is what Twilio takes on every request: nothing is exchanged for it, and it does not run out.
   const issue = async c => ({ token: String(c.sid).trim() + ':' + String(c.token).trim(), until: now() + 3650 * 86400000 });
 
@@ -199,17 +199,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
         try { await lane.enter(); res = await ask(url, { method, headers: { authorization: auth, accept: 'application/json', ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) }, body: form ? new URLSearchParams(Object.entries(form).filter(([, v]) => v !== undefined && v !== null)).toString() : undefined, signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // something sent that got no answer is not sent a second time: Twilio may have taken it, and a text would go out twice
-        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayTwilioDidNotAnswer', "Twilio did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status >= 200 && res.status < 300) { if (!got) return null; try { return JSON.parse(got); } catch (e) { throw new PmsError(Sx('SayTwilioAnsweredWithSomethingThatIsNotJSON4htk', "Twilio answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
+        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayTwilioDidNotAnswer', "{Twilio} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (res.status >= 200 && res.status < 300) { if (!got) return null; try { return JSON.parse(got); } catch (e) { throw new PmsError(Sx('SayTwilioAnsweredWithSomethingThatIsNotJSON4htk', "{Twilio} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 429) {
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 2 * attempt) * 1000);
-          if (attempt >= 6) throw new PmsError(Sx('SayTwilioKeptRefusingForBeingAskedTooOften', "Twilio kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
+          if (attempt >= 6) throw new PmsError(Sx('SayTwilioKeptRefusingForBeingAskedTooOften', "{Twilio} kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
           continue;
         }
         if (res.status >= 500 && method === 'GET' && attempt < 3) { await sleep(900 * attempt); continue; }
-        if (res.status === 401) throw new PmsError(Sx('SayTwilioDidNotAcceptThisAccountSIDAndAuthToken74ah', "Twilio did not accept this Account SID and Auth Token. Both are on the account's dashboard in the Twilio Console"), { kind: 'pair', path, status: 401 });
+        if (res.status === 401) throw new PmsError(Sx('SayTwilioDidNotAcceptThisAccountSIDAndAuthToken74ah', "{Twilio} did not accept this Account SID and Auth Token. Both are on the account's dashboard in the {Twilio} Console"), { kind: 'pair', path, status: 401 });
         const told = saidBy(got), clean = s => secret ? s.split(secret).join('…') : s;      // its own words, and never the token, should it ever repeat it
-        throw new PmsError(Sx('SayTwilioAnswered0kha', "Twilio answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 403 ? 'refused' : 'error', path, status: res.status, said: clean(told.said), code: told.code });
+        throw new PmsError(Sx('SayTwilioAnswered0kha', "{Twilio} answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 403 ? 'refused' : 'error', path, status: res.status, said: clean(told.said), code: told.code });
       }
     }
     // A list, a page at a time, for as long as Twilio says there is more and `go` says to go on.
@@ -271,8 +271,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   // Which account the pair opens: its SID is its id, and it is called what Twilio calls it.
   async function account(client) {
     const a = await client.me();
-    if (!a || !a.sid) throw new PmsError(Sx('SayTwilioDidNotSayWhichAccountThisIs', "Twilio did not say which account this is"), { kind: 'error' });
-    if (a.status && a.status !== 'active') throw new PmsError(Sx('SayThisTwilioAccountIsNotActive01se', "This Twilio account is not active ({})", String(a.status).slice(0, 20)), { kind: 'refused' });
+    if (!a || !a.sid) throw new PmsError(Sx('SayTwilioDidNotSayWhichAccountThisIs', "{Twilio} did not say which account this is"), { kind: 'error' });
+    if (a.status && a.status !== 'active') throw new PmsError(Sx('SayThisTwilioAccountIsNotActive01se', "This {Twilio} account is not active ({})", String(a.status).slice(0, 20)), { kind: 'refused' });
     return { id: String(a.sid), name: text(a.friendly_name) || String(a.sid), raw: { type: text(a.type) || '' } };
   }
   const sinceOf = ctx => N(ctx && ctx.since) || now() - 86400000;
@@ -301,8 +301,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   const sends = { PhoneNumbers: true, PMSTexts: true };
   // how often a kind is read whole, in minutes: the texts and calls once a day, since the look every minute is what keeps them current
   const pace = { PMSTexts: 1440 };
-  return { born: 'twilio', who: 'Twilio', asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
-    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the Twilio Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at Twilio. Give Texts & Calls read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to Mench, which you then do number by number."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'twilio', get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
+    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the {Twilio} Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}. Give {Texts & Calls} read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to {Mench}, which you then do number by number."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.number = number;
 module.exports.gather = gather;

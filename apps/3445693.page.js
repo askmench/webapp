@@ -92,7 +92,7 @@
       app: () => r.app ? user(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before {chains} named their {app}, or by the server itself") + '</span> <code class="dim">0</code>',
       ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
-      value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "A private value. It is kept on the {ledger} and is not shown here.") + '</span>'
+      value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "{A private value}. It is kept on the {ledger} and is not shown here.") + '</span>'
         : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
         : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the {chain} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
     };
@@ -142,8 +142,8 @@
       p.app ? ['app', lgName('app') + ': ' + (/^(0|none)$/i.test(p.app) ? Tx('SayNone9j2t', "none") : at('app'))] : null, p.by ? ['by', lgName('by') + ': ' + at('by')] : null, p.up ? ['up', lgName('ui') + ': ' + at('up')] : null, p.down ? ['down', lgName('uo') + ': ' + at('down')] : null,
       p.left ? ['left', lgName('pi') + ': ' + tag('left')] : null, p.right ? ['right', lgName('po') + ': ' + tag('right')] : null,
       p.user ? ['user', W('users') + ': ' + at('user')] : null, p.post ? ['post', W('posts') + ': ' + tag('post')] : null,
-      p.q ? ['q', lgName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', lgName('time') + ' from ' + p.from] : null, p.to ? ['to', lgName('time') + ' to ' + p.to] : null,
-      p.state === 'live' || p.state === 'voided' ? ['state', lgName('voids') + ': ' + (p.state === 'live' ? 'no' : 'yes')] : null, p.at ? ['at', lgName('id') + ' from ' + p.at] : null,
+      p.q ? ['q', lgName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', Tx('SayFrom9g2s', "{} from {}", lgName('time'), p.from)] : null, p.to ? ['to', Tx('SayTo22du', "{} to {}", lgName('time'), p.to)] : null,
+      p.state === 'live' || p.state === 'voided' ? ['state', lgName('voids') + ': ' + (p.state === 'live' ? Tx('SayNo8o11', "no") : Tx('SayYes472m', "yes"))] : null, p.at ? ['at', Tx('SayFrom9g2s', "{} from {}", lgName('id'), p.at)] : null,
       // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
       ...(o.not || []).filter(x => !lg.lists.some(l => l.id === x.id)).map(x => ['not', lgName('type') + ', ' + W('ExcludesAny') + ': ' + (typeName(x.id) === String(x.id) ? x.name : typeName(x.id)), lgWithout(p, x.ref, true)])].filter(Boolean);
     const whole = lg.lists.map(l => { const now = (o.not || []).find(x => x.id === l.id); return chip({ name: W('ExcludesAny') + ': ' + l.name, about: l.about }, lgWithout(p, now ? now.ref : l.id, !!now), !!now); }).join('');
@@ -203,7 +203,7 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only {administrators} see this list. Emails, phone numbers and other private values are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each {chain} carries.") : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only {administrators} see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each {chain} carries.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }

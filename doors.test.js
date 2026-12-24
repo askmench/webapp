@@ -20,7 +20,7 @@ for (const name of ['keys', 'connect', 'vault', 'spaces', 'payroll', 'geniebilli
 for (const name of ['loginas', 'loginas/back', 'fork/make', 'mydata', 'mydata/bring', 'contextserver', 'context', 'aiedit', 'shareresults', 'distill', 'knowledgesources']) assert.strictEqual(all.get(name), 'person', name);
 
 // Who each group lets through
-const shut = new Function('Sx', at('function shut(who, me, req) {', '\nasync function through') + '\nreturn shut;')((handle, text) => text), req = site => ({ headers: site ? { 'sec-fetch-site': site } : {} });
+const shut = new Function('Sx', at('function shut(who, me, req) {', '\nasync function through') + '\nreturn shut;')(require('./say')), req = site => ({ headers: site ? { 'sec-fetch-site': site } : {} });
 const who = { visitor: null, member: { id: 5 }, key: { id: 5, viaKey: 1 }, loop: { id: 5, viaLoop: 1 } }, lets = group => Object.keys(who).filter(w => !shut(group, who[w], req('same-origin')));
 assert.deepStrictEqual(Object.fromEntries(Object.keys(groups).map(g => [g, lets(g).join(' ')])), { anyone: 'visitor member key loop', member: 'member key loop', here: 'member loop', person: 'member' });
 assert.deepStrictEqual(['member', 'here', 'person'].map(g => (shut(g, who.member, req('cross-site')) || [200])[0]), [200, 400, 400], 'a page of another site opens no door that is for this one\'s own pages');

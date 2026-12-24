@@ -57,14 +57,16 @@ const PICTURE = /^\(*\s*(icon|pic|coverIcon|avatar|wsIcon|chkIcon|appHead|head|e
 // the server: what a text is handed to when it answers a person
 // (which of its arguments are words: new Fail(404, "…"), new Refuse("a_code", "…"), fail(400, id, code, "…"), and what a
 // test case found: pass("…"), fail("…"))
-const SAYAT = { Say: [0], Refuse: [0, 1], Fail: [1], PmsError: [0], say: [0], taken: [0], fail: [0, 3], pass: [0], wrong: [1], skip: [1], wall: [1], no: [1], refuse: [1] };
-const SAYTO = /^(error|say|error_description|note|why|message|bad|cols|rows|placeholder)$/;
+const SAYAT = { push: [0], Say: [0], Refuse: [0, 1], Fail: [1], PmsError: [0], say: [0], taken: [0], fail: [0, 3], pass: [0], wrong: [1], skip: [1], wall: [1], no: [1], refuse: [1] };
+const SAYTO = /^(error|say|said|says|asks|mind|label|words|who|name|title|text|about|summary|description|email|error_description|note|why|message|bad|cols|rows|placeholder)$/;
 const ONEWORD = /^(error|cols|rows|placeholder)$/;       // ...and where one word alone is words too
 // ...and what reads like words but is a line of the log, a query or a key, for --loose
 const QUIETFN = new Set(['log', 'error', 'warn', 'info', 'debug', 'line', 'q', 'lq', 'run', 'query', 'Error', 'TypeError', 'RegExp', 'require', 'Sx', 'ok', 'test', 'strictEqual', 'writeHead', 'setHeader', 'createHash', 'createHmac', 'update', 'digest',
   'replace', 'split', 'join', 'startsWith', 'endsWith', 'includes', 'indexOf', 'get', 'set', 'has', 'idOf', 'idsOf', 'pathOf', 'exec', 'match', 'padStart', 'padEnd', 'from', 'toString', 'quiet']);
 // a code, a key or an address is not words: words have a space in them, or a value among them, or are one capitalized word
-const reads = t => { const s = t.replace(/\{\}/g, ' ').trim(); return /[A-Za-z]{2}/.test(s) && !/^[a-z0-9_.:\/-]+$/.test(s) && (/\s/.test(s) || /\{\}/.test(t) || /^[A-Z][a-z]+[.!?]?$/.test(s)); };
+// (nor is a list of keys: "name, says", "AccountEmail Email"; nor a part of a query)
+const QUERY = /\b(IS (NOT )?(NULL|TRUE)|(ANY|ALL|NOT|EXISTS) \(|(ANY|ALL)\(|LIKE)|::[a-z]|\w\.\w+ (=|<|>|<>|>=|<=) |^(<|>|<>|>=|<=) /;
+const reads = t => { const s = t.replace(/\{\}/g, ' ').trim(); return /[A-Za-z]{2}/.test(s) && !/^[a-z0-9_.:\/-]+$/.test(s) && !/^[a-z]+\??(, [a-z]+\??)+$/.test(s) && !QUERY.test(t) && !(/[a-z][A-Z]/.test(s) && /^[A-Z][A-Za-z]+( [A-Z][A-Za-z]+)*$/.test(s)) && (/\s/.test(s) || /\{\}/.test(t) || /^[A-Z][a-z]+[.!?]?$/.test(s)); };
 // a default the code falls back on, not words for a reader
 const NEVER = new Set(['Mench', 'MENCH']);
 // parts of the page whose text is not wrapped here (none today: About's prose is texts like the rest)
@@ -73,14 +75,16 @@ const LATER = [];
 /* ---------- the terms of a text (terms.js) ---------- */
 const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = s => s.slice(s.lastIndexOf(' ') + 1);
 const SAID = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{])(?:an? )?(' + Object.keys(terms.TERMS).flatMap(k => [k, k.slice(0, k.length - lastOf(k).length) + terms.many(lastOf(k))]).sort((a, b) => b.length - a.length).map(escaped).join('|') + ')(?![A-Za-z0-9_/@}]|-[A-Za-z]|\\.[A-Za-z])', 'gi');
+const CALLED = new RegExp('(?<![A-Za-z0-9_@#/.&$\\-’\'{\\[])(?:[Aa]n? )?(' + terms.CALLED.map(escaped).join('|') + ')(?![A-Za-z0-9_/@}\\]]|-[A-Za-z]|\\.[A-Za-z])', 'g');
 // A text with its terms in braces. `sure`: only the words that hardly ever mean anything else
-function mark(text, sure = false) {
-  const shut = [...terms.apart(text), ...[/\{[^{}]*\}/g, /`[^`]*`/g, /https?:\/\/\S+/g].flatMap(re => [...text.matchAll(re)].map(m => [m.index, m.index + m[0].length]))];
-  return text.replace(SAID, (all, word, at) => shut.some(([a, b]) => at < b && at + all.length > a) || /^[A-Z]{2,}$/.test(word) || (sure && terms.OFTEN.has(terms.one(word).toLowerCase())) ? all : '{' + all + '}');
+function braced(text, sure = false) {
+  const outside = (t, re, put) => { const shut = [...terms.apart(t), ...[/\{[^{}]*\}/g, /`[^`]*`/g, /https?:\/\/\S+/g].flatMap(x => [...t.matchAll(x)].map(m => [m.index, m.index + m[0].length]))];
+    return t.replace(re, (all, word, at) => shut.some(([a, b]) => at < b && at + all.length > a) || !put(word) ? all : '{' + all + '}'); };
+  return outside(outside(text, SAID, word => !/^[A-Z]{2,}$/.test(word) && !(sure && terms.OFTEN.has(terms.one(word).toLowerCase()))), CALLED, () => true);
 }
 // what a source's calls say bare that they should not, and the same source with it put right. A call with no handle yet is new
-const bareTerms = src => words.calls(src).filter(c => mark(c.text, true) !== c.text);
-const putTerms = src => src.replace(/\b(Tx|Hx|Mx|Sx)\('([A-Za-z0-9]*)', ("(?:[^"\\\n]|\\.)*")/g, (all, fn, handle, lit) => { let t; try { t = JSON.parse(lit); } catch (e) { return all; } const now = mark(t, !!handle); return now === t ? all : fn + "('" + handle + "', " + JSON.stringify(now); });
+const bareTerms = src => words.calls(src).filter(c => braced(c.text, true) !== c.text);
+const putTerms = src => src.replace(/\b(Tx|Hx|Mx|Sx)\('([A-Za-z0-9]*)', ("(?:[^"\\\n]|\\.)*")/g, (all, fn, handle, lit) => { let t; try { t = JSON.parse(lit); } catch (e) { return all; } const now = braced(t, !!handle); return now === t ? all : fn + "('" + handle + "', " + JSON.stringify(now); });
 
 const calleeName = n => !n ? '' : n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && !n.computed ? n.property.name : '';
 const isHtml = t => /<\/?[a-zA-Z][^<>]*>/.test(t) || /<[a-zA-Z][a-zA-Z0-9]*[\s\u0000]/.test(t) || /^[^<>"]*"[\s\u0000]*[a-z-]+="/.test(t) || /^[^<>]*"?\s*>/.test(t) && /[a-z"\u0000]\s*>/.test(t.slice(0, t.indexOf('>') + 1)) && /^["\s\u0000]/.test(t) || /(^|\s)[a-z-]+="[^"]*$/.test(t) || /^"[\s>]/.test(t) || /^"$/.test(t.trim());
@@ -187,7 +191,7 @@ function plan(src, acorn, opt = {}) {
       let right = pL.kind === 'str' ? ' + ' + pL.quote : pL.kind === 'hole' ? '' : same ? '}' : ' + `';
       if (p0.kind === 'str' && R0 === p0.a) { R0--; left = ''; }                       // the text opens its string: the string's own quote goes with it
       if (pL.kind === 'str' && R1 === pL.b) { R1++; right = ''; }
-      const fn = opt.server ? 'Sx' : mode === 't' ? 'Tx' : markup ? 'Mx' : 'Hx', name = mark(mode === 't' ? said : words.oneLine(said));
+      const fn = opt.server ? 'Sx' : mode === 't' ? 'Tx' : markup ? 'Mx' : 'Hx', name = braced(mode === 't' ? said : words.oneLine(said));
       if (opt.server && !anc.some(n => /Function/.test(n.type))) report.early.push([top.start, name]);      // read once, when the file is loaded: it would never follow the ledger
       const vals = parts.filter(p => p.t === 'val');
       if (call) { R0 = call.start; R1 = call.end; left = right = ''; }      // Sx('', 'Saved ' + n + ' items') becomes Sx('Say…', "Saved {} items", n)
@@ -394,7 +398,7 @@ function wrap(src, acorn = findAcorn(), opt = {}) {
   acorn.parse(code, { ecmaVersion: 'latest', sourceType: opt.module ? 'module' : 'script' });
   return { code, edits, report };
 }
-module.exports = { plan, apply, wrap, findAcorn, looks, reads, mark, bareTerms, putTerms };
+module.exports = { plan, apply, wrap, findAcorn, looks, reads, mark: braced, bareTerms, putTerms };
 
 if (require.main === module) {
   const root = path.join(__dirname, '..'), arg = process.argv[2] || '', only = process.argv[3] || '';
@@ -410,13 +414,14 @@ if (require.main === module) {
   const acorn = findAcorn();
   if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Run `npm install` (it is a development package of this project), or set ACORN to where it is.'); process.exit(2); }
   let bare = 0;
-  if (!arg) for (const { file, src } of files) { const said = bareTerms(src); bare += said.length; if (said.length) console.log(file + ': ' + said.length + ' texts say a term with no braces (`--fix` puts them). The first: ' + mark(said[0].text, true).slice(0, 120)); }
+  if (!arg) for (const { file, src } of files) { const said = bareTerms(src); bare += said.length; if (said.length) console.log(file + ': ' + said.length + ' texts say a term with no braces (`--fix` puts them). The first: ' + braced(said[0].text, true).slice(0, 120)); }
   for (const { file, src, server } of sources) {
     const { code, edits, report } = wrap(src, acorn, { server, module: /^extension\/(?!content)/.test(file) });
     if (arg === '--list') { for (const e of edits) console.log([...at$(file, src, e.at), e.kind, e.fn, e.sink, e.text].join('\t')); continue; }
     if (arg === '--loose') { for (const [at, sink, said] of report.loose) console.log([...at$(file, src, at), sink, said.replace(/\s+/g, ' ').slice(0, 160)].join('\t')); continue; }
     bare += edits.length;
     if (edits.length || !server) console.log(file + ': ' + edits.length + ' texts written bare' + (server ? '' : ': ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them') + '; ' + new Set(edits.map(e => e.text)).size + ' different');
+    bare += report.skipped.length;
     for (const [at, why, said] of report.skipped) console.log('  left as it is, ' + at$(file, src, at).join(' line ') + ': ' + why + ' — ' + String(said).slice(0, 80));
     for (const [at, said] of report.early) console.log('  ' + at$(file, src, at).join(' line ') + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
     if (server && words.calls(code).length && !/require\('\.\.?\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require say.js yet');

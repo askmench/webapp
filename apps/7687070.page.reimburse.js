@@ -13,7 +13,7 @@
       box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your {listings}…") + '</p>';
       const r = await get('/api/payroll?view=form&space=' + encodeURIComponent(space)).catch(() => null);
       if (!r || !r.ok) { box.innerHTML = '<p class="exsay bad pad">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; }
-      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForASpaceYouBelongToWhoseCur9ym0', "A reimbursement is for {a space} you belong to whose currency is set. Ask whoever runs this one to set its currency in {Spaces}.") + '</p>'; return; }
+      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForASpaceYouBelongToWhoseCur9ym0', "{A reimbursement} is for {a space} you belong to whose currency is set. Ask whoever runs this one to set its currency in {Spaces}.") + '</p>'; return; }
       ex.data = r; ex.space = space;
       if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
       if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(space); }, 4000);
@@ -26,14 +26,14 @@
     const cur = r.currency;
     return '<form class="exform" id="exform" novalidate>'
       + '<label class="exf"><span>' + Hx('SayAmount', "Amount") + '</span><span class="examt"><b>' + esc(cur.code) + '</b><input class="field" id="examt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="' + esc(Tx('SayAmountIn894i', "Amount in {}", cur.name)) + '"></span></label>'
-      + '<div class="exf"><label for="exq">' + Hx('SayProperty', "Property") + '</label>'
+      + '<div class="exf"><label for="exq">' + Hx('SayListing', "{Listing}") + '</label>'
         + '<div class="excombo"' + (ex.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="exq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="exlist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
         + '<ul id="exlist" class="exlist" role="listbox" hidden></ul></div>'
         + '<p class="exchosen" id="exchosen"' + (ex.listing ? '' : ' hidden') + '>' + (ex.listing ? exChosen(ex.listing) : '') + '</p></div>'
       + '<label class="exf"><span>' + Hx('SayTitle', "Title") + '</span><input class="field" id="extitle" maxlength="120" autocomplete="off" placeholder="' + esc(Tx('SayWhatItWasForSuchAsCleaningSupplies3mpl', "What it was for, such as cleaning supplies")) + '"></label>'
       + '<div class="exf"><span>' + Hx('SayReceipt', "Receipt") + '</span><div class="exrc" id="exrc">' + exReceipt() + '</div></div>'
       + '<p class="exsay" id="exsay" role="status" hidden></p>'
-      + '<div class="exgo"><button class="btn" type="submit" id="exgo">' + icon('check') + ' ' + Hx('SayAddThisReimbursement', "Add this reimbursement") + '</button><button class="btn line" type="button" data-exclose>' + Hx('SayCancel', "Cancel") + '</button></div></form>';
+      + '<div class="exgo"><button class="btn" type="submit" id="exgo">' + icon('check') + ' ' + Hx('SayAddThisReimbursement', "Add this {reimbursement}") + '</button><button class="btn line" type="button" data-exclose>' + Hx('SayCancel', "Cancel") + '</button></div></form>';
   }
   const exChosen = l => '<span><b>' + esc(l.t) + '</b>' + (l.address ? '<small>' + esc(l.address) + '</small>' : '') + '</span><button type="button" class="btn small line" data-exclear>' + Hx('SayChange', "Change") + '</button>';
   const exReceipt = () => ex.receipt
@@ -52,7 +52,7 @@
     box.hidden = !q.value.trim(); q.setAttribute('aria-expanded', String(!box.hidden));
     ex.hot = found.length ? Math.min(Math.max(ex.hot, 0), found.length - 1) : -1;
     box.innerHTML = found.length ? found.map((l, i) => '<li role="option" id="exo' + i + '" data-exl="' + esc(l.h) + '"' + (i === ex.hot ? ' aria-selected="true" class="hot"' : '') + '><b>' + esc(l.t) + '</b><small>' + esc([l.address, l.parent].filter(Boolean).join(' · ')) + '</small></li>').join('')
-      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} Genie is on for fits") + '</li>';
+      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} {Genie} is on for fits") + '</li>';
     if (ex.hot >= 0) q.setAttribute('aria-activedescendant', 'exo' + ex.hot); else q.removeAttribute('aria-activedescendant');
   }
   function exPick(h) {
@@ -69,7 +69,7 @@
     if (!file) return;
     if (!/^image\//.test(file.type)) return exSay(esc(Tx('SayAReceiptIsAPhotoTakeOneOrChooseAPictureOfIt56b9', "A receipt is a photo: take one, or choose a picture of it")), true);
     const lim = SITE.uploads;
-    if (!lim) return exSay(esc(Tx('SayPhotosCannotBeSentOnThisSiteYet', "Photos cannot be sent on this site yet")), true);
+    if (!lim) return exSay(esc(Tx('SayPhotosCannotBeSentOnThisSiteYet', "Photos cannot be sent on this {site} yet")), true);
     ex.receipt = { url: URL.createObjectURL(file), said: Tx('SayPreparing7yml', "Preparing…") }; $('exrc').innerHTML = exReceipt();
     const blob = await smaller(file);
     if (blob.size > lim.photo) { ex.receipt = null; $('exrc').innerHTML = exReceipt(); return exSay(esc(Tx('SayThatPhotoIsTooLargeUpTo1c1e', "That photo is too large: up to {}", sizeOf(lim.photo))), true); }
@@ -82,14 +82,14 @@
     if (ex.busy) return;
     const r = ex.data, amt = ($('examt') || {}).value || '', title = (($('extitle') || {}).value || '').trim();
     const v = Number(String(amt).replace(/[^0-9.]/g, ''));
-    const miss = !(v > 0) ? Tx('SayWriteTheAmountSuchAs245097r5', "Write the amount, such as 24.50") : !ex.listing ? Tx('SayChooseThePropertyItWasFor', "Choose the property it was for") : !title ? Tx('SayGiveTheReimbursementATitle', "Give the reimbursement a title")
+    const miss = !(v > 0) ? Tx('SayWriteTheAmountSuchAs245097r5', "Write the amount, such as 24.50") : !ex.listing ? Tx('SayChooseTheListingItWasFor', "Choose the {listing} it was for") : !title ? Tx('SayGiveTheReimbursementATitle', "Give the {reimbursement} a title")
       : !ex.receipt ? Tx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt") : !ex.receipt.handle ? Tx('SayWaitForTheReceiptToFinishSending', "Wait for the receipt to finish sending") : '';
     if (miss) return exSay(esc(miss), true);
     ex.busy = true; const go = $('exgo'); if (go) go.disabled = true;
     const done = await post('/api/payroll', { do: 'reimburse', space: r.space, amount: amt, listing: ex.listing.h, title, receipt: ex.receipt.handle }).catch(() => null);
     ex.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return exSay(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true);
-    const said = Tx('SayReimbursementOfAddedFor7nws', "Reimbursement of {} added for {}", gbMoney(done.amount, done.currency), ex.listing.t);
+    const said = Tx('SayReimbursementOfAddedFor7nws', "{Reimbursement} of {} added for {}", gbMoney(done.amount, done.currency), ex.listing.t);
     ex.listing = null; ex.receipt = null; ex.open = false;
     if (/[?&]add=1/.test(location.search)) { const a = new URLSearchParams(location.search); a.delete('add'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
     toast(said, '/' + done.hashtag, Tx('SayOpenIt', "Open it"));

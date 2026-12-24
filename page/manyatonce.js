@@ -13,12 +13,12 @@
     let bar = $('selbar');
     // the bar shows only once Mass editor is chosen in the ⋯ of a user or a post
     if (!sel.on || !ME || !ME.admin) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Select many'); document.body.appendChild(bar); }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', Tx('SaySelectMany', "Select many")); document.body.appendChild(bar); }
     document.body.classList.toggle('selecting', sel.on);
     for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); el.classList.toggle('picked', sel.on && !!p && sel.items.has(p.key)); }
     const count = sel.items.size;
     bar.innerHTML = !sel.on ? '<button type="button" class="btn line small" data-sel="on">' + icon('check') + Hx('SaySelect', "Select") + '</button>'
-      : '<b aria-live="polite">' + Hx('SaySelected4dip', "{} selected", n(count)) + '</b><button type="button" class="btn line small" data-sel="all">' + Hx('SayAllOnThisPage', "All on this page") + '</button>'
+      : '<b aria-live="polite">' + Hx('SaySelected4dip', "{} selected", n(count)) + '</b><button type="button" class="btn line small" data-sel="all" data-short="' + Hx('SayAll', "All") + '">' + Hx('SayAllOnThisPage', "All on this page") + '</button>'
         + '<select class="field" id="selact" aria-label="' + Hx('SayWhatToDoWithTheSelected', "What to do with the selected") + '"' + (count ? '' : ' disabled') + '><option value="">' + (count ? Hx('SayChooseWhatToDo075y', "Choose what to do…") : Hx('SayPickRowsFirst', "Pick rows first")) + '</option>'
         + bulkOf().map(a => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('') + '</select>'
         + '<button type="button" class="btn small" data-sel="off">' + Hx('SayDone', "Done") + '</button>';
@@ -38,7 +38,7 @@
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
     if (!p) return;
-    if (sel.kind && sel.kind !== p.kind) return toast(Tx('SayPickOnlyOrPressDoneAndStartAgain3bsd', "Pick {} only, or press Done and start again", sel.kind));
+    if (sel.kind && sel.kind !== p.kind) return toast(Tx('SayPickOnlyOrPressDoneAndStartAgain3bsd', "Pick {} only, or press {[Done]} and start again", sel.kind));
     if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();

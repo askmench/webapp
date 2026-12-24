@@ -1,7 +1,7 @@
   // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
   function limitSay(mark, ref) {
-    const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? 'you (' + ref + ')' : ref;
-    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this {note}, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
+    const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
+    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this {note}, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
       ':@': Tx('SayLockedOnlyPeoplePlacedUnderEverySourceThisNo57zu', "Locked: only people placed under every {source} this {note} names with :@, {} among them, can read it, with its author.", ref),
       ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisNot61td', "Locked against {}: nobody placed under {} can read this {note}.", who, ref),
       '.@': Tx('SayLockedNobodyPlacedUnderAllTheSourcesThisNote05nb', "Locked: nobody placed under all the {sources} this {note} names with .@, {} among them, can read it.", ref),
@@ -142,10 +142,10 @@
   }
   // A walk that is not begun: how many steps it has, and for its writer, who alone is sent them, a press that shows them
   function embSteps(E) {
-    const n0 = E.p.steps, say = n0 === 1 ? Hx('Say1Step0div', "1 step") : Hx('SayStepsOneAtATime52zo', "{} steps, one at a time", n(n0)), key = embKey(E.at, '');
+    const n0 = E.p.steps, say = n0 === 1 ? Hx('Say1Step0div', "1 {step}") : Hx('SayStepsOneAtATime52zo', "{} {steps}, one at a time", n(n0)), key = embKey(E.at, '');
     if (!E.map.size) return '<p class="embst">' + pic('Start', 'play') + ' ' + say + '</p>';
     const open = embStands(key, false);
-    return '<div class="emb steps' + (open ? '' : ' shut') + '" data-emb="' + esc(key) + '"><div class="embh">' + embTurn(E.p.hashtag, !open, open ? Tx('SayHideItsSteps', "Hide its steps") : Tx('SayShowItsSteps', "Show its steps")) + '<p class="embl"><span class="embn">' + say + '</span></p></div>' + (open ? '<div class="embb">' + [...E.map.values()].map(e => embedBlock(e, '', { ...E, how: 'closed' })).join('') + '</div>' : '') + '</div>';
+    return '<div class="emb steps' + (open ? '' : ' shut') + '" data-emb="' + esc(key) + '"><div class="embh">' + embTurn(E.p.hashtag, !open, open ? Tx('SayHideItsSteps', "Hide its {steps}") : Tx('SayShowItsSteps', "Show its {steps}")) + '<p class="embl"><span class="embn">' + say + '</span></p></div>' + (open ? '<div class="embb">' + [...E.map.values()].map(e => embedBlock(e, '', { ...E, how: 'closed' })).join('') + '</div>' : '') + '</div>';
   }
   /* Expand all and Minimize all: one light gray line above the first note inside a note that holds two or more, there once its
      reader has opened or closed one of them. The one that would change nothing is dimmed. */
@@ -259,7 +259,7 @@
     e.preventDefault(); e.stopPropagation(); b.disabled = true;
     const r = await post('/api/ai/again', { post: b.dataset.aiagain }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    if (r.stopped) toast(Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field).replace(/^\. /, ''));
+    if (r.stopped) toast(Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field).replace(/^\. /, ''));
     else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
     render();
   });
@@ -322,7 +322,7 @@
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
   // A workflow (ai.js): under its post, how many steps it has, and for its writer what its latest run came to
-  const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 step") : Hx('SaySteps4j5b', "{} steps", n(p.flow.steps))) + '</span>'
+  const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 {step}") : Hx('SaySteps4j5b', "{} {steps}", n(p.flow.steps))) + '</span>'
     + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your {reply}.") + '</span>' : '') + '</div>';
   // A ranking (rank.js on the server): the things a post asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
@@ -343,7 +343,7 @@
       + (ME ? ' ' + Hx('SayReplyWithLinesOfYourOwnAThingAndItsPlaceAndY5pti', "Reply with lines of your own, a thing and its place, and your order is added.") : '') + '</p></div>';
   };
   function translateAsk(p) {
-    const d = document.createElement('dialog'); d.className = 'sheet trnd'; d.setAttribute('aria-label', 'Translate #' + p.hashtag);
+    const d = document.createElement('dialog'); d.className = 'sheet trnd'; d.setAttribute('aria-label', Tx('SayTranslate647l', "Translate #{}", p.hashtag));
     const have = new Set((p.translations || []).map(t => t.lang.handle)), own = p.lang ? p.lang.handle : 'English', nav = String(navigator.language || 'en').slice(0, 2).toLowerCase();
     const first = (p.tongues.find(x => x.code === nav && x.handle !== own) || p.tongues.find(x => x.handle === (own === 'English' ? 'French' : 'English')) || p.tongues[0]).handle;
     d.innerHTML = '<form novalidate><p class="q">' + Hx('SayTranslate647l', "Translate #{}", esc(p.hashtag)) + '</p>'
@@ -373,7 +373,7 @@
   const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
   const seqBtn = (tag, next, shape) => {
     if (!next) return '';
-    const s = shape || { min: next + 1, max: next + 1, dmin: 0, dmax: 0 }, steps = s.min === s.max ? n(s.min) : n(s.min) + ' to ' + n(s.max), picks = s.dmax ? ', ' + (s.dmin === s.dmax ? n(s.dmin) : n(s.dmin) + ' to ' + n(s.dmax)) + (s.dmax === 1 ? ' choice' : ' choices') : '';
+    const s = shape || { min: next + 1, max: next + 1, dmin: 0, dmax: 0 }, over = (a, b) => a === b ? n(a) : Tx('SayTo22du', "{} to {}", n(a), n(b)), steps = over(s.min, s.max), picks = !s.dmax ? '' : s.dmax === 1 ? Hx('Say1Choice54nz', ", 1 choice") : Hx('SayChoices9flg', ", {} choices", over(s.dmin, s.dmax));
     return '<button type="button" class="actb seq" data-seq="' + esc(tag) + '" aria-label="' + Hx('SayToDiscoverSeeTheTree5gj3', "{} to discover{}. See the tree", '' + steps + (s.max === 1 ? ' ' + Hx('SayIdea6ole', "idea") : ' ' + Hx('SayIdeas3rh0', "ideas")), '' + picks + (s.more ? Hx('SayAndMore7uc4', ", and more") : '')) + '" title="' + Hx('SayIdeas3coe', "{}: {} ideas", (esc(W('TreeMap'))), steps) + picks + '">' + icon('play') + '<b>' + span(s.min, s.max) + (s.more ? '+' : '') + '</b></button>';
   };
   const seqOf = p => p.starts && p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
@@ -386,7 +386,7 @@
     + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '</div>';
   // a number under a post: a press opens the first eight of what it counts
-  const countOf = (p, what, count, name, tail) => peekBtn({ post: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', n(count) + ' ' + name + '. See who');
+  const countOf = (p, what, count, name, tail) => peekBtn({ post: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
   const ACT_ICON = { like: 'heart', save: 'bookmark' };
   function setPressed(btn, on, count) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');

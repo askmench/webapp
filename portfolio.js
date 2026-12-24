@@ -76,21 +76,20 @@ const totalOf = f => {
                        days before it starts until it ends
    A guest who asked, holds dates or has yet to pay is told the dates they asked about and no more. A status this does not
    know is not confirmed. What is the team's own is never told: cleaning notes, what the host is paid, a listing's notes. */
-const GENIE_SAYS = { Title: 'Listing title', PropertyType: 'Property type', RoomType: 'Room type', City: 'City', State: 'State or province', Country: 'Country', Neighborhood: 'Neighbourhood', Accommodates: 'Sleeps', Bedrooms: 'Bedrooms', Beds: 'Beds', Bathrooms: 'Bathrooms',
-  CheckInTime: 'Check-in time', CheckOutTime: 'Check-out time', MinNights: 'Minimum nights', MaxNights: 'Maximum nights', CancellationPolicy: 'Cancellation policy', Summary: 'Summary', Space: 'The space', GuestAccess: 'Guest access', Transit: 'Getting around', HouseRules: 'House rules', GuestInteraction: 'Interaction with guests' };
-const GENIE_STAY = { ConfirmationCode: 'Confirmation code', CheckInDate: 'Check-in date', CheckOutDate: 'Check-out date', CheckIn: 'Check-in', CheckOut: 'Check-out', Nights: 'Nights', GuestsCount: 'Guests', Adults: 'Adults', Children: 'Children', Infants: 'Infants', Pets: 'Pets',
-  PlannedArrival: 'Planned arrival', PlannedDeparture: 'Planned departure', SpecialRequests: 'Special requests', Currency: 'Currency', AccommodationFare: 'Accommodation fare', CleaningFare: 'Cleaning fee', Subtotal: 'Subtotal', TotalTaxes: 'Taxes', TotalPaid: 'Paid so far', BalanceDue: 'Balance due', FullyPaid: 'Paid in full' };
-const GENIE_ASKED = { CheckInDate: GENIE_STAY.CheckInDate, CheckOutDate: GENIE_STAY.CheckOutDate, Nights: GENIE_STAY.Nights, GuestsCount: GENIE_STAY.GuestsCount };
+// (each by the handle its field was born with: what it is called is the ledger's, `called` below)
+const GENIE_SAYS = 'Title PropertyType RoomType City State Country Neighborhood Accommodates Bedrooms Beds Bathrooms CheckInTime CheckOutTime MinNights MaxNights CancellationPolicy Summary Space GuestAccess Transit HouseRules GuestInteraction'.split(' ');
+const GENIE_STAY = 'ConfirmationCode CheckInDate CheckOutDate CheckIn CheckOut Nights GuestsCount Adults Children Infants Pets PlannedArrival PlannedDeparture SpecialRequests Currency AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue FullyPaid'.split(' ');
+const GENIE_ASKED = ['CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], GENIE_ALSO = ['GuestName', 'ReservationStatus', 'Channels', 'KeyCode', 'Amenities', 'Address', 'CheckInInstructions'];
 const geniePhase = (cin, cout, today) => { if (!cin || !cout || !today) return ''; if (cout < today) return 'after'; if (cin <= today) return 'during'; const soon = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 86400000).toISOString().slice(0, 10); return cin <= soon ? 'soon' : 'before'; };
 const genieNear = phase => phase === 'soon' || phase === 'during';
 // where a booking stands for Genie AI: whether it was confirmed, and where today is in it
 const genieStands = (status, cin, cout, today) => { const booked = standing.wasSure(status); return { booked, phase: booked ? geniePhase(day(cin), day(cout), today) : '' }; };
 // each of these that the object says: a value, or the first option of a choice of that name
-const genieSaid = (f, map, most = 1500, o = {}) => Object.entries(map).map(([k, name]) => [name, String((f || {})[k] ?? ((o || {})[k] || [])[0] ?? '').replace(/\s+\n/g, '\n').trim().slice(0, most)]).filter(x => x[1]);
+const genieSaid = (f, keys, called, most = 1500, o = {}) => keys.map(k => [called(k), String((f || {})[k] ?? ((o || {})[k] || [])[0] ?? '').replace(/\s+\n/g, '\n').trim().slice(0, most)]).filter(x => x[1]);
 // Which more than the store keeps is read of a booking and of its listing, for a booking that stands so: nothing is read
 // that will not be told
-const genieReads = ({ booked = false, phase = '' } = {}) => ({ stay: booked ? [...Object.keys(GENIE_STAY), ...(genieNear(phase) ? ['KeyCode'] : [])] : [],
-  place: [...Object.keys(GENIE_SAYS), ...(booked && phase && phase !== 'after' ? ['PostalCode'] : []), ...(booked && genieNear(phase) ? ['CheckInInstructions'] : [])], options: ['Amenities'] });
+const genieReads = ({ booked = false, phase = '' } = {}) => ({ stay: booked ? [...GENIE_STAY, ...(genieNear(phase) ? ['KeyCode'] : [])] : [],
+  place: [...GENIE_SAYS, ...(booked && phase && phase !== 'after' ? ['PostalCode'] : []), ...(booked && genieNear(phase) ? ['CheckInInstructions'] : [])], options: ['Amenities'] });
 // May a guest whose booking stands so be told what a tier covers? anyone: whoever asks; confirmed: a guest with a confirmed
 // booking, until the stay is over; near: the same, from three days before the stay until it ends. Any other word: nobody.
 const genieMay = (tier, { booked = false, phase = '' } = {}) => tier === 'anyone' || (tier === 'confirmed' && booked && !!phase && phase !== 'after') || (tier === 'near' && booked && genieNear(phase));
@@ -100,24 +99,24 @@ const GENIE_TIERS = ['anyone', 'confirmed', 'near'];
    tiers allow. `also`: what whoever runs the space chose to have told besides (a PMS's custom fields), as
    { place: [{ name, value, tier }], stay: [...] }: each told to whom its tier says.
    { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value]] */
-function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null } = {}) {
+function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null, called = k => k } = {}) {
   const more = (list, at) => (list || []).filter(x => x && GENIE_TIERS.includes(x.tier) && genieMay(x.tier, at) && String(x.name || '').trim() && String(x.value ?? '').trim()).map(x => [String(x.name).replace(/\s+/g, ' ').trim().slice(0, 80), String(x.value).trim().slice(0, 3000)]);
   let stay = null;
   if (bf) {
     const status = String(((bo || {}).ReservationStatus || [])[0] || '').trim(), { booked, phase } = genieStands(status, bf.CheckInDate, bf.CheckOutDate, today), name = String(guest || '').trim();
-    const facts = [['Guest', name], ['Booking status', status], ['Booked through', String(((bo || {}).Channels || [])[0] || '').trim()]].filter(x => x[1]);
-    facts.push(...genieSaid(bf, booked ? GENIE_STAY : GENIE_ASKED, booked ? 600 : 60));
-    if (booked && genieNear(phase) && String(bf.KeyCode || '').trim()) facts.push(['Key code', String(bf.KeyCode).trim().slice(0, 200)]);
+    const facts = [[called('GuestName'), name], [called('ReservationStatus'), status], [called('Channels'), String(((bo || {}).Channels || [])[0] || '').trim()]].filter(x => x[1]);
+    facts.push(...genieSaid(bf, booked ? GENIE_STAY : GENIE_ASKED, called, booked ? 600 : 60));
+    if (booked && genieNear(phase) && String(bf.KeyCode || '').trim()) facts.push([called('KeyCode'), String(bf.KeyCode).trim().slice(0, 200)]);
     facts.push(...more(also && also.stay, { booked, phase }));
     stay = { guest: name, status: low(status), booked, in: day(bf.CheckInDate), out: day(bf.CheckOutDate), phase, facts };
   }
   let place = null;
   if (lf) {
-    place = genieSaid(lf, GENIE_SAYS, 1500, lo);
+    place = genieSaid(lf, GENIE_SAYS, called, 1500, lo);
     const offers = ((lo || {}).Amenities || []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 80);
-    if (offers.length) place.push(['Amenities', offers.join(', ')]);
-    if (stay && stay.booked && stay.phase && stay.phase !== 'after' && String(address || '').trim()) place.push(['Address', String(address).trim().slice(0, 300)]);
-    if (stay && stay.booked && genieNear(stay.phase) && String(lf.CheckInInstructions || '').trim()) place.push(['Check-in instructions', String(lf.CheckInInstructions).trim().slice(0, 3000)]);
+    if (offers.length) place.push([called('Amenities'), offers.join(', ')]);
+    if (stay && stay.booked && stay.phase && stay.phase !== 'after' && String(address || '').trim()) place.push([called('Address'), String(address).trim().slice(0, 300)]);
+    if (stay && stay.booked && genieNear(stay.phase) && String(lf.CheckInInstructions || '').trim()) place.push([called('CheckInInstructions'), String(lf.CheckInInstructions).trim().slice(0, 3000)]);
     place.push(...more(also && also.place, stay || {}));
   }
   return { stay, place };
@@ -538,7 +537,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const lf = l ? { ...(p ? { ...p.f, ...over.f } : {}), ...l.f, ...more.f } : null, lo = l ? { ...(p ? { ...p.o, ...over.o } : {}), ...l.o, ...more.o } : {};
     const guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null, bf = b ? { ...b.f, ...(mine ? mine.f : {}) } : null;
     const said = (list, f) => list.map(x => ({ name: x.name, tier: x.tier, value: (f || {})['@' + N(x.id)] || '' }));
-    const told = genieTold({ lf, lo, bf, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
+    const E = await engine.ids(), idOf = k => N(E.field.get(k) || E.choice.get(k)), names = await peopleById([...GENIE_SAYS, ...GENIE_STAY, ...GENIE_ALSO].map(idOf));
+    const told = genieTold({ called: k => (names.get(idOf(k)) || {}).name || k, lf, lo, bf, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
       address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today, also: { place: said(ofPlace, lf), stay: said(ofStay, bf) } });
     return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), facts: told.place } : null,
       stay: told.stay ? { id: b.id, h: b.handle, ...told.stay } : null, today };
@@ -679,16 +679,16 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // each one it is not on for yet; off voids every link that turned it on, and only once it is confirmed.
   async function setGenie(site, me, body) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect {a PMS} first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const id = await genieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this {ledger} yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "{Genie} is not on this {ledger} yet"));
     const want = new Set((Array.isArray(body.listings) ? body.listings : []).slice(0, 5000).map(h => low(String(h).replace(/^@/, ''))));
     const picked = [...st.objs.values()].filter(o => o.kind === 'Listings' && want.has(low(o.handle)));
     if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAListingYouRead', "None of those is {a listing} you read"));
     (await sets(me, r)).only(picked);
     const on = body.on === true || body.on === 'true';
-    if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffIsConfirmedInASecondStep4ghh', "Turning Genie off is confirmed in a second step"));
+    if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffIsConfirmedInASecondStep4ghh', "Turning {Genie} off is confirmed in a second step"));
     const now = await genieOf(st);
     // a link this member wrote themselves that does not count (they no longer read the listing) is theirs to take away too
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(r => N(r.id));
@@ -750,17 +750,17 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // link from @GenieUserActivated to each one it is not on for yet, off voids every link that turned it on, once confirmed.
   async function setPeopleGenie(site, me, body) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your {connections} brought in nobody yet: connect a PMS first"));
+    if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your {connections} brought in nobody yet: connect {a PMS} first"));
     if (!(await ensure(st, ['people', 'listings', 'bookings'], 60000))) throw new Say(Sx('SayThePeopleAreStillBeingReadTryAgainInAMoment7ymu', "The people are still being read. Try again in a moment"));
     const id = await userGenieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this {ledger} yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "{Genie} is not on this {ledger} yet"));
     const on = body.on === true || body.on === 'true', now = await peopleOn(st);
-    if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning Genie off for people is confirmed in a second step"));
+    if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning {Genie} off for people is confirmed in a second step"));
     let picked;
     if (body.filter && typeof body.filter === 'object') picked = (await peopleFit(r, st, body.filter, now)).list.map(x => x.o);
     else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
-    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff {member}, home owner or vendor you read"));
+    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff {member}, {home owner} or {vendor} you read"));
     (await sets(me, r)).only(picked);
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
@@ -919,10 +919,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   async function reservation(me, handle) {
     const { st } = await begin(me);
-    if (!st) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your {connections} brought in"));
+    if (!st) throw new Say(Sx('SayThatIsNotAReservationYourConnectionsBroughtI48c1', "That is not {a reservation} your {connections} brought in"));
     if (!(await ensure(st, ['listings', 'bookings'], 60000))) return waiting(st);
     const want = low(String(handle || '').replace(/^@/, '')), o = [...st.objs.values()].find(x => x.kind === 'Reservations' && low(x.handle) === want);
-    if (!o) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your {connections} brought in"));
+    if (!o) throw new Say(Sx('SayThatIsNotAReservationYourConnectionsBroughtI48c1', "That is not {a reservation} your {connections} brought in"));
     const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests');
     return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
   }
@@ -1066,7 +1066,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
     if (query.rating) {
       const want = low(String(query.rating).replace(/^#/, '')), i = rows.findIndex(x => low(x.tag) === want);
-      if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not a rating of {a listing} Genie is on for"));
+      if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not {a rating} of {a listing} {Genie} is on for"));
       return { ok: true, tied, window: size, rating: ratingOut(st, rows[i], K, { rank: i + 1, counts: i < size, conns, propOf, full: true }) };
     }
     if (tab === 'ratings') {
@@ -1629,14 +1629,14 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // only: changed at the PMS, then synchronized.
   async function setLicense(site, me, body = {}) {
     const { st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect {a PMS} first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const { props } = propertiesOf(st, await genieOf(st)), o = props.find(x => low(x.handle) === low(String(body.listing || '').replace(/^@/, '')));
-    if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
+    if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} {Genie} is on for that you read"));
     const c = (await licSources(me, [o])).of.get(o.id);
     if (!c) throw new Say(Sx('SayNoneOfYourConnectionsReadsThisListingsLicens65z9', "None of your {connections} reads this {listing}'s {license}"));
     if (!c.can) throw new Say(c.perm === 'none' ? Sx('SayDoesNotReadLicensesGiveItReadInItsSettingsFi1qdt', "{} does not read {licenses}: give it {Read} in its settings first", '@' + c.handle) : c.writes ? Sx('SayOnlyReadsLicensesGiveItReadAndWriteInItsSett7xle', "{} only reads {licenses}: give it {Read and write} in its settings to change one here", '@' + c.handle)
-      : Sx('SayDoesNotTakeAChangeOfALicenseFromMenchChangeI6u1g', "{} does not take a change of {a license} from Mench: change it in {}, then Synchronize", c.pms, c.pms));
+      : Sx('SayDoesNotTakeAChangeOfALicenseFromMenchChangeI6u1g', "{} does not take a change of {a license} from {Mench}: change it in {}, then {[Synchronize]}", c.pms, c.pms));
     const set = {}; for (const [k, v] of Object.entries(body.set && typeof body.set === 'object' ? body.set : {}).slice(0, 12)) if (LIC_PMS.includes(k)) set[k] = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
     const changed = await licensing.change(site, me, o.id, set);
     log('[licenses] member ' + me.id + ' changed the license of listing ' + o.id + ' through @' + c.handle + ': ' + changed + ' chains, waiting to be sent');
@@ -1661,7 +1661,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect {a PMS} first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const K = await chanIds();
     if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "{Channels} cannot be set on this {ledger} yet"));
@@ -1687,7 +1687,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const byHandle = new Map(props.map(p => [low(p.handle), p])), seen = new Set(), todo = [];
       for (const x of list) {
         const o = byHandle.get(low(String((x && x.listing) || '').replace(/^@/, ''))), cid = N(x && x.channel);
-        if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
+        if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} {Genie} is on for that you read"));
         if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
         const key = o.id + '|' + cid; if (seen.has(key)) continue; seen.add(key);
         const had = plan.set.get(key), now = had ? (had.kind === 'na' ? 'na' : 'counts') : 'auto';
@@ -1704,7 +1704,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // A page address given by hand: where the PMS gives none, so the live rating can be read. An empty one takes it back.
     else if (body.do === 'page') {
       const o = props.find(p => low(p.handle) === low(String(body.listing || '').replace(/^@/, ''))), cid = N(body.channel), url = String(body.url || '').trim();
-      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
+      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} {Genie} is on for that you read"));
       if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
       if (url && (!/^https:\/\/[^\s/]+\.[^\s/]+\S*$/.test(url) || url.length > 600)) throw new Say(Sx('SayAPageAddressStartsWithHttpsAndIsOneLine2hz5', "A page address starts with https:// and is one line"));
       may.only([o]);
@@ -1765,9 +1765,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const t of todo) {
       const place = inert(titleOf(t.o) || t.o.handle), chan = inert(t.name), n = t.need;
       const title = n.kind === 'reset' ? Sx('SayNeedsAResetOn5b43', "{} needs a reset on {}", place, chan) : n.kind === 'missing' ? Sx('SayIsNotOn1m1c', "{} is not on {}", place, chan) : n.kind === 'off' ? Sx('SayIsNotLiveOn78tc', "{} is not live on {}", place, chan) : Sx('SayNeedsAttentionOn1i1g', "{} needs attention on {}", place, chan);
-      const why = [n.why === 'inactive' ? Sx('SayItIsInactiveInThePMS7za0', "It is inactive in the PMS.") : n.why === 'unlisted' ? Sx('SayItIsUnlistedInThePMS6jgp', "It is unlisted in the PMS.") : '',
-        n.kind === 'reset' ? Sx('SayItsLiveRatingOnIsBelowResetTheListingThereSo8s3v', "Its live rating on {} is {}%, below {}%: reset the {listing} there, so its rating starts fresh.", chan, n.reset, RESET_BELOW) : '',
-        n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live rating cannot be read: add the address in {Channels}.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
+      const why = [n.why === 'inactive' ? Sx('SayItIsInactiveInThePMS7za0', "It is inactive in the {PMS}.") : n.why === 'unlisted' ? Sx('SayItIsUnlistedInThePMS6jgp', "It is unlisted in the {PMS}.") : '',
+        n.kind === 'reset' ? Sx('SayItsLiveRatingOnIsBelowResetTheListingThereSo8s3v', "Its live {rating} on {} is {}%, below {}%: reset the {listing} there, so its {rating} starts fresh.", chan, n.reset, RESET_BELOW) : '',
+        n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live {rating} cannot be read: add the address in {Channels}.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The {PMS} says {}.", inert(n.pms)) : '',
         n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in {Channels} if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
       const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), '_@' + who.handle].join('\n');
       await tasks.create(site, me, { text, private: true, space: ws, importing: !!me.admin });

@@ -68,7 +68,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   }
   function filterTrend(m, hiddenFrom) {
     const posts = m.posts.filter(x => !hiddenFrom.has(x.by)), score = new Map();
-    for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this site today") : Sx('SayGainingRepliesAndLikesToday', "Gaining {replies} and likes today") });
+    for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this {site} today") : Sx('SayGainingRepliesAndLikesToday', "Gaining {replies} and likes today") });
     return { ids: posts.map(x => x.id), score, tags: m.tags };
   }
   // Which hashtag a member follows each of these posts references: the first, by the order the member followed them

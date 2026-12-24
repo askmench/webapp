@@ -19,7 +19,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/loginas');
     if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "{Login As} is not open to you"), (r && r.error) || '');
-    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another {member}, to try the site as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. {Members} who hold the {superpower} of Ideation are not listed.") + '</p>'
+    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another {member}, to try the {site} as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. {Members} who hold the {superpower} of {Ideation} are not listed.") + '</p>'
       + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" autocomplete="off"></div>'
       + '<div id="laout">' + laList(r) + '</div></div>';
   };

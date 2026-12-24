@@ -39,6 +39,7 @@ const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
 const naming = require('./naming');
+const Sx = require('./say');                                   // what the server says in its own words: each text a user on the ledger
 const { own, aloneIn } = require('./conversation');
 const skill = require('./skills').reads({
   ReadATreeAsDecisions: { needs: 'tree', may: 'count, levels, short, cut, most' },      // (and three lines of #SayWhatAnAICannotSee, which ai.js reads)
@@ -142,12 +143,12 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
       const r = d.rows.get(id), pad = '  '.repeat(depth); if (!r) return; levels = Math.max(levels, depth + 1);
       if (placed.has(id)) return lines.push(pad + place + ' #' + r.hashtag + ': ' + skill.line('SayWhatAnAICannotSee', 'note met again', { place: placed.get(id) }));
       placed.set(id, place);
-      if (!words.has(id)) lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ': ' + skill.line('SayWhatAnAICannotSee', 'note limited'));
+      if (!words.has(id)) lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ': ' + skill.line('SayWhatAnAICannotSee', 'note limited'));
       else {
         ids.push(id);
         const w = words.get(id), take = left > 0 ? w.slice(0, Math.min(MOST.treeEach, left)) : titleOf(w).slice(0, 160), pics = shows.get(id) || []; if (take.length < w.length) short++; left -= take.length;
         for (const f of pics) if (all.length < MOST.treeFiles && !all.some(x => x.handle === f.handle)) all.push(f);
-        lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'note shows', { files: pics.map(f => '@' + f.handle).join(', ') })] : []));
+        lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'note shows', { files: pics.map(f => '@' + f.handle).join(', ') })] : []));
       }
       (d.kids.get(id) || []).forEach((k, i) => walk(k, place + '.' + (i + 1), depth + 1));
     };
