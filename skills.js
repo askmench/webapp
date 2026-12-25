@@ -246,9 +246,15 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   if (!all.length) return { written: [], led: 0 };
   const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...all.map(n => n.by), ...handles].filter(Boolean)), me = { id: (by && at[by.toLowerCase()]) || site.id, admin };
   if (!me.id || (of.length && !at[of[0].toLowerCase()])) return { written: [], led: 0 };
-  // written once, so none is written before an entity that this tray lays itself, and that one of them references, is there
-  const waits = tray.entities.map(s => s.handle).filter(h => handles.includes(h) && !at[h.toLowerCase()]);
-  if (waits.length) { log('nothing is written until the ledger holds ' + waits.map(h => '@' + h).join(', ')); return { written: [], led: 0 }; }
+  // written once, so none is written before an entity that this tray lays itself, and that it references, is there, nor before
+  // one it leads to or names that waits so. The rest are written: one that waits holds nothing else back
+  const lays = new Set(tray.entities.map(s => s.handle.toLowerCase())), unmade = h => lays.has(h.toLowerCase()) && !at[h.toLowerCase()];
+  const refsOf = n => [...of, ...(n.refs || []), ...[...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1])];
+  const held = (n, seen = new Set()) => !seen.has(n) && (seen.add(n), refsOf(n).some(unmade) || [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])].some(k => all.some(x => x.key === k && held(x, seen))));
+  const waits = [...new Set(all.flatMap(refsOf).filter(unmade))], ready = all.filter(n => !held(n));
+  if (waits.length) log((all.length - ready.length) + ' not written until the ledger holds ' + waits.map(h => '@' + h).join(', '));
+  all = ready;
+  if (!all.length) return { written: [], led: 0 };
   const today = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [handles.map(h => at[h.toLowerCase()]).filter(Boolean)])).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
   const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${INTENT}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
   const beside = all.flatMap(n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])]).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];

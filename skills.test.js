@@ -71,6 +71,8 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
     const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
     try {
+      const mixed = [{ key: 'Stuck', title: 'Stuck', words: '@@NewSource' }, { key: 'Above', title: 'Above', words: 'x', leads: ['Stuck'] }, { key: 'Naming', title: 'Naming', words: 'See ##Stuck.' }, { key: 'Free', title: 'Free', words: 'y' }];
+      assert.deepStrictEqual((await S.write({ pool: {}, q, pub, site, all: mixed, of: [], log: l => logs.push(l) })).written, ['Free'], 'one that waits, and what leads to it or names it, holds nothing else back'); assert.match(logs.pop(), /3 not written until the ledger holds @NewSource/); wrote.length = 0;
       assert.deepStrictEqual(await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) }), { written: [], led: 0 }); assert.match(logs.pop(), /until the ledger holds @NewSource/, 'none is written before an entity the tray lays itself is there');
       ids.newsource = 4; const done = await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) });
       assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
