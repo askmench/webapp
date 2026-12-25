@@ -58,7 +58,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |

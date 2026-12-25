@@ -18,8 +18,8 @@
 //                          API key never opens these.
 //   the vault              The member's own credentials vault (vault.js), as the Credentials app opens it, for the member
 //                          who connected the browser: the list without a password, one password opened when it is filled
-//                          in, a credential added or changed, and whether what was just typed into a site is new, changed
-//                          or kept already (asked here, so no password is sent to the browser to compare).
+//                          in or compared with a typed one, and a credential added or changed. Which site a password is
+//                          for, and whether a typed one is kept already, is told in the browser (extension/site.js):
 //   a page                 The search the site has, for the words a page is about, and the page itself as an entity: an entity
 //                          under @WebPages whose description opens with the page's address, written once per address.
 const together = require('../together');
@@ -28,22 +28,9 @@ const Sx = require('../say');
 const words = require('../words'), terms = require('../terms');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
-const ENTITIES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
+const ENTITIES_AN_HOUR = 120, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
 const ENTITY = 12274;                                                    // the type of an entity chain
 
-// What site an address is: its host without www., and the name a person signs in to (example.co.uk, not shop.example.co.uk).
-const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id']);
-function siteOf(address) {
-  let s = String(address || '').trim(); if (!s) return null;
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
-  let u; try { u = new URL(s); } catch (e) { return null; }
-  if (!/^https?:$/.test(u.protocol) || !u.hostname) return null;
-  const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, ''), parts = host.split('.');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || parts.length < 2) return { host, base: host };
-  const n = parts.length >= 3 && parts[parts.length - 1].length === 2 && SECOND.has(parts[parts.length - 2]) ? 3 : 2;
-  return { host, base: parts.slice(-n).join('.') };
-}
-const sameSite = (a, b) => { const x = siteOf(a), y = siteOf(b); return !!x && !!y && (x.host === y.host || x.base === y.base); };
 // A page's address as it is kept: no fragment, no tracking words, the host in small letters
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i;
 function canonical(address) {
@@ -166,21 +153,6 @@ module.exports = function browserExt(d) {
     return null;
   }
 
-  // ---- the vault, through a browser ----
-  // Whether what was typed into a site is kept already, changed, or new: compared here, so no password goes to the browser
-  async function check(me, body = {}) {
-    if (!within('check ' + me.id, CHECKS_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfChecksInAnHourTryAgainLater1zgz', "That is a lot of checks in an hour. Try again later"));
-    const at = siteOf(body.url); if (!at) throw new Say(Sx('SayThatIsNotTheAddressOfASite', "That is not the address of a site"));
-    const user = oneLine(body.username, 500).toLowerCase(), password = String(body.password ?? '');
-    if (!password) return { ok: true, found: 'nothing' };
-    const kept = (await vault.entries(me)).filter(e => sameSite(e.url || e.title, body.url));
-    const mine = user ? kept.filter(e => String(e.username || '').trim().toLowerCase() === user) : kept;
-    if (mine.some(e => e.password === password)) return { ok: true, found: 'same' };
-    const was = user ? mine[0] : null;                       // with no user name typed, which one changed cannot be told: it is a new one
-    if (was) return { ok: true, found: 'changed', id: String(was.id), title: was.title, username: was.username };
-    return { ok: true, found: 'new', host: at.host, title: at.base };
-  }
-
   // ---- a page: what Mench holds that it speaks of, and the page as an entity ----
   const short = r => ({ entities: (r.entities || []).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').slice(0, 160), intents: u.intents })),
     intents: (r.intents || []).map(p => ({ hashtag: p.hashtag, title: String(p.title || '').slice(0, 200), snippet: String(p.snippet || '').slice(0, 240), limited: !!p.limited, author: p.author ? { handle: p.author.handle, name: p.author.name || '' } : null })),
@@ -211,12 +183,12 @@ module.exports = function browserExt(d) {
     const out = [];
     await together(pool, async run => {      // the ledger's writer lock: one page, one entity, whoever snaps it at once
       for (const w of want) {
-        const at = canonical(w.url), where = siteOf(at);
+        const at = canonical(w.url), host = new URL(at).hostname.replace(/^www\./, '');
         const [had] = await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
         if (had) { out.push({ url: at, handle: had.handle, name: had.name || '', created: false }); continue; }
         if (!within('entity ' + me.id, ENTITIES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
-        const name = oneLine(w.title, 120) || where.host, cover = pictureOf(w.image) || pictureOf(w.icon) || 'far fa-globe', about = oneLine(w.description, 400);
-        const handle = await freeHandle(run, handleWords(w.title, where.host));
+        const name = oneLine(w.title, 120) || host, cover = pictureOf(w.image) || pictureOf(w.icon) || 'far fa-globe', about = oneLine(w.description, 400);
+        const handle = await freeHandle(run, handleWords(w.title, host));
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + cover + '\n' + name + '\n' + at + (about ? '\n' + about : '')]);
         await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, pub.INCLUDE, g, id]);
         out.push({ url: at, handle, name, created: true });
@@ -263,7 +235,6 @@ module.exports = function browserExt(d) {
       if (sub === 'me' && !post) return json(res, 200, await about(x));
       if (sub === 'vault' && !post) return json(res, 200, await vault.list(x));
       if (sub === 'vault' && post) {
-        if (body.check) return json(res, 200, await check(x, body.check));
         const one = body.add && !Array.isArray(body.add) ? [body.add] : body.add;
         if (Array.isArray(one) && one.length > 1) throw new Say(Sx('SayAddOneCredentialAtATimeFromABrowser', "Add one {credential} at a time from a browser"));
         const ask = body.reveal ? { reveal: body.reveal } : one ? { add: one } : body.edit ? { edit: body.edit, ...Object.fromEntries(['title', 'url', 'username', 'password', 'notes'].filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) } : null;
@@ -300,6 +271,6 @@ module.exports = function browserExt(d) {
     return { name: file, data: zips.get(key) };
   }
 
-  return { handle, list, make, drop, owner, check, entities, page, search, about, download, version };
+  return { handle, list, make, drop, owner, entities, page, search, about, download, version };
 };
-Object.assign(module.exports, { siteOf, sameSite, canonical, handleWords, pictureOf, zip, crc32, extensionFiles, TOKEN });
+Object.assign(module.exports, { canonical, handleWords, pictureOf, zip, crc32, extensionFiles, TOKEN });

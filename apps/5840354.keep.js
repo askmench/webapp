@@ -74,12 +74,5 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
     console.log('[vault] member ' + me.id + logged);
     return { ok: true, ...out, ...(await vaultList(me)) };
   }
-  // Every credential of a member, opened, for the server alone: Mench for Chrome asks whether what was just typed into a site
-  // is kept already, changed or new (apps/7722704.js check), and is told only that. Never sent to a page or a browser.
-  async function vaultEntries(me) {
-    const { type, root } = await vaultFor(me), out = [];
-    for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); out.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: e.password }); } catch (e) { /* one that cannot be opened is no match */ }
-    return out;
-  }
-  return { vaultList, vaultDo, vaultEntries };
+  return { vaultList, vaultDo };
 };

@@ -1,7 +1,8 @@
 // Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
 // in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, Snap, and Save
 // (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
-import { siteOf, fit, esc, avatar, strongPassword } from './shared.js';
+import { esc, avatar, strongPassword } from './shared.js';
+import { siteOf, fit, matchesFor } from './site.js';
 import { Tx, Hx, ready } from './words.js';
 
 const $ = id => document.getElementById(id), main = $('main');
@@ -48,7 +49,7 @@ function draw() {
   const m = state.member || {};
   $('who').innerHTML = avatar(m, 24) + '<span>@' + esc(m.handle || '') + '</span>';
   const here = tab && /^https?:/.test(tab.url || '') ? tab.url : '', at = here ? siteOf(here) : null;
-  const rows = state.rows, mine = here ? rows.map(r => ({ ...r, f: fit(r, here) })).filter(r => r.f).sort((a, b) => b.f - a.f) : [];
+  const rows = state.rows, mine = here ? matchesFor(rows, here) : [];
   const w = words.trim().toLowerCase().split(/\s+/).filter(Boolean), found = w.length ? rows.filter(r => w.every(x => (r.title + ' ' + r.url + ' ' + r.username).toLowerCase().includes(x))) : rows;
   let html = updateLine();
   html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="' + Hx('SaySaveThisPageOrWhatIsSelectedOnItToMyContextO9b0f', "Save this page, or what is selected on it, to my {context} on {Mench}") + '">' + Hx('SaySave', "Save") + '</button><button class="btn small" id="snap">' + icon('camera') + Hx('SaySnap', "Snap") + '</button></div>'

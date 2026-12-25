@@ -4,17 +4,19 @@
 //   credentials   The list of the member's vault (names, sites, user names: never a password) is kept in memory for a
 //                 minute. A password is asked of Mench when it is filled in or copied, one at a time, and is handed only to
 //                 a page of the site the credential is for, in the window the member chose it in.
-//   save, update  What is typed into a sign-in form is compared by Mench with what the vault keeps (no password is sent
-//                 here to compare). New, or changed: the page that loads next in that tab asks the member, and only what
-//                 they say yes to is written. The typed password waits in memory alone, three minutes at most.
+//   save, update  What is typed into a sign-in form is compared here with what the vault keeps for that site and user name:
+//                 nothing typed is sent to Mench before the member says Save (site.js judge). New, or changed: the page
+//                 that loads next in that tab asks the member, and only what they say yes to is written. The typed
+//                 password waits in memory alone, three minutes at most.
 //   connecting    Connect opens the app's page on Mench with a word made here (?pair=); the member says yes there, and the
 //                 page hands this browser its key through the extension's script on that page, with the same word.
-import { api, account, server, siteOf, fit, strongPassword, newer, keepAddress, VERSION, Refused } from './shared.js';
+import { api, account, server, strongPassword, newer, keepAddress, VERSION, Refused } from './shared.js';
+import { siteOf, siteFor, fit, matchesFor, judge } from './site.js';
 import { Tx, ready } from './words.js';
 
 const LIST_FOR = 60000, PENDING_FOR = 180000, PAIR_FOR = 600000;
 let list = null;                       // { at, rows, open, why }
-const pending = new Map();             // tab id → what was typed there and what Mench said of it
+const pending = new Map();             // tab id → what was typed there, and whether the vault keeps it
 
 // ---- a newer version on offer ----
 // Installed from the zip, the extension does not update itself: the site says which version it hands out now
@@ -40,9 +42,6 @@ async function credentials(fresh = false) {
   try { const r = await api('/api/ext/vault'); list = { at: Date.now(), rows: r.rows || [], open: true, connected: true }; }
   catch (e) { if (e.status === 401) { list = null; return { connected: false, rows: [] }; } list = { at: Date.now(), rows: [], open: false, why: e.message, connected: true }; }
   return list;
-}
-function matchesFor(rows, address) {
-  return rows.map(r => ({ ...r, fit: fit(r, address) })).filter(r => r.fit > 0).sort((a, b) => b.fit - a.fit || String(a.username || '').localeCompare(String(b.username || '')));
 }
 const plain = r => ({ id: r.id, title: r.title, url: r.url, username: r.username, password: !!r.password });
 
@@ -127,8 +126,8 @@ async function captured(msg, sender) {
   const c = await credentials(); if (!c.open) return { ok: false };
   if (msg.filled) { const r = c.rows.find(x => x.id === msg.filled); if (r && msg.same) return { ok: true, found: 'same' }; }
   const item = { url: at, host: siteOf(at).host, username: String(msg.username || '').slice(0, 500), password: String(msg.password), at: Date.now(), kind: msg.kind || 'login' };
-  item.asked = api('/api/ext/vault', { method: 'POST', body: { check: { url: at, username: item.username, password: item.password } } })
-    .then(r => { item.found = r.found; item.id = r.id; item.title = r.title; if (r.found === 'same' || r.found === 'nothing') pending.delete(tabId); return item; })
+  item.asked = judge(c.rows, item, async id => (await reveal(id, at)).password)
+    .then(r => { Object.assign(item, r); if (r.found === 'same') pending.delete(tabId); return item; })
     .catch(() => { pending.delete(tabId); return null; });
   pending.set(tabId, item);
   return { ok: true };
@@ -176,7 +175,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'words': return words;
       case 'matches': {
         const at = sender.url || (sender.tab && sender.tab.url) || '', c = await credentials();
-        return { connected: !!c.connected, open: !!c.open, never: await neverFor(at), rows: c.open ? matchesFor(c.rows, at).slice(0, 12).map(plain) : [] };
+        // one kept for another address of the same owner says which: what is offered always says whose it is
+        return { connected: !!c.connected, open: !!c.open, never: await neverFor(at), rows: c.open ? matchesFor(c.rows, at).slice(0, 12).map(r => ({ ...plain(r), keptFor: r.fit === 2 ? '' : siteFor(r).host })) : [] };
       }
       case 'fill': return reveal(msg.id, sender.url || (sender.tab && sender.tab.url) || '');
       case 'captured': return captured(msg, sender);

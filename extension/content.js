@@ -10,7 +10,8 @@
   let now = {};
   const words = async () => { now = (await ask({ type: 'words' })) || {}; };
   const plain = text => String(text).replace(/\{\[?([A-Za-z@][^{}\]]*)\]?\}/g, '$1');      // {credential}: what Mench calls that thing, said as it is written here
-  const Hx = (handle, text, ...values) => { const parts = plain(now[handle] || text).split('{}'); return parts.map((part, i) => esc(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); }, Tx = (handle, text) => plain(now[handle] || text);
+  const spoken = (text, values, as) => { const parts = String(text).split('{}'); return parts.map((part, i) => as(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); };
+  const Tx = (handle, text, ...values) => spoken(plain(now[handle] || text), values, s => s), Hx = (handle, text, ...values) => spoken(plain(now[handle] || text), values, esc);
 
   // ---------- on the Mench site: the app's page and this browser ----------
   // Listening from the first moment (the page may ask before this script knows which site is Mench), answering only there
@@ -75,7 +76,7 @@
     if ((!rows.length && !strong) || filling || !field.matches(':focus')) return;      // (filled meanwhile, or the member moved on)
     close(); box = host('mench-list'); boxFor = field;
     box.root.innerHTML = '<style>' + STYLE + '</style><div class="m" role="listbox" aria-label="' + Hx('SayMenchPasswords', "{Mench} passwords") + '"><div class="h"><img src="' + LOGO + '" alt="">' + Hx('SayMenchPasswords', "{Mench} passwords") + '</div>'
-      + rows.map(r => '<button type="button" class="r" role="option" data-id="' + esc(r.id) + '"><span class="a">' + esc((r.username || r.title || '?').slice(0, 1).toUpperCase()) + '</span><span class="w"><b>' + esc(r.username || r.title) + '</b><small>' + esc(r.username ? r.title : Tx('SayNoUserName', "No user name")) + '</small></span></button>').join('')
+      + rows.map(r => '<button type="button" class="r" role="option" data-id="' + esc(r.id) + '"><span class="a">' + esc((r.username || r.title || '?').slice(0, 1).toUpperCase()) + '</span><span class="w"><b>' + esc(r.username || r.title) + '</b><small>' + esc(r.keptFor ? Tx('SaySavedFor94fw', "Saved for {}", r.keptFor) : r.username ? r.title : Tx('SayNoUserName', "No user name")) + '</small></span></button>').join('')
       + (strong ? '<button type="button" class="r" data-strong="' + esc(strong) + '"><span class="a">✦</span><span class="w"><b>' + Hx('SayUseAStrongPassword', "Use a strong password") + '</b><small class="k">' + esc(strong) + '</small></span></button>' : '') + '</div>';
     box.root.addEventListener('mousedown', e => e.preventDefault());           // the field keeps the focus
     box.root.addEventListener('click', async e => {

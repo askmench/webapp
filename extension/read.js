@@ -2,6 +2,7 @@
 // carries everything it uses); `analyze` works on what it returns: the words the page is about, its key ideas and the
 // sources it cites. Nothing here asks an AI: the words are counted, as the site makes a hashtag from a title by plain
 // rules and keeps AI for what the member's own key pays for.
+import { siteOf } from './site.js';
 
 export function extract() {
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -42,8 +43,7 @@ export function canonical(address) {
   for (const k of [...u.searchParams.keys()]) if (/^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i.test(k)) u.searchParams.delete(k);
   return u.toString().replace(/\?$/, '');
 }
-const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id']);
-const baseOf = host => { const p = String(host || '').toLowerCase().replace(/^www\./, '').split('.'); if (p.length < 2) return p.join('.'); return p.slice(-(p.length >= 3 && p[p.length - 1].length === 2 && SECOND.has(p[p.length - 2]) ? 3 : 2)).join('.'); };
+const baseOf = host => (siteOf(host) || { base: '' }).base;
 const SHARING = /(facebook\.com\/(sharer|share|dialog)|twitter\.com\/(intent|share|home\?)|x\.com\/(intent|share)|linkedin\.com\/(share|shareArticle|cws)|pinterest\.[a-z.]+\/pin\/create|reddit\.com\/submit|wa\.me\/|api\.whatsapp\.com|t\.me\/share|telegram\.me\/share|mailto:|news\.ycombinator\.com\/submitlink)/i;
 const NOT_AN_ENTITY = /(doubleclick|googlesyndication|googleadservices|googletagmanager|google-analytics|adservice|amazon-adsystem|outbrain|taboola|addthis|sharethis|disqus|gravatar)\./i;
 const ACCOUNTISH = /\/(login|signin|sign-in|signup|sign-up|register|account|subscribe|subscription|cart|checkout|privacy|terms|cookies?|legal|careers|jobs|contact|about-us|advertise|help)(\/|$|\?)/i;

@@ -393,7 +393,7 @@ async function orderSave(site, me, body) {
 // that could not do its work says why ("Not done: …"). A loop its member paused (a link of the hidden type @LoopPaused at the
 // intent, voided to resume) is passed over when its time comes.
 const loops = require('./apps/3904406');
-const { vaultList, vaultDo, vaultEntries } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q });      // Credentials: kept, opened, changed
+const { vaultList, vaultDo } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q });      // Credentials: kept, opened, changed
 // ---- pins in the left menu ----
 // A member pins any entity, or any intent they can read, in their own left menu. An entity is shown by its name with the number
 // of intents it wrote; an intent by its hashtag alone, with the number of intents in the tree it leads to (itself counted). A pin
@@ -3174,7 +3174,7 @@ async function connectAsk(req, site, me, word) {
 // snapped to see what Mench holds that it speaks of
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
   keys: () => keys(),
-  vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body), entries: me => vaultEntries(me) },
+  vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body) },
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 /* ---------- the doors: what is written through each address (POST), and who may go through it ----------

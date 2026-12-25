@@ -18,13 +18,38 @@ function unzip(buf) {
 }
 
 (async () => {
-  await test('a site is told by its host and the name one signs in to', () => {
-    assert.deepStrictEqual(ext.siteOf('https://www.Airbnb.com/login?x=1'), { host: 'airbnb.com', base: 'airbnb.com' });
-    assert.deepStrictEqual(ext.siteOf('accounts.shop.example.co.uk'), { host: 'accounts.shop.example.co.uk', base: 'example.co.uk' });
-    assert.deepStrictEqual(ext.siteOf('http://127.0.0.1:8788/x'), { host: '127.0.0.1', base: '127.0.0.1' });
-    assert.strictEqual(ext.siteOf('javascript:alert(1)'), null); assert.strictEqual(ext.siteOf(''), null);
-    assert.ok(ext.sameSite('https://login.example.com', 'example.com')); assert.ok(!ext.sameSite('https://example.com.evil.net', 'https://example.com'));
-    assert.ok(!ext.sameSite('Airbnb', 'https://airbnb.com'));
+  const site = await import('../extension/site.js');
+  await test('a site is told by its host and the name its owner holds', () => {
+    const base = a => site.siteOf(a).base;
+    assert.deepStrictEqual(site.siteOf('https://www.Airbnb.com/login?x=1'), { host: 'airbnb.com', base: 'airbnb.com' });
+    assert.deepStrictEqual(site.siteOf('accounts.shop.example.co.uk'), { host: 'accounts.shop.example.co.uk', base: 'example.co.uk' });
+    assert.deepStrictEqual(site.siteOf('http://127.0.0.1:8788/x'), { host: '127.0.0.1', base: '127.0.0.1' }); assert.strictEqual(base('http://localhost:3000'), 'localhost');
+    assert.strictEqual(site.siteOf('javascript:alert(1)'), null); assert.strictEqual(site.siteOf(''), null);
+    // the endings many owners share (extension/suffixes.js), the names under *.ck, and the one name there that is an owner's own
+    assert.strictEqual(base('https://a.shop-one.myshopify.com'), 'shop-one.myshopify.com'); assert.strictEqual(base('https://www2.gov.bc.ca'), 'gov.bc.ca'); assert.strictEqual(base('https://github.io'), 'github.io');
+    assert.strictEqual(base('https://a.b.shop.ck'), 'b.shop.ck'); assert.strictEqual(base('https://x.www.ck'), 'www.ck'); assert.strictEqual(base('https://a.example.unheardof'), 'example.unheardof');
+    assert.strictEqual(base('https://b\u00fccher.example.\u516c\u53f8.cn'), 'example.xn--55qx5d.cn', 'an ending written in another alphabet');
+  });
+  await test('a password is offered on its own site and on no one else\'s', () => {
+    const fit = (url, address, title = '') => site.fit({ url, title }, address);
+    assert.strictEqual(fit('https://example.com', 'https://www.example.com/login'), 2); assert.strictEqual(fit('https://admin.booking.com', 'https://account.booking.com/sign-in'), 1, 'another address of the same owner');
+    for (const [kept, other] of [['https://shop-one.myshopify.com', 'https://shop-two.myshopify.com'], ['https://ada.github.io', 'https://ben.github.io'], ['https://one.onrender.com', 'https://two.onrender.com'], ['https://gov.bc.ca', 'https://somebody.bc.ca'],
+      ['https://a.vercel.app', 'https://b.vercel.app'], ['https://a.blogspot.com', 'https://b.blogspot.com'], ['https://a.com.au', 'https://b.com.au'], ['https://example.com', 'https://example.com.evil.net'], ['https://example.com', 'https://example-com.net'], ['http://10.0.0.1', 'http://192.0.0.1']])
+      assert.strictEqual(fit(kept, other), 0, kept + ' on ' + other);
+    assert.strictEqual(fit('https://example.com', 'http://example.com/login'), 0, 'a secure site\'s password is never offered on a plain page');
+    assert.strictEqual(fit('example.com', 'http://example.com/'), 0, 'nor one whose address does not say which it is'); assert.strictEqual(fit('http://10.0.0.1', 'http://10.0.0.1/'), 2);
+    assert.strictEqual(fit('', 'https://www.airbnb.com/', 'airbnb.com'), 2); assert.strictEqual(fit('', 'https://airbnb.com', 'Airbnb'), 0);
+  });
+  await test('what was typed is compared in the browser: kept, changed or new, and nothing typed is sent before Save', async () => {
+    const rows = [{ id: '7', title: 'example.com', url: 'https://example.com', username: 'ada@example.com', password: true }, { id: '8', title: 'example.com', url: 'https://example.com', username: 'ben@example.com', password: true }, { id: '9', title: 'bank', url: 'https://bank.example', username: 'ada@example.com', password: true }];
+    const kept = { 7: 'one', 8: 'two', 9: 'one' }, opened = [], judge = (url, username, password) => { opened.length = 0; return site.judge(rows, { url, username, password }, async id => { opened.push(id); return kept[id]; }); };
+    assert.strictEqual((await judge('https://login.example.com/x', ' ADA@example.com', 'one')).found, 'same'); assert.deepStrictEqual(opened, ['7'], 'one password of the vault is opened to compare with');
+    assert.deepStrictEqual(await judge('https://example.com', 'ada@example.com', 'new one'), { found: 'changed', id: '7', title: 'example.com' });
+    assert.deepStrictEqual(await judge('https://example.com', 'someone@else.com', 'one'), { found: 'new' }); assert.deepStrictEqual(opened, [], 'a new user name asks Mench for nothing');
+    assert.strictEqual((await judge('https://another.org', 'ada@example.com', 'one')).found, 'new');
+    assert.strictEqual((await judge('https://example.com', '', 'two')).found, 'same'); assert.strictEqual((await judge('https://example.com', '', 'zzz')).found, 'new', 'with no user name, nothing is replaced');
+    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), at = bg.indexOf('async function answer('), end = bg.indexOf('// ---- a password, handed to the page it is for');
+    assert.ok(at > 0 && end > at && !/api\([^\n]*item\.(password|username)/.test(bg.slice(0, at) + bg.slice(end)), 'a typed password goes to Mench when the member says Save or Update, and at no other time');
   });
   await test('a page is kept by its address without a fragment or tracking words', () => {
     assert.strictEqual(ext.canonical('https://News.Example.com/a/b?utm_source=x&id=3&fbclid=1#top'), 'https://news.example.com/a/b?id=3');
@@ -40,7 +65,7 @@ function unzip(buf) {
   });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
-    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'icons/icon128.png']) assert.ok(names.includes(f), f);
+    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'site.js', 'suffixes.js', 'icons/icon128.png']) assert.ok(names.includes(f), f);
     assert.ok(!names.some(n => /\.test\.js$|^\.|^package\.json$/.test(n)), 'no test, no hidden file, no package.json of Node');
     const z = ext.zip([...files, { name: 'defaults.json', data: Buffer.from('{"server":"https://atlascamp.org"}') }].map(f => ({ ...f, name: 'mench-for-chrome/' + f.name })));
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
@@ -71,12 +96,11 @@ function unzip(buf) {
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}
-  const kept = { 1: [{ id: '7', title: 'example.com', url: 'https://example.com', username: 'ada@example.com', password: 'one' }] };
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
   let said = {};
   const b = ext({ q, said: async () => said, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
-    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, entries: async me => kept[me.id] || [], act: async () => ({ ok: true, password: 'one' }) } });
+    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, act: async () => ({ ok: true, password: 'one' }) } });
   const call = (method, url, { body, cookie, bearer, fetchSite } = {}) => new Promise(resolve => {
     const { Readable } = require('stream'), req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
     req.method = method; req.headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), ...(fetchSite ? { 'sec-fetch-site': fetchSite } : {}) };
@@ -126,6 +150,18 @@ function unzip(buf) {
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
     assert.deepStrictEqual(m.permissions.slice().sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage'], 'it asks for no new permission');
   });
+  await test('a text with a place for a value is said with the value, in a page as in a window', async () => {
+    // the script in a page has its own copy of what words.js says; both are run here, on a text with a place in it
+    new (require('vm').Script)(fs.readFileSync(path.join(EXT, 'content.js'), 'utf8'));      // (it parses: Chrome says nothing of a script that does not, and nothing is offered)
+    const lines = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8').split('\n'), from = lines.findIndex(l => /^  const plain = /.test(l)), esc = s => String(s).replace(/</g, '&lt;');
+    const page = new Function('now', 'esc', lines.slice(from, from + 3).join('\n') + '\n  return { Tx, Hx };'), win = await import('../extension/words.js');
+    for (const w of [page({}, esc), win]) {
+      assert.strictEqual(w.Tx('NotOnTheLedger', 'Saved for {}', 'admin.example.net'), 'Saved for admin.example.net');
+      assert.strictEqual(w.Hx('NotOnTheLedger', '{} < {}', 'a', 'b'), 'a &lt; b');
+    }
+    assert.strictEqual(page({ X: '{}, kept' }, esc).Tx('X', 'Saved for {}', 'a'), 'a, kept', 'and in the words the ledger has today');
+    assert.strictEqual(page({}, esc).Tx('NotOnTheLedger', 'That {credential} is for {}', '{another}'), 'That credential is for {another}', 'a term is said without its braces, and a value is left as it is');
+  });
   await test('every other address takes the browser\'s key alone', async () => {
     assert.deepStrictEqual((await call('GET', '/api/ext/me', { cookie: ada })).code, 401, 'a cookie opens nothing here');
     const bad = await call('GET', '/api/ext/me', { bearer: 'menchx_' + 'A'.repeat(43) }); assert.strictEqual(bad.code, 401); assert.strictEqual(bad.data.connect, true);
@@ -133,13 +169,9 @@ function unzip(buf) {
     const me = await call('GET', '/api/ext/me', { bearer: token }); assert.strictEqual(me.code, 200); assert.strictEqual(me.data.member.handle, 'ada'); assert.strictEqual(me.data.vault, true);
     const s = await call('GET', '/api/ext/search?q=rental%20rules', { bearer: token }); assert.strictEqual(s.code, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.entities[0].handle, 'Found'); assert.strictEqual(s.data.entities[0].bio, 'x\ny');
   });
-  await test('what was typed is compared on the server: kept, changed, or new', async () => {
-    const check = async c => (await call('POST', '/api/ext/vault', { bearer: token, body: { check: c } })).data;
-    assert.strictEqual((await check({ url: 'https://login.example.com/x', username: 'ADA@example.com ', password: 'one' })).found, 'same');
-    const ch = await check({ url: 'https://example.com', username: 'ada@example.com', password: 'two' }); assert.strictEqual(ch.found, 'changed'); assert.strictEqual(ch.id, '7'); assert.ok(!('password' in ch));
-    assert.strictEqual((await check({ url: 'https://example.com', username: 'someone@else.com', password: 'two' })).found, 'new');
-    assert.strictEqual((await check({ url: 'https://another.org', username: 'ada@example.com', password: 'one' })).found, 'new');
-    assert.strictEqual((await check({ url: 'https://example.com', username: '', password: 'zzz' })).found, 'new', 'with no user name, nothing is replaced');
+  await test('the server takes a password to keep, one at a time, and none to compare', async () => {
+    assert.strictEqual((await call('POST', '/api/ext/vault', { bearer: token, body: { check: { url: 'https://example.com', username: 'ada@example.com', password: 'one' } } })).code, 400);
+    assert.strictEqual((await call('POST', '/api/ext/vault', { bearer: token, body: { reveal: '7' } })).data.password, 'one');
     const many = await call('POST', '/api/ext/vault', { bearer: token, body: { add: [{ title: 'a', password: 'x' }, { title: 'b', password: 'y' }] } }); assert.strictEqual(many.code, 400);
   });
   await test('Disconnect stops the key at once', async () => {
@@ -158,11 +190,6 @@ function unzip(buf) {
     assert.strictEqual(a.terms.filter(t => /^short-term rental/i.test(t.q)).length, 1, 'rental and rentals are one');
     assert.deepStrictEqual(a.refs.map(r => r.url), ['https://www2.gov.bc.ca/registry'], 'not its own pages, sharing buttons or sign-in pages');
     assert.ok(a.ideas.length >= 2);
-    const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), fitSrc = shared.slice(shared.indexOf('const SECOND'), shared.indexOf('export async function server'));
-    const { fit } = await import('data:text/javascript,' + encodeURIComponent(fitSrc));
-    assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com/login'), 2); assert.strictEqual(fit({ url: 'https://example.com' }, 'https://id.example.com/'), 1);
-    assert.strictEqual(fit({ url: 'https://example.com' }, 'http://example.com/login'), 0, 'a secure site\'s password is never offered on a plain page');
-    assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com.evil.net/'), 0); assert.strictEqual(fit({ url: '', title: 'airbnb.com' }, 'https://www.airbnb.com/'), 2);
     assert.strictEqual(read.intentText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto', asks: 'list the key ideas of this page, one a line' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
   });
   console.log('Mench for Chrome: ' + passed + ' tests passed');
