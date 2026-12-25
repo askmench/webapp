@@ -258,6 +258,38 @@
     + '</div>';
   /* What stands at an intent its writer asked an AI with (ai.js, standingAt): the answers on their way, and the AIs that did not
      answer, each with why and a press that asks it once more. Its writer alone is shown it, on the intent's own page. */
+  /* An answer read while its model writes it (ai.js, writingOf): whole sentences, each looked at by the server before it is shown, to whoever asked and nobody else. It is asked for once
+     a second, while one is on its way and the page is looked at. As soon as one is done the page reads itself again, and the answer stands there as anybody reads it. */
+  const aiSoFar = new Map();                                 // what each answer on its way has said so far, as the server last told it
+  const aiWriting = (x, w) => { const who = '<b>' + esc(x.name) + '</b>', on = !!w && !!(w.title || w.text || (w.ideas || []).length);
+    return '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + (w && w.held ? Hx('SayWroteAWordYouNeverWantInAnAnswerWhatItSaysIs6ode', "{} wrote “{}”, a word you never want in an answer. What it says is held back.", who, esc(w.held))
+        : on ? (x.check ? Hx('SayIsCheckingThisAnswerOnlyYouSeeThisUntilItIsD0e7a', "{} is checking this answer. Only you see this until it is done.", who) : Hx('SayIsWritingOnlyYouSeeThisUntilItIsDone84p4', "{} is writing. Only you see this until it is done.", who)) : x.check ? Hx('SayIsCheckingThisAnswer3ulz', "{} is checking this answer…", who) : Hx('SayIsAnswering5qcj', "{} is answering…", who))
+      + (w && w.secs > 2 ? ' <span class="dim" aria-hidden="true">' + Hx('SayS4n1c', "{} s", n(w.secs)) + '</span>' : '') + '</span></p>'
+      + (on ? '<div class="aiw">' + (w.title ? '<p class="aiwt">' + esc(w.title) + '</p>' : '') + (w.text ? '<p>' + esc(w.text) + '</p>' : '') + (w.ideas.length ? '<ul>' + w.ideas.map(i => '<li>' + (i.title ? '<b>' + esc(i.title) + '</b>' : '') + (i.text ? '<span>' + esc(i.text) + '</span>' : '') + '</li>').join('') + '</ul>' : '') + '</div>' : ''); };
+  let aiFollows = 0;
+  async function aiFollow(id) {
+    if (aiFollows === id) return; aiFollows = id; let had = null;
+    while (aiFollows === id) {
+      await new Promise(r => setTimeout(r, 1000)); if (document.hidden) continue;
+      if (!document.querySelector('[data-aiof="' + id + '"]')) break;      // another page is shown by now
+      const r = await ask('/api/ai/writing?intent=' + id); if (!r || !r.now) continue;
+      for (const w of r.now) { aiSoFar.set(w.key, w); for (const el of document.querySelectorAll('[data-aiw]')) if (el.dataset.aiw === w.key) { const html = aiWriting({ name: el.dataset.name, check: el.dataset.check }, w); if (el.innerHTML !== html) el.innerHTML = html; } }
+      const now = r.now.map(w => w.key), done = (had || [...document.querySelectorAll('[data-aiw]')].map(el => el.dataset.aiw)).filter(k => !now.includes(k)); had = now;
+      if (done.length) { stale = true; await sync(); }      // one is done: the page as it stands now
+      if (!now.length) break;
+    }
+    if (aiFollows === id) aiFollows = 0;
+  }
+  // An answer that broke off: published as far as it goes, or dropped, which is asked once more
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aihalf]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); const publish = !!b.dataset.publish;
+    if (!publish && !(await sure(Tx('SayDropWhatCameOfThisAnswer2rpb', "Drop what came of this answer?"), Tx('SayDropIt', "Drop it"), Tx('SayItIsTakenOffMenchWithEveryIdeaInItWhatItCost79yr', "It is taken off {Mench} with every idea in it. What it cost stays counted.")))) return;
+    b.disabled = true; const r = await post('/api/ai/half', { intent: b.dataset.aihalf, publish }).catch(() => null); b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (r.to && route()[0] === 'intent' && String(route()[1] || '').toLowerCase() === b.dataset.aihalf.toLowerCase()) return go('/' + r.to);
+    render();
+  });
   // what to do about it, as the ledger has it: the description of that kind of trouble
   const aiTodo = why => (menuChoices('AIAnswerTroubles').find(e => e.key === why) || menuChoices('AIAnswerTroubles').find(e => e.key === 'error') || { about: '' }).about;
   const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (ai.js, state)
@@ -265,9 +297,12 @@
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
-    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped'].includes(x.why) ? x.why : 'error')),
+    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(x.why) ? x.why : 'error')),
       todo = x => (t => (t ? ' <span class="dim">' + esc(t) + '</span>' : ''))(RULE[x.why] ? '' : aiTodo(x.why === 'againloop' ? 'again' : x.why));
-    return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + (x.check ? Hx('SayIsCheckingThisAnswer3ulz', "{} is checking this answer…", who(x)) : Hx('SayIsAnswering5qcj', "{} is answering…", who(x))) + '</span></p>').join('')
+    if (a.coming.length) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
+    return '<div class="aist" aria-live="polite"' + (a.coming.length ? ' data-aiof="' + p.id + '"' : '') + '>' + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
+      + (a.halves || []).map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + Hx('SayBrokeOffBeforeItsEndOnlyYouReadWhatCameOfIt0goa', "{} broke off before its end. Only you read what came of it.", x.here ? '<b>' + esc(x.name) + '</b>' : '<a href="/' + esc(x.hashtag) + '"><b>' + esc(x.name) + '</b></a>') + '</span></p>'
+        + '<p><button type="button" class="btn small" data-aihalf="' + esc(x.hashtag) + '" data-publish="1">' + Hx('SayPublishItAsItIs', "Publish it as it is") + '</button> <button type="button" class="btn small line" data-aihalf="' + esc(x.hashtag) + '">' + Hx('SayDropIt', "Drop it") + '</button></p>').join('')
       + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + todo(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
       // so many that its writer sees the price first, and says yes
       + (a.waits ? '<p class="aion"><span>' + aiMany(a.waits.models, a.waits.cost) + '</span></p><p><button type="button" class="btn small" data-aiagain="' + esc(p.hashtag) + '" data-sure="1">' + Hx('SayAskThemAll', "Ask them all") + '</button> <button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '" data-sure="0">' + Hx('SayDoNotAsk', "Do not ask") + '</button></p>' : '')

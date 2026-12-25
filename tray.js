@@ -32,12 +32,12 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'AnswerCutShort', name: 'Cut-Off Answer', cover: 'far fa-stopwatch', under: [['AISettings', null, '']], bio: 'An answer that broke off before its end: too long for what it may take, or the line was lost. It goes on from its own last word, and says here that it did, or that it stands as far as it goes.' },
-    { handle: 'TimesACutAnswerGoesOn', name: 'Times a Cut-Off Answer Goes On', cover: 'far fa-stopwatch', under: [['AskingLimits', 39, '2']], bio: 'How often {an AI model} whose answer was cut short is asked to go on from its own last words.' },
-    { handle: 'CharactersOfACutAnswerWorthKeeping', name: 'Characters of a Cut-Off Answer Worth Keeping', cover: 'far fa-stopwatch', under: [['AskingLimits', 40, '400']], bio: 'How much of an answer has to be there for it to be kept when the rest never came. With less, it counts as no answer.' },
+    { handle: 'HalfAnswer', name: 'Half Answer', cover: 'far fa-hand', under: [['AIUsage', null, '']], bio: 'An answer that broke off before its end and did not go on. Whoever it was written for reads it alone, and either publishes it as it is or drops it.' },
+    { handle: 'AIAnswerTroublesShort', name: 'its answer broke off', cover: 'far fa-stopwatch', under: [['AIAnswerTroubles', 12]], bio: 'It stopped before its end, and what had come was dropped. Ask again, or ask another {AI model}.' },
     { handle: 'DaysBeforeAStayItsKeyIsTold', name: 'Days Before a Stay Its Key Is Told', cover: 'far fa-bell-concierge', under: [['GenieLimits', 27, '3']], bio: 'How many days before a confirmed stay a {guest} may be told how to get in. Until the stay ends, and never before it is confirmed.' }
   ],
   /** @type {any[][]} */ links: [
+    ['AIUsage', 'AnswerCutShort'],
     // what Genie AI may tell a guest, each field under who is told (portfolio.js)
     ...['PMSTitle', 'PMSPropertyType', 'PMSRoomType', 'PMSCity', 'PMSState', 'PMSCountry', 'PMSNeighborhood', 'PMSAccommodates', 'PMSBedrooms', 'PMSBeds', 'PMSBathrooms', 'PMSCheckInTime', 'PMSCheckOutTime', 'PMSMinNights', 'PMSMaxNights', 'PMSCancellationPolicy', 'PMSSummary', 'PMSSpace', 'PMSGuestAccess', 'PMSTransit', 'PMSHouseRules', 'PMSGuestInteraction', 'Amenities', 'PMSGuestName', 'PMSReservationStatus', 'Channels', 'PMSCheckInDate', 'PMSCheckOutDate', 'PMSNights', 'PMSGuestsCount'].map((h, i) => ['GenieMayTellAnyoneWhoAsks', h, i + 1]),
     ...['PMSConfirmationCode', 'PMSCheckIn', 'PMSCheckOut', 'PMSAdults', 'PMSChildren', 'PMSInfants', 'PMSPets', 'PMSPlannedArrival', 'PMSPlannedDeparture', 'PMSSpecialRequests', 'PMSCurrency', 'PMSAccommodationFare', 'PMSCleaningFare', 'PMSSubtotal', 'PMSTotalTaxes', 'PMSTotalPaid', 'PMSBalanceDue', 'PMSAddress'].map((h, i) => ['GenieMayTellAGuestWithAConfirmedBooking', h, i + 1]),
@@ -58,15 +58,6 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    { key: 'GoOnFromYourLastWords', title: 'Go on from the last word of an answer that was cut short, so nothing is said twice', when: 'When an answer of {an AI model} broke off before its end.', refs: ['AIApps'], after: 'AnswerEveryNoteWell', by: '', words: `
-You had begun to answer this, and your answer was cut off before its end. Below is what you wrote, to its very last character.
-
-Go on from there. Write only what comes next, beginning with the character after the last one below, until your answer is whole and in the same shape as it began. Say nothing of it a second time. Write no word about this, no greeting and no code fence.
-
-What you wrote:
-
-{{words}}
-` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

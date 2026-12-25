@@ -5484,6 +5484,15 @@ dialog.cxtdlg .fl small { display: block; }
 .chk p > svg, .chk p > i, .chk p > img { flex: none; width: 14px; height: 14px; font-size: 14px; }
 .now .text mark.wrongq { background: none; color: inherit; cursor: pointer; text-decoration: underline wavy var(--red) 1px; text-underline-offset: 3px; }
 .aist b { color: var(--ink); font-weight: 600; }
+/* an answer while its model writes it */
+.aist p.aion { flex-wrap: nowrap; align-items: flex-start; }
+.aist p.aion > .pagespin { margin-top: 3px; }
+.aist p.aion > span:last-child { min-width: 0; }
+.aist .aiw { margin: 4px 0 10px 19px; color: var(--ink); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.aist .aiw p { display: block; margin: 0 0 6px; font-size: inherit; line-height: inherit; color: inherit; white-space: pre-wrap; }
+.aist .aiw .aiwt { font-size: 17px; font-weight: 700; }
+.aist .aiw ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.aist .aiw li span { display: block; white-space: pre-wrap; }
 /* how the AI an intent asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
 .wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .wsaib .wsgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }

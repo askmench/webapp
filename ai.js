@@ -3127,10 +3127,14 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
                 own that stopped it, as failedAt intents it. Not said any more once that app has answered, or another in its place.
                 `again`: can it be asked again by hand? One a restart cut off is asked again by itself (askAgain), and not while
                 another answers in its place */
+  const keyOf = a => a.app.id + ':' + a.model + ':' + a.at;      // one answer under way
+  // The answers to an intent that are being written at this moment, as far as each has come, for whoever asked for them and nobody else: [{ key, secs, title, text, ideas } or { key, secs, held }].
+  // Read from memory alone: an open page asks every second
+  const writingOf = (me, id) => ({ now: !me || !me.id || me.viaKey ? [] : [...underWay].filter(a => a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)).map(a => ({ key: keyOf(a), secs: Math.round((Date.now() - a.at) / 1000), ...((a.air && a.air.said && a.air.shows && a.air.shows()) || {}) })) });
   async function standingAt(me, id, site = home()) {
     if (!me || !me.id || me.viaKey) return undefined;
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
-    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, since: a.at, fell: !!a.fell, check: a.check || undefined }); }
+    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, key: keyOf(a), since: a.at, fell: !!a.fell, check: a.check || undefined }); }
     const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_out = $3 AND l.intent_in IS NULL AND l.entity_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 60`, [type, me.id, N(id), new Date(Date.now() - ALLOWS.lost)]) : [], lost = [], coming = stillComing(asked, rows);
     if (rows.length) {
       const f = await fields(), after = await q(`SELECT a.id, a.creator, EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = a.id AND s.entity_in = $5 AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in
@@ -3146,7 +3150,37 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await q(`SELECT body FROM mench.intents WHERE id = $1 AND creator = $2`, [N(id), me.id]) : [];
     const read = p ? await openBody({ id: N(id), body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
     const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0 } : undefined;
-    return coming.length || lost.length || waits ? { coming, lost, waits } : undefined;
+    // the answers that broke off and wait for its reader's word, at the intent they answer and on their own page
+    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, coalesce(nullif(u.name, ''), u.handle) AS name FROM (SELECT $1::bigint AS id UNION SELECT r.intent_in FROM mench.links r WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
+      JOIN mench.intents a ON a.id = x.id JOIN mench.entities u ON u.id = a.creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)) ORDER BY a.id LIMIT 20`, [N(id), REPLY, half.id, me.id, ASKS]) : [];
+    const halves = broke.length ? broke.map(x => ({ hashtag: x.hashtag, name: x.name, here: N(x.id) === N(id) || undefined })) : undefined;
+    return coming.length || lost.length || waits || halves ? { coming, lost, waits, halves } : undefined;
+  }
+  /* An answer that broke off and did not go on is written for whoever asked alone (@HalfAnswer), and they say what becomes of it. Published, it is read by whoever reads the intent
+     it answers, and says that it is not whole. Dropped, it is taken back with every idea written with it, and stands at that intent as one that did not come, with what it took. */
+  async function settleHalf(site, me, tag, keep) {
+    if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const half = await bornAs('halfanswer'), cut = await bornAs('answercutshort'), m = await marks(), none = () => new Say(Sx('SayThatAnswerDoesNotWaitForYourWordAnyMore', "That answer does not wait for your word any more"));
+    const [p] = half && cut ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL
+      AND EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = p.id AND h.entity_in = $2 AND h.entity_out IS NULL AND h.intent_out IS NULL)`, [String(tag || '').replace(/^#/, ''), half.id]) : [];
+    if (!p || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) throw none();
+    const [r] = await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 1`, [p.id, REPLY]), asked = r ? N(r.id) : 0;
+    const all = [p];      // with every idea written with it: what it leads to, by the same model, written after the question and before the answer
+    for (const x of all) for (const k of await q(`SELECT i.id, i.hashtag, i.body, i.creator, i.version FROM mench.links l JOIN mench.intents i ON i.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND i.body IS NOT NULL
+      AND i.creator = $3 AND i.id < $4 AND i.id > $5`, [x.id, NEXT, p.creator, p.id, asked])) if (!all.some(y => N(y.id) === N(k.id))) all.push(k);
+    if (keep) {
+      const now = asked ? await keepOf(asked, m) : null, grant = m.mark(GRANT), alone = m.mark(ID.INCLUDES_ANY) + me.handle; if (!now) throw none();
+      const said = l => (l.trim() === alone ? now : !now.length && l.startsWith(grant) && [...ASKS, PAID].some(a => l.endsWith(' ' + a)) ? [m.mark(AI_LINKS[0]) + l.slice(grant.length)] : l.startsWith('@' + half.handle + ' ') ? ['@' + cut.handle + ' ' + Sx('SayItBrokeOffBeforeItsEndThisIsAsFarAsItGoes8hls', "it broke off before its end: this is as far as it goes")] : [l]);
+      const words = []; for (const x of all) { const body = await openBody(x, me); if (body === null || body === undefined) throw none(); words.push(pub.named(String(body), await pub.lookup(q, [String(body)], [])).split('\n').flatMap(said).join('\n')); }
+      await write(async run => { for (const [i, x] of all.entries()) await pub.writeOne(run, { site, me: { id: me.id, admin: true }, text: words[i], edit: x.id, trusted: true }); });
+      return { ok: true, intent: p.hashtag };
+    }
+    const f = await fields(), usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, [w] = await writersOf([N(p.creator)], await apps()), of = id => (id ? N((took.find(t => N(t.entity_in) === N(id)) || {}).value || 0) : 0);
+    const took = await q(`SELECT entity_in, value FROM mench.links WHERE intent_in = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [p.id, [f.input, f.output, usd].filter(Boolean).map(x => N(x.id))]);
+    await write(async run => { for (const x of all.reverse()) { for (const l of await run(`SELECT id FROM mench.links WHERE intent_in = $1 OR intent_out = $1`, [x.id])) await add(run, site, me.id, VOID, { voids: l.id }); await add(run, site, me.id, VOID, { voids: x.version }); } });
+    if (asked && w) await failedAt(site, me, asked, w.app, w.was || w.model, 'short', { used: { input: of(f.input && f.input.id), output: of(f.output && f.output.id) }, cost: usd ? of(usd.id) : null });
+    return { ok: true, to: asked ? ((await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [asked]))[0] || {}).hashtag : undefined };
   }
   /* Check This Answer (apps/7694832.js): one press of whoever an answer was written for has a model of another maker check it. It is shown the question and the whole
      answer as any model is, is told to look for what is wrong, and writes what it finds under the answer, for whoever reads that. Chosen by the rules @Auto goes by, among
@@ -3330,7 +3364,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     let got = null, spent = null, lost = null, rounds = 0, retried = false;      // lost: what a first asking took that came to nothing
     air.read();      // what it is told is read: its turn goes to the next answer in line, and none is held while its maker answers
     const began = Date.now();
+    // what it says so far, as whoever asked may read it while it is written (writingOf): whole sentences, the masks put back, and nothing of it once it holds a word they never want
+    // in an answer. A ranking is written in a shape of its own, and what an answer asks a connection for is no part of it
+    if (!via.got && !via.rank) air.shows = () => { const v = standard.soFar(air.said), so = v && g.mask.on ? g.mask.backIn(v) : v, word = so && g.set.neverAnswer.length ? guardRules.holds([so.title, so.text, ...so.ideas.flatMap(x => [x.title, x.text])].join('\n'), g.set.neverAnswer) : ''; return word ? { held: word } : so; };
     for (;;) {
+      air.said = '';
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
       const said = through ? g.mask.out(through.said()) : '', fixed = [{ text: sending }, ...seenAgain.parts, ...shown.parts];
@@ -3338,13 +3376,13 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       // The web and its member's apps are never read in one answer: a page that takes a model over would have it carry off what it reads
       // in them. Whichever comes first closes the other: a connection the intent names from the start, the web from the first look on
       const onWeb = (web || opens) && !(through && through.holds());
-      const askIt = () => askWhole(app.service, h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb && web && skill('SearchTheWebForWhatIsCurrent'), opens: onWeb && opens && skill('OpenThePagesAnIntentNames'), cache: !!through, code, ...asking });
+      const askIt = () => askWhole(app.service, h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb && web && skill('SearchTheWebForWhatIsCurrent'), opens: onWeb && opens && skill('OpenThePagesAnIntentNames'), cache: !!through, code, ...asking, ...(air.shows ? { hears: t => { air.said = t; } } : {}) });
       got = via.got ? via.got : await askIt();
       // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
       // once for an answer, and never once something was read through a connection
       if (!via.got && chose.retry && !retried && !spent && !rounds && harness.retries(got)) {
         retried = true; log('[ai] @' + app.handle + ' is asked once more for #' + p.hashtag + ', for member ' + me.id + ': ' + (got.how || 'no answer'));
-        lost = got.used || null; await wait(harness.RETRY_WAIT); got = await askIt();
+        lost = got.used || null; air.said = ''; await wait(harness.RETRY_WAIT); got = await askIt();
       }
       if (!through) break;
       if (got.web) through.shut();
@@ -3402,7 +3440,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     }
 
     // from here on the answer is written: to the intent as it stands now, under the limits it has now
-    const stands = await standsNow(p, me, m, { told: via.got ? {} : spoken, past: via.past }); keep = stands.keep; limited = keep.length > 0;
+    const stands = await standsNow(p, me, m, { told: via.got ? {} : spoken, past: via.past });
+    // An answer that broke off and did not go on, where whoever asked is there to say what becomes of it: they alone read it until they do (settleHalf)
+    const half = got.short && !me.viaLoop && !me.viaKey && !via.rank && !via.flow && !via.team && !via.teamSaid && !via.batch && !via.check ? await bornAs('halfanswer') : null;
+    keep = half ? [m.mark(ID.INCLUDES_ANY) + me.handle] : stands.keep; limited = keep.length > 0;
 
     // A ranking (rank.js). The model that goes first lists the things: each is made an entity, or found again, before a word
     // is written, and its intent is the list alone. A model that ranks has its order written under its answer, a line for
@@ -3541,7 +3582,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (via.team && f.team) said.push('@' + f.team.handle + ' ' + via.team);
       if (via.flow && f.flow) said.push('@' + f.flow.handle + ' ' + via.flow);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
-      if (got.on || got.short) { const cu = await bornAs('answercutshort'); if (cu) said.push('@' + cu.handle + ' ' + (got.short ? Sx('SayItBrokeOffBeforeItsEndThisIsAsFarAsItGoes8hls', "it broke off before its end: this is as far as it goes") : Sx('SayItBrokeOffAndWentOnFromItsOwnLastWord2475', "it broke off and went on from its own last word"))); }
+      if (half) said.push('@' + half.handle + ' ' + Sx('SayItBrokeOffBeforeItsEndOnlyYouReadItUntilYouP6nn6', "it broke off before its end: only you read it, until you publish it or drop it"));
+      else if (got.on || got.short) { const cu = await bornAs('answercutshort'); if (cu) said.push('@' + cu.handle + ' ' + (got.short ? Sx('SayItBrokeOffBeforeItsEndThisIsAsFarAsItGoes8hls', "it broke off before its end: this is as far as it goes") : Sx('SayItBrokeOffAndWentOnFromItsOwnLastWord2475', "it broke off and went on from its own last word"))); }
       if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
       if (got.used && got.used.runs && f.runs) said.push('@' + f.runs.handle + ' ' + got.used.runs);      // how many times it ran code in its maker's sandbox
@@ -4207,7 +4249,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
     stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
-    whoHears, standingAt, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SAYS = SAYS;

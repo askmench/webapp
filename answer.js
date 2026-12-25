@@ -142,6 +142,18 @@ function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.video
     pictures: list(j.pictures).map(piece).filter(x => x.prompt).slice(0, pictures), videos: list(j.videos).map(x => ({ ...piece(x), seconds: seconds(x.seconds) })).filter(x => x.prompt).slice(0, videos),
     language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', shaped: true };
 }
+/* What a reply has said so far while it is written, in whole sentences: { title, text, ideas: [{ title, text }] }, or null where there is nothing of it yet. A title waits until it
+   is whole, and a sentence until it has ended: whoever reads along reads no half thought, and nothing of a word that may have to be held back. The addresses a model writes
+   after what it took from a page are left out: the finished answer references those pages. */
+const ENDED = /^[\s\S]*(?:[.!?…。！？]["'”’»)\]]*(?=\s)|\n)/, ADDRESS = /\s*[([]?\bhttps?:\/\/[^\s)\]]+[)\]]?/g;
+function soFar(raw) {
+  const j = read(raw); if (!j) return null;
+  const bare = v => String(v ?? '').replace(/\r/g, '').replace(/\[([^\]\n]*)\]\(https?:[^)\s]*\)/g, '$1').replace(ADDRESS, '');
+  const title = v => (String(v ?? '').includes(CUT) ? '' : line(bare(v), MOST.title)), words = v => { const t = String(v ?? ''), at = t.indexOf(CUT); return body(bare(at < 0 ? t : (ENDED.exec(t.slice(0, at)) || [''])[0]), MOST.writing); };
+  const ideas = (Array.isArray(j.ideas) ? j.ideas : Array.isArray(j.intents) ? j.intents : []).filter(x => x && typeof x === 'object').map(x => ({ title: title(x.title), text: words(x.text) })).filter(x => x.title || x.text).slice(0, MOST.ideas);
+  const out = { title: title(j.title), text: [words(j.summary), words(j.writing)].filter(Boolean).join('\n\n'), ideas };
+  return out.title || out.text || ideas.length ? out : null;
+}
 // everything an answer says, as one text: what a word its member never wants is looked for in
 const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption)].filter(Boolean).join('\n');
 // the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
@@ -167,4 +179,4 @@ function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
   return { kind: N(REF.exec(lines[at])[1]), about, named, bare: (!!about || !named.length) && !lines.slice(1, at).some(l => l && !own(l)) && !lines.slice(at + 1 + named.length).some(l => l && !own(l)) };
 }
 
-module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, planOf, wordsOf, treeOf, linesOf, partsOf };
+module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, wordsOf, treeOf, linesOf, partsOf };

@@ -88,3 +88,12 @@ test('two halves of a reply are one, and what a model says twice is said once', 
   assert.strictEqual(answer.joined(half, '```json\n' + half + 'room."}'), half + 'room."}');
   assert.strictEqual(answer.read(answer.joined(half, 'room home."}')).summary, 'A turnover of a one bedroom home.'); assert.strictEqual(answer.joined('', 'x'), 'x');
 });
+test('what a reply has said so far is read in whole sentences', () => {
+  const all = '{"language": "en", "kind": "answer", "title": "Two hours", "summary": "A turnover takes two hours. The laundry is not counted in it. Ask for more (https://a.b/c?d=1). Then stop.", "entities": [], "ideas": [{"kind": "step", "title": "Strip the beds", "text": "First the beds.\\nThen the towels, all of them"}]}';
+  const at = words => answer.soFar(all.slice(0, all.indexOf(words) + words.length));
+  assert.strictEqual(at('"Two ho'), null); assert.deepStrictEqual(at('"Two hours"'), { title: 'Two hours', text: '', ideas: [] });
+  assert.strictEqual(at('two hours. The laun').text, 'A turnover takes two hours.'); assert.strictEqual(at('two hours.').text, '', 'a sentence has ended once something follows it'); assert.strictEqual(at('Ask for more (https://a.b/c').text, 'A turnover takes two hours. The laundry is not counted in it.');
+  assert.strictEqual(at('Then stop."').text, 'A turnover takes two hours. The laundry is not counted in it. Ask for more. Then stop.', 'an address is left out');
+  assert.deepStrictEqual(at('Then the tow').ideas, [{ title: 'Strip the beds', text: 'First the beds.' }]); assert.deepStrictEqual(answer.soFar(all).ideas, [{ title: 'Strip the beds', text: 'First the beds.\nThen the towels, all of them' }]);
+  assert.strictEqual(answer.soFar('Let me look that up'), null); assert.strictEqual(answer.soFar(''), null);
+});
