@@ -69,11 +69,18 @@
        trail   the intents this one stands in, so none is ever shown inside itself
        said    the lines the intent it stands in says of itself (@ToDo, who asked an AI): not said again in each intent inside it
        pick    what a press on Choose does, where the intents inside are what a question offers (apps/5736771.page.js) */
+  /* Of which kind an intent is, and the one entity it speaks of, before its title (answer.js on the server): "Against Anthropic". The lines of its words
+     that say so are not said again among them, and what it names stands there as a list, numbered where the first is the best. */
+  const isFace = (x, cls) => x.handle ? '<a class="' + cls + '" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' : '<span class="' + cls + '">', isEnd = x => x.handle ? '</a>' : '</span>';
+  const isSay = p => { const k = p && p.is, a = k && k.about; return !k ? '' : '<span class="ik">' + isFace(k, 'ikk') + coverIcon(k.cover, 'hashtag') + esc(k.name) + isEnd(k) + (a ? isFace(a, 'ika') + esc(a.name) + isEnd(a) : '') + '</span> '; };
+  const isLine = x => (x.handle ? '@' + x.handle + (x.says ? ' ' + x.says : '') : '- ' + x.name + (x.says ? ': ' + x.says : '')).toLowerCase();
+  const isList = k => '<ol class="ents' + (k.ranked ? ' ranked' : '') + '">' + k.named.map(x => '<li>' + avatar(x, 's') + '<span>' + (x.handle ? isFace(x, 'at ref') + '@' + esc(x.handle) + '</a>' : '<b>' + esc(x.name) + '</b>') + (x.says ? ' ' + esc(x.says) : '') + '</span></li>').join('') + '</ol>';
+  const isDrop = (p, d) => { const k = p.is; if (!k) return d.size ? d : null; d.at = '@' + k.handle.toLowerCase(); d.add(d.at); for (const x of k.about ? [k.about] : k.named || []) d.add(isLine(x)); if (k.named) d.list = isList(k); return d; };
   const EMB_CARD = 280, EMB_PAGE = 1500, bodies = new Map(); let bodyNo = 0;
   const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
   function bodyDraw(b) {
-    const { p, keep, said } = b, E = embedsOf(b), drop = keep ? said : dropOf(p), own = E && E.how !== 'steps' ? embLines(p.text, E) : null, words = own ? own.words : p.text, short = b.whole ? { text: p.text, cut: false } : shortOf(words, b.most);
+    const { p, keep, said } = b, E = embedsOf(b), drop = keep ? isDrop(p, new Set(said || [])) : dropOf(p), own = E && E.how !== 'steps' ? embLines(p.text, E) : null, words = own ? own.words : p.text, short = b.whole ? { text: p.text, cut: false } : shortOf(words, b.most);
     if (!short.cut) { const all = rich(p.text, p.known, p.files, undefined, drop, E, p.hashtag); return { html: all.html, media: mediaOf(p, all.media) }; }
     const shown = new Set(), top = rich(short.text, p.known, p.files, undefined, drop, E && { ...E, part: true }, p.hashtag, shown), rest = own && own.lines ? rich(own.lines, p.known, [], undefined, drop, E, p.hashtag, shown).html : '';
     return { html: top.html + moreBtn() + rest, media: mediaOf(p, top.media) };
@@ -131,8 +138,8 @@
     const tag = String(e.hashtag).toLowerCase(), key = embKey(E.at, tag);
     if (e.closed) return '<p class="embl lock">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(e.hashtag)) + '</p>';
     if (e.time) embKeep(tag, e);
-    const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = full ? !String(full.text || '').trim() && !(full.files || []).length : !!e.bare;
-    const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
+    const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = (full || e).is ? !!(full || e).is.bare : full ? !String(full.text || '').trim() && !(full.files || []).length : !!e.bare;
+    const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + isSay(full || e) + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
       + (who && E.by && who.id !== E.by ? '<span class="embby">' + avatar(who, 's') + '<span>' + esc(who.name || who.handle) + '</span></span>' : '') + '<span class="embr">' + (line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>') + '</span></p>' + (E.pick ? E.pick(e) : '');
     const at = '" data-emb="' + esc(key) + '" data-of="' + esc(e.hashtag) + '"><div class="embh">' + head + '</div>';
     if (bare) return '<div class="emb shut bare" data-go="/' + esc(e.hashtag) + at + '</div>';
@@ -191,7 +198,7 @@
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
       if (MEDIA.test(t)) { if (picOurs(t)) group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll
+      if (drop && drop.has(t.toLowerCase())) { if (drop.list && t.toLowerCase() === drop.at) { flush(); out.push(drop.list); drop.list = ''; } continue; }     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll, what it names as a list
       // a home page leaves out every line that is only references, with no words of its own around them
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
@@ -220,7 +227,7 @@
   const quoted = p => (p.opens ? [] : p.quoting || []);      // a view that shows the intents inside an intent shows a quoted one there, and not beneath
   const dropOf = p => { const d = new Set(quoted(p).map(x => '#' + x.hashtag.toLowerCase()));
     if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
-    return d.size ? d : null; };
+    return isDrop(p, d); };
   // A quoted intent, beneath the words that quote it
   const quotesOf = p => quoted(p).map(x => '<a class="qintent" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
   // A poll: its options, voted on where it is read. How many chose each is shown once the reader has voted, and to its
@@ -295,7 +302,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }

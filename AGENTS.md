@@ -145,6 +145,10 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `skills.js` the instructions the site works by: each a skill on the ledger, an intent that references `@Skill`, read from memory. See "Telling a model something".
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when an intent references it.
+- `answer.js` what an answer is made of, the one standard for every model: each thing with a name an entity, each idea an intent of one kind (`@IntentKinds`),
+  and how both are read back from an intent's own lines.
+- `things.js` the entity behind a name, for an answer, a ranking, a draft and Distill: found by its letters, without its maker, or by a name it had before,
+  and made under its kind (`@EntityKinds`) where there is none.
 - `stream.js` an AI model's answer, read while its maker writes it: the pieces of each service put together, and what an answer that was cut off had taken.
 - `tally.js` what an answer took and what that cost, as the lines it ends with.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).

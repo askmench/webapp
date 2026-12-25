@@ -71,7 +71,7 @@ async function whole(url) {
 
     const pub = { lookup: async () => null, named: t => t }, readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => [U.Shervin, U.Bo, U.Cy, U.Stranger].includes(i))) }) });
     const bodies = async (rows, who) => new Map(rows.map(r => [String(r.id), r.body])), hidden = new Set();
-    const c = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them) => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' }, alone = { who: [U.Shervin], limits: '', stop: 0, far: false }, all = { open: true };
+    const c = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them) => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden, says: new Set(['asked, with their own key']) }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' }, alone = { who: [U.Shervin], limits: '', stop: 0, far: false }, all = { open: true };
     S.stub(); S.put('ShowWhatASourceHolds', SAYS);
     const src$ = async (h, o = {}) => { const [u] = await c.readEntities([U[h]], o.me ? o.me.id : 0); return c.entity(u, { me, them: alone, ...o }); }, tags = got => got.intents.map(x => x.intent);
 
@@ -109,6 +109,15 @@ async function whole(url) {
     });
     await test('a line that only names a part of the site is left out of what an intent says of an entity', async () => {
       const id = await intent('AskedOf', 'Is the well deep?\n@' + U.Claude + '\n@' + U.Mill, { at: ['Mill', 'Claude'] }), got = await src$('Mill', { asked: 'well deep', room: 40000 }); assert.strictEqual(got.intents.find(x => x.intent === 'AskedOf').words, 'Is the well deep?\n@' + U.Mill); await q(`DELETE FROM mench.links WHERE intent_in = $1`, [id]);
+    });
+    await test('what AI models answered comes after what people wrote, a few and in short, and never what they answered to the intent that asks', async () => {
+      const model = async (tag, words, o = {}) => { const id = await intent(tag, words, { at: ['Quay'], by: 'Claude', ...o }); await link(AT, { ui: U.Shervin, pi: id, v: 'asked, with their own key' }, U.Claude); return id; };
+      await entity('Quay', 'The Quay'); await intent('QuayOpens', 'The quay opens at nine', { at: ['Quay'] }); for (let i = 0; i < 7; i++) await model('Said' + i, 'Answer ' + i + ' on the quay. ' + 'It goes on at length. '.repeat(30)); await model('SaidBoats', 'Boats leave the quay on the hour');
+      const ask = await intent('AskQuay', 'When do boats leave?', { at: ['Quay'] }), idea = await model('Idea', 'Boats leave at ten'), reply = await model('Answered', 'Go at ten', { leads: ['Idea'] }); await link(31834, { pi: reply, po: ask }, U.Claude);
+      const got = await src$('Quay', { asked: 'When do boats leave?' }); assert.deepStrictEqual(tags(got).slice(0, 2).sort(), ['AskQuay', 'QuayOpens'], tags(got).join()); assert.deepStrictEqual(tags(got).slice(2, 4), ['SaidBoats', 'Answered'], 'what shares words with the question first: ' + tags(got).join()); assert.strictEqual(got.intents.length, 2 + C.MOST.answers); assert.ok(got.intents.slice(2).every(x => x.words.length <= C.MOST.short + 3) && got.n === 11, got.n + '');
+      const of = await c.of({ me, p: { id: ask }, text: 'When do boats leave?', them: alone }), told = of.told.map(x => x.intent).filter(Boolean); assert.ok(!told.includes(reply) && !told.includes(idea) && told.includes(P.SaidBoats) && told.includes(P.QuayOpens), told.join());
+      const deep = await model('DeepIdea', 'The rules name an hour', { at: [] }); await link(NEXT, { pi: idea, po: deep }, U.Claude); assert.deepStrictEqual((await require('./conversation').up(q, deep)).map(r => [r.id, r.how]), [[idea, 'holds'], [reply, 'holds'], [ask, 'answers']], 'a reply to an idea inside an idea goes on from the whole answer');
+      await link(PIN, { ui: U.Quay, po: P.Said0 }); assert.ok((await src$('Quay')).intents.find(x => x.intent === 'Said0' && x.pinned).words.length > C.MOST.short * 1.2, 'one that is pinned to it is told as any other');
     });
     await test('the tree an intent starts: every intent it leads to, to the last, and one that is met again once', async () => {
       await intent('Deep', 'The last of them', { leads: ['Arrive'] }); await intent('Mid', 'Half way', { leads: ['Deep'] }); await intent('Secret', 'For Cy alone', { to: ['Cy'], leads: ['Mid'] }); await intent('Top', 'A plan', { leads: ['Mid', 'Arrive', 'Secret'] });

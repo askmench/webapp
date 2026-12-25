@@ -31,12 +31,14 @@ const MOST = { all: 60000, intent: 8000, idea: 2000, short: 320, intents: 40, fi
 /* The intents above $1, the nearest first: { id, how }. how: 'answers', the intent below it is a reply to it; 'holds', the intent
    below it is an idea or a step of it (written by the same hand, and answering nothing the whole does not answer). */
 const answersOf = (intent, as) => `SELECT 1 FROM mench.links ${as} WHERE ${as}.intent_in = ${intent} AND ${as}.type = ANY($2::bigint[]) AND ${as}.intent_out IS NOT NULL AND ${as}.entity_in IS NULL AND ${as}.entity_out IS NULL`;
+// (an idea of an answer may hold others in turn, three deep at the most (answer.js): it answers nothing, and the one that holds it does)
+const held = (intent, by, deep, n = 1) => `(EXISTS (${answersOf(intent, 'r' + n)})${deep ? ` OR EXISTS (SELECT 1 FROM mench.links h${n} JOIN mench.intents i${n} ON i${n}.id = h${n}.intent_in WHERE h${n}.intent_out = ${intent} AND h${n}.type = ${NEXT} AND h${n}.entity_in IS NULL AND h${n}.entity_out IS NULL AND i${n}.creator = ${by} AND ${held('i' + n + '.id', by, deep - 1, n + 1)})` : ''})`;
 const UP = `WITH RECURSIVE up(id, how, d, seen) AS (
     SELECT $1::bigint, ''::text, 0, ARRAY[$1::bigint]
     UNION ALL
     SELECT x.id, x.how, up.d + 1, up.seen || x.id FROM up CROSS JOIN LATERAL (SELECT y.id, y.how FROM (
         (SELECT a.id, 'holds'::text AS how, 0 AS first FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.intents b ON b.id = up.id
-          WHERE l.intent_out = up.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.creator = b.creator AND EXISTS (${answersOf('a.id', 'r')})
+          WHERE l.intent_out = up.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.creator = b.creator AND ${held('a.id', 'b.creator', 2)}
             AND NOT EXISTS (${answersOf('up.id', 'r')} AND NOT EXISTS (${answersOf('a.id', 's')} AND s.intent_out = r.intent_out))
           ORDER BY l.id LIMIT 1)
         UNION ALL
@@ -108,7 +110,7 @@ const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), 
     if (!from && depth) also = (await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.intent_in = $1 AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 6`, [N(id), ANSWERS])).map(r => r.id);
     // an intent that holds the one under it stands for both: { id, idea }, nearest first
     const chain = [];
-    rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = chain[chain.length - 1]; chain[chain.length - 1] = { id: r.id, idea: under.id }; } else chain.push({ id: r.id, idea: 0 }); });
+    rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = chain[chain.length - 1]; chain[chain.length - 1] = { id: r.id, idea: under.idea || under.id }; } else chain.push({ id: r.id, idea: 0 }); });
     const kept = chain.length > MOST.intents ? [...chain.slice(0, MOST.intents - 1), chain[chain.length - 1]] : chain, extra = [...new Set(also.map(N))].filter(x => x && !kept.some(c => c.id === x || c.idea === x)).slice(0, 4).map(x => ({ id: x, idea: 0, beside: true }));
     const all = [...extra.reverse(), ...kept]; if (!all.length) return { intents: [], ids: [], depth: 0, passed: 0 };
     const d = await down(all.flatMap(c => [c.id, c.idea]).filter(Boolean), them, { not: from ? [] : [N(id)] }), may = [...d.rows.values()].filter(r => d.may.has(N(r.id))), open = await bodies(may, me), read = new Map();

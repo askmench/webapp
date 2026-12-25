@@ -43,6 +43,7 @@ test('a kept piece as an intent: its limit right under its words, what it is, wh
   const t = D.keptText({ me: 7, text: 'Ask @Shervin about #Rules;\nnext line', alone: true, kind: 11, app: 12, of: 99, n: 3, source: 55 }).split('\n');
   assert.deepStrictEqual(t.slice(1), [';@7', '@11', '@12 k:99:3', '#55']);
   assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, app: 12, of: 99, n: 2, about: [31, 32], source: 55 }).split('\n').slice(1), ['@15', '@12 k:99:2', '@31', '@32', '#55'], 'and the entities it is about, each on its own line');
+  assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, is: 16, app: 12, of: 99, n: 2, about: [31], source: 0 }).split('\n').slice(1), ['@15', '@12 k:99:2', '@16', '@31'], 'of which kind it is, and right after it what it is about');
   assert.ok(!/[@#](?=[A-Za-z0-9])/.test(t[0]) && !t[0].includes('\n'), 'no sign in a model\'s words references anything');
   assert.deepStrictEqual(D.keptText({ me: 7, text: 'A question?', alone: false, kind: 0, app: 12, of: 99, n: 1, source: 0 }).split('\n'), ['A question?', '@12 k:99:1']);
 });

@@ -14,15 +14,14 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('../born');
-const { plain, key: letters, handleFor } = require('../rank');      // how a name is made plain, and what two names of one thing share
+const { plain, handleFor } = require('../rank');              // how a name is made plain
+const { same: key } = require('../things');                    // what two names of one thing share
 const { made } = require('../memory');
 const { named } = require('../entities');
 
 const N = Number, INCLUDE = 4230, ENTITY = 12274;
 const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model may say it is, and the entity each stands under, by the handle it was born with
 const MOST = { names: 20, name: 80, says: 140, found: 6 };
-// (a name written in other letters than a to z is compared as it is written)
-const key = name => letters(name) || String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /* ---------- what needs no ledger ---------- */
 // The names a model gave: [{ kind, name, says }], each once, and for each place in its own list the number it has here (0: left out)
@@ -51,22 +50,12 @@ function linesRead(words, kinds) {
   return out;
 }
 
-/* q; quiet(alias, me) → what keeps an entity out of what this reader finds, in SQL; freeHandle(run, name); may: { make(me) → whether they make entities here, once(me) → whether one more this hour } */
-module.exports = ({ q, pub, quiet = () => '', freeHandle, may = { make: async () => false, once: async () => true } }) => {
+/* q; things: the look-up of names (things.js); freeHandle(run, name); may: { make(me) → whether they make entities here, once(me) → whether one more this hour } */
+module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false, once: async () => true } }) => {
   const { Say } = pub;
   const kinds = () => made('the kinds of entity Distill names', async () => { const at = await named(q, Object.values(KINDS)); return Object.fromEntries(Object.entries(KINDS).map(([k, h]) => [k, at[h.toLowerCase()]]).filter(([, s]) => s).map(([k, s]) => [k, { id: s.id, handle: s.handle, name: s.name, cover: s.cover }])); });
-  // The entities each of these names may be of: name → the likeliest first. `intents`: the intents that were read
-  async function found(me, names, intents = []) {
-    const out = new Map(names.map(n => [n, []])); if (!names.length) return out;
-    const FIELDS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, left(split_part(coalesce(u.bio, ''), E'\\n', 1), 160) AS says`;
-    const inIt = intents.length ? await q(`SELECT ${FIELDS} FROM mench.entities u WHERE u.id IN (SELECT l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)${quiet('u', me)}`, [intents]) : [];
-    const rows = await q(`SELECT ${FIELDS}, (SELECT count(*) FROM (SELECT 1 FROM mench.links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL LIMIT 99) x)::int AS intents FROM unnest($1::text[], $2::text[]) AS n(name, handle)
-      CROSS JOIN LATERAL (SELECT * FROM mench.entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT * FROM mench.entities b WHERE lower(b.handle) = n.handle) u WHERE true${quiet('u', me)} LIMIT 400`, [names.map(n => n.toLowerCase()), names.map(n => (handleFor(n) || '-').toLowerCase())]);
-    const of = new Set([...inIt.map(u => N(u.id))]);
-    for (const name of names) { const k = key(name), all = [...inIt, ...rows.sort((a, b) => b.intents - a.intents || a.id - b.id)].filter(u => key(u.name || u.handle) === k || key(u.handle) === k), had = new Set();
-      out.set(name, all.filter(u => !had.has(N(u.id)) && had.add(N(u.id))).slice(0, MOST.found).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover, says: u.says, named: of.has(N(u.id)) }))); }
-    return out;
-  }
+  // The entities each of these names may be of (things.js): name → the likeliest first. `intents`: the intents that were read
+  const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
   async function chosen(me, type, intent, run = q) {
     return new Map((await run(`SELECT l.value, l.num FROM mench.links l JOIN mench.entities u ON u.id = l.num WHERE l.type = $1 AND l.entity_in = $2 AND l.creator = $2 AND l.intent_out = $3 AND l.value LIKE 's:%' ORDER BY l.id`, [type, me.id, intent])).map(r => [N(String(r.value).slice(2)), N(r.num)]));

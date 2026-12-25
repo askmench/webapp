@@ -1049,6 +1049,14 @@ function readable(body, names, known) {
   if (first >= 0 && pub.PICTURE.test(shown[first].trim())) return { title: '', text: shown.slice(first).join('\n').trim() };      // an intent that begins with one has no title: a GIF is shown, and not its address
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
+// Of which kind an intent is and what it names (answer.js), read from its words as the ledger keeps them: what its page and its card show before its
+// title, and as a list in the place of those lines. `names`: what lookup() read of them; `its`: in SQL, the words of an intent that says a kind, and of no other
+const standard = require('./answer');
+const kindReader = async () => { const kinds = new Map((await standard.kindsOf(q)).map(k => [k.id, k])), ids = new Set(kinds.keys()), of = { quiet: ids.size ? await ai.quietOfAnswers() : new Set(), says: require('./ai').SAYS };
+  return Object.assign((words, names) => { const p = ids.size ? standard.partsOf(words, ids, of) : null, k = p && kinds.get(p.kind); if (!k) return undefined;
+    const face = x => { const u = x.id ? names.un.get(x.id) : null; return x.id && !u ? null : { handle: u ? u.handle : '', name: u ? u.name || u.handle : x.name, cover: (u && u.cover) || '', says: x.says || undefined }; };
+    return { handle: k.handle, name: k.name, cover: k.cover, ranked: k.ranked || undefined, bare: p.bare || undefined, about: p.about ? face(p.about) || undefined : undefined, named: p.about || !p.named.length ? undefined : p.named.map(face).filter(Boolean) }; },
+    { its: col => ids.size ? `CASE WHEN ${col} ~ '\\n[ \\t]*@(${[...ids].join('|')})[ \\t\\r]*(\\n|$)' THEN ${col} END` : 'NULL' }); };
 async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: where they are read, for the views that show the intents an intent leads on to inside it (inside.js): 'page', 'only', 'else'
   await typesNow(); await quietIds();
   // a limited intent's words, for this reader where they may read them; an intent they may not open shows its hashtag alone
@@ -1089,12 +1097,13 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   }
   // the intents each one leads on to, inside it (inside.js): only where its reader may read its words, and never a poll's options, which are the poll
   const within = embeds ? await inside.of(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds, marked, deep) : new Map();
+  const isOf = await kindReader();
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {};
-    return { id: Number(r.id), hashtag: r.hashtag, title, text,
+    return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
@@ -1869,7 +1878,7 @@ const { loginStart, loginVerify, signup, leaveEverywhere } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what an intent references beside its AI to say how it is answered
 const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
-const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin: me => isAdmin(me), reader: readerNow });      // which of the intents an intent leads on to show with it, and how open
+const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, kinds: () => kindReader(), isAdmin: me => isAdmin(me), reader: readerNow });      // which of the intents an intent leads on to show with it, and how open
 const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKey.phone(v) || '', own: id => contactOf(id, PHONE), Say: pub.Say, Refuse: pub.Refuse });      // what a member keeps for themselves, on every device
 const newIntent = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: pub.Refuse });      // New: who read a member's last new intent, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
@@ -2181,7 +2190,9 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 // of it before, the Context of every entity and intent and what an app outside Mench is given are read through it
 const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me),
   seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, log: line => console.log('[context] ' + line) });
-const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
+// the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (things.js)
+const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0), imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
+const ai = require('./ai')({ pool, q, made, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const harness = require('./harness'), { aiusage: app } = await entities.named(kept, ['AIUsage']);
@@ -2242,7 +2253,7 @@ const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // A
 // Knowledge (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
-const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, quiet: (alias, me) => quietEntities(alias, '', false, me.id), freeHandle,
+const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, things, freeHandle,
   entities: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', 15))) }, log: line => console.log('[distill] ' + line) });      // who makes an entity, and how many an hour: as by hand (managing)
 // Send to a List (tolist.js): from the dropdown of an intent, its writer sends it by email or by text to a space they run or a list they made
 const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say, home: HOME.id, letter: mail.letter, members, as: asApp, log: m => console.log(m), stopping: () => !!stopping.at, wait: Number(standIn('LIST_WAIT_MS')) || undefined, pace: standIn('LIST_PACE_MS') ? { email: Number(standIn('LIST_PACE_MS')), text: Number(standIn('LIST_PACE_MS')) } : undefined,
@@ -3346,7 +3357,7 @@ const READS = new Map(Object.entries({
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
-      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, { among, skip: quietEntities('u', arg('q'), false, me ? me.id : 0) }); },
+      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, { among, skip: quietEntities('u', arg('q'), false, me ? me.id : 0), last: await things.unused('u', require('./ai').SAYS) }); },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }),      // a handle made from a name, free on the ledger: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

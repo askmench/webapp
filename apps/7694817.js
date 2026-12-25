@@ -18,7 +18,8 @@
 //                    (pasted words). <kinds> is one letter a piece, in their order: f a fact, d a decision, t a task,
 //                    q an open question; and after a ~ one letter a name: p a person, l a place, t a thing. Voided when the
 //                    member takes the distillation off their list. With `s:<n>`: the entity chosen for one of its names.
-//   a kept piece     an intent its member wrote by ticking it: the piece's words; @todo for a task; a reference to @Distill whose
+//   a kept piece     an intent its member wrote by ticking it: the piece's words; @todo for a task; of which kind it is, as an AI's
+//                    answer says it (answer.js: a task is a step); a reference to @Distill whose
 //                    value is `k:<the distillation's id>:<the piece's number>`; the entities it is about, each on a line of its
 //                    own (the one it was distilled for, and those chosen for the names in it), so that whoever references one of
 //                    them has it told (context.js); and, where what was read is an intent, that intent, so the piece leads back to it.
@@ -38,7 +39,7 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const aboutOf = require('./7694817.about');
 
 const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = ANSWERS;
-const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo' };
+const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, intents: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
 
@@ -68,7 +69,7 @@ function bodyRead(words, kinds) {
 const valueOf = (src, pieces, about = []) => src.from + ':' + pieces.map(p => p.kind).join('') + (about.length ? '~' + about.map(x => x.kind).join('') : '') + ':' + (src.from === 'p' ? N(src.intent) : src.from === 'w' ? String(src.url).slice(0, MOST.address) : '');
 const valueRead = v => { const m = /^([pwt]):([fdtq]{0,60})(?:~([plt]{0,40}))?:(.*)$/.exec(String(v || '')); return m ? { from: m[1], kinds: m[2], names: m[3] || '', intent: m[1] === 'p' ? N(m[4]) || 0 : 0, url: m[1] === 'w' ? m[4] : '' } : null; };
 // A kept piece as its member's intent: its words, its limit right under them, what it is, where it was distilled, the entities it is about, and the intent it leads back to
-const keptText = ({ me, text, alone, kind, app, of, n, about = [], source }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' k:' + N(of) + ':' + N(n), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : [])].join('\n');
+const keptText = ({ me, text, alone, kind, is = 0, app, of, n, about = [], source }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' k:' + N(of) + ':' + N(n), ...(is ? ['@' + N(is)] : []), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : [])].join('\n');
 // what a member typed to point at: a #hashtag, a web address, or words of their own
 function pointed(from) {
   const s = String(from || '').trim();
@@ -77,8 +78,8 @@ function pointed(from) {
   return { from: 't', text: s };
 }
 
-module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], quiet, freeHandle, entities, log = () => {} }) => {
-  const { Say } = pub, whoAndWhat = aboutOf({ q, pub, quiet, freeHandle, may: entities });
+module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], things, freeHandle, entities, log = () => {} }) => {
+  const { Say } = pub, whoAndWhat = aboutOf({ q, pub, things, freeHandle, may: entities });
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
   }
@@ -191,7 +192,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     const of = body.of ? await abouts.id(me, body.of) : 0, self = N(me.id);      // the entity it was distilled for. A piece about nothing else is about its member
     const made = await write(async run => { const out = [], at = d.about.length ? await whoAndWhat.settle(run, site, me, k.type, d.id, chosen) : { at: new Map(), made: 0, linked: 0 };
       for (const n of picks) { const piece = d.pieces.find(x => x.n === n);
-        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: piece.kind === 'task' ? k.todo : 0, app: k.app, of: d.id, n, about: (list => (list.length ? list : [self]))([...new Set([...(of ? [of] : []), ...d.about.filter(x => x.pieces.includes(n) && at.at.has(x.n)).map(x => at.at.get(x.n))])]), source }) });
+        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: keptText({ me: me.id, text: piece.text, alone, kind: piece.kind === 'task' ? k.todo : 0, is: k[piece.kind], app: k.app, of: d.id, n, about: (list => (list.length ? list : [self]))([...new Set([...(of ? [of] : []), ...d.about.filter(x => x.pieces.includes(n) && at.at.has(x.n)).map(x => at.at.get(x.n))])]), source }) });
         if (alone && !res.limited) throw new Error('A kept piece was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         out.push(res.hashtag); }
       return { intents: out, made: at.made, linked: at.linked }; });

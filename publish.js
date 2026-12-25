@@ -383,16 +383,18 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
 // The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
-// (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos)
-async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '' } = {}) {
+// (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
+// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used)
+async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '', last = '' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), MOST = 8, BEST = 2000;
   if (!s) return [];
   const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
   if (sign === '@') {                                       // the busiest writers ahead of the rest
-    const find = (where, args) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
-        FROM mench.entities u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${BEST}) u WHERE true${skip} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${MOST}`, args);
+    const find = (where, args, of = last && ' AND NOT ' + last) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
+        FROM mench.entities u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${BEST}) u WHERE true${skip}${of} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${MOST}`, args);
     const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
     if (rows.length < MOST) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins]));
+    if (last && rows.length < MOST) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.slice(0, MOST).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
   const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.intents p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${BEST}) p

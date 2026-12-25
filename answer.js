@@ -1,0 +1,134 @@
+'use strict';
+/* What an AI model's answer is made of: the one standard for every model, so that several answers to one intent can be laid side by side.
+   What Mench is, in full: https://mench.com/about
+
+     What has a name is an entity     a product, a company, a place, a word offered as a name. The answer references it on a line of its own,
+                                      with what it says of it as the rest of the line
+     What a reader can do, choose     an intent of its own, of one kind. The kinds are the entities under @IntentKinds, and an intent says which
+     or doubt                         it is by a reference to it, alone on a line. The line after may be the entity it speaks of
+     The rest is plain text           the title, the few words that say why, and a text the reader asked to be written, whole
+
+   An answer as it stands on the ledger:
+
+     Bet on Google                                       the title
+     Its own chips decide a race for computing power.    why, in a few words, and what was asked to be written
+     @Decision                                           its kind, which begins the list of what it names
+     @Google its own chips                               an entity, and what is said of it. In the order of the answer: the best first, where
+     @OpenAI ships what the others answer                its kind is one whose entities are ranked (the value `ranked` on the link that lists it)
+     - Ana Diaz: has led it for ten years                a name that is no entity: somebody, or what an intent only some may read asks about
+     +#WhichOneWouldYouBetOn                             the intent it answers
+     #TheMarketPaysForOneDay                             the intents it leads to, each written the same way:
+
+     The market pays for one day, not for the months before
+     @ReasonAgainst
+     @Anthropic
+
+   A person may write an intent of a kind too: the reference decides, and never a word. Which kinds there are, what each is called and what a
+   model is told of it are the ledger's: one more is an entity placed in the list.
+
+   This file reads what a model wrote (planOf), also where its JSON is broken or was cut off (read), says the lines an intent of it ends its words
+   with (linesOf), and reads them back from the ledger (partsOf). It asks no model and writes nothing: ai.js does. The entity behind a name is
+   things.js. What a model is told is the skill #AnswerInEntitiesAndIntents. */
+const { made } = require('./memory'), entities = require('./entities');
+const { plain, key } = require('./rank');
+
+const N = Number, LIST = 'IntentKinds', RANKED = 'ranked';
+// how many intents and entities one answer is made of, how deep one stands under another, and characters
+const MOST = { ideas: 12, entities: 10, deep: 3, pictures: 2, videos: 1, title: 140, summary: 1500, writing: 12000, text: 2500, plain: 6000, name: 120, says: 160, is: 240, prompt: 2000, caption: 200, notebook: 2000 };
+
+/* ---------- the kinds, as the ledger lists them ---------- */
+/** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, cover: string, about: string, ranked: boolean }[]>} */
+const kindsOf = q => made('the kinds of intent', async () => {
+  const top = (await entities.named(q, [LIST]))[LIST.toLowerCase()];
+  return top ? (await entities.under(q, top.id)).map(k => ({ id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, ranked: String(k.value || '').split(/\s+/).includes(RANKED) })) : [];
+});
+// a line for each, as a model is told them
+const kindsSay = kinds => kinds.map(k => '- ' + k.name.toLowerCase() + ': ' + k.about).join('\n');
+// the kind a model named: by its name as it was told, or by a word of it that no other kind holds ("question" for Open Question)
+function kindOf(said, kinds) {
+  const k = key(said); if (!k) return null;
+  const same = kinds.find(x => key(x.name) === k || key(x.handle) === k); if (same) return same;
+  const near = k.length > 2 ? kinds.filter(x => key(x.name).includes(k) || (key(x.name).length > 2 && k.includes(key(x.name)))) : [];
+  return near.length === 1 ? near[0] : null;
+}
+
+/* ---------- what a model wrote ---------- */
+const CUT = '\uE000';                                          // stands where a string was cut off: a text is shown so, and a name that was is no name
+const line = (v, most) => String(v ?? '').replace(CUT, '…').replace(/\s+/g, ' ').trim().slice(0, most);
+const body = (v, most) => String(v ?? '').replace(CUT, '…').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
+const parsed = t => { try { const j = JSON.parse(t); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } };
+
+/* The JSON object of a reply, or null. It may stand in a code fence or between words. One that is not whole is read as far as it goes:
+   a line break inside a string is one, a comma too many is dropped, and where the reply stops, what is open is closed. Where that is no JSON
+   yet, it is read up to the last value that was finished. */
+function read(raw) {
+  const words = String(raw || '').replace(/\r/g, '').trim(), bare = words.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = bare.indexOf('{'), b = bare.lastIndexOf('}');
+  if (a < 0) return null;
+  const whole = b > a ? parsed(bare.slice(a, b + 1)) : null; if (whole) return whole;
+  let out = '', text = false, slip = false; const open = [], ends = [];      // ends: where a value was finished, with what was open there
+  for (const c of bare.slice(a)) {
+    if (text) { if (slip) slip = false; else if (c === '\\') slip = true; else if (c === '"') { text = false; out += c; ends.push([out.length, open.join('')]); continue; }
+      out += c === '\n' ? '\\n' : c === '\t' ? '\\t' : c < ' ' ? ' ' : c; continue; }
+    if (c === '"') { text = true; out += c; continue; }
+    if (c === '{' || c === '[') { open.push(c === '{' ? '}' : ']'); out += c; continue; }
+    if (c === '}' || c === ']') { if (open[open.length - 1] !== c) break; out = out.replace(/[\s,]+$/, '') + c; open.pop(); ends.push([out.length, open.join('')]); if (!open.length) break; continue; }
+    out += c;
+  }
+  const shut = (t, of) => t.replace(/[\s,]+$/, '') + [...of].reverse().join('');
+  const tail = slip ? out.slice(0, -1) : out, first = parsed(shut(tail + (text ? CUT + '"' : ''), open.join(''))); if (first) return first;
+  for (const [at, of] of ends.reverse().slice(0, 60)) { const j = parsed(shut(tail.slice(0, at), of)); if (j) return j; }
+  return null;
+}
+
+/* The answer a model was asked for, read from what it wrote:
+     { kind, title, summary, writing, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, shaped }
+   `kind` is one of `kinds` or null (of an entity: what the model called it); `about` the name of the entity an idea speaks of; `under` the place in
+   `ideas` of the one it belongs to, or -1.
+   An answer that is no such object is taken as it is: its first line the title, the rest the summary. */
+function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.videos, seconds = v => v } = {}) {
+  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '' };
+  if (!j || !(j.title || j.summary || j.writing)) { const [first, ...rest] = words.split('\n'); return { ...none, title: line(first, MOST.title), summary: body(rest.join('\n'), MOST.plain), shaped: false }; }
+  const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), told = list(j.ideas).length ? list(j.ideas) : list(j.intents);
+  const at = new Map(), ideas = [];      // at: the place a model gave an idea, and the one it has here
+  told.forEach((x, i) => { const title = line(x.title, MOST.title), text = body(x.text, MOST.text); if ((!title && !text) || ideas.length >= MOST.ideas) return;
+    at.set(i, ideas.length); ideas.push({ title, text, kind: kindOf(x.kind, kinds), about: line(x.about, MOST.name).replace(/^@/, ''), under: Number.isInteger(x.under) ? x.under : -1 }); });
+  for (const x of ideas) x.under = at.has(x.under) ? at.get(x.under) : -1;
+  ideas.forEach((x, i) => { let deep = 1; for (let up = x.under, seen = new Set([i]); up >= 0; up = ideas[up].under) { if (seen.has(up) || ++deep > MOST.deep) { x.under = -1; return; } seen.add(up); } });      // (one that stands under itself, or too deep, stands on its own)
+  const names = new Set(), things = [];
+  for (const x of list(j.entities)) { const name = plain(x.name, MOST.name), k = key(name) || name.toLowerCase(); if (!name || name.includes(CUT) || names.has(k) || things.length >= MOST.entities) continue; names.add(k);
+    things.push({ name, kind: plain(x.kind, 40), maker: plain(x.maker, MOST.name), is: plain(x.is, MOST.is).replace(CUT, '…'), says: plain(x.says, MOST.says).replace(CUT, '…') }); }
+  // the pictures it asks to be made: words to make each from, a caption, and which idea it belongs to (none: the lead)
+  // (one that changes a picture or a video of the conversation, or goes on from it, says which: `from`, its @name, with `change` or `extend`)
+  const piece = x => { const from = line(x.from, 80).replace(/^@/, ''), change = body(x.change, MOST.prompt), extend = body(x.extend, MOST.prompt), idea = Number.isInteger(x.idea) ? x.idea : x.intent;
+    return { prompt: body(x.prompt, MOST.prompt) || change || extend, caption: line(x.caption, MOST.caption), idea: Number.isInteger(idea) && at.has(idea) ? at.get(idea) : -1, ...(from && (change || extend) ? { from, change, extend } : {}) }; };
+  const code = String(j.language || '').trim().toLowerCase(), writing = body(j.writing, MOST.writing), summary = body(j.summary, MOST.summary);
+  return { kind: kindOf(j.kind, kinds), title: line(j.title, MOST.title) || line(summary || writing, MOST.title), summary, writing, entities: things, ideas,
+    pictures: list(j.pictures).map(piece).filter(x => x.prompt).slice(0, pictures), videos: list(j.videos).map(x => ({ ...piece(x), seconds: seconds(x.seconds) })).filter(x => x.prompt).slice(0, videos),
+    language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', shaped: true };
+}
+// everything an answer says, as one text: what a word its member never wants is looked for in
+const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption)].filter(Boolean).join('\n');
+// the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
+function treeOf(ideas) { const under = new Map(), top = []; ideas.forEach((x, i) => { if (x.under < 0) top.push(i); else under.set(x.under, [...(under.get(x.under) || []), i]); }); return { top, under }; }
+
+/* ---------- what an intent on the ledger says of itself ---------- */
+// the lines after the words of an intent: its kind, then what it names. `named`: [{ handle, name, says }], a name without a handle being no entity
+const linesOf = (kind, named) => [kind ? '@' + kind.handle : '', ...named.map(x => (x.handle ? '@' + x.handle + (x.says ? ' ' + x.says : '') : '- ' + x.name + (x.says ? ': ' + x.says : '')))].filter(Boolean).join('\n');
+const REF = /^@(\d+)(?:[ \t]+(\S.*))?$/, NAME = /^- (.{1,120}?)(?:: (\S.*))?$/;
+/* From its words as the ledger keeps them (references by id): { kind, about, named: [{ id, name, says }], bare }, or null where it is of no kind. Its
+   kind is the reference to one that stands alone on a line, the first of them; right after it, line by line, what it names. One entity with nothing
+   said of it is what an intent is about. `bare`: it says nothing more than its title, its kind, that entity, who asked and who reads it. `kinds`: the ids of the kinds; `quiet`, `says`: the entities, and the values, of the lines an answer ends with (who
+   asked, what it took) */
+function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
+  const lines = String(words || '').replace(/\r/g, '').split('\n').map(l => l.trim()), at = lines.findIndex(l => { const m = REF.exec(l); return !!m && !m[2] && kinds.has(N(m[1])); }); if (at < 1) return null;      // (the first line is a title)
+  const named = [];
+  for (const l of lines.slice(at + 1)) {
+    const m = REF.exec(l), n = m ? null : NAME.exec(l), id = m ? N(m[1]) : 0; if (!m && !n) break;
+    if (m && (kinds.has(id) || quiet.has(id) || (m[2] && says.has(m[2])))) break;
+    if (m ? !named.some(x => x.id === id) : true) named.push(m ? { id, name: '', says: m[2] || '' } : { id: 0, name: n[1], says: n[2] || '' });
+  }
+  const about = named.length === 1 && !named[0].says ? named[0] : null, own = l => { const m = REF.exec(l.replace(/^[;:.,_](?=@)/, '')); return !!m && (l[0] !== '@' || quiet.has(N(m[1])) || says.has(m[2])); };      // (a line of an answer about itself, or a limit)
+  return { kind: N(REF.exec(lines[at])[1]), about, named, bare: (!!about || !named.length) && !lines.slice(1, at).some(l => l && !own(l)) && !lines.slice(at + 1 + named.length).some(l => l && !own(l)) };
+}
+
+module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, read, planOf, wordsOf, treeOf, linesOf, partsOf };

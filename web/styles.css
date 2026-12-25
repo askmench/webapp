@@ -1181,6 +1181,17 @@ body.lit .rail .sugg { display: none; }
 /* The intents inside an intent (intents.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
    closed: a toggle, its title, its reference. Open, its words, its photos and what it leads on to stand under it, indented
    along a line. */
+/* of which kind an intent is and what it speaks of, before its title; and what it names, as a list */
+.ik { display: inline-flex; align-items: baseline; gap: 6px; margin-right: 4px; font-family: var(--font); font-size: .82em; font-weight: 500; color: var(--muted); }
+.ik a { color: inherit; }
+.ik a:hover { color: var(--ink); text-decoration: underline; }
+.ikk { white-space: nowrap; }
+.ikk i, .ikk svg { width: 1em; height: 1em; margin-right: 4px; font-size: .9em; vertical-align: -.1em; }
+.ik .ika { color: var(--ink); font-weight: 600; }
+.text .ents { list-style: none; counter-reset: ents; display: grid; gap: 7px; margin: 10px 0 12px; padding: 0; }
+.ents li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ents li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ents.ranked li::before { counter-increment: ents; content: counter(ents); flex: none; width: 1.3em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .emb { margin: 0 -8px; padding: 1px 8px; border-radius: 10px; }      /* the frame a pointer shades: its words stay where they were */
 .emb:not(.shut) { margin-top: 2px; margin-bottom: 8px; padding-bottom: 4px; }
 .embh { display: flex; align-items: flex-start; gap: 2px; min-height: 28px; margin-left: -6px; padding: 2px 0; cursor: pointer; }

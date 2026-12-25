@@ -33,8 +33,9 @@ const howOf = (place, { said = '', starts = false } = {}, rule = PLAIN) => said 
 /* The part that reads the ledger, handed what it needs (server.js):
      q, pub, legend      a read, the names, and the menus
      idsOf               an entity by the handle it was born with
-     T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin, reader    what a card is made of, and who reads it */
-module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin, reader }) => {
+     T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin, reader    what a card is made of, and who reads it
+     kinds()             of which kind an intent is, read from its words (answer.js) */
+module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, kinds = async () => Object.assign(() => undefined, { its: () => 'NULL' }), isAdmin, reader }) => {
   // what the writers of these intents say of the intents inside them, and which of them begin a walk: { said, starts }
   async function marks(ids) {
     const said = new Map(), starts = new Set(); if (!ids.length) return { said, starts };
@@ -68,10 +69,11 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, TITLE, present
     const read = async (set, columns) => (set.size ? q(`SELECT ${columns}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [[...set], LIMITS]) : []);
     const cards = new Map((await present(await read(open, CARD), { embeds: 'else', deep: deep + 1 })).map(c => [String(c.id), c]));
     // an intent told as one line: its title, whether it says anything more (bare: it does not), and whose it is where another wrote it
-    const heads = await read(lines, `p.id, p.hashtag, ${TITLE('p.body')} AS body, position(E'\\n' in btrim(p.body, E' \\n\\r')) = 0 AS bare, p.creator`), { bodies } = await readFor(heads), names = await pub.lookup(q, [...bodies.values()].map(b => b || ''), heads.map(r => r.creator)), titles = new Map(heads.map(r => [String(r.id), r]));
+    const isOf = await kinds(), heads = await read(lines, `p.id, p.hashtag, ${TITLE('p.body')} AS body, position(E'\\n' in btrim(p.body, E' \\n\\r')) = 0 AS bare, p.creator, ${isOf.its('p.body')} AS whole`), { bodies } = await readFor(heads), wholes = heads.map(r => (bodies.get(String(r.id)) === null ? '' : String(r.whole || '')));
+    const names = await pub.lookup(q, [...bodies.values()].map(b => b || '').concat(wholes), heads.map(r => r.creator)), titles = new Map(heads.map((r, i) => [String(r.id), { ...r, is: isOf(wholes[i], names) }]));
     const line = (id, by) => { const r = titles.get(id); if (!r) return null; const b = bodies.get(id); if (b === null) return { id: N(r.id), hashtag: r.hashtag, closed: true };
-      const a = names.un.get(N(r.creator)) || {}; return { id: N(r.id), hashtag: r.hashtag, title: pub.named(String(b || ''), names).trim(), ...(r.bare ? { bare: true } : {}), ...(N(r.creator) === by ? {} : { author: { id: N(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' } }) }; };
-    const card = id => { const c = cards.get(id); return !c ? null : c.closed ? { id: c.id, hashtag: c.hashtag, closed: true } : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined, embeds: c.embeds, opens: c.opens, more: c.more, steps: c.steps }; };
+      const a = names.un.get(N(r.creator)) || {}; return { id: N(r.id), hashtag: r.hashtag, title: pub.named(String(b || ''), names).trim(), ...(r.is ? { is: r.is } : {}), ...(r.bare ? { bare: true } : {}), ...(N(r.creator) === by ? {} : { author: { id: N(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' } }) }; };
+    const card = id => { const c = cards.get(id); return !c ? null : c.closed ? { id: c.id, hashtag: c.hashtag, closed: true } : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, is: c.is, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined, embeds: c.embeds, opens: c.opens, more: c.more, steps: c.steps }; };
     for (const x of out.values()) x.list = x.list.map(id => (x.how === 'open' ? card(id) : line(id, x.by))).filter(Boolean);
     return out;
   }

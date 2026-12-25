@@ -33,12 +33,14 @@ const { BORN, idsOf } = require('./born');                      // entities this
 const stream = require('./stream');                            // an answer read while its maker writes it
 const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
+const standard = require('./answer');                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
 // born with (skills.js). What is said here is what each has to hold: the values this file fills in, and the names it reads
 // the reply by.
 const skill = require('./skills').reads({
-  AnswerANoteInIdeas: { needs: 'ai, model, member, mention, reply, opposing, next', may: 'most ideas, most references, pictures, videos, least seconds, most seconds, usual seconds', holds: ['"language"', '"title"', '"summary"', '"ideas"', '"text"', '"pictures"', '"videos"', '"prompt"', '"caption"', '"idea"', '"seconds"'] },
+  AnswerInEntitiesAndIntents: { needs: 'ai, model, member, kinds, entity kinds, mention, reply, opposing, next', may: 'most ideas, most entities, most references, pictures, videos, least seconds, most seconds, usual seconds',
+    holds: ['"language"', '"kind"', '"title"', '"summary"', '"entities"', '"name"', '"maker"', '"is"', '"says"', '"ideas"', '"text"', '"about"', '"under"', '"writing"', '"pictures"', '"videos"', '"prompt"', '"caption"', '"idea"', '"seconds"'] },
   ShowANoteWithWhatItReferences: { needs: 'role, review, intent, member, words, thread, tree, together, loop, files, entities, connections', may: 'tree shows' },
   ShowAConversationFromItsFirstNote: { lists: { intents: 'intent, by, answers?, you?, short?, gap?, hidden?, words, parts?, about?', 'intents.ideas': 'idea, says' }, may: 'files' },
   GoOnWithAConversation: { may: 'about' },
@@ -73,7 +75,7 @@ const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOL
 const AI_LINKS = [31835, 4228, 31834, 42337];
 const ASKING = [31834];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
 const GRANT = 3453361, REPLY = 31834, NEXT = 4228, PLACED = [4230, 41011];        // "Admin Entity": names who may open a limited intent; the public reply; leads to
-const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
+const MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
 const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a video an AI asks for, in seconds
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
 const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id => re.test(id)); if (hit) return hit; } return ids[0] || ''; };
@@ -628,28 +630,8 @@ const SERVICES = {
   }
 };
 
-// The answer an AI was asked for, read from what it wrote: { title, summary, ideas: [{ title, text }] }. An answer that
-// is not that shape is taken as it is: its first line the title, the rest the summary, with no ideas of its own.
-function planOf(raw) {
-  const words = String(raw || '').replace(/\r/g, '').trim(), line = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
-  const body = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
-  let j = null;
-  const bare = words.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = bare.indexOf('{'), b = bare.lastIndexOf('}');
-  if (a >= 0 && b > a) { try { j = JSON.parse(bare.slice(a, b + 1)); } catch (e) { j = null; } }
-  if (j && typeof j === 'object' && (j.title || j.summary)) {
-    const ideas = (Array.isArray(j.ideas) ? j.ideas : []).map(x => ({ title: line(x && x.title, 140), text: body(x && x.text, 2500) })).filter(x => x.title || x.text).slice(0, MOST_IDEAS);
-    const code = /^[a-z]{2}$/.test(String(j.language || '').trim().toLowerCase()) ? String(j.language).trim().toLowerCase() : '';      // the language the AI says it wrote in
-    // the pictures it asks to be made: words to make each from, a caption, and which idea it belongs to (none: the lead)
-    // (one that changes a picture or a video of the conversation, or goes on from it, says which: `from`, its @name, with `change` or `extend`)
-    const piece = x => { const from = line(x && x.from, 80).replace(/^@/, ''), change = body(x && x.change, 2000), extend = body(x && x.extend, 2000); return { prompt: body(x && x.prompt, 2000) || change || extend, caption: line(x && x.caption, 200), idea: Number.isInteger(x && x.idea) ? x.idea : -1, ...(from && (change || extend) ? { from, change, extend } : {}) }; };
-    const pictures = (Array.isArray(j.pictures) ? j.pictures : []).map(piece).filter(x => x.prompt).slice(0, MOST_PICTURES);
-    const videos = (Array.isArray(j.videos) ? j.videos : []).map(x => ({ ...piece(x), seconds: clip(x && x.seconds) })).filter(x => x.prompt).slice(0, MOST_VIDEOS);
-    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code, pictures, videos,
-      notebook: typeof j.notebook === 'string' ? body(j.notebook, 2000) : '' };      // an answer written as a custom agent hands back its notebook (apps/7694826.js)
-  }
-  const [first, ...rest] = words.split('\n');
-  return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false, pictures: [], videos: [] };
-}
+// The answer an AI was asked for, read from what it wrote (answer.js)
+const planOf = (raw, kinds) => standard.planOf(raw, kinds, { pictures: MOST_PICTURES, videos: MOST_VIDEOS, seconds: clip });
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
 // A Follow link that keeps keys. Its value is {"c": [the member's connections to the app, in order]}, each
@@ -728,7 +710,7 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures and a
   // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
@@ -1879,13 +1861,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
      models asked. None of it is decided by a model, and each intent of the run says what it took, like any answer.
      Where the model that goes first finds no set of things in the intent, what it wrote is its own answer, and the rest
      answer the intent as any intent is answered: nothing was spent to find out. */
-  const THING_COVER = 'far fa-cube', THINGS_AN_HOUR = 150, making = often();
-  // The things of a list, each as an entity: found again, or made. Found: an entity the intent itself references that the model
-  // names by its handle (its writer named it), or an entity under @RankedThings of the same name, whatever its spacing and
-  // case. Made: an entity written by the model that listed it, placed under @RankedThings, its name and what it is taken
-  // from the model's words with nothing in them an intent would read as a reference. Under the ledger's writer lock, so
-  // two lists written at the same moment never make the same thing twice.
-  // The things an intent references already: the entities it names that are placed under @RankedThings, in its own order.
+  /* What an answer names, each as the entity it is (things.js): { list: [{ handle, name, says }], in its order, about(name): the same of the one an idea
+     speaks of }. A name that is no entity keeps its words: somebody, or what an intent only some may read asks about (`make`). `own`: are its own lines
+     written? If not, only what its ideas speak of is looked for */
+  async function namesOf(site, me, by, plan, { asked, make, never, own }) {
+    const same = things ? require('./things').same : n => n, told = own ? plan.entities : [], abouts = [...new Set(plan.ideas.map(x => x.about).filter(Boolean))], all = [...told, ...abouts.map(name => ({ name, find: true }))]; if (!all.length) return { list: [], about: () => [] };
+    const shut = new Set([...never, ...await noNames()]), got = things ? await write(run => things.settle(run, site, { by: by.id, me, names: all, asked, make, never: shut, fine })).catch(e => { log('[ai] what an answer names was not looked up: ' + String(e && e.message || e).slice(0, 160)); return []; }) : [];
+    const line = (x, i) => ({ handle: got[i] ? got[i].handle : '', name: x.name, says: x.says || '' }), list = told.map(line);
+    return { list: list.filter((x, i) => !x.handle || list.findIndex(y => y.handle === x.handle) === i), about: name => { if (!name) return []; const i = all.findIndex((x, i) => got[i] && same(x.name) === same(name)); return [{ handle: i < 0 ? '' : got[i].handle, name, says: '' }]; } };
+  }
+  // The things an intent references already: the entities it names that stand under @RankedThings or are of a kind (@EntityKinds), in its own order.
   // Its writer chose them before publishing (readDraft, draftThings), or wrote their handles. Two or more are the set a
   // ranking of that intent is of: every one of them and no other, so nothing is listed anew and nothing is made.
   async function thingsIn(p) {
@@ -1893,33 +1878,24 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (!list) return [];
     return (await q(`SELECT u.id, u.handle, u.name, min(l.num) AS at FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
       WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = $2 AND t.entity_out = u.id AND t.type = ANY($3) AND t.intent_in IS NULL AND t.intent_out IS NULL)
-      GROUP BY u.id, u.handle, u.name ORDER BY 4 NULLS LAST, u.id LIMIT ${ranking.MOST.things * 2}`, [p.id, list, PLACED])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = ANY($2::bigint[]) AND t.entity_out = u.id AND t.type = ANY($3) AND t.intent_in IS NULL AND t.intent_out IS NULL)
+      GROUP BY u.id, u.handle, u.name ORDER BY 4 NULLS LAST, u.id LIMIT ${ranking.MOST.things * 2}`, [p.id, [list, ...(things ? (await things.kinds()).filter(k => !k.hand).map(k => k.id) : [])], PLACED])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
   }
-  async function thingsMade(site, me, by, p, things) {
-    const at = await idsOf(q, [harness.BORN.things]), list = at[harness.BORN.things];
-    if (!list) return null;
+  // What an AI model's words do not reference by a name: what changes what the site does with an intent, and the entities that say who is asked (@AllAIAgents, @AIRanking and the like). `fine`: the AI models themselves, which they may
+  const noNames = async () => new Set([...await settings(), ...(await apps()).filter(a => !a.service).map(a => a.id)]);
+  const fine = async ids => { const all = await apps(), own = new Set(all.filter(a => a.service).map(a => a.id)); return new Set([...ids.filter(id => own.has(N(id))), ...(await writersOf(ids, all)).map(w => w.id)]); };
+  // The things of a list, each as an entity: found again, or made (things.js), written by the model that listed it. Somebody the intent
+  // references itself may be ranked too. Under the ledger's writer lock, so two lists written at the same moment never make the same thing twice.
+  async function thingsMade(site, me, by, p, list) {
+    const at = await idsOf(q, [harness.BORN.things]), under = at[harness.BORN.things];
+    if (!under || !things) return null;
     // (`p` is null for an intent still being written, read before it is published: nothing is referenced by an intent yet)
-    const quiet = await settings(), files = new Set(p ? (await filesOf(p.id)).map(x => String(x.handle).toLowerCase()) : []), asking = new Set((await apps()).filter(a => !a.service).map(a => a.id));      // (@AllAIAgents, @AIRanking and the like say who is asked: never a thing to rank)
-    const named = new Map((p ? await q(`SELECT DISTINCT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [p.id]) : [])
-      .filter(u => !quiet.has(N(u.id)) && !asking.has(N(u.id)) && N(u.id) !== me.id && !files.has(String(u.handle).toLowerCase())).map(u => [String(u.handle).toLowerCase(), u]));
-    const recent = making.did(me.id);
+    const never = new Set([...await noNames(), N(me.id)]), names = list.map(t => ({ name: t.name, handle: t.handle, is: t.about }));
     return write(async run => {
-      const known = new Map((await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY u.id DESC LIMIT 20000`, [list, PLACED])).map(u => [ranking.key(u.name), u]));
-      const out = [], seen = new Set();
-      let made = 0;
-      for (const t of things) {
-        const old = (t.handle && named.get(t.handle.toLowerCase())) || known.get(ranking.key(t.name));
-        if (old) { if (!seen.has(N(old.id))) { seen.add(N(old.id)); out.push({ id: N(old.id), handle: old.handle, name: old.name || old.handle, facts: t.facts, made: false }); } continue; }
-        if (recent.length + made >= THINGS_AN_HOUR) throw new Say(Sx('SayThatIsALotOfNewThingsToRankInOneHourTryAgain2d7n', "That is a lot of new things to rank in one hour. Try again a little later"));
-        const handle = await freeHandle(run, ranking.handleFor(t.name) || t.name);
-        const id = await add(run, site, by.id, ENTITY, { value: '@' + handle + '\n' + THING_COVER + '\n' + t.name + (t.about ? '\n' + t.about : '') });
-        await add(run, site, by.id, INCLUDE, { entity_in: list, entity_out: id });
-        known.set(ranking.key(t.name), { id, handle, name: t.name }); seen.add(id);
-        out.push({ id, handle, name: t.name, facts: t.facts, made: true }); made++;
-      }
-      if (made) making(me.id, Infinity, made);
-      return { things: out, made, found: out.length - made };
+      const got = await things.settle(run, site, { by: by.id, me, names, asked: p ? [N(p.id)] : [], never, fine, people: 'named', under }), out = [];
+      if (got.full) throw new Say(Sx('SayThatIsALotOfNewThingsToRankInOneHourTryAgain2d7n', "That is a lot of new things to rank in one hour. Try again a little later"));
+      got.forEach((u, i) => { if (u && !out.some(x => x.id === u.id)) out.push({ ...u, facts: list[i].facts }); });
+      const made = out.filter(x => x.made).length; return { things: out, made, found: out.length - made };
     });
   }
   // The table of a ranking, read from the ledger (rank.js). For an intent: the list among its replies (the newest reply that
@@ -2901,7 +2877,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     pictures: app.service && app.service.draws ? 1 : '', videos: app.service && app.service.films ? 1 : '', web: web ? 1 : '' }) })).filter(x => x.says);
   const askedRule = (list, me) => (list.length ? skill('AnswerTheWayANoteAsks', { member: me.handle, asks: list.map(x => ({ name: x.name, says: x.says })) }) : '');
   // the answers whose ideas these intents reply to: an agent, say, is named on the answer and not on each of its ideas
-  const wholesOf = async (intents, from = false) => { const out = []; for (const id of intents) { const over = await talk.up(id, 2).catch(() => []), r = over[from ? 0 : 1]; if (r && r.how === 'holds') out.push(r.id); } return out; };
+  const wholesOf = async (intents, from = false) => { const out = []; for (const id of intents) { const over = await talk.up(id, 2 + standard.MOST.deep).catch(() => []); let i = from ? 0 : 1; while (over[i + 1] && over[i + 1].how === 'holds') i++; const r = over[i]; if (r && r.how === 'holds') out.push(r.id); } return out; };
   // Whether an intent is a skill, what a model is told: whatever it references is what it is about, so it asks nobody
   const contextKinds = async () => [N((await idsOf(q, ['skill'])).skill)].filter(Boolean);
   // an entity by the handle it was born with, as it is called today
@@ -2926,11 +2902,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return line && line.text && !(never && never(line.text)) ? line : null;
   }
 
-  // The protocol, as the AI is told it: live from the ledger's own names for each kind of link.
-  function rules(app, model, me, m, seconds = 0) {            // seconds: how long the intent asks a video to be (@VideoLength)
+  // The kinds an answer is made in (answer.js, things.js), as the ledger lists them: { ideas, entities }
+  const kindsNow = async () => ({ ideas: await standard.kindsOf(q), entities: things ? (await things.kinds()).filter(k => !k.hand) : [] });
+  // The protocol, as the AI is told it: live from the ledger's own names for each kind of link, of intent and of entity.
+  function rules(app, model, me, m, kinds, seconds = 0) {     // seconds: how long the intent asks a video to be (@VideoLength)
     const kind = id => { const x = m.of(id); return x ? x.name + (x.about ? ': ' + x.about : '') : ''; };
     const link = id => m.mark(id) + 'name   ' + kind(id);
-    return skill('AnswerANoteInIdeas', { ai: app.name, model, member: me.handle, 'most ideas': MOST_IDEAS, 'most references': MOST_REFS, mention: link(AI_LINKS[0]), reply: link(REPLY), opposing: link(AI_LINKS[3]), next: link(NEXT),
+    return skill('AnswerInEntitiesAndIntents', { ai: app.name, model, member: me.handle, kinds: standard.kindsSay(kinds.ideas), 'entity kinds': standard.kindsSay(kinds.entities), 'most ideas': standard.MOST.ideas, 'most entities': standard.MOST.entities, 'most references': MOST_REFS, mention: link(AI_LINKS[0]), reply: link(REPLY), opposing: link(AI_LINKS[3]), next: link(NEXT),
       pictures: app.service.draws ? MOST_PICTURES : '', videos: app.service.films ? MOST_VIDEOS : '', 'least seconds': seconds || SECONDS.least, 'most seconds': seconds || SECONDS.most, 'usual seconds': seconds || SECONDS.usual });
   }
 
@@ -3081,7 +3059,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   const madeFrom = async id => (await q(`SELECT DISTINCT intent_out FROM mench.links WHERE intent_in = $1 AND type = ${NEXT} AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL`, [id])).map(r => N(r.intent_out));
   const fromLines = ids => [...new Set(ids.map(N))].slice(-40).map(id => '#' + id);
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
-    let limited = keep.length > 0; const them = await readers.everyone({ id: p.id });      // everybody who reads the answer: what it is told, each of them may read
+    let limited = keep.length > 0; const them = await readers.everyone({ id: p.id }), kinds = await kindsNow();      // everybody who reads the answer: what it is told, each of them may read
     // whoever's key pays reads it as well: that counts for what is told beside the question. `spoken`: what of either kind was told, asked about once more as the answer is written (allMay)
     const payer = payerOf(me, h), besides = payer === me.id ? them : await readers.everyone({ id: p.id, also: [payer] }), spoken = { asked: [], beside: [], pays: payer };
     // the question: the intent as its reader sees it, the intents it answers (oldest first), what it shows, and what on Mench bears on it
@@ -3174,7 +3152,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // written when the batch comes back, by this same function, handed what came back (via.got).
     if (via.batch && !via.got) {
       const type = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun];
-      const sent = type && app.service.batch ? await app.service.batch.submit(h.key, h.model, [rules(app, h.model, me, m, offAsk.seconds), ...goOn, harness.lengthRule(chose.length), askedToldRule].filter(Boolean).join('\n\n'), [{ text: sending }, ...seenAgain.parts, ...shown.parts]) : { error: Sx('SayCannotBeSentABatchFromHereYet0vtz', "{} cannot be sent {a batch} from here yet", app.service.who) };
+      const sent = type && app.service.batch ? await app.service.batch.submit(h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, harness.lengthRule(chose.length), askedToldRule].filter(Boolean).join('\n\n'), [{ text: sending }, ...seenAgain.parts, ...shown.parts]) : { error: Sx('SayCannotBeSentABatchFromHereYet0vtz', "{} cannot be sent {a batch} from here yet", app.service.who) };
       const shut = [...(await readers.limitsOf([...spoken.asked, ...spoken.beside])).values()].some(Boolean);      // told an intent not everyone may read: said, for the answer to go by when it is written
       if (sent.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: sent.error, ...(sent.trouble ? { trouble: sent.trouble } : {}) }); log('[ai] #' + p.hashtag + ' was not sent to the batch service of ' + app.service.who + ' for member ' + me.id); return; }
       await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, h.model + ' ' + sent.id + (g.mask.mark() || shut ? '~' + g.mask.mark() : '') + (shut ? '~shut' : '')]);
@@ -3193,7 +3171,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       // The web and its member's apps are never read in one answer: a page that takes a model over would have it carry off what it reads
       // in them. Whichever comes first closes the other: a connection the intent names from the start, the web from the first look on
       const onWeb = web && !(through && through.holds());
-      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, offAsk.seconds), ...goOn, onWeb && skill('SearchTheWebForWhatIsCurrent'), web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb, cache: !!through, code, ...asking });
+      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, onWeb && skill('SearchTheWebForWhatIsCurrent'), web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb, cache: !!through, code, ...asking });
       got = via.got ? via.got : await askIt();
       // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
       // once for an answer, and never once something was read through a connection
@@ -3237,7 +3215,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       }
       return;
     }
-    let plan = planOf(got.text);
+    let plan = planOf(got.text, kinds.ideas);
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); await failed('empty'); return; }
     // Guardrails (guard.js). The masks: each stand-in for an address, a number or a word is put back, so the answer reads
     // as if nothing was hidden. For a batch only when what would be masked now is what was masked when it was sent (the
@@ -3247,8 +3225,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // What it took is counted as for any answer, and nothing it asked to be drawn is made.
     let held = '';
     if (g.set.neverAnswer.length) {
-      held = guardRules.holds([plan.title, plan.summary, ...plan.ideas.flatMap(x => [x.title, x.text]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption)].join('\n'), g.set.neverAnswer);
-      if (held) { plan = { ...plan, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
+      held = guardRules.holds(standard.wordsOf(plan), g.set.neverAnswer);
+      if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', entities: [], ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
     }
 
     // from here on the answer is written: to the intent as it stands now, under the limits it has now
@@ -3297,11 +3275,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // Every intent written in a run a loop set off answers that loop in a public reply, wherever else it stands: an idea of
     // the answer, or an answer to a step of the loop's tree
     const loopTag = await loopNow(me), loopBack = loopTag ? m.mark(REPLY) + loopTag : '';
-    const writeOne = async (title, text, tail, more) => {
+    const writeOne = async (title, text, is, tail, more) => {      // is: the lines that say what it is and what it names (standard.linesOf)
       const budget = { left: MOST_REFS };
       const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
       const back = loopBack && !String(tail || '').toLowerCase().split('\n').includes(loopBack.toLowerCase()) ? loopBack : '';
-      const full = [head, body, tail, back, ask, rest, more].filter(x => x && x.trim()).join('\n');
+      const full = [head, body, is, tail, back, ask, rest, more].filter(x => x && x.trim()).join('\n');
       // Two versions asked the same thing often title an idea alike, and both look for a free hashtag at the same moment:
       // the one that finds it taken by the time it writes looks again.
       const base = pub.intentTag(head + '\n' + body, head).base;
@@ -3322,7 +3300,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     // what the text costs a million tokens: the version's prices, and for an answer that came through a batch the share of them its maker charges for one
     const listed = await priceOf(f, by.id), cut = via.batch && via.got ? via.batch : 1;
     const textPrice = listed && cut !== 1 ? { ...listed, ...Object.fromEntries(['input', 'output', 'cached', 'wrote'].filter(k => listed[k] !== undefined).map(k => [k, listed[k] * cut])) } : listed;
-    const many = plan.ideas.length > 1, pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
+    const many = plan.ideas.length > 1 || plan.ideas.some(x => x.kind), pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
     const wanted = [...plan.pictures.map(x => ({ ...x, kind: 'image' })), ...(plan.videos || []).map(x => ({ ...x, kind: 'video' }))], chosen = {};
     const go = [];
     // @AIPicturesAndVideo: where the member chose that no video, or neither, is made, what the answer asked for is not made, and it says so
@@ -3360,12 +3338,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + x.caption : '')]); drawn.push(x);
     }
     const picsOf = at => (pics.get(at) || []).join('\n');
-    // one idea or none: the answer is one intent. More: each idea is an intent of its own, and the lead leads on to them, in order.
-    const made = [];
-    if (many) for (const [i, idea] of plan.ideas.entries()) made.push(await writeOne(idea.title || idea.text.split('\n')[0], idea.title ? idea.text : idea.text.split('\n').slice(1).join('\n'), '', picsOf(i)));
+    const things$ = await namesOf(site, me, by, plan, { asked: [N(p.id), ...(via.teamIds || [])], make: !limited, never: ok.settings, own: !rk });      // (a ranking writes its own lines for its things)
+    // An idea is an intent of its own and leads on to those that belong to it, and the lead to the rest, in order; the deepest are written first. One idea of no kind is the answer itself
+    const made = [], ideas = standard.treeOf(plan.ideas), top = [], leads = list => list.map(x => m.mark(NEXT) + x.hashtag).join('\n');
+    const writeIdea = async i => { const x = plan.ideas[i], [first, ...more] = x.text.split('\n'), under = []; for (const k of ideas.under.get(i) || []) under.push(await writeIdea(k));
+      const done = await writeOne(x.title || first, x.title ? x.text : more.join('\n'), standard.linesOf(x.kind, things$.about(x.about)), leads(under), picsOf(i)); made.push(done); return done; };
+    if (many) for (const i of ideas.top) top.push(await writeIdea(i));
     const only = !many && plan.ideas[0] ? plan.ideas[0] : null;
-    const leadText = [plan.summary, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
-    const tail = [stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', ...made.map(x => m.mark(NEXT) + x.hashtag)].filter(Boolean).join('\n');
+    const leadText = [plan.summary, plan.writing, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
+    const tail = [stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', leads(top)].filter(Boolean).join('\n');
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
     if (got.used && got.used.searches) { const p = await searchPrice(f); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p }); }
     let took = [];
@@ -3412,7 +3393,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
         }
       }
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
-    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
+    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, standard.linesOf(plan.kind, things$.list), tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
     air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those intents and entities, with the characters told and what they cost at this model's input price
     // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
@@ -3729,23 +3710,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const asks = skill.both('FindWhatADraftNames', { ...sized(), words: g.mask.out(pub.named(words, await pub.lookup(q, [words], []))), files: shown.said.join('\n') });
     let got = null; try { got = await app.service.ask(h.key, model, asks.system, [{ text: asks.text }, ...shown.parts]); } catch (e) { got = null; }
     if (!got || got.error || !String(got.text || '').trim()) { log('[ai] a draft of member ' + me.id + ' was not read by @' + app.handle + ' (' + model + '): ' + String((got && got.error) || 'no answer').slice(0, 160)); return none('answer'); }
-    const raw = g.mask.back(String(got.text)), things = ranking.thingsOf(raw);
+    const raw = g.mask.back(String(got.text)), named = ranking.thingsOf(raw);
     const by = await modelEntity(site, app, model, h.key);
-    // each thing, looked up: a thing of that name under @RankedThings; else an entity of that handle or name; and an intent of that hashtag
-    const keys = things.map(t => ranking.key(t.name)), list = (await idsOf(q, [harness.BORN.things]))[harness.BORN.things];
-    const known = new Map((list && keys.length ? await q(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL AND regexp_replace(lower(u.name), '[^a-z0-9]+', '', 'g') = ANY($3) ORDER BY u.id`, [list, PLACED, keys]) : []).map(u => [ranking.key(u.name), u]));
-    const quiet = await settings(), noRef = new Set([me.id, ...(await apps()).map(a => a.id), ...refs.map(u => N(u.id))]);
-    const others = new Map();
-    for (const u of keys.length ? await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = ANY($1) OR regexp_replace(lower(name), '[^a-z0-9]+', '', 'g') = ANY($1) ORDER BY id LIMIT 400`, [keys]) : []) {
-      if (quiet.has(N(u.id)) || noRef.has(N(u.id))) continue;
-      for (const k of [ranking.key(u.handle), ranking.key(u.name)]) if (k && !others.has(k)) others.set(k, u);
-    }
+    // each thing, looked up: the entity of that name (things.js), and an intent of that hashtag
+    const keys = named.map(t => ranking.key(t.name)), has = things ? await things.pick(named, { me, never: new Set([...await noNames(), ...refs.map(u => N(u.id))]), people: 'any' }) : [];
     const intents = keys.length ? await q(`SELECT p.hashtag, ${pub.TITLE ? pub.TITLE('p.body') : "split_part(p.body, E'\\n', 1)"} AS title FROM mench.intents p WHERE lower(p.hashtag) = ANY($1) AND ${OPEN.replace('$L', '$2')} LIMIT 12`, [keys, LIMITS]).catch(() => []) : [];
-    const out = things.filter(t => !refs.some(u => ranking.key(u.handle) === ranking.key(t.name) || ranking.key(u.name) === ranking.key(t.name))).map(t => {
-      const k = ranking.key(t.name), thing = known.get(k), entity = thing || others.get(k);
-      return { name: t.name, about: t.about, facts: t.facts, handle: entity ? entity.handle : ranking.handleFor(t.name), found: entity ? { handle: entity.handle, name: entity.name || entity.handle, thing: !!thing } : null };
-    });
+    const out = named.map((t, i) => ({ t, u: has[i] })).filter(({ t }) => !refs.some(u => ranking.key(u.handle) === ranking.key(t.name) || ranking.key(u.name) === ranking.key(t.name)))
+      .map(({ t, u }) => ({ name: t.name, about: t.about, facts: t.facts, handle: u ? u.handle : ranking.handleFor(t.name), found: u ? { handle: u.handle, name: u.name, thing: !!u.kind } : null }));
     if (lastRead.size > 3000) lastRead.clear();
     lastRead.set(me.id, { at: Date.now(), by, site: site.id, things: out });
     // what the reading took is kept as an intent by the version that read, which only its member opens: counted in their
