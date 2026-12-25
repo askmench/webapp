@@ -39,6 +39,9 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.deepStrictEqual([list[0].says, list[1].says.nobar, list[2].says.follow], [NONE, true, true]);
     assert.ok(asked.some(s => s.includes('ORDER BY ' + require('./ledgerorder').UNDER('l'))), 'in the order of its followers on the ledger (ledgerorder.js)');
     assert.deepStrictEqual(await menu.list(async () => []), [], 'a ledger without the list has no menu of its own');
+    // the menu a new site begins with: everyone's entries and those it follows, as the list has them, then what it follows beyond the list, without what it leaves out
+    const E = (id, value) => ({ id, name: 'e' + id, says: menu.says(value) }), entries = [E(1, ''), E(2, 'follow'), E(3, ''), E(4, 'site'), E(5, 'profile'), E(6, 'foot, site')];
+    assert.deepStrictEqual(menu.madeOf(entries, []).map(e => e.id), [1, 3]); assert.deepStrictEqual(menu.madeOf(entries, [{ id: 9 }, { id: 4 }, { id: 2 }], [{ id: 3 }]).map(e => e.id), [1, 2, 4, 9]);
   });
 
   // A site's Default Left Menu, checked in its profile: read from the site's follows and blocks, and saved as follows and

@@ -98,7 +98,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `versions.js` the versions of an intent: what of it a model may write again, a new one saved, the ones before read and brought back.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
-- `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
+- `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is and which are folded, the emoji they used last, the phone their calls ring on. The page keeps with `keepSoon` (`page/start.js`).
 - `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@IntentsInside`).
 - `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With

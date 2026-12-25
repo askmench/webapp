@@ -12,10 +12,13 @@
        apps/5734145.page.move.js     carrying spaces, choosing several, "Move under", the arrow keys
        apps/5734145.page.space.js     what a line opens: a space's people and its settings */
   const ws = { open: 0, add: 0, away: false, sel: new Set(), last: 0, undo: [], n: 0, busy: 0, drop: 0, line: Promise.resolve(), made: 0, who: new Map(), lit: new Set(), boxes: new Map() };
-  // The spaces whose subspaces are folded away, in Spaces and in Tasks alike, as this browser remembers them
+  // The spaces whose subspaces are folded away, in Spaces and in Tasks alike: kept with the member (@FoldedSpaces, keeps.js)
   let spacesFolded = null;
-  const spacesShut = () => { if (!spacesFolded) { let had = []; try { had = JSON.parse(stored('mench.spaces.shut') || '[]'); } catch (e) { had = []; } spacesFolded = new Set((Array.isArray(had) ? had : []).map(Number)); } return spacesFolded; };
-  const spacesFold = (id, shut) => { const s = spacesShut(); if (shut) s.add(id); else s.delete(id); store('mench.spaces.shut', s.size ? JSON.stringify([...s].slice(-300)) : null); };
+  function spacesShut() {
+    if (spacesFolded) return spacesFolded; spacesFolded = new Set((ME && ME.kept && ME.kept.shut) || []);
+    let was = []; try { was = JSON.parse(carried('mench.spaces.shut') || '[]'); } catch (e) { /* no list of ids */ } if (!spacesFolded.size && was.length) { spacesFolded = new Set(was.map(Number)); keepSoon('shut', [...spacesFolded]); }
+    return spacesFolded; }
+  const spacesFold = (id, shut) => { const s = spacesShut(); if (s.has(id) === !!shut) return; if (shut) s.add(id); else s.delete(id); keepSoon('shut', [...s]); };
 
   /* ---------- the tree, as this page has it: a list in the order it is drawn, each with the space above it in `under` ---------- */
   const spacesList = () => (wsSeen && wsSeen.list) || [];

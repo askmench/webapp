@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 class Say extends Error {} class Refuse extends Error {}
-const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5 };
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7 };
 // a stand-in ledger: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
@@ -26,6 +26,16 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     assert.deepStrictEqual((await w.at.of(ME)).widths, { tasks: 260, messages: 320 }); assert.strictEqual(w.live()[0].value, 'tasks=260 messages=320');
     for (const bad of [{ tasks: 20 }, { tasks: 'wide' }, { other: 300 }]) await assert.rejects(w.at.keep(SITE, ME, 'widths', bad), Say);
     assert.strictEqual(w.live().length, 1, 'one link, whatever was tried');
+  });
+  await test('the menus folded are kept, each beside the left menu open and folded, and the left menu open leaves no link', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'folds', { menu: true, 'tasks.wide': false, 'messages.slim': true, other: true, 'tasks.slim': 'yes' });
+    assert.strictEqual(w.live()[0].value, 'menu=1 tasks.wide=0 messages.slim=1'); assert.deepStrictEqual((await w.at.of(ME)).folds, { menu: true, 'tasks.wide': false, 'messages.slim': true });
+    await w.at.keep(SITE, ME, 'folds', { menu: false }); assert.deepStrictEqual([(await w.at.of(ME)).folds, w.live().length], [undefined, 0]);
+  });
+  await test('the spaces folded away are kept by their ids, 300 at the most, the last ones folded', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'shut', [12, '34', 12, -1, 'x', 1.5]); assert.deepStrictEqual([w.live()[0].value, (await w.at.of(ME)).shut], ['12 34', [12, 34]]);
+    await w.at.keep(SITE, ME, 'shut', Array.from({ length: 310 }, (x, i) => i + 1)); const has = (await w.at.of(ME)).shut; assert.deepStrictEqual([has.length, has[0], has[299]], [300, 11, 310]);
+    await w.at.keep(SITE, ME, 'shut', []); assert.strictEqual(w.live().length, 0);
   });
   await test('the emoji used last are kept once each, 24 at the most, and nothing else is', async () => {
     const w = world(); await w.at.keep(SITE, ME, 'emoji', ['🎉', '😀', '🎉', '<b>', 'word', '🇨🇦', '1️⃣']);
@@ -56,7 +66,7 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
   });
   await test('no page keeps in one browser what a member would miss in another', () => {
     const page = require('./pageparts').code(), kept = [...page.matchAll(/localStorage\.setItem\(([^,]+),/g)].map(m => m[1]).filter((k, i, a) => a.indexOf(k) === i).sort();
-    // k: what store() is given, how a screen of this browser stands (its menus folded, its theme before the page is drawn, a copy of the guide's names); REF_KEY: a copy of the names a reference completes to
+    // k: what store() is given, how a visitor's screen stands (the left menu folded, the theme before the page is drawn, a copy of the guide's names); REF_KEY: a copy of the names a reference completes to
     assert.deepStrictEqual(kept, ['REF_KEY', 'k'], 'a choice of a member goes to keeps.js: ' + kept.join(', '));
   });
   console.log('keeps: ' + passed + ' tests passed');

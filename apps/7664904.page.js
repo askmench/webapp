@@ -48,10 +48,8 @@
     out.innerHTML = mcGrid(mc.last); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left;
   }
   const mcGrid = r => { const s = mcShown(r); return s.lanes.length || !r.lanes.length ? pfCal(s, mc, 'mc') : empty(Tx('SayNoListingFitsTheseFilters', "No {listing} fits these filters"), ''); };
-  let mcSave = 0;
   function mcSet(change) {
-    mc.f = { ...mcF(), ...change }; if (ME) ME.kept = { ...(ME.kept || {}), calendar: mc.f };
-    clearTimeout(mcSave); mcSave = setTimeout(() => post('/api/keep', { what: 'calendar', value: mc.f }).catch(() => {}), 1200);      // (kept once somebody has chosen, not at each choice)
+    mc.f = { ...mcF(), ...change }; keepSoon('calendar', mc.f);
     mcDraw();
   }
   async function mcView(handle, view, tabs) {

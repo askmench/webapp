@@ -121,7 +121,22 @@
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
-  const post = async (path, body) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) })).json();
+  const post = async (path, body, how) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}), ...how })).json();
+  /* What a member keeps for themselves (keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
+     change, or as the page is left. `say`: a choice that did not get there is told */
+  const keeping = new Map();
+  function keepTell(what, how) {
+    const k = keeping.get(what); if (!k) return; keeping.delete(what); clearTimeout(k.soon);
+    const no = r => { if (k.say) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); };
+    post('/api/keep', { what, value: k.value }, how).then(r => { if (!r || !r.ok) no(r); }, () => no());
+  }
+  function keepSoon(what, value, ms = 1200, say = false) {
+    if (!ME) return; ME.kept = { ...(ME.kept || {}), [what]: value }; clearTimeout((keeping.get(what) || {}).soon);
+    keeping.set(what, { value, say, soon: setTimeout(() => keepTell(what), ms) });
+  }
+  addEventListener('pagehide', () => { for (const what of [...keeping.keys()]) keepTell(what, { keepalive: true }); });
+  // what this browser alone still keeps of a member, from before it went with them: handed over once, and never to somebody an administrator is signed in as
+  const carried = key => { if (!ME || ME.loginAs) return null; const v = stored(key); if (v !== null) store(key, null); return v; };
   // What a person types to look for something is in no address: the host writes every address down with all that follows its ?,
   // a phone number or an email as well. A question that carries typed words (q=, find=, name=, look=) sends all of that in a
   // header instead, which no log keeps; the server puts it back before anything reads the address (server.js, x-asked). The

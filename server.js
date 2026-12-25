@@ -2521,11 +2521,10 @@ const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks
   log: line => console.log('[domains] ' + line), ...domainLab });
 // What a domain is, asked while it is typed: a few times a second at the most for one member, since each question goes out to name servers
 async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return { ok: false, bad: 'busy', say: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") }; return domains.look(me, String(typed).slice(0, 300)); }
-// The left menu each kind of site starts with, for the preview: everyone's, then what that kind has beside it
-async function domainMenus() {
-  const everyone = ['Search', 'Notifications', 'Messages', 'tasks', 'apps'], M$ = require('./apps/7763693').MENU, all = [...new Set([...everyone, ...Object.values(M$).flat()])], at = await born.idsOf(q, all);
-  const named = new Map((await q(`SELECT id, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [Object.values(at).map(Number).filter(Boolean)])).map(u => [Number(u.id), { name: u.name, cover: u.cover }]));
-  return Object.fromEntries(Object.entries(M$).map(([k, more]) => [k, [...everyone.slice(0, 4), ...more, ...everyone.slice(4)].map(h => named.get(Number(at[h.toLowerCase()]))).filter(Boolean)]));
+// What a site can be for, each with the left menu it starts with, as the site will draw it
+async function domainKinds() {
+  const [kinds, entries] = await Promise.all([domains.kinds(), leftmenu.list(q)]);
+  return kinds.map(({ apps, out, ...k }) => ({ ...k, menu: leftmenu.madeOf(entries, apps, out).map(e => ({ name: e.name, cover: e.cover })) }));
 }
 const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
@@ -3437,7 +3436,7 @@ const READS = new Map(Object.entries({
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
     shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
-    duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), 'listings/mapping': (site, me) => mapping.page(me),
+    duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), kinds: await domainKinds() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), 'listings/mapping': (site, me) => mapping.page(me),
     skills: (site, me, arg) => told(skills.page(me, some(arg, 'space'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
     'pms/mailback': (site, me, arg) => mailBackOf(me, arg('connection')),      // whether Amazon keeps the addresses that bounce, on the line of the connection email goes through
     'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'space')))

@@ -44,7 +44,7 @@
     if (!ma.data || !(open || close || blind || best || review || consensus)) return;
     e.preventDefault();
     if (close) { ma.one = null; return maAgain(); }
-    if (blind) { if (!ME) return; const on = !ma.blind; ME.kept = { ...(ME.kept || {}), blind: on }; post('/api/keep', { what: 'blind', value: on }).catch(() => {}); return maAgain(); }
+    if (blind) { if (!ME) return; keepSoon('blind', !ma.blind, 0); return maAgain(); }
     if (open) { if (open.disabled) return; open.disabled = true; const r = await get('/api/modelarena?intent=' + encodeURIComponent(open.dataset.maopen)).catch(() => null);
       if (!r || !r.ok || !r.one) { open.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       ma.one = r.one; await maAgain(); return window.scrollTo(0, 0); }

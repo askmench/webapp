@@ -61,7 +61,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const l of book.listings) l.gid = groups.get(low(groupHandle(l.group))) || 0;
     // booked, and extended: the same guest checks in again at that home on the day they check out (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;
-    const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(); for (const b of book.bookings) if (booked(b) && b.gid) { const key = homeOf(b.listing) + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
+    const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
+     for (const b of book.bookings) if (booked(b) && b.gid) { const key = homeOf(b.listing) + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
     const extended = b => booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
@@ -78,7 +79,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const rows = [];
     for (const b of book.bookings) {
       const l = listings.get(b.listing); if (!booked(b) || !b.out || b.out < l.today || b.out > l.end) continue;
-      const roomsOf = t => t.refs.filter(id => listings.has(id)).map(homeOf), here = t => !roomsOf(t).length || roomsOf(t).includes(homeOf(b.listing)), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
+      const here = t => at(t, b), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
       const mine = all$.some(here) ? all$.filter(here) : all$;      // (one that references two reservations is the cleaning of the one at its own home)
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
@@ -105,7 +106,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const [id, list] of ofBooking) {
       const b = byId.get(id), l = listings.get(b.listing);
       for (const t of list) {
-        const why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : dayOf(t.due) && dayOf(t.due) !== b.out ? 'moved' : '';
+        const why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : t.state === 'Cancelled' && !at(t, b) ? 'elsewhere' : dayOf(t.due) && dayOf(t.due) !== b.out ? 'moved' : '';
         let kind;
         if (t.state === 'Cancelled') kind = why ? 'cancelled' : 'dropped';
         else if (!t.closed && (why === 'cancelled' || why === 'extended')) kind = 'open';

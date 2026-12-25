@@ -34,12 +34,18 @@
   const OUT = ['logout', 'logout', 'arrow-left'];
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
-     folded, or as the bar at the foot, whatever is kept here. Kept in this browser. */
+     folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, keeps.js), the same on every
+     device; a visitor's in this browser. */
   let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null, now: [] };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const FOLD_KEY = 'mench.fold';
-  const folded = () => { const v = stored(FOLD_KEY), was = v === null ? stored('mench.fold.pages') : v; return was === '1'; };      // what was kept for ordinary pages before there was one choice for all is the choice
+  let foldsHere = true;                                                    // whether this browser may still keep some from before they went with the member
+  function foldKept(k) {
+    if (!ME) return k === 'menu' ? stored('mench.fold') === '1' : undefined;
+    if (foldsHere) { foldsHere = false; for (const [x, key] of [['menu', 'mench.fold'], ...['tasks.wide', 'tasks.slim', 'messages.wide', 'messages.slim'].map(s => [s, 'mench.side.' + s])]) { const v = carried(key); if (v !== null && foldKept(x) === undefined) foldKeep(x, v === '1'); } }
+    return ((ME.kept || {}).folds || {})[k]; }
+  const foldKeep = (k, f) => ME ? keepSoon('folds', { ...((ME.kept || {}).folds || {}), [k]: f }, 400) : store('mench.fold', f ? '1' : '0');
+  const folded = () => !!foldKept('menu');
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
      choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
      The choice is also kept in this browser, so the next visit opens in it before anything loads. */
@@ -106,28 +112,25 @@
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(FOLD_KEY, f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); return; }
+    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); foldKeep('menu', f); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); return; }
   });
   /* The second menu, of an app that has one (Tasks' lists and spaces, Messages' conversations), folds to its icons
      like the first, each with its count. It never changes the first. Beside an open first menu it starts folded, and
      beside a folded one it starts open; the reader's own choice is kept for each of the two, so folding or opening the
      first shows the second as they last had it that way. */
   const railOpen = () => innerWidth > 960 && !(folded() && !(chromeMenu.ledgers && !chromeMenu.fold));      // at 960 and under the first menu is its icons whatever is kept
-  const fold2Key = kind => 'mench.side.' + kind + (railOpen() ? '.wide' : '.slim');
-  const fold2 = kind => { const v = stored(fold2Key(kind)); return v === null ? railOpen() : v === '1'; };
+  const fold2At = kind => kind + (railOpen() ? '.wide' : '.slim'), fold2 = kind => foldKept(fold2At(kind)) ?? railOpen();
   // The second menu's width: dragged by its edge, or moved with the arrow keys there, and kept on the member's profile
   // (@SecondMenuWidth), one width for each app.
   const SIDE_DEFAULT = { tasks: 216, messages: 340 };
   const sideKept = kind => ((ME && ME.kept && ME.kept.widths) || {})[kind], sideWidth = kind => sideKept(kind) || SIDE_DEFAULT[kind];
   const sideStyle = kind => sideKept(kind) ? ' style="--side-w:' + sideKept(kind) + 'px"' : '';
   const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + Hx('SayDragOrUseTheArrowKeys1kil', "{}: drag, or use the arrow keys", (esc((word('SecondMenuWidth') || {}).name || Tx('SayWidthOfThisList', "Width of this list")))) + '" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
-  let sideSave = 0;
   function sideSet(grip, w, keep) {
     const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, Math.round(w)));
     box.style.setProperty('--side-w', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
     if (!keep) return;
-    ME.kept = { ...(ME.kept || {}), widths: { ...((ME.kept || {}).widths || {}), [kind]: w } };
-    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/keep', { what: 'widths', value: { [kind]: w } }).then(r => { if (!r || !r.ok) toast((r && r.error) || Tx('SayTheWidthWasNotSaved', "The width was not saved")); }).catch(() => toast(Tx('SayTheWidthDidNotReachTheServer', "The width did not reach the server"))), 400);
+    keepSoon('widths', { ...((ME.kept || {}).widths || {}), [kind]: w }, 400, true);
   }
   document.addEventListener('pointerdown', e => {
     const grip = e.target.closest('[data-sgrip]'); if (!grip || e.button !== 0) return;
@@ -143,7 +146,7 @@
   });
   const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '" title="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
   function fold2Set(kind, f, keep) {
-    if (keep !== false) store(fold2Key(kind), f ? '1' : '0');
+    if (keep !== false) foldKeep(fold2At(kind), f);
     const box = document.querySelector(kind === 'tasks' ? '.tasks' : '.mcols'); if (box) box.classList.toggle('f2', f);
     const b = document.querySelector('[data-fold2="' + kind + '"]'); if (b) b.outerHTML = fold2Btn(kind);
   }

@@ -31,6 +31,7 @@ const TASKS = [
   T(9, [900], { due: '2026-12-21 17:00', title: '🚨 1hrs CLEAN VASUIT R201', text: ';@Ali\n@DueDate 2026-12-21 17:00' }),      // the room named in its title, as the tasks brought in from Monday.com name it
   T(10, [10, 101, 900], { due: '2026-12-24 16:00', firstDue: '2026-12-24 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),
   T(14, [13, 101, 900], { due: '2026-12-27 16:00', firstDue: '2026-12-27 16:00' }),
+  T(15, [1, 102, 900], { due: '2026-12-16 16:00', firstDue: '2026-12-16 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),      // the room its guest was moved out of
   T(13, [900], { due: '2026-12-21 17:00', text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
@@ -65,6 +66,7 @@ const deps = at => make({
   assert.strictEqual(ch.get('T4').kind, 'open'); assert.strictEqual(ch.get('T4').why, 'extended'); assert(ch.get('T4').look);
   assert.strictEqual(ch.get('T8').kind, 'moved'); assert.strictEqual(ch.get('T8').task.firstDue, '2026-12-21 16:00');
   assert.strictEqual(ch.get('T10').kind, 'dropped'); assert(ch.get('T10').look);
+  assert.deepStrictEqual([ch.get('T15').kind, ch.get('T15').why, ch.get('T15').look], ['cancelled', 'elsewhere', undefined], 'the cleaning of a room its guest was moved out of'); assert.strictEqual(st('res1'), 'linked');
   assert(!ch.has('T1') && !ch.has('T9'), 'a task as it should be is not listed as changed');
   // needs a look, each reservation once: res2, res4, res5, res8, res10, res12, res13
   assert.strictEqual(r.sums.look, 7); assert.strictEqual(r.sums.checkouts, r.rows.length); assert.strictEqual(r.sums.withTask, 6);

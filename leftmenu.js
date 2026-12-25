@@ -107,12 +107,16 @@ function siteWidgets(every, kept) {
     .sort((a, b) => a.at - b.at || a.i - b.i).map(({ at, i, ...w }) => w);
 }
 
+// whether an entry (list(), above) is in everyone's menu by itself
+const everyones = e => !e.says.follow && !e.says.site && !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
+// The menu of a site that follows these apps and leaves those out, before it has an order of its own: everyone's entries and its own, in the ledger's order, then the others it follows
+const madeOf = (entries, follows, out = []) => { const has = new Set(follows.map(a => a.id)), no = new Set(out.map(a => a.id)), known = new Set(entries.map(e => e.id)); return [...entries.filter(e => (everyones(e) || has.has(e.id)) && !no.has(e.id)), ...follows.filter(a => !known.has(a.id) && !no.has(a.id))]; };
 // The checklist: every app `offered` (server.js menuOffer: [{ id, born, handle, name, cover, about }]) with whether the
 // site's menu shows it now, in the order the menu draws them (the ledger's list, then what the site follows beyond it),
 // then the others A to Z. Each carries the links that say so, for saving.
 async function checklist(run, siteId, offered, { follow, block }) {
   const entries = await list(run), at = new Map(entries.map((e, i) => [e.id, i]));
-  const everyone = new Set(entries.filter(e => !e.says.follow && !e.says.site && !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot).map(e => e.id));
+  const everyone = new Set(entries.filter(everyones).map(e => e.id));
   const ids = [...new Set(offered.map(a => N(a.id)))];
   const links = ids.length ? await run(`SELECT l.id, l.type, l.entity_in FROM mench.links l WHERE l.entity_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [N(siteId), [follow, block], ids]) : [];
   const seen = new Set(), out = [];
@@ -190,4 +194,4 @@ async function setOrder(run, { domain, by, siteId, siteName, order, widgets, wid
   return made;
 }
 
-module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, keeper, setOrder };
+module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, keeper, setOrder, madeOf };

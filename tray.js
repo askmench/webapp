@@ -32,16 +32,22 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what a member keeps for themselves and finds again on every device (keeps.js)
+    { handle: 'FoldedMenus', name: 'Folded Menus', cover: 'far fa-chevrons-left', under: [['PrivateValues']], bio: 'Which menus you keep folded to their icons: the {left menu}, the lists of {Tasks} and the {conversations} of {Messages}, so that they stand the same way on every device.' },
+    { handle: 'FoldedSpaces', name: 'Folded {Spaces}', cover: 'far fa-folder-tree', under: [['PrivateValues']], named: 'Workspaces', bio: 'The {spaces} you folded away what stands under, in {Spaces} and in {Tasks} alike, so that the tree stands the same way on every device.' },
     // Talk To Genie, by its number: the {space} that charges it
     { handle: 'CommissionRates', name: 'Commission Rates', cover: 'far fa-percent', under: [[3585139]],
       bio: 'What share of what {a listing} earns is charged for a service, each rate {an entity} of its own. How much it is, is the value of the link from {Talk To Genie} to the rate: whoever changes it there changes it everywhere, on the {invoices} and in what the {site} says.' },
   ],
   /** @type {any[][]} */ links: [
-    ['WhenAReservationChanges', 'CheckoutCleaningSync', 1],
+    // what a new site's left menu has beside everyone's, by what the site is for (apps/7763693.js). (@Channels is what Reviews was born as)
+    ...['feed', 'Workspaces'].map((h, i) => ['SiteKindsACommunity', h, i + 1]),
+    ...['PMSImporter', 'Listings', 'Reservations', 'MultiCalendar', 'People', 'Channels', 'Skill', 'GenieAI', 'Workspaces'].map((h, i) => ['SiteKindsPropertyManagement', h, i + 1]),
     ['CommissionRates', 'GenieCommissionRate', 1], ['CommissionRates', 'TypicalPropertyManagerFee', 2]
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { handle: 'SiteKinds', was: "The first line of each one's description says what that is.", now: "The first line of each one's description says what that is. The {apps} placed under one are in that menu beside what everyone has; one of everyone's whose link says off is left out of it." },
     { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
     { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
     { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },

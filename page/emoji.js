@@ -1,11 +1,11 @@
   /* ---------- emoji: every one of them, by group or by a word ---------- */
   // The ones a member used last are kept on the ledger (keeps.js), a few seconds after the last pick, so that a row of them is written once
-  const EMO = { data: null, recent: [], read: false, save: 0 };
-  const emoKeep = () => { clearTimeout(EMO.save); if (ME) EMO.save = setTimeout(() => { ME.kept = { ...(ME.kept || {}), emoji: EMO.recent }; post('/api/keep', { what: 'emoji', value: EMO.recent }).catch(() => {}); }, 4000); };
+  const EMO = { data: null, recent: [], read: false };
+  const emoKeep = () => keepSoon('emoji', EMO.recent, 4000);
   function emoRead() {
     if (EMO.read || !ME) return; EMO.read = true;
     EMO.recent = (ME.kept && ME.kept.emoji) || [];
-    try { const was = JSON.parse(localStorage.getItem('mench.emoji') || 'null'); localStorage.removeItem('mench.emoji'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
+    try { const was = JSON.parse(carried('mench.emoji') || 'null'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* no list of emoji */ }
   }
   // Every emoji is an entity on the ledger, under its group (emoji.js). One of an edition newer than this device has no picture here, only an empty
   // box, or the parts it is made of side by side: it is left out until the device is brought up to date

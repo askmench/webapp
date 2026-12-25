@@ -24,7 +24,8 @@ const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
-const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406;
+const entities = require('../entities');                      // what the ledger places under an entity
+const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406, BLOCK = 3484679;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
 /* ---------- a domain as it is typed ---------- */
@@ -105,10 +106,11 @@ function needs(d, { target, txt = '' }) {
 const ledHere = (d, target) => (d.root ? (d.www || [])[0] === target.host || (d.a || []).some(x => x === target.ip || (d.target || []).includes(x)) : (d.cname || [])[0] === target.host);
 
 /* ---------- the site a member starts with, by what it is for (@SiteKinds) ---------- */
-// The apps its left menu has beside everyone's, each by the handle it was born with. A property manager starts on the work of
-// a property manager; a community on what its people write; one person on nothing more than everyone has. (@Channels is what Reviews was born as.)
-const MENU = { community: ['feed', 'Workspaces'], manager: ['PMSImporter', 'Listings', 'Reservations', 'MultiCalendar', 'People', 'Channels', 'Skill', 'GenieAI', 'Workspaces'], personal: [] };
-const KINDS = Object.keys(MENU);
+// What stands under a kind on the ledger is what the left menu of its site has beside everyone's: each an app the new site follows, in that order. One whose link says
+// off, as a widget's does (leftmenu.js), is an app of everyone's that the new site leaves out. A kind somebody places there since is offered like the others; the code has a
+// name of its own for three of them, for the words their first intent begins with
+const OFF = 'off', KEYS = Object.fromEntries(Object.entries(require('./7763693.menus').SiteKinds).filter(([k]) => k !== '_').map(([k, h]) => [String(h).toLowerCase(), k]));
+const kindsIn = list => ((list && list.kids) || []).map(k => ({ key: KEYS[k.born] || k.handle, name: k.name, cover: k.cover, about: k.about, apps: (k.kids || []).filter(a => a.value !== OFF), out: (k.kids || []).filter(a => a.value === OFF) }));
 const TARGET = { host: 'mench-kfdr.onrender.com', ip: '216.24.57.1' };      // where a domain points: this service on Render, and Render's address for a root domain (render.com/docs/configure-other-dns); the server says its own name where Render gives it one
 const HOUR = 3600000, DAY = 24 * HOUR, WAITS = 14 * DAY;      // how long a domain is waited for before its owner is told and it is left
 
@@ -128,6 +130,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     [N(domain), N(by), type, c.entity_in ?? null, c.entity_out ?? null, c.intent_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
   const linksAt = (run, list, site, host) => run(`SELECT l.id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${BARE('l')} AND lower(l.value) = $4 ORDER BY l.id`, [list, site, INCLUDE, host]);
 
+  const kinds = async () => kindsIn(await entities.tree(q, 'SiteKinds', 2));
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
@@ -257,19 +260,18 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
       log(t.host + ' is on its way for @' + there.handle + ', asked by member ' + me.id);
       return { ok: true, host: t.host, site: there.handle };
     }
-    const kind = KINDS.includes(body.kind) ? body.kind : 'community', name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), intent = words(body.intent);
+    const every = await kinds(), kind = every.find(k => k.key === body.kind) || every[0] || { key: '', name: '', apps: [], out: [] }, name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), intent = words(body.intent);
     if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your {site} a name of two letters or more"));
     let cover = '';
     const pic = /^@?([A-Za-z0-9]{1,60})$/.exec(String(body.cover || '').trim());
     if (pic) { const [f] = await q(`SELECT cover, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [pic[1]]); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
     else if (/^\p{Extended_Pictographic}/u.test(String(body.cover || '')) && String(body.cover).length <= 16) cover = String(body.cover);
     await guard(me, [name, line, intent].join('\n'));
-    const born$ = await born.idsOf(q, MENU[kind]), apps = MENU[kind].map(h => N(born$[h.toLowerCase()])).filter(Boolean);
     const made = await write(async run => {
       const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.spaces, entity_out: id });                 // a space, whose first member is its maker
       await add(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id });
-      for (const a of apps) await add(run, site.id, me.id, FOLLOW, { entity_in: a, entity_out: id });     // its left menu: what the site itself follows (leftmenu.js)
+      for (const [type, apps] of [[FOLLOW, kind.apps], [BLOCK, kind.out]]) for (const a of apps) await add(run, site.id, me.id, type, { entity_in: a.id, entity_out: id });     // its left menu: what the site itself follows, and blocks (leftmenu.js)
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.waiting, entity_out: id, value: t.host });
       if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { entity_in: k.proof, entity_out: id, value: t.host });
       return { id, handle };
@@ -280,8 +282,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (intent) try { const p = await pub.publish(pool, q, { site: { id: made.id, handle: made.handle }, me, text: intent }); first = p.hashtag; await write(run => add(run, made.id, me.id, PIN, { entity_in: made.id, intent_out: p.id })); }
       catch (e) { if (!(e instanceof Say)) throw e; log('the first intent of @' + made.handle + ' was not published: ' + e.message); }
     const c = { site: made.id, handle: made.handle, name, host: t.host, creator: me.id, owner: me.id };
-    await askAdmins(site, me, c, { kind, line, intent, provider: providerOf(d.ns), gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
-    log('member ' + me.id + ' made @' + made.handle + ' (' + kind + ') for ' + t.host + (proof ? ', to be proved with a line of their own' : ''));
+    await askAdmins(site, me, c, { kind: kind.name, line, intent, provider: providerOf(d.ns), gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
+    log('member ' + me.id + ' made @' + made.handle + ' (' + kind.key + ') for ' + t.host + (proof ? ', to be proved with a line of their own' : ''));
     return { ok: true, host: t.host, site: made.handle, first };
   }
   // An entity of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
@@ -296,9 +298,9 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   async function askAdmins(site, me, c, a, day) {
     const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');
-    const said = await choices('SiteKinds', a.kind).catch(() => a.kind), text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
+    const text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
       Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
-      Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.intent ? [Sx('SayFirstIntent7ke4', "First {intent}: {}", quiet(a.intent.split('\n')[0]).slice(0, 200))] : []),
+      Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", a.kind), ...(a.intent ? [Sx('SayFirstIntent7ke4', "First {intent}: {}", quiet(a.intent.split('\n')[0]).slice(0, 200))] : []),
       a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
       '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });
@@ -374,6 +376,6 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(); await write(async run => { for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
     await tell(c.creator, Sx('SayIsNotPointedAtMenchYet7da6', "{} is not pointed at {Mench} yet", c.host), [Sx('SayWeLookedForItsRecordsForTwoWeeksAndStoppedYo08v0', "We looked for its records for two weeks and stopped. Your {site} @{} is kept as you made it: open {Domains} and connect the {domain} again whenever you are ready.", c.handle)], c);
   }
-  return { page, count, look, make, check, close, tick, claims, advance };
+  return { kinds, page, count, look, make, check, close, tick, claims, advance };
 };
-Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, MENU, TARGET });
+Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, kindsIn, TARGET });
