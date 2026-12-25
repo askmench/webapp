@@ -177,8 +177,8 @@ const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter
   await test('the documentation is made from the same table', async () => {
     const named = k => ({ handle: k, name: k === 'APISayOpen' ? 'open: {} requests a minute, with a key {} a minute' : k, cover: '', about: 'About ' + k, on: true });
     const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], ledger: { chains: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } },
-      kinds: [{ key: 'ideas', name: 'Ideas', about: 'Post to intent', types: [{ handle: 'Next', name: 'Next', about: 'Leads | on', prefix: '', sign: '#' }, { handle: 'Unview', name: 'Unview', about: '', prefix: '|', sign: '#' }] },
-        { key: 'follows', name: 'Follows', about: 'User to entity', types: [{ handle: 'Follow', name: 'Follow', about: '', prefix: '+', sign: '@' }] }, { key: 'views', name: 'Views', about: '', types: [{ handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] };
+      kinds: [{ key: 'ideas', name: 'Ideas', about: 'Intent to intent', types: [{ handle: 'Next', name: 'Next', about: 'Leads | on', prefix: '', sign: '#' }, { handle: 'Unview', name: 'Unview', about: '', prefix: '|', sign: '#' }] },
+        { key: 'follows', name: 'Follows', about: 'Entity to entity', types: [{ handle: 'Follow', name: 'Follow', about: '', prefix: '+', sign: '@' }] }, { key: 'views', name: 'Views', about: '', types: [{ handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] };
     const md = api.markdown(d), spec = api.openapi(d), list = api.listing(d.where, named);
     assert.strictEqual(list.length, api.ENDPOINTS.length);
     for (const e of list) {
@@ -195,6 +195,7 @@ const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter
     assert.strictEqual(spec.openapi, '3.1.0'); assert.strictEqual(spec.servers[0].url, 'https://mench.com/api/v1'); assert.ok(spec.components.securitySchemes.key.scheme === 'bearer');
     assert.deepStrictEqual(spec.paths['/ledger'].get.security, [{}, { key: [] }], 'an open endpoint says it needs no key'); assert.strictEqual(spec.paths['/intents'].post.security, undefined);
     const ids = Object.values(spec.paths).flatMap(p => Object.values(p).map(o => o.operationId)); assert.strictEqual(new Set(ids).size, ids.length, 'no operation is named twice');
+    assert.ok(ids.includes('readIntent') && ids.includes('createEntity') && !ids.some(i => /post|user/i.test(i)), 'an operation is called by the words of its address: ' + ids);
     assert.ok(JSON.parse(JSON.stringify(spec)), 'and it is plain JSON');
   });
 

@@ -1065,11 +1065,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return turned.length;
   }
   /* ---------- Map custom fields ----------
-     "Through that connection, there should be an edit, a set, or a 'map custom field' ... two types of mapping: reservation
-     custom field mapping, property or listing custom field mapping ... a corresponding @user handle that would be shown next
-     to each custom field, indicating what it's mapped to." Each field as the PMS names it, the entity it is mapped to, and the
-     fields of the member's other connections mapped to the same entity. A field is mapped to another by the connection's member,
-     signed in on the site; what this connection's records hold in it moves with it. */
+     Two maps to a connection: the custom fields of its reservations, and those of its listings. Each field as the PMS names it,
+     with the @handle of the entity it is mapped to beside it, and the fields of the member's other connections mapped to the same
+     entity. A field is mapped to another by the connection's member, signed in on the site; what this connection's records hold in
+     it moves with it. */
   // One listing's custom fields, Guesty beside Mench. For each connection of the member's that keeps the listing: what the PMS
   // answers now by each of its routes, what the ledger holds, and which of the two differ. Reads only; `fix` writes the listing
   // again from what the PMS answered, as a call from the PMS about it would.

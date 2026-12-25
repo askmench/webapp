@@ -13,7 +13,7 @@ const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passe
 
 class Say extends Error {}
 class Refuse extends Say {}
-const U = (id, links = 0, intents = 0, more = {}) => ({ id, handle: 'u' + id, name: 'User ' + id, cover: '', links, intents, ...more });
+const U = (id, links = 0, intents = 0, more = {}) => ({ id, handle: 'u' + id, name: 'Entity ' + id, cover: '', links, intents, ...more });
 const G = (...entities) => ({ entities, share: ['Email Address'] });
 
 t('ten groups a page', () => assert.strictEqual(SIZE, 10));

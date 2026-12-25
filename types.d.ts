@@ -37,7 +37,7 @@ declare namespace Mench {
   }
 
   /** A row of mench.entities: an entity as it stands now. Its id is the chain that created it and never changes. */
-  interface User {
+  interface Entity {
     id: Id;
     /** The chain that holds its current version. */
     version: Id;
@@ -52,7 +52,7 @@ declare namespace Mench {
   }
 
   /** A row of mench.intents: an intent as it stands now. */
-  interface Post {
+  interface Intent {
     id: Id;
     version: Id;
     creator: Id;

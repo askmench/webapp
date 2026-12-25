@@ -6,7 +6,7 @@ let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
 // a ledger with five entities, and a tree of four intents: #about leads to #Join and #Shut (which its reader may not open), and #Join to #Say
-const ENTITIES = [{ id: 1, handle: 'MENCH', name: 'Mench', cover: 'far fa-at', about: 'Discover' }, { id: 2, handle: 'chainlinks', name: 'Chain Links', cover: 'far fa-link', about: 'Every link' }, { id: 3, handle: 'Kinds', name: 'Source List', cover: '', about: '' },
+const ENTITIES = [{ id: 1, handle: 'MENCH', name: 'Mench', cover: 'far fa-at', about: 'Discover' }, { id: 2, handle: 'chainlinks', name: 'Chain Links', cover: 'far fa-link', about: 'Every link' }, { id: 3, handle: 'Kinds', name: 'Entity List', cover: '', about: '' },
   { id: 4, handle: 'Follows', name: 'Follows', cover: '@', about: 'From an entity to an entity' }, { id: 5, handle: 'Views', name: 'Views', cover: 'far fa-eye', about: '' }, { id: 6, handle: 'apps', name: 'Apps', cover: '', about: '' }];
 const INTENTS = [{ id: 10, hashtag: 'about', depth: 0, parent: null, title: 'See what Mench is', text: 'One place for \u200b#\u2060ideas.\n@MENCH\n#Join\n#Shut', known: ['@MENCH', '#Join', '#Shut'], files: [], next: ['Join', 'Shut'] },
   { id: 11, hashtag: 'Join', depth: 1, parent: 'about', title: 'Join them with links', text: 'A link joins two things.\n@Views says so, and #Say more\n@chainlinks\n@Kinds\n@apps\n#Say', known: ['@Views', '#Say', '@chainlinks', '@Kinds', '@apps'], files: [], next: ['Say'] },

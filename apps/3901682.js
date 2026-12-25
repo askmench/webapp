@@ -333,13 +333,16 @@ function markdown(d) {
   return L.join('\n');
 }
 
+// what a program calls an endpoint, in the words of its address: the entity it is found by keeps the word it was born with
+const opOf = key => key.replace(/^API/, '').replace('Post', 'Intent').replace('User', 'Entity').replace(/^./, c => c.toLowerCase());
+
 function openapi(d) {
   const { where, site, named } = d, paths = {};
   for (const e of ENDPOINTS) {
     const path = e.path === '/' ? '/' : e.path, u = named(e.key), body = e.params.filter(p => p.in === 'body');
     for (const method of e.methods || [e.method]) {
       (paths[path] = paths[path] || {})[method.toLowerCase()] = {
-        operationId: e.key.replace(/^API/, '').replace(/^./, c => c.toLowerCase()) + (e.methods ? method[0] + method.slice(1).toLowerCase() : ''), summary: u.name, description: u.about, tags: [e.group],
+        operationId: opOf(e.key) + (e.methods ? method[0] + method.slice(1).toLowerCase() : ''), summary: u.name, description: u.about, tags: [e.group],
         ...(e.needs === 'none' ? { security: [{}, { key: [] }] } : {}),
         parameters: e.params.filter(p => p.in !== 'body').map(p => ({ name: p.name, in: p.in, required: !!p.required, description: p.about(), schema: { type: 'string' } })),
         ...(body.length && method !== 'DELETE' && method !== 'GET' ? { requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: body.filter(p => p.required).map(p => p.name), properties: Object.fromEntries(body.map(p => [p.name, { type: 'string', description: p.about() }])) } } } } } : {}),

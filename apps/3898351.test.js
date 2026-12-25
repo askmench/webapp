@@ -18,8 +18,8 @@ function world({ rows = [], seen = 0, firsts = {} }) {
     if (/SELECT id, time FROM mench\.chains/.test(sql)) return args[0].map(id => ({ id, time: 't' + id }));
     return [];
   };
-  return make({ q, pool: {}, LIMITS: [27984], OPEN: 'open($L)', GRANTED: () => 'granted', CARD: 'p.id', present: async list => list.map(p => ({ id: p.id, hashtag: 'N' + p.id, title: 'Note ' + p.id })), social: { TYPE: { seenEntity: 9 }, hidden: async () => new Set() },
-    born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60, Finished: 71, Cancelled: 72 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageEntities: async ids => new Map(ids.map(i => [i, { id: i, handle: 'U' + i, name: i === 71 ? 'Finished' : 'User ' + i }])), noise: async () => '' });
+  return make({ q, pool: {}, LIMITS: [27984], OPEN: 'open($L)', GRANTED: () => 'granted', CARD: 'p.id', present: async list => list.map(p => ({ id: p.id, hashtag: 'N' + p.id, title: 'Intent ' + p.id })), social: { TYPE: { seenEntity: 9 }, hidden: async () => new Set() },
+    born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60, Finished: 71, Cancelled: 72 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageEntities: async ids => new Map(ids.map(i => [i, { id: i, handle: 'U' + i, name: i === 71 ? 'Finished' : 'Member ' + i }])), noise: async () => '' });
 }
 (async () => {
   await test('the tasks nobody has taken are told of in the spaces they are in, and in every space under those they run', async () => {
@@ -36,7 +36,7 @@ function world({ rows = [], seen = 0, firsts = {} }) {
   });
   await test('a task they wrote that somebody else closed says what it was set to, by the name the state has today', async () => {
     const w = world({ rows: [{ id: 800, kind: 'closed', by: 2, intent: 10, ws: 71 }] }), [x] = (await w.list(null, me)).items;
-    assert.deepStrictEqual([x.kind, x.state, x.by.handle, x.intent.title, x.ws], ['closed', 'Finished', 'U2', 'Note 10', undefined]);
+    assert.deepStrictEqual([x.kind, x.state, x.by.handle, x.intent.title, x.ws], ['closed', 'Finished', 'U2', 'Intent 10', undefined]);
   });
   await test('a task handed on says whom it is with, a date that moved says the date, a space says what they are in it', async () => {
     const w = world({ seen: 500, firsts: { 900: 100, 850: 100, 800: 100 }, rows: [{ id: 900, kind: 'moved', by: 2, intent: 10, said: '2026-12-30 16:00' }, { id: 850, kind: 'placed', by: 2, ws: 7, said: 'admin' }, { id: 700, kind: 'handed', by: 2, intent: 11, ws: 3 }] });

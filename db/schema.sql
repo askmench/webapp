@@ -1,10 +1,10 @@
 -- ============================================================================
 -- Mench ledger: the append-only chain and its three caches     PostgreSQL 14+ (tested on 16)
 --
---   mench.chains   the ledger          13 columns   append-only, the only source of truth
---   mench.entities    cache of @users      8 columns   live entities only
---   mench.intents    cache of #posts      6 columns   live intents only
---   mench.links    cache of links       9 columns   live links only
+--   mench.chains     the ledger           13 columns   append-only, the only source of truth
+--   mench.entities   cache of @entities    8 columns   live entities only
+--   mench.intents    cache of #intents     6 columns   live intents only
+--   mench.links      cache of links        9 columns   live links only
 --
 -- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js).
 --

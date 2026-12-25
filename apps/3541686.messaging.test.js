@@ -51,7 +51,7 @@ function world(opts = {}) {
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked, with their own key', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
-  const q = async (sql, args) => /FROM mench\.entities WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'User ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents WHERE id = ANY/.test(sql) ? w.intents : [];
+  const q = async (sql, args) => /FROM mench\.entities WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents WHERE id = ANY/.test(sql) ? w.intents : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
   w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
@@ -207,7 +207,7 @@ const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
     assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1349120865530274', body: 'Hi Dana' }]);
     const [conn, born, [rec]] = w.took[0];
     assert.strictEqual(conn, 12); assert.strictEqual(born, 'PMSWhatsApp'); assert.strictEqual(rec.id, NUM + ':+17785550444');
-    assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from]), [['wamid.OUT1', 'out', { entity: 1 }]]); assert.ok(/· User 1 to \+17785550444 · WhatsApp\]\nHi Dana$/.test(rec.msgs[0].text));
+    assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from]), [['wamid.OUT1', 'out', { entity: 1 }]]); assert.ok(/· Member 1 to \+17785550444 · WhatsApp\]\nHi Dana$/.test(rec.msgs[0].text));
     w.wa.refuse = new PmsError('WhatsApp only lets a business write freely for 24 hours after a person last wrote', { kind: 'error', code: 131047, said: 'More than 24 hours have passed' });
     await assert.rejects(() => w.m.send({}, ME, { thread: 'Schat', text: 'Too late' }), e => e instanceof Say && /24 hours after a person last wrote: More than 24 hours have passed/.test(e.message));
     await assert.rejects(() => w.m.call({}, ME, { thread: 'Schat', my: '+16045550142' }), /Calls go through a phone connection/);
@@ -293,7 +293,7 @@ const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
     assert.strictEqual(a.member, null, 'a connection never learns who is behind a number it only wrote to');
     w.intents.push({ id: 2, creator: 9, body: 'T\n\n[← 2026-12-09 19:05 UTC · ' + THEM + ' · Text]\nHi' });
     a = await w.m.about({}, ME, 'Stext');
-    assert.deepStrictEqual(a.member, { handle: 'U555', name: 'User 555', cover: '' });
+    assert.deepStrictEqual(a.member, { handle: 'U555', name: 'Member 555', cover: '' });
     assert.deepStrictEqual((await w.m.about({}, ME, 'Smail')).can, {}, 'an email thread is not answered from here');
     assert.strictEqual(await w.m.about({}, null, 'Stext'), null);
     assert.deepStrictEqual((await w.m.about({}, ME, 'Schat')).can, { text: true, call: false });

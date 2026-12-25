@@ -24,7 +24,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
     return [];
   };
   const apps = () => [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: 'Find', on: true }, { id: 6, handle: 'saved', name: 'Saved', cover: '', about: '', on: false }, { id: 9, handle: 'Listings', name: 'Listings', cover: '', about: '', on: true }];
-  const widgets = () => [{ id: 70, handle: 'AIChats', name: 'AI Chats', cover: '', about: '', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Posts', cover: '', about: '', on: false }];
+  const widgets = () => [{ id: 70, handle: 'AIChats', name: 'AI Chats', cover: '', about: '', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Intents', cover: '', about: '', on: false }];
   const saved = [];
   const P = require('./profiles.js')({ q: async () => [], pub: { Say }, under: async () => [],
     menu: { type: async () => MENU_TYPE, options: async () => ({ apps: apps(), widgets: widgets() }),
@@ -50,9 +50,9 @@ console.log((good.length + bad.length) + ' profile checks passed');
   assert.strictEqual(saved.length, 0); n++;
   // the widgets: sent to the page with the apps; the order of both is what the page sends
   const sw = P.shown(p).profiles[0].fields[0].widgets;
-  assert.deepStrictEqual(sw.map(w => [w.name, !!w.on]), [['AI Chats', true], ['Trending Posts', false]]); n++;
+  assert.deepStrictEqual(sw.map(w => [w.name, !!w.on]), [['AI Chats', true], ['Trending Intents', false]]); n++;
   await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['9', '5'], widgets: ['72', '70'] } } });
-  assert.deepStrictEqual(saved.pop(), { by: 1, entity: 500, want: [5, 9], order: [9, 5], widgetsOn: [72, 70], widgets: 2 }, 'Listings put before Search, Trending Posts turned on before AI Chats'); n++;
+  assert.deepStrictEqual(saved.pop(), { by: 1, entity: 500, want: [5, 9], order: [9, 5], widgetsOn: [72, 70], widgets: 2 }, 'Listings put before Search, Trending Intents turned on before AI Chats'); n++;
   // a widget turned off is asked about once more, as an app taken out is
   await assert.rejects(P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5', '9'], widgets: [] } } }), e => e instanceof P.Ask && e.list.join() === 'Default Left Menu: AI Chats'); n++;
   await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5', '9'], widgets: ['999'] } }, sure: true });

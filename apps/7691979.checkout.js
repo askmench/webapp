@@ -4,7 +4,7 @@
 
    Every run, as the member it runs for (a loop's writer, or the member who presses it):
      the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
-                    Cleaning Task Group names the space (a @user) the task goes into; Instructions Checkin and
+                    Cleaning Task Group names the space (an @entity) the task goes into; Instructions Checkin and
                     Instructions Cleaner are written into the task, under the template's own words
      the checkouts  each reservation of those listings that checks out from today through the 14 days after
      a task         one for each checkout that needs a cleaning: a copy of the template (its words, its steps, its payout

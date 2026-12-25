@@ -14,7 +14,7 @@ test('what a rule says: which word, which rule by its ledger name, and never a r
   assert.strictEqual(harness.heldTitle('Claude Opus 5.5'), 'An answer by Claude Opus 5.5 was held back');
   assert.ok(/^It holds \u201cguaranteed\u201d, and Never Answer With in your profile says an answer to you never does\./.test(harness.heldSays('guaranteed', 'Never Answer With')));
   assert.strictEqual(harness.heldLine('guaranteed'), 'Held back: the answer holds \u201cguaranteed\u201d.');
-  for (const t of [harness.neverSays('@Anthropic', '#tag @user', '@Field'), harness.maskSays('@A', '#x'), harness.heldLine('@you #there'), harness.heldSays('@x', '#y')]) assert.ok(!/[@#]/.test(t), t);
+  for (const t of [harness.neverSays('@Anthropic', '#tag @entity', '@Field'), harness.maskSays('@A', '#x'), harness.heldLine('@you #there'), harness.heldSays('@x', '#y')]) assert.ok(!/[@#]/.test(t), t);
   const capped = harness.autoSays({ policy: 'best', among: 2, within: 2, cost: 0.013, kept: [], priced: true, capped: { cap: 0.02, out: 3 } }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Best Quality');
   assert.strictEqual(capped, 'Best Quality: Gemini 4 Carbon is the best scored of the 2 models your keys offer. 3 more would cost over the US$0.020 you allow for one answer, and were left out. About US$0.013 for this answer.');
   assert.ok(/One more would cost over the US\$0\.020 you allow for one answer, and was left out\./.test(harness.autoSays({ policy: 'best', among: 2, within: 2, cost: 0.013, kept: [], priced: true, capped: { cap: 0.02, out: 1 } }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Best Quality')));

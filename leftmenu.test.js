@@ -95,7 +95,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   });
 
   // The site's own order and widgets
-  const W = [{ id: 70, handle: 'AIChats', name: 'AI Chats', on: true }, { id: 71, handle: 'RecentlyCreated', name: 'Recently Created', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Posts', on: false }];
+  const W = [{ id: 70, handle: 'AIChats', name: 'AI Chats', on: true }, { id: 71, handle: 'RecentlyCreated', name: 'Recently Created', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Intents', on: false }];
   await test('a site that put its menu in order: what it checked comes in that order, what it did not name after, as the menu draws it', async () => {
     const own = { id: 600, rows: [{ id: 201, entity_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, entity_out: 5, num: 2, value: null, born: 'search' }, { id: 203, entity_out: 71, num: 1000, value: 'on', born: 'recentlycreated' }] };
     const { run } = ledger(links, own);
@@ -111,9 +111,9 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   });
 
   await test('the widgets as a site has them: its choice of on or off and its order, the rest as everyone has them', async () => {
-    assert.deepStrictEqual(menu.siteWidgets(W, new Map()).map(w => [w.name, w.on, w.by]), [['AI Chats', true, 'default'], ['Recently Created', true, 'default'], ['Trending Posts', false, 'default']]);
+    assert.deepStrictEqual(menu.siteWidgets(W, new Map()).map(w => [w.name, w.on, w.by]), [['AI Chats', true, 'default'], ['Recently Created', true, 'default'], ['Trending Intents', false, 'default']]);
     const kept = new Map([[72, { on: true, num: 1000 }], [70, { on: false, num: 1002 }]]);
-    assert.deepStrictEqual(menu.siteWidgets(W, kept).map(w => [w.name, w.on, w.by]), [['Trending Posts', true, 'site'], ['Recently Created', true, 'default'], ['AI Chats', false, 'site']]);      // one it never placed keeps its place in everyone's list
+    assert.deepStrictEqual(menu.siteWidgets(W, kept).map(w => [w.name, w.on, w.by]), [['Trending Intents', true, 'site'], ['Recently Created', true, 'default'], ['AI Chats', false, 'site']]);      // one it never placed keeps its place in everyone's list
   });
 
   await test('the first save of a site\'s order makes its own menu entity, as whoever saved, and places the apps and every widget under it', async () => {

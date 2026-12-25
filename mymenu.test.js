@@ -30,7 +30,7 @@ function ledger() {
   return { state, run, pool };
 }
 const WIDGETS = [{ id: 71, handle: 'AIChats', name: 'AI Chats', cover: '', about: '', on: true }, { id: 72, handle: 'WhoToFollow', name: 'Who to Follow', cover: '', about: '', on: true },
-  { id: 73, handle: 'TrendingPosts', name: 'Trending Posts', cover: '', about: '', on: false }, { id: 74, handle: 'saved', name: 'Saved', cover: '', about: '', on: false }];
+  { id: 73, handle: 'TrendingPosts', name: 'Trending Intents', cover: '', about: '', on: false }, { id: 74, handle: 'saved', name: 'Saved', cover: '', about: '', on: false }];
 const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, pulse: async () => String(L.state.chains.length), widgets: async () => WIDGETS });
 
 (async () => {

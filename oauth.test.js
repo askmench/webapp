@@ -158,6 +158,7 @@ test('the tools are the endpoints of the API, named by the ledger, and only the 
   assert.ok(read.length >= 10 && read.every(t => t.annotations.readOnlyHint), 'a key that reads is offered reading alone');
   assert.ok(write.length > read.length && write.some(t => t.name === 'publish_intent') && !write.some(t => t.name === 'create_entity'));
   assert.ok(admin.some(t => t.name === 'create_entity') && admin.some(t => t.name === 'unlink_entities'));
+  assert.deepStrictEqual(admin.map(t => t.name).filter(n => /post|user|note\b/.test(n)), [], 'no tool is called by an older word');
   assert.strictEqual(new Set(admin.map(t => t.name)).size, admin.length, 'no two tools share a name');
   for (const t of admin) { assert.ok(/^[A-Za-z0-9_.-]{1,64}$/.test(t.name), t.name); assert.strictEqual(t.inputSchema.type, 'object'); assert.ok(t.description.startsWith('About API'), 'described by the ledger: ' + t.description); assert.ok(t.title.startsWith('Name of API')); }
   assert.strictEqual(Object.keys(mcp.TOOLS).length, api.ENDPOINTS.length - 1, 'every endpoint but the index is a tool: a new endpoint needs a name here');
@@ -209,7 +210,7 @@ test('a call is the endpoint it names: what it takes is sorted into the request,
   const c = ctx('write'), call = async (name, args, cx = c) => (await mcp.handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, {}, cx)).body.result;
   await call('publish_intent', { text: 'A title\nIts words', hashtag: 'Tag' });
   assert.deepStrictEqual(c.ran.pop(), ['APIWritePost', 'POST', {}, '', { text: 'A title\nIts words', hashtag: 'Tag' }]);
-  await call('read_user_list', { handle: 'Cora', list: 'Followers', next: '44' });
+  await call('read_entity_list', { handle: 'Cora', list: 'Followers', next: '44' });
   assert.deepStrictEqual(c.ran.pop(), ['APIUserList', 'GET', { handle: 'Cora', list: 'Followers' }, 'next=44', {}]);
   await call('like_intent', { hashtag: 'Tag' }); assert.strictEqual(c.ran.pop()[1], 'PUT');
   await call('like_intent', { hashtag: 'Tag', on: false }); assert.strictEqual(c.ran.pop()[1], 'DELETE');
