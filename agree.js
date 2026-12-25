@@ -19,7 +19,7 @@
 
    The newest answer of a model counts, and none its reader may not open. Answers that came since the last lining up are said, and lined up at the
    next press. Which model is asked follows the rules of @Auto: the lowest cost of the member's own that is good enough. */
-const standard = require('./answer'), { same: key } = require('./things'), { meanSays } = require('./rank'), born = require('./born');
+const standard = require('./answer'), { same } = require('./things'), naming = require('./naming'), { meanSays } = require('./rank'), born = require('./born');
 const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
 
@@ -27,6 +27,8 @@ const { REPLY, NEXT } = require('./ids');
 const N = Number, BORN = 'LinedUp', MOST = require('./numbers')({ answers: 'AnswersSideBySide', ideas: 'IdeasSideBySide', things: 'ThingsSideBySide', asked: 'IdeasComparedByAModel' });
 
 /* ---------- what needs no ledger ---------- */
+// Two names that are no entity are one where they say the same words, whatever small ones stand between: "a cleaning schedule that follows the bookings"
+const key = name => naming.titleTag(name).toLowerCase() || same(name);
 /* The things several answers name, as the table of a ranking holds them. `answers`: [{ ranked, named: [{ id, name, … }] }], in their order. Back comes
    { things: [{ …face, ranks: [place | 0 (named, in no order) | null], count, mean, place }], ones: how many only one of them names, first: [{ at, n }],
    of: how many put the best first }. `at`: the place in `things` */

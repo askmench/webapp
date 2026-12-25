@@ -3280,6 +3280,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       return;
     }
     let plan = planOf(got.text, kinds.ideas);
+    if (!plan.kind && !via.rank && plan.entities.length > 1 && (offAsk.all || []).some(c => c.born === harness.BORN.rank)) plan.kind = kinds.ideas.find(k => k.ranked) || null;      // asked to rank, and it said no kind: what it names stands the best first all the same
     // (the marks of the pages it cites stay where it speaks: a name has none, nor what is said beside one, nor a text its reader takes along)
     for (const x of plan.entities) for (const k of ['name', 'maker', 'is', 'says']) x[k] = webpages.placed(x[k]);
     for (const x of plan.ideas) x.about = webpages.placed(x.about);

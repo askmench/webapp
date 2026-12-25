@@ -87,7 +87,8 @@ function read(raw) {
 function ownTitle(title, kind) { const m = kind && /^(.+?)\s*[:\u2013\u2014]\s+(\S.*)$/.exec(title); return m && key(m[1]) === key(kind.name) ? m[2][0].toUpperCase() + m[2].slice(1) : title; }
 /* Ideas as they stand under one another. A model puts an idea under another for three reasons, and only one of them is that it belongs to it:
      the steps of a list, each under the one before    an idea that is alone under one of its own kind comes after that one, beside it
-     all of them under the answer said once more       where the answer leads to one idea alone, of its own kind, what stands under that one stands beside it
+     all of them under the answer said once more       where the answer leads to one idea alone, of its own kind, what stands under that one stands beside it,
+                                                       and one that is no more than a heading over them is left out
      what belongs to it                                stays under it, MOST.deep levels down
    One that stands under itself stands on its own. Gives the ideas in the order they are read, and `now`: the place each had → the one it has. */
 function laid(said, kind) {
@@ -98,7 +99,9 @@ function laid(said, kind) {
   for (const [i, kids] of treeOf(ideas).under) if (kids.length === 1 && same(ideas[i].kind, ideas[kids[0]].kind)) ideas[kids[0]].beside = i;
   for (const x of ideas) if (x.beside !== undefined) { let u = x.beside; while (ideas[u].beside !== undefined) u = ideas[u].beside; x.under = ideas[u].under; }
   for (const x of ideas) delete x.beside;
-  const { top, under } = treeOf(ideas); if (top.length === 1 && same(ideas[top[0]].kind, kind)) for (const i of under.get(top[0]) || []) ideas[i].under = -1;
+  const { top, under } = treeOf(ideas), kids = top.length === 1 && same(ideas[0].kind, kind) ? under.get(0) || [] : [];      // (alone, it is the first)
+  for (const i of kids) ideas[i].under = -1;
+  if (kids.length && !ideas[0].text) { ideas.shift(); for (const x of ideas) if (x.under > 0) x.under--; now.forEach((k, i) => { now[i] = k - 1; }); }
   ideas.forEach(x => { let deep = 1; for (let u = x.under; u >= 0; u = ideas[u].under) if (++deep > MOST.deep) { x.under = -1; return; } });
   return { ideas, now };
 }

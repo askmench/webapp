@@ -34,9 +34,11 @@ test('what only comes after another stands beside it, and what a model put under
   const steps = [null, 0, 1, 2, 3].map((under, i) => ({ kind: 'step', title: (i + 1) + '. Do it', under }));
   assert.deepStrictEqual(shape(plan(steps)), steps.map(s => [s.title, -1])); assert.deepStrictEqual(shape(plan([steps[0], { kind: 'step', title: 'B', under: null }, { ...steps[1], under: 0 }])), [['1. Do it', -1], ['2. Do it', -1], ['B', -1]], 'right after the one it follows');
   // the decision once more, with the options and the reasons under it; the answer is a decision itself
-  const again = [{ kind: 'decision', title: 'Google, all told', under: null }, { kind: 'option', title: 'Google', under: 0 }, { kind: 'for', title: 'For: It makes its own chips', under: 1 }, { kind: 'against', title: 'Against \u2013 it is late', under: 0 }];
+  const again = [{ kind: 'decision', title: 'Google, all told', text: 'By a little', under: null }, { kind: 'option', title: 'Google', under: 0 }, { kind: 'for', title: 'For: It makes its own chips', under: 1 }, { kind: 'against', title: 'Against \u2013 it is late', under: 0 }];
   assert.deepStrictEqual(shape(plan(again)), [['Google, all told', -1], ['Google', -1], ['It makes its own chips', 1], ['It is late', -1]], 'a title does not say its kind again');
   assert.deepStrictEqual(shape(plan(again, { kind: 'fact' })).map(x => x[1]), [-1, 0, 1, 0], 'under an answer of another kind it belongs there');
+  const bare = plan([{ ...again[0], text: '' }, ...again.slice(1)], { pictures: [{ prompt: 'x', idea: 0 }, { prompt: 'y', idea: 2 }] });
+  assert.deepStrictEqual([shape(bare), bare.pictures.map(x => x.idea)], [[['Google', -1], ['It makes its own chips', 0], ['It is late', -1]], [-1, 1]], 'a heading alone is no idea, and its picture is the answer\'s');
   // what belongs to an idea stays under it
   assert.deepStrictEqual(shape(plan([{ kind: 'step', title: 'A', under: null }, { kind: 'step', title: 'a1', under: 0 }, { kind: 'step', title: 'a2', under: 0 }, { kind: 'option', title: 'B', under: null }, { kind: 'for', title: 'b1', under: 3 }])).map(x => x[1]), [-1, 0, 0, -1, 3]);
   assert.deepStrictEqual(plan([{ kind: 'step', title: 'A', under: null }, { kind: 'step', title: 'B', under: null }, { kind: 'step', title: 'after A', under: 0 }], { pictures: [{ prompt: 'x', idea: 1 }, { prompt: 'y', idea: 2 }] }).pictures.map(x => x.idea), [2, 1], 'a picture stays with its idea');

@@ -17,6 +17,11 @@ test('an answer that lists without an order names a thing and gives it no place;
   assert.deepStrictEqual(A.tableOf([by(false, 1), by(false, 1)]).things.map(x => [x.mean, x.place]), [[null, 1]]); assert.deepStrictEqual(A.tableOf([by(true), by(true)]), { things: [], ones: 0, of: 0, first: [] });
   assert.deepStrictEqual(A.tableOf([by(true, 1, 2), by(true, 2, 1)]).things.map(x => x.place), [1, 1], 'two that come out the same share the place');
 });
+test('a name that is no entity is the same as one that says the same words, whatever small ones stand between', () => {
+  require('./skills').put(require('./naming').KEY, 'leave out: a, the, that, for, one');
+  const t = A.tableOf([by(true, 'Cleaning schedule that follows the bookings', 'Smart locks', 'One shared inbox'), by(true, 'Smart locks', 'a cleaning schedule that follows bookings', 'The shared inbox'), by(true, 'Smart lock', 'Pixel 9 Pro')]);
+  assert.deepStrictEqual(t.things.map(x => [x.name, x.ranks]), [['Cleaning schedule that follows the bookings', [1, 2, null]], ['Smart locks', [2, 1, null]], ['One shared inbox', [3, 3, null]]]); assert.strictEqual(t.ones, 2);
+});
 test('what the model said is read: each line in one group at the most, and nothing that is no line', () => {
   assert.deepStrictEqual(A.groupsOf('```json\n{"same": [[1, 4, 4], [4, 2], [3], [5, 99], [2, "6"], "no"]}\n```', 6), [[0, 3], [1, 5]]); assert.deepStrictEqual(A.groupsOf('{"same": []}', 6), []);
   assert.strictEqual(A.groupsOf('They all agree.', 6), null); assert.strictEqual(A.groupsOf('{"other": 1}', 6), null);
