@@ -2127,6 +2127,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q),
+  copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with the ledger (copies.js)
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such an entity under @apps
   pagesHeld: async () => {
@@ -2235,6 +2236,7 @@ function mayLook(ip, now = Date.now()) {
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents
 const mayIntent = often(30), mayMessage = often(300);
 const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
+const copies = require('./copies')({ pool, store: media.apart, keys, compare: require('./db/measure').compare, log: line => console.log(line), code: () => BUILD });      // a locked copy of the whole ledger, every night, in that bucket
 const mayUpload = often(40);                               // files a member sends in an hour
 // Every photo and video is an entity on the ledger. The entity is listed under @Image or @Video, its cover is the file's
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
@@ -2827,6 +2829,7 @@ jobs.add({ key: 'JobInvoices', every: 1800000, first: 240000, app: 'PayPalInvoic
 jobs.add({ key: 'JobEmailReturns', every: 600000, first: 120000, app: 'Notifications', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
 jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', every: 60000, first: 45000, app: 'KnowledgeSources', single: true, most: 900000, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
+jobs.add({ key: 'JobNightlyCopy', every: 1800000, first: 120000, app: 'BackgroundView', single: true, most: 3600000, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -2909,8 +2912,7 @@ async function start() {
     social.extend({ fewer: more.showfewer || 0, repost: more.reposted || 0 }, { acceptMessages: more.messageaccepted || 0 }); social.TYPE.reaction = more.messagereaction || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
-      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
-      .then(() => asApp('PMSImporter', () => require('./apps/3900164.anew')(pool, { domain: HOME.id, by: 'Shervin', log: line => console.log('[pms] ' + line) }))).catch(failed('pms', 'the records that say they are sealed were not said anew: '));
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '));      // and each app that calls is asked to call for all the site follows today
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

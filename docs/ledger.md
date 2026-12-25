@@ -16,6 +16,15 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called"). The links of a type that is gone are counted with the voids.
 
+## A locked copy, every night
+
+Every chain is copied each night into the bucket the site keeps its files in, by one server (`copies.js`, the job `@JobNightlyCopy`; an administrator makes one at once in Background View). The copy holds the chains and nothing else: all that Mench shows is made from them.
+
+- **In blocks.** The chains of 50,000 numbers in a row are one file, named by its place and the SHA-256 of its lines. A night is a list of files. A block that says what it said the night before is not written again, so a night costs what came since, and each night stays there to be opened. A chain that was changed by hand shows: its block is written anew, beside the older one.
+- **Locked.** Each file is compressed and locked with a key made from the site key before it leaves the server, and opens only under its own name. The files lie in the folder `copies/`, under a name made from the site key, outside the folder whose files are handed to everyone.
+- **Proved.** The night's list and one block are read back and held against what the ledger said, and what the pages read is made again from every chain and compared (`mench.compare`). Two test cases say what came of it: `@TestChainCopied` and `@TestChainCaches`.
+- **Back.** `node tools/restore.js s3://<bucket>` (or a folder that holds `copies`) opens the last night and checks every file of it; a date opens that night; `--into` writes it into the empty database `DATABASE_URL` names. It takes the same `MENCH_SITE_KEY`: without it nothing opens.
+
 ## Intents inside an intent
 
 An intent that leads on to another, by a `#hashtag` in its words (a Next link), holds that intent inside it. One rule says how open:

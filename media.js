@@ -318,6 +318,31 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: at().bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
   }
 
+  // Files that are no intent's: the locked copies of the ledger (copies.js). They lie in the same bucket, outside the folder whose files are handed to
+  // everyone; where the key may write only inside that folder, they go there, locked as they are and under a name nobody can guess.
+  let room = '';
+  const gone = e => !!(e && e.$metadata && (e.$metadata.httpStatusCode === 404 || e.$metadata.httpStatusCode === 403));
+  const inRooms = async work => { try { return await work(room); } catch (e) { if (!gone(e)) throw e; const other = room ? '' : prefix; if (other === room) throw e; const r = await work(other); room = other; return r; } };
+  const apart = {
+    on: isOn,
+    async put(name, bytes) {
+      if (dir) { const to = path.join(dir, name); await fs.promises.mkdir(path.dirname(to), { recursive: true }); return fs.promises.writeFile(to, bytes, { mode: 0o600 }); }
+      const { PutObjectCommand } = require('@aws-sdk/client-s3'); await inRooms(at$ => client().send(new PutObjectCommand({ Bucket: at().bucket, Key: at$ + name, Body: bytes, ContentType: 'application/octet-stream' })));
+    },
+    async get(name) {
+      if (dir) return fs.promises.readFile(path.join(dir, name)).catch(() => null);
+      const { GetObjectCommand } = require('@aws-sdk/client-s3');
+      try { return await inRooms(async at$ => Buffer.from(await (await client().send(new GetObjectCommand({ Bucket: at().bucket, Key: at$ + name }))).Body.transformToByteArray())); } catch (e) { if (gone(e)) return null; throw e; }
+    },
+    async size(name) {
+      if (dir) return ((await fs.promises.stat(path.join(dir, name)).catch(() => null)) || { size: -1 }).size;
+      const { HeadObjectCommand } = require('@aws-sdk/client-s3');
+      try { return await inRooms(async at$ => Number((await client().send(new HeadObjectCommand({ Bucket: at().bucket, Key: at$ + name }))).ContentLength)); } catch (e) { if (gone(e)) return -1; throw e; }
+    },
+    // is this file handed to anybody who asks for its address? (null: that could not be asked)
+    async handed(name) { if (dir) return false; const s = at(); try { return (await fetch('https://' + s.bucket + '.s3.' + s.region + '.amazonaws.com/' + room + name, { method: 'HEAD' })).status === 200; } catch (e) { return null; } }
+  };
+
   // The bytes of a file, by the address an entity that stands for it holds: for an AI that is shown what an intent shows. A file
   // kept here is read from where it is kept (a local folder, or the bucket with the server's own key); any other address
   // is read from the web. Nothing larger than `most` bytes is read: such a file answers { big: true } and its size.
@@ -407,5 +432,5 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
-  return { get on() { return isOn(); }, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, apart, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

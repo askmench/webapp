@@ -37,6 +37,7 @@
 // way to ask the server for a page) is handed in by server.js, so the cases can be tried without one (apps/3904955.test.js).
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const { SLOWLY } = require('../db/measure');
 
 // Three groups whose cases are a list the ledger already holds, after any of their own: its pages, its endpoints, its sites
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
@@ -83,6 +84,20 @@ const RUN = {
     return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayChainsTheNewestWritten56ol', "{} {chains}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
       : fail(Sx('SayEveryoneIsToldTheNewestChainIsAndTheLedgerHo9ozu', "Everyone is told the newest {chain} is {}, and the {ledger} holds {}, written {}: the pages are not being told when the {ledger} moves", last.id, a.id, (ago(a.time, x.now()))));
   },
+  // The locked copy of the whole ledger, made every night (copies.js): it is there, was read back, and is no older than a night
+  async TestChainCopied(x, m) {
+    const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));
+    if (!n) return x.now() - x.started < 3 * 3600000 ? pass(Sx('SayTheFirstCopyIsOnItsWay', "The first copy is on its way")) : fail(Sx('SayThereIsNoCopyOfTheLedgerInTheBucket', "There is no copy of the {ledger} in the bucket"));
+    const said = Sx('SayChainsLieLockedInFilesMadeAndReadBack3anb', "{} {chains} lie locked in {} files ({}), made {} and read back", n.chains.toLocaleString('en'), n.blocks.length, size(n.blocks.reduce((a, b) => a + b.bytes, 0)), ago(n.at, x.now()));
+    return x.now() - Date.parse(n.at) > 30 * 3600000 ? fail(said + '. ' + Sx('SayACopyIsMadeEveryNightSoOneIsMissing542u', "A copy is made every night, so one is missing")) : pass(said);
+  },
+  // ...and that night, everything the pages read was made again from every chain and compared, line by line (mench.compare)
+  async TestChainCaches(x, m) {
+    const c = await (m.copy = m.copy || x.copy()), k = c.night && c.night.caches; if (!k) return pass(Sx('SayNothingWasComparedYet', "Nothing was compared yet"));
+    const off = k.rows.filter(r => N(r.held) !== N(r.same) || N(r.lacks) || N(r.extra) || N(r.differ)), held = name => N((k.rows.find(r => r.cache === name) || {}).held).toLocaleString('en');
+    return off.length ? fail(Sx('SayWhatThePagesReadAndTheLedgerHaveComeApart5m0c', "What the pages read and the {ledger} have come apart, {}: {}", ago(k.at, x.now()), list(off.map(r => r.cache + ' ' + N(r.same).toLocaleString('en') + ' / ' + N(r.held).toLocaleString('en')))))
+      : pass(Sx('SayEntitiesIntentsAndLinksSaidWhatTheChainsSay2vbq', "{} {entities}, {} {intents} and {} {links} said what the {chains} say, {}", held('entities'), held('intents'), held('links'), ago(k.at, x.now())));
+  },
 
   async TestDatabaseAnswers(x) {
     const t = x.now(); await x.q('SELECT 1'); const ms = x.now() - t;
@@ -102,7 +117,7 @@ const RUN = {
   },
   async TestDatabaseQuick(x) {
     const rows = await x.q(`SELECT round(extract(epoch FROM now() - query_start)) AS s, left(regexp_replace(query, '\\s+', ' ', 'g'), 80) AS asks FROM pg_stat_activity
-      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`);      // but for the check of every chain at a start, which reads the whole ledger
+      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND application_name <> $1 AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`, [SLOWLY]);      // but for a reading of the whole ledger, which takes its time and says so
     // only the opening words of a question are said: enough to find it, and it holds no value
     return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanHalfAMinut25sy', "1 question has been running for more than half a minute: {}", rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanHalfAMinu0voi', "{} questions have been running for more than half a minute: {}", rows.length, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
   },

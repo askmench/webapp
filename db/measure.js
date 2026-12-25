@@ -9,6 +9,15 @@
 /** @typedef {(sql: string, args?: any[]) => Promise<any[]>} Run */
 const N = Number, numbers = (/** @type {any} */ r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? N(v) : v]));
 
+// A connection for a reading that takes its time: with no limit, and under a name by which Test Cases knows that nothing hangs (TestDatabaseQuick)
+const SLOWLY = 'a reading of the whole ledger';
+/** @template T @param {any} pool @param {(run: Run) => Promise<T>} work @returns {Promise<T>} */
+async function slowly(pool, work) {
+  const client = await pool.connect();
+  try { await client.query('SET statement_timeout = 0'); await client.query("SET application_name = '" + SLOWLY + "'"); return await work(async (sql, args) => (await client.query(sql, args)).rows); }
+  finally { await client.query('RESET statement_timeout').catch(() => {}); await client.query('RESET application_name').catch(() => {}); client.release(); }
+}
+
 /** @param {Run} run */
 async function compare(run) {
   await run('BEGIN ISOLATION LEVEL REPEATABLE READ');       // one moment of the ledger
@@ -69,4 +78,4 @@ async function measure(run) {
   await try_('slowest', SLOW('mean_exec_time')); await try_('longest', SLOW('max_exec_time')); await try_('heaviest', SLOW('total_exec_time'));
   return out;
 }
-module.exports = { compare, measure };
+module.exports = { compare, measure, slowly, SLOWLY };

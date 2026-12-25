@@ -1,0 +1,47 @@
+// The locked copy of the ledger, every night (copies.js), and the way back (tools/restore.js). Run: node copies.test.js
+// What Mench is: https://mench.com/about. MENCH_TEST_PG names a scratch database: a ledger is written there, copied, changed, copied again and brought back.
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
+const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure');
+let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
+const keysOf = () => siteKey.open({ given: crypto.randomBytes(32).toString('base64') });
+const shelf = () => { const files = new Map(); return { files, on: () => true, put: async (n, b) => { files.set(n, Buffer.from(b)); }, get: async n => files.get(n) || null, size: async n => files.has(n) ? files.get(n).length : -1 }; };
+
+(async () => {
+  await test('a file opens under its own name with its own key, and in no other way', async () => {
+    const k = await keysOf(), other = await keysOf(), text = Buffer.from('[1,"é\\n😀"]\n[2,null]'), file = await copies.lock(k, 'blocks/00000-a', text);
+    assert.ok((await copies.unlock(k, 'blocks/00000-a', file)).equals(text)); assert.ok(!file.includes('null'));
+    await assert.rejects(copies.unlock(other, 'blocks/00000-a', file), /does not open/); await assert.rejects(copies.unlock(k, 'blocks/00001-a', file), /does not open/);
+    const bent = Buffer.from(file); bent[bent.length - 1] ^= 1; await assert.rejects(copies.unlock(k, 'blocks/00000-a', bent), /does not open/); await assert.rejects(copies.unlock(k, 'last', Buffer.from('hello')), /no copy/);
+    assert.notStrictEqual(copies.folder(k), copies.folder(other)); assert.match(copies.folder(k), /^copies\/[0-9a-f]{32}\/$/);
+  });
+  await test('a night begins at ten in the morning, UTC', () => { assert.strictEqual(copies.nightOf(Date.UTC(2026, 11, 26, 9, 59)), '2026-12-25'); assert.strictEqual(copies.nightOf(Date.UTC(2026, 11, 26, 10, 0)), '2026-12-26'); });
+  await test('where a site keeps no files nothing is copied', async () => { const c = copies({ pool: null, store: { on: () => false }, keys: keysOf }); assert.strictEqual(await c.turn(), ''); assert.strictEqual(await c.last(), null); });
+
+  if (process.env.MENCH_TEST_PG) await test('a ledger is copied, a night costs what changed, and any night comes back as it was', async () => {
+    const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, k = await keysOf(), store = shelf();
+    try {
+      const begin = async () => { await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8')); }; await begin();
+      const by = Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@Ann\n🌍\nAnn "the first"\nTwo\\lines\n\tand a tab']))[0].id);
+      await q(`SELECT mench.append($1, $1, 4230, p_entity_in => 12274, p_entity_out => $1, p_num => 9223372036854775807, p_value => '')`, [by]);
+      await q(`SELECT mench.append($1, $1, 12273, p_id => $2, p_value => $3)`, [by, copies.SIZE * 2 + 7, '#Far\nin a block of its own']);
+      const all = () => q(`SELECT c.*, c.time::text AS time FROM mench.chains c ORDER BY id`), first = await all(); let t = Date.UTC(2026, 11, 25, 12);
+      const job = copies({ pool, store, keys: async () => k, compare, now: () => t, code: () => 'abc' }), said = await job.turn();
+      assert.match(said.said, /lie locked in 2 files|2/); assert.strictEqual(said.keep, true); const night = await job.last();
+      assert.deepStrictEqual([night.night, night.chains, night.latest, night.blocks.map(b => b.n), night.code], ['2026-12-25', first.length, copies.SIZE * 2 + 7, [0, 2], 'abc']); assert.ok(night.caches.rows.length >= 5 && night.caches.rows.every(r => Number(r.held) === Number(r.same)));
+      assert.strictEqual(await job.turn(), ''); t += 86400000;                                  // the same night is copied once
+      const held = store.files.size; await job.turn(); assert.strictEqual(store.files.size, held + 1);      // nothing changed: only that night's list is new
+      // a chain changed by hand: its block is written anew, and the older night still opens the older one
+      await q('ALTER TABLE mench.chains DISABLE TRIGGER chains_guard'); await q(`UPDATE mench.chains SET value = 'changed' WHERE type = 4230 AND entity_out = $1`, [by]); t += 86400000; const { written } = await job.copy(); assert.strictEqual(written, 1);
+      // a file somebody took away is written again
+      const at = copies.folder(k), gone = at + (await job.last()).blocks[1].name; store.files.delete(gone); assert.strictEqual((await job.copy()).written, 1); assert.ok(store.files.has(gone));
+      // and back: the first night, into an empty database, from a folder
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mench-copies-')); for (const [n, b] of store.files) { const to = path.join(dir, n); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); }
+      await assert.rejects(restore.into(pool, k, restore.reader(dir), '2026-12-25'), /holds a ledger already/);
+      await q('DROP SCHEMA mench CASCADE'); const r = await restore.into(pool, k, restore.reader(dir), '2026-12-25'); assert.deepStrictEqual(await all(), first); assert.ok(r.rows.every(x => Number(x.held) === Number(x.same)));
+      assert.strictEqual(Number((await q(`SELECT mench.append($1, $1, 12273, p_value => '#Next') AS id`, [by]))[0].id), copies.SIZE * 2 + 8);      // and it goes on from there
+      await assert.rejects(restore.read(k, restore.reader(dir), '2026-12-01'), /no copy of the night/); fs.rmSync(dir, { recursive: true });
+    } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+  });
+  console.log('copies: ' + passed + ' tests passed');
+})();

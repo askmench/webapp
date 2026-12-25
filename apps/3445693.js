@@ -22,11 +22,11 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
   function measureOf(name, again = false) {
     const m = measured[name] || (measured[name] = { at: null, took: 0, said: null, busy: null, error: '' });
     if (!m.busy && (again || !m.said)) m.busy = (async () => {
-      const t = Date.now(), client = await pool.connect();
-      try { await client.query('SET statement_timeout = 0'); const said = await measures[name](async (sql, args) => (await client.query(sql, args)).rows);
+      const t = Date.now();
+      try { const said = await measures.slowly(pool, measures[name]);
         Object.assign(m, { at: new Date().toISOString(), took: Date.now() - t, said, error: '' });
         console.log('[ledger] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.chains + ' chains: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
-      } catch (e) { m.error = quiet(e); } finally { await client.query('RESET statement_timeout').catch(() => {}); client.release(); m.busy = null; } })();
+      } catch (e) { m.error = quiet(e); } finally { m.busy = null; } })();
     return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
   }
   // The History app: the ledger itself, chain by chain, for the members in ADMINS. On the ledger @history sits under the
@@ -45,7 +45,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
   async function chains(site, me, arg) {
     if (!me || !isAdmin(me)) return { locked: true };
-    for (const what of Object.keys(measures)) if (arg(what)) return measureOf(what, arg(what) === 'again');
+    for (const what of ['compare', 'measure']) if (arg(what)) return measureOf(what, arg(what) === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     const typeTree = await typesNow();

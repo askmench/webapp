@@ -17,6 +17,8 @@ const node = (h, kids = []) => ({ born: h.toLowerCase(), handle: h, name: 'the l
 const TREE = node('TestCases', [node('TestChain', Object.keys(health.RUN).map(h => node(h))), node('TestPages'), node('TestAPI'), node('TestSites')]);
 
 // A server where everything holds. `over` changes what one part answers; `asked` intents every question.
+const NIGHT = (t, more = {}) => ({ at: new Date(t - 9 * 3600000).toISOString(), chains: 4786026, blocks: [{ bytes: 200 * 1048576 }, { bytes: 40 * 1048576 }],
+  caches: { at: new Date(t - 9 * 3600000).toISOString(), rows: ['entities', 'intents', 'links'].map((cache, i) => ({ cache, held: 100 + i, same: 100 + i, lacks: 0, extra: 0, differ: 0 })) }, ...more });
 function world(over = {}) {
   const asked = { q: [], get: [] }, T0 = 1765270000000;
   let t = T0;
@@ -79,6 +81,7 @@ function world(over = {}) {
     signIn: ({ sendEmail }) => ({ loginStart: async (site, { contact }) => { sendEmail(contact, 'Your code', '123456 is your code'); return { ok: true, ticket: 'slip' }; }, signup: async () => ({ ok: true, handle: 'TrialMember', cookie: 'mench_session=9' }),
       loginVerify: async (site, { contact, code, ticket }) => (code !== '123456' || ticket !== 'slip' ? { ok: false, error: 'wrong' } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }),
     pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => { let done = false; return { create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => { done = true; return { ok: true, state: 'Finished' }; }, list: async () => ({ tasks: [{ hashtag: 'ATask', done }] }) }; },
+    copy: async () => ({ on: true, night: NIGHT(T0) }),
     answered: async () => ({ came: [4, 9, 31], missed: [{ kind: 'credit' }] }), guests: async () => ({ at: 0, list: 0 }),
     tree: async () => TREE,
     ...over
@@ -123,6 +126,11 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('each part that does not hold fails its own case, and says what it found', async () => {
     const fails = async (over, handle, says) => { const { x } = world(over), c = caseOf(await health(x).run({ me: { id: 1 } }), handle); assert.ok(!c.ok, handle + ' passed'); assert.ok(says.test(c.says), handle + ': ' + c.says); };
+    const T = 1765270000000, copy = (over, on = true) => ({ copy: async () => ({ on, night: over && NIGHT(T, over) }) });
+    await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 chains lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
+    await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of the ledger in the bucket/);
+    await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestChainCaches', /have come apart, .*links 2,999 \/ 3,000/);
+    for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestChainCopied').ok && caseOf(r, 'TestChainCaches').ok); }
     await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);
     await fails({ sealedLeft: async () => 1 }, 'TestNothingSealed', /^1 member key is still kept/);
     await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read: the setting MENCH_SITE_KEY holds none/);

@@ -58,7 +58,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
@@ -108,6 +108,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `profiles.js` dynamic profiles: the fields the ledger asks of an entity, read from the ledger's own lists.
 - `points.js` points: what a member earned by discovering intents, and by writing intents others discover, counted from the ledger.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
+- `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
+  back to prove that it opens. `tools/restore.js` opens a night and writes it into an empty database.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.
