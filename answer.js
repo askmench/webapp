@@ -62,29 +62,35 @@ const body = (v, most) => String(v ?? '').replace(CUT, '…').replace(/\r/g, '')
 const parsed = t => { try { const j = JSON.parse(t); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } };
 
 // Two halves of one reply: the words that were cut off, and those the model went on with. What it said twice is said once: a model begins with its own last words
-// now and then, or with the whole reply again
+// now and then, or with the whole reply again. One that answers anew, whole and in other words, has said it all: that reply stands
 function joined(had, more) {
   const next = String(more || '').replace(/^```(?:json)?\s*\n/i, ''), a = String(had || ''), begin = a.replace(/^```(?:json)?\s*/i, '').slice(0, 40);
   if (begin.length > 20 && next.trimStart().startsWith(begin)) return next.length > a.length ? next.trimStart() : a;
+  const anew = parsed(next.replace(/\s*```\s*$/, '').trim()); if (anew && ['summary', 'entities', 'ideas'].some(k => k in anew)) return next.trim();
   for (let k = Math.min(400, next.length, a.length); k > 0; k--) if (a.endsWith(next.slice(0, k))) return a + next.slice(k);
   return a + next;
 }
 // Whether a reply began its JSON object and never closed it, whatever its maker says of it: some services cut an answer off and do not say so
 function unfinished(raw) { const t = String(raw || '').replace(/\s*```\s*$/, '').trim(), a = t.indexOf('{'); return a >= 0 && !t.slice(0, a).replace(/^```(?:json)?/i, '').trim() && !t.endsWith('}') && !parsed(t.slice(a, t.lastIndexOf('}') + 1)); }
 /* The JSON object of a reply, or null. It may stand in a code fence or between words. One that is not whole is read as far as it goes:
-   a line break inside a string is one, a comma too many is dropped, and where the reply stops, what is open is closed. Where that is no JSON
-   yet, it is read up to the last value that was finished. */
+   a line break inside a string is one, a quotation mark inside a string is one (what comes after it says whether the string ends there), a comma too
+   many is dropped, and where the reply stops, or is no JSON any more, what is open is closed. Where that is no JSON yet, it is read up to the last value
+   that was finished. */
+const SHUTS = /\s*(?:$|[:}\]]|,\s*(?:$|["{[\]}\d-]|(?:true|false|null)\b))/y, WORD = /true|false|null|(?<=\d)e/iy;
 function read(raw) {
   const words = String(raw || '').replace(/\r/g, '').trim(), bare = words.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = bare.indexOf('{'), b = bare.lastIndexOf('}');
   if (a < 0) return null;
   const whole = b > a ? parsed(bare.slice(a, b + 1)) : null; if (whole) return whole;
-  let out = '', text = false, slip = false; const open = [], ends = [];      // ends: where a value was finished, with what was open there
-  for (const c of bare.slice(a)) {
-    if (text) { if (slip) slip = false; else if (c === '\\') slip = true; else if (c === '"') { text = false; out += c; ends.push([out.length, open.join('')]); continue; }
+  let out = '', text = false, slip = false; const open = [], ends = [], t = bare.slice(a);      // ends: where a value was finished, with what was open there
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (text) { if (slip) slip = false; else if (c === '\\') slip = true;
+      else if (c === '"') { SHUTS.lastIndex = i + 1; if (SHUTS.test(t)) { text = false; out += c; ends.push([out.length, open.join('')]); } else out += '\\"'; continue; }
       out += c === '\n' ? '\\n' : c === '\t' ? '\\t' : c < ' ' ? ' ' : c; continue; }
     if (c === '"') { text = true; out += c; continue; }
     if (c === '{' || c === '[') { open.push(c === '{' ? '}' : ']'); out += c; continue; }
     if (c === '}' || c === ']') { if (open[open.length - 1] !== c) break; out = out.replace(/[\s,]+$/, '') + c; open.pop(); ends.push([out.length, open.join('')]); if (!open.length) break; continue; }
+    if (/[a-z]/i.test(c)) { WORD.lastIndex = i; const w = WORD.exec(t); if (!w) break; out += w[0]; i += w[0].length - 1; continue; }
     out += c;
   }
   const shut = (t, of) => t.replace(/[\s,]+$/, '') + [...of].reverse().join('');

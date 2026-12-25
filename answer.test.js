@@ -59,6 +59,9 @@ test('a reply that was cut off, or is not quite JSON, is read as far as it goes'
   const p = answer.planOf('Here it is:\n{"title": "A line\nbroken", "summary": "tab\there", "entities": [{"name": "A",},], "intents": [],}\nThanks', KINDS);
   assert.deepStrictEqual([p.title, p.summary, p.entities[0].name], ['A line broken', 'tab\there', 'A']);
   assert.strictEqual(answer.read('no object here'), null); assert.strictEqual(answer.read('{{{'), null); assert.strictEqual(answer.read(''), null);
+  // quotation marks nobody escaped, and words that are no JSON in the middle of a long reply
+  assert.deepStrictEqual(answer.read('{"title":"He said "yes" to it","summary":"The "why", and the "when"","under":null,"ideas":[{"title":"One","under":0},],}'), { title: 'He said "yes" to it', summary: 'The "why", and the "when"', under: null, ideas: [{ title: 'One', under: 0 }] });
+  assert.deepStrictEqual(answer.read('{"title":"One","ideas":[{"title":"a"},{"title":"b"} and so on ' + '{"title":"c"},'.repeat(200) + ']}'), { title: 'One', ideas: [{ title: 'a' }, { title: 'b' }] });
 });
 
 test('a kind is found by its name as the ledger has it today, and by a word only one kind holds', () => {
@@ -87,6 +90,8 @@ test('two halves of a reply are one, and what a model says twice is said once', 
   assert.strictEqual(answer.joined(half, half + 'room."}'), half + 'room."}', 'the whole of it again');
   assert.strictEqual(answer.joined(half, '```json\n' + half + 'room."}'), half + 'room."}');
   assert.strictEqual(answer.read(answer.joined(half, 'room home."}')).summary, 'A turnover of a one bedroom home.'); assert.strictEqual(answer.joined('', 'x'), 'x');
+  const anew = '{"title":"Two hours","summary":"In other words.","ideas":[]}'; assert.strictEqual(answer.joined(half, anew), anew, 'asked to go on, it answered anew, whole: that stands'); assert.strictEqual(answer.joined(half, '```json\n' + anew + '\n```'), anew + '\n```');
+  assert.strictEqual(answer.joined('{"title":"a","ideas":[', '{"title":"b"}]}'), '{"title":"a","ideas":[{"title":"b"}]}', 'and an idea of it is no reply of its own');
 });
 test('what a reply has said so far is read in whole sentences', () => {
   const all = '{"language": "en", "kind": "answer", "title": "Two hours", "summary": "A turnover takes two hours. The laundry is not counted in it. Ask for more (https://a.b/c?d=1). Then stop.", "entities": [], "ideas": [{"kind": "step", "title": "Strip the beds", "text": "First the beds.\\nThen the towels, all of them"}]}';
