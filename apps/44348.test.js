@@ -63,7 +63,7 @@ const SITE = { id: 2738 };
   await test('the page shows each reference as it was written: alone with its picture, with words as a line of a list, a list under what lists', async () => {
     const cut = src.slice(src.indexOf('  const docAt = {'), src.indexOf('  // the first words of an intent, for the ways on from the top')); assert.ok(cut.length > 1000);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), rich = t => ({ html: '<p>' + esc(t) + '</p>' });
-    const page = new Function('esc', 'rich', 'coverIcon', 'Hx', 'n', cut + '; return { docBody, docList, docAt };')(esc, rich, c => '[' + c + ']', (h, t, v) => t.replace('{}', v), String);
+    const page = new Function('esc', 'rich', 'refsOf', 'coverIcon', 'Hx', 'n', cut + '; return { docBody, docList, docAt };')(esc, rich, known => new Set(known), c => '[' + c + ']', (h, t, v) => t.replace('{}', v), String);
     const d = await doc().read(SITE, 'about', { id: 9 }), bare = h => h.replace(/ (class|href|data-glance)="[^"]*"/g, '');
     assert.strictEqual(bare(page.docBody(d.intents[0], d).html), '<div><p>One place for \u200b#\u2060ideas.</p></div><p><span><span>[far fa-at]</span><a>@MENCH</a></span></p>', 'what it leads to stands below, under headings of its own');
     assert.strictEqual(bare(page.docBody(d.intents[1], d).html), '<div><p>A link joins two things.</p></div><ul><li><span>[far fa-eye]</span><div><a>@Views</a> says so, and #Say more</div></li></ul>'

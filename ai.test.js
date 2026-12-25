@@ -165,8 +165,9 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   });
 
   // The code sandbox: each maker's own tool is asked for as its pages say, and what comes back is read as the answer
-  const fake = handler => new Promise(ready => { const seen = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { const body = b ? JSON.parse(b) : {}; seen.push({ url: req.url, headers: req.headers, body }); const out = handler(body, seen.length); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
+  const fakeWith = handler => new Promise(ready => { const seen = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { const one = { url: req.url, headers: req.headers, body: b ? JSON.parse(b) : {} }; seen.push(one); const [status, out] = handler(one, seen.length); res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
     s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
+  const fake = handler => fakeWith((one, n) => [200, handler(one.body, n)]);
   const { SERVICES } = require('./ai'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
   await test('Claude runs code in Anthropic\'s sandbox: the tool is asked for by its name, a paused turn goes on in the same container, and the runs are counted', async () => {
     const s = await fake((body, n) => n === 1
@@ -198,9 +199,54 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     const said = [{ type: 'text', text: '{"title": "Hi"}' }], looks = name => ({ type: 'server_tool_use', id: 'w1', name, input: {} });
     for (const [answers, web] of [[[[looks('web_search'), ...said]], true], [[[looks('web_fetch'), ...said]], true], [[[looks('web_search')], said], true], [[said], undefined]]) {
       const s = await fake((body, n) => ({ stop_reason: n < answers.length ? 'pause_turn' : 'end_turn', usage: { input_tokens: 10, output_tokens: 5 }, content: answers[n - 1] })); process.env.AI_BASE_CLAUDE = s.root;
-      const r = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'What is new?' }], { web: true }); delete process.env.AI_BASE_CLAUDE; await s.close();
-      assert.strictEqual(r.web, web); assert.deepStrictEqual(s.seen[0].body.tools.map(t => t.name), ['web_search', 'web_fetch']);
+      const r = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'What is new?' }], { web: 'Look it up.' }); delete process.env.AI_BASE_CLAUDE; await s.close();
+      assert.strictEqual(r.web, web); assert.strictEqual(s.seen[0].body.system, 'rules\n\nLook it up.'); assert.deepStrictEqual(s.seen[0].body.tools.map(t => t.name), ['web_search', 'web_fetch']);
     }
+  });
+  await test('Claude cites the pages its search found and those it read, each at the piece of its words that draws on it; a turn taken up again goes on where it paused', async () => {
+    const first = [{ type: 'server_tool_use', id: 'w1', name: 'web_fetch', input: { url: 'https://b.org/rules' } }, { type: 'web_fetch_tool_result', tool_use_id: 'w1', content: { type: 'web_fetch_result', url: 'https://b.org/rules', content: { type: 'document', title: 'The rules' } } }];
+    const then = [{ type: 'text', text: '{"title": "Rates", "summary": "' }, { type: 'text', text: 'It held.', citations: [{ type: 'web_search_result_location', url: 'https://a.com/r', title: 'Rate', cited_text: 'held' }] },
+      { type: 'text', text: ' Rules changed.', citations: [{ type: 'char_location', document_index: 0, document_title: 'The rules', cited_text: 'changed' }] }, { type: 'text', text: '"}' }];
+    const s = await fake((body, n) => ({ stop_reason: n === 1 ? 'pause_turn' : 'end_turn', usage: { input_tokens: 10, output_tokens: 5, server_tool_use: { web_search_requests: n === 1 ? 1 : 0 } }, content: n === 1 ? first : then })); process.env.AI_BASE_CLAUDE = s.root;
+    const r = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'What is new?' }], { web: 'Look it up.' }); delete process.env.AI_BASE_CLAUDE; await s.close();
+    assert.deepStrictEqual(JSON.parse(r.text), { title: 'Rates', summary: 'It held.⟦1⟧ Rules changed.⟦2⟧' }); assert.deepStrictEqual(r.pages, [{ url: 'https://a.com/r', title: 'Rate' }, { url: 'https://b.org/rules', title: 'The rules' }]);
+    assert.deepStrictEqual(r.opened.map(p => p.url), ['https://b.org/rules']); assert.strictEqual(r.used.searches, 1); assert.deepStrictEqual(s.seen[1].body.messages[1].content, first); assert.deepStrictEqual(s.seen[0].body.tools[1].citations, { enabled: true });
+  });
+  await test('ChatGPT, Grok and Muse look things up through their Responses: nothing is kept there, and what they say, cite, open and take is read', async () => {
+    const note = (url, title, end) => ({ type: 'url_citation', url, title, start_index: 0, end_index: end }), words = (n, text, annotations) => ({ id: 'm' + n, type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations }] });
+    const look = action => ({ id: 'w', type: 'web_search_call', status: 'completed', action }), json = s => JSON.stringify({ title: 'Rates', summary: s });
+    for (const [id, env, text, notes, pages, says] of [
+      [42858, 'AI_BASE_CHATGPT', json('It held ([a.com](https://a.com/r?utm_source=openai)).'), [note('https://a.com/r?utm_source=openai', 'Rate', 50)], [{ url: 'https://a.com/r', title: 'Rate' }], 'It held⟦1⟧.'],
+      [3423948, 'AI_BASE_GROK', json('It held.[[1]](https://a.com/policy-rate-held)'), [note('https://a.com/policy-rate-held', '1', 40)], [{ url: 'https://a.com/policy-rate-held', title: '' }], 'It held.⟦1⟧'],
+      ['muse', 'AI_BASE_MUSE', json('It held. More'), [note('https://a.com/r', 'Rate', json('It held.').length - 2)], [{ url: 'https://a.com/r', title: 'Rate' }], 'It held.⟦1⟧ More']]) {
+      const s = await fake(() => ({ id: 'r', status: 'completed', output: [words(0, 'Let me look.', []), look({ type: 'search', query: 'rate' }), look({ type: 'open_page', url: 'https://c.net/x' }), words(1, text, notes)], usage: { input_tokens: 900, output_tokens: 50, input_tokens_details: { cached_tokens: 100 } } })); process.env[env] = s.root;
+      const r = await SERVICES[id].ask('key', 'model-' + id, 'rules', [{ text: 'What is new?' }, { type: 'image/png', b64: 'AAAA' }], { web: 'Look it up.', effort: 'low', most: 9000 }); delete process.env[env]; await s.close();
+      const b = s.seen[0].body; assert.strictEqual(SERVICES[id].web, true); assert.strictEqual(s.seen[0].url, '/responses'); assert.strictEqual(b.store, false); assert.deepStrictEqual(b.tools, [{ type: 'web_search' }]); assert.deepStrictEqual([b.max_tool_calls, b.max_output_tokens, b.reasoning.effort], [10, 9000, 'low']);
+      assert.deepStrictEqual(b.input, [{ role: 'system', content: 'rules\n\nLook it up.' }, { role: 'user', content: [{ type: 'input_text', text: 'What is new?' }, { type: 'input_image', image_url: 'data:image/png;base64,AAAA' }] }]);
+      assert.strictEqual(JSON.parse(r.text).summary, says); assert.deepStrictEqual(r.pages, pages); assert.deepStrictEqual(r.opened, [{ url: 'https://c.net/x' }]); assert.strictEqual(r.web, true); assert.deepStrictEqual(r.used, { input: 900, output: 50, cached: 100, searches: 1 });
+    }
+  });
+  await test('a model that looks nothing up is asked without and told nothing of it, and one that refused twice is asked so at once; a key that is refused is not asked twice', async () => {
+    const chat = { choices: [{ message: { content: '{"title":"Hi"}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 5, completion_tokens: 2 } };
+    const s = await fakeWith(q => q.url === '/responses' ? [400, { error: { message: "Hosted tool 'web_search' is not supported with this model", param: 'tools' } }] : [200, chat]); process.env.AI_BASE_CHATGPT = s.root;
+    for (const n of [1, 2, 3]) { const r = await SERVICES[42858].ask('key', 'gpt-old', 'rules', [{ text: 'Hello' }], { web: 'Look it up.' }); assert.deepStrictEqual([r.text, r.web], ['{"title":"Hi"}', undefined], n); }
+    assert.deepStrictEqual(s.seen.map(x => x.url), ['/responses', '/responses', '/chat/completions', '/responses', '/responses', '/chat/completions', '/chat/completions'], 'with its choices, without them, and the third time not at all'); assert.strictEqual(s.seen[2].body.messages[0].content, 'rules'); delete process.env.AI_BASE_CHATGPT; await s.close();
+    const no = await fakeWith(() => [401, { error: { message: 'Incorrect API key provided' } }]); process.env.AI_BASE_CHATGPT = no.root;
+    const r = await SERVICES[42858].ask('key', 'gpt-new', 'rules', [{ text: 'Hello' }], { web: 'Look it up.' }); delete process.env.AI_BASE_CHATGPT; await no.close(); assert.strictEqual(r.trouble, 'key'); assert.strictEqual(no.seen.length, 1);
+  });
+  await test('OpenRouter looks things up by a tool of the same chat, and says what it charged; a model that takes no tool is asked without it', async () => {
+    const R = SERVICES.openrouter, note = { type: 'url_citation', url_citation: { url: 'https://a.com/r', title: 'Rate', start_index: 0, end_index: 9 } };
+    const s = await fakeWith(q => q.body.model === 'x/plain' && q.body.tools ? [404, { error: { message: 'No endpoints found that support tool use' } }] : [200, { choices: [{ message: { content: JSON.stringify({ title: 'Rates', summary: 'It held [a.com](https://a.com/r).' }), annotations: q.body.tools ? [note] : undefined }, finish_reason: 'stop' }], usage: { prompt_tokens: 50, completion_tokens: 9, cost: 0.012, server_tool_use_details: q.body.tools ? { web_search_requests: 2 } : undefined } }]);
+    process.env.AI_BASE_OPENROUTER = s.root; const r = await R.ask('key', 'x/looks', 'rules', [{ text: 'What is new?' }], { web: 'Look it up.' }), p = await R.ask('key', 'x/plain', 'rules', [{ text: 'What is new?' }], { web: 'Look it up.' }); delete process.env.AI_BASE_OPENROUTER; await s.close();
+    assert.deepStrictEqual(s.seen[0].body.tools, [{ type: 'openrouter:web_search' }]); assert.strictEqual(s.seen[0].body.messages[0].content, 'rules\n\nLook it up.'); assert.deepStrictEqual(r.used, { input: 50, output: 9, cost: 0.012, searches: 2 });
+    assert.strictEqual(JSON.parse(r.text).summary, 'It held ⟦1⟧.'); assert.deepStrictEqual(r.pages, [{ url: 'https://a.com/r', title: 'Rate' }]);
+    assert.strictEqual(p.web, undefined); assert.strictEqual(s.seen[2].body.tools, undefined); assert.strictEqual(s.seen[2].body.messages[0].content, 'rules'); assert.ok(/https:\/\/a\.com\/r/.test(p.text), 'an address it remembers stays as it wrote it');
+  });
+  await test('Gemini searches for nothing, and opens the pages the question names; what it opened is said', async () => {
+    const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: '{"title": "Rules"}' }] }, finishReason: 'STOP', urlContextMetadata: { urlMetadata: [{ retrievedUrl: 'https://b.org/rules', urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_SUCCESS' }, { retrievedUrl: 'https://b.org/none', urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_ERROR' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, toolUsePromptTokenCount: 700 } })); process.env.AI_BASE_GEMINI = s.root;
+    const r = await GEMINI.ask('key', 'gemini-4-carbon', 'rules', [{ text: 'Read https://b.org/rules' }], { opens: 'Open them.' }); delete process.env.AI_BASE_GEMINI; await s.close();
+    assert.ok(!GEMINI.web && GEMINI.opens); assert.deepStrictEqual(s.seen[0].body.tools, [{ urlContext: {} }]); assert.strictEqual(s.seen[0].body.systemInstruction.parts[0].text, 'rules\n\nOpen them.');
+    assert.deepStrictEqual([r.web, r.opened, r.used.input], [true, [{ url: 'https://b.org/rules' }], 710]);
   });
   await test('Gemini runs code in Google\'s sandbox: the tool is asked for, the words after its last run are the answer, and what the tool handed back counts as input', async () => {
     const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: 'I will compute it.' }, { executableCode: { language: 'PYTHON', code: 'print(sum(range(101)))' } }, { codeExecutionResult: { outcome: 'OUTCOME_OK', output: '5050\n' } }, { text: '{"title": "The sum is 5050", "summary": "Added up by running code."}' }] } }],

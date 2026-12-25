@@ -238,7 +238,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     // what AI models answered comes last, in short, and few of it: what shares words with the question first, then the newest
     const near = new Map(rank(asked, answered.map(id => ({ id, title: titleOf(words.get(id)), text: words.get(id) }))).map(r => [r.doc.id, r.score]));
     for (const id of answered.sort((a, b) => (near.get(b) || 0) - (near.get(a) || 0) || b - a).slice(0, MOST.answers)) { if (left < 160) break; const t = oneLine(words.get(id), Math.min(MOST.short, left - 60)); ids.add(id); put(id, t.length + 60, () => say(id, t)); }
-    const when = new Map((list.length ? await q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list.map(x => x.version)]) : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)])); for (const x of list) x.when = when.get(x.version) || '';
+    const when = new Map((list.length ? await q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list.map(x => x.version)]) : []).map(r => [N(r.id), new Date(r.time).toISOString()])); for (const x of list) { x.time = when.get(x.version) || ''; x.when = x.time.slice(0, 10); }      // (a model is told the day, and the page says it in its reader's own time)
     return { list, n, here: at.length, ids: [...ids], tops: at, more: found.length >= MOST.scan };
   }
   /* What an entity holds, as a model is told it: { id, handle, name, text, ids: the intents told, tops, entities: the entities it names, chars, n }.

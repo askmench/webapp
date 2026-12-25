@@ -51,18 +51,6 @@ function unzip(buf) {
     const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), at = bg.indexOf('async function answer('), end = bg.indexOf('// ---- a password, handed to the page it is for');
     assert.ok(at > 0 && end > at && !/api\([^\n]*item\.(password|username)/.test(bg.slice(0, at) + bg.slice(end)), 'a typed password goes to Mench when the member says Save or Update, and at no other time');
   });
-  await test('a page is kept by its address without a fragment or tracking words', () => {
-    assert.strictEqual(ext.canonical('https://News.Example.com/a/b?utm_source=x&id=3&fbclid=1#top'), 'https://news.example.com/a/b?id=3');
-    assert.strictEqual(ext.canonical('https://example.com/?utm_medium=y'), 'https://example.com/');
-    assert.strictEqual(ext.canonical('ftp://example.com/x'), ''); assert.strictEqual(ext.canonical('https://user:pw@example.com/'), '');
-    assert.strictEqual(ext.canonical('https://example.com/' + 'x'.repeat(2100)), '');
-  });
-  await test('a page\'s handle is made from its title, without the site\'s name or a possessive', () => {
-    assert.strictEqual(ext.handleWords("Vancouver's new short-term rental rules, explained | City Desk"), 'VancouverNewShortTermRentalRules');
-    assert.strictEqual(ext.handleWords('', 'news.airbnb.com'), 'NewsAirbnbCom');
-    assert.strictEqual(ext.handleWords('Ok', 'example.org'), 'ExampleOrg');
-    assert.strictEqual(ext.pictureOf('https://e.com/a.png'), 'https://e.com/a.png'); assert.strictEqual(ext.pictureOf('http://e.com/a.png'), ''); assert.strictEqual(ext.pictureOf('https://e.com/a b.png'), '');
-  });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
     for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'site.js', 'suffixes.js', 'icons/icon128.png']) assert.ok(names.includes(f), f);

@@ -67,14 +67,13 @@ test('a model with no score is taken as the scored one nearest its price; nothin
   const none = route.scored([C('big', 'x', 8, 40, null), C('small', 'x', 0.1, 0.5, null)]);
   assert.ok(none[0].rate === 100 && none[1].rate < 20, JSON.stringify(none.map(x => x.rate)));
 });
-test('needs are said by the AI commands an intent references, never read from its words; the web only for an administrator', () => {
+test('needs are said by the AI commands an intent references, never read from its words', () => {
   assert.deepStrictEqual(route.needs({ draws: true }), { video: false, draws: true, films: false, web: false });
   assert.strictEqual(route.needs({ films: true }).films, true);
-  assert.strictEqual(route.needs({ web: true }, { admin: true }).web, true);
-  assert.strictEqual(route.needs({ web: true }, { admin: false }).web, false);
+  assert.strictEqual(route.needs({ web: true }).web, true);
   assert.strictEqual(route.needs({}, { videos: 1 }).video, true);
   for (const words of ['Draw a logo for my cafe', 'Make me a video of a sunrise', 'What is the latest news on rates today? https://example.com'])
-    assert.deepStrictEqual(route.needs(words, { admin: true }), { video: false, draws: false, films: false, web: false }, 'words ask for nothing: ' + words);
+    assert.deepStrictEqual(route.needs(words), { video: false, draws: false, films: false, web: false }, 'words ask for nothing: ' + words);
   assert.deepStrictEqual(route.needs(null), { video: false, draws: false, films: false, web: false });
   const src = require('fs').readFileSync(require('path').join(__dirname, '5705432.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
   assert.ok(!/analy|strategy|summari|translate|sketch|illustrat|latest|tonight|weather/i.test(src), 'the rules hold no word a writer might use');

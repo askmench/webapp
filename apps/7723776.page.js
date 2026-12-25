@@ -14,7 +14,7 @@
   const ctxAt = of => urlOf('context') + '/' + encodeURIComponent(of), ctxTokens = v => n(Math.round(v || 0));
   const ctxChip = (u, extra) => '<a class="ctxu" href="' + ctxAt('@' + u.handle) + '" title="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span>' + esc(u.name || u.handle) + '</span>' + (extra || '') + '</a>';
   const ctxNs = (k, of = k) => k < of ? Hx('SayOfIntents7gid', "{} of {} {intents}", n(k), n(of)) : k === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(k)), ctxPics = k => k === 1 ? Hx('Say1PictureOrVideo0lhe', "1 picture or video") : Hx('SayPicturesAndVideos5skj', "{} pictures and videos", n(k));      // how many of them, in words
-  const ctxDay = ymd => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(Number(m[1]) === new Date().getFullYear() ? {} : { year: 'numeric' }) }) : ''; };
+  const ctxDay = iso => { const d = new Date(iso || NaN); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
   function ctxFind(d) {
     const s = d.entity || d.intent ? [] : d.suggest || [];                  // (one is open: the way to another is the field)
     return '<form class="ctxfind" data-ctxfind novalidate role="search"><label class="vh" for="ctxentity">' + Hx('SayAnEntitysHandleOrAnIntentsHashtag99uk', "{An entity}'s {handle} or {an intent}'s {hashtag}") + '</label>'

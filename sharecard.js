@@ -23,7 +23,7 @@ const wordsOf = text => String(text || '').split('\n').map(l => l.trim()).filter
 
 /* q          asks the database
    intent(tag)  an intent as a visitor reads it, as a card ({ title, text, files, author, time, hashtag }), or null
-   shut(id)   whether an entity is a photo or a video a visitor may not see
+   shut(id)   whether an entity is a photo, a video or a page looked up that a visitor may not see
    appOf(w)   the id of the app a word of an address names, or 0
    pathOf(b)  the address of an app, by the handle it was born with */
 module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, pathOf = async () => '' }) => {
@@ -47,7 +47,7 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
   async function ofEntity(where, value, own, site, origin) {
     const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.entities u WHERE ${where} LIMIT 1`, [value]);
     const url = u ? absolute(u.cover, origin) : '';
-    if (!u || (url && await shut(Number(u.id)))) return null;
+    if (!u || ((url || /^https?:\/\//.test(u.bio)) && await shut(Number(u.id)))) return null;
     return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, md: '/@' + u.handle + '.md' };
   }
 

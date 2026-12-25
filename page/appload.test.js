@@ -17,4 +17,9 @@ assert.deepStrictEqual(links(draw('@Domains')), ['at ref /@Domains'], 'words tha
 assert.deepStrictEqual(links(draw('@LoginAs', null, 'Any')), ['at ref /@LoginAs'], 'an app that needs a superpower, to a visitor');
 assert.strictEqual(links(drawAs({ handle: 'Boss', ideation: true })('@LoginAs', null, 'Any')).length, 2, 'and to whoever holds it');
 assert.ok(/<\/a>\. <a class="appref"/.test(draw('See @Domains.', null, 'Any')), 'after the full stop of the sentence');
-console.log('a reference to an app: 8 checks passed');
+// a page of the web an intent names: its entity first, then the page itself, by its site
+const refsOf = new Function('esc', 'Hx', 'icon', 'limitSay', 'LEDGER', 'ME', src.slice(from, to) + '; return refsOf;')(esc, () => '', () => '', () => '', {}, null), page = refsOf(['@RatesHeld https://www.bank.example/a?b=1&c=2', '@Shervin']);
+assert.deepStrictEqual(links(draw('It held @RatesHeld.', page, 'Any')), ['at ref /@RatesHeld', 'appref https://www.bank.example/a?b=1&amp;c=2']);
+assert.ok(/target="_blank">bank\.example<\/a>/.test(draw('@ratesheld', page)), 'whatever case it is written in, in a new tab, named by its site');
+assert.deepStrictEqual(links(draw('@Shervin @Nobody', page, 'Any')), ['at ref /@Shervin'], 'any other has no address, and a name nobody has is no link');
+console.log('a reference to an app or a page of the web: 11 checks passed');

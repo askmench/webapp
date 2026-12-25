@@ -8,7 +8,8 @@
    shape, however it came.
 
      whole(shape)   puts the pieces of one service together: take(event) for each, done() for the reply.
-                    Three shapes: claude (Anthropic's messages), openai (chat completions, which most services speak), gemini
+                    Four shapes: claude (Anthropic's messages), openai (chat completions, which most services speak), responses (OpenAI's
+                    newer one, in which it, xAI and Meta look things up), gemini
      events(body)   the events of a stream, one by one, as they arrive
      long(url, …)   one question. { status, data } as a plain call gives it. `data` is what had come where it broke off, so what
                     it took so far is known: status 0 and `cut: true`. A service that answers with plain JSON is read as that.
@@ -52,41 +53,56 @@ const SHAPES = {
   },
   // Chat completions: a choice that grows, and what it all took with the last piece or after it
   openai: () => {
-    let text = '', why = ''; /** @type {any} */ let usage = null, first = null, fault = null;
+    let text = '', why = ''; const notes = /** @type {any[]} */ ([]); /** @type {any} */ let usage = null, first = null, fault = null;      // notes: the pages it cites, where it looked something up
     return {
       take(/** @type {any} */ e) {
         if (e.error) fault = e;
         first = first || e; if (e.usage) usage = counts(usage, e.usage);
         const c = (e.choices || [])[0]; if (!c) return;
-        const d = c.delta || c.message || {}; if (typeof d.content === 'string') text += d.content; if (c.finish_reason) why = c.finish_reason;
+        const d = c.delta || c.message || {}; if (typeof d.content === 'string') text += d.content; if (Array.isArray(d.annotations)) notes.push(...d.annotations); if (c.finish_reason) why = c.finish_reason;
       },
       text: () => text,
-      done: () => ({ data: first ? { ...first, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: why }], usage: usage || {} } : fault, error: fault && fault.error })
+      done: () => ({ data: first ? { ...first, choices: [{ index: 0, message: { role: 'assistant', content: text, ...(notes.length ? { annotations: notes } : {}) }, finish_reason: why }], usage: usage || {} } : fault, error: fault && fault.error })
+    };
+  },
+  // Responses: a reply of items (a thought, a look at the web, a message), each said whole once it is done, and all of it once more at the end
+  responses: () => {
+    const items = /** @type {any[]} */ ([]); /** @type {any} */ let last = null, fault = null;
+    return {
+      take(/** @type {any} */ e) {
+        if (e.type === 'error' || e.error) fault = { error: e.error || e };
+        if (e.response) last = e.response;
+        else if (e.item) items[e.output_index || 0] = e.item;
+        else if (e.type === 'response.output_text.delta') { const i = items[e.output_index || 0] || (items[e.output_index || 0] = { type: 'message' }), parts = i.content || (i.content = []), at = e.content_index || 0; parts[at] = { type: 'output_text', annotations: [], ...parts[at], text: ((parts[at] || {}).text || '') + e.delta }; }
+      },
+      text: () => items.filter(i => i && i.type === 'message').flatMap(i => i.content || []).map(c => (c && c.text) || '').join(''),
+      done: () => ({ data: last || items.length ? { ...last, output: last && (last.output || []).length ? last.output : items.filter(Boolean) } : fault, error: (last && last.error) || (fault && fault.error) })
     };
   },
   // Gemini: a reply in parts, each piece a reply of its own, and the count so far with every one
   gemini: () => {
-    const parts = /** @type {any[]} */ ([]); let why = ''; /** @type {any} */ let usage = null, first = null, fault = null;
+    const parts = /** @type {any[]} */ ([]); let why = ''; /** @type {any} */ let usage = null, first = null, fault = null, opened = null;      // opened: the addresses it read
     return {
       take(/** @type {any} */ e) {
         if (e.error) fault = e;
         first = first || e; if (e.usageMetadata) usage = counts(usage, e.usageMetadata);
         const c = (e.candidates || [])[0]; if (!c) return;
-        parts.push(...((c.content || {}).parts || [])); if (c.finishReason) why = c.finishReason;
+        parts.push(...((c.content || {}).parts || [])); if (c.finishReason) why = c.finishReason; if (c.urlContextMetadata) opened = c.urlContextMetadata;
       },
       text: () => parts.filter(p => !p.thought).map(p => p.text || '').join(''),
-      done: () => ({ data: first ? { ...first, candidates: [{ content: { role: 'model', parts }, finishReason: why }], usageMetadata: usage || {} } : fault, error: fault && fault.error })
+      done: () => ({ data: first ? { ...first, candidates: [{ content: { role: 'model', parts }, finishReason: why, ...(opened ? { urlContextMetadata: opened } : {}) }], usageMetadata: usage || {} } : fault, error: fault && fault.error })
     };
   }
 };
-/** @param {'claude' | 'openai' | 'gemini'} shape */
+/** @typedef {'claude' | 'openai' | 'responses' | 'gemini'} Shape */
+/** @param {Shape} shape */
 const whole = shape => SHAPES[shape]();
 
 /** the status a fault said in the middle of a stream is read as: its own number, or the one its code stands for */
-const CODES = /** @type {Record<string, number>} */ ({ overloaded_error: 529, rate_limit_error: 429, RESOURCE_EXHAUSTED: 429, UNAVAILABLE: 503 });
-const statusOf = (/** @type {any} */ f) => { const n = Number(f && (f.status || f.code)); return n >= 400 && n < 600 ? n : CODES[(f || {}).type] || CODES[(f || {}).status] || 500; };
+const CODES = /** @type {Record<string, number>} */ ({ overloaded_error: 529, rate_limit_error: 429, rate_limit_exceeded: 429, RESOURCE_EXHAUSTED: 429, UNAVAILABLE: 503 });
+const statusOf = (/** @type {any} */ f) => { const n = Number(f && (f.status || f.code)); return n >= 400 && n < 600 ? n : CODES[(f || {}).type] || CODES[(f || {}).status] || CODES[(f || {}).code] || 500; };
 
-/** @param {string} url @param {{ headers?: Record<string, string>, body: any, ms?: number, shape: 'claude' | 'openai' | 'gemini', hears?: (text: string) => void }} o
+/** @param {string} url @param {{ headers?: Record<string, string>, body: any, ms?: number, shape: Shape, hears?: (text: string) => void }} o
     @returns {Promise<{ status: number, data: any, cut?: boolean }>} */
 async function long(url, { headers = {}, body, ms = 600000, shape, hears }) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), made = whole(shape); let status = 0, begun = false;

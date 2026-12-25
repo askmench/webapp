@@ -32,6 +32,7 @@ const spaces = require('./spaces');                      // who opens a space, a
 const { BORN, idsOf } = require('./born');                      // entities this file knows by name are found by the handles they were born with
 const stream = require('./stream');                            // an answer read while its maker writes it
 const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
+const webpages = require('./webpages');                        // the pages of the web an answer cites, each an entity it references
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
 const standard = require('./answer');                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
@@ -46,7 +47,7 @@ const skill = require('./skills').reads({
   GoOnWithAConversation: { may: 'about' },
   MakeOnlyWhatAReplyAsksFor: { needs: 'made', may: 'pictures, videos', holds: ['"from"', '"change"', '"extend"'] },
   SayWhatAnAICannotSee: { lines: { photo: '', 'photo by address': '', 'photo not shown': '', 'voice note': '', video: '', 'video too large': '', 'video not read': '', 'video in frames': 'length?, count, times', 'video not shown': '', 'intent met again': 'place', 'intent limited': '', 'intent shows': 'files' } },
-  SearchTheWebForWhatIsCurrent: {}, RunCodeToBeExact: {},
+  SearchTheWebForWhatIsCurrent: {}, OpenThePagesAnIntentNames: {}, RunCodeToBeExact: {},
   AnswerTheWayANoteAsks: { may: 'member', lists: { asks: 'name, says' } },
   TranslateANoteFaithfully: { needs: 'language, words', may: 'ai, model, member, intent', holds: ['"title"', '"text"'], both: true },
   MakeWhatANoteDescribes: { needs: 'words', may: 'before, video, tree' },
@@ -124,7 +125,6 @@ const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || '')
 // again by the daily look for new models. The entity stays where it wrote answers.
 const RETIRED = { 'gpt-3.5-turbo': '2026-10-23' };
 const OFF = model => GENERIC(model) || Object.prototype.hasOwnProperty.call(RETIRED, String(model || '').toLowerCase());
-// the tokens an answer took, as the service counted them: null when it did not say
 // How far an answer may go on the web: searches and pages read in one request, the words one page may take, and how often a
 // long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
 const WEB = { searches: 5, reads: 5, pageTokens: 20000, turns: 4 };
@@ -134,6 +134,7 @@ const RANK_RULE = {
   // (where the writer chose the things before publishing, the intent references them already: they are the set, and the model that goes first only says what the intent tells of each)
   list: r => r.given ? skill.both('GatherTheFactsToRankBy', { ...sized(), asked: r.asked, others: r.asked > 1, count: r.given.length }).system : skill('ListTheThingsToRank', { ...sized(), asked: r.asked, others: r.asked > 1 }),
   rank: () => skill.both('RankTheSameThings', {}).system, sum: () => skill.both('SumUpEveryRanking', {}).system };
+// the tokens an answer took, as the service counted them: null when it did not say
 // `more`: the part of the input its maker read from its cache (cached) or wrote to it (wrote), both counted within
 // input, and what the service itself says the answer cost in US dollars (cost), where it says so
 const used = (input, output, more = {}) => {
@@ -274,8 +275,36 @@ const BANANA = { 'gemini-2.5-flash-image': 'gemini-nano-banana-1', 'gemini-3.1-f
 // written under @ImagePrice with the model, so its pictures are costed from the first one. Any other new model has no price
 // until one is set on the ledger.
 const EACH = { 'gemini-nano-banana-3': '0.0336', 'gemini-nano-banana-2.1': '0.0336' };
-const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false, edits = '' } = {}) => ({
-  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
+/* Looking things up. A maker's own search, run by it while its model answers, on the member's key: what a model is told of it goes with it
+   (`opts.web`), so that one that is asked without it is not told that it can. Every answer says which pages it cites (webpages.js): `pages`,
+   marked in its words, and `opened`, those it read.
+   OpenAI, xAI and Meta give it to a model asked through their Responses, and nothing of the question is kept there (`store`). Null where the
+   service or the model gives none: it is asked without, and one that refused twice in a row is asked so at once for some hours (`unlooked`) */
+const unlooked = new Map(), looksAt = at => { const no = unlooked.get(at); return !no || no.times < 2 || Date.now() - no.at > 6 * 3600000; };
+const looked = (at, did) => { if (did) return unlooked.delete(at); if (unlooked.size > 500) unlooked.clear(); unlooked.set(at, { times: ((unlooked.get(at) || {}).times || 0) + 1, at: Date.now() }); };
+async function lookUp(who, root, key, model, system, parts, opts) {
+  const content = parts.map(p => p.text !== undefined ? { type: 'input_text', text: p.text } : { type: 'input_image', image_url: p.b64 ? b64url(p) : p.url });
+  const body = { model, input: [{ role: 'system', content: system + '\n\n' + opts.web }, { role: 'user', content }], tools: [{ type: 'web_search' }], max_tool_calls: WEB.searches + WEB.reads, max_output_tokens: opts.most || ROOM, store: false, ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}) };
+  const send = () => askLong(root + '/responses', { headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'responses', hears: opts.hears, plain: body, body: { ...body, stream: true } });
+  let r = await send();
+  if (roomy(r) && body.max_output_tokens > SMALL) { body.max_output_tokens = SMALL; r = await send(); }
+  const chosen = () => ['max_tool_calls', 'reasoning'].filter(k => body[k]), named = k => JSON.stringify(r.data || '').includes(k);
+  while ([400, 422].includes(r.status) && chosen().length && !troubleOf(400, r.data)) { delete body[chosen().find(named) || chosen()[0]]; r = await send(); }      // a choice this model does not take, the one its refusal names first: asked again without it
+  const out = r.data && Array.isArray(r.data.output) ? r.data.output.filter(Boolean) : null;
+  if ((r.status === 200 && !out) || ([400, 404, 405, 415, 422, 501].includes(r.status) && !troubleOf(r.status, r.data))) return null;
+  // the words after its last look are the answer, each page it cites with the place in them where it does
+  const calls = (out || []).filter(x => x.type === 'web_search_call'), after = (out || []).lastIndexOf(calls[calls.length - 1]), said = from => (out || []).slice(from + 1).filter(x => x.type === 'message').flatMap(x => x.content || []).map(c => ({ text: String((c && (c.text || c.refusal)) || ''), notes: (c && c.annotations) || [] }));
+  const is = said(after).some(c => c.text.trim()) ? said(after) : said(-1), found = []; let at = 0;
+  for (const c of is) { for (const n of c.notes) if (n && n.type === 'url_citation') found.push({ url: n.url, title: n.title, at: Number.isInteger(n.end_index) ? at + n.end_index : undefined }); at += [...c.text].length; }
+  const u = (r.data && r.data.usage) || {}, d = u.input_tokens_details || {}, took = used(u.input_tokens, u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }), what = x => (x.action || {}).type || 'search';
+  const searches = N((u.server_side_tool_usage_details || {}).web_search_calls || 0) || calls.filter(x => what(x) === 'search').length; if (took && searches) took.searches = searches;
+  const { text, pages } = webpages.marked(is.map(c => c.text).join(''), found, calls.length > 0);
+  return text.trim() && !r.cut ? { text, used: took, ...(calls.length ? { web: true, pages, opened: calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url })) } : {}) }
+    : { ...fault(r.status === 200 ? 500 : r.status, who, r.data, r.status === 200 ? (r.data.incomplete_details || {}).reason || r.data.status || '' : undefined), ...(took ? { used: took } : {}) };
+}
+// looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's)
+const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false, edits = '', looks = '' } = {}) => ({
+  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films, web: !!looks,
   chat: id => keep(String(id)),          // whether a model of this service answers intents
   mute: id => SPOKEN.test(String(id)),   // one that plainly does not write (New Models takes it off a list of versions)
   // the model a key makes pictures or video with: the ledger's list first (see drawModel)
@@ -382,21 +411,26 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
       const u = body.usage || {}, d = u.prompt_tokens_details || u.input_tokens_details || {};
       return { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }) };
     } } } : {}),
-  async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for. words: plain words come back, and no JSON
-    const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
-    const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: opts.most || ROOM, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
+  async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for. words: plain words come back, and no JSON. web: it may look things up, and what it is told of that
+    const root = base(env, url), at = root + ' ' + model, may = !!(opts.web && looks && looksAt(at)); if (may && looks === 'responses') { const r = await lookUp(who, root, key, model, system, parts, opts); if (r) { if (!r.error) looked(at, true); return r; } }
+    const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } }), asIs = [{ role: 'system', content: system }, { role: 'user', content }], tool = may && looks !== 'responses';
+    const body = { model, messages: tool ? [{ role: 'system', content: system + '\n\n' + opts.web }, asIs[1]] : asIs, ...(tool ? { tools: [{ type: looks }] } : {}), [tokens]: opts.most || ROOM, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
     const send = () => call !== call0 ? call(base(env, url) + '/chat/completions', { method: 'POST', ms: opts.ms || WAIT, headers: { authorization: 'Bearer ' + key }, body }) : askLong(base(env, url) + '/chat/completions', {      // (an address somebody typed is asked through its own guard, outbound.js)
       headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'openai', hears: opts.hears, plain: body, body: { ...body, stream: true, stream_options: { include_usage: true } } });
     let r = await send();
     if (roomy(r) && body[tokens] > SMALL) { body[tokens] = SMALL; r = await send(); }      // a model that cannot write that much: asked with less room
     if (r.status === 400 && body.reasoning_effort) { delete body.reasoning_effort; r = await send(); }      // a model that takes no such choice: asked again without it, and it thinks as it always does
     if (r.status === 400 && body.response_format) { delete body.response_format; r = await send(); }      // a model without a JSON mode: asked again, in words alone
-    const text = r.status === 200 && r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message ? String(r.data.choices[0].message.content || '') : '';
+    if ([400, 404].includes(r.status) && body.tools && !troubleOf(r.status, r.data)) { delete body.tools; body.messages = asIs; if (!opts.words) body.response_format = { type: 'json_object' }; r = await send(); }      // one that takes no tool: asked again without it
+    const said = (r.status === 200 && r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message) || {}, notes = (said.annotations || []).map(n => (n && n.url_citation) || n).filter(n => n && n.url), text = String(said.content || '');
     const u = (r.data && r.data.usage) || {};               // prompt_tokens and completion_tokens (the reasoning is counted in the second)
     // what was read from the maker's cache is part of prompt_tokens, and so is what was written to it, where a maker charges for that
     const d = u.prompt_tokens_details || u.input_tokens_details || {};
-    const took = used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens, ...(exact ? { cost: u.cost } : {}) });
-    return text.trim() && !r.cut ? { text, used: took } : { ...fault(r.status === 200 ? 500 : r.status, who, r && r.data, r.status === 200 ? (((r.data || {}).choices || [])[0] || {}).finish_reason || '' : undefined), ...(took ? { used: took } : {}) };
+    const took = used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens, ...(exact ? { cost: u.cost } : {}) }), searches = N((u.server_tool_use_details || u.server_tool_use || {}).web_search_requests || 0), whole = text.trim() && !r.cut;
+    if (took && searches) took.searches = searches;
+    if (whole && may) looked(at, !!body.tools);
+    if (whole && body.tools && (searches || notes.length)) return { ...webpages.marked(text, notes.map(n => ({ url: n.url, title: n.title, at: Number.isInteger(n.end_index) ? n.end_index : undefined })), searches > 0), used: took, web: true };
+    return whole ? { text, used: took } : { ...fault(r.status === 200 ? 500 : r.status, who, r && r.data, r.status === 200 ? (((r.data || {}).choices || [])[0] || {}).finish_reason || '' : undefined), ...(took ? { used: took } : {}) };
   }
 });
 
@@ -450,47 +484,54 @@ const SERVICES = {
       const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
       // its own tools, run by Anthropic and not here: the web, and code in Anthropic's sandbox. The tool's name and version are
       // as Anthropic's page gave them in December 2026; no beta header is asked for.
-      const tools = [...(opts.web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: WEB.reads, max_content_tokens: WEB.pageTokens }] : []),
+      let web = opts.web || '';
+      const tools = () => [...(web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: WEB.reads, max_content_tokens: WEB.pageTokens, citations: { enabled: true } }] : []),
         ...(opts.code ? [{ type: 'code_execution_20250825', name: 'code_execution' }] : [])];
       // Where the same question is sent again within minutes (an answer that acts through a connection, round after
       // round), the rules and the question are marked for Anthropic's cache: written once at a little more than the
       // input price, then read at a fraction of it. A question asked once is not marked, so it pays nothing more.
       if (opts.cache) parts.forEach((p, i) => { if (p.cache && content[i]) content[i].cache_control = { type: 'ephemeral' }; });
-      const sys = opts.cache ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system;
+      const sys = () => { const rules = web ? system + '\n\n' + web : system; return opts.cache ? [{ type: 'text', text: rules, cache_control: { type: 'ephemeral' } }] : rules; };
       const messages = [{ role: 'user', content }], sum = { input: 0, output: 0, searches: 0, cached: 0, wrote: 0, runs: 0 };
       let r = null, blocks = [], container = '', effort = opts.effort || '', room = opts.most || ROOM, looked = false;      // looked: it searched the web or read a page of it
-      for (let turn = 0; turn < (tools.length ? WEB.turns : 1); turn++) {
+      for (let turn = 0; turn < (tools().length ? WEB.turns : 1); turn++) {
         // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
         // think (output_config.effort). A model that takes no such choice refuses the request: it is asked again without it
-        const plain = () => ({ model, max_tokens: room, system: sys, messages, ...(tools.length ? { tools } : {}), ...(container ? { container } : {}), ...(effort ? { output_config: { effort } } : {}) });
+        const plain = () => ({ model, max_tokens: room, system: sys(), messages, ...(tools().length ? { tools: tools() } : {}), ...(container ? { container } : {}), ...(effort ? { output_config: { effort } } : {}) });
         const send = () => askLong(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, ms: opts.ms, shape: 'claude', hears: opts.hears, plain: plain(), body: { ...plain(), stream: true } });
         r = await send();
         if (roomy(r) && room > SMALL) { room = SMALL; r = await send(); }
         if (r.status === 400 && effort) { effort = ''; r = await send(); }
+        if (r.status === 400 && web && !turn && !troubleOf(400, r.data)) { web = ''; r = await send(); }      // a model that looks nothing up: asked again without it
         const u = (r.data && r.data.usage) || {};           // input_tokens leaves out what was written to or read from the cache: all three are input
         sum.input += N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0); sum.output += N(u.output_tokens || 0);
         sum.cached += N(u.cache_read_input_tokens || 0); sum.wrote += N(u.cache_creation_input_tokens || 0);
         sum.searches += N((u.server_tool_use || {}).web_search_requests || 0); sum.runs += N((u.server_tool_use || {}).code_execution_requests || 0);
-        blocks = r.status === 200 && r.data && Array.isArray(r.data.content) ? r.data.content : [];
+        const came = r.status === 200 && r.data && Array.isArray(r.data.content) ? r.data.content : [];
+        blocks = came.length && blocks.length && JSON.stringify(came[0]) !== JSON.stringify(blocks[0]) ? [...blocks, ...came] : came;      // a turn taken up again goes on where it paused, or is said from its beginning
         if (blocks.some(c => c && c.type === 'server_tool_use' && /^web_/.test(String(c.name)))) looked = true;
         if (r.data && r.data.container && r.data.container.id) container = String(r.data.container.id);      // the sandbox its code ran in: named again when a paused turn goes on, so its files are still there
         if (!(r.status === 200 && r.data && r.data.stop_reason === 'pause_turn')) break;
         messages.splice(1, 1, { role: 'assistant', content: blocks });      // a long search or run paused: sent back as it stands, and it goes on
       }
       let after = -1; blocks.forEach((c, i) => { if (/_tool_result$/.test(String(c.type))) after = i; });      // what it said before its last search or read is not the answer
-      const text = blocks.filter((c, i) => c.type === 'text' && i > after).map(c => c.text).join('') || blocks.filter(c => c.type === 'text').map(c => c.text).join('');
+      const pieces = blocks.filter((c, i) => c.type === 'text' && i > after), is = pieces.some(c => c.text) ? pieces : blocks.filter(c => c.type === 'text');
+      // the pages it cites, each with the piece of its words that draws on it: one a search found says its address, one it read says which of those it was
+      const read = blocks.filter(c => c.type === 'web_fetch_tool_result' && c.content && c.content.url).map(c => ({ url: c.content.url, title: (c.content.content || {}).title || '' }));
+      const page = c => { if (c.url) return c; const same = read.filter(p => p.title && p.title === c.document_title); return same.length === 1 ? same[0] : read[c.document_index] || { url: '' }; };
+      const { text, pages } = webpages.woven(is.map(c => ({ text: String(c.text || ''), cites: (c.citations || []).map(page) })));
       const got = used(sum.input, sum.output, { cached: sum.cached, wrote: sum.wrote });
       if (got && sum.searches) got.searches = sum.searches;
       if (got && sum.runs) got.runs = sum.runs;
-      return text.trim() ? { text, used: got, ...(looked ? { web: true } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
+      return text.trim() ? { text, used: got, ...(looked ? { web: true, pages, opened: read } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list' }),
+  42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')), starts: 'sk-' },      // @ChatGPT
-  3423948: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one' }),
+  3423948: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one', looks: 'responses' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
-  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/], null, { edits: 'file' }),
+  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/], null, { edits: 'file', looks: 'responses' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'dev.meta.ai')), starts: '' },
   // @OpenRouter: the models of every maker through one key, by OpenRouter, which speaks OpenAI's Chat Completions. Its
   // list of models is the same for every key and names each model's prices, so a key is tried where OpenRouter says
@@ -499,7 +540,7 @@ const SERVICES = {
   // version on the ledger, with its prices, the first time it answers.
   openrouter: (() => {
     const root = () => base('AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1'), auth = key => ({ authorization: 'Bearer ' + key });
-    const svc = openaiLike(Sx.late(() => Sx('SayOpenRouter8gl4', "{OpenRouter}")), 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', () => true, [/^openrouter\/auto$/], 'max_tokens', null, null, { exact: true });
+    const svc = openaiLike(Sx.late(() => Sx('SayOpenRouter8gl4', "{OpenRouter}")), 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', () => true, [/^openrouter\/auto$/], 'max_tokens', null, null, { exact: true, looks: 'openrouter:web_search' });
     const writes = m => { const out = (m.architecture && m.architecture.output_modalities) || ['text']; return Array.isArray(out) && out.includes('text') && !out.includes('image') && !out.includes('audio') && !SPOKEN.test(String(m.id)) && /^[\w.:/-]{1,120}$/.test(String(m.id)); };
     let listed = { at: 0, rows: [] };
     const list = async key => {
@@ -604,6 +645,9 @@ const SERVICES = {
       } catch (e) { return null; }
     },
     code: true,                                              // it can run code in Google's own sandbox (the Gemini API's code execution tool)
+    // It opens the pages whose addresses stand in the question, and searches for none: Google lets what its search finds be shown to nobody
+    // but whoever asked, and kept nowhere, and an answer here is kept, for whoever may read it
+    opens: true,
     async ask(key, model, system, parts, opts = {}) {
       const content = parts.map(p => p.text !== undefined ? { text: p.text } : p.uri ? { fileData: { mimeType: p.type, fileUri: p.uri } } : { inlineData: { mimeType: p.type, data: p.b64 } });
       // With code execution Google runs the code the model writes and hands it the result, inside the one request: the parts then
@@ -611,12 +655,15 @@ const SERVICES = {
       // JSON is read out of the words, as for every service that has no such setting. what its member chose (harness.asking): the
       // room for the answer, how long it is waited for, and how hard it is asked to think (thinkingConfig.thinkingLevel). A model
       // that takes no such choice refuses the request: it is asked again without it
+      let opens = opts.opens || '';
       const send = (effort, room) => askLong(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse', { headers: { 'x-goog-api-key': key }, ms: opts.ms, shape: 'gemini', hears: opts.hears,
-        body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code ? { tools: [{ codeExecution: {} }] } : {}),
-          generationConfig: { maxOutputTokens: room, ...(opts.code || opts.words ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
+        body: { systemInstruction: { parts: [{ text: opens ? system + '\n\n' + opens : system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code || opens ? { tools: [...(opts.code ? [{ codeExecution: {} }] : []), ...(opens ? [{ urlContext: {} }] : [])] } : {}),
+          generationConfig: { maxOutputTokens: room, ...(opts.code || opens || opts.words ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
       let room = opts.most || ROOM, r = await send(opts.effort || '', room);
       if (roomy(r) && room > SMALL) r = await send(opts.effort || '', room = SMALL);
+      if (r.status === 400 && opens && !troubleOf(400, r.data)) { opens = ''; r = await send(opts.effort || '', room); }      // a model that opens no page: asked again without it
       if (r.status === 400 && opts.effort) r = await send('', room);
+      const read = (((((r.data || {}).candidates || [])[0] || {}).urlContextMetadata || {}).urlMetadata || []).filter(x => x && x.retrievedUrl && /SUCCESS$/.test(String(x.urlRetrievalStatus))).map(x => ({ url: x.retrievedUrl }));
       const got = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
       const ran = p => !!(p.codeExecutionResult || p.code_execution_result);
       let after = -1; got.forEach((p, i) => { if (ran(p)) after = i; });      // what it said before its last run is not the answer
@@ -625,7 +672,7 @@ const SERVICES = {
       const u = (r.data && r.data.usageMetadata) || {};     // the thinking is billed as output; what its tool handed back to it, as input
       const took = used(N(u.promptTokenCount || 0) + N(u.toolUsePromptTokenCount || 0), N(u.candidatesTokenCount || 0) + N(u.thoughtsTokenCount || 0), { cached: u.cachedContentTokenCount }), runs = got.filter(ran).length;
       if (took && runs) took.runs = runs;
-      return text.trim() && !r.cut ? { text, used: took } : { ...fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data, r.status === 200 ? ((((r.data || {}).candidates || [])[0] || {}).finishReason) || '' : undefined), ...(took ? { used: took } : {}) };
+      return text.trim() && !r.cut ? { text, used: took, ...(read.length ? { web: true, pages: [], opened: read } : {}) } : { ...fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data, r.status === 200 ? ((((r.data || {}).candidates || [])[0] || {}).finishReason) || '' : undefined), ...(took ? { used: took } : {}) };
     }
   }
 };
@@ -710,7 +757,7 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
-module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures and a
   // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
@@ -798,8 +845,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const list = await app.service.models(key).catch(() => null), all = (list && !list.error && list.models) || []; if (!all.length || has(all, model)) return null;
     const plain = String(model).replace(/:[a-z]+$/i, ''); return { instead: plain !== model && all.includes(plain) ? plain : '' }; };
   // What one use of a version cost in US dollars: as its service said, or at the ledger's prices. Null where it has no price there
-  const costNow = async (f, id, u) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
-    const p = await priceOf(f, id), s = u.searches ? await searchPrice(f) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s ? s.search * u.searches : 0); };
+  const costNow = async (f, id, u, app = 0) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
+    const p = await priceOf(f, id), s = u.searches ? await priceOf(f, app) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s && s.search ? s.search * u.searches : 0); };
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
   const asked = often();                                     // answers an hour for one member
   const tries = often();                                     // keys tried an hour for one member: a wrong key is not guessed at
@@ -1803,7 +1850,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         let app = null, h = null, auto = '', policy = set.policy;
         if (leads.length) ({ app, h } = leads[0]);
         else {
-          const told = await toldFor(site, me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length, asks: await askedBy(w.id, step.id) });
+          const told = await toldFor(me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length, asks: await askedBy(w.id, step.id) });
           const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(step.hashtag)) : null;
           if (code) s.need.code = true;
           const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
@@ -2365,10 +2412,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, currency: { id: N(r.cid), handle: r.chandle, name: r.cname, cover: r.ccover } }));
     return f;
   }
-  // What a version or a media model costs, from the price lists that list it: { input, output } dollars a million tokens,
-  // { each } a picture, { second } a second of video, and the one currency all of those lists are under. Null when unpriced.
+  // What a version or a media model costs, from the price lists that list it: { input, output } dollars a million tokens, { each }
+  // a picture, { second } a second of video, and the one currency all of those lists are under. Null when unpriced. An AI app is
+  // asked what a look at the web costs with a key of its maker: { search }.
   async function priceOf(f, entityId) {
-    const lists = [['input', f.inPrice], ['output', f.outPrice], ['cached', f.cachedPrice], ['wrote', f.writePrice], ['each', f.imgPrice], ['second', f.vidPrice]].filter(x => x[1]);
+    const lists = [['input', f.inPrice], ['output', f.outPrice], ['cached', f.cachedPrice], ['wrote', f.writePrice], ['each', f.imgPrice], ['second', f.vidPrice], ['search', f.searchPrice]].filter(x => x[1]);
     if (!lists.length || !entityId) return null;
     const rows = await q(`SELECT entity_in, value FROM mench.links WHERE entity_in = ANY($1) AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id DESC`, [lists.map(x => x[1].id), entityId, INCLUDE]);
     const at = id => { const r = rows.find(x => N(x.entity_in) === N(id)), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
@@ -2381,13 +2429,6 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       WHERE l.entity_out = ANY($1) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [from, CURRENCIES, INCLUDE]);
     const sets = from.map(id => cur.filter(c => N(c.list) === id).map(c => N(c.currency))), both = sets[0].filter(c => sets.every(x => x.includes(c)));
     return both.length === 1 ? { ...p, currency: both[0] } : null;      // priced in one known currency, or not costed at all
-  }
-  // the price of one web search, in the currency of the list that names it (US dollars): the value of that link on the ledger
-  async function searchPrice(f) {
-    if (!f.searchPrice || !f.usd) return null;
-    const [l] = await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f.usd.id, f.searchPrice.id, INCLUDE]);
-    const v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : NaN;
-    return Number.isFinite(v) && v >= 0 ? { search: v, currency: N(f.usd.id) } : null;
   }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost entity.
@@ -2842,7 +2883,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const videos = files.filter(x => x.kind === 'video').length, chars = String(text).length + (tree ? tree.text.length : 0);
     const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.intents : 0, thread, acts: through, deep: !!asks.deep, quick: !!asks.quick });
     if ((w.why === 'deep' || w.why === 'quick') && asks.names && asks.names[w.why]) w.by = asks.names[w.why];      // the command, by the name the ledger gives it today
-    return { w, need: route.needs(asks, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.intents : 0 };
+    return { w, need: route.needs(asks, { videos }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.intents : 0 };
   }
   // What an intent that references @AIReview or @AIConsensus is told before its own words (apps/7694832.js): '' where it asks for
   // neither, or where there is nothing to review or to weigh (it is then answered as any intent is). A review is of the
@@ -2873,7 +2914,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // What the model that answers is told because of the commands an intent references: each says what the skill that references
   // it says (skills.js, about), with the value the intent gives it. A command with no such skill is told nothing. `app`: the
   // app that answers, since what it can do decides part of what it is told
-  const askedSays = (asked, app, me, { web = false } = {}) => (asked.all || []).map(c => ({ id: c.id, handle: c.handle, name: c.name, says: skill.about(c.id, { value: c.born === 'videolength' ? asked.seconds || '' : c.value, member: me.handle,
+  const askedSays = (asked, app, me, { web = !!(app.service && app.service.web) } = {}) => (asked.all || []).map(c => ({ id: c.id, handle: c.handle, name: c.name, says: skill.about(c.id, { value: c.born === 'videolength' ? asked.seconds || '' : c.value, member: me.handle,
     pictures: app.service && app.service.draws ? 1 : '', videos: app.service && app.service.films ? 1 : '', web: web ? 1 : '' }) })).filter(x => x.says);
   const askedRule = (list, me) => (list.length ? skill('AnswerTheWayANoteAsks', { member: me.handle, asks: list.map(x => ({ name: x.name, says: x.says })) }) : '');
   // the answers whose ideas these intents reply to: an agent, say, is named on the answer and not on each of its ideas
@@ -3107,8 +3148,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // wrote signed in on the site: one written through an API key, an agent or a loop is answered as any intent is, and told
     // nothing of the connection. What every round took is added up: the member's key paid for each.
     const by = await modelEntity(site, app, h.model, h.key);
-    // the web: for an administrator's answers, for now, at their own key's cost
-    const web = !!(app.service && app.service.web && me.admin && !via.batch);
+    // the web, at their own key's cost: whatever its maker lets it look up, or no more than the pages the question names (`opens`)
+    const web = !!(app.service && app.service.web && !via.batch), opens = !!(app.service && app.service.opens && !via.batch && /https?:\/\//.test(question));
     // its maker's own sandbox, where the intent references @CodeSandbox and the ledger places the app under it: any member's, at
     // their own key's cost
     const code = !!(via.code && app.service && app.service.code && !via.batch && (await sandboxOf()).has(app.id));
@@ -3170,8 +3211,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the intent shows is kept with it
       // The web and its member's apps are never read in one answer: a page that takes a model over would have it carry off what it reads
       // in them. Whichever comes first closes the other: a connection the intent names from the start, the web from the first look on
-      const onWeb = web && !(through && through.holds());
-      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, onWeb && skill('SearchTheWebForWhatIsCurrent'), web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb, cache: !!through, code, ...asking });
+      const onWeb = (web || opens) && !(through && through.holds());
+      const askIt = () => app.service.ask(h.key, h.model, [rules(app, h.model, me, m, kinds, offAsk.seconds), ...goOn, web && !onWeb && skill.line('KeepTheWebAndAppsApart', 'apps first', { member: me.handle }), code && skill('RunCodeToBeExact'), via.rank && !via.got && RANK_RULE[via.rank.step](via.rank), !via.rank && harness.lengthRule(chose.length), askedToldRule, through && g.mask.out(through.rules)].filter(Boolean).join('\n\n'), said ? [...fixed, { text: said }] : fixed, { web: onWeb && web && skill('SearchTheWebForWhatIsCurrent'), opens: onWeb && opens && skill('OpenThePagesAnIntentNames'), cache: !!through, code, ...asking });
       got = via.got ? via.got : await askIt();
       // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
       // once for an answer, and never once something was read through a connection
@@ -3197,7 +3238,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const seconds = via.got ? 0 : Math.max(0.1, Math.round((Date.now() - began) / 100) / 10);      // how long the answer took to come, every round included; a batch says its own wait
     // an app that was asked and did not answer leaves a link of the hidden type @FailedAnswer at the intent: the member at
     // the intent, its number the app, its value the model and the kind of trouble. Never the service's own words
-    const failed = async kind => failedAt(site, me, p.id, app.id, h.model, kind, got.used ? { used: got.used, cost: await costNow(f, by.id, got.used).catch(() => null) } : null, payer);
+    const failed = async kind => failedAt(site, me, p.id, app.id, h.model, kind, got.used ? { used: got.used, cost: await costNow(f, by.id, got.used, app.id).catch(() => null) } : null, payer);
     const called = () => titleOf(app, h.model);      // what this version is called on the ledger
     if (got.error) {
       const gone = await withdrawn(app, h.key, h.model, got);
@@ -3216,6 +3257,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       return;
     }
     let plan = planOf(got.text, kinds.ideas);
+    // (the marks of the pages it cites stay where it speaks: a name has none, nor what is said beside one, nor a text its reader takes along)
+    for (const x of plan.entities) for (const k of ['name', 'maker', 'is', 'says']) x[k] = webpages.placed(x[k]);
+    for (const x of plan.ideas) x.about = webpages.placed(x.about);
+    plan.writing = webpages.placed(plan.writing);
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); await failed('empty'); return; }
     // Guardrails (guard.js). The masks: each stand-in for an address, a number or a word is put back, so the answer reads
     // as if nothing was hidden. For a batch only when what would be masked now is what was masked when it was sent (the
@@ -3225,7 +3270,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // What it took is counted as for any answer, and nothing it asked to be drawn is made.
     let held = '';
     if (g.set.neverAnswer.length) {
-      held = guardRules.holds(standard.wordsOf(plan), g.set.neverAnswer);
+      held = guardRules.holds(webpages.placed(standard.wordsOf(plan)), g.set.neverAnswer);
       if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', entities: [], ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
     }
 
@@ -3237,7 +3282,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // each thing: the entity, a space, its place. The sum-up has the places by average written under it. An answer that
     // was held back writes none of it.
     const rk = via.rank && !held && f.rank && f.things ? via.rank : null;
-    const readBack = g.mask.on && (!via.got || (via.mark || '') === g.mask.mark()) ? g.mask.back(String(got.text || '')) : String(got.text || '');
+    const readBack = webpages.placed(g.mask.on && (!via.got || (via.mark || '') === g.mask.mark()) ? g.mask.back(String(got.text || '')) : got.text);
     let rankList = null, rankLines = [];
     if (rk && rk.step === 'list') {
       const things = rk.given ? [] : ranking.thingsOf(readBack);
@@ -3275,9 +3320,15 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // Every intent written in a run a loop set off answers that loop in a public reply, wherever else it stands: an idea of
     // the answer, or an answer to a step of the loop's tree
     const loopTag = await loopNow(me), loopBack = loopTag ? m.mark(REPLY) + loopTag : '';
+    // The pages of the web the answer stands on (webpages.js). An intent of it that cites one references it there, or under its title, and one
+    // Mench does not hold yet is written as an entity in the same change. Where it cites none, those it opened are what it stands on
+    const pages = held ? [] : (got.pages || []).length ? got.pages : webpages.marked('', got.opened || []).pages.slice(0, webpages.MOST.end), standsOn = new Set();
+    const withPages = full => async run => { const cites = webpages.cited(full), at = new Map((webPages ? await webPages.write(run, site, by.id, cites.map(n => pages[n - 1]).filter(Boolean), { looked: true }) : []).map(x => [x.url, x.handle]));
+      return webpages.placed(full, n => { const x = pages[n - 1]; return !x ? '' : at.has(x.url) ? '@' + at.get(x.url) : x.url; }); };
     const writeOne = async (title, text, is, tail, more) => {      // is: the lines that say what it is and what it names (standard.linesOf)
       const budget = { left: MOST_REFS };
-      const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
+      const cites = webpages.cited(text), under = webpages.cited(title).filter(n => !cites.includes(n)); for (const n of [...cites, ...under]) standsOn.add(n);
+      const head = webpages.placed(await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = [await protocol(unwired(text), ok, budget), under.map(n => '⟦' + n + '⟧').join('')].filter(Boolean).join('\n');
       const back = loopBack && !String(tail || '').toLowerCase().split('\n').includes(loopBack.toLowerCase()) ? loopBack : '';
       const full = [head, body, is, tail, back, ask, rest, more].filter(x => x && x.trim()).join('\n');
       // Two versions asked the same thing often title an idea alike, and both look for a free hashtag at the same moment:
@@ -3287,7 +3338,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         try { return await writing.run(async () => {
           if (halt.at) return new Promise(() => {});      // the server is stopping and has begun to note what is still out (cutShort): this answer is noted with the rest and asked again, never written as well
           halt.writing++;
-          try { return await pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined }); } finally { halt.writing--; } }); }      // a limited answer is named at random, as a limited intent is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
+          try { return await pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, first: pages.length ? withPages(full) : undefined, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined }); } finally { halt.writing--; } }); }      // a limited answer is named at random, as a limited intent is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
         catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
       }
     };
@@ -3335,7 +3386,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     for (const x of results) {
       if (!x.file) { missed.push(x.error); log('[ai] a ' + x.kind + ' for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }
       const at = many && x.idea >= 0 && x.idea < plan.ideas.length ? x.idea : -1;
-      pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + x.caption : '')]); drawn.push(x);
+      pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + webpages.placed(x.caption) : '')]); drawn.push(x);
     }
     const picsOf = at => (pics.get(at) || []).join('\n');
     const things$ = await namesOf(site, me, by, plan, { asked: [N(p.id), ...(via.teamIds || [])], make: !limited, never: ok.settings, own: !rk });      // (a ranking writes its own lines for its things)
@@ -3348,7 +3399,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const leadText = [plan.summary, plan.writing, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
     const tail = [stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', leads(top)].filter(Boolean).join('\n');
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
-    if (got.used && got.used.searches) { const p = await searchPrice(f); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p }); }
+    if (got.used && got.used.searches) { const p = await priceOf(f, app.id); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p && p.search !== undefined ? p : null }); }
     let took = [];
     try { took = tally(f, { used: got.used, price: textPrice }, spentOn); } catch (e) { log('[ai] what an answer to #' + p.hashtag + ' took could not be worked out: ' + e.message); }
     // what it proposed through a connection: a line of the lead for each, which references @PMSActions; kept, a private value, once the lead is written
@@ -3393,15 +3444,17 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         }
       }
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
-    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, standard.linesOf(plan.kind, things$.list), tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
+    for (const n of webpages.cited(plan.title + '\n' + leadText)) standsOn.add(n);
+    const unsaid = pages.map((x, i) => i + 1).filter(n => !standsOn.has(n)).slice(0, webpages.MOST.end).map(n => '⟦' + n + '⟧').join('\n');      // cited in none of the words that are kept: named after them
+    const done = await writeOne(plan.title || plan.summary.split('\n')[0], [leadText, unsaid].filter(Boolean).join('\n\n'), standard.linesOf(plan.kind, things$.list), tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
     air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those intents and entities, with the characters told and what they cost at this model's input price
     // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
     try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await context.toldAt(site, me, done, told.told, usd ? textPrice.input : null); }
     catch (e) { log('[ai] what #' + done.hashtag + ' was told could not be noted: ' + String(e && e.message).slice(0, 160)); }
     // an agent that keeps a notebook: the one this answer handed back stands from now on, kept as an intent by the version that wrote it
-    if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, plan.notebook, { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));
-    if (agent && notebook && notebook.on && plan.notebook) agents.intentKeep(site, me, agent, plan.notebook, { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
+    if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, webpages.placed(plan.notebook), { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));
+    if (agent && notebook && notebook.on && plan.notebook) agents.intentKeep(site, me, agent, webpages.placed(plan.notebook), { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     // @AIAnswerNotifications: where the member chose so, one email for an intent of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
     if (chose.email && answered && !me.viaLoop && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
@@ -3925,7 +3978,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? agentRules.roleText(agent, notebook) : '';
     // the entities it references, and what an answer would be told of each (context.js), and its member's connections
     const got = await context.of({ me, p: { id: 0 }, text, them, also: [...over.ids, ...tree.ids], drafted: d.links, agent, depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length ? null : await lineFor(me, { them, spaces, agent, never });
-    const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me, { web: !!me.admin });      // what its commands say to the model, by the first that would answer
+    const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me);      // what its commands say to the model, by the first that would answer
     const parts = [
       ...(role ? [{ key: 'agent', chars: role.length, name: agent.name }] : []),
       { key: 'intent', chars: Math.min(text.length, 8000) },

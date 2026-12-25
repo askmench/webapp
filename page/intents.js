@@ -32,17 +32,22 @@
   // other does. An app that needs a superpower is offered to whoever holds it.
   const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || (a.gated && !(ME && (ME.ideation || ME.admin)))) return '';
     return ' <a class="appref" href="' + esc(a.to.replace('{intent}', encodeURIComponent(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
+  // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address.
+  // Beside a reference to such a page stands a link to the page itself, named by its site: what an answer cites is one press away
+  const refsOf = known => { const out = new Set(), at = new Map(); for (const k of known || []) { const [name, page] = String(k).split(' '); out.add(name).add(name.toLowerCase()); if (page) at.set(name.toLowerCase(), page); } out.at = at; return out; };
+  const pageLink = (name, real) => { const at = real && real.at && real.at.get('@' + name.toLowerCase()); let host = ''; try { host = at ? new URL(at).hostname.replace(/^www\./, '') : ''; } catch (e) { /* no address */ }
+    return host ? ' <a class="appref" href="' + esc(at) + '" rel="noopener nofollow" target="_blank">' + esc(host) + '</a>' : ''; };
   const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
     const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the intent: a lock beside it says how
-    const load = sign === '@' && !prefix ? appLoad(name, at) : '';
+    const load = sign === '@' && !prefix ? appLoad(name, at) + pageLink(name, real) : '';
     return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail + load;
   });
   // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
   const titleOf = (p, loads) => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
-    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null, loads ? p.hashtag : '') : esc(t); };
+    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? refsOf(p.known) : null, loads ? p.hashtag : '') : esc(t); };
   // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.
@@ -188,7 +193,7 @@
   // minimal (Focus, one intent at a time): only what the reader reads. A line that only wires the intent (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
   function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
-    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
+    const real = known ? refsOf(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
     let group = [], firstIn = -1, lastIn = -1;
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };

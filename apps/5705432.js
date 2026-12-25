@@ -22,10 +22,10 @@ const RULES = 1100, EACH_FILE = 1000;                         // the tokens the 
 
 // What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (harness.js:
 // @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the intent shows,
-// which is what it shows and not what it says. `admin`: the web is an administrator's, for now.
-function needs(asks, { videos = 0, admin = false } = {}) {
+// which is what it shows and not what it says.
+function needs(asks, { videos = 0 } = {}) {
   const a = asks && typeof asks === 'object' ? asks : {};      // (words handed here by an older caller ask for nothing)
-  return { video: videos > 0, draws: !!a.draws, films: !!a.films, web: !!admin && !!a.web };
+  return { video: videos > 0, draws: !!a.draws, films: !!a.films, web: !!a.web };
 }
 
 // How heavy an intent is. No word of it decides. Now an intent says so itself, by the AI command it references: @DeepThinking

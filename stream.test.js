@@ -35,6 +35,25 @@ test('Chat completions: words, why it stopped, and what it took with the last pi
   assert.deepStrictEqual(r.data.usage, { prompt_tokens: 12, completion_tokens: 34, prompt_tokens_details: { cached_tokens: 4 }, cost: 0.0002 });
 });
 
+test('Responses: a look at the web, a message with the pages it cites, and the whole reply at the end; what had come where it broke off', async () => {
+  const say = (type, more) => 'event: ' + type + '\ndata: ' + JSON.stringify({ type, ...more }) + '\n\n', note = { type: 'url_citation', url: 'https://a.com/r', title: 'R', start_index: 8, end_index: 30 };
+  const look = { id: 'ws', type: 'web_search_call', status: 'completed', action: { type: 'search', query: 'rate' } }, words = 'It held ([a.com](https://a.com/r))', message = { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: words, annotations: [note] }] };
+  const pieces = [say('response.created', { response: { id: 'r', status: 'in_progress', output: [], usage: null } }), say('response.output_item.added', { output_index: 0, item: { ...look, status: 'in_progress', action: undefined } }), say('response.output_item.done', { output_index: 0, item: look }),
+    say('response.output_item.added', { output_index: 1, item: { id: 'm', type: 'message', role: 'assistant', content: [] } }), say('response.content_part.added', { output_index: 1, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } }),
+    say('response.output_text.delta', { output_index: 1, content_index: 0, delta: 'It held ' }), say('response.output_text.delta', { output_index: 1, content_index: 0, delta: words.slice(8) })];
+  const heard = [], end = say('response.completed', { response: { id: 'r', status: 'completed', output: [look, message], usage: { input_tokens: 900, output_tokens: 40, input_tokens_details: { cached_tokens: 100 } } } });
+  const r = await ask([...pieces, say('response.output_item.done', { output_index: 1, item: message }), end], 'responses', {}, { hears: t => heard.push(t) });
+  assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.data.output, [look, message]); assert.strictEqual(r.data.usage.input_tokens, 900); assert.deepStrictEqual(heard, ['It held ', words]);
+  const cut = await ask(pieces, 'responses', { hang: true }, { ms: 300 }); assert.strictEqual(cut.cut, true); assert.strictEqual(cut.data.output[1].content[0].text, words);
+  const no = await ask([pieces[0], say('response.failed', { response: { id: 'r', status: 'failed', output: [], error: { code: 'rate_limit_exceeded', message: 'Slow down' } } })], 'responses'); assert.strictEqual(no.status, 429);
+  const early = await ask([say('error', { code: 'server_error', message: 'Oops', param: null })], 'responses'); assert.strictEqual(early.status, 500); assert.strictEqual(early.data.error.message, 'Oops');
+});
+
+test('Chat completions that looked something up say the pages they cite', async () => {
+  const note = { type: 'url_citation', url_citation: { url: 'https://a.com/r', title: 'R', start_index: 0, end_index: 5 } };
+  const r = await ask([plain({ choices: [{ delta: { content: 'It held' } }] }), plain({ choices: [{ delta: { content: '', annotations: [note] }, finish_reason: 'stop' }] })], 'openai'); assert.deepStrictEqual(r.data.choices[0].message.annotations, [note]);
+});
+
 test('Gemini: parts, a thought kept apart, and the count so far with every piece', async () => {
   const heard = [], r = await ask([plain({ candidates: [{ content: { role: 'model', parts: [{ text: 'thinking', thought: true }] } }], usageMetadata: { promptTokenCount: 5 } }), plain({ candidates: [{ content: { parts: [{ text: 'One ' }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 1 } }),
     plain({ candidates: [{ content: { parts: [{ text: 'two' }] }, finishReason: 'MAX_TOKENS' }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 2, thoughtsTokenCount: 9 } })], 'gemini', {}, { hears: t => heard.push(t) });

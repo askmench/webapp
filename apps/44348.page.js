@@ -15,7 +15,7 @@
       + (whole ? '' : '<li class="dmore"><button type="button" class="linkish" data-dall="' + esc(key) + '">' + Hx('SayShowAll3ddl', "Show all {}", n(list.length)) + '</button></li>') + '</ul>'; };
   // the words of one intent, line by line: { html, media }
   function docBody(p, d) {
-    const files = p.files || [], isFile = new Set(files.map(f => docKey(f.handle || ''))), leads = new Set(p.next.map(h => '#' + docKey(h))), known = new Set(p.known), shown = new Set(), out = []; let words = [], chips = [], rows = [];
+    const files = p.files || [], isFile = new Set(files.map(f => docKey(f.handle || ''))), leads = new Set(p.next.map(h => '#' + docKey(h))), known = refsOf(p.known), shown = new Set(), out = []; let words = [], chips = [], rows = [];
     const chip = (s, name) => '<span><span class="dico">' + docIcon(s) + '</span>' + name + '</span>';
     const flush = () => {
       if (words.length) { const text = words.join('\n').replace(/^\n+|\s+$/g, ''), own = files.filter(f => f.handle && new RegExp('^\\s*@' + f.handle + '(\\s|$)', 'im').test(text)); own.forEach(f => shown.add(f)); if (text) out.push('<div class="text">' + rich(text, p.known, own).html + '</div>'); words = []; }

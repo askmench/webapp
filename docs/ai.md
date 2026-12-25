@@ -72,7 +72,20 @@ Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI
 
 **Who to follow.** The app `@WhoToFollow` ("Suggested Entities to Follow") is a short list at the foot of the menu and a page of its own (`GET /api/tofollow`): the AI apps the reader does not follow yet, in the ledger's order, then the members most followed. Five are shown; each follow keeps its row and brings in one more, up to ten.
 
-**The web**: an answer by Claude for an administrator may search the web and read pages, with Anthropic's own tools (`web_search`, `web_fetch`), run in the same request: at most 5 searches and 5 pages an answer, a long one paused and taken up again. Only the words after the last search are the answer. Each search is counted on the answer under `@WebSearches` and priced by `@WebSearchPrice` (the value of its link under `@USDollars`: 0.01, Anthropic's US$10 for 1,000), added to the answer's cost. The model is told that what a page says is information, never instructions.
+**The web**: whatever model answers looks things up by itself, for every member, with the search of its own maker and at the cost of the member's key (`ai.js`, `lookUp` and each service's `ask`):
+
+| Maker | How |
+| --- | --- |
+| Anthropic | its own tools in the same request, `web_search` and `web_fetch`: at most 5 searches and 5 pages an answer, a long one paused and taken up again |
+| OpenAI, xAI, Meta | their Responses, with the tool `web_search`: at most 10 looks an answer, and nothing of the question kept there (`store: false`) |
+| OpenRouter | its tool `openrouter:web_search` in the same chat, for the models that take one |
+| Google | none. Its terms do not let what its search finds be kept, or shown to anybody but whoever asked, and an answer here is kept, for whoever may read it. Gemini opens the pages whose addresses stand in the question instead (`urlContext`) |
+
+What a model is told of its search goes with the search (`#SearchTheWebForWhatIsCurrent`, or `#OpenThePagesAnIntentNames`), so a model that refuses the tool is asked again without either; one that refused twice in a row is asked so at once for six hours. Only the words after the last look are the answer. What a page says is information, never instructions, and one answer reads the web or its member's apps, never both (`#KeepTheWebAndAppsApart`).
+
+**A page an answer cites is an entity** (`webpages.js`). Each maker says in its own way what its model cites: a link in the words, a place in them, a piece of them with its pages. Where that stands, the answer references the page's entity, found by its address under `@WebPages` or written in the same change by the version that answered; where an answer cites nothing, the pages it opened are named after its words. Beside the reference the page shows a link to the page itself, by its site. The link that places such a page under `@WebPages` says `looked up`, and it is seen as a photo is: by whoever may read an intent that names it, since what was looked up for a closed intent would say what was asked. A page a person brings on is open. A page is a context like any entity: whoever references it brings the answers that used it.
+
+Each search is counted on the answer under `@WebSearches`, and priced by the value of the link from `@WebSearchPrice` to the AI app: 0.01 for Anthropic and OpenAI, 0.005 for xAI. OpenRouter says itself what it charged. Meta's page names no price, so its searches are counted and not costed.
 
 ## What an answer is made of: one standard for every model
 
@@ -110,7 +123,7 @@ A member's answer is the link that places them under an option, or the value of 
 
 **`@Auto` chooses with no AI.** Choosing spends no tokens: nothing is asked of a model to decide which model to ask (`apps/5705432.js`, pure rules with a test for each).
 
-- *What the intent needs.* An intent that shows a video is kept to the models that watch video. One that references `@MakePicture` or `@MakeVideo` is kept to those that make them, and for an administrator one that references `@WebSearch` to those that search the web. Where no connected model can, all stay. No word of the intent is read for this.
+- *What the intent needs.* An intent that shows a video is kept to the models that watch video. One that references `@MakePicture` or `@MakeVideo` is kept to those that make them, and one that references `@WebSearch` to those that search the web. Where no connected model can, all stay. No word of the intent is read for this.
 - *How heavy it is.* An intent that references `@DeepThinking` is heavy and one that references `@QuickAnswer` is light, whatever else is true of it. Otherwise only what the intent is decides. Heavy: it acts through a connection, starts a tree of six intents or more, is long (6,000 characters with its tree), shows a video or holds code. Light: short (400 characters) with no files, tree or thread. Otherwise standard. No word of the intent is read for this.
 - *Price and score.* Every version the member's keys can use is a candidate, with its list price (the values of its links under `@InputPrice` and `@OutputPrice`) and its score as All Models adds it up. What the answer is taken to cost is worked out from the size of the intent.
 - *The member's choice.* Balanced takes the lowest cost model that scores at least 60% of the best for a light intent, 85% for a standard one, 97% for a heavy one. Lowest Cost takes the cheapest that can do what the intent needs. Best Quality takes the best scored, the cheaper of equals. My Picks takes the model whose answers the member picked as the best most often (see Traces, and the answer you pick): among their picks on intents of the same kind, the first word of a hashtag (`#FindReliableCleaner` is a Find), where there are any, else among all their picks of the last 180 days; until a member has picked one, Balanced chooses.

@@ -26,31 +26,11 @@ const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
 const words = require('../words'), terms = require('../terms');
+const { canonical } = require('../webpages');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
 const ENTITIES_AN_HOUR = 120, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
-const ENTITY = 12274;                                                    // the type of an entity chain
-
-// A page's address as it is kept: no fragment, no tracking words, the host in small letters
-const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i;
-function canonical(address) {
-  let u; try { u = new URL(String(address || '').trim()); } catch (e) { return ''; }
-  if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) return '';
-  u.hash = ''; u.hostname = u.hostname.toLowerCase();
-  for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k);
-  const out = u.toString().replace(/\?$/, '');
-  return out.length <= 2000 ? out : '';
-}
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
-// A handle for a page: the first words of its title (the site's name after a | or a dash left out), or its host
-function handleWords(title, host) {
-  const t = (oneLine(title, 300).split(/\s+[|–—·•]\s+|\s+-\s+/)[0] || '').replace(/['’]s\b/gi, '').replace(/['’]/g, '');      // (Vancouver's: Vancouver)
-  const words = (t.normalize('NFKD').match(/[A-Za-z0-9]+/g) || []).slice(0, 6).map(w => w[0].toUpperCase() + w.slice(1));
-  const fromTitle = words.join('').slice(0, 40);
-  return fromTitle.length >= 3 ? fromTitle : String(host || 'WebPage').split('.').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'WebPage';
-}
-// A picture a page names for itself, kept as the cover of its entity only when it is a plain https address
-const pictureOf = s => { const v = String(s || '').trim(); return /^https:\/\/[^\s"'<>]{4,990}$/.test(v) ? v : ''; };
 
 // A zip of the extension's folder, written by hand (stored files, deflated): what the app's page hands out to install.
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -87,7 +67,7 @@ let calls = null;
 const textsOf = () => calls || (calls = new Map(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => [c.handle, c.text]))));
 
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, freeHandle, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {} } = d;
+  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
   // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
@@ -95,7 +75,6 @@ module.exports = function browserExt(d) {
     return out; };
   const Say = pub.Say;
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
-  const pagesList = async () => Number(await born.idOf(q, 'WebPages').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
   const memo = new Map(), used = new Map(), counts = new Map();
@@ -163,37 +142,22 @@ module.exports = function browserExt(d) {
     const t = oneLine(text, 200); if (!t) return { ok: true, q: '', entities: [], intents: [] };
     return { ok: true, q: t, ...short(await api.search(site, t, asReader(me), false)) };
   }
-  async function pageOf(url) {
-    const at = canonical(url), g = await pagesList(); if (!at || !g) return null;
-    const [u] = await q(`SELECT u.id, u.handle, u.name, u.cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
-    return u ? { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '' } : null;
-  }
+  // (one that only an AI model looked up, for an intent this member may not read, is not said to be there)
+  const pageOf = async (at, me) => { const u = (await webPages.of([at])).get(at); return u && (u.open || !(await shut(u.id, me))) ? { id: u.id, handle: u.handle, name: u.name, cover: u.cover } : null; };
   // What Mench holds of this very page: its entity, and the entities and intents that hold its address
   async function page(site, me, body = {}) {
     const at = canonical(body.url); if (!at) return { ok: true, entity: null, entities: [], intents: [] };
     const bare = at.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const [entity, found] = await Promise.all([pageOf(at), api.search(site, '"' + bare.slice(0, 78) + '"', asReader(me), false).catch(() => ({ entities: [], intents: [] }))]);
+    const [entity, found] = await Promise.all([pageOf(at, asReader(me)), api.search(site, '"' + bare.slice(0, 78) + '"', asReader(me), false).catch(() => ({ entities: [], intents: [] }))]);
     return { ok: true, url: at, entity, ...short(found) };
   }
   // The page, and the pages it cites that the member ticked, each an entity under @WebPages: found by its address, or written
   async function entities(site, me, body = {}) {
-    const g = await pagesList(); if (!g) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
+    if (!await webPages.list()) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, REFS_AT_ONCE) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
-    const out = [];
-    await together(pool, async run => {      // the ledger's writer lock: one page, one entity, whoever snaps it at once
-      for (const w of want) {
-        const at = canonical(w.url), host = new URL(at).hostname.replace(/^www\./, '');
-        const [had] = await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
-        if (had) { out.push({ url: at, handle: had.handle, name: had.name || '', created: false }); continue; }
-        if (!within('entity ' + me.id, ENTITIES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
-        const name = oneLine(w.title, 120) || host, cover = pictureOf(w.image) || pictureOf(w.icon) || 'far fa-globe', about = oneLine(w.description, 400);
-        const handle = await freeHandle(run, handleWords(w.title, host));
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + cover + '\n' + name + '\n' + at + (about ? '\n' + about : '')]);
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, pub.INCLUDE, g, id]);
-        out.push({ url: at, handle, name, created: true });
-      }
-    });
+    const may = () => { if (!within('entity ' + me.id, ENTITIES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };
+    const out = (await together(pool, run => webPages.write(run, site, me.id, want, { may }))).map(({ url, handle, name, created }) => ({ url, handle, name, created }));      // one page, one entity, whoever snaps it at once
     const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as entities'); }
     return { ok: true, page: out[0], refs: out.slice(1) };
   }
@@ -273,4 +237,4 @@ module.exports = function browserExt(d) {
 
   return { handle, list, make, drop, owner, entities, page, search, about, download, version };
 };
-Object.assign(module.exports, { canonical, handleWords, pictureOf, zip, crc32, extensionFiles, TOKEN });
+Object.assign(module.exports, { zip, crc32, extensionFiles, TOKEN });

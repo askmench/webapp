@@ -4,7 +4,7 @@
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
-  TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
+  TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
   // A profile, laid out by the ledger's own entity menu (@EntityMenu): its entries, in its order, under their own names.
@@ -29,7 +29,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     }
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
-    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of an intent this reader may not open
+    if (mayBeShut(u) && await fileShut(u.id, me)) return null;      // a photo or a video of an intent this reader may not open, or a page looked up for one
     const typeTree = await typesNow();
     const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();

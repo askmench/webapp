@@ -158,11 +158,14 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] ==
 // Who may see a file. A photo, a video or a voice note is an entity of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open an intent
 // that shows it, by who sent it, and by an administrator. One that no intent shows is its sender's alone. SQL over an entity
-// named `a`; `mine` is the reader's id, 0 for a visitor.
+// named `a`; `mine` is the reader's id, 0 for a visitor. A page of the web an AI model looked up is seen by the same rule (webpages.js).
+const webPages = require('./webpages')({ q, born, freeHandle });
 const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
-  return `(coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
-    OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.intents p ON p.id = fs.intent_in WHERE fs.entity_in = ${a}.id AND fs.entity_out IS NULL AND fs.intent_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0))`; };
-const fileShut = async (id, me) => !(me && isAdmin(me)) && !(await q(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND ${FILE_SEEN('u', me ? me.id : 0)}`, [id])).length;      // a file this reader may not see
+  const shown = `EXISTS (SELECT 1 FROM mench.links fs JOIN mench.intents p ON p.id = fs.intent_in WHERE fs.entity_in = ${a}.id AND fs.entity_out IS NULL AND fs.intent_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0)`;
+  return `((coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
+    OR ${shown}) AND ${webPages.SEEN(a, w, shown)})`; };
+const fileShut = async (id, me) => !(me && isAdmin(me)) && !(await q(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND ${FILE_SEEN('u', me ? me.id : 0)}`, [id])).length;      // a file, or a page an AI model looked up, that this reader may not see
+const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.test(u.bio || '');      // whether an entity can be one of those: every other is seen by everybody
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
@@ -172,7 +175,7 @@ const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, cha
 async function fresh() {
   const v = await pulse();
   if (v !== beat.seen) { beat.seen = v; profileCounts.clear(); shapeMemo.clear(); }
-  if (pool) await spaces.now().catch(e => console.error('[spaces] the spaces were not read: ' + quiet(e)));      // who may read an intent kept to a space is asked with these (GRANTED)
+  if (pool) { await spaces.now().catch(e => console.error('[spaces] the spaces were not read: ' + quiet(e))); await webPages.list(); }      // who may read an intent kept to a space is asked with these (GRANTED), and who sees a page (FILE_SEEN)
   return v;
 }
 
@@ -1064,11 +1067,14 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const textOf = r => bodies.get(String(r.id)) ?? '';
   const valueOf = async (intentId, v) => !v ? '' : !limited.has(String(intentId)) || opened.has(String(intentId)) ? v : '';
   const names = await lookup(rows.map(textOf), rows.map(r => r.creator));
-  // the photos and videos an intent shows: the entities it references that stand for a file, in the order it names them
-  const shows = new Map(), fileIds = new Set();
-  if (rows.length) for (const f of await q(`SELECT l.intent_in, u.id AS uid, u.handle, u.cover, l.value, (SELECT k.entity_in FROM mench.links k WHERE k.entity_in = ANY($2) AND k.entity_out = u.id AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind
-    FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
-    if (f.kind && (!limited.has(String(f.intent_in)) || opened.has(String(f.intent_in))) && fileIds.add(Number(f.uid)))
+  // the photos and videos an intent shows: the entities it references that stand for a file, in the order it names them. And the pages of the web
+  // it names, each with its address (webpages.js)
+  const shows = new Map(), fileIds = new Set(), sites = new Map(), pagesUnder = await webPages.list(), told = id => !limited.has(id) || opened.has(id);
+  if (rows.length) for (const f of await q(`SELECT l.intent_in, u.id AS uid, u.handle, u.cover, split_part(u.bio, E'\\n', 1) AS at, l.value, (SELECT k.entity_in FROM mench.links k WHERE k.entity_in = ANY($2) AND k.entity_out = u.id AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 1) AS kind
+    FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = $4 AND (u.cover ~ '^https://' OR u.bio ~ '^https?://') ORDER BY l.id`, [rows.map(r => r.id), [...Object.values(FILE_KIND), pagesUnder], pub.INCLUDE, T.mention]))
+    if (!f.kind || !told(String(f.intent_in))) continue;
+    else if (Number(f.kind) === pagesUnder) sites.set(String(f.intent_in), { ...sites.get(String(f.intent_in)), [f.handle]: f.at });
+    else if (/^https:/.test(f.cover) && fileIds.add(Number(f.uid)))
       shows.set(String(f.intent_in), [...(shows.get(String(f.intent_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: kindOfFile(f.kind), says: await valueOf(f.intent_in, f.value) }]);
   // the intents that are a starting point: they reference @start, and only they offer to be walked from the top; and what each says of the intents inside it
   const marked = await inside.marks(rows.map(r => r.id)), { starts } = marked;
@@ -1104,7 +1110,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {};
     return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
-      known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
+      known: [...known].map(k => { const at = (sites.get(String(r.id)) || {})[k.slice(1)]; return at && k[0] === '@' ? k + ' ' + at : k; }),      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: social.TYPE.repost ? n(social.TYPE.repost) : 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
@@ -1315,7 +1321,7 @@ const api = {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     if (args.entity) {
       const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.entities WHERE lower(handle) = lower($1)`, [String(args.entity).replace(/^@/, '')]);
-      if (!u || (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me))) return null;
+      if (!u || (mayBeShut(u) && await fileShut(u.id, me))) return null;
       const bio = String(u.bio || '').trim();
       const groups = ((await api.entity(site, u.handle, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
       return { entity: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, groups,
@@ -2193,7 +2199,7 @@ const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMIT
   seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, log: line => console.log('[context] ' + line) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (things.js)
 const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0), imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
-const ai = require('./ai')({ pool, q, made, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
+const ai = require('./ai')({ pool, q, made, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const harness = require('./harness'), { aiusage: app } = await entities.named(kept, ['AIUsage']);
@@ -2607,7 +2613,7 @@ Object.assign(api, require('./apps/5736771')({ context: contextApp, APPS_HOME, C
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
   present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
-  OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
+  OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of an entity
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
@@ -3188,7 +3194,7 @@ async function connectAsk(req, site, me, word) {
 }
 // Mench for Chrome (apps/7722704.js, extension/): a browser connected by its member, the vault through it, and a page
 // snapped to see what Mench holds that it speaks of
-const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
+const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, webPages, shut: fileShut, apiMay,
   keys: () => keys(),
   vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body) },
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),

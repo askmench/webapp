@@ -43,7 +43,7 @@ const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#]
 
 
 // An intent's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
-const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).toLowerCase()));
+const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase()));
   return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].toLowerCase())).join('\n').trim(); };
 
 // The tree as the app shows it, from what the ledger holds: the steps in the order a member meets them, each intent once.
