@@ -63,7 +63,7 @@
     go.disabled = true; err.hidden = true;
     const hi = await mfcAsk('hello');
     if (!hi) return say(Tx('SayMenchForChromeDidNotAnswerMakeSureItIsInstal89wb', "{Mench for Chrome} did not answer. Make sure it is installed and turned on in this browser, then press {[Connect]} in it again."));
-    const r = await post('/api/ext/pair', { name: f.querySelector('[name=name]').value }).catch(() => null);
+    const r = await post('/api/ext/pair', { name: f.querySelector('[name=name]').value, signer: new URLSearchParams(location.search).get('signer') || '' }).catch(() => null);
     if (!r || !r.ok) return say((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const took = await mfcAsk('pair', { nonce: f.dataset.mfcpair, token: r.token, member: r.member }, 4000);
     if (!took || !took.ok) {                                  // the browser did not take it: the key is taken back at once

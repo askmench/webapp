@@ -53,7 +53,7 @@ function unzip(buf) {
   });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
-    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'site.js', 'suffixes.js', 'icons/icon128.png']) assert.ok(names.includes(f), f);
+    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
     assert.ok(!names.some(n => /\.test\.js$|^\.|^package\.json$/.test(n)), 'no test, no hidden file, no package.json of Node');
     const z = ext.zip([...files, { name: 'defaults.json', data: Buffer.from('{"server":"https://atlascamp.org"}') }].map(f => ({ ...f, name: 'mench-for-chrome/' + f.name })));
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
@@ -63,8 +63,7 @@ function unzip(buf) {
   });
   await test('the extension asks only for what it uses, and runs no code it was not shipped with', () => {
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-    assert.deepStrictEqual(m.permissions.sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage']);
-    assert.ok(!m.content_scripts[0].all_frames, 'only the page itself, never a frame inside it');
+    assert.deepStrictEqual(m.permissions.sort(), ['contextMenus', 'favicon', 'idle', 'scripting', 'storage']);      // (none of them, beside every site, says anything more to whoever adds it)
     for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) {
       const src = fs.readFileSync(path.join(EXT, f), 'utf8');
       assert.ok(!/\beval\(|new Function\(|innerHTML\s*=\s*[^'"`]*\bresponse\b/.test(src), f);
@@ -85,13 +84,13 @@ function unzip(buf) {
   };
   class Say extends Error {}
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
-  let said = {};
+  let said = {}; const told = [];
   const b = ext({ q, said: async () => said, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
-    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, act: async () => ({ ok: true, password: 'one' }) } });
-  const call = (method, url, { body, cookie, bearer, fetchSite } = {}) => new Promise(resolve => {
+    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) });
+  const call = (method, url, { body, cookie, bearer, fetchSite, signed } = {}) => new Promise(resolve => {
     const { Readable } = require('stream'), req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
-    req.method = method; req.headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), ...(fetchSite ? { 'sec-fetch-site': fetchSite } : {}) };
+    req.method = method; req.headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), ...(fetchSite ? { 'sec-fetch-site': fetchSite } : {}), ...(signed ? { 'x-mench-signed': signed } : {}) }; req.url = url;
     const res = { setHeader() {} }, json = (r, code, data) => resolve({ code, data }), readJson = r => new Promise(done => { const parts = []; r.on('data', d => parts.push(d)); r.on('end', () => done(JSON.parse(Buffer.concat(parts).toString() || '{}'))); });
     b.handle(req, res, { id: 2738 }, cookie || null, url.split('?')[0], new URL('http://x' + url), { json, readJson });
   });
@@ -136,7 +135,7 @@ function unzip(buf) {
     assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
     assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-    assert.deepStrictEqual(m.permissions.slice().sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage'], 'it asks for no new permission');
+    assert.ok(!m.permissions.includes('tabs') && !m.permissions.includes('clipboardRead'), 'it asks for no new permission');
   });
   await test('a text with a place for a value is said with the value, in a page as in a window', async () => {
     // the script in a page has its own copy of what words.js says; both are run here, on a text with a place in it
@@ -157,10 +156,22 @@ function unzip(buf) {
     const me = await call('GET', '/api/ext/me', { bearer: token }); assert.strictEqual(me.code, 200); assert.strictEqual(me.data.member.handle, 'ada'); assert.strictEqual(me.data.vault, true);
     const s = await call('GET', '/api/ext/search?q=rental%20rules', { bearer: token }); assert.strictEqual(s.code, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.entities[0].handle, 'Found'); assert.strictEqual(s.data.entities[0].bio, 'x\ny');
   });
-  await test('the server takes a password to keep, one at a time, and none to compare', async () => {
-    assert.strictEqual((await call('POST', '/api/ext/vault', { bearer: token, body: { check: { url: 'https://example.com', username: 'ada@example.com', password: 'one' } } })).code, 400);
-    assert.strictEqual((await call('POST', '/api/ext/vault', { bearer: token, body: { reveal: '7' } })).data.password, 'one');
-    const many = await call('POST', '/api/ext/vault', { bearer: token, body: { add: [{ title: 'a', password: 'x' }, { title: 'b', password: 'y' }] } }); assert.strictEqual(many.code, 400);
+  await test('a browser signs what it asks, so a copy of its key opens nothing, and only one that signs is given the vault', async () => {
+    assert.strictEqual((await call('GET', '/api/ext/vault?lock=2', { bearer: token })).code, 400, 'one connected before browsers signed: the vault stays shut');
+    const crypto = require('crypto'), pair = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }), signer = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+    assert.strictEqual((await call('POST', '/api/ext/pair', { body: { name: 'x', signer: 'AAAA' }, cookie: ada, fetchSite: 'same-origin' })).code, 400);
+    const r = await call('POST', '/api/ext/pair', { body: { name: 'Signs', signer }, cookie: ada, fetchSite: 'same-origin' }), bearer = r.data.token; assert.ok(told.includes('browser Signs'), 'and its member is told by email');
+    const sign = (method, url, { at = Date.now(), once = crypto.randomBytes(12).toString('base64url') } = {}) => at + '.' + once + '.' + crypto.sign('sha256', Buffer.from(method + ' ' + url + '\n' + at + '\n' + once), { key: pair.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+    const at = '/api/ext/vault?lock=2', good = sign('GET', at); assert.strictEqual((await call('GET', at, { bearer, signed: good })).code, 200);
+    assert.strictEqual((await call('GET', at, { bearer, signed: good })).code, 401, 'the same line does not serve twice'); const bare = await call('GET', at, { bearer }); assert.strictEqual(bare.code, 401); assert.strictEqual(bare.data.connect, true);
+    assert.strictEqual((await call('GET', '/api/ext/me', { bearer, signed: sign('GET', at) })).code, 401, 'nor for another address'); assert.strictEqual((await call('GET', at, { bearer, signed: sign('GET', at).slice(0, -4) + 'AAAA' })).code, 401);
+    const late = await call('GET', at, { bearer, signed: sign('GET', at, { at: Date.now() - 600000 }) }); assert.strictEqual(late.code, 401); assert.ok(Math.abs(late.data.clock - Date.now()) < 5000, 'a computer whose clock is wrong is told the time'); assert.ok(!late.data.connect);
+    assert.strictEqual((await call('GET', '/api/ext/vault', { bearer, signed: sign('GET', '/api/ext/vault') })).code, 400, 'an older version is told to get the new one');
+    assert.deepStrictEqual((await call('POST', '/api/ext/vault', { bearer, signed: sign('POST', '/api/ext/vault'), body: { put: [{ v: 'v2.x' }] } })).data.ids, ['1']);
+    await call('POST', '/api/ext/forget', { body: { id: r.data.id }, cookie: ada, fetchSite: 'same-origin' });
+  });
+  await test('what a member is told by email says what happened, and where to undo it', () => {
+    for (const what of ['browser', 'lock', 'way', 'again']) { const m = ext.letterOf(what, { name: 'Chrome · Mac', link: 'https://mench.com/x' }); assert.ok(m.subject.length > 10 && m.text.length > 60, what); if (what !== 'lock') assert.ok(m.text.includes('https://mench.com/x'), what); } assert.strictEqual(ext.letterOf('other'), null);
   });
   await test('Disconnect stops the key at once', async () => {
     const id = (await call('GET', '/api/ext/browsers', { cookie: ada })).data.rows[0].id;

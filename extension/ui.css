@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .btn.line:hover { background: var(--hover); opacity: 1; }
 .btn.small { min-height: 30px; padding: 0 12px; font-size: 13px; }
 .btn.wide { width: 100%; }
-.field { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--bg); color: inherit; font: inherit; }
+.field { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--bg); color: var(--ink); font: inherit; }
 .field:focus { outline: none; border-color: var(--ink); }
 .err { color: var(--red); font-weight: 500; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font: 700 20px/1 "Bodoni Moda", Georgia, serif; }

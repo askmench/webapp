@@ -65,7 +65,7 @@
        an entity          New Entity
        an intent          New Intent
        a file          the file chooser of Drive's own Upload files
-       a credential    the vault's Add a credential, and the Drive is drawn again when it closes
+       a credential    the page of all passwords in Mench for Chrome, where one is added
        a form          New Intent with a line that references @Start (an intent that references it is a form), the title above it
        an agreement    New Intent with a line that references @AgreementSign, as its form in New Intent writes it
        a sheet, a document, a presentation    New Intent
@@ -75,8 +75,7 @@
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
     if (t.key === 'entities') return newEntity(null);
     if (t.key === 'files') { const f = $('drvfile'); if (f) f.click(); return; }
-    if (t.key === 'credentials') { vaultAdd(); const d = document.querySelector('dialog.vdlg[open]');
-      if (d) d.addEventListener('close', () => { if (location.pathname === urlOf('drive')) render(); }); return; }
+    if (t.key === 'credentials') return vaultOpen(true);
     if (t.key === 'forms') return composer({ text: '\n@' + H('start'), atStart: true, open: at });
     if (t.key === 'agreements') return composer({ text: '\n@' + H('AgreementSign'), atStart: true, open: at });
     if (['sheet', 'doc', 'presentation'].includes(t.key)) return composer({ open: at });

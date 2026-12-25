@@ -12,7 +12,7 @@ const I = {
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2.5 2.5"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/>',
-  open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
+  code: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
 };
 const icon = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
 let state = null, tab = null, words = '', adding = false;
@@ -24,7 +24,7 @@ const row = (r, fillable) => '<li class="row" data-id="' + esc(r.id) + '"><span 
   + '<span class="w"><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.username || Tx('SayNoUserName', "No user name")) + '</small></span><span class="acts">'
   + (fillable ? '<button class="fillbtn" data-fill title="' + Hx('SayFillInOnThisPage', "Fill in on this page") + '">' + Hx('SayFill', "Fill") + '</button>' : '')
   + (r.username ? '<button class="iconbtn" data-user title="' + Hx('SayCopyUserName', "Copy user name") + '" aria-label="' + Hx('SayCopyUserName', "Copy user name") + '">' + icon('user') + '</button>' : '')
-  + (r.password ? '<button class="iconbtn" data-pass title="' + Hx('SayCopyPassword', "Copy password") + '" aria-label="' + Hx('SayCopyPassword', "Copy password") + '">' + icon('key') + '</button>' : '') + '</span></li>';
+  + (r.otp ? '<button class="iconbtn" data-code title="' + Hx('SayCopySignInCode2edt', "Copy sign-in code") + '" aria-label="' + Hx('SayCopySignInCode2edt', "Copy sign-in code") + '">' + icon('code') + '</button>' : '') + (r.password ? '<button class="iconbtn" data-pass title="' + Hx('SayCopyPassword', "Copy password") + '" aria-label="' + Hx('SayCopyPassword', "Copy password") + '">' + icon('key') + '</button>' : '') + '</span></li>';
 
 // A newer version on offer: one line at the top that leads to the app's page, where it is downloaded
 const updateLine = () => state.update ? '<a class="update" href="#" id="update"><span>' + Hx('SayMenchForChromeIsReadyYouHave7u6q', "{Mench for Chrome} {} is ready. You have {}.", esc(state.update), esc(state.version)) + '</span><b>' + Hx('SayGetIt', "Get it") + '</b></a>' : '';
@@ -54,9 +54,11 @@ function draw() {
   let html = updateLine();
   html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="' + Hx('SaySaveThisPageOrWhatIsSelectedOnItToMyContextO9b0f', "Save this page, or what is selected on it, to my {context} on {Mench}") + '">' + Hx('SaySave', "Save") + '</button><button class="btn small" id="snap">' + icon('camera') + Hx('SaySnap', "Snap") + '</button></div>'
     : '<p class="note">' + Hx('SayOpenAWebPageToSnapItToMench7eeh', "Open a web page to snap it to {Mench}.") + '</p>';
-  if (!state.open) html += '<p class="note">' + esc(state.why || Tx('SayYourVaultDidNotOpen8jl6', "Your {vault} did not open.")) + '</p>';
+  if (!state.allowed) html += '<p class="note">' + esc(state.why || Tx('SayYourVaultDidNotOpen8jl6', "Your {vault} did not open.")) + '</p>' + (state.again ? '<p class="pad"><button class="btn wide" id="connect">' + Hx('SayConnectThisBrowserAgain', "Connect this browser again") + '</button></p>' : '');
+  else if (!state.open) html += '<div class="locked"><span class="lockt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>' + (state.set ? Hx('SayYourPasswordsAreLocked', "Your passwords are locked") : Hx('SayKeepYourPasswordsHere', "Keep your passwords here")) + '</b><p>'
+    + (state.set ? Hx('SayOnlyYouCanOpenThem499n', "Only you can open them.") : state.old ? Hx('SayYouKeepOnMenchLockThemWithAKeyThatOnlyYouHav8t77', "You keep {} on {Mench}. Lock them with a key that only you have, and they are filled in where you sign in.", state.old) : Hx('SayTheyAreFilledInWhereYouSignInAndLockedWithAK3vi6', "They are filled in where you sign in, and locked with a key that only you have.")) + '</p><button class="btn wide" id="unlock">' + (state.set ? Hx('SayOpenMyPasswords', "Open my passwords") : Hx('SayLockMyPasswords', "Lock my passwords")) + '</button></div>';
   else {
-    html += '<div class="find">' + icon('search') + '<input class="field" id="q" type="search" placeholder="' + (rows.length === 1 ? Hx('SaySearchYour1Password2bxt', "Search your 1 password") : Hx('SaySearchYourPasswords6nmu', "Search your {} passwords", rows.length)) + '" value="' + esc(words) + '" autocomplete="off"></div>';
+    if (rows.length) html += '<div class="find">' + icon('search') + '<input class="field" id="q" type="search" placeholder="' + (rows.length === 1 ? Hx('SaySearchYour1Password2bxt', "Search your 1 password") : Hx('SaySearchYourPasswords6nmu', "Search your {} passwords", rows.length)) + '" value="' + esc(words) + '" autocomplete="off"></div>';
     if (!w.length && here) html += '<h2 class="sec"><span>' + esc(at.host) + '</span></h2>' + (mine.length ? '<ul class="list">' + mine.map(r => row(r, true)).join('') + '</ul>' : '<p class="more">' + Hx('SayNothingSavedForThisSiteYetSignInAndMenchForC11eg', "Nothing saved for this site yet. Sign in and {Mench for Chrome} asks to save it.") + '</p>');
     html += '<h2 class="sec"><span>' + (w.length ? Hx('SayFound1vw0', "{} found", found.length) : Hx('SayAllPasswords', "All passwords")) + '</span><button class="iconbtn" id="add" title="' + Hx('SayAddAPassword', "Add a password") + '" aria-label="' + Hx('SayAddAPassword', "Add a password") + '">' + icon('plus') + '</button></h2>';
     if (adding) html += '<form class="addform" id="addform"><label>' + Hx('SaySite', "Site") + '<input class="field" name="url" value="' + esc(at ? 'https://' + at.host : '') + '" placeholder="https://example.com" required></label>'
@@ -64,9 +66,9 @@ function draw() {
       + '<label>' + Hx('SayPassword', "Password") + '<span class="pw"><input class="field" name="password" autocomplete="off" spellcheck="false" required><button type="button" class="iconbtn" id="gen" title="' + Hx('SayMakeAStrongPassword', "Make a strong password") + '" aria-label="' + Hx('SayMakeAStrongPassword', "Make a strong password") + '">' + icon('dice') + '</button></span></label>'
       + '<p class="err" id="adderr" hidden></p><div class="b"><button type="button" class="btn small line" id="addno">' + Hx('SayCancel', "Cancel") + '</button><button class="btn small">' + Hx('SaySaveToMench0rtp', "Save to {Mench}") + '</button></div></form>';
     html += found.length ? '<ul class="list">' + found.slice(0, 60).map(r => row(r, !!here && fit(r, here) > 0)).join('') + '</ul>' + (found.length > 60 ? '<p class="more">' + Hx('SayMoreSearchToNarrowThemDown4e0c', "{} more. Search to narrow them down.", (found.length - 60)) + '</p>' : '')
-      : '<p class="more">' + (w.length ? Hx('SayNothingFitsThatSearch10su', "Nothing fits that search.") : Hx('SayYourVaultIsEmpty92rf', "Your {vault} is empty.")) + '</p>';
+      : '<p class="more">' + (w.length ? Hx('SayNothingFitsThatSearch10su', "Nothing fits that search.") : Hx('SayYourVaultIsEmpty92rf', "Your {vault} is empty.") + ' <button class="link" id="bring">' + Hx('SayBringYourPasswordsOverFromAnotherApp', "Bring your passwords over from another {app}") + '</button>') + '</p>';
   }
-  html += '<div class="foot"><a href="#" id="vault">' + icon('open') + ' ' + Hx('SayOpenMyVaultOnMench747b', "Open my {vault} on {Mench}") + '</a><button id="out">' + Hx('SayDisconnect', "Disconnect") + '</button></div>';
+  html += '<div class="foot">' + (state.open ? '<a href="#" id="vault">' + icon('open') + ' ' + Hx('SayAllPasswords', "All passwords") + '</a><button id="shut">' + Hx('SayLockNow', "Lock now") + '</button>' : '<span></span>') + '<button id="out">' + Hx('SayDisconnect', "Disconnect") + '</button></div>';
   main.innerHTML = html; wireUpdate();
   const q = $('q'); if (q) { q.oninput = () => { words = q.value; const at = q.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(at, at); }; if (!adding && document.activeElement === document.body) q.focus(); }
   if ($('snap')) $('snap').onclick = async () => { await ask({ type: 'snap', tab: tab.id }); window.close(); };
@@ -81,12 +83,19 @@ function draw() {
     if (!r || r.ok === false) { $('adderr').textContent = (r && r.error) || Tx('SayThatWasNotSaved', "That was not saved"); $('adderr').hidden = false; return; }
     adding = false; toast(Tx('SaySavedToMench6kok', "Saved to {Mench}")); await load(true);
   };
-  $('vault').onclick = async e => { e.preventDefault(); chrome.tabs.create({ url: state.server + '/credentials' }); window.close(); };
+  if ($('vault')) $('vault').onclick = async e => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('passwords.html') }); window.close(); };
+  if ($('bring')) $('bring').onclick = () => { chrome.tabs.create({ url: chrome.runtime.getURL('passwords.html?panel=bring') }); window.close(); };
+  if ($('connect')) $('connect').onclick = async () => { await ask({ type: 'connect' }); window.close(); };
+  if ($('shut')) $('shut').onclick = async () => { await ask({ type: 'close' }); await load(); };
+  if ($('unlock')) { $('unlock').onclick = async () => { if (state.set) await ask({ type: 'open', tab: tab ? tab.id : 0 }); else await chrome.tabs.create({ url: chrome.runtime.getURL('unlock.html') }); window.close(); }; $('unlock').focus(); }
   $('out').onclick = async () => { if (!confirm(Tx('SayDisconnectThisBrowserFromMenchYourVaultStays5qec', "Disconnect this browser from {Mench}? Your {vault} stays as it is."))) return; await ask({ type: 'disconnect' }); await load(); };
   main.onclick = async e => {
     const li = e.target.closest('[data-id]'); if (!li) return; const id = li.dataset.id, r = state.rows.find(x => x.id === id); if (!r) return;
     if (e.target.closest('[data-user]')) return copy(r.username, Tx('SayUserNameCopied', "User name copied"));
-    if (e.target.closest('[data-pass]')) { const c = await ask({ type: 'reveal', id }); return c && c.password !== undefined && !c.error ? copy(c.password, Tx('SayPasswordCopied', "Password copied")) : toast((c && c.error) || Tx('SayCouldNotOpenIt', "Could not open it")); }
+    if (e.target.closest('[data-pass], [data-code]')) {      // copied here for two minutes after the passkey was asked for, and in the window that asks for it after that
+      const c = await ask({ type: 'secret', id }), code = !!e.target.closest('[data-code]'); if (c && c.ask) { await ask({ type: 'open', copy: id, what: code ? 'code' : '' }); return window.close(); }
+      return c && c.ok ? copy(code ? c.code : c.password, code ? Tx('SayCodeCopied', "Code copied") : Tx('SayPasswordCopied', "Password copied")) : toast((c && c.error) || Tx('SayCouldNotOpenIt', "Could not open it"));
+    }
     if (e.target.closest('[data-fill]')) { const c = await ask({ type: 'fillTab', id, tab: tab.id }); if (c && c.ok) window.close(); else toast((c && c.error) || Tx('SayNoSignInFieldOnThisPage5744', "No sign-in field on this page")); }
   };
 }
@@ -98,5 +107,5 @@ async function load(fresh = false) {
   draw();
 }
 $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: state ? state.server : 'https://mench.com' }); window.close(); };
-chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'signedOut') load(); });
+chrome.runtime.onMessage.addListener(msg => { if (msg && (msg.type === 'signedOut' || msg.type === 'shut')) load(); });
 ready().then(() => { $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = document.title = Tx('SayMench', "{Mench}"); main.innerHTML = '<p class="dim pad">' + Hx('SayOpening961o', "Opening…") + '</p>'; return load(true); });

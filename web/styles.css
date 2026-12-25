@@ -3766,14 +3766,14 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .vlist .vmain .dim { font-size: 13px; }
 .vlist .vsecret { margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--soft); font: 500 13.5px/1.4 var(--mono); white-space: pre-wrap; word-break: break-all; user-select: all; }
 .vlist .btn { flex: none; }
-.vdlg .vf { display: block; margin: 0; padding: 0 16px; }
-.vdlg .vf .field { width: 100%; box-sizing: border-box; }
-.vdlg .vfound { padding: 0 16px; }
-.vdlg .vfound:empty { display: none; }
-.vdlg .vfound p { margin: 0 0 6px; }
-.vdlg .vf > span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
-.vdlg .vpaste { width: calc(100% - 32px); margin: 0 16px; box-sizing: border-box; font: 13px/1.4 var(--mono); white-space: pre; }
-.vdlg .vcols { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 14px; }
+.vlock { display: flex; gap: 18px; align-items: flex-start; margin: 4px 16px 18px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); }
+.vlock .vart { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 24px; }
+.vlock h2 { margin: 0 0 4px; font-size: 20px; }
+.vlock p { margin: 0 0 14px; color: var(--muted); max-width: 60ch; }
+.vways { margin: 0 16px 40px; }
+.vways h3 { margin: 0 0 10px; font-size: 16px; }
+.vways li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.vways li + li { border-top: 1px solid var(--line); }
 @media (max-width: 560px) { .vlist li { flex-wrap: wrap; } .vlist .vmain { flex-basis: 100%; } }
 
 /* The writing window's menu: the info icon stands at the far right of every line, and a line's count of versions, where it

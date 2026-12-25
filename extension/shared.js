@@ -32,17 +32,37 @@ export async function account() {
   return token ? { token, member: member || null } : null;
 }
 
+// A browser's key on Mench works in this browser alone: every question carries a line signed with a second key, which was made here, lies in
+// the browser's own store for keys and is never handed out, not to this extension either. A copy of the first key opens nothing without it.
+const ownKeys = () => new Promise((done, no) => { const r = indexedDB.open('mench', 1); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => done(r.result); r.onerror = () => no(r.error); });
+const inStore = async (mode, work) => { const db = await ownKeys(); try { return await new Promise((done, no) => { const t = db.transaction('keys', mode), r = work(t.objectStore('keys')); t.oncomplete = () => done(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } };
+const url64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// a new pair, for a browser being connected: its public half, which Mench keeps with the connection. It signs from the moment Mench said yes
+export async function newSigner() {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  await inStore('readwrite', s => s.put(pair.privateKey, 'next'));
+  return url64(await crypto.subtle.exportKey('spki', pair.publicKey));
+}
+export async function useSigner() { const next = await inStore('readonly', s => s.get('next')); if (next) await inStore('readwrite', s => { s.delete('next'); return s.put(next, 'signer'); }); }
+let late = 0;                                                                    // how far this computer's clock is behind Mench's, once Mench said so
+async function signed(method, path) {
+  const signer = await inStore('readonly', s => s.get('signer')).catch(() => null); if (!signer) return {};
+  const at = Date.now() + late, once = url64(crypto.getRandomValues(new Uint8Array(12)));
+  return { 'x-mench-signed': at + '.' + once + '.' + url64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signer, new TextEncoder().encode(method + ' ' + path + '\n' + at + '\n' + once))) };
+}
+
 // A question to the server with the browser's key. An answer that says the browser is not connected forgets the key.
 export class Refused extends Error { constructor(message, status, data) { super(message); this.status = status; this.data = data; } }
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body } = {}, again = false) {
   const [base, acc] = await Promise.all([server(), account()]);
-  if (!acc && !/^\/api\/ext\/(pair|browsers)/.test(path)) throw new Refused(Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to {Mench}"), 401, { connect: true });
+  if (!acc) throw new Refused(Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to {Mench}"), 401, { connect: true });
   let r;
   try {
-    r = await fetch(base + path, { method, credentials: 'omit', cache: 'no-store', headers: { accept: 'application/json', ...(acc ? { authorization: 'Bearer ' + acc.token } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    r = await fetch(base + path, { method, credentials: 'omit', cache: 'no-store', headers: { accept: 'application/json', authorization: 'Bearer ' + acc.token, ...await signed(method, path), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch (e) { throw new Refused(Tx('SayMenchCouldNotBeReachedCheckYourConnectionAnd6suf', "{Mench} could not be reached. Check your connection and try again."), 0); }
   let data = null; try { data = await r.json(); } catch (e) { /* not JSON */ }
-  if (r.status === 401 && data && data.connect) { await chrome.storage.local.remove(['token', 'member']); chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {}); }
+  if (r.status === 401 && data && data.clock && !again) { late = Number(data.clock) - Date.now(); return api(path, { method, body }, true); }      // a clock that is wrong: asked once more by Mench's
+  if (r.status === 401 && data && data.connect) { await chrome.storage.local.remove(['token', 'member', 'vault']); chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {}); }
   if (!r.ok || (data && data.ok === false)) throw new Refused((data && data.error) || Tx('SayMenchDidNotAnswer9ovi', "{Mench} did not answer ({})", r.status), r.status, data);
   return data;
 }

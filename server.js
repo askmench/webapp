@@ -397,7 +397,7 @@ async function orderSave(site, me, body) {
 // that could not do its work says why ("Not done: …"). A loop its member paused (a link of the hidden type @LoopPaused at the
 // intent, voided to resume) is passed over when its time comes.
 const loops = require('./apps/3904406');
-const { vaultList, vaultDo } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q });      // Credentials: kept, opened, changed
+const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q, told: (...x) => toldOfSafety(...x) });      // Credentials: kept as their member locked them
 // ---- pins in the left menu ----
 // A member pins any entity, or any intent they can read, in their own left menu. An entity is shown by its name with the number
 // of intents it wrote; an intent by its hashtag alone, with the number of intents in the tree it leads to (itself counted). A pin
@@ -3212,9 +3212,14 @@ async function connectAsk(req, site, me, word) {
 // snapped to see what Mench holds that it speaks of
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, webPages, shut: fileShut, apiMay,
   keys: () => keys(),
-  vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body) },
+  vault: { list: me => sealed(me), act: (site, me, body) => sealedDo(site, me, body) }, told: (...x) => toldOfSafety(...x),
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
+// What might be somebody else's doing in a member's name is told to them by email the moment it happens
+function toldOfSafety(site, me, what, name) {
+  (async () => { const m = require('./apps/7722704').letterOf(what, { name, link: hostOf(site) + await pathOf('ChromeExtension') }), no = m && await writeTo(me.id, { kind: 'safety', ...m, site }); if (no) console.log('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + reach.WHY[no]); })()
+    .catch(e => console.error('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + quiet(e)));
+}
 /* ---------- the doors: what is written through each address (POST), and who may go through it ----------
    By whom they open to:
      anyone    whoever asks: what stands behind it sees for itself who that is
@@ -3880,7 +3885,9 @@ const serve = async (req, res) => {
     json(res, 500, req.method === 'POST' ? { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") } : { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }
 };
-const answer = (req, res) => reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res));
+// The passkey of a member's vault belongs to the address vault.<this site> (apps/5840354.md): no page is ever shown there, since one that was could ask for it
+const atVault = req => String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().startsWith('vault.');
+const answer = (req, res) => atVault(req) ? void res.writeHead(404).end() : reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res));
 // Its port is opened once, and last: when the start is done and what everybody asks for is in memory (warmUp), when a start could not be
 // done (it says so, and is tried again), or after three quarters of a minute whatever happened
 let doors = null;

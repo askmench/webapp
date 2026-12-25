@@ -16,10 +16,9 @@
 //                          the member, keeps a fingerprint of it (as an API key's does, apiv1.js), and Disconnect voids it.
 //                          It opens /api/ext/ alone. It is not an API key: no other address of the site reads it, and an
 //                          API key never opens these.
-//   the vault              The member's own credentials vault (vault.js), as the Credentials app opens it, for the member
-//                          who connected the browser: the list without a password, one password opened when it is filled
-//                          in or compared with a typed one, and a credential added or changed. Which site a password is
-//                          for, and whether a typed one is kept already, is told in the browser (extension/site.js):
+//   the vault              The member's own (apps/5840354.keep.js), handed over as they locked it and taken back the same way:
+//                          it is opened in the browser alone. Which site a password is for, and whether a typed one is kept
+//                          already, is told there too (extension/site.js):
 //   a page                 The search the site has, for the words a page is about, and the page itself as an entity: an entity
 //                          under @WebPages whose description opens with the page's address, written once per address.
 const together = require('../together');
@@ -66,8 +65,22 @@ const version = () => { try { return JSON.parse(fs.readFileSync(path.join(FOLDER
 let calls = null;
 const textsOf = () => calls || (calls = new Map(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => [c.handle, c.text]))));
 
+// What a member is told by email the moment it happens, since it might be somebody else's doing: a browser connected as them, a lock on their
+// vault, a new way to open it, a vault begun anew. { subject, text }
+function letterOf(what, { name = '', link = '' } = {}) {
+  const says = { browser: () => [Sx('SayABrowserWasConnectedToYourMench1ium', "A browser was connected to your {Mench}"), Sx('SayWasConnectedToYourMenchJustNowMenchForChrome30lh', "{} was connected to your {Mench} just now. {Mench for Chrome} acts as you there: it searches, adds pages, and holds your {vault}, which it opens only with your passkey or your recovery code.", name),
+      Sx('SayIfThisWasNotYouDisconnectItHere8zh6', "If this was not you, disconnect it here: {}", link)],
+    lock: () => [Sx('SayOnlyYouCanOpenYourVaultNow', "Only you can open your {vault} now"), Sx('SayYourVaultWasLockedWithAKeyOfYourOwnJustNowIt2g79', "Your {vault} was locked with a key of your own just now. It opens with your passkey or the recovery code you printed, and for nobody else, {Mench} included."),
+      Sx('SayKeepTheCodeSomewhereSafeIfEveryComputerAndTh2723', "Keep the code somewhere safe. If every computer and the code are lost, nobody can open the {vault} again.")],
+    way: () => [Sx('SayYourVaultOpensInANewWay', "Your {vault} opens in a new way"), name ? Sx('SayWasAddedAsAWayToOpenYourVaultThatTakesSomebo7288', "{} was added as a way to open your {vault}. That takes somebody who had it open already.", name) : Sx('SayYourVaultHasANewRecoveryCodeTheOneBeforeOpen241h', "Your {vault} has a new recovery code. The one before opens nothing any more."),
+      Sx('SayIfThisWasNotYouOpenMenchForChromeTakeThatWay33zu', "If this was not you, open {Mench for Chrome}, take that way back, and disconnect the browser here: {}", link)],
+    again: () => [Sx('SayYourVaultWasBegunAnew', "Your {vault} was begun anew"), Sx('SayEveryCredentialInItWasRemovedWithEveryWayToO434v', "Every {credential} in it was removed, with every way to open it, since it could not be opened any more."), Sx('SayIfThisWasNotYouDisconnectTheBrowserHere4486', "If this was not you, disconnect the browser here: {}", link)] }[what];
+  if (!says) return null; const [subject, ...lines] = says();
+  return { subject, text: lines.join('\n\n') };
+}
+
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {} } = d;
+  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
   // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
@@ -83,6 +96,19 @@ module.exports = function browserExt(d) {
     if (counts.size > 20000) counts.clear();
     const n = had && had.slot === slot ? had.n : 0; if (n >= most) return false; counts.set(key, { slot, n: n + 1 }); return true; };
 
+  // ---- a question signed by the browser it comes from ----
+  // A browser signs each with a key it made when it was connected and cannot hand out (extension/shared.js): the address, the moment and a word
+  // used once. So its key on Mench, copied to another computer, opens nothing there. One connected before that signs nothing, and its vault stays shut.
+  const signerOf = text => { try { const k = crypto.createPublicKey({ key: Buffer.from(String(text || ''), 'base64url'), format: 'der', type: 'spki' }); return k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails.namedCurve === 'prime256v1' ? k : null; } catch (e) { return null; } };
+  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, NEAR = 120000, usedOnce = new Map();      // the words used, until their moment is long gone
+  function signs(who, req) {
+    const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > NEAR) return 'clock';
+    const word = who.link + '.' + m[2]; if (usedOnce.has(word)) return 'none';
+    if (!crypto.verify('sha256', Buffer.from(req.method + ' ' + req.url + '\n' + m[1] + '\n' + m[2]), { key: who.signer, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[3], 'base64url'))) return 'none';
+    if (usedOnce.size > 20000) for (const [w, at] of usedOnce) if (now - at > 2 * NEAR) usedOnce.delete(w);
+    usedOnce.set(word, now); return '';
+  }
+
   // ---- the browser connections ----
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
@@ -95,11 +121,12 @@ module.exports = function browserExt(d) {
     if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
     if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MOST));
+    const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
     const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_num => $5, p_value => $6) AS id`,
-      [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4) })]);
+      [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4), ...(signer ? { k: String(body.signer) } : {}) })]);
     memo.delete(dd); moved();
-    log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')');
+    log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')'); told(site, me, 'browser', name);
     return { ok: true, token, id: String(id), name, member: { handle: me.handle, name: me.name || '', cover: me.cover || '' } };
   }
   async function drop(site, me, id) {
@@ -124,7 +151,7 @@ module.exports = function browserExt(d) {
       if (v && v.d.length === dd.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(dd))) {
         const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [r.member]);
         if (!u) break;
-        const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(r.id) }, link: String(r.id), at: Date.now() };
+        const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(r.id) }, link: String(r.id), signer: signerOf(v.k), at: Date.now() };
         memo.set(dd, out); return out;
       }
     }
@@ -178,7 +205,7 @@ module.exports = function browserExt(d) {
     const fail = e => { if (e instanceof Say) return json(res, 400, { ok: false, error: e.message }); if (e && e.status) return json(res, e.status, { ok: false, error: e.say }); throw e; };
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
-      const body = post ? await readJson(req, sub === 'entities' ? 60000 : 20000) : {};
+      const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'entities' ? 60000 : 20000) : {};
       if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says() });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
@@ -190,22 +217,17 @@ module.exports = function browserExt(d) {
       }
       const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || '')), who = m ? await owner(m[1]) : null;
       if (!who) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from {Mench}"), connect: true });
-      const x = who.member;
+      const x = who.member, off = who.signer ? signs(who, req) : '';
+      if (off) return json(res, 401, { ok: false, error: Sx('SayThisDidNotComeFromTheBrowserThatWasConnected', "This did not come from the browser that was connected"), ...(off === 'clock' ? { clock: Date.now() } : { connect: !req.headers['x-mench-signed'] }) });
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
       const wait = apiMay('ext:' + who.link, SEARCHES_A_MINUTE);
       if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
       reader.enterWith({ me: asReader(x) });                                          // a limited intent opens for its member alone, as on the site
       if (enterApp) await enterApp();                                                 // what a browser writes is the doing of Mench for Chrome
       if (sub === 'me' && !post) return json(res, 200, await about(x));
-      if (sub === 'vault' && !post) return json(res, 200, await vault.list(x));
-      if (sub === 'vault' && post) {
-        const one = body.add && !Array.isArray(body.add) ? [body.add] : body.add;
-        if (Array.isArray(one) && one.length > 1) throw new Say(Sx('SayAddOneCredentialAtATimeFromABrowser', "Add one {credential} at a time from a browser"));
-        const ask = body.reveal ? { reveal: body.reveal } : one ? { add: one } : body.edit ? { edit: body.edit, ...Object.fromEntries(['title', 'url', 'username', 'password', 'notes'].filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) } : null;
-        if (!ask) return json(res, 400, { ok: false, error: Sx('SayNothingWasAsked', "Nothing was asked") });
-        const r = await vault.act(site, x, ask);
-        if (body.reveal) return json(res, 200, r);
-        return json(res, 200, { ok: true, added: r.added, same: r.same, total: r.total, rows: r.rows });
+      if (sub === 'vault') {                                                          // as its member locked it (extension/vault.js), and never opened here (./5840354.keep.js)
+        if (!who.signer || (!post && u.searchParams.get('lock') !== '2')) return json(res, 400, { ok: false, error: Sx('SayYourVaultHasALockNowThatOnlyYouOpenGetTheNew4p1u', "Your {vault} has a lock now that only you open. Get the newest {Mench for Chrome} and connect this browser again"), again: true });
+        return json(res, 200, post ? await vault.act(site, x, body) : await vault.list(x));
       }
       if (sub === 'search' && !post) return json(res, 200, await search(site, x, u.searchParams.get('q')));
       if (sub === 'page' && post) return json(res, 200, await page(site, x, body));
@@ -222,7 +244,7 @@ module.exports = function browserExt(d) {
     const own = await says(), [app] = await q(`SELECT name FROM mench.entities WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
-    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your {Mench} passwords where you sign in, any page snapped to see what {Mench} holds of it, any page or selection saved to your {context}").slice(0, 132);      // (as long as Chrome takes)
+    manifest.description = Sx('SayYourPasswordsWhereYouSignInLockedSoOnlyYouCa609k', "Your passwords where you sign in, locked so only you can open them. Any page snapped to see what {Mench} holds of it, or saved to it.").slice(0, 132);      // (as long as Chrome takes)
     manifest.short_name = manifest.action.default_title = Sx('SayMench', "{Mench}");
     manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to {Mench}");
     const given = { 'defaults.json': { server: origin }, 'words.json': own, 'manifest.json': manifest }, key = JSON.stringify([origin, own, manifest]);
@@ -237,4 +259,4 @@ module.exports = function browserExt(d) {
 
   return { handle, list, make, drop, owner, entities, page, search, about, download, version };
 };
-Object.assign(module.exports, { zip, crc32, extensionFiles, TOKEN });
+Object.assign(module.exports, { letterOf, zip, crc32, extensionFiles, TOKEN });
