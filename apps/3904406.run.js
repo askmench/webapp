@@ -12,6 +12,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   claims, core, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
   pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
+  const codeCheck = require('./3904406.codecheck')({ q });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop says why: `skill` (an instruction the site works by, about
   // loops), `model` (an AI model wrote it)
@@ -200,7 +201,8 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     ['PayrollNextPeriod', (site, me, loop, refs) => payroll.loopRun(site, me, loop, refs), () => Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")],      // the period that has begun, for each space its writer runs (apps/7687070.js)
     ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
     ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
-    ['NewEmoji', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")]
+    ['NewEmoji', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
+    ['CodeCheck', (site, me, loop) => codeCheck.loopRun(loop), () => Sx('SayTheReportOfTheCodeCheckWasNotReadItDidNotWor6zsf', "the report of the code check was not read: it did not work this time")]      // what the daily code check reported (apps/3904406.codecheck.js)
   ];
   // Unicode's list of today, and what is new in it (emoji.js)
   async function newEmojiRun(site, me) {

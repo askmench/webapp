@@ -32,7 +32,9 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'NewEmoji', name: 'New Emojis', cover: 'far fa-face-smile', bio: 'Reference @NewEmoji in {a loop}: each run reads the list of Unicode, who decide which emojis there are, and adds every one {Mench} does not hold yet, under its group, with its name and the words it is found by.', under: [['Loops', 8]] },
-    { handle: 'PeopleTabs', name: 'People tabs', cover: 'far fa-table-columns', bio: 'The tabs of {People}: a kind of person each. The app opens on the first.', under: [['PeopleMenus', 5]], named: 'People' }
+    { handle: 'PeopleTabs', name: 'People tabs', cover: 'far fa-table-columns', bio: 'The tabs of {People}: a kind of person each. The app opens on the first.', under: [['PeopleMenus', 5]], named: 'People' },
+    { handle: 'CodeCheck', name: 'Code Check', cover: 'far fa-code-compare', under: [['Loops', 5]],
+      bio: 'Reference @CodeCheck in {a loop}, followed by the address of a report, and each run logs what the daily check of the code did: each change with its commit, what was left to decide, and whether it ran at all. The check is made outside the server, by {an AI model} that reads the code against the {ledger}, moves onto the {ledger} what the code holds itself, and makes the code smaller.' }
   ],
   /** @type {any[][]} */ links: [
     ['PeopleTabs', 'TeamUsers', 1], ['PeopleTabs', 'HomeOwners', 2], ['PeopleTabs', 'Vendors', 3], ['PeopleTabs', 'PhoneBook', 4], ['PeopleTabs', 'Guests', 5]
@@ -48,7 +50,9 @@ module.exports = {
       title: 'Keep the types of {link} few, so each of them keeps its meaning', when: 'Whenever something new has to be kept.',
       words: 'A type of {link} says how two things are connected. A new one is added only where none of those there are can say it, and only @@Shervin adds one, by hand: the database refuses it from anybody else.\nWhat {a link} is about is said by what it names: a field with its value, the {intent} it answers, the {entity} it stands under. What other {links} say already is not written again: the newest {message} of a {conversation} is the reply with the latest moment, and a private reply is a reply that only some may read.\nShervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."' }
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: [
-    { key: 'NewEmojiEveryDay', title: 'Import new emojis', words: '@@Loops 40 10 * * *\n@@NewEmoji\n\nKeep every emoji on {Mench}, each {an entity} of its own, and look every day for new ones.' }
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'NewEmojiEveryDay', title: 'Import new emojis', words: '@@Loops 40 10 * * *\n@@NewEmoji\n\nKeep every emoji on {Mench}, each {an entity} of its own, and look every day for new ones.' },
+    { key: 'CheckTheCodeEveryDay', by: '', title: 'Check the code every day, so that nothing {Mench} does lives only in the code',
+      words: 'Everything {Mench} does is written to its database and read from it, as {intents} and {entities}, and the code holds no logical content that is not recorded there.\nShervin, 25 December 2026: "Anything that\'s a variable or an object should be recorded as an entity, and anything that\'s a message, a note, a description, a command, or a prompt should be recorded as an intent. If it\'s not, it should be done so and transformed."\nEach run logs what the check changed in the code, each change with its commit, and what was left for @@Shervin to decide.\n\n@@Loops 0 14 * * *\n@@CodeCheck https://raw.githubusercontent.com/askmench/webapp/code-check-log/runs.json' }
   ]
 };
