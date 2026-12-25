@@ -34,11 +34,10 @@ function homesOf(listings, links) {
 /* Homes that look like one and are not mapped to one another yet: [{ homes, sure }]. One closes while the other is booked, and they are of one size or have one
    price (`sure`), or close with all the same others. A whole house closes with each of its rooms too, but is not of their size, and its rooms do not close
    one another */
-function alike(homes, links) {
-  const by = new Map(homes.flat().map(l => [l.id, l])), near = new Map(), two = (a, b) => Math.min(a, b) + ' ' + Math.max(a, b), of = kind => links.filter(l => l.kind === kind && by.has(l.a) && by.has(l.b)), priced = new Set(of('MirrorPricing').map(l => two(l.a, l.b)));
-  const pairs = [...new Map(of('CalendarSync').map(l => [two(l.a, l.b), [l.a, l.b]])).values()];
+function alike(homes, links, price = pricesOf(links.filter(l => l.kind === 'MirrorPricing'))) {
+  const by = new Map(homes.flat().map(l => [l.id, l])), near = new Map(), pairs = [...new Map(links.filter(l => l.kind === 'CalendarSync' && by.has(l.a) && by.has(l.b)).map(l => [Math.min(l.a, l.b) + ' ' + Math.max(l.a, l.b), [l.a, l.b]])).values()];
   for (const [a, b] of pairs) for (const [x, y] of [[a, b], [b, a]]) near.set(x, (near.get(x) || new Set([x])).add(y));
-  const size = l => l.beds !== null && l.baths !== null ? l.beds + '/' + l.baths : l.id, same = (a, b) => size(by.get(a)) === size(by.get(b)) || priced.has(two(a, b)), twins = (a, b) => near.get(a).size === near.get(b).size && [...near.get(a)].every(x => near.get(b).has(x));
+  const size = l => l.beds !== null && l.baths !== null ? l.beds + '/' + l.baths : l.id, same = (a, b) => size(by.get(a)) === size(by.get(b)) || !!price(a, b), twins = (a, b) => near.get(a).size === near.get(b).size && [...near.get(a)].every(x => near.get(b).has(x));
   const mapped = homes.flatMap(home => home.slice(1).map(l => ({ a: home[0].id, b: l.id }))), was = joined(mapped), like = pairs.filter(([a, b]) => was(a) !== was(b) && (same(a, b) || twins(a, b))).map(([a, b]) => ({ a, b }));
   const now = joined([...mapped, ...like]), out = new Map();
   for (const home of homes) { const k = now(home[0].id); out.set(k, [...(out.get(k) || []), home]); }
@@ -46,21 +45,28 @@ function alike(homes, links) {
 }
 /* Every two listings with a link between them, a line: { a, b, price, unit, calendar }, the one that leads the other first, else by name, and the lines by name.
    Of each kind there is, `by`: who wrote it; and `way`: '>' where a leads b, '<' where b leads a, '=' where each does. `is` finds a listing by its id, `of` what
-   it is one rental unit with: two of one unit are so whichever of its other listings joins them */
-function pairsOf(links, is, of) {
+   it is one rental unit with: two of one unit are so whichever of its other listings joins them; and `price` whether two have one price through others */
+function pairsOf(links, is, of, price = () => null) {
   const lines = new Map(); for (const l of links) { const key = Math.min(l.a, l.b) + ' ' + Math.max(l.a, l.b); lines.set(key, [...(lines.get(key) || []), l]); }
   return [...lines.values()].map(all => {
     const leads = kind => { const from = new Set(all.filter(l => l.kind === kind).map(l => l.a)); return from.size === 1 ? [...from][0] : 0; }, ends = [all[0].a, all[0].b].sort((x, y) => titles(is(x).t, is(y).t));
     const a = leads('MirrorPricing') || leads('CalendarSync') || ends[0], line = { a, b: ends.find(id => id !== a), ...(of(ends[0]) === of(ends[1]) ? { unit: { by: [] } } : {}) };
     for (const [kind, k] of Object.entries(KINDS)) { const those = all.filter(l => l.kind === kind); if (those.length) line[k] = { way: those.every(l => l.a === a) ? '>' : those.every(l => l.b === a) ? '<' : '=', by: [...new Set(those.map(l => l.by))] }; }
+    const through = line.price ? null : price(line.a, line.b); if (through) line.price = through;
     return line;
   }).sort((x, y) => titles(is(x.a).t, is(y.a).t) || titles(is(x.b).t, is(y.b).t));
+}
+/* Whether two listings have one price, by a link of their own or through others: { way, by, of: [the two the prices are linked at], through: the one they come from },
+   or null. A unit has the prices of its multi-unit (`over`), and the ones mapped to one listing all have its prices: way '=' where neither of the two is it */
+function pricesOf(priced, over = new Map()) {
+  const lead = new Map(priced.map(l => [l.b, l])), any = new Set(priced.flatMap(l => [l.a, l.b])), at = x => any.has(x) ? x : any.has(over.get(x)) ? over.get(x) : 0, from = x => lead.has(x) ? lead.get(x).a : x;
+  return (a, b) => { const x = at(a), y = at(b), z = x && from(x); if (!x || !y || x === y || z !== from(y)) return null; return { way: z === x ? '>' : z === y ? '<' : '=', by: [...new Set([x, y].filter(i => lead.has(i)).map(i => lead.get(i).by))], of: [x, y], through: z }; };
 }
 
 module.exports = ({ q, pool, pub, portfolio, born }) => {
   const unitId = async () => N(await born.idOf(q, 'SameRentalUnit').catch(() => 0)) || 0;
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  const linesOf = got => { const at = new Map([...got.listings, ...got.ends].map(l => [l.id, l])); return pairsOf(got.links, id => at.get(id), joined(got.same)); };
+  const linesOf = (got, price = pricesOf(got.priced, got.over)) => { const at = new Map([...got.listings, ...got.ends].map(l => [l.id, l])); return pairsOf(got.links, id => at.get(id), joined(got.same), price); };
 
   // What the tab shows: every two listings that are linked (`pairs`); the listings, `can` where one may be mapped; the rental units listed more than once
   // (`homes`), and the ones that look like one (`alike`); and who wrote the links (`by`), which a line names by their place in it
@@ -69,11 +75,11 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     if (!(await unitId())) return { ok: true, ready: false };
     const got = await portfolio.linked(me); if (!got) return { ok: true, ready: true, loading: true };
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, listings: [], pairs: [], homes: [], alike: [], by: [] };
-    const lines = linesOf(got), at = new Map([...got.listings, ...got.ends].map(l => [l.id, l])), can = new Set(got.listings.filter(l => !l.multi).map(l => l.id)), told = new Set([...can, ...lines.flatMap(x => [x.a, x.b])]), who = [...got.by.keys()];
-    const says = l => ({ h: l.h, t: l.t, up: (at.get(l.up) || {}).t || '', pic: l.pic, where: l.where, beds: l.beds, baths: l.baths, guests: l.guests, inactive: l.inactive, multi: l.multi, off: l.off, can: can.has(l.id) || undefined }), of = x => x && { ...x, by: x.by.map(id => who.indexOf(id)) };
+    const price = pricesOf(got.priced, got.over), lines = linesOf(got, price), at = new Map([...got.listings, ...got.ends].map(l => [l.id, l])), can = new Set(got.listings.filter(l => !l.multi).map(l => l.id)), told = new Set([...can, ...lines.flatMap(x => [x.a, x.b])]), who = [...got.by.keys()];
+    const says = l => ({ h: l.h, t: l.t, up: (at.get(l.up) || {}).t || '', pic: l.pic, where: l.where, beds: l.beds, baths: l.baths, guests: l.guests, inactive: l.inactive, multi: l.multi, off: l.off, can: can.has(l.id) || undefined }), of = x => x && { ...x, by: x.by.map(id => who.indexOf(id)), ...(x.through ? { of: x.of.map(got.called), through: got.called(x.through) } : {}) };
     const homes = homesOf(got.listings, got.same), hs = list => list.map(l => l.h);
     return { ok: true, ready: true, may: true, listings: [...at.values()].filter(l => told.has(l.id)).sort((x, y) => titles(x.t, y.t)).map(says), pairs: lines.map(x => ({ a: at.get(x.a).h, b: at.get(x.b).h, price: of(x.price), unit: of(x.unit), calendar: of(x.calendar) })),
-      homes: homes.filter(home => home.length > 1).map(hs), alike: alike(homes, got.links).map(x => ({ of: hs(x.homes.flat()), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
+      homes: homes.filter(home => home.length > 1).map(hs), alike: alike(homes, got.links, price).map(x => ({ of: hs(x.homes.flat()), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
   }
   // The number beside the tab: how many pairs of listings are linked. null while the listings are still being read
   async function count(me) { if (me.viaKey) return 0; const got = await portfolio.linked(me, { wait: 3000 }); return got ? linesOf(got).length : null; }
@@ -104,4 +110,4 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   }
   return { page, count, act };
 };
-Object.assign(module.exports, { homesOf, alike, pairsOf });
+Object.assign(module.exports, { homesOf, alike, pairsOf, pricesOf });

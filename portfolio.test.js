@@ -117,7 +117,7 @@ function make() {
     const p = ledger(), got = await p.linked(ME), says = got.links.map(l => [l.kind, l.a, l.b, l.by]);
     assert.deepStrictEqual(says, [['SameRentalUnit', 101, 102, 1], ['MirrorPricing', 101, 102, 11], ['CalendarSync', 102, 101, 11], ['CalendarSync', 101, 102, 11], ['CalendarSync', 103, 104, 11], ['CalendarSync', 106, 105, 1]], 'not from whoever does not read both, nor from a connection another took the place of');
     assert.deepStrictEqual(got.same.map(l => [l.a, l.b]), [[101, 102]]); assert.deepStrictEqual(got.ends.map(l => [l.id, l.t, l.off]), [[106, 'Theirs', undefined]], 'the listing at the other end, though it is not theirs to change');
-    assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'ends', 'links', 'listings', 'same']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
+    assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'same']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
     assert.deepStrictEqual((await p.payouts(ME, [500])).same.map(l => [l.a, l.b]), [[101, 102]], 'and Direct Rentals which are one rental unit');
     const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
   });

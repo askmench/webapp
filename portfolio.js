@@ -1906,12 +1906,14 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { ...said, links, stays };
   }
   /* For Mapping (apps/3900242.js): those listings; `links`, everything that ties one of them to another listing, whoever wrote it; `ends`, the listings at the
-     other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member */
+     other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member. A unit has the
+     prices of its multi-unit: so `priced`, every link of a price there is, `over`, the multi-unit of each of these listings, and `called`, what a listing is called */
   async function linked(me, { wait } = {}) {
-    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], ends: [], by: new Map() };
-    const { st, r, live, mine, ...said } = got, links = (await joinsOf(r, st, ['MirrorPricing', 'SameRentalUnit', 'CalendarSync'])).filter(l => (mine.has(l.a) || mine.has(l.b)) && [l.a, l.b].every(id => !st.objs.get(id).gone));
-    const ends = [...new Set(links.flatMap(l => [l.a, l.b]))].filter(id => !mine.has(id)).map(id => ({ ...facts(st.objs.get(id)), up: 0, off: !live(id) || undefined })), who = await peopleById(links.map(l => l.by));
-    return { ...said, links, ends, by: new Map([...who].map(([id, u]) => [id, { ...u, app: (r.names.get(id) || {}).app || '' }])) };
+    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], ends: [], by: new Map(), priced: [], over: new Map(), called: () => '' };
+    const { st, r, live, mine, ...said } = got, at = id => st.objs.get(id), all = (await joinsOf(r, st, ['MirrorPricing', 'SameRentalUnit', 'CalendarSync'])).filter(l => [l.a, l.b].every(id => !at(id).gone)), links = all.filter(l => mine.has(l.a) || mine.has(l.b));
+    const told = [...new Set(links.flatMap(l => [l.a, l.b]))], ends = told.filter(id => !mine.has(id)).map(id => ({ ...facts(at(id)), up: 0, off: !live(id) || undefined })), who = await peopleById(all.map(l => l.by));
+    return { ...said, links, ends, by: new Map([...who].map(([id, u]) => [id, { ...u, app: (r.names.get(id) || {}).app || '' }])), priced: all.filter(l => l.kind === 'MirrorPricing'),
+      over: new Map(told.flatMap(id => { const p = parentOf(st, at(id)); return p ? [[id, p.id]] : []; })), called: id => titleOf(at(id)) || '@' + at(id).handle };
   }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // what was read of who reads which connections, forgotten when a space changes (apps/3900164.js tells)
