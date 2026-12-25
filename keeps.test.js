@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 class Say extends Error {} class Refuse extends Error {}
-const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4 };
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5 };
 // a stand-in ledger: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
@@ -36,6 +36,12 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).chains, 0);
     assert.strictEqual((await w.at.of(ME)).blind, true); assert.strictEqual((await w.at.of(OTHER)).blind, undefined, 'each for themselves');
     await w.at.keep(SITE, ME, 'blind', false); assert.deepStrictEqual([(await w.at.of(ME)).blind, w.live().length], [undefined, 0]);
+  });
+  await test('what Multi Calendar is narrowed to is kept by the entities of its tags, and its first view leaves no link', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'calendar', { pms: '', listed: 'unlisted', tags: [411, 412, 411, 'x', -3] });
+    assert.strictEqual(w.live()[0].value, 'pms= listed=unlisted tags=411,412'); assert.deepStrictEqual((await w.at.of(ME)).calendar, { pms: '', listed: 'unlisted', tags: [411, 412] });
+    await w.at.keep(SITE, ME, 'calendar', { pms: 'inactive', listed: 'elsewhere' }); assert.deepStrictEqual((await w.at.of(ME)).calendar, { pms: 'inactive', listed: '', tags: [] });
+    await w.at.keep(SITE, ME, 'calendar', { pms: 'active', listed: '', tags: [] }); assert.deepStrictEqual([(await w.at.of(ME)).calendar, w.live().length], [undefined, 0]);
   });
   await test('the phone for calls is the one called with last, else the one in the profile, and never comes with the page', async () => {
     const w = world(); assert.strictEqual((await w.at.phone(ME)).phone, '+16045550100');

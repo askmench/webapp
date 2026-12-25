@@ -7,6 +7,8 @@
      widths   @SecondMenuWidth    how wide the second menu of an app is, in pixels: "tasks=260 messages=320"
      emoji    @RecentEmoji        the emoji they put in their intents last, the newest first
      blind    @ArenaNamesHidden   Model Arena keeps back who wrote each answer until the best is picked: the link is there, or it is not
+     calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
+                                  their entities. None is its first view, the listings their PMS keeps active
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone is told to its member
@@ -19,6 +21,9 @@ const N = Number, INCLUDE = 4230, VOID = 44395, WIDE = ['tasks', 'messages'];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
 
+// what Multi Calendar is narrowed to, as the page has it
+const narrowed = v => { const m = Object.fromEntries(String(v || '').split(' ').map(x => x.split('='))); return { pms: m.pms ?? 'active', listed: m.listed || '', tags: String(m.tags || '').split(',').map(N).filter(Boolean) }; };
+
 /**
  * read: a value as the page has it. write: what the member gave, as a value ('' is a link with none), or null for no link at all
  * @type {Record<string, { born: string, read: (value: string) => any, write: (given: any, had: string, tidy: (v: any) => string) => string | null }>}
@@ -30,6 +35,9 @@ const KEEPS = {
     return WIDE.filter(k => now[k]).map(k => k + '=' + now[k]).join(' ') || null; } },
   emoji: { born: 'RecentEmoji', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(isEmoji))].slice(0, 24).join(' ') || null },
   blind: { born: 'ArenaNamesHidden', read: () => true, write: given => given ? '' : null },
+  calendar: { born: 'MultiCalendarKept', read: narrowed, write: given => {
+    const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
+    return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },
   phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null }
 };
 const SHUT = ['phone'];                                       // told when it is asked for, and never with the page
@@ -42,7 +50,7 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
   const HAD = `FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`;
   const fields = async () => { const at = await idsOf(q, Object.values(KEEPS).map(k => k.born)); return new Map(Object.entries(KEEPS).map(([what, k]) => [what, N(at[k.born.toLowerCase()]) || 0])); };
 
-  /** All that this member keeps, but what is told only when asked for: { widths, emoji, blind } */
+  /** All that this member keeps, but what is told only when asked for: { widths, emoji, blind, calendar } */
   async function of(me) {
     const at = await fields(), out = {}; if (!me) return out;
     const rows = await q(`SELECT entity_in, value ${HAD}`, [[...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), N(me.id)]);

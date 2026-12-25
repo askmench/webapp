@@ -24,7 +24,7 @@ const FIELDS = {
     'FullName FirstName LastName OtherEmails OtherPhones Company JobTitle Nationality PreferredContact Hometown Gender MaritalStatus GoodToKnow Allergies ' +
     'DietaryPreferences Interests ReturningGuest MarketingConsent BusinessName BusinessType Title Listed CheckInTime CheckOutTime Summary Space GuestAccess Neighborhood ' +
     'Transit ListingNotes HouseRules GuestInteraction CheckInInstructions CleaningInstructions CancellationPolicy Pictures BookingLink PriceSync PricingGroup ' +
-    'PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseHolder BookingLicenseExempt AirbnbRegistration ConfirmationCode ' +
+    'PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseHolder BookingLicenseExempt AirbnbRegistration CalendarBlocks ConfirmationCode ' +
     'Source GuestName CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode FullyPaid TaskTitle ' +
     'TaskStatus TaskType TaskNumber ConversationStatus ConversationID ReplyFolder ReplyType NumberType NumberCan NumberStatus TextsGoTo CallsGoTo VerifiedName ' +
     'QualityRating ViaNumber WhatsAppUser ServiceType ServicePlan Region Runtime Repository Branch AutoDeploy About Visibility CodeLanguage ToolName ToolDoes',
@@ -64,7 +64,7 @@ const PROFILES = [
     'CleaningInstructions BasePrice WeekendPrice Currency CleaningFee SecurityDeposit ExtraPersonFee GuestsIncluded WeeklyFactor MonthlyFactor MinNights MaxNights ' +
     'CancellationPolicy Picture Pictures AirbnbLink BookingLink VrboLink ListingTags Amenities Channels CreatedAt MinPrice MaxPrice RecommendedBasePrice PriceSync ' +
     'PricesPushedAt PricesRefreshedAt PricingGroup PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseExpires ' +
-    'BookingLicenseHolder BookingLicenseExempt AirbnbRegistration DeletedAt').split(' ')],
+    'BookingLicenseHolder BookingLicenseExempt AirbnbRegistration CalendarBlocks DeletedAt').split(' ')],
   ['PMSComplexProfile', 'Title Nickname Tags'.split(' ')],
   ['PMSReservationProfile', ('ConfirmationCode ReservationStatus Channels Source GuestName CheckInDate CheckOutDate CheckIn CheckOut Nights GuestsCount Adults Children Infants Pets BookedAt ' +
     'ConfirmedAt CanceledAt CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode Currency ' +
@@ -122,6 +122,9 @@ const KINDS = {
   // records of `of` that its connection brought in. The kind `of` never writes these fields, nor takes them back.
   PMSLicenses: { as: 'part', of: 'Listings', one: () => Sx('SayLicense', "{License}"), keys: ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'],
     about: () => Sx('SayTheLicenseAListingCarriesInThePMSItsOwnLicen55uy', "The {license} {a listing} carries in the {PMS}: its own {license} number, what {Booking.com} was given, and where its registration stands with {Airbnb}.") },
+  // the nights a listing is blocked in the PMS's calendar without a booking of its own on it, and why: Multi Calendar draws them
+  PMSBlocks: { as: 'part', of: 'Listings', one: () => Sx('SayCalendarBlock8ee5', "{Calendar} Block"), keys: ['CalendarBlocks'],
+    about: () => Sx('SayTheNightsAListingIsBlockedInThePMSsCalendarW3qt8', "The nights {a listing} is blocked in the {PMS}'s {calendar} without {a reservation} of its own, and why.") },
   Complexes: { as: 'object', one: () => Sx('SayComplex', "{Complex}"), profiles: ['PMSComplexProfile'], title: ['Title', 'Nickname'], sub: ['Nickname'], rel: { Listings: { over: true } },
     about: () => Sx('SayABuildingOrAGroupOfListingsInAPMSItsNameIsSh0q5s', "A building or a group of {listings} in {a PMS}. Its name is shown to the {members} of the {connection} that brought it in.") },
   Guests: { as: 'object', one: () => Sx('SayGuest', "{Guest}"), people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
@@ -174,7 +177,7 @@ const KINDS = {
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
@@ -187,7 +190,7 @@ const choiceOf = new Map(CHOICES.map(([key, handle, how, prefix, about]) => [key
 const profileOf = new Map(PROFILES.map(([handle, fields]) => [handle, { handle, fields }]));
 // every field and choice a kind's profiles list, in order, once
 const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of profileOf.get(p).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
-// the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses on Listings)
+// the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses and PMSBlocks on Listings)
 const partKeys = kind => new Set(Object.values(KINDS).filter(k => k.as === 'part' && k.of === kind).flatMap(k => k.keys));
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }

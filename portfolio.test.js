@@ -56,6 +56,57 @@ function make() {
     assert.deepStrictEqual(await may(1), [11, 12], 'runs the space, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the space reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
+  // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
+  function ledger() {
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, INC = 4230;
+    const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
+    const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
+    for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
+    const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
+    const q = async (sql, args) => {
+      const inc = (list, x) => list.map(Number).includes(x);
+      if (/AS born, c\.id/.test(sql)) return args[0].includes('@genieactivated') ? [{ born: 'genieactivated', id: GENIE, live: true }] : [];
+      if (/max\(id\)/.test(sql)) return [{ id: 100 }];
+      if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
+      if (/u\.name FROM mench\.links l JOIN mench\.entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
+      if (/c\.time FROM mench\.links l JOIN mench\.chains c/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, time: '2026-12-01' }));
+      if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[3].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
+      if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
+      if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
+      if (/l\.creator, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
+      return [];
+    };
+    // two listings of one home, each blocked while the other is booked; a house of two rooms; one that is turned off; and one of a connection somebody else runs
+    put('Listings', 101, 'pFam', { Nickname: 'Home, family', Active: 'yes', Currency: 'CAD', CalendarBlocks: '2026-12-24 2027-01-02 owner r1 -' }, [411]);
+    put('Listings', 102, 'pPar', { Nickname: 'Home, party', Active: 'yes', Listed: 'no', Currency: 'CAD', CalendarBlocks: '* 2026-11-30 limit - -\n2026-12-24 2027-01-02 linked r1 pFam\n2026-12-28 2026-12-29 hand - - Painters in\n2027-01-10 * closed - -' }, [411, 412]);
+    put('Listings', 103, 'pHouse', { Nickname: 'House', Active: 'yes', Currency: 'CAD' }, [431]); put('Listings', 104, 'pRoom', { Nickname: 'Room 1', Active: 'yes', Currency: 'CAD' }, [432, 103]);
+    put('Listings', 105, 'pOff', { Nickname: 'Turned off', Active: 'no', Currency: 'CAD' }); put('Listings', 106, 'pTheirs', { Nickname: 'Theirs', Active: 'yes' }, [], 13);
+    const stay = (id, pms, a, z, pay, on, status = 421, by = 11) => put('Reservations', id, pms, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, Currency: 'CAD', ...(pay === null ? {} : { OwnerRevenue: pay }) }, [...on, status], by);
+    stay(201, 'r1', '2026-12-24', '2027-01-03', '900.5', [101]); stay(202, 'r2', '2026-12-05', '2026-12-07', '200', [103, 104]); stay(203, 'r3', '2026-12-31', '2027-02-02', null, [103]); stay(204, 'r4', '2026-12-06', '2026-12-09', '300', [101], 422); stay(205, 'r5', '2026-12-06', '2026-12-09', '300', [106], 421, 13);
+    for (const id of [101, 102, 103, 105, 106]) link(GENIE, id, { creator: 1 });
+    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(Object.entries(F)), choice: new Map(Object.entries(C)) }) };
+    return require('./portfolio')({ q, pool: null, engine, readable: async () => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }], Say: class extends Error {}, Refuse: class extends Error {} });
+  }
+  await test('Multi Calendar draws the nights a listing is blocked: which reservation of a linked listing blocks them, and never its own twice', async () => {
+    const r = await ledger().reservations(ME, { view: 'calendar', status: 'booked', every: true, from: '2026-12-20', days: '30' }), lane = t => r.lanes.find(l => l.t === t);
+    assert.deepStrictEqual(lane('Home, family').bars.map(b => [b.in, b.out]), [['2026-12-24', '2027-01-03']]); assert.deepStrictEqual(lane('Home, family').blocks, [], 'its own booking is its bar');
+    const [linked, hand, closed, ...more] = lane('Home, party').blocks; assert.deepStrictEqual(more, [], 'one that ended before these days is not among them');
+    assert.deepStrictEqual([linked.why, linked.a, linked.z, linked.of, linked.guest, linked.in, linked.out], ['linked', '2026-12-24', '2027-01-02', 'Home, family', 'Guest 201', '2026-12-24', '2027-01-03']); assert.ok(linked.stay && linked.oh);
+    assert.deepStrictEqual([hand.why, hand.note, hand.of], ['hand', 'Painters in', undefined]); assert.deepStrictEqual([closed.a, closed.z], ['2027-01-10', '']);
+  });
+  await test('each row of it says how it stands with its PMS and its tags, and a listing turned off there is given only where all are asked for', async () => {
+    const p = ledger(), all = await p.reservations(ME, { view: 'calendar', every: true, from: '2026-12-20', days: '14' }), row = t => all.lanes.find(l => l.t === t);
+    assert.deepStrictEqual(all.lanes.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Theirs', 'Turned off']); assert.deepStrictEqual([row('Turned off').inactive, row('Home, party').unlisted, row('House').inactive], [true, true, undefined]);
+    assert.deepStrictEqual(all.tags, [{ id: 412, name: 'Sea view' }, { id: 411, name: 'Zone: VA' }]); assert.deepStrictEqual(row('Home, party').tags, [411, 412]);
+    assert.ok(!(await p.reservations(ME, { view: 'calendar', from: '2026-12-20', days: '14' })).lanes.some(l => l.t === 'Turned off'));
+  });
+  await test('Direct Rentals is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
+    const p = ledger(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);
+    assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up], [103, true, 0]);
+    assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 103, 105]);
+    assert.strictEqual((await p.payouts({ id: 77 }, [500])).any, false, 'whoever only reads them runs nothing');
+  });
   // Genie AI: what it is told of a property and a stay, by who the guest is
   const G = require('./portfolio').genie, TODAY = '2026-12-16';
   const LF = { Title: 'Suite 201', City: 'Vancouver', CheckInTime: '16:00', CheckOutTime: '11:00', HouseRules: 'No smoking.', CheckInInstructions: 'The lockbox is by the side door.', ListingNotes: 'Owner is away until March', CleaningInstructions: 'Two sets of linen', BasePrice: '210' };

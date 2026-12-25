@@ -365,6 +365,31 @@ function stub(c, routes) {
     assert.strictEqual(g.pages.ListingCustomFields('659d56b5980cf70013aaeba3'), 'https://app.guesty.com/properties/659d56b5980cf70013aaeba3/custom-fields');      // where its custom fields are
   });
 
+  // A calendar as Guesty gives it the short way: the days, each with what holds it, and the blocks once
+  const calendar = (from, to, blocks, bare = {}) => { const days = []; for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const date = new Date(t).toISOString().slice(0, 10), on = Object.entries(blocks).filter(([, b]) => b.startDate.slice(0, 10) <= date && b.endDate.slice(0, 10) >= date);
+    days.push({ date, price: 100, blocks: Object.fromEntries([...on.map(([, b]) => [b.type, true]), ...Object.entries(bare).filter(([, at]) => at(date)).map(([k]) => [k, true])]), blockIds: on.map(([id]) => id) }); } return { days: { listingId: 'L1', startDate: from, endDate: to, calendar: days, blocks } }; };
+  await test('the nights a listing is blocked: a linked listing\'s booking with whose it is, a hand\'s with its note, and never its own bookings or what Guesty works out by itself', async () => {
+    const shape = guesty({}).kinds.find(k => k.born === 'PMSBlocks').shape, say = c => shape({ _id: 'L1', calendar: c }).fields.CalendarBlocks;
+    const got = say(calendar('2026-11-01', '2026-12-31', { A: { type: 'sr', startDate: '2026-12-24T00:00:00.000Z', endDate: '2027-01-02T00:00:00.000Z', reservationId: 'R1', reservation: { listingId: 'L2', guest: { fullName: 'Somebody' } } },
+      B: { type: 'm', startDate: '2026-12-02', endDate: '2026-12-03', note: ' Painters\n in ' }, C: { type: 'b', startDate: '2026-12-10', endDate: '2026-12-12', reservationId: 'R9' }, D: { type: 'sr', startDate: '2026-12-22', endDate: '2026-12-23', reservationId: 'R2', reservation: { listing: { _id: 'L1' } } },
+      E: { type: 'm', startDate: '2026-10-20', endDate: '2026-11-02' } }, { bw: () => true, an: d => d < '2026-11-04', a: () => true, abl: d => d >= '2026-12-15', pt: d => d === '2026-12-13' }));
+    assert.strictEqual(got, ['2026-10-20 2026-11-02 hand - -', '2026-12-02 2026-12-03 hand - - Painters in', '2026-12-13 2026-12-13 around - -', '2026-12-15 * limit - -', '2026-12-22 2026-12-23 linked R2 -', '2026-12-24 2027-01-02 linked R1 L2'].join('\n'));
+    assert.ok(!/Somebody/.test(got), 'who the guest is comes with the booking, not with the block');
+    assert.strictEqual(say({ calendar: [] }), undefined); assert.strictEqual(shape({ _id: 'L1', calendar: null }).fields.CalendarBlocks, undefined, 'a listing turned off has none'); assert.strictEqual(shape({ _id: 'L1', calendar: { something: 'else' } }), null, 'an answer that is no calendar takes nothing back');
+  });
+  await test('the calendars are read one request for each active listing, over whole months, and one that is refused is left as it was', async () => {
+    const c = clock(), s = stub(c, call => { const q = call.query; if (/\/calendar\//.test(call.path)) return /gone/.test(call.path) ? answer(404, {}) : answer(200, calendar(q.startDate, q.endDate, {}));
+      const rows = q.active === 'false' ? [{ _id: 'off', active: false }] : q.listed || q.pmsActive ? [{ _id: 'a', active: true }] : [{ _id: 'a', active: true }, { _id: 'gone', active: true }, { _id: 'b', active: true }]; return answer(200, { results: Number(q.skip) ? [] : rows, count: rows.length }); });
+    const g = guesty({ fetch: s.fetch, ...c }), k = g.kinds.find(x => x.born === 'PMSBlocks'), got = []; for await (const rows of k.pull(g.open({ lane: 'a', token: 'T' }), {})) got.push(...rows.map(k.shape));
+    assert.deepStrictEqual(got.map(r => r.id), ['a', 'b', 'off']); const asked = s.calls.filter(x => /\/calendar\//.test(x.path)); assert.strictEqual(asked.length, 3); assert.ok(asked.every(x => x.query.view === 'full' && /-01$/.test(x.query.startDate) && x.query.endDate > x.query.startDate));
+    const none = guesty({ fetch: stub(c, call => /\/calendar\//.test(call.path) ? answer(403, {}) : answer(200, { results: [{ _id: 'a', active: true }], count: 1 })).fetch, ...c }); await assert.rejects((async () => { for await (const x of none.kinds.find(y => y.born === 'PMSBlocks').pull(none.open({ lane: 'b', token: 'T' }), {})) void x; })(), e => e.kind === 'refused');
+  });
+  await test('a call about a booking names the calendars it moves: its unit\'s, its multi-unit\'s, and with each those it blocks', async () => {
+    const route = b => guesty({}).hooks.route(b).filter(x => x.born === 'PMSBlocks').map(x => [x.id, x.beside, x.wait > 0]);
+    assert.deepStrictEqual(route({ event: 'reservation.created.v2', data: { reservationId: 'r1', unitId: 'u1', unitTypeId: 'm1', lastStayListingId: 'u1', stay: [{ unitId: 'u1', unitTypeId: 'm1' }] } }), [['u1', true, true], ['m1', true, true]]);
+    assert.deepStrictEqual(route({ event: 'reservation.updated.v2', data: { reservationId: 'r1' } }), []); assert.deepStrictEqual(route({ event: 'guest-folio.updated', data: { reservationId: 'r1', unitId: 'u1' } }), [], 'money moves no night');
+  });
+
   await test('licenses are read in a few light requests, every listing once, active or not', async () => {
     const c = clock(), s = stub(c, call => { const q = call.query, rows = q.active === 'false' ? [{ _id: 'b', propertyLicenseNumber: '2' }, { _id: 'a' }] : q.active || q.listed || q.pmsActive ? [] : [{ _id: 'a', propertyLicenseNumber: '1' }];
       return answer(200, { results: Number(q.skip) ? [] : rows, count: rows.length }); });

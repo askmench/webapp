@@ -2955,8 +2955,8 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfcalnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; }
 .pfcalnav b { min-width: 180px; text-align: center; }
 .pfcalnav select.field { width: auto; padding: 6px 10px; }
-.pfcal { --pfday: 34px; overflow-x: auto; padding-bottom: 8px; }
-.pfch2, .pfcl { display: grid; grid-template-columns: 190px calc(var(--pfdays) * var(--pfday)); min-width: max-content; }
+.pfcal { --pfday: 34px; --pfname: 190px; position: relative; overflow-x: auto; padding-bottom: 8px; }
+.pfch2, .pfcl { display: grid; grid-template-columns: var(--pfname) calc(var(--pfdays) * var(--pfday)); min-width: max-content; }
 .pfcds { display: grid; grid-template-columns: repeat(var(--pfdays), var(--pfday)); }
 .pfcd { display: grid; padding: 4px 0; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .pfcd small { font-size: 10px; }
@@ -2968,8 +2968,8 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfctog { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .pfctog:hover { background: var(--soft); color: var(--ink); }
 .pfctog svg, .pfcall svg { width: 14px; height: 14px; }
-.pfcl.head .pfcn, .pfcl.head .pfcb { background-color: var(--soft); }
-.pfcl.head .pfcname b { font-weight: 700; }
+.pfcl.grp .pfcn, .pfcl.grp .pfcb { background-color: var(--soft); }
+.pfcl.grp .pfcname b { font-weight: 700; }
 .pfcl.kid .pfcn { padding-left: 40px; }
 .pfocc { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--pfdays), var(--pfday)); align-items: center; color: var(--muted); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
 .pfocc .full { color: var(--blue); font-weight: 700; }
@@ -2987,6 +2987,15 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfbar2.now:hover { background: color-mix(in srgb, var(--green) 30%, var(--bg)); }
 .pfbar2.past { background: color-mix(in srgb, var(--muted) 14%, var(--bg)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--muted) 60%, var(--bg)); color: var(--muted); }
 .pfbar2.past:hover { background: color-mix(in srgb, var(--muted) 22%, var(--bg)); }
+/* nights blocked with no stay of the listing's own: hatched, under the bars of the stays */
+.pfbar2.blk { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 24%, var(--bg)) 0 4px, color-mix(in srgb, var(--muted) 9%, var(--bg)) 4px 9px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 30%, var(--bg)); color: var(--ink); }
+.pfbar2.blk:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+.pfbar2.blk span { width: fit-content; max-width: calc(100% + 8px); padding: 0 4px; margin: 0 -4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 78%, transparent); }
+/* the present moment: a red line from the days at the top through the last row, in today's column as far along as the day is. The names pass over it */
+.pfnow { position: absolute; z-index: 1; top: 0; bottom: 8px; left: calc(var(--pfname) + var(--at) * var(--pfday)); width: 2px; margin-left: -1px; background: var(--red); pointer-events: none; }
+.pfnow[hidden] { display: none; }
+.pfnow i { position: absolute; top: 0; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: inherit; pointer-events: auto; }
+.fline.mcline { padding: 0 16px 4px; }
 .mckey { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 12px; }
 .mckey .pfbar2 { position: static; display: inline-flex; align-items: center; height: 24px; cursor: default; }
 .pfbar2 span { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -4838,6 +4847,48 @@ button.automore:hover { background: none; }
 .cftip[hidden] { display: none; }
 .cftip b { display: block; }
 .cftip small { display: block; color: var(--muted); font-size: 11.5px; }
+/* Direct Rentals: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
+.drl { list-style: none; margin: 0; padding: 0 16px; }
+.drr { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.drt { min-width: 0; }
+.drt .pflink, .drt b { font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.drt small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.drf { grid-column: 1 / -1; display: grid; grid-template-columns: 104px 96px 116px minmax(0, 1fr); gap: 8px; }
+.drf label { min-width: 0; }
+.drf label > span { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drf label > b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.drf .field { width: 100%; padding: 6px 9px; font-size: 13.5px; }
+.drf input.field { font-variant-numeric: tabular-nums; }
+.drf textarea.field { display: block; min-height: 0; height: 34px; line-height: 1.4; resize: vertical; transition: height .12s; }
+.drf textarea.field.filled { height: 76px; }
+.drf textarea.field:focus { height: 116px; }
+.drf .field.saving { opacity: .6; }
+.drf .field.saved { border-color: var(--green); }
+.drf .field.bad { border-color: var(--red); }
+.sums .drr { border-bottom: 0; }
+.drms { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.drm { display: grid; gap: 2px; padding: 2px 0; border-radius: 6px; text-align: center; cursor: default; }
+.drm:hover, .drm:focus-visible { background: var(--hover); outline: none; }
+.drm small { color: var(--muted); font-size: 11px; }
+.drm.cur small { color: var(--ink); font-weight: 700; }
+.drm b { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drb { position: relative; height: 26px; }
+.drb::before { content: ""; position: absolute; left: 0; right: 0; top: var(--zero); height: 1px; background: var(--line); }
+.drb i { position: absolute; left: 50%; width: 14px; height: var(--h); min-height: 1px; margin-left: -7px; }
+.drb i[hidden] { display: none; }
+.drb i.won { bottom: calc(100% - var(--zero)); border-radius: 3px 3px 0 0; background: var(--green); }
+.drb i.lost { top: var(--zero); border-radius: 0 0 3px 3px; background: var(--red); }
+.drtip .drsum { display: grid; grid-template-columns: 1fr auto; row-gap: 1px; margin: 4px 0; }
+.drtip .drsum .num { padding-left: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.drtip .drsum .end { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); font-weight: 700; }
+.drlist { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.drc { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+.drc:first-child { border-top: 0; }
+.drc[hidden] { display: none; }
+.drc:hover { background: var(--hover); }
+.drc span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.drc.unit { padding-left: 38px; }
+@media (max-width: 720px) { .drr { grid-template-columns: minmax(0, 1fr); } .drf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .drf .dr-landlord { grid-column: 1 / -1; } }
 .cftip .cftv { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
 .cftab tbody tr:hover > th, .cftab tbody tr:hover > td.none { background: var(--soft); }
 .cftab td.cfc:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }

@@ -4,7 +4,7 @@
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */
   const pf = {
-    l: { data: null, q: '', tag: '', type: 'main', genie: '', src: '', pms: '' },
+    l: { data: null, q: '', tag: '', genie: '', src: '', pms: '', listed: '' },
     p: { q: '', kind: '', genie: '', source: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
     r: { view: 'list', q: '', f: {}, sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
   };

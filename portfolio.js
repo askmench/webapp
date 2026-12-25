@@ -52,10 +52,10 @@ const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
-      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'DeletedAt'] },      // licensing; and when its PMS was found to have deleted it
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CalendarBlocks', 'DeletedAt'] },      // licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
-    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source', 'DeletedAt'] }
+    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'Source', 'DeletedAt'] }
 };
 // What a PMS's word for a listing's connection to a booking site says: live, not live, or a state between (waiting, in
 // review) that needs a look. No word at all is live: the PMS says nothing against it.
@@ -277,21 +277,25 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   /* ---------- Genie ---------- */
   const genieId = async () => N(await born.idOf(q, 'GenieActivated').catch(() => 0));
-  // Every listing of this store Genie is on for: listing id → { links, by, at }. A link counts when the member who wrote it
-  // reads one of the connections that keep that listing
-  async function genieOf(st) {
-    const id = await genieId(), out = new Map();
-    if (!id) return out;
-    for (const r of await q(`SELECT l.id, l.entity_out, l.creator, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [id, INCLUDE])) {
-      const o = st.objs.get(N(r.entity_out));
-      if (!o || o.kind !== 'Listings' || o.gone) continue;      // (on for none its PMS has deleted; one that comes back is on again)
-      const can = new Set((await readerOf({ id: N(r.creator), admin: admins.has(N(r.creator)) }, true)).keepers);
-      if (![...o.keepers].some(k => can.has(k))) continue;
-      const had = out.get(o.id);
-      if (had) had.links.push(N(r.id)); else out.set(o.id, { links: [N(r.id)], by: N(r.creator), at: r.time });
+  // The links these entities hold to what the connections brought in, where it `fits`, the oldest first: [{ id, of, o, by, at, value }]. A link
+  // counts when the member who wrote it reads one of the connections that keep the object
+  async function linksOn(st, entities, fits) {
+    const want = entities.map(N).filter(Boolean), can = new Map(), out = [];
+    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE]) : []) {
+      const o = st.objs.get(N(r.entity_out)), by = N(r.creator); if (!o || !fits(o)) continue;
+      if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
+      if ([...o.keepers].some(k => can.get(by).has(k))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, value: r.value });
     }
     return out;
   }
+  // what one entity is placed over: its id → { links, by, at }, by whom and when it first was
+  async function placedOver(st, entity, fits) {
+    const out = new Map();
+    for (const l of await linksOn(st, [entity], fits)) { const had = out.get(l.o.id); if (had) had.links.push(l.id); else out.set(l.o.id, { links: [l.id], by: l.by, at: l.at }); }
+    return out;
+  }
+  // Every listing of this store Genie is on for (on for none its PMS has deleted; one that comes back is on again)
+  const standingListing = o => o.kind === 'Listings' && !o.gone, genieOf = async st => placedOver(st, await genieId(), standingListing);
   /* Genie for people: "allow team entities, homeowners, vendors to be set as active or inactive on Genie. This indicates which of
      these stakeholders are going to be enrolled and using Genie ... All the guests would be enrolled automatically since they
      are a stakeholder. Others need to be selected one by one or through a mass selector." A person is on when a link from
@@ -299,20 +303,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      is on without one. Turning it off is confirmed in a second step. */
   const ENROLLED = ['TeamUsers', 'HomeOwners', 'Vendors'];
   const entityGenieId = async () => N(await born.idOf(q, 'GenieUserActivated').catch(() => 0));
-  async function peopleOn(st) {
-    const id = await entityGenieId(), out = new Map();
-    if (!id) return out;
-    const can = new Map();
-    for (const r of await q(`SELECT l.id, l.entity_out, l.creator, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [id, INCLUDE])) {
-      const o = st.objs.get(N(r.entity_out));
-      if (!o || !ENROLLED.includes(o.kind)) continue;
-      const by = N(r.creator); if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
-      if (![...o.keepers].some(k => can.get(by).has(k))) continue;
-      const had = out.get(o.id);
-      if (had) had.links.push(N(r.id)); else out.set(o.id, { links: [N(r.id)], by, at: r.time });
-    }
-    return out;
-  }
+  const peopleOn = async st => placedOver(st, await entityGenieId(), o => ENROLLED.includes(o.kind));
   // where a person stands with Genie: 'auto' (a guest), 'on', 'off', or null (a contact of the phone book, not enrolled)
   const genieSays = (o, on) => o.kind === 'Guests' ? 'auto' : ENROLLED.includes(o.kind) ? (on.has(o.id) ? 'on' : 'off') : null;
   // the connections that brought a person in, by their handles (an earlier connection to the same account counts for the one that took it over)
@@ -644,10 +635,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { r, st: storeOf(r) };
   };
   const waiting = st => ({ ok: true, loading: true, progress: progressOf(st) });
-  // Which of what these connections brought in this member may switch: { any: something is, only: throws unless all of these are }
+  // Which of what these connections brought in this member may switch: { any: something is, may: this one is, only: throws unless all of these are }
   async function sets(me, r) {
-    const conns = theirs(r.conns, await spaces.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
-    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAS8t89', "Only whoever made the {connection}, and whoever runs {a space} it is shared with, changes this")); } };
+    const conns = theirs(r.conns, await spaces.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)])), may = o => [...o.keepers].some(k => keepers.has(N(k)));
+    return { any: conns.length > 0, may, only: list => { if (!conns.length || !list.every(may)) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAS8t89', "Only whoever made the {connection}, and whoever runs {a space} it is shared with, changes this")); } };
   }
   // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
   async function warm(me, wait = 0) { const { st } = await begin(me); if (st) { const read = ensure(st, FIRST, wait).catch(() => false); if (wait) await read; } return !!st; }
@@ -800,6 +791,20 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       listing: pick ? { h: pick.handle, t: titleOf(pick), parent: parentOf(st, pick) ? titleOf(parentOf(st, pick)) : '' } : null };
   };
 
+  // The nights a listing is blocked with no booking of its own on them (its CalendarBlocks, a line a block, as apps/43017.js writes them), those that
+  // touch the days from `from` to before `to`: { a, z, why, booking, listing, note }, its first and its last night ('' where it goes on beyond what
+  // was read) and, of another listing's booking, the ids their PMS gives the two
+  const BLOCK = /^(\*|\d{4}-\d{2}-\d{2}) (\*|\d{4}-\d{2}-\d{2}) ([a-z]+) (\S+) (\S+)(?: (.*))?$/, plain = v => v === '*' || v === '-' ? '' : v;
+  const blocksOf = (o, from, to) => String(o.f.CalendarBlocks || '').split('\n').map(l => BLOCK.exec(l)).filter(Boolean).map(([, a, z, why, booking, listing, note]) => ({ a: plain(a), z: plain(z), why, booking: plain(booking), listing: plain(listing), note: note || '' }))
+    .filter(b => (!b.a || b.a < to) && (!b.z || b.z >= from));
+  // What these connections brought in, found by the id its PMS gives it: a function from an id to the object. An id stands for one object for good, so it is asked once
+  async function byPmsId(st, kind, ids) {
+    const at = N((await engine.ids()).kind.get(kind)), had = st.pmsIds || (st.pmsIds = new Map()), lacks = [...new Set(ids)].filter(id => id && !had.has(kind + id));
+    if (at && lacks.length) for (const r of await q(`SELECT split_part(l.value, E'\\n', 1) AS id, l.entity_out FROM mench.links l WHERE l.entity_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} AND split_part(l.value, E'\\n', 1) = ANY($4::text[]) ORDER BY l.id`,
+      [at, st.keepers, INCLUDE, lacks])) had.set(kind + r.id, N(r.entity_out));
+    return id => st.objs.get(had.get(kind + id)) || null;
+  }
+
   // One person: what they are, their bookings (every one, Genie or not), the tasks given to them, the listings they own
   async function person(me, handle) {
     const { r, st } = await begin(me);
@@ -824,7 +829,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
 
   // Reservations: the bookings of every listing Genie is on for (a unit counts when its multi-unit has Genie), filtered.
-  //   view: list (sixty a page, by check-in), or calendar (each listing a row, its bookings over `days` from `from`)
+  //   view: list (sixty a page, by check-in), or calendar (each listing a row, its bookings and the nights it is blocked over `days` from `from`;
+  //         `every`: the ones its PMS keeps inactive too, each row saying how it stands there and its tags, for a calendar that is narrowed on the page)
   //   in, out, booked: a check-in, a check-out and the day it was booked, between two days ("2026-12-01..2026-12-31", either end left open)
   //   stay: the guest is staying on a day, or on any night between two days (checked in by then and not yet checked out)
   //   nights, guests: between two numbers ("2..7", either end left open)
@@ -869,15 +875,22 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       // the page groups the units under it, so it is there whenever one of its units is, with or without a booking of its own
       // (a unit Genie is on for through its multi-unit is a row only while the PMS keeps it active: one it says is not active
       // shows only when a booking of these days is on it)
-      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && yes(o.f.Active) !== false);
+      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && !o.gone && (query.every === true || yes(o.f.Active) !== false));
       const up = o => kindOfListing(o) === 'multi' ? null : parentOf(st, o), byHandle = new Map([...st.objs.values()].filter(o => o.kind === 'Listings').map(o => [o.handle, o]));
-      const laneOf = o => { const multi = kindOfListing(o) === 'multi', par = up(o); return { h: o.handle, t: titleOf(o), parent: par ? titleOf(par) : '', ph: par ? par.handle : '', multi: multi || undefined, bars: [] }; };
+      // a tag by its entity, so a filter that is kept goes on after the tag is renamed
+      const tagId = new Map([...await optionsOf(st, await engine.ids())].filter(([, x]) => x.choice === 'ListingTags').map(([id, x]) => [low(x.name), id])), tagged = o => (o.o.ListingTags || []).map(t => tagId.get(low(t))).filter(Boolean);
+      const laneOf = o => { const multi = kindOfListing(o) === 'multi', par = up(o); return { h: o.handle, t: titleOf(o), parent: par ? titleOf(par) : '', ph: par ? par.handle : '', multi: multi || undefined, inactive: yes(o.f.Active) === false || undefined, unlisted: yes(o.f.Listed) === false || undefined, tags: tagged(o), bars: [], blocks: blocksOf(o, from, to) }; };
       const byH = new Map(lists.map(o => [o.handle, laneOf(o)]));
-      for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) { const o = byHandle.get(b.listing.h); byH.set(b.listing.h, o ? laneOf(o) : { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, ph: '', bars: [] }); } byH.get(b.listing.h).bars.push(b); }
+      for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) { const o = byHandle.get(b.listing.h); byH.set(b.listing.h, o ? laneOf(o) : { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, ph: '', tags: [], bars: [], blocks: [] }); } byH.get(b.listing.h).bars.push(b); }
       for (const l of [...byH.values()]) if (l.ph && !byH.has(l.ph) && byHandle.has(l.ph)) byH.set(l.ph, laneOf(byHandle.get(l.ph)));
       const cmp = (x, y) => ledgerOrder.titles(x, y), head = l => l.ph && byH.has(l.ph) ? byH.get(l.ph) : l;
       const lanes = [...byH.values()].sort((a, b) => { const x = head(a), y = head(b); return x === y ? (b === x) - (a === x) || cmp(a.t, b.t) : cmp(x.t, y.t) || cmp(x.h, y.h); });
-      return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined };
+      // a block that another listing's booking makes says which, and one that is a booking of the row's own is its bar already
+      const all$ = lanes.flatMap(l => l.blocks), [stay, place] = await Promise.all([byPmsId(st, 'Reservations', all$.map(b => b.booking)), byPmsId(st, 'Listings', all$.map(b => b.listing))]);
+      for (const l of lanes) l.blocks = l.blocks.map(({ booking, listing, ...b }) => { const o = stay(booking), w = o ? bookingRow(st, o) : null, x = place(listing), at = w && w.listing ? w.listing : x ? { h: x.handle, t: titleOf(x) } : null;
+        return l.bars.some(z => w && z.h === w.h) ? null : { ...b, note: b.note || undefined, ...(w ? { stay: w.h, guest: w.guest, in: w.in, out: w.out } : {}), ...(at && at.h !== l.h ? { of: at.t, oh: at.h } : {}) }; }).filter(Boolean);
+      const used = new Set(lanes.flatMap(l => l.tags)), tags = [...await optionsOf(st, await engine.ids())].filter(([id]) => used.has(id)).map(([id, x]) => ({ id, name: x.name })).sort((a, b) => ledgerOrder.titles(a.name, b.name));
+      return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined, tags };
     }
     // by default the stays still to end come first, the soonest first, then the ones that ended, the latest first
     const today = new Date().toISOString().slice(0, 10), ahead = b => !b.out || b.out >= today;
@@ -1853,12 +1866,30 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
           .sort((x, y) => x.in.localeCompare(y.in)).slice(0, 8).map(x => ({ h: x.h, code: x.code, guest: x.guest, in: x.in, out: x.out, status: x.status, listing: x.listing ? x.listing.t : '' })); }
     };
   }
+  /* For Direct Rentals (apps/7816010.js): the listings Genie is on for whose settings this member may change, a multi-unit
+     before its units; what stands on them under `entities` (the app's mark, its amounts), the oldest first; and, where `from` is
+     said, what the homeowner is paid for each confirmed stay that begins from that day to `to`, on the unit it was given before
+     that unit's multi-unit. { none } with nothing to read, null while it is still being read after `wait` milliseconds. */
+  async function payouts(me, entities, { from = '', to = '', wait = 8000 } = {}) {
+    const { r, st } = await begin(me);
+    if (!st) return { none: true, listings: [], links: [], stays: [] };
+    if (!(await ensure(st, from ? ['listings', 'bookings'] : ['listings'], wait))) return null;
+    const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && live(o.id) && may(o)).map(o => [o.id, o]));
+    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, up: up ? up.id : 0, multi: kindOfListing(o) === 'multi' || undefined, cur: o.f.Currency || '', group: titleOf(up || o) }; })
+      .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
+    const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value })), stays = [];
+    if (from) for (const o of st.objs.values()) {
+      const a = o.kind === 'Reservations' ? day(o.f.CheckInDate) : ''; if (!a || a < from || a > to || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
+      const on = o.rel.map(id => mine.get(id)).filter(Boolean), at = on.find(x => kindOfListing(x) !== 'multi') || on[0]; if (at) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });
+    }
+    return { any, listings, links, stays };
+  }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // what was read of who reads which connections, forgotten when a space changes (apps/3900164.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, payouts, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

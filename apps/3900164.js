@@ -1275,10 +1275,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
                     task), its calls are switched on by themselves and what a call names is read within seconds. A
                     mailbox is asked for new mail once a minute (pollAll)
        read whole   every kind is also read whole on a clock: that is how a kind no call tells of stays current (a
-                    review, the lists an account is set up with), and how a call that was lost is made up for. PACE
-                    says how often, in minutes: reviews every hour; bookings, conversations and tasks every two; the
-                    rest, which changes little or is long to read, every six. A pricing tool, read in two requests,
-                    every hour (its adapter's own `pace`)
+                    review, a night blocked by hand, the lists an account is set up with), and how a call that was
+                    lost is made up for. PACE says how often, in minutes: reviews and blocked nights every hour;
+                    bookings, conversations and tasks every two; the rest, which changes little or is long to read,
+                    every six. A pricing tool, read in two requests, every hour (its adapter's own `pace`)
      What that costs on the two accounts production holds (one whole reading of every kind took 959 and 1,280
      requests): about 130 and 300 requests an hour, of the 5,000 an hour Guesty allows an account, and about five
      minutes of reading in the hour.
@@ -1287,13 +1287,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      the ten minutes before). The kinds of one connection that are due together are read in one run. One such run at
      a time for the whole server, and none while two runs of any kind are under way. One that changed nothing writes
      nothing. */
-  const PACE = { GuestReviews: 60, Reservations: 120, Conversations: 120, PMSTasks: 120 }, PACE_REST = 360, GRACE = 600000;
+  const PACE = { GuestReviews: 60, PMSBlocks: 60, Reservations: 120, Conversations: 120, PMSTasks: 120 }, PACE_REST = 360, GRACE = 600000;
   const quick = speed > 0 ? speed : 1;                       // 1 but in a check, where an hour passes in seconds
   const paceOf = (adapter, born) => N(adapter && adapter.pace && adapter.pace[born]) || PACE[born] || PACE_REST;
   const slotOf = (connId, pace, t) => Math.floor((t * quick / 60000 + (N(connId) * 7919) % pace) / pace);
   // by connection and kind: the turn of the clock it was last read in; the kinds given to read and not read yet. By connection: when its app was last asked to call; whether it was carried over
   const paced = new Map(), unread = new Set(), triedLive = new Map(), carried = new Set();
   let looking = false;
+  // the fields an operator added to bookings, by a connection that reads those of listings; the blocked nights, by one that reads bookings
+  const ALONG = { ReservationCustomFields: 'ListingCustomFields', PMSBlocks: 'Reservations' };
   // An app's calls, or a mailbox's minute, switched on by themselves, as the connection's member. A try the app refused is made again an hour later.
   async function liveOn(at, conn, me, reads) {
     const adapter = conn.pms.adapter;
@@ -1322,11 +1324,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           if (!adapter || !conn.company || !(await allowed(me, at))) continue;
           let perms = await permsOf(at, conn);
           if (!perms.size) { if (carried.has(conn.id)) continue; carried.add(conn.id); await settle(at, conn); perms = await permsOf(at, conn); }
-          // the fields an operator added to bookings are their own kind: a connection that read the fields of its listings reads
-          // them too, written once as its member
-          if (!perms.has('ReservationCustomFields') && reading((perms.get('ListingCustomFields') || {}).perm) && offers(adapter).some(k => k.born === 'ReservationCustomFields')) {
-            const turned = await write(async run => setPerms(run, { id: conn.site }, conn.creator, at, conn.id, await permsOf(at, conn, run), new Map([['ReservationCustomFields', 'read']])));
-            if (turned.length) { unread.add(conn.id + ':ReservationCustomFields'); perms = await permsOf(at, conn); log('[pms] connection ' + conn.id + ' reads the custom fields of its bookings, as it reads those of its listings'); }
+          // a kind that came later goes along with the one it belongs to: a connection that reads the one reads the other too, written
+          // once as its member, who may turn it off like any other
+          for (const [born$, with$] of Object.entries(ALONG)) {
+            if (perms.has(born$) || !reading((perms.get(with$) || {}).perm) || !offers(adapter).some(k => k.born === born$)) continue;
+            const turned = await write(async run => setPerms(run, { id: conn.site }, conn.creator, at, conn.id, await permsOf(at, conn, run), new Map([[born$, 'read']])));
+            if (turned.length) { unread.add(conn.id + ':' + born$); perms = await permsOf(at, conn); log('[pms] connection ' + conn.id + ' reads ' + born$ + ' from now on, as it reads ' + with$); }
           }
           const reads = offers(adapter).filter(k => reading((perms.get(k.born) || {}).perm));
           if (!reads.length) continue;
@@ -2103,7 +2106,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     stat.calls++; stat.last = now(); stat.event = event;
     if (!what.length) { const why = conn.id + ':' + (what.why || ''); if (!what.why || !lookSaid.has(why)) log('[pms] a call from @' + conn.pms.handle + ' (' + event + ') to connection ' + conn.id + ' names nothing that is read: ' + (what.why ? 'it is with an ' + what.why + ', and only what is said with guests is brought in' : Object.keys(body || {}).slice(0, 12).join(', '))); lookSaid.add(why); return 200; }
     const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
-    for (const w of what) if (line.items.size < 5000) line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { ...w, event });
+    for (const { wait, ...w } of what) if (wait) again(conn.id, { ...w, event }, wait); else if (line.items.size < 5000) line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { ...w, event });      // (`wait`: what its PMS changes by itself a moment after)
     if (!line.busy) drain(conn.id).catch(e => log('[pms] the calls to connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160)));
     return 200;
   }
@@ -2208,7 +2211,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const [connId, line] of hookLine) {
       const items = [...(line.now ? [line.now] : []), ...line.items.values(), ...(line.later ? line.later.values() : [])].slice(0, 400)
         .filter(w => !w.check)                                  // (what a whole read left out is found again by the next one)
-        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined, gone: w.gone || undefined }));
+        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined, gone: w.gone || undefined, beside: w.beside || undefined }));
       if (!items.length) continue;
       const conn = await connById(at, connId);
       if (!conn) continue;
@@ -2231,7 +2234,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
       for (const w of items) {
         if (!w || !w.born || line.items.size >= 5000) continue;
-        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}) }); n++;
+        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}), ...(w.beside === true ? { beside: true } : {}) }); n++;
       }
       if (!line.busy) waits.push(drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160))));
     }
@@ -2277,6 +2280,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (code) hint = { ...hint, code: String(code) };
     }
     if (item.gone || item.check) return goneOne(at, conn, me, client, kinds, item);
+    if (item.beside) for (const id of await besides(connId, item.id)) readSoon(connId, item.born, id, {}, item.event);
     hint = { ...hint, last: (item.tries || 0) >= 2, tried: [] };
     let raw = null;
     try { raw = await read(client, ctx, item.id, hint); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; }
@@ -2294,6 +2298,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const res = await writeOne(at, conn, me, item.born, [rec], kinds), stat = hookStat.get(connId); if (stat) stat.read++;
     log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : item.event === LOOKED ? '[pms] one ' + item.born + ' of connection ' + connId + ' that a look found changed was read again from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.intents ? 'changed' : 'the same') + ', ' + res.chains + ' chains'
       + (res.made && hint.tried.length > 1 ? ', found by ' + hint.tried[hint.tried.length - 1] : '') + (about.length ? '; ' + about.join(', ') + ' it names read first' : ''));
+  }
+  // The listings that say they are blocked by the bookings of this one, by the ids their PMS gives them all: two listings of one home, each
+  // blocked while the other is booked. A booking of the one has just changed, so the calendars of the others are read again with its own.
+  async function besides(connId, id) {
+    const E = await engine.ids(), blocks = N(E.field.get('CalendarBlocks')), kind = N(E.kind.get('Listings'));
+    return !blocks || !kind || !id ? [] : (await q(`SELECT DISTINCT split_part(k.value, E'\\n', 1) AS id FROM mench.links l JOIN mench.links k ON k.entity_out = l.entity_out AND k.entity_in = $2 AND k.creator = l.creator AND k.type = l.type AND k.num IS NOT NULL AND ${LIVE('k')}
+      WHERE l.entity_in = $1 AND l.creator = $3 AND l.type = $4 AND ${LIVE('l')} AND position(' linked ' in l.value) > 0 AND position($5 in l.value) > 0 LIMIT 20`, [blocks, kind, N(connId), INCLUDE, String(id)])).map(r => r.id).filter(x => x && x !== String(id));
   }
   // What a record names and the ledger does not hold yet is read and written before it, so it is tied to it from the start (a new guest's first question names a booking, and that booking a guest, that no call has told of yet). Two
   // steps deep and a few records at the most: what is left over is tied by the next whole read, as before.

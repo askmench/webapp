@@ -547,6 +547,60 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       since = last;
     }
   }
+  /* ---------- the nights a listing is blocked ---------- */
+  // A listing's calendar at Guesty says which nights cannot be booked there, and why. The nights of its own bookings (b, r) are
+  // those bookings, brought in as they are. The rest are blocks: a smart calendar rule that carries a booking of one listing over
+  // to another (two listings of one home), a block set by hand, the time kept free around a stay, an owner's stay, a calendar
+  // brought in from elsewhere, a yearly limit, a calendar closed unless opened. What Guesty works out from the day it is asked on
+  // (an: too soon, bw: too far ahead) and from a multi-unit's units (a) is nobody's block, and changes by itself: left out.
+  const BLOCKED = { sr: 'linked', m: 'hand', pt: 'around', o: 'owner', ic: 'calendar', abl: 'limit', bd: 'closed' };
+  // Whole months, from the first day of the last one to the end of the twelfth from now: the span moves once a month, so a
+  // calendar that did not change says the same each time it is read
+  const calendarSpan = () => { const d = new Date(now()), y = d.getUTCFullYear(), m = d.getUTCMonth(), iso = (...a) => new Date(Date.UTC(...a)).toISOString().slice(0, 10); return { startDate: iso(y, m - 1, 1), endDate: iso(y, m + 13, 0) }; };
+  const calendarOf = async (c, id) => ({ _id: String(id), calendar: await c.get('/availability-pricing/api/calendar/listings/minified/' + encodeURIComponent(id), { ...calendarSpan(), view: 'full' }) });
+  // Every active listing's calendar, one request each; one that is not active has no nights to block, and what was known of it is taken back
+  async function* allBlocks(c) {
+    const seen = new Set(); let refused = 0;
+    for (const more of [{}, { active: false }, { listed: false }, { pmsActive: false }])
+      for await (const page of c.pages('/listings', { ...more, fields: '_id active', sort: '_id' })) {
+        const rows = page.rows.filter(l => l && l._id && !seen.has(String(l._id))); let out = [];
+        for (const l of rows) {
+          seen.add(String(l._id));
+          if (l.active === false) { out.push({ _id: String(l._id), calendar: null }); continue; }
+          // a listing whose calendar Guesty does not give keeps what is known of it; five in a row, and the account is not given calendars
+          try { out.push(await calendarOf(c, l._id)); refused = 0; } catch (e) { if (!(e instanceof PmsError) || ['pair', 'busy', 'network', 'refused'].includes(e.kind) || ++refused >= 5) throw e; }
+          if (out.length >= 25) { yield out; out = []; }
+        }
+        if (out.length) yield out;
+      }
+  }
+  // One listing's blocks, a line each, the earliest first: "2026-12-24 2027-01-02 linked <booking> <listing>", its first and its last
+  // blocked night, why, and of a booking of another listing the ids Guesty gives them (- where there is none); then what somebody
+  // wrote of a block set by hand. An end that lies beyond what was asked for is a *.
+  const blockShapes = new Set();
+  function blocksRec(v) {
+    if (!v || !v._id) return null;
+    if (!v.calendar) return { id: String(v._id), fields: { CalendarBlocks: undefined } };
+    const r = v.calendar, at = [r, r.days, r.data, r.data && r.data.days].find(x => x && Array.isArray(x.calendar)); if (!at) return null;
+    const days = at.calendar.filter(x => x && typeof x.date === 'string').sort((a, b) => a.date.localeCompare(b.date)), held = at.blocks && typeof at.blocks === 'object' ? at.blocks : {}, runs = new Map(), all = [];
+    const whyOf = id => { const b = held[id]; return b && typeof b === 'object' ? BLOCKED[String(b.type || '').toLowerCase()] : undefined; };
+    days.forEach((x, i) => {
+      const own = list(x.blockIds).map(String).filter(whyOf), why = new Set(own.map(whyOf));
+      const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && BLOCKED[k] && !why.has(BLOCKED[k])).map(([k]) => ':' + BLOCKED[k]);      // a night said to be blocked with no block named
+      for (const key of new Set([...own, ...bare])) { const run = runs.get(key); if (run && run.z === i - 1) run.z = i; else { const next = { key, a: i, z: i }; runs.set(key, next); all.push(next); } }
+    });
+    const day = t => /^\d{4}-\d{2}-\d{2}/.test(String(t || '')) ? String(t).slice(0, 10) : '';
+    const lines = all.map(({ key, a, z }) => {
+      const b = held[key] || {}, w = b.reservation && typeof b.reservation === 'object' ? b.reservation : {}, why = whyOf(key) || key.slice(1), of = why === 'linked' || why === 'owner';
+      // which fields a block of each kind carries, by their names alone: told once, so what is read here can be checked against it
+      const shape = held[key] ? String(b.type) + ': ' + fieldNames(b).join(', ') + (fieldNames(w).length ? '; its booking: ' + fieldNames(w).join(', ') : '') : '';
+      if (shape && !blockShapes.has(shape) && blockShapes.size < 12) { blockShapes.add(shape); note('[guesty] a block of a calendar carries these fields (names only): ' + shape); }
+      const from = a > 0 ? days[a].date : held[key] && day(b.startDate) && day(b.startDate) <= days[a].date ? day(b.startDate) : '*', to = z < days.length - 1 ? days[z].date : held[key] && day(b.endDate) && day(b.endDate) >= days[z].date ? day(b.endDate) : '*';
+      const booking = of ? text(first(b.reservationId, w._id, w.id)) : undefined, listing = why === 'linked' ? text(first(w.listingId, pick(w, 'listing', '_id'), w.unitId)) : undefined;
+      return [from, to, why, booking || '-', listing && listing !== String(v._id) ? listing : '-', ...(why === 'hand' && text(b.note) ? [b.note.replace(/\s+/g, ' ').trim().slice(0, 200)] : [])].join(' ');
+    });
+    return { id: String(v._id), fields: { CalendarBlocks: [...new Set(lines)].sort((a, b) => a.replace(/^\*/, ' ').localeCompare(b.replace(/^\*/, ' '))).slice(0, 400).join('\n') || undefined } };
+  }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
   // A look at every listing between syncs (apps/3900164.js, glance): the same list, a few requests, with each listing's own copy of its custom values
   const glance = { Listings: (c, ctx) => allListings(c, { ...ctx, custom: false, resumed: false }),
@@ -583,6 +637,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const one = {
     Listings: oneListing,
     PMSLicenses: async (c, ctx, id) => { const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LICENSE_FIELDS }); return l && l._id ? l : null; },
+    PMSBlocks: async (c, ctx, id) => calendarOf(c, id),
     // The list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking
     // was made. A call about an inquiry says neither (Guesty calls for a new booking only once it is requested or booked; an
     // inquiry is told by its first message and its folio): it is looked for among the newest bookings, and then asked for by its
@@ -730,7 +785,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     route: b => {
       const e = String((b && b.event) || ''), d = (b && b.data && typeof b.data === 'object' ? b.data : {}), rv = (b && b.reservation && typeof b.reservation === 'object' ? b.reservation : {}), out = [];
       const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more);
-      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
+      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } });
+        // the calendars of the listings it is on (a unit and its multi-unit), and with them those of the listings their bookings block, once Guesty has had the time to block them
+        if (res && /^reservation\.(created|updated|new)/.test(e)) for (const l of ids(...[d, rv].flatMap(x => [x.listingId, x.listing, x.unitId, x.unitTypeId, x.lastStayListingId, ...list(x.stay).flatMap(y => y && typeof y === 'object' ? [y.unitId, y.unitTypeId] : [])]))) out.push({ born: 'PMSBlocks', id: l, beside: true, wait: 60000 }); }
       else if (/^reservation\.message(Received|Sent)$/.test(e)) {
         // the owners' inbox calls by the same name as the guests' (Guesty's guide): what is said with an owner is not brought in
         const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object' && first(r._id, r.id)), guest = text(first(cv.guestId, idOf(pick(cv, 'meta', 'guest'))));
@@ -758,6 +815,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: Sx('SayActiveNot8fvw', "{} active, {} not", on.total, (Math.max(0, total - on.total))) };
     }, pull: allListings, shape: listing },
     { born: 'PMSLicenses', read: counted('/listings', { fields: LICENSE_FIELDS }), pull: allLicenses, shape: licenseRec },
+    { born: 'PMSBlocks', read: async c => ({ ...(await counted('/listings', { active: true, fields: '_id' })(c)), sample: [], note: Sx('SayTheBlockedNightsOfEveryActiveListingOneReque44c1', "The blocked nights of every active {listing}: one request to {Guesty} for each") }), pull: allBlocks, shape: blocksRec },
     { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('listing'))(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('listing'))(c), shape: customField },
     { born: 'ReservationCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), shape: customField },
     { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },

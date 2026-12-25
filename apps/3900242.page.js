@@ -14,44 +14,38 @@
       + '<div id="pflchips"></div></div><div id="pflist"></div></div>';
   };
   const pfListHas = (x, tag) => x.tags.some(t => t.toLowerCase() === tag);
-  function pfListFit(x) {
-    const s = pf.l;
-    if (s.type === 'main' && x.type === 'sub') return false;
-    if (s.type !== 'main' && s.type && x.type !== s.type) return false;
-    if (s.genie === 'on' && !x.genie) return false;
-    if (s.genie === 'off' && x.genie) return false;
-    if (s.src && !x.src.includes(s.src)) return false;
-    // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing. One the PMS did not say counts as
-    // off one filter for both: "active-listed", "active-unlisted", "inactive-listed" or "inactive-unlisted" what its PMS has
-    // deleted is shown only where it is asked for
-    if (s.pms ? s.pms !== pfPms(x) : !!x.gone) return false;
-    if (s.tag && !pfListHas(x, s.tag)) return false;
-    const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // where a listing stands with its PMS's two switches: active or not, and listed on its channels or not. One the PMS did not say counts as off
+  const pfActive = x => x.gone ? 'deleted' : x.active === true ? 'active' : 'inactive', pfListed = x => x.listed === true ? 'listed' : 'unlisted';
+  // Is this listing among those shown? `but`: whatever that one filter says, to count what each of its choices would leave.
+  function pfListFit(x, but = '') {
+    const s = pf.l, by = k => (but === k ? '' : s[k]), q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (x.type === 'sub' && !q.length) return false;            // a unit is reached through its multi-unit, which Genie is turned on for; by itself it is found by its name
+    if (by('genie') && (by('genie') === 'on') !== !!x.genie) return false;
+    if (by('src') && !x.src.includes(by('src'))) return false;
+    if (by('pms') ? by('pms') !== pfActive(x) : !!x.gone && but !== 'pms') return false;      // what its PMS has deleted is shown only where it is asked for
+    if (by('listed') && by('listed') !== pfListed(x)) return false;
+    if (by('tag') && !pfListHas(x, by('tag'))) return false;
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
     return true;
   }
   /* One line of filters: each is its name with a menu that drops down from it, one choice at a time, and it shows what it
-     is set to. Where they do not all fit the line is moved left and right. A filter that narrows anything stands out.
+     is set to. Where they do not all fit the line is moved left and right. A filter that narrows anything stands out. The number
+     beside a choice is how many listings it would leave, with the other filters as they are.
      `options`: [value, words, how many]; `base`: the value that narrows nothing. */
-  // where a listing stands with its PMS's two switches, active and listed: one of four. One the PMS did not say counts as off
-  const pfPms = x => x.gone ? 'deleted' : (x.active === true ? 'active' : 'inactive') + '-' + (x.listed === true ? 'listed' : 'unlisted');
   function pfListChips() {
-    const s = pf.l, all = s.data.listings, by = f => all.filter(f).length, tags = new Map(), held = s.tag; s.tag = '';
-    const fit = all.filter(pfListFit); s.tag = held;
-    for (const x of fit) for (const t of x.tags) { const k = t.toLowerCase(), had = tags.get(k); if (had) had.n++; else tags.set(k, { name: t, n: 1 }); }
-    if (held && !tags.has(held)) tags.set(held, { name: held, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
+    const s = pf.l, all = s.data.listings, tags = new Map(), of = (k, f) => all.filter(x => pfListFit(x, k) && f(x)).length;
+    for (const x of all) if (pfListFit(x, 'tag')) for (const t of x.tags) { const k = t.toLowerCase(), had = tags.get(k); if (had) had.n++; else tags.set(k, { name: t, n: 1 }); }
+    if (s.tag && !tags.has(s.tag)) tags.set(s.tag, { name: s.tag, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    const set = s.tag || s.genie || s.type !== 'main' || s.src || s.pms;
-    // five filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it came
-    // from, and where it stands with its PMS's two switches, active and listed, in one box of their four
+    const pill = (k, options) => pfPill('data-pflsel="' + k + '"', esc(menuSay('ListingsFilters', k)), options, s[k]);
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
-      + (list.length ? pfPill('data-pflsel="tag"', esc(menuSay('ListingsFilters', 'tag')), [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])], s.tag) : '')
-      + pfPill('data-pflsel="genie"', esc(menuSay('ListingsFilters', 'genie')), menuPairs('ListingsGenieStatus', { on: by(x => !!x.genie), off: by(x => !x.genie) }), s.genie)
-      + pfPill('data-pflsel="type"', esc(menuSay('ListingsFilters', 'type')), menuPairs('ListingsUnitType', { main: by(x => x.type !== 'sub'), single: by(x => x.type === 'single'), multi: by(x => x.type === 'multi'), sub: by(x => x.type === 'sub') }), s.type, 'main')
-      + (srcs.length ? pfPill('data-pflsel="src"', esc(menuSay('ListingsFilters', 'src')), [['', Hx('SayAllEntities', "All {entities}")], ...srcs.map(c => [c, esc(c), by(x => x.src.includes(c))])], s.src) : '')
-      + pfPill('data-pflsel="pms"', esc(menuSay('ListingsFilters', 'pms')), menuPairs('ListingsInThePMS', { 'active-listed': by(x => pfPms(x) === 'active-listed'), 'active-unlisted': by(x => pfPms(x) === 'active-unlisted'), 'inactive-listed': by(x => pfPms(x) === 'inactive-listed'), 'inactive-unlisted': by(x => pfPms(x) === 'inactive-unlisted'), deleted: by(x => pfPms(x) === 'deleted') }), s.pms)
-      + (set ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
+      + (list.length ? pill('tag', [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])]) : '')
+      + pill('genie', menuPairs('ListingsGenieStatus', { on: of('genie', x => !!x.genie), off: of('genie', x => !x.genie) }))
+      + pill('pms', menuPairs('ListingsPMSStatus', { active: of('pms', x => pfActive(x) === 'active'), inactive: of('pms', x => pfActive(x) === 'inactive'), deleted: of('pms', x => pfActive(x) === 'deleted') }))
+      + pill('listed', menuPairs('ListingsListed', { listed: of('listed', x => pfListed(x) === 'listed'), unlisted: of('listed', x => pfListed(x) === 'unlisted') }))
+      + (srcs.length ? pill('src', [['', Hx('SayAllEntities', "All {entities}")], ...srcs.map(c => [c, esc(c), of('src', x => x.src.includes(c))])]) : '')
+      + (s.tag || s.genie || s.src || s.pms || s.listed ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function pfListRow(x) {
     const g = x.genie, via = g && g.via, meta = [x.where, [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · '), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
@@ -66,7 +60,7 @@
   }
   function pfListDraw() {
     const s = pf.l; if (!s.data || !$('pflist')) return;
-    const shown = s.data.listings.filter(pfListFit), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie && !x.gone).length;
+    const shown = s.data.listings.filter(x => pfListFit(x)), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie && !x.gone).length;
     // the line of filters is drawn again where it stood: as far along as it was moved, and with the menu just used still held
     const line = $('pflchips').querySelector('.fline'), left = line ? line.scrollLeft : 0, held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pflsel : '';
     $('pflchips').innerHTML = pfListChips();
@@ -99,9 +93,9 @@
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
     if (d.pfltag !== undefined) s.tag = s.tag === d.pfltag ? '' : d.pfltag;      // a tag on a listing's row sets the Tags filter to it; pressed again, it is let go
-    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', type: 'main', genie: '', src: '', pms: '' });
+    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', genie: '', src: '', pms: '', listed: '' });
     else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
-    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
+    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(x => pfListFit(x)).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();
   });
   pfListingOpen = windowOnce(pfListingOpen);                // read before its window opens (page/onewindow.js)
