@@ -3375,7 +3375,7 @@ const READS = new Map(Object.entries({
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }),      // a handle made from a name, free on the ledger: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
     readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this intent, and which AI answers it: its window says both before it is published
-      return { ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
+      return { ok: true, lines: r.lines, names: r.names, n: r.n, stop: r.stop, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
     tasks: (site, me, arg, rest) => rest[0] ? tasks.one(site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
     'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (apps/7691979.checkout.js)
     'calendar/count': async (site, me, arg) => ({ upcoming: me ? (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming : 0 }),      // the events still to come on the member's day (only=tasks: the number beside Calendar at the foot of Tasks' list)

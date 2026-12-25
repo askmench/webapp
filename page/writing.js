@@ -480,8 +480,7 @@
   function whoMenu(mine) {
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], lines = menuKids('NewNoteWho'), turn = lines.find(e => e.k === 'newnoteforteam');
     // a reply to a limited intent: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
-    const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
-    const lim = w.others.length > 0 && !kept, free = !lim && !kept, pub = whoPub(w);
+    const kept = whoKeeps(w), lim = w.others.length > 0 && !kept, free = !lim && !kept, pub = whoPub(w);
     // each as its entry on the ledger says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
     const line = e => e.k === 'newnoteasanswered' ? (draft.keep ? whoOne('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
       : e.k === 'newnotepublic' ? whoOne('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)

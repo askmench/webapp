@@ -105,7 +105,7 @@
     const kept = !!(p.readers && p.readers.length), word = esc(replyWord(kept));      // (who reads it comes with the intent: readers.js)
     return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="5000" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
       + '<button class="btn small" type="submit">' + word + '</button><p class="err" role="alert" hidden></p>'
-      + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisIntentIs7ze9', "Your {reply} is read by {} only, as this {intent} is.", esc(whoList(p.readers))) + '</p>' : '') + '</form>'; };
+      + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisIntentIs7ze9', "Your {reply} is read by {} only, as this {intent} is.", esc(whoList(p.readers))) + (!p.reads ? '' : ' ' + (p.reads === 1 ? Hx('SayThatIsOnlyYou59au', "That is only you.") : Hx('SayThatIsPeople9peb', "That is {} people.", n(p.reads)))) + '</p>' : '') + '</form>'; };
   // which AI answers what is written here, as the reply window says it (writing.js, hearsSync): asked once, when the box is pressed
   document.addEventListener('focusin', async e => { const form = e.target.matches && e.target.matches('.reply textarea') && e.target.closest('[data-reply]'); if (!form || form.dataset.heard) return; form.dataset.heard = '1';
     const r = await get('/api/readers/' + encodeURIComponent(form.dataset.reply)).catch(() => null), h = r && r.ai; if (!h || !h.by || h.off || !form.isConnected) return;

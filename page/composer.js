@@ -37,6 +37,7 @@
     const me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), list = mySpaces.list || [], ps = list.filter(w => limitIn(t, ';@' + w.handle)), own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
     return { mine, ps, only: ps.length > 0 && (limitIn(t, onlyLine()) || (!!draft.reply && !!draft.keep && draft.keep.stop === onlyLine())), pub: list.filter(w => lineIs(t, '@' + w.handle)), others: seen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
   }
+  const whoKeeps = w => { const marks = [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].map(m => m.toLowerCase()); return !!draft.keep && !draft.pub && draft.keep.lines.every(l => marks.includes(markOfLine(l).toLowerCase())); };      // a reply's readers are, among others, those of the intent it answers
   const whoPub = w => w.others.length || w.ps.length || w.mine ? [] : w.pub;      // the spaces it is for, while everyone can read it
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
   const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
@@ -47,23 +48,27 @@
     : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisIntentTheMembersOf4h13', "Who can read this {intent}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisIntentOnlyYou4m3j', "Who can read this {intent}: only you")
     : w.pub.length ? Tx('SayWhoCanReadThisIntentEveryoneItBelongsTo4849', "Who can read this {intent}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisIntentEveryone2u48', "Who can read this {intent}: everyone");
   /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
-     placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
-     open the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
+     placed in one of them (`in`), in a space above, in a space under, or signed up on its site. The number is of everyone who can
+     read the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
      are in none of the spaces that were chosen: that is when an intent reaches further than its writer may think. */
   const reachHeld = new Map();
   // known of one space; asked of the server for several, once, and `then` is called when it is there
   function reachFor(ps, only, then) {
     const one = ps.length === 1 && ps[0].reach, key = ps.map(x => x.handle.toLowerCase()).sort().join(',') + (only ? '!' : '');
-    if (one) return only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one;
+    if (one) return only ? { n: one.in + one.above, in: one.in, above: one.above, under: 0, signed: 0 } : one;
     if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/spaces/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
     return reachHeld.get(key) || null; }
-  const reachOf = w => !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); });
+  // a reply that says the readers of the intent it answers, each of them and nobody else: the server counted them (readers.js, count)
+  const whoAs = w => !!draft.reply && !!draft.keep && !draft.pub && draft.keep.lines.length === w.ps.length + w.others.length + (w.mine ? 1 : 0) && whoKeeps(w);
+  const reachOf = w => { const far = !!draft.reply && !!draft.keep && !!draft.keep.stop && draft.keep.stop !== onlyLine();      // (no further than who runs the space)
+    return w.ps.length && !w.others.length && !far ? reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); }) : whoAs(w) && draft.keep.n ? { n: draft.keep.n } : null; };
   const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
     r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
-    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
+    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
     if (r.n < 2) return Tx('SayOnlyYouCanReadThis', "Only you can read this");
+    if (r.in === undefined) return Tx('SayPeopleCanReadIt5khz', "{} people can read it", n(r.n));
     if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseSpaces91su', "{} people can read it, all in these {spaces}", n(r.n));
     return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), reachParts(r, name)); }
   // the number on the button, and the line under the bar with what keeps the intent to the spaces themselves

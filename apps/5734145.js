@@ -151,15 +151,15 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   const runsSpace = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await spaces.of(me)).runs.has(N(u.id));
   const count = async me => { if (!me) return 0; const p = await spaces.now(); return [...(await spaces.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
   /* Who can read an intent kept to these spaces (New): how many, and who they are: placed in one of them, only in a space under,
-     in a space above, signed up on its site, or an administrator of the whole site (`site`), who can open any intent. `only`: the
-     intent goes no further than its space */
+     in a space above, or signed up on its site. An administrator of the whole site sees that an intent is there and not what it says,
+     so they are none of these by that alone. `only`: the intent goes no further than its space */
   async function reach(me, handles, { only = false } = {}) {
     signIn(me);
     const p = await spaces.now(), how = await spaces.of(me);
     return { ok: true, ...await reached(me, [...new Set((handles || []).map(h => find(p, h)).filter(t => t && how.opens.has(t.id)).map(t => t.id))].slice(0, 20), only) };
   }
   async function reached(me, list, only = false) {
-    const who = await spaces.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0, site: 0 }; if (list.length) { if (!who.has(me.id)) who.set(me.id, 'in'); for (const a of admins) if (!who.has(a)) who.set(a, 'site'); }      // whoever writes an intent reads it, and so does who administers the site
+    const who = await spaces.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0 }; if (list.length && !who.has(me.id)) who.set(me.id, 'in');      // whoever writes an intent reads it
     for (const w of who.values()) by[w]++;
     return { n: who.size, ...by };
   }

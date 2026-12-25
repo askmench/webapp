@@ -7,8 +7,8 @@ const composer = fs.readFileSync(path.join(__dirname, 'composer.js'), 'utf8'), w
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 const code = cut(composer, '  const privLine = ', '  const fullText = ') + cut(writing, '  const SPACEMANY = 13;', '  async function refDrop(');
 
-const SPACES = [{ id: 1, handle: 'Ops', name: 'Operations', under: 0, used: 1, reach: { n: 6, in: 3, under: 2, above: 0, signed: 0, site: 1 } }, { id: 2, handle: 'Canada', name: 'Canada', under: 1, used: 9, reach: { n: 5, in: 2, under: 1, above: 2, signed: 0, site: 0 } },
-  { id: 3, handle: 'Cleaning', name: 'Cleaning', under: 2, used: 4, reach: { n: 4, in: 1, under: 0, above: 3, signed: 0, site: 0 } }, { id: 4, handle: 'Camp', name: 'Camp', under: 0, used: 0, reach: { n: 845, in: 1, under: 0, above: 0, signed: 844, site: 0 } }, { id: 5, handle: 'Alone', name: 'Alone', under: 0, used: 0, reach: { n: 1, in: 1, under: 0, above: 0, signed: 0, site: 0 } }];
+const SPACES = [{ id: 1, handle: 'Ops', name: 'Operations', under: 0, used: 1, reach: { n: 5, in: 3, under: 2, above: 0, signed: 0 } }, { id: 2, handle: 'Canada', name: 'Canada', under: 1, used: 9, reach: { n: 5, in: 2, under: 1, above: 2, signed: 0 } },
+  { id: 3, handle: 'Cleaning', name: 'Cleaning', under: 2, used: 4, reach: { n: 4, in: 1, under: 0, above: 3, signed: 0 } }, { id: 4, handle: 'Camp', name: 'Camp', under: 0, used: 0, reach: { n: 845, in: 1, under: 0, above: 0, signed: 844 } }, { id: 5, handle: 'Alone', name: 'Alone', under: 0, used: 0, reach: { n: 1, in: 1, under: 0, above: 0, signed: 0 } }];
 // the window: its words, its button, the line under it. `asked` answers what the server is asked
 function open(text = '', { draft = {}, spaces = SPACES, asked = () => null, says = [] } = {}) {
   const el = () => ({ textContent: '', innerHTML: '', title: '', hidden: false, set: new Set(), classList: { toggle(c, on) { if (on) this.o.set.add(c); else this.o.set.delete(c); } }, closest() { return this.btn; }, querySelectorAll: () => [] });
@@ -28,10 +28,10 @@ test('a space, several spaces, and a space without the ones under it are lines o
   w.press('data-whoonly', {}); await 0; is('Hello\n;@Canada\n@OnlyThisSpace', 'Canada · 4', '4 people can read it: 2 in Canada and 2 in spaces above <check>'.replace(' <check>', '') + ' Only this space', false);
   w.press('data-whoonly', {}); await 0; is('Hello\n;@Canada', 'Canada · 5', '5 people can read it: 2 in Canada, 1 in a space under and 2 in spaces above Only this space', true);
   await w.whoPick('me'); is('Hello\n;@me', 'Just me', '', false); await w.whoPick('public'); is('Hello', 'Public', '', false);
-  await w.whoPick('+@Canada'); is('Hello\n@Canada', 'Public · Canada', '', false); await w.whoPick('@Ops'); is('Hello\n;@Ops', 'Operations · 6', '6 people can read it: 3 in Operations, 2 in spaces under and 1 who administers the site Only this space', false);
+  await w.whoPick('+@Canada'); is('Hello\n@Canada', 'Public · Canada', '', false); await w.whoPick('@Ops'); is('Hello\n;@Ops', 'Operations · 5', '5 people can read it: 3 in Operations and 2 in spaces under Only this space', false);
 });
 test('a box adds a space or takes it out, and the last one taken out leaves the intent its writer\'s: never open to everyone', async () => {
-  const w = open('Hello', { asked: u => (/to=Ops%2CCamp$/.test(u) ? { ok: true, n: 850, in: 4, under: 2, above: 0, signed: 844, site: 0 } : null) });
+  const w = open('Hello', { asked: u => (/to=Ops%2CCamp$/.test(u) ? { ok: true, n: 850, in: 4, under: 2, above: 0, signed: 844 } : null) });
   w.press('data-whoadd', { whoadd: 'Camp' }); await 0; assert.strictEqual(w.ta.value, 'Hello\n;@Camp'); w.press('data-whoadd', { whoadd: 'Ops' }); await new Promise(r => setTimeout(r, 5));
   assert.strictEqual(w.ta.value, 'Hello\n;@Camp\n;@Ops'); assert.deepStrictEqual(w.sees(), { button: 'Operations, Camp · 850', line: '850 people can read it: 4 in these spaces, 2 in spaces under and 844 who signed up there Only these spaces', much: true }); assert.strictEqual(w.ta.focused, 0, 'the menu stays open: the caret is not taken to the words');
   for (const h of ['Camp', 'Ops']) { w.press('data-whoadd', { whoadd: h }); await 0; } assert.strictEqual(w.ta.value, 'Hello\n;@me'); assert.deepStrictEqual(w.kept, ['@Camp', '@Camp @Ops', '@Ops', 'me'], 'and each is where the next new intent starts');
@@ -55,7 +55,7 @@ test('the spaces a public intent is for stand on a page of their own: the same t
 test('the number says who can open the intent, one person or many, and the line stands out where most are in none of the spaces chosen', () => {
   const w = open(), of = h => { const x = SPACES.find(t => t.handle === h); return w.reachSay([x], x.reach); };
   assert.deepStrictEqual([of('Alone'), of('Camp'), of('Cleaning')], ['Only you can read this', '845 people can read it: 1 in Camp and 844 who signed up there', '4 people can read it: 1 in Cleaning and 3 in spaces above']);
-  assert.strictEqual(w.reachSay([SPACES[0]], { n: 7, in: 7, under: 0, above: 0, signed: 0, site: 0 }), '7 people can read it, all in Operations');
+  assert.strictEqual(w.reachSay([SPACES[0]], { n: 7, in: 7, under: 0, above: 0, signed: 0 }), '7 people can read it, all in Operations');
   for (const [text, much] of [[';@Camp', true], [';@Ops', false], [';@Alone', false], [';@Cleaning', true]]) { const x = open('A\n' + text); x.lockSync(x.ta.value); assert.strictEqual(x.sees().much, much, text); }
 });
 test('a new intent starts as the last one did, on every device, with the spaces its writer is still in', () => {
@@ -67,6 +67,8 @@ test('a reply counts by the intent it answers: one that goes no further than its
   const keep = { lines: [';@Canada'], names: ['Canada'] }, a = open('', { draft: { reply: 'X', keep } }), b = open('', { draft: { reply: 'X', keep: { ...keep, stop: '@OnlyThisSpace' } } }), c = open('', { draft: { reply: 'X', keep: { ...keep, stop: '@OnlyWhoRunsTheSpace' } } });
   for (const x of [a, b, c]) x.lockSync(''); assert.deepStrictEqual([a.sees().button, b.sees().button, c.sees().button], ['Canada · 5', 'Canada · 4', 'Canada'], 'who runs a space is another number: none is said');
   assert.ok(!/Only this space/.test(b.sees().line), 'it is so already, and is not the reply\'s to change');
+  const beside = { lines: [';@Canada', ';@Bob'], names: ['Canada', 'Bob'], n: 6 }, d = open('', { draft: { reply: 'X', keep: beside } }), e = open('', { draft: { reply: 'X', keep: { ...keep, stop: '@OnlyWhoRunsTheSpace', n: 2 } } }), f = open('Yes\n;@Canada', { draft: { reply: 'X', keep: beside } }), g = open('', { draft: { reply: 'X', keep: beside, pub: true } });
+  for (const x of [d, e, f, g]) x.lockSync(x.ta.value); assert.deepStrictEqual([d, e, f, g].map(x => [x.sees().button, x.sees().line]), [['Canada, Bob · 6', '6 people can read it'], ['Canada · 2', '2 people can read it'], ['Canada · 5', '5 people can read it: 2 in Canada, 1 in a space under and 2 in spaces above Only this space'], ['Public', '']], 'the server counted those who read the intent it answers, and only while the reply says all of them and nobody else');
 });
 test('the menu: a space\'s number, the spaces under it one level down, and in many spaces the ones used most first', () => {
   const few = open(';@Cleaning').whoMenu(SPACES), row = h => few.slice(few.indexOf('data-whoof="' + h + '"')).split('</div>')[0];

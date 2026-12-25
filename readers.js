@@ -16,6 +16,8 @@
    A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
    first (page/composer.js), and a program says so (`public: true`).
 
+   How many people that is, is counted by the same rule (count), and said wherever a reply is written.
+
    An AI is told an intent by the same rule (everyone, tells): only what everybody who reads its answer may read.
 
    Three things read who a reply is for: the one door a member's intent is written through (server.js, /api/intents), so a reply from the site,
@@ -43,21 +45,21 @@ const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400)
      mark     a type's id → the mark that writes it, as the ledger has it
      me       { id, handle }: who writes the reply
      writer   { handle, name } of the intent, only where its limits leave them out
-   Each { line, name }. Nothing for an intent with no limit. Where one of its limits cannot be written again (its mark is gone
+   Each { line, name, id: the entity it names, type: how }. Nothing for an intent with no limit. Where one of its limits cannot be written again (its mark is gone
    from the ledger, or what it named is), the others alone could open the reply to more people than the intent: then it is kept
    to the two who speak. */
 function linesOf(rows, { limits, mark, me, writer = null }) {
   if (!rows.some(r => limits.includes(N(r.type)))) return [];
-  const out = new Map(), read = mark(NAMED), put = (line, name) => { if (!out.has(line.toLowerCase())) out.set(line.toLowerCase(), { line, name }); };
+  const out = new Map(), read = mark(NAMED), put = (line, name, id, type = NAMED) => { if (!out.has(line.toLowerCase())) out.set(line.toLowerCase(), { line, name, id: N(id) || 0, type: N(type) }); };
   let whole = !!read && read.endsWith('@');
   for (const r of rows) {
     const work = !limits.includes(N(r.type)), m = work ? read : mark(N(r.type)), to = r.handle || r.hashtag;
     if (work && N(r.entity_in) === N(me.id)) continue;           // whoever writes the reply reads it as its writer
-    if (m && to && m.endsWith(r.handle ? '@' : '#')) put(m + to + said(work ? '' : r.value), r.handle ? r.name || r.handle : '#' + r.hashtag);
+    if (m && to && m.endsWith(r.handle ? '@' : '#')) put(m + to + said(work ? '' : r.value), r.handle ? r.name || r.handle : '#' + r.hashtag, r.entity_in, work ? NAMED : r.type);
     else if (!work) whole = false;
   }
-  if (!whole) { out.clear(); put((read || ';@') + me.handle, me.name || me.handle); }
-  if (writer) put((read || ';@') + writer.handle, writer.name || writer.handle);
+  if (!whole) { out.clear(); put((read || ';@') + me.handle, me.name || me.handle, me.id); }
+  if (writer) put((read || ';@') + writer.handle, writer.name || writer.handle, writer.id);
   return [...out.values()];
 }
 
@@ -113,7 +115,15 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
   async function to(tag, me) {
     const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
-    return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
+    return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), n: await count(all, me) || undefined, stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
+  }
+  /** How many people can open a reply of this member's that starts with these lines (`of`): everybody they let in, and its writer (as New
+      counts them: apps/5734145.js, reached). 0 where no number is said: the lines name people alone, each by name already, or let in whoever did
+      something, who are no list. */
+  async function count(lines, me, run = q) {
+    const kept = lines.filter(x => !x.stop), end = lines.find(x => x.stop); if (!kept.length || kept.some(x => !x.id || x.type !== NAMED)) return 0;
+    const { human } = await realPeople(kept.map(x => x.id)); if (kept.every(x => human.has(x.id))) return 0;
+    return (await everyone({ by: me.id, limits: kept.map(x => WHOLE + x.id + ':').join(' '), stop: !end ? 0 : end.line === spaces.held().marks.own ? 2 : 1 }, run)).who.length;
   }
   /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the intent it answers.
      So an intent is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what
@@ -133,7 +143,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     return out;
   }
   /** Everybody who reads an answer. `ask`: { id }, the intent that asks; { by, limits, work, about }, one still being written (its
-      writer, its limits as limitsOf says them, whom its work is given to, and the entities it references); or
+      writer, its limits as limitsOf says them, whom its work is given to, and the entities it references, or `stop`, how far it goes); or
       { only: [members] }. `also`: who else reads it, whoever's key pays for it. Gives { open: true } where anybody may read it,
       else { who: [members], limits, stop, far: too many }.
       Somebody more than those who may read it does no harm: less is told. */
@@ -141,7 +151,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     const also = (ask.also || []).map(N);
     if (ask.only) return { who: [...new Set([...ask.only.map(N), ...also])].filter(Boolean), limits: '', stop: 0, far: false };
     await spaces.now();
-    let { by = 0, limits = '', work = [] } = ask, stop = stopOf(ask.about || []);
+    let { by = 0, limits = '', work = [] } = ask, stop = ask.stop || stopOf(ask.about || []);
     if (ask.id) {
       const [p] = await run(`SELECT p.creator, ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($2::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS work FROM mench.intents p WHERE p.id = $1`, [ask.id, given.TYPES()]);
       by = p ? N(p.creator) : 0; work = p ? p.work : []; limits = (await limitsOf([ask.id], run)).get(N(ask.id)) || ''; stop = (limits && (await noFurther([ask.id], run)).get(N(ask.id))) || 0;
@@ -178,7 +188,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     for (const id of rest) if (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : !shut.has(id) && up.includes(lim.get(id))) may.add(id);
     return may;
   }
-  return { of, due, to, within, still, limitsOf, everyone, tells };
+  return { of, due, to, count, within, still, limitsOf, everyone, tells };
 };
 /* In SQL, whether the intent `p` is a choice of a question its own writer asked: a part of that intent, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */

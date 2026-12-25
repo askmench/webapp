@@ -50,6 +50,15 @@ test('a reply says who reads it where it did not say so itself', async () => {
   assert.match(d.asked[0].sql, /NOT OPEN\(\$2\) AND \(p\.creator = \$3 OR \$4 OR GRANTED\(p,\$3\)\)/);      // only an intent its writer may open
 });
 
+test('how many people can open a reply: whoever it is kept to, and its writer, each once', async () => {
+  const spaces = require('./spaces'); spaces.stub([{ id: 60, handle: 'Superhost', people: { 1: 'admin', 2: 'member' } }, { id: 61, handle: 'Canada', up: 60, people: { 2: 'member', 3: 'member' } }, { id: 62, handle: 'Payroll', people: { 1: 'admin', 2: 'member', 4: 'member' } }]);
+  const at = { people: [1, 2, 3, 4, 7] }, many = (rows, { creator = 1, stop, reads = true } = {}) => { const d = door({ ...at, rows, reads }); return d.of({ id: 50, creator }, me).then(lines => d.count([...lines, ...(stop ? [{ line: stop, stop: true }] : [])], me)); };
+  const kept = id => row(ANY, 'Space' + id, { entity_in: id });
+  assert.strictEqual(await many([kept(60)]), 3, 'in it, and in the one under it'); assert.strictEqual(await many([kept(61)]), 3, 'and in the one above it'); assert.strictEqual(await many([kept(60)], { stop: '@OnlyThisSpace' }), 2, 'as far as the intent goes, and no further'); assert.strictEqual(await many([kept(62)], { stop: '@OnlyWhoRunsTheSpace' }), 1);
+  assert.strictEqual(await many([kept(60), kept(62)]), 4, 'each once'); assert.strictEqual(await many([kept(60)], { creator: 7, reads: false }), 4, 'and who wrote the intent, where its limits leave them out'); assert.strictEqual(await many([kept(60), row(RUNS, 'Ana', { entity_in: 4 })]), 4, 'and whom its work is given to');
+  assert.strictEqual(await many([row(ANY, 'Ana', { entity_in: 4 })]), 0, 'people alone are named already'); assert.strictEqual(await many([kept(60), row(ALL, 'Camp')]), 0, 'a limit that has to hold beside others is not counted wrong'); assert.strictEqual(await many([kept(60), row(INTENT, null, { entity_in: null, hashtag: 'SafetyWalk' })]), 0);
+  assert.strictEqual(await many([]), 0, 'everyone'); spaces.stub();
+});
 test('nothing is added to an intent that names its readers, that answers nothing, or that only names another intent', async () => {
   assert.deepStrictEqual(await door({ limited: true, refs: [answers(50)], closed: [{ id: 50, creator: 1 }] }).due('Yes\n;@Ana\n+#Plan', me), []);
   const none = door({ refs: [] }); assert.deepStrictEqual(await none.due('Hello', me), []); assert.strictEqual(none.asked.length, 0);
