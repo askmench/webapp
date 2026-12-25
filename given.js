@@ -15,7 +15,7 @@
    its admin, until the whole design is decided. Both are read everywhere.
 
    What Mench is, in full: https://mench.com/about */
-const RUNS = 3453361;                                          // Admin Entity
+const { GRANT: RUNS } = require('./ids');
 const type = { id: 0, mark: '' };                                        // Given To, once the ledger holds it (read by Tasks: apps/3897375.js); 0 before, and then a task is given as it was
 const BORN = 'GivenTo', MARK = '=@';                           // the handle it is born with, and the mark it starts with (the ledger's own is read where an intent is written)
 

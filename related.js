@@ -14,7 +14,8 @@
      write(run, …)            the entities and links whose keys were ticked, in the transaction of the rename itself
      intents(site, me, …)       the intents that were, each saved as an edit of it once the rename is written */
 const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
-const N = Number, ENTITY = 12274, INCLUDE = 4230, APPS = 6287, FIELDS = 42179, MOST = 3000, NEAR = 46;
+const { ENTITY, INCLUDE, APPS, FORM_SETTINGS: FIELDS, NEXT } = require('./ids');
+const N = Number, MOST = 3000, NEAR = 46;
 
 /* ---------- words ---------- */
 const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1);
@@ -164,7 +165,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE p.body ~ $1 AND c.domain = $2 AND (p.creator = $2 OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)) ORDER BY p.id LIMIT ${MOST}`, [w.pattern, home, N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0]);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.intentsOf(q, ['about'])).get('about') || 0;
-    const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = 4228 AND l.intent_out IS NOT NULL WHERE t.deep < 8)
+    const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)
       SELECT id FROM t UNION SELECT l.intent_in FROM mench.links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
         AND (l.entity_in = $1 OR l.entity_in IN (SELECT entity_out FROM mench.links WHERE entity_in = ${APPS} AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL))`, [home, top, rows.map(r => r.id)])).map(r => N(r.id)));
     const platform = [], other = [];

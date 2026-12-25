@@ -34,7 +34,7 @@ handle something was **born** with keeps an older word, because it never changes
 button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `terms.js`). No text, name or description says user, post, source, note or AI app
 to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). See "Saying what Mench calls a thing".
 
-**A handle can change; an id never does.** The code finds an entity by its id, or by the handle it was born with
+**A handle can change; an id never does.** The code finds an entity by its id, by a name `ids.js` gives it, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
 
 ## The stack
@@ -86,6 +86,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.
 - `older.js` what the ledger kept in a value while an entity was called a user and an intent a post, read in the words of today: nothing on the
   ledger is changed, so what was written then says it as it did.
+- `ids.js` the entities this code knows by their number (Include, Void, Mention, the email a member signs in with), each named there: `const { INCLUDE, VOID } = require('./ids')`. No other
+  file types the number of one (`ids.test.js`), and none is added: an entity made since is found by its birth.
 - `born.js` finding an entity by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
 - `refnames.js` names that follow a rename: every text that names an entity or an intent by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.

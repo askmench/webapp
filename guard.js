@@ -24,6 +24,7 @@
 // one stops an intent from being sent, a link of the hidden type @FailedAnswer at the intent names the rule.
 'use strict';
 const { made } = require('./memory');
+const { INCLUDE, PIN_ENTITY } = require('./ids');
 const N = Number;
 const BORN = { mask: 'aimask', keys: 'maskkeys', cards: 'maskcards', emails: 'maskemails', phones: 'maskphones', words: 'aimaskwords', never: 'aineversend', neverAnswer: 'aineveranswer' };
 const KINDS = ['keys', 'cards', 'emails', 'phones'];
@@ -118,7 +119,7 @@ function masker(rules) {
 }
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
+module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) => {
   // the entities the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
   const entities = () => made('the entities of the guardrails', async () => {
     const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids]) : [], by = {};

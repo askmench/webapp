@@ -11,6 +11,7 @@
                          references @NewEmojis, once a day (apps/3904406.run.js), and by the server at its start on a ledger that holds none. One taken
                          out of its group since stays out */
 const born = require('./born'), pub = require('./publish'), registry = require('./registry'), { UNDER } = require('./ledgerorder'), { MENUS } = require('./menus'), { made } = require('./memory');
+const { INTENT, ENTITY } = require('./ids');
 // Which emoji there are is Unicode's to say, and by which words one is found is in its CLDR, what things are called in every language. Each
 // address holds the newest edition
 const LIST = 'https://www.unicode.org/Public/emoji/latest/emoji-test.txt';
@@ -63,7 +64,7 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     if (all.length < 1000 || of.length < 9) throw new Error('the list holds ' + all.length + ' emoji, and the ledger ' + of.length + ' groups');
     const names = all.filter(e => !have.has(bare(e.emoji))).map(e => '@' + handleOf(e.name).toLowerCase()); if (!names.length) return [];
     // (a handle the ledger ever held is not written again: whoever took an emoji away wanted it gone)
-    const was = new Set((await q(`SELECT DISTINCT lower(split_part(value, E'\\n', 1)) AS h FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1)`, [names])).map(r => r.h));
+    const was = new Set((await q(`SELECT DISTINCT lower(split_part(value, E'\\n', 1)) AS h FROM mench.chains WHERE type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1)`, [names])).map(r => r.h));
     if (names.every(h => was.has(h))) return [];
     const words = new Map(), added = [];
     for (const url of WORDS) for (const [c, x] of Object.entries(/** @type {any} */ (Object.values(JSON.parse(await read(url)))[0]).annotations)) words.set(bare(c), /** @type {any} */ (x).default || []);

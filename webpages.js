@@ -19,7 +19,8 @@
      stands       what an answer stands on that cites nothing in its words: the pages it was shown whose site it names, or those it opened
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
-const N = Number, INCLUDE = 4230, ENTITY = 12274, LOOKED = 'looked up';
+const { INCLUDE, ENTITY } = require('./ids');
+const N = Number, LOOKED = 'looked up';
 const MOST = { address: 2000, name: 120, about: 400, pages: 12, end: 8, stands: 3 };      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
 
 // what says nothing of the page itself, only of how somebody came to it

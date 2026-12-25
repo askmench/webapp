@@ -39,7 +39,8 @@ const crypto = require('crypto');
 const { idsOf } = require('../born');
 const sitekey = require('../sitekey');
 
-const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, NEXT = 4228, ANY = 27984, WJ = '⁠';
+const { INCLUDE, VOID, ENTITY, NEXT, INCLUDES_ANY: ANY } = require('../ids');
+const N = Number, WJ = '⁠';
 const BORN = { app: 'MyData', imports: 'DataImports', files: 'DataFiles' };
 // The services My Data knows, each by the handle its AI app was born with. `reads`: what of its file is brought in.
 // 'other' is any service with no AI app here: what it remembered can be pasted, and nothing of it is written in a name.

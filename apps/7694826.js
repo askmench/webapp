@@ -41,7 +41,8 @@
 const Sx = require('../say');
 const spaces = require('../spaces');
 const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'most', may: 'notebook', holds: ['"notebook"'] }, AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most', holds: ['"notebook"'] } });      // what a model is told, as the ledger has it
-const N = Number, INCLUDE = 4230;
+const ID = require('../ids'), { INCLUDE, REPLY } = ID;
+const N = Number;
 
 const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections' };
 const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800, skills: 16000, space: 6000 };      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
@@ -68,7 +69,7 @@ const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/
      publish(site, me, text)            an intent of the member's own
      context                            the one rule of what a model is told (context.js)
      ENTITY, VOID, Say, Refuse */
-const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = 12274, VOID = 44395, Say, Refuse, log = () => {} }) => {
+const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = ID.ENTITY, VOID = ID.VOID, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
 
@@ -97,7 +98,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const all = await usable(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
     const [r] = await q(`SELECT m.entity_in FROM mench.links m WHERE m.entity_in = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL AND (m.intent_in = ANY($4::bigint[])
-      OR m.intent_in IN (SELECT l.intent_out FROM mench.links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [31834], wholes]);      // (a community note asks nobody)
+      OR m.intent_in IN (SELECT l.intent_out FROM mench.links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [REPLY], wholes]);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.entity_in)) || null : null;
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker. 0 where nobody chose

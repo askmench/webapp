@@ -21,9 +21,10 @@ const { made } = require('./memory'), entities = require('./entities'), { merged
 const { plain, key, handleFor } = require('./rank');
 const born = require('./born');
 
-const N = Number, INCLUDE = 4230, ENTITY = 12274;
+const { INCLUDE, ENTITY, ACTIVE, HUMANS, EMAIL, PHONE, INTENT } = require('./ids');
+const N = Number;
 const LIST = 'EntityKinds', HAND = 'by hand', OWN = 'own';
-const PEOPLE = [4430, 30820, 3288, 4783];                      // who stands under one of these is a person: @ActiveMembers, @ActiveHumans, and whoever has an email address or a phone number
+const PEOPLE = [ACTIVE, HUMANS, EMAIL, PHONE];                      // who stands under one of these is a person: @ActiveMembers, @ActiveHumans, and whoever has an email address or a phone number
 const MOST = { names: 60, name: 120, about: 240, found: 6, hour: 150 };
 
 // what two names of one thing share. A name written in other letters than a to z is compared as it is written
@@ -62,7 +63,7 @@ module.exports = ({ q, quiet = () => '', imported = () => false, parts = async (
     const out = list.map(x => { const hits = own.filter(u => x.by && same(u.handle) === x.by); for (const w of x.ways) for (const u of known) if (!hits.includes(u) && (same(u.name) === w.key || same(u.handle) === w.key)) hits.push(u); return hits.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0)); });
     // a name no entity goes by today: the handle of one that was renamed since, or was merged into another
     const lost = [...new Set(list.flatMap((x, i) => (out[i].length ? [] : x.ways.map(w => w.key))))];
-    const was = (lost.length ? await run(`SELECT DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1::text[]) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL AND c.entity_out IS NULL LIMIT 200`, [lost.map(k => '@' + k)]) : []).map(r => ({ id: N(r.id), handle: r.handle }));
+    const was = (lost.length ? await run(`SELECT DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1::text[]) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL AND c.entity_out IS NULL LIMIT 200`, [lost.map(k => '@' + k)]) : []).map(r => ({ id: N(r.id), handle: r.handle }));
     if (was.length) {
       const into = await mergedInto(run, was.map(r => r.id)).catch(() => new Map()), now = new Map((await read(`mench.entities u WHERE u.id = ANY($3::bigint[])`, [[...new Set(was.map(r => into.get(r.id) || r.id))]])).map(u => [u.id, u]));
       list.forEach((x, i) => { if (!out[i].length) for (const w of x.ways) for (const r of was) { const u = r.handle === w.key && now.get(into.get(r.id) || r.id); if (u && !out[i].includes(u)) out[i].push(u); } });

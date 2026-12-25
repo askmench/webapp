@@ -11,7 +11,8 @@
      called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
    An entity: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
 const born = require('./born'), { UNDER } = require('./ledgerorder');
-const N = Number, INCLUDE = 4230;
+const { INCLUDE, ENTITY } = require('./ids');
+const N = Number;
 const shaped = r => ({ id: N(r.id), born: String(r.born || ''), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: String(r.bio || '').split('\n')[0], bio: r.bio || '', ...(r.value === undefined ? {} : { value: r.value || '' }) });
 
 /** @param {Mench.Query} q @param {string[]} handles @returns {Promise<Record<string, any>>} */
@@ -38,7 +39,7 @@ async function tree(q, handle, deep = 1) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
 async function called(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await q(`SELECT DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name FROM mench.chains c WHERE c.entity_in = ANY($1::bigint[]) AND c.type = 12274 AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.value IS NOT NULL`, [ids])) {
+  if (ids.length) for (const r of await q(`SELECT DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name FROM mench.chains c WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${ENTITY} AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.value IS NOT NULL`, [ids])) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }

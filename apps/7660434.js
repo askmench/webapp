@@ -33,7 +33,7 @@ const Sx = require('../say');                                  // what the serve
 const { idsOf } = require('../born');
 const answers = require('../answers');                         // an intent that asks for a signature and for other things keeps them in one value
 
-const MENTION = 31835, VOID = 44395, WENT = 4559, GRANT = 3453361;
+const { MENTION, VOID, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
 const N = Number;
 
@@ -176,7 +176,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function folder(me, { from = 0, most = 0 } = {}) {
     const k = await known(); if (!k.form || !me) return { n: 0, own: 0, rows: [] };
     const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED})`;
-    const NAMES = `(EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.type = ANY('{${MENTION},${GRANT},27984,43513}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
+    const NAMES = `(EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.type = ANY('{${MENTION},${GRANT},${INCLUDES_ANY},${INCLUDES_ALL}}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
     const FROM = `FROM mench.intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.links s WHERE s.entity_in = ${N(k.form)} AND s.type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
     const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
     if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };

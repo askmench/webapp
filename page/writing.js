@@ -325,7 +325,7 @@
      #hashtag of an intent that exists. When the reference leaves the words the list goes with it, and comes back as it was
      if the reference does. Which of the two forms it is says one or several. */
   // the two forms that pick among answers, as the ledger's list of forms has them today (by their ids, so a rename is followed)
-  const choiceForm = multi => formsOf().find(u => Number(u.id) === (multi ? 7231 : 6684)) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
+  const choiceForm = multi => formsOf().find(u => Number(u.id) === LEDGER.ids[multi ? 'MULTI' : 'SINGLE']) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
   function choiceSync(on) {
     if (draft.edit) return;
     const one = choiceForm(false).handle.toLowerCase(), many = choiceForm(true).handle.toLowerCase(), kind = on.has(one) ? 'single' : on.has(many) ? 'multi' : '';
@@ -413,7 +413,7 @@
   // The replies an intent asks for, side by side: from people on the left (the forms, under the name the ledger gives their
   // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: styles.css, .wcols.
   function replyMenu() {
-    const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
+    const L = wLists(), pollH = H('Poll'), pay = u => LEDGER.ids.pays.includes(Number(u.id));
     // the forms, headed by their list's own name on the ledger
     const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
@@ -774,7 +774,7 @@
       return;
     }
     // an intent asks to pick one, or any that apply, never both: the other one leaves the intent
-    const PICKS = ['6684', '7231'], twin = u && PICKS.includes(String(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(String(x.id)) && on.has(x.handle.toLowerCase())) : null;
+    const PICKS = [LEDGER.ids.SINGLE, LEDGER.ids.MULTI], twin = u && PICKS.includes(Number(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(Number(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
     insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
     if (twin) aiNote(Tx('SayAnIntentAsksToPickOneOrToPickSeveralNotBothS38c1', "{An intent} asks to pick one or to pick several, not both. So {} left your {intent}.", twin.name));

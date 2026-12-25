@@ -2,6 +2,7 @@
 // Every app the ledger lists under @apps, with how each stands: live, in the making, or for administrators.
 'use strict';
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
+const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens } = require('../rights');
 
@@ -11,7 +12,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
   // The intent on each is a text of the server's own (say.js), read when it is shown, so it follows the ledger.
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
-  const INPUTS = { 42922: '', 42905: 'entity', 42911: 'intent', 44329: 'intent intent', 44330: 'intent entity', 3460085: 'intent|entity' };
+  const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
   // Where an app that takes an intent or an entity opens, once it has been given one. {Followers} and {Followings} are the
   // entries of a profile's menu, by the handles the ledger gives them.
   const APP_OPEN = { forms: '/forms/{intent}', presentation: '/presentation/{intent}', doc: '/doc/{intent}', json: '/json/{intent}', sheet: '/sheet/{intent}', tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',

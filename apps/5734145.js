@@ -23,7 +23,8 @@ const spaces = require('../spaces');
 const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
 
-const N = Number, IN = spaces.IN, VOID = 44395, ENTITY = 12274, KEPT = 27984, MOST = 60;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
+const { VOID, ENTITY, INCLUDES_ANY: KEPT } = require('../ids');
+const N = Number, IN = spaces.IN, MOST = 60;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only

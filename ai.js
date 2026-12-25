@@ -71,12 +71,13 @@ const ASKED = 'asked, with their own key';                  // what the line tha
 const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
 const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED]);      // SAYS: what the lines that name people say on an answer: they are no part of what it says
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
-const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, ENTITY = 12274, VOID = 44395, N = Number;
+const ID = require('./ids'), { AI_APPS, DATA_SINGLE: SINGLE, TOP_MODELS: ALL, FOLLOW, INCLUDE, ENTITY, VOID, GRANT, REPLY, NEXT, CURRENCIES } = ID;
+const EVERY = 'allmodels', MENTION_KIND = 'mentions', N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
-const AI_LINKS = [31835, 4228, 31834, 42337];
-const ASKING = [31834];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
-const GRANT = 3453361, REPLY = 31834, NEXT = 4228, PLACED = [4230, 41011];        // "Admin Entity": names who may open a limited intent; the public reply; leads to
+const AI_LINKS = [ID.MENTION, NEXT, REPLY, ID.WARNING];
+const ASKING = [REPLY];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
+const PLACED = [INCLUDE, ID.PIN_ENTITY];
 const MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
 const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a video an AI asks for, in seconds
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
@@ -435,7 +436,7 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
 // followed but not connected yet. `inline`: the largest photo sent as bytes; `total`: all the bytes of one question;
 // `url`: whether it fetches a photo by its address; `formats`: the photo types it reads, when it does not read them all.
 const SERVICES = {
-  3467909: {                                                 // @Claude
+  [ID.CLAUDE]: {                                                 // @Claude
     who: Sx.late(() => Sx('SayAnthropic', "{Anthropic}")), where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.anthropic.com')), starts: 'sk-ant-', video: false, inline: 3.7 * MB, total: 22 * MB, url: true, formats: null,
     chat: id => /^claude/.test(String(id)), mute: () => false,
     async models(key) {
@@ -525,9 +526,9 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
+  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')), starts: 'sk-' },      // @ChatGPT
-  3423948: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one', looks: 'responses' }),
+  [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one', looks: 'responses' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
   muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/], null, { edits: 'file', looks: 'responses' }),
@@ -565,7 +566,7 @@ const SERVICES = {
         return m ? { name: String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), input: perMillion(p.prompt), output: perMillion(p.completion), cached: perMillion(p.input_cache_read), wrote: perMillion(p.input_cache_write) } : null;
       } };
   })(),
-  3455007: {                                                 // @GeminiAI: the one that watches video
+  [ID.GEMINI]: {                                                 // @GeminiAI: the one that watches video
     who: Sx.late(() => Sx('SayGoogle', "{Google}")), where: Sx.late(() => Sx('SayUnderGetAPIKey6p50', "{}, under Get API key", 'aistudio.google.com')), starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
     chat: id => geminiWrites(String(id)), mute: id => /(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(String(id)),
     async models(key) {
@@ -781,7 +782,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, weight) => autoPick(me, weight, { ask: false }), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
   // the line that limits an intent to one member (;@Handle, as a private intent is written), or '' on a ledger that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
-  const forAlone = async me => { const mark = (await marks()).mark(27984); return mark ? mark + me.handle : ''; };
+  const forAlone = async me => { const mark = (await marks()).mark(ID.INCLUDES_ANY); return mark ? mark + me.handle : ''; };
   // what a new connection says of the member's default AI: { name (Default AI's own), now: { handle, name }, mine (this app is it), first (it became so by being the first) }
   async function defaultSays(me, app) {
     const d = await features.defaultOf(me).catch(() => null), [u] = await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [(await idsOf(q, ['defaultai'])).defaultai || 0]);
@@ -1734,7 +1735,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // back as one. An intent that is gone is answered to whoever asked alone: they paid for it, and it is counted. So is one that was
   // given other readers meanwhile, where the model was told an intent one of them may not read (`told`; `past`: a batch says so itself).
   async function standsNow(p, me, m, { told = {}, past = false } = {}) {
-    const [row] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [p.id]), alone = [m.mark(27984) + me.handle], keep = row ? await keepOf(p.id, m) : alone;
+    const [row] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [p.id]), alone = [m.mark(ID.INCLUDES_ANY) + me.handle], keep = row ? await keepOf(p.id, m) : alone;
     return { hashtag: row ? row.hashtag : '', keep: keep === null || past || (row && !(await allMay(p, told))) ? alone : keep };
   }
   /* May everybody who reads the answer to this intent read each of these: `asked`, what its writer put into the question themselves (the
@@ -1902,7 +1903,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // A workflow as its page says it: how many steps, and for its writer its latest runs: { steps, runs: [{ at, says }] } or null when the intent is none
   async function flowOf(me, intentId) {
     const B = harness.BORN, at = await idsOf(q, [B.flow, B.flowRun]); if (!at[B.flow]) return null;
-    const [is] = await q(`SELECT p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = 4228 AND n.entity_in IS NULL AND n.entity_out IS NULL) AS steps FROM mench.intents p WHERE p.id = $1
+    const [is] = await q(`SELECT p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL) AS steps FROM mench.intents p WHERE p.id = $1
       AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, [intentId, at[B.flow]]);
     if (!is || !is.steps) return null;
     const mine = !!me && N(is.creator) === me.id;
@@ -2417,7 +2418,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', perToken: 'characterspertoken', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
-    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flow, runs: harness.BORN.runs, sandbox: harness.BORN.sandbox, rank: harness.BORN.rank, things: harness.BORN.things, fell: harness.BORN.fallback, dayCap: harness.BORN.day, weekCap: harness.BORN.week, monthCap: harness.BORN.month, overCap: harness.BORN.spent, appCap: harness.BORN.appBudget, modelCap: harness.BORN.modelBudget }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flow, runs: harness.BORN.runs, sandbox: harness.BORN.sandbox, rank: harness.BORN.rank, things: harness.BORN.things, fell: harness.BORN.fallback, dayCap: harness.BORN.day, weekCap: harness.BORN.week, monthCap: harness.BORN.month, overCap: harness.BORN.spent, appCap: harness.BORN.appBudget, modelCap: harness.BORN.modelBudget };      // @PaymentCurrency lists the currencies
   // the entities an answer is measured by and says of itself: they are the platform's to reference, not an AI's in its own words
   const measured = f => [f.rank, f.things, f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.flow, f.runs, f.sandbox, f.fell, f.dayCap, f.weekCap, f.monthCap, f.overCap, f.appCap, f.modelCap, f.time, f.rounds, f.search, ...f.costs].filter(Boolean).map(x => N(x.id));
   async function fields() {

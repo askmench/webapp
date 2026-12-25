@@ -12,7 +12,8 @@
                       written twice, and a new one is known as newer
    The days are written by the loop that looks for new models, as an administrator whose loop it is (ends), and by hand. */
 const born = require('../born'), { made } = require('../memory');
-const N = Number, INCLUDE = 4230, FIELDS = ['RetiredOn', 'ReplacedBy', 'OtherModelIDs'], NAMED = /^\s*@([A-Za-z0-9_]+)/;
+const { INCLUDE } = require('../ids');
+const N = Number, FIELDS = ['RetiredOn', 'ReplacedBy', 'OtherModelIDs'], NAMED = /^\s*@([A-Za-z0-9_]+)/;
 /** the day it is where the makers are, who say theirs in Pacific time @param {Date} [now] */
 const today = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 /** a day as the ledger keeps one, or '' @param {any} v */

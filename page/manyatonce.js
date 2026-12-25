@@ -71,7 +71,7 @@
   // Adding to the entities above or under a profile (whoever may place entities): "@handle" links an entity that exists, a name makes a new one first.
   const adder = u => !u.adds || !given('MayPlaceEntities') ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
     + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @{handle}   {}: a name", W('LinkEntity'), W('NewEntity'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkEntity'), W('NewEntity'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
-    + '<select class="field" name="type" aria-label="' + esc(W('chainentitytype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
+    + '<select class="field" name="type" aria-label="' + esc(W('chainentitytype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === LEDGER.ids.INCLUDE ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
     + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
     + '<button class="btn" type="submit">' + pic('EntityAdd', 'plus') + esc(W('EntityAdd')) + '</button>'
     + '<button class="btn line" type="button" data-newentity data-of="' + u.adds.of + '" data-side="' + u.adds.side + '">' + pic('NewEntity', 'user') + esc(W('NewEntity')) + '</button><p class="err" role="alert" hidden></p></form>';

@@ -11,7 +11,8 @@
    remembers of the ledger's entities (memory.js), which drops what those chains touch and keeps the rest. An intent, a reply, a
    view, and a link that only says something was seen or run (SEEN_ONLY, and what hush() adds) change nothing there. */
 const FAR = 20000, MOST = 4000, EVERY = 1000;                // how many new chains are looked at, how many of them are told one by one, and how often the database is asked
-const SEEN_ONLY = [44176, 3459270, 14067], SEEN_INTENT = 1309378;      // View Entity, an entity listed, View App (the ids social.js writes them with), and View Intent
+const { SEEN_INTENT, SEEN_ENTITY, LISTED_ENTITY, SEEN_APP } = require('./ids');
+const SEEN_ONLY = [SEEN_ENTITY, LISTED_ENTITY, SEEN_APP];      // View Entity, an entity listed, View App (the ids social.js writes them with), and View Intent
 
 // the one question: the newest chain, the newest since $1 that is more than a view, and what the chains since $1 are about: [an entity, null, "@its handle"], or [an entity, an entity]
 const ASK = `SELECT tip.last,

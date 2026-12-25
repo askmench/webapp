@@ -15,9 +15,10 @@
    with units, a unit) is known the same way, by the entity and not by its name; and so is which booking site a channel is,
    since three of them are asked for things of their own: a listing's page there, and its license. */
 const { made } = require('./memory'), entities = require('./entities');
+const { AIRBNB, BOOKING, VRBO } = require('./ids');
 const STAGES = { bookingasked: 'asked', bookingheld: 'held', bookingsure: 'sure', bookingin: 'in', bookingover: 'over', bookingoff: 'off' };
 const BUILT = { pmslistingtypesingle: 'single', pmslistingtypemulti: 'multi', pmslistingtypesub: 'sub' };
-/** the booking sites the code knows, by the id of each one's entity @type {Record<number, string>} */ const SITES = { 19976: 'airbnb', 30372: 'bookingcom', 30373: 'vrbo' };
+/** the booking sites the code knows, by the id of each one's entity @type {Record<number, string>} */ const SITES = { [AIRBNB]: 'airbnb', [BOOKING]: 'bookingcom', [VRBO]: 'vrbo' };
 const key = name => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), bare = name => key(name).replace(/[^\p{L}\p{N}]/gu, '');
 let at = { stage: new Map(), built: new Map() }, put = false;
 /** @type {Map<string, string>} */ const sites = new Map();      // a channel by every name it was ever called, without its marks → what the code calls it

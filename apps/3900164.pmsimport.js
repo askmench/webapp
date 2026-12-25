@@ -78,9 +78,8 @@ const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const INCLUDE = 4230, VOID = 44395, ENTITY = 12274, FORM = 42179;
+const { INCLUDE, VOID, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY } = require('../ids');
 const givenTo = require('../given');                            // the marks that give a task to a member: _@ and =@
-const MENTION = 31835, REPLY = 31834, ONLY = 27984;          // an intent names an entity with a plain @; an intent answers another with +#; an intent is limited to those under an entity with ;@
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
 const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;

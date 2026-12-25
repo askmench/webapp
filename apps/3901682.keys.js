@@ -2,6 +2,7 @@
 // A member's API keys, and the gateway that answers /api/v1 with what the site itself reads and writes.
 'use strict';
 const crypto = require('crypto'), http = require('http');
+const { REPLY, NEXT } = require('../ids');
 const applayer = require('../applayer'), born = require('../born'), ledgerOrder = require('../ledgerorder'),
   mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
@@ -134,7 +135,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     const born$ = (await born.intentsOf(q, [apiv1.SHOWN])).get(apiv1.SHOWN.toLowerCase()) || 0, [top] = await q(`SELECT p.id, p.hashtag FROM mench.intents p WHERE p.id = $1 AND ${open('p')}`, [born$, LIMITS]);
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
       top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.links n JOIN mench.intents t ON t.id = n.intent_out JOIN mench.links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.intents a ON a.id = r.intent_in
-          WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, 31834, 4228, who]) : [],
+          WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
       q(`SELECT c.voids AS id FROM mench.chains c JOIN mench.chains w ON w.id = c.voids WHERE c.type = $1 AND w.entity_in IS NOT NULL AND w.entity_out IS NOT NULL AND w.intent_in IS NULL AND w.intent_out IS NULL ORDER BY c.id LIMIT 1`, [LEDGER.voided]),
       q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[LEDGER.references, LEDGER.followers]]),
       q(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,

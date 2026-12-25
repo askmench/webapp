@@ -17,7 +17,8 @@
    them all, and tied by itself, which is a link to the first of them, it says that its units belong together. One that is tied to nothing is no home, only its units are. */
 const together = require('../together'), { titles } = require('../ledgerorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const N = Number, INCLUDE = 4230, VOID = 44395, low = s => String(s || '').toLowerCase().replace(/^@/, ''), MOST = 500;
+const { INCLUDE, VOID } = require('../ids');
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, ''), MOST = 500;
 const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit', tenancy: 'SameTenancy' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
 
 // What these links ({ a, b }) join: a function from an id to the one that stands for all it is joined with

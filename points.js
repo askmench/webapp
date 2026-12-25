@@ -11,7 +11,8 @@
    cannot be sent, sold or spent. A tree is walked by a member signed in on the site alone (POST /api/step): an API key, an
    agent and a loop earn nobody anything. */
 const { made } = require('./memory');
-const GONE = [4235, 4559];                                 // the links at an intent gone through: Start at the first of a walk, Continue at every other
+const { START, WENT, INCLUDE } = require('./ids');
+const GONE = [START, WENT];                                 // the links at an intent gone through: Start at the first of a walk, Continue at every other
 const KEEP = 600000;                                       // what a writer's intents earned is counted again after ten minutes
 
 /* q asks the database, idsOf finds entities by the handles they were born with */
@@ -19,7 +20,7 @@ module.exports = ({ q, idsOf }) => {
   const num = v => { const x = Number(String(v ?? '').trim()); return Number.isFinite(x) && x > 0 ? x : 0; };
   const worthNow = () => made('what a point is earned by', async () => {
     const ids = await idsOf(q, ['Points', 'PointsDiscovering', 'PointsDiscovered']), list = Number(ids.points) || 0;
-    const rows = list ? await q(`SELECT DISTINCT ON (entity_out) entity_out, value FROM mench.links WHERE entity_in = $1 AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL ORDER BY entity_out, id DESC`, [list]) : [];
+    const rows = list ? await q(`SELECT DISTINCT ON (entity_out) entity_out, value FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY entity_out, id DESC`, [list]) : [];
     const of = id => num((rows.find(r => Number(r.entity_out) === Number(id)) || {}).value);
     return { found: !!list, reading: of(ids.pointsdiscovering), written: of(ids.pointsdiscovered) };
   });

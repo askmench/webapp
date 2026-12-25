@@ -29,7 +29,8 @@ const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');
 const { inert, oneLine } = require('./7663199');               // a text made safe to stand in an intent: no sign in it references anything
 
-const N = Number, NEXT = 4228, VOID = 44395, INCLUDE = 4230;
+const { NEXT, VOID, INCLUDE, MENTION } = require('../ids');
+const N = Number;
 const MOST = { files: 200, each: 1800, parts: 200, few: 500, intents: 40, folders: 30, name: 110, sweep: 10 }, NONE = '0'.repeat(16);
 const FIELDS = { full: 'PMSTitle', branch: 'PMSBranch', seen: 'PMSVisibility' };      // what the ledger holds of a repository, by the handles its fields were born with
 
@@ -94,7 +95,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     const rows = await run(`SELECT p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, s.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since,
         (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($2::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only,
         (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs,
-        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = 31835 AND x.entity_in <> $1 AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about
+        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ${MENTION} AND x.entity_in <> $1 AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about
       FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $1 AND s.value LIKE 'r:%' AND s.entity_out IS NULL AND s.intent_out IS NULL
         AND ($3::bigint IS NULL OR p.creator = $3) AND ($4::bigint IS NULL OR p.id = $4) ORDER BY p.id`, [k.app, LIMITS, me ? me.id : null, id || null]);
     return rows.map(r => { const v = valueRead(r.value); return v && { id: N(r.id), hashtag: r.hashtag, title: String(r.title || '').replace(/\u2060/g, ''), creator: N(r.creator), only: N(r.only) || 0, mark: v.mark, name: v.name, refs: (r.refs || []).map(N), about: N(r.about) || 0, since: r.since }; }).filter(Boolean);

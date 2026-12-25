@@ -77,8 +77,7 @@ const { PmsError } = require('./43017');
 const M = require('./3900164.pmsmodel');
 const crypto = require('crypto');
 const N = Number;
-const INCLUDE = 4230, VOID = 44395, ENTITY = 12274, FOLLOW = 3453406;
-const NEXT = 4228, CHOOSE = 7712;                            // what an intent leads to, and what a member picked of it: a task that is a form is read by these
+const { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = require('../ids');
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
@@ -1050,7 +1049,6 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { kinds: last.data.kinds.map(k => k && k.born).filter(b => M.KINDS[b] && adapter.kinds.some(x => x.born === b && x.pull && x.shape)).map(said), site: N(last.data.site) || 0, perms };
   }
   // A conversation or a review a connection still holds as one intent, as it was brought in before threads: its first intent says of no message when it was sent.
-  const MENTION = 31835;
   async function oneApiece(connId, born) {
     const E = await engine.ids(), kind = E.kind && E.kind.get(born), said = E.field && E.field.get('MessageAt'), part = (E.field && E.field.get('PartNumber')) || 0;
     if (!kind || !said) return false;

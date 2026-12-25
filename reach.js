@@ -22,7 +22,8 @@
    in every email (token), and tells what came back (returned, textFate, textStop). */
 const Sx = require('./say');
 const spaces = require('./spaces'), together = require('./together'), often = require('./often'), { means } = require('./theirwords');
-const N = Number, VOID = 44395, EMAIL = 3288, PHONE = 4783;
+const { VOID, EMAIL, PHONE } = require('./ids');
+const N = Number;
 const TYPES = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // why one was not written to, as the log says it

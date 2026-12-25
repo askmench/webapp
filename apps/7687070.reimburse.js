@@ -23,6 +23,7 @@
    limited to the space, as every intent of a payroll is, and read by who runs it and by whoever wrote it. Payroll (apps/7687070.js) pays it back to them in the period it
    was written in, beside the reimbursements whoever runs the space adds there. */
 const Sx = require('../say');
+const { IMAGE, REPLY } = require('../ids');
 const spaces = require('../spaces');                    // who ran a space when something was written for it
 
 const N = Number;
@@ -32,7 +33,7 @@ const MOST = 100000;          // the largest expense, as Payroll's own
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
 // `codeOf`, `amountOf`: Payroll's own (apps/7687070.js), handed in, since that file requires this one
-module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind = 4260, log = () => {} }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind = IMAGE, log = () => {} }) => {
   const Say = pub.Say;
   const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
   async function ids() { const k = await idsOf(q, ['PayrollExpense']); return { expense: N(k.payrollexpense) || 0 }; }
@@ -57,7 +58,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
         AND EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = p.id AND e.entity_in = $2 AND e.entity_out IS NULL AND e.intent_out IS NULL)
         AND ((p.creator = $1 AND ($3::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = $3 AND j.entity_out IS NULL AND j.intent_out IS NULL)))
           OR (p.creator <> $1 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $1 AND w.entity_out IS NULL AND w.intent_out IS NULL)
-            AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out = ANY($4::bigint[]) AND r.type = 31834)))
+            AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out = ANY($4::bigint[]) AND r.type = ${REPLY})))
       ORDER BY p.id DESC LIMIT 80`, [me.id, k.expense, space, periods.map(N)])).filter(r => N(r.creator) === me.id || by(r.creator, r.version));
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));

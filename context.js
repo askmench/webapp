@@ -50,8 +50,9 @@ const skill = require('./skills').reads({
   ShowWhatASourceHolds: { needs: 'entity', may: 'name, asks, about, above, from, kin, kin count, under count, intents count, intents here', lists: { fields: 'field, value', under: 'one, its name?, its about?', intents: 'intent, by, when, pinned?, runs?, part of?, against?, words' } },
 });
 
-const N = Number, INCLUDE = 4230, NEXT = 4228, MENTION = 31835, PIN = 34513, AGAINST = 42337;      // AGAINST: Community Notes
-const CONTACT = [32097, 42181];                                // the two types of data that are a way to reach somebody (an email address, a phone number): profiles.js, TYPE
+const { INCLUDE, NEXT, MENTION, PIN, WARNING: AGAINST, DATA_EMAIL, DATA_PHONE } = require('./ids');
+const N = Number;
+const CONTACT = [DATA_EMAIL, DATA_PHONE];                                // the two types of data that are a way to reach somebody (an email address, a phone number): profiles.js, TYPE
 const BORN = { links: 'ContextLinks', ends: 'ContextEnds', depth: 'ContextDepth', named: 'NamedAfter', told: 'AITold', skill: 'Skill' }, DEPTHS = ['contextsources', 'contextnotes', 'contextall'];      // the choices of @ContextDepth, by the handles they were born with
 // Characters, and how many of a thing. ROOM stands where the ledger does not say how much
 const ROOM = 24000, MOST = { tree: 600, treeChars: 120000, treeEach: 4000, treeFiles: 18, scan: 1000, entities: 12, beside: 12, card: 900, value: 240, matched: 800, fields: 24, under: 60, line: 180, kin: 12, each: 4000, short: 400, answers: 5 };

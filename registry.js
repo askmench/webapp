@@ -5,11 +5,12 @@
 'use strict';
 const together = require('./together');
 const { idsOf, heard } = require('./born');
-const N = Number, ENTITY = 12274, INCLUDE = 4230, VOID = 44395, low = h => String(h).toLowerCase();
+const { ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
+const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
 // The handles of these that were ever written on the ledger, whatever became of who held them: none is written again. With
 // `again`, one whose entity has left the ledger is: a text of the site that is said again
-const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c${again ? ' JOIN mench.entities u ON u.id = c.entity_in' : ''} WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL`;
+const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c${again ? ' JOIN mench.entities u ON u.id = c.entity_in' : ''} WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL`;
 const EVER = `SELECT DISTINCT entity_in || ':' || entity_out AS k FROM mench.chains WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`;
 
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
@@ -63,7 +64,7 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
   return made;
 }
 /* A new type of link is never laid from the code: the four kinds of link, by the handles they were born with. Whoever made them adds one by hand */
-const KINDS = ['follows', 'views', 'mentions', 'ideas'], isKind = h => KINDS.includes(low(String(h))) || [32292, 31777, 13550, 4486].includes(Number(h));
+const KINDS = ['follows', 'views', 'mentions', 'ideas'], isKind = h => KINDS.includes(low(String(h))) || [FOLLOWS, VIEWS, MENTIONS, IDEAS].includes(Number(h));
 const newTypes = tray => [...(tray.entities || []).flatMap(u => (u.under || []).filter(x => isKind(x[0])).map(() => u.handle)), ...[...(tray.links || []), ...(tray.his || [])].filter(x => isKind(x[0])).map(x => x[1])];
 
 /* What entities the site wrote itself are called, said anew: `texts` is [{ id, name, bio }]. A hundred at a time, so that nobody waits long for

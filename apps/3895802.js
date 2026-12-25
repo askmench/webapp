@@ -30,7 +30,7 @@ const together = require('../together');
 const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const N = x => Number(x) || 0;
-const INCLUDE = 4230, VOID = 44395, FOLLOW = 3453406;
+const { INCLUDE, VOID, FOLLOW } = require('../ids');
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const FACTS = ['ReleasedOn', 'IntelligenceIndex', 'CostPerTask', 'TimePerTask', 'FirstTokenSeconds', 'OutputSpeed', 'ArenaScore', 'ModelPromo'];
 const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/language/models/free',      // (each read from a stand-in on the local test site only)

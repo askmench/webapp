@@ -26,7 +26,7 @@ test('both marks give a task; until the ledger holds the new one, only the old',
 });
 test('Tasks asks who runs an intent (_@ alone) in two places only; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
-  assert.deepStrictEqual(lines.map(l => /const NAMED = /.test(l) ? 'its number' : /const admins = by\(\[GRANT\]\)/.test(l) ? 'its admins' : /\[intent\.id, GRANT, me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),
+  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /const admins = by\(\[GRANT\]\)/.test(l) ? 'its admins' : /\[intent\.id, GRANT, me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),
     ['its number', 'its admins', 'may this member change it'], 'a new line that reads _@ alone leaves out the tasks given with =@: ask given.TYPES()');
 });
 console.log(passed + ' who an intent is given to tests passed');

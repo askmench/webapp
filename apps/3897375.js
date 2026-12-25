@@ -45,6 +45,7 @@
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
 const often = require('../often');
+const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, VOID, NEXT, INTENT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, GRANT } = ID;
 const together = require('../together');
 const { made } = require('../memory');
 const { ANSWERS } = require('../readers');
@@ -71,15 +72,13 @@ const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.t
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
-  const INCLUDE = 4230, FOLLOW = 3453406, ENTITY = 12274, VOID = 44395, NEXT = 4228, INTENT = 12273, REPLY = 31834;
-  const CHOICE_MARKS = [6684, 7231], CHOOSE = 7712;         // @SingleChoice and @MultipleChoice: an intent that asks to pick; and the link that says what a member picked
+  const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
   // What a step asks, answered in the task itself (the guest review a cleaner writes first, with photos that are a must): the
   // forms an intent references, as apps/44328.js reads them, and @Required. A step that asks for files may say how many at least,
   // with @MinFileCount and a number on its line.
-  const ASK = { 6684: 'single', 7231: 'multi', 6683: 'text', 31794: 'number', 30350: 'date', 42915: 'url', 7637: 'file' }, REQUIRED = 28239, MENTION = 31835;
-  const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
+  const ASK = { [ID.SINGLE]: 'single', [ID.MULTI]: 'multi', [ID.TEXT]: 'text', [ID.NUMBER]: 'number', [ID.DATE]: 'date', [ID.URL]: 'url', [ID.FILE]: 'file' };
   // the references that put a member on an intent: Mention, Includes Any, Includes All, Admin Entity, Entity Include, Entity Notify
-  const ASSIGN = () => [31835, NAMED, ALL_OF, ...given.TYPES(), 7545, 10573];
+  const ASSIGN = () => [MENTION, NAMED, ALL_OF, ...given.TYPES(), ID.ENTITY_INCLUDE, ID.ENTITY_NOTIFY];
   const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   const MOST = 500, STEPS_MOST = 300, DEPTH = 40;
   const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -612,7 +611,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const opts = (await choicesOf(q, [row.id], me, k)).get(String(row.id)) || [];
       const picked = new Set(opts.length ? (await q(`SELECT intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = ANY($4::bigint[])`, [CHOOSE, me.id, row.id, opts.map(o => o.id)])).map(r => String(r.intent_out)) : []);
       const byAll = opts.length ? await q(`SELECT l.intent_out, u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.type = $1 AND l.intent_in = $2 AND l.intent_out = ANY($3::bigint[]) ORDER BY l.id`, [CHOOSE, row.id, opts.map(o => o.id)]) : [];
-      if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: o.title, picked: picked.has(String(o.id)) || undefined,
+      if (opts.length) form = { multi: marks.includes(ID.MULTI) && !marks.includes(ID.SINGLE), options: opts.map(o => ({ hashtag: o.hashtag, title: o.title, picked: picked.has(String(o.id)) || undefined,
         by: byAll.filter(b => String(b.intent_out) === String(o.id)).map(b => b.handle) })) };
     }
     // a super admin who changes who it is given to as one: the people of its space, to choose among

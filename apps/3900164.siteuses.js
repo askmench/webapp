@@ -19,7 +19,8 @@
 const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory'), { needs } = require('../rights');
-const N = Number, FOLLOW = 3453406, VOID = 44395;
+const { FOLLOW, VOID } = require('../ids');
+const N = Number;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 

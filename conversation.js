@@ -23,7 +23,8 @@
    What Mench is, in full: https://mench.com/about */
 const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder');
 
-const N = Number, NEXT = 4228;
+const { NEXT } = require('./ids');
+const N = Number;
 // Characters: of a whole conversation, of one intent, of each intent it leads to, and of an intent told in short; how many intents back
 // are read at all; how many pictures and videos are shown again, the nearest first; and how far up the links are followed
 const MOST = { all: 60000, intent: 8000, idea: 2000, short: 320, intents: 40, files: 8, videos: 1, up: 400 };

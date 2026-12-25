@@ -33,7 +33,8 @@ const tray = require('./tray');                                // the ones the l
 const terms = require('./terms');                              // the words a text takes from entities: { space }
 const born = require('./born');
 
-const N = Number, INTENT = 12273, MENTION = 31835, EVERY = 300000;
+const { INTENT, MENTION, ENTITY } = require('./ids');
+const N = Number, EVERY = 300000;
 const OF = ['Skill', 'MENCH'];                                 // what every skill of the core engine references: the app's own entity, and the space it belongs to
 
 /* ---------- a skill as a template: pure ---------- */
@@ -174,7 +175,7 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
   const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set([...admins()].map(N));
   if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
   if (lost.length) for (const r of await q(`SELECT lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator FROM mench.chains c
-      WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\n', 1), 130)) = ANY($1) AND c.type = ${INTENT} AND c.intent_in = c.id AND c.voids IS NULL ORDER BY c.id`, [lost.map(k => '#' + k)])) {
+      WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\n', 1), 130)) = ANY($1) AND c.type = ${INTENT} AND c.intent_in = c.id AND c.voids IS NULL ORDER BY c.id`, [lost.map(k => '#' + k)])) {
     // only what an administrator wrote is an instruction of the site's: an intent of that name by anybody else is theirs
     if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
   }
@@ -257,7 +258,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   all = ready;
   if (!all.length) return { written: [], led: 0 };
   const today = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [handles.map(h => at[h.toLowerCase()]).filter(Boolean)])).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
-  const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${INTENT}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
+  const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${INTENT}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
   const beside = all.flatMap(n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])]).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
   // (mench.com/@handle), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity, and ##Name to an intent that is there
@@ -274,7 +275,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // one written later than the one that gathers its like is led to by that one too, last
   let led = 0;
   for (const n of all.filter(x => x.after && written.includes(x.key))) {
-    const [up] = await q(`SELECT p.id, p.body FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = ${INTENT} AND c.intent_in = c.id)`, ['#' + String(n.after).toLowerCase()]);
+    const [up] = await q(`SELECT p.id, p.body FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = ${INTENT} AND c.intent_in = c.id)`, ['#' + String(n.after).toLowerCase()]);
     if (!up) continue;
     await pub.publish(pool, q, { site, me, text: String(up.body).replace(/\s+$/, '') + '\n#' + n.key, edit: N(up.id), language: 'en', trusted: true }).then(() => { led++; }, e => log('#' + n.key + ' is not led to by #' + n.after + ': ' + String(e && e.message).slice(0, 160)));
   }

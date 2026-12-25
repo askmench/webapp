@@ -52,7 +52,7 @@ const { rank, near } = require('../context'), { fit } = require('../conversation
 
 const N = Number;
 const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells' };
-const MENTION = 31835, ONLY = 27984;
+const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 const MOST = { skills: 150, skill: 6000, short: 220, catalogue: 52000, all: 58000, talk: 14000, turn: 4000, ask: 2000, facts: 9000, wrote: 3000, reply: 3000, chats: 30 };      // in characters, but for skills and chats. (all: what one question holds, under what ai.js aside() sends of it; talk: a conversation, turn: one message of it)
 const SURE = { usual: 85, least: 50 };
 const FRESH = 30 * 60;                                        // seconds: a message older than this as it is written came with an import, and is history

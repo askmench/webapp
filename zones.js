@@ -14,7 +14,8 @@
      const z = await zones.now(q);   z.of(space), z.home(own, spaces), z.site: a zone
      zones.dayIn(zone), timeIn(zone), monthIn(zone), startOf(day, zone) */
 const { made } = require('./memory'), entities = require('./entities'), spaces = require('./spaces');
-const N = Number, FIELD = 'SpaceTimeZone', SETTINGS = 6404, HOUR = 3600000;      // (SETTINGS: @PlatformDefault)
+const { SETTINGS } = require('./ids');
+const N = Number, FIELD = 'SpaceTimeZone', HOUR = 3600000;
 
 /** @type {Map<string, Intl.DateTimeFormat | null>} */ const clocks = new Map();
 /** the clock of a zone, null for one nobody knows @param {string} zone */

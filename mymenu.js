@@ -24,7 +24,8 @@ const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
-const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, MOST = 40;
+const { INCLUDE, VOID, ENTITY } = require('./ids');
+const N = Number, MOST = 40;
 const KIND = 'PersonalLeftMenus';                          // the entity every member's own menu is placed under
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 // The name a member's menu is given: "<member> <domain> Left Menu"

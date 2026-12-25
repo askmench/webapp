@@ -47,7 +47,7 @@ const spaces = require('../spaces');                    // who is in a space, wh
 const zones = require('../zones');                      // where the days of a space begin and end
 
 const N = Number;
-const INCLUDE = 4230, VOID = 44395, REPLY = 31834;
+const { INCLUDE, VOID, REPLY, IMAGE } = require('../ids');
 const FREQS = [['weekly', 'PayrollWeekly', 7], ['biweekly', 'PayrollBiweekly', 14], ['semimonthly', 'PayrollSemimonthly', 0], ['monthly', 'PayrollMonthly', 0]];
 const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment',
   'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
@@ -104,7 +104,7 @@ function breakdown(s) {
   return out;
 }
 
-module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = IMAGE, log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
   const zoneOf = async p => (await zones.now(q)).of(p.space.id);      // the clock a space's payroll goes by
   const rb = reimbursements({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });

@@ -32,7 +32,8 @@ const reader = require('./7694820.browser.js');                // a page of HTML
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const step = require('./7694820.step'), spaces = require('../spaces');
 
-const N = Number, NEXT = 4228, MENTION = 31835;
+const { NEXT, MENTION } = require('../ids');
+const N = Number;
 const BORN = { app: 'KnowledgeSources' };
 const MOST = { parts: reader.MOST.parts, each: reader.MOST.each, title: 120, name: 120, address: 300, docs: 200, page: 3 * 1048576, hops: 3, hour: 30, body: 1500000, sample: 400 };
 

@@ -18,7 +18,8 @@
    What Mench is, in full: https://mench.com/about */
 const Sx = require('./say');
 const together = require('./together');
-const N = Number, EMAIL = 3288, PHONE = 4783, IN = 4230, VOID = 44395;
+const { EMAIL, PHONE, INCLUDE: IN, VOID } = require('./ids');
+const N = Number;
 const FIRST = 100, MOST = 5000, WAIT = 600000, BAD = 0.04, CHARS = 900;
 const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // how many texts a phone company counts one as: 160 plain letters, or 70 where one is not, and a little less in each of several

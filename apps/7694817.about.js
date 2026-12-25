@@ -19,7 +19,8 @@ const { same: key } = require('../things');                    // what two names
 const { made } = require('../memory');
 const { named } = require('../entities');
 
-const N = Number, INCLUDE = 4230, ENTITY = 12274;
+const { INCLUDE, ENTITY } = require('../ids');
+const N = Number;
 const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model may say it is, and the entity each stands under, by the handle it was born with
 const MOST = { names: 20, name: 80, says: 140, found: 6 };
 

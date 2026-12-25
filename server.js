@@ -2,6 +2,7 @@
 // One server answers for many domains. Each domain is an entity on the ledger (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
 const often = require('./often');
+const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_CHAIN, HUMANS, NOTIFY, UNTIL_BACK } = ID;
 const together = require('./together');
 const http = require('http');
 const fs = require('fs');
@@ -129,13 +130,13 @@ const ADMINS = new Set();
 const isAdmin = me => !!me && ADMINS.has(Number(me.id)) && !(me.viaKey && me.scope !== 'admin');
 
 // Type ids are entities on the ledger. These are the ones the read side needs to know by name.
-const T = { seen: 1309378, next: 4228, mention: 31835, pin: 34513, start: 4235, startEntity: 4235, cont: 4559, choose: 7712, agree: 42292, save: 12896, reply: 31834,
-  domains: 14870, background: 28621, single: 6684, multi: 7231, text: 6683, required: 28239,
+const T = { seen: ID.SEEN_INTENT, next: ID.NEXT, mention: ID.MENTION, pin: ID.PIN, start: ID.START, startEntity: ID.START, cont: ID.WENT, choose: CHOOSE, agree: ID.LIKE, save: ID.SAVE, reply: ID.REPLY,
+  domains: ID.CHAIN_DOMAIN, background: ID.BACKGROUND, single: ID.SINGLE, multi: ID.MULTI, text: ID.TEXT, required: ID.REQUIRED,
   // groups the sheet of an intent reads: the types that mean a member went through an intent, the kinds of number a column adds up,
   // the references that make an intent or an entity a column, and the apps (an app is not a column)
-  interactions: 3470619, adds: 39609, sheetIntents: 2108854, sheetEntities: 2108865, apps: 6287,
-  blackFont: 30984 };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
-const LIMITS = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793];   // any of these on an intent closes it to visitors who are not signed in
+  interactions: ID.INTENT_FORMS, adds: ID.ADD_UP, sheetIntents: ID.SHEET_INTENTS, sheetEntities: ID.SHEET_ENTITIES, apps: ID.APPS,
+  blackFont: ID.BLACK_FONT };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
+const LIMITS = [ID.INCLUDES_ALL, ID.INCLUDES_ANY, ID.EXCLUDES_ALL, ID.EXCLUDES_ANY, ID.VIEWED_ANY, ID.VIEWED_ALL, ID.UNVIEWED_ALL, ID.UNVIEWED_ANY];   // any of these on an intent closes it to visitors who are not signed in
 // Whether an intent is open, and whom a closed one opens to, are asked of the intents a list shows, one by one, from the index of what each
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on the ledger first wherever it expects
 // many intents, a third of a second to show thirty of them.
@@ -145,8 +146,6 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id A
 // an entity it names with ;@ (Includes Any), and a member placed under every entity it names with :@ (Includes All). "Placed under" is
 // an Include link from the group to the member, which only the group's own side writes, never a member's press. `who` is a member's
 // id, or a query parameter such as '$4'.
-const GRANT = 3453361, NAMED = 27984;
-const ALL_OF = 43513;
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
 const spaces = require('./spaces'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
@@ -185,29 +184,22 @@ async function fresh() {
 // and read again when the pulse moves: rename one on the ledger and the site follows. The lists are the ledger's too,
 // in its order: the number on the link that lists an entity, and among equal numbers the newest link first.
 // These ids are the names of the entities the code has to find; what they are called is theirs to say.
-const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains: 4341, entities: 12274, intents: 12273,
-  forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under intents and under entities, and the groups counted through their members
-  mentionOf: 42252, placedBy: 13548,                          // the types that count as "an intent of this form" and "an entity of this group"
-  orgTypes: 7315,                                             // @OrganizationTypes: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
-  defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
-  emailUs: 28614,                                             // each site's own address is the value of the link that places it under @EmailUs
-  entityMenu: 31916, intentMenu: 31890, entityOrder: 32596, intentOrder: 26005,      // the two menus, and which of their entries opens first
-  evenEmpty: 42945,                                           // @ShowEvenifEmpty: entries offered with nothing in them, to whoever can add to them
-  followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
+const LEDGER = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, voided: ID.VOID, chains: ID.CHAINS, entities: ID.ENTITY, intents: ID.INTENT,
+  forms: ID.FORMS, groups: ID.ENTITY_GROUPS, byMembers: ID.BY_MEMBERS,          // what the stats page lists under intents and under entities, and the groups counted through their members
+  mentionOf: ID.MENTION_OF, placedBy: ID.PLACED_BY,                          // the types that count as "an intent of this form" and "an entity of this group"
+  orgTypes: ID.ORGANIZATIONS,                                             // @OrganizationTypes: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
+  defaults: ID.SETTINGS, perPage: ID.PER_PAGE, codeSeconds: ID.CODE_SECONDS, nameMax: ID.NAME_MAX, nameMin: ID.NAME_MIN,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
+  emailUs: ID.EMAIL_US,                                             // each site's own address is the value of the link that places it under @EmailUs
+  entityMenu: ID.ENTITY_MENU, intentMenu: ID.INTENT_MENU, entityOrder: ID.ENTITY_ORDER, intentOrder: ID.INTENT_ORDER,      // the two menus, and which of their entries opens first
+  evenEmpty: ID.EVEN_EMPTY,                                           // @ShowEvenifEmpty: entries offered with nothing in them, to whoever can add to them
+  followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS, replies: ID.REPLIES, references: ID.REFERENCES }; // entries of those menus that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { KeyActions: 0, Superpowers: 10957, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, RetiredOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewEntity: 42819, username: 6197, entityhandle: 32338, EntityBio: 3423966, IdeaEditor: 31911, EntityEditor: 31912,
-  SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
-  ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, intents: 12273, entities: 12274, nodes: 28956, links: 31770,
-  chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
-  entitycover: 6198, chainvalue: 4372, chainkey: 4370, chainentitytype: 4593, chainentityinput: 4366, chainentityoutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, EntityAdd: 14421, Updated: 14424,
-  LinkEntity: 26013, Unlink: 10673, DeleteIdea: 42648, EntityDeleted: 42649,
-  FilterBy: 32599, SortBy: 32598, ExcludesAny: 43514,
-  VoteUp: 42292, Follow: 3453406, Subscribe: 32486, Mute: 42580, Block: 3484679, ReportEntity: 3464720, ReportIntent: 3464734, PublicReply: 31834, CommunityNotes: 42337 };
+const WORDS = { ...ID.WORDS, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, RetiredOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PartialAccess: 0, FullAccess: 0, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of a chain. The ledger lists them under @ideachains, each an entity with its own name and icon; this says which
 // column of a chain each of those entities stands for. The ledger page shows the fields the ledger lists, in the ledger's order.
-const CHAIN_FIELD = new Map([[4367, 'id'], [44395, 'voids'], [4362, 'time'], [4593, 'type'], [14870, 'site'], [4364, 'by'], [4366, 'ui'], [4429, 'uo'], [4368, 'pi'], [4369, 'po'], [4370, 'num'], [4372, 'value']]);
+const CHAIN_FIELD = new Map([[ID.CHAIN_ID, 'id'], [ID.VOID, 'voids'], [ID.CHAIN_TIME, 'time'], [ID.CHAIN_TYPE, 'type'], [ID.CHAIN_DOMAIN, 'site'], [ID.CHAIN_CREATOR, 'by'], [ID.CHAIN_UP, 'ui'], [ID.CHAIN_DOWN, 'uo'], [ID.CHAIN_LEFT, 'pi'], [ID.CHAIN_RIGHT, 'po'], [ID.CHAIN_NUMBER, 'num'], [ID.CHAIN_VALUE, 'value']]);
 const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] });
 // what stands under an entity, in the ledger's order
 const under = async id => (await kept(`SELECT u.id, u.handle, u.name, u.cover, u.bio, l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
@@ -215,7 +207,7 @@ const under = async id => (await kept(`SELECT u.id, u.handle, u.name, u.cover, u
 // Which link types are hidden: the entities the ledger places under @HiddenTransaction. Every other type is public: whoever
 // can open the entity or intent on each end of a link may read it. A hidden link is read by the member who made it, the
 // entity or intent on its other end, and administrators. A ledger that cannot say it keeps the types it starts with hidden.
-const HIDDEN_START = [44176, 14067, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734];
+const HIDDEN_START = [ID.SEEN_ENTITY, ID.SEEN_APP, ID.LISTED_ENTITY, ID.SUBSCRIBE, ID.MUTE, ID.BLOCK, ID.SEEN_INTENT, ID.LISTED_INTENT, ID.SENT_EMAIL, ID.SENT_SMS, ID.DISLIKE, ID.SAVE, ID.START, ID.WENT, CHOOSE, ID.SKIP, ID.INVOICED, ID.PAID, ID.BLOCK_ENTITY, ID.REPORT_ENTITY, ID.REPORT_INTENT];
 const hiddenTypes = async () => { const h = await born.idOf(q, 'HiddenTransaction'); return new Set(h ? (await under(h)).map(x => x.id) : HIDDEN_START); };
 // The values written before stay where they are, and are kept off every page (NOISE).
 const NOISE = /^\u2063[0-9a-f]{32}$/;
@@ -264,7 +256,7 @@ async function warmHomes() {
 // A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
-  const l = await ledgerList(3467924);
+  const l = await ledgerList(ID.AI_APPS);
   // what each is, for the menu that marks and sorts out what an intent references: an app that answers (agent), @AllAIAgents (all),
   // or the one that asks every model of every app (every); the others add to how an intent is answered
   const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.dflt ? 'default' : a.service ? 'agent' : ''])) : new Map();
@@ -284,7 +276,6 @@ async function aiList() {
 // under @FormSettings (entity 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
 // data type it is placed under (an entity under @DataTypes): a number, a date, a time, words. A setting under none is a switch,
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
-const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
 // How many intents an intent leads to, itself included: each intent is visited once, however many paths lead to it, so intents
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
 const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL) SELECT count(*) AS n FROM t`;
@@ -563,7 +554,7 @@ const menuCount = require('./menucount')({
 // from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, ENTITY: ENTITY_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
-  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
+  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 // Names that follow a rename (refnames.js). A reference written through the engine is an id and follows by itself; a
 // name kept as text, in an intent written by other code or an entity's description, is written again. At each start every intent
@@ -717,7 +708,7 @@ function mayFresh(id, what, most) {
 const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
 async function appearanceOf(uid) {
   const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
-    AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
+    AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, ID.PIN_ENTITY]]);
   return r ? (r.b === 'appearancelight' ? 'light' : r.b === 'appearancedark' ? 'dark' : '') : '';
 }
 // Whether the ledger keeps an app (by the handle it was born with) under a superpower: then only its holders open it.
@@ -743,7 +734,7 @@ const formSettings = () => made('the settings of forms', async () => {
     FROM mench.links pl JOIN mench.links fl ON fl.entity_in = pl.entity_out AND fl.type = $2 AND fl.intent_in IS NULL AND fl.intent_out IS NULL JOIN mench.entities s ON s.id = fl.entity_out
     WHERE pl.entity_in = $1 AND pl.type = $2 AND pl.intent_in IS NULL AND pl.intent_out IS NULL
       AND EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = $4 AND x.entity_out = s.id AND x.type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL)
-    ORDER BY pl.entity_out, ${ledgerOrder.UNDER('fl')}`, [4737, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
+    ORDER BY pl.entity_out, ${ledgerOrder.UNDER('fl')}`, [ID.FORMS, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
   const kinds = new Map((await q(`SELECT d.id, d.handle, d.name, l.value AS sample FROM mench.links l JOIN mench.entities d ON d.id = l.entity_out
     WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [DATA_TYPES, pub.INCLUDE])).map(d => [Number(d.id), { handle: d.handle, name: d.name, sample: d.sample || '' }]));
   const forms = {};
@@ -853,7 +844,7 @@ async function meant(said) {
 async function orgHandles() {
   return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.links k JOIN mench.links m ON m.entity_in = k.entity_out JOIN mench.entities u ON u.id = m.entity_out
     WHERE k.entity_in = $1 AND k.type = ANY($2) AND k.entity_out IS NOT NULL AND k.intent_in IS NULL AND k.intent_out IS NULL
-      AND m.type = ANY($2) AND m.intent_in IS NULL AND m.intent_out IS NULL ORDER BY 1`, [LEDGER.orgTypes, [4230, 41011]])).map(r => r.h);      // placed: Include or Pin
+      AND m.type = ANY($2) AND m.intent_in IS NULL AND m.intent_out IS NULL ORDER BY 1`, [LEDGER.orgTypes, [ID.INCLUDE, ID.PIN_ENTITY]])).map(r => r.h);      // placed: Include or Pin
 }
 // { list: [the entities under it] }, each by the name this code has for it (lower case), for every list among those entities
 async function listsInOrder(keyById) {
@@ -892,11 +883,12 @@ async function legendRead() {
     menus: await manage.menus(),
     pics: [media.home(), ...pms.pictures].filter(Boolean),      // where a picture whose address an intent holds is loaded from by itself (page/renderers.js, picOurs)
     // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it is a page of its own that a menu can lead to
+    ids: { INCLUDE: ID.INCLUDE, SINGLE: ID.SINGLE, MULTI: ID.MULTI, pays: PAYPAL_FORMS },      // the few entities the page itself tells apart (ids.js)
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: hasPage(e.born, true) || undefined })),
     // what an intent can reference to become something more: the forms of @HumanReplies, and the AI apps of @AIApps, as the ledger lists them
     // (spaces: the Spaces app itself, for the button of the writing window that lists a member's own spaces; who they are is asked as the member, /api/spaces)
-    lists: { forms: await ledgerList(4737), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
+    lists: { forms: await ledgerList(ID.FORMS), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnIntent: await appsOnIntent().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the intent (appsOnIntent)
     about: await explained().catch(() => ''),                                         // the intent that says what Mench is, for the button of the home page that leads to it
     // every list among the entities this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
@@ -919,7 +911,7 @@ async function legendRead() {
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own entity, its links
 // under @Domains and @Background.
 const hostsOf = s => require('./apps/7763693').hostsIn(s.hosts);      // the hosts a site holds, each whole: brand.com is no part of mybrand.com
-const HOME = { id: 2738, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, tagline: '', cover: '', background: '' };
+const HOME = { id: ID.MENCH, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, tagline: '', cover: '', background: '' };
 const loadSites = async () => pool ? made('the sites', async () => {
   const rows = await q(`SELECT d.entity_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(d.value) AS hosts,
       (SELECT b.value FROM mench.links b WHERE b.entity_in = $2 AND b.entity_out = d.entity_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background,
@@ -998,7 +990,7 @@ function tabIcon(site) {
 async function realPeople(ids, reader) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
   if (!list.length) return out;
-  const group = HUMANS, placed = [pub.INCLUDE, 41011];
+  const group = HUMANS, placed = [pub.INCLUDE, ID.PIN_ENTITY];
   for (const r of await q(`SELECT DISTINCT m.entity_out AS id FROM mench.links m WHERE m.entity_out = ANY($1::bigint[]) AND m.type = ANY($2) AND m.intent_in IS NULL AND m.intent_out IS NULL
       AND (m.entity_in = $3 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = $4 AND g.entity_out = m.entity_in AND g.type = ANY($2) AND g.intent_in IS NULL AND g.intent_out IS NULL))`, [list, placed, ACTIVE, group])) out.human.add(Number(r.id));
   if (reader) for (const r of await q(`SELECT l.entity_in AS id FROM mench.links l WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [reader, list, social.TYPE.follow])) out.followed.add(Number(r.id));
@@ -1014,7 +1006,7 @@ async function ledgerAdmins(only) {
       ${only ? 'AND p.entity_out = $6' : ''}
       AND EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_out = p.entity_out AND m.type = ANY($3::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL
         AND (m.entity_in = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_in = $5 AND g.entity_out = m.entity_in AND g.type = ANY($3::bigint[]) AND g.intent_in IS NULL AND g.intent_out IS NULL)))`,
-    [power, [pub.INCLUDE, social.TYPE.follow], [pub.INCLUDE, 41011], ACTIVE, HUMANS, ...(only ? [Number(only)] : [])])).map(r => Number(r.id));
+    [power, [pub.INCLUDE, social.TYPE.follow], [pub.INCLUDE, ID.PIN_ENTITY], ACTIVE, HUMANS, ...(only ? [Number(only)] : [])])).map(r => Number(r.id));
 }
 // the set, read again from the ledger; a change is said in the log
 async function readAdmins(why) {
@@ -1034,7 +1026,7 @@ const { named, TITLE } = pub, lookup = (texts, entityIds) => pub.lookup(q, texts
 //   a file: the page shows the photo or the video itself
 //   a setting: what the intent asks or how it behaves (the entities under @HumanReplies, @Required, the old unlock marks)
 //   a language: the intent says beside its time which language it is in
-const QUIET_UNDER = [4737, 6402, pub.LANGUAGES], QUIET_ALSO = [28239];      // a language (an entity under @Languages) is shown beside the intent's time instead
+const QUIET_UNDER = [ID.FORMS, ID.OLD_POWERS, pub.LANGUAGES], QUIET_ALSO = [ID.REQUIRED];      // a language (an entity under @Languages) is shown beside the intent's time instead
 const quietIds = () => made('what an intent leaves unsaid', async () => {
   const ids = new Set([...QUIET_UNDER, ...QUIET_ALSO]);
   for (const r of await q(`SELECT entity_out FROM mench.links WHERE entity_in = ANY($1) AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [QUIET_UNDER, pub.INCLUDE])) ids.add(Number(r.entity_out));
@@ -1153,7 +1145,7 @@ const CARD = `p.id, p.version, p.hashtag, p.body, p.creator, p.stats, (SELECT c.
 // page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
 // were born with: the home page, a profile (/@handle) and an intent (/hashtag).
 const PAGE_APPS = { home: 'Home', profile: 'Profile', intent: 'Post' };
-const appDir = applayer.directory({ q: (sql, args) => q(sql, args), home: 6287, include: 4230 });
+const appDir = applayer.directory({ q: (sql, args) => q(sql, args), home: ID.APPS, include: ID.INCLUDE });
 // How a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app (sharecard.js). It reads as a visitor does
 const points = require('./points')({ q, idsOf: born.idsOf });              // what a member earned by discovering intents, and by writing intents others discover
 const sharecard = require('./sharecard')({ q, pathOf, shut: id => fileShut(id, null), appOf: word => appDir.find(word, true).catch(() => 0), intent: async tag => {
@@ -1178,7 +1170,7 @@ const appSeen = async (site, me, born, on) => {
     if (chains) beat.at = 0;
   } catch (e) { console.error('[apps] a view of @' + born + ' was not written: ' + quiet(e)); }
 };
-const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's {steps} and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for {PayPal}"),
+const WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's {steps} and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for {PayPal}"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for {superpowers}, since it opens or changes {private values}"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old {ledger} without a page of its own") };
 
 // What a row about an entity shows under the name, as an intent shows its counts: how many follow it, how many it follows, and
@@ -1209,7 +1201,7 @@ const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' |
 // How long each tree is to walk (shape.js): the fewest and the most intents, and choices, from an intent to the end of its
 // tree. An intent asks a choice when it mentions an entity the ledger lists under @Choose; @MultipleChoice lets the reader take
 // any or all, every other one (@SingleChoice) one. Remembered per intent until the pulse moves.
-const CHOOSE = 7712, shapeMemo = new Map();
+const shapeMemo = new Map();
 async function choosers() {
   const asks = discover.ASKS;
   return new Map((await under(CHOOSE)).map(u => [u.id, asks[u.id] === 'multi' ? 'multi' : 'single']));
@@ -1538,7 +1530,7 @@ const explained = async () => { const id = (await born.intentsOf(q, ['about'])).
 async function formerly(sign, name) {
   const key = (sign + String(name || '')).toLowerCase().slice(0, 130);
   if (!/^[@#][a-z0-9]{1,119}$/.test(key)) return null;
-  const [c] = await q(`SELECT c.id, c.entity_in, c.intent_in FROM mench.chains c WHERE c.type ${sign === '@' ? '= 12274' : '= 12273'} AND c.type IN (12273, 12274)
+  const [c] = await q(`SELECT c.id, c.entity_in, c.intent_in FROM mench.chains c WHERE c.type = ${sign === '@' ? ID.ENTITY : ID.INTENT} AND c.type IN (${ID.INTENT}, ${ID.ENTITY})
     AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1`, [key]).then(rows => rows.sort((x, y) => Number(y.id) - Number(x.id)), () => []);      // no ORDER BY and LIMIT here: with them the planner walks every entity chain backward instead of reading the index of names
   if (!c) return null;
   let id = sign === '@' ? (c.entity_in || c.id) : (c.intent_in || c.id);
@@ -1685,7 +1677,6 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
 // and the database is private to whoever runs it. The site key signs sessions and codes.
 const crypto = require('crypto');
 const siteKey = require('./sitekey');
-const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
 let keyring = null;
 // (a key is made only for a ledger with no member on it, a new Mench: where anyone has an email or a phone, a missing key
 // is a lost one and is never replaced by a new one, see sitekey.js. MENCH_NEW_SITE_KEY=yes is for whoever means to.)
@@ -1735,7 +1726,7 @@ pub.limitWith({ limits: LIMITS });
 // on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger (a credential, a key,
 // a draft), and every field and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code
 // that needs such a value reads it where it is; no list, page or download shows it.
-const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
+const SECRET_FIELDS = new Set([EMAIL, PHONE, ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID]);      // the contacts, and four fields that once held service secrets
 const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map() };      // listed: what is placed under @PrivateValues itself (credentials, keys, drafts): never searched by anyone
 const privateFields = async () => Object.assign(privateValues, await made('the values no list shows', async () => {
   const id = await born.idOf(q, 'PrivateValues').catch(() => 0);
@@ -1818,11 +1809,10 @@ const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDG
 // ledger's own @AnimalIcons and a handle made from the name; the address they proved, under @EmailAddress or
 // @Phone; their place under @ActiveMembers; and their place under the site they joined on. The entity is created by @Guest,
 // as before, and the links are the member's own.
-const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, ENTITY_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveHumans ("Active Humans"), the group that holds @ActiveMembers and @EmailOnlyNoSMS
 // A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveMembers, where every
 // member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
 // again). So a member is an entity placed under any of them, not only under @ActiveMembers.
-const NOTIFY = 28904, SNOOZE = { 28906: 1, 28907: 3, 28908: 6 }, UNTIL_BACK = 26583;      // the months each snooze lasts; "Unsubscribe (until I log back in)"
+const SNOOZE = { [ID.SNOOZE_1]: 1, [ID.SNOOZE_3]: 3, [ID.SNOOZE_6]: 6 };      // the months each snooze lasts
 const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
 // Spaces: who is in one, and what that opens (spaces.js), told where to ask
 spaces.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, members: () => members(), domains: T.domains, pulse: () => pulse() });
@@ -1843,12 +1833,12 @@ async function freeHandle(run, wanted) {                   // made from the name
   return name;
 }
 // Managing entities, intents and links by hand (manage.js). The entities this code finds by id are kept from being removed there.
-const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.INTENT, pub.VOID, pub.INCLUDE].filter(Boolean));
+const HELD = new Set(ID.all);
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
 // Unique per Entity: the fields that follow @UniquePerEntity hold values no two entities share (unique.js)
 const uniq = require('./unique')({ pool, q, born, log: m => console.log('[unique] ' + m) });
 const uniqueOr = (run, field, entity, value) => uniq.refuse(run, field, entity, value);
-const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
+const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID],
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
   wrong: async (field, value, name) => { const harness = require('./harness'); return field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : ''; },      // a value its field cannot be read by, beyond its type
@@ -1993,7 +1983,7 @@ async function paypalFor(site) {
   return via && via.own && via.conn ? via.conn : null;
 }
 // Whether this domain has a PayPal connection of its own, which is what offers the PayPal forms there
-const PAYPAL_FORMS = [26560, 43758];      // @Ticket ("PayPal Pay") and @PayPalInvoice
+const PAYPAL_FORMS = [ID.TICKET, ID.INVOICE];      // @Ticket ("PayPal Pay") and @PayPalInvoice
 const paypalOn = async site => !!site && made('whether site ' + Number(site.id) + ' has a PayPal connection', async () => !!(await paypalFor(site).catch(() => null)));
 // a new intent that references a PayPal form on a domain that has no PayPal connection of its own: said, and not published
 async function paypalRefused(site, text) {
@@ -2239,7 +2229,6 @@ const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending 
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
-for (const id of [...Object.values(social.TYPE), 10939]) HELD.add(id);     // the types those presses write are entities the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
   if (looked.size > 5000) for (const [k, v] of looked) if (now - v.at > 60000) looked.delete(k);
@@ -2256,7 +2245,7 @@ const mayUpload = often(40);                               // files a member sen
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
 // referencing that entity, never by holding the file's address. The same bytes sent again, by anyone, are the same entity:
 // the file's name is its hash, so its address is the same, and the entity with that cover is found instead of written.
-const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
+const FILE_KIND = { photo: ID.IMAGE, video: ID.VIDEO, audio: ID.AUDIO };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 // Agreements (apps/7660434.js): the form that asks for a signature, and the signatures an intent collected, for who wrote it or
 // administers it
@@ -2350,7 +2339,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 // it, changed in one window and saved as an edit of each intent, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
-const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: 12274, VOID: pub.VOID,
+const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
   uniqueFields: () => uniq.fields(),
@@ -2608,7 +2597,7 @@ async function fileEntity(site, me, kept) {
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1)`, [handle])).length);
     const about = kept.sealed ? Sx('SayKeptEncryptedItOpensOnlyForThoseWhoMayReadAn37k4', "{}, kept encrypted: it opens only for those who may read {an intent} that shows it", kept.type)
       : [kept.type, kept.wide ? kept.wide + ' \u00d7 ' + kept.high : '', sizeSaid(kept.bytes)].filter(Boolean).join(', ') + '\n' + Sx('SaySHA256550n', "SHA-256 {}", kept.sha);
-    const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
+    const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ID.ENTITY, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
     return { id: Number(id), handle, created: true };
   });

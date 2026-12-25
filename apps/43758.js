@@ -51,6 +51,7 @@
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
 const often = require('../often');
+const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
 const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
@@ -58,9 +59,8 @@ const born = require('../born'), { made } = require('../memory');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
 
-const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712, invoice: 44245, paid: 26595 };
-const INVOICE = 43758, PRICE = 26562, CURRENCIES = 26661, DUE = 44378, MIN = 44379, NO_REFUNDS = 30615, SINGLE = 6684, MULTI = 7231, NUMBER = 31794, DATE = 30350, TICKET = 26560, MAX = 29651, LEAST = 31008, STOCK = 26189;
-const INCLUDE = 4230, VOID = 44395, N = Number, MOST = 3000;
+const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, invoice: ID.INVOICED, paid: ID.PAID };
+const N = Number, MOST = 3000;
 const QUIET = /^⁣[0-9a-f]{32}$/;                          // the random value a hidden link carries: not an answer
 const money = v => (Math.round(N(v) * 100) / 100).toFixed(2);
 const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(String(v ?? '').replace(/[$€£]/g, '')); return m ? N(m[1].replace(',', '.')) : null; };

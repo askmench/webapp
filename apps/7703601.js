@@ -35,7 +35,7 @@ const ROOT = 'SupplyOrderForm';
 const MOST = { qty: 999, custom: 2000 };
 // entities known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];
-const MENTION = 31835, NEXT = 4228;        // a reference to an entity; an intent leading to another (a #hashtag on a line of its own)
+const { MENTION, NEXT } = require('../ids');        // a reference to an entity; an intent leading to another (a #hashtag on a line of its own)
 // a member's words in an order, made inert: a sign before a name keeps a zero-width space after it, so no word of theirs
 // becomes a reference (Expenses does the same)
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');

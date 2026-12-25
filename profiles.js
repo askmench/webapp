@@ -34,11 +34,9 @@ const N = Number;
 // Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
 // nothing said here is put together from words that are not on the ledger.
 const named = names => { const n = (names || []).map(String).filter(Boolean); return n.length < 2 ? (n[0] || '') : Sx('SayAnd8uyy', "{} and {}", n.slice(0, -1).join(', '), n[n.length - 1]); };
-const INCLUDE = 4230, PIN = 41011, VOID = 44395;
-const DYNAMIC_ENTITIES = 42178, PROFILES = 42145, FIELDS = 42179, DATA_TYPES = 4592, ALL_TYPES = 3455311, CHOICE_TYPES = 42188, SINGLE = 33331, MULTI = 33332;
-const UNIVERSAL = 42776, REQUIRED = 28239, UNEDITABLE = 32145, HTML_TYPES = 42291, MAX_FIELDS = 42206, DEFAULTS = 6404, SUPERPOWERS = 10957;
+const ID = require('./ids'), { INCLUDE, PIN_ENTITY: PIN, VOID, DYNAMIC_ENTITIES, PROFILES, FORM_SETTINGS: FIELDS, DATA_TYPES, ALL_TYPES, CHOICE_TYPES, DATA_SINGLE: SINGLE, DATA_MULTI: MULTI, UNIVERSAL, REQUIRED, UNEDITABLE, HTML_TYPES, MAX_FIELDS, SETTINGS: DEFAULTS, SUPERPOWERS } = ID;
 // the data types this code checks a value against, by their ids on the ledger
-const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, percent: 42947, flag: 43940 };
+const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, percent: ID.DATA_PERCENT, flag: ID.DATA_BOOLEAN };
 const KNOWN = new Set(Object.values(TYPE));
 const PLACED = [INCLUDE, PIN];                                 // the two links that place one entity under another
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
@@ -283,4 +281,3 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   return { of, shown, save, survey, fits, Ask, TYPE, DYNAMIC_ENTITIES, PROFILES };
 };
 // the entities of the ledger this file reads by id: the server keeps them from being removed by hand
-module.exports.IDS = [DYNAMIC_ENTITIES, PROFILES, FIELDS, DATA_TYPES, ALL_TYPES, CHOICE_TYPES, SINGLE, MULTI, UNIVERSAL, REQUIRED, UNEDITABLE, HTML_TYPES, MAX_FIELDS, PIN, ...Object.values(TYPE)];

@@ -26,7 +26,7 @@ const Sx = require('../say');                                  // what the serve
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { idsOf } = require('../born');
 
-const INCLUDE = 4230, VOID = 44395;
+const { INCLUDE, VOID, MENTION } = require('../ids');
 const BORN = { app: 'Drive', type: 'DriveShortcut' };
 const OPENS = ['forms', 'sheet', 'doc', 'presentation'];      // the apps this code can open on an intent, by the handles they were born with
 // Forms: "a new type in Drive called forms, which are all the intents that reference start. They start a form ... it's
@@ -86,7 +86,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   }
 
   // Is this intent a form? It is one where it references @Start.
-  const FORM = a => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${a}.id AND s.entity_in = ${N(START) || 0} AND s.type = 31835 AND s.entity_out IS NULL AND s.intent_out IS NULL)`;
+  const FORM = a => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${a}.id AND s.entity_in = ${N(START) || 0} AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL)`;
   const isForm = async id => !!START && (await q(`SELECT 1 FROM mench.intents p WHERE p.id = $1 AND ${FORM('p')}`, [id])).length > 0;
 
   // What an intent shows under it: one shortcut for each app it has ever been opened with, by anyone, in the ledger's order.

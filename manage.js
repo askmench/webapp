@@ -18,26 +18,24 @@ const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const engine = require('./skills');                           // which intents the site works by: those are changed, never removed
 
-const ENTITY = 12274, INTENT = 12273, VOID = 44395, INCLUDE = 4230;
-const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
-const WHERE = { 11047: 'intent', 14955: 'intentLink', 32069: 'intentView', 28787: 'intentEntity', 12887: 'entity', 14956: 'entityLink', 32070: 'entityView', 28792: 'entityIntent' };
-const DOES = { 31912: 'editEntity', 31911: 'editIntent', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeEntity', 42648: 'removeIntent', 3445693: 'history',
-  32486: 'subscribe', 42580: 'mute', 3484679: 'block', 3464720: 'reportEntity', 3464734: 'reportIntent' };   // the entries this code knows how to carry out
+const ID = require('./ids'), { ENTITY, INTENT, VOID, INCLUDE, DROPDOWNS, CHAIN_DOMAIN: DOMAINS } = ID;
+const WHERE = { [ID.INTENT_DROPDOWN]: 'intent', [ID.INTENT_LINK_DROPDOWN]: 'intentLink', [ID.INTENT_VIEW_DROPDOWN]: 'intentView', [ID.INTENT_ENTITY_DROPDOWN]: 'intentEntity', [ID.ENTITY_DROPDOWN]: 'entity', [ID.ENTITY_LINK_DROPDOWN]: 'entityLink', [ID.ENTITY_VIEW_DROPDOWN]: 'entityView', [ID.ENTITY_INTENT_DROPDOWN]: 'entityIntent' };
+const DOES = { [ID.ENTITY_EDITOR]: 'editEntity', [ID.INTENT_EDITOR]: 'editIntent', [ID.TREE_MAP]: 'treeMap', [ID.UNLINK]: 'unlink', [ID.DELETE_ENTITY]: 'removeEntity', [ID.DELETE_INTENT]: 'removeIntent', [ID.HISTORY]: 'history',
+  [ID.SUBSCRIBE]: 'subscribe', [ID.MUTE]: 'mute', [ID.BLOCK]: 'block', [ID.REPORT_ENTITY]: 'reportEntity', [ID.REPORT_INTENT]: 'reportIntent' };   // the entries this code knows how to carry out
 // Bulk: the ledger lists what can be done to many entities at once (@EntityMassUpdates, "Entity Mass Updates") and to many intents at once
 // (@IntentMassUpdates, "Intent Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
-const BULK_LISTS = { entities: 4997, intents: 12589 };
+const BULK_LISTS = { entities: ID.MANY_ENTITIES, intents: ID.MANY_INTENTS };
 const BULK = {
-  5981: { does: 'under', ask: ['entity'] }, 5982: { does: 'notUnder', ask: ['entity'] },
-  4998: { does: 'namePrefix', ask: ['text'] }, 4999: { does: 'namePostfix', ask: ['text'] }, 5000: { does: 'nameReplace', ask: ['find', 'with'] },
-  5943: { does: 'cover', ask: ['cover'] }, 12318: { does: 'coverIfNone', ask: ['cover'] }, 10625: { does: 'coverReplace', ask: ['find', 'with'] },
-  12591: { does: 'mention', ask: ['entity'] }, 12592: { does: 'unmention', ask: ['entity'] } };
+  [ID.PLACE_UNDER]: { does: 'under', ask: ['entity'] }, [ID.TAKE_FROM_UNDER]: { does: 'notUnder', ask: ['entity'] },
+  [ID.NAME_PREFIX]: { does: 'namePrefix', ask: ['text'] }, [ID.NAME_SUFFIX]: { does: 'namePostfix', ask: ['text'] }, [ID.NAME_REPLACE]: { does: 'nameReplace', ask: ['find', 'with'] },
+  [ID.COVER_ALL]: { does: 'cover', ask: ['cover'] }, [ID.COVER_IF_NONE]: { does: 'coverIfNone', ask: ['cover'] }, [ID.COVER_REPLACE]: { does: 'coverReplace', ask: ['find', 'with'] },
+  [ID.ADD_REFERENCE]: { does: 'mention', ask: ['entity'] }, [ID.DROP_REFERENCE]: { does: 'unmention', ask: ['entity'] } };
 // and the entries of the dropdowns that also work on many: removing, and unlinking
-const BULK_ALSO = { entities: [[42649, 'removeEntity']], intents: [[42648, 'removeIntent']], links: [[10673, 'unlink']] };
+const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[ID.DELETE_INTENT, 'removeIntent']], links: [[ID.UNLINK, 'unlink']] };
 const MANY = 200;                                            // the most one bulk action takes
-const DOMAINS = 14870;                                       // @chainuserdomain: an entity listed here with a host name is a site
-const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
+const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
 const COPY_MOST = 20000;                                      // the most links to other entities a copy of an entity takes with it
-const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
+const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
 const MOST = 3000;                                           // the most links one removal may void
 const TYPED = 25;                                            // a removal that voids more links than this asks for the name to be typed
@@ -275,7 +273,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       if (typed.handle !== was.handle) {
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));
         // an app is opened at /handle, where an intent is opened by its hashtag: an app does not take the name of an intent
-        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.links WHERE entity_in = 6287 AND entity_out = $1 AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [u.id])).length
+        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.links WHERE entity_in = ${ID.APPS} AND entity_out = $1 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [u.id])).length
           && (await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [typed.handle])).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressCh53d9', "#{} is {an intent}, and {an app} is opened at the same address. Choose another {handle}", typed.handle));
       }
       let chains = 0;
@@ -328,7 +326,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       if ((await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [upper.id, lower.id, type])).length)
         throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
       // placed under @apps an entity becomes an app, opened at /handle: not while an intent has that name
-      if (N(upper.id) === 6287 && N(type) === 4230 && (await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressRe3qha', "#{} is {an intent}, and {an app} is opened at the same address. Rename one of the two first", lower.handle));
+      if (N(upper.id) === ID.APPS && N(type) === INCLUDE && (await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressRe3qha', "#{} is {an intent}, and {an app} is opened at the same address. Rename one of the two first", lower.handle));
       const [{ id: link }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, upper.id, lower.id, typedNum === '' ? null : typedNum, value]);
       return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
     });

@@ -35,7 +35,7 @@ const spaces = require('../spaces');                  // who opens a space, thos
 const M = require('./3900164.pmsmodel');
 const lang = require('../lang');                    // which language a text is in, told here with no service asked
 const N = Number;
-const MENTION = 31835, ONLY = 27984;
+const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, PIN_ENTITY, VOID } = require('../ids');
 const WAYS = { '←': 'in', '→': 'out', '•': 'note' };
 
 // An intent of a thread as it was written, taken apart: the line in brackets that opens its words says which way it went and
@@ -144,7 +144,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     // the property each thread is about, then only what Genie is on for (see aboutListing)
     if (out.rows.length || old.length) {
       const all = [...out.rows, ...old], byIntent = new Map(all.map(r => [r.intent, r]));
-      for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = 4230 AND k.intent_in IS NULL AND k.intent_out IS NULL
+      for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
           WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [all.map(r => r.intent), MENTION, N(at.kind.get('Listings')) || 0])) {
         const r = byIntent.get(N(l.intent)); if (r && !r.listing) r.listing = N(l.u);
       }
@@ -295,7 +295,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function named(at, ids, trusted) {
     const out = new Map(), fields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'].map(k => at.field.get(k)).filter(Boolean);
     if (!ids.length) return out;
-    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
+    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
       const rank = fields.indexOf(N(l.entity_in)), had = out.get(N(l.entity_out));
       if (had && had.rank <= rank) continue;
       if (l.value) out.set(N(l.entity_out), { rank, text: String(l.value) });
@@ -361,7 +361,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function primaryOf(me) {
     const L = await pub.languages(q);
     if (!me || !L.ids.size) return null;
-    const [l] = await q(`SELECT entity_in FROM mench.links WHERE entity_out = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [4230, 41011], [...L.ids]]);
+    const [l] = await q(`SELECT entity_in FROM mench.links WHERE entity_out = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [INCLUDE, PIN_ENTITY], [...L.ids]]);
     const x = l ? L.byId.get(N(l.entity_in)) : null;
     return x ? { handle: x.handle, name: x.name, code: x.code || 'en' } : null;
   }
@@ -377,10 +377,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguage', "Choose a language"));
     await together(pool, async run => {
-      const had = await run(`SELECT id, entity_in FROM mench.links WHERE entity_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, [4230, 41011], [...L.ids]]);
+      const had = await run(`SELECT id, entity_in FROM mench.links WHERE entity_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, [INCLUDE, PIN_ENTITY], [...L.ids]]);
       if (!(had.length === 1 && N(had[0].entity_in) === to.id)) {
-        for (const l of had) await run(`SELECT mench.append($1, $2, 44395, p_voids => $3)`, [site.id, me.id, N(l.id)]);
-        await run(`SELECT mench.append($1, $2, 4230, p_entity_in => $3, p_entity_out => $4)`, [site.id, me.id, to.id, me.id]);
+        for (const l of had) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [site.id, me.id, N(l.id)]);
+        await run(`SELECT mench.append($1, $2, ${INCLUDE}, p_entity_in => $3, p_entity_out => $4)`, [site.id, me.id, to.id, me.id]);
       }
     });
     log('[inbox] member ' + me.id + ' made ' + to.name + ' their primary language');

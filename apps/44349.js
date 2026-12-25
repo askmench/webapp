@@ -25,11 +25,12 @@ const SETTINGS = [
   ['CalendarWrittenPosts', 'written', [['CalendarWrittenShown', true], ['CalendarWrittenHidden', false]]],
   ['CalendarWeekNumbers', 'weekNumbers', [['CalendarWeekNumbersHidden', false], ['CalendarWeekNumbersShown', true]]]];
 const together = require('../together');
+const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
 const { Say } = require('../publish'), given = require('../given');      // which marks give a task
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '', events = null }) => {
-  const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and =@): the ways an intent names a member
+  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and =@): the ways an intent names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
   const dateOf = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(String(v || '').trim()); return m ? { date: m[1], time: m[2] || '' } : null; };
@@ -64,7 +65,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: {
   // setting: choice } }
-  const INCLUDE = 4230, VOID = 44395, ALL = SETTINGS.flatMap(([h, , cs]) => [h, ...cs.map(c => c[0])]);
+  const ALL = SETTINGS.flatMap(([h, , cs]) => [h, ...cs.map(c => c[0])]);
   async function settings(me) {
     const at = await born.idsOf(q, ALL).catch(() => ({})), id = h => N(at[h.toLowerCase()]) || 0;
     const choiceIds = SETTINGS.flatMap(([, , cs]) => cs.map(c => id(c[0]))).filter(Boolean);

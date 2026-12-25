@@ -18,7 +18,8 @@ const born = require('./born');
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-const INCLUDE = 4230, N = Number;
+const { INCLUDE } = require('./ids');
+const N = Number;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const HOLD = 'LeftMenuWidgets', EDITOR = 'LeftMenuEditor';
 

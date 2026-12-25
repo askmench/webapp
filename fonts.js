@@ -26,9 +26,9 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const born = require('./born');
 const { made } = require('./memory');
 const N = Number;
-const INCLUDE = 4230, PIN = 41011, PLACED = [INCLUDE, PIN];
-const FIELD = { head: 14506, body: 29700, size: 13491 };       // @HeaderFontStyle, @BodyFontStyle, @FontSize: the ledger's own ids for them
-const GOOGLE = 29711, CSS_FAMILY = 29763;                       // @GoogleFontFamily, @CSSFontFamily
+const { INCLUDE, PIN_ENTITY: PIN, GOOGLE_FONT: GOOGLE, CSS_FONT: CSS_FAMILY, HEAD_FONT, BODY_FONT, FONT_SIZE } = require('./ids');
+const PLACED = [INCLUDE, PIN];
+const FIELD = { head: HEAD_FONT, body: BODY_FONT, size: FONT_SIZE };       // @HeaderFontStyle, @BodyFontStyle, @FontSize: the ledger's own ids for them
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 

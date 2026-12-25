@@ -21,7 +21,8 @@
    they are today, for each of the months shown. */
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const N = Number, INCLUDE = 4230, VOID = 44395, low = s => String(s || '').toLowerCase().replace(/^@/, '');
+const { INCLUDE, VOID } = require('../ids');
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
 const MONTHS = 6, MOST = { amount: 10000000, landlord: 4000 };
 

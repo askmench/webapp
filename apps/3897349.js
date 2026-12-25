@@ -2,6 +2,7 @@
 // What a member sees first: the intents of the entities they follow and what is followed most, each with why it is there.
 'use strict';
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
+const { PIN_ENTITY, WARNING } = require('../ids');
 const Sx = require('../say');
 
 module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
@@ -11,7 +12,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (!uid) return [];
     const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
     const f = await born.idOf(q, 'MutedWords').catch(() => 0);
-    const [r] = f ? await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
+    const [r] = f ? await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, [pub.INCLUDE, PIN_ENTITY]]) : [];
     const v = r ? String(r.value || '') : '';
     const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
     if (mutedMemo.size > 2000) mutedMemo.clear();
@@ -45,7 +46,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
   }
   async function trendFresh(site) {
-    const W8 = new Map([[T.reply, 4], [42337, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
+    const W8 = new Map([[T.reply, 4], [WARNING, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
     if (social.TYPE.repost) W8.set(social.TYPE.repost, 4);
     const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
         WHERE c.time > now() - interval '24 hours' AND l.type = ANY($1) AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);

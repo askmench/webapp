@@ -86,13 +86,13 @@ const CACHES = [
 
 // One value in PostgreSQL's COPY text form
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
-const NEXT = 4228;                                            // an intent leading to another
+const ID = require('../ids'), { NEXT, INTENT } = ID;
 // The lists a fork takes along with everything in them, by the handles they were born with: the apps of a connector group, the
 // fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models
 const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|fontsize|bodyfontstyle|headerfontstyle|interface)');
 const COLUMNS = ['id', 'time', 'domain', 'creator', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'voids', 'value'];
 
-module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = 14068, ENTITY = 12274, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
+module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
   const N = Number, S$ = x => String(x);
   const memo = { at: 0, made: null, running: null };
 
@@ -175,7 +175,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       c.domain = HOME;
       if (!keep.has(S$(c.creator))) c.creator = HOME;                // written by someone the fork does not hold: written by its home site
       if (c.voids !== null && !ids.has(S$(c.voids))) c.voids = null;   // a version that replaced one not carried over starts the entity afresh
-      if (!keep.has(S$(c.type))) c.type = c.intent_in && !c.entity_in ? 12273 : 12274;      // an entity or an intent, by the types the code writes them with
+      if (!keep.has(S$(c.type))) c.type = c.intent_in && !c.entity_in ? INTENT : ID.ENTITY;      // an entity or an intent, by the types the code writes them with
     }
 
     const linkCount = chains.filter(c => [c.entity_in, c.entity_out, c.intent_in, c.intent_out].filter(x => x !== null && x !== undefined).length >= 2).length;

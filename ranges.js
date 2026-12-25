@@ -18,6 +18,7 @@
 // clock, and asks the server for that stretch of time.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const { INCLUDE } = require('./ids');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const LIST = 'TimeRange';
@@ -72,7 +73,7 @@ async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
   const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = $1 AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
+    WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

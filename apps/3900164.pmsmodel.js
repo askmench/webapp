@@ -15,8 +15,9 @@
 //                and every detail are private values, so a list of the ledger says that a guest exists and nothing about them
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const ID = require('../ids');
 
-const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, one: 33331, many: 33332 };
+const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, one: ID.DATA_SINGLE, many: ID.DATA_MULTI };
 // The fields, by the type of data each takes. A key is what the code calls the field; its entity was born @PMS and that word, or with the
 // handle after the '='. What a field is called, how it looks and what it says of itself are the ledger's
 const FIELDS = {

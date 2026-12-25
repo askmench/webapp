@@ -20,11 +20,12 @@
 // Nothing a guest wrote is logged.
 'use strict';
 const Sx = require('../say');
+const { VOID, MENTION, REPLY } = require('../ids');
 const RT = require('./3900252.ratings');
 const born = require('../born');
 
 module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
-  const { Say } = pub, N = Number, VOID = 44395, NOTE_EVERY = 6, AT_ONCE = 3;
+  const { Say } = pub, N = Number, NOTE_EVERY = 6, AT_ONCE = 3;
   const runs = new Map();                                    // member → the run under way, or the last one: kept while the server runs
   const brief = r => r ? { state: r.state, started: r.started, finished: r.finished || null, of: r.of, done: r.done, asked: r.asked, tasks: r.tasks, reasons: r.reasons, left: r.left, why: r.why || undefined, by: r.model || undefined } : null;
   const status = me => brief(runs.get(me.id));
@@ -149,7 +150,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
   // task that answered the old intent is edited to answer the new one, as making it a task edits it.
   // A review that has reasons already is left as it is, so this runs at every start and does nothing once it has run.
   async function carry({ kind, reason, marker }) {
-    const MENTION = 31835, REPLY = 31834, out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };
+    const out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };
     if (!kind || !reason) return out;
     // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
     const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new

@@ -29,15 +29,16 @@
 // When the member opens @Notifications, a View Entity link to it is written (hidden, from them): what came after the newest
 // of those is new. Only intents the member may open are listed, and nobody they muted or blocked, or who blocked them.
 const together = require('../together');
+const { INCLUDE, FOLLOW, PAID, NEXT, MENTION, INCLUDES_ANY, INCLUDES_ALL, ENTITY_INCLUDE, ENTITY_NOTIFY, REPLY } = require('../ids');
 const given = require('../given'), { made } = require('../memory');
 const spaces = require('../spaces');      // which spaces a member is placed in
 const ledgerOrder = require('../ledgerorder');
 const { CHOICE, ANSWERS } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], ruleFrom = 0 }) => {
-  const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
-  const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put an entity on an intent, and the ones among them that give a task
+  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
+  const ASSIGN = () => [...MARKS(), ENTITY_INCLUDE, ENTITY_NOTIFY], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`;      // the references that put an entity on an intent, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
-  const FOLLOW = 3453406, PAID = 26595, MOST = 60, NEAR = [30000, 300000], NEXT = 4228;      // NEXT: an intent leads on to another (an answer to its ideas)
+  const MOST = 60, NEAR = [30000, 300000];
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -62,7 +63,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me, 'SELECT intent FROM named UNION ALL SELECT intent FROM answered');
     const fresh = Number(ruleFrom) || await born.idOf(q, 'UnassignedTasks'), shelf = await born.idOf(q, 'ArchivedTasks'), fin = await born.idOf(q, 'Finished'), can = await born.idOf(q, 'Cancelled'), states = [await born.idOf(q, 'Pending'), await born.idOf(q, 'Working'), fin, can].filter(Boolean);
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
-    const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = 4230 AND entity_out = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [doneList, states])).map(r => Number(r.entity_out)) : [];
+    const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [doneList, states])).map(r => Number(r.entity_out)) : [];
     const done = listed.length ? listed : [fin, can].filter(Boolean);
     // the spaces whose untaken tasks they are told of: the ones they are in, and the ones under those they run
     const shape = await spaces.now(), every = shape.byId, placed = [...new Set([...spaces.stand(shape, me.id).in].flatMap(([id, role]) => [id, ...(role === 'admin' ? spaces.under(shape, id) : [])]))];
@@ -74,7 +75,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
         WHERE l.entity_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.intent_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')}) AND NOT ${CHOICE('p')}      -- (a choice names who reads the question it is of: they are told of the question)
-          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.intent_in = l.intent_in AND cm.entity_out IS NULL AND ((cm.entity_in = ${P(8)} AND cm.intent_out IS NULL) OR (cm.type = 31834 AND ${ledgerOrder.WHEN('cm')}))))      -- (a message a connection brought in: the first of its thread, or one that answers it)
+          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.intent_in = l.intent_in AND cm.entity_out IS NULL AND ((cm.entity_in = ${P(8)} AND cm.intent_out IS NULL) OR (cm.type = ${REPLY} AND ${ledgerOrder.WHEN('cm')}))))      -- (a message a connection brought in: the first of its thread, or one that answers it)
           AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.intent_in = l.intent_in AND af.entity_in = ANY(${P(17)}::bigint[]) AND af.entity_out IS NULL AND af.intent_out IS NULL)
           -- an intent names them once: by the first of its references, so one written since is not told again for a second one
           AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = l.intent_in AND o.entity_in = $1 AND o.type = ANY(${P(1)}::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.creator <> $1 AND o.id < l.id)),

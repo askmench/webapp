@@ -4,6 +4,7 @@
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
 const together = require('./together');
+const { INCLUDE, INTENT, ENTITY, VOID, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
 const { made } = require('./memory'), { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -13,8 +14,7 @@ const lang = require('./lang.js');
 const born = require('./born');
 const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
 
-const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is an entity that lists its types
-const INCLUDE = 4230, INTENT = 12273, ENTITY = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the entity that lists the four kinds in their order
+const KIND = { follows: FOLLOWS, views: VIEWS, mentions: MENTIONS, ideas: IDEAS };   // the four kinds of link: each is an entity that lists its types
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
@@ -146,7 +146,6 @@ const baseTag = title => {
 const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, title); return { words, base: tag || baseTag(title) }; };
 // The names of intents and of apps are one space: /name opens the app whose handle it is, or else the intent whose hashtag it is. So
 // no intent takes the handle of an app (an entity placed under @apps), and no app the hashtag of an intent.
-const APPS = 6287;
 const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.entities u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
   AND EXISTS (SELECT 1 FROM mench.links al WHERE al.entity_in = ${APPS} AND al.entity_out = u.id AND al.type = ${INCLUDE} AND al.intent_in IS NULL AND al.intent_out IS NULL)`;
 const appNamed = async (q, name) => (await q(APP_NAMED.replace(" OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')", ''), [name])).length > 0;
@@ -165,7 +164,7 @@ const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm,
 // language: where its author did not, the reference is added as its last line before the intent is written, so the
 // ledger holds it like any other reference. An author who references a language (English included) has said which it
 // is, and nothing is added.
-const LANGUAGES = 3287, DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
+const DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
 const languages = q => made('the languages', () => readLanguages(q));
 async function readLanguages(q) {
   const rows = await q(`SELECT u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
@@ -288,7 +287,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const typed = options.map(o => String(o || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean);
     if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
     const pre = await parse(run, text), stays = isLimited(pre) && editRules.within ? await editRules.within(pre.refs, me, Number(as) || me.id, run) : [];
-    const [choice] = await run(`SELECT handle FROM mench.entities WHERE id = $1`, [multi ? 7231 : 6684]);
+    const [choice] = await run(`SELECT handle FROM mench.entities WHERE id = $1`, [multi ? MULTI : SINGLE]);
     if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this {ledger} yet"));
     const lines = [], seen = new Set();
     // each new answer's hashtag starts with the question's first words, so answers do not take the hashtags of plain words

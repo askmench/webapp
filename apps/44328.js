@@ -17,25 +17,25 @@
 // same either way; only what is read back as done differs.
 'use strict';
 const often = require('../often');
+const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, VOID } = ID;
 const together = require('../together');
 const Sx = require('../say');
 const { pack, unpack } = require('../answers');                 // several answers to one intent, kept as one value                                  // what the server says in its own words: each text an entity on the ledger
 
-const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
+const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE };
 // What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @HumanReplies.
-const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
-const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket took a payment on the spot on the earlier platform: on sale only in a part that makes an invoice (apps/43758.js); @Required: no passing without an answer
-const MOST_EACH = 29651, LEAST_EACH = 31008, STOCK = 26189;  // @MaxperCart and @MinperCart: how many of a ticket one member may take, asked for as a number where it is more than one; @TotalAvailable: how many there are
+const ASKS = { [ID.SINGLE]: 'single', [ID.MULTI]: 'multi', [ID.TEXT]: 'text', [ID.DATE]: 'date', [ID.NUMBER]: 'number', [ID.URL]: 'url', [ID.FILE]: 'file' };
+const PAY = [ID.TICKET];     // @Ticket took a payment on the spot on the earlier platform: on sale only in a part that makes an invoice (apps/43758.js)
 // @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js): it is gone through like any intent, and the
 // invoice goes out once the member has finished that part
 // @TextUpload: "Text Upload can be achieved by selecting both File Upload and Text Answer together ... we can completely
 // remove and delete Text Upload." It is off the list of forms; an intent that still references it asks for what those two ask for
 // together.
-const BOTH = { 42994: ['file', 'text'] };
+const BOTH = { [ID.FILE_AND_TEXT]: ['file', 'text'] };
 const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
 const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK];
 const whole = v => { const m = /^\s*(\d{1,3})\s*$/.exec(String(v ?? '')); return m ? Number(m[1]) : 0; };
-const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
+const N = Number, MOST = 5000;                // the longest written answer
 
 // The marks of many intents at once: id → { input, required, pay }
 // (`sign` is the id of @AgreementSign, a form written after this list was: an intent that references it asks for a signature, apps/7660434.js)

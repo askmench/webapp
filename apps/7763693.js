@@ -25,7 +25,8 @@ const { domainToASCII, domainToUnicode } = require('node:url'), net = require('n
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
 const entities = require('../entities');                      // what the ledger places under an entity
-const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406, BLOCK = 3484679;
+const { INCLUDE, VOID, ENTITY, CHAIN_DOMAIN: SITES, PIN, FOLLOW, BLOCK } = require('../ids');
+const N = Number;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
 /* ---------- a domain as it is typed ---------- */

@@ -26,7 +26,8 @@ const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to d
 const { idsOf, typedOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
-const N = Number, ANY = 27984, WJ = '\u2060';
+const { INCLUDES_ANY: ANY } = require('../ids');
+const N = Number, WJ = '\u2060';
 const BORN = { app: 'Context', optimize: 'OptimizeContext', line: 'AIConnectionsLine' };
 const MOST = { text: 600, title: 100, whole: 200000, asText: 60000, ask: 2000, read: 12000, say: 1000, out: 12000, hour: 60 };      // characters; `hour`: the intents a member has rewritten in an hour
 

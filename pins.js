@@ -15,7 +15,8 @@
    app is a link between the two, in every menu of theirs: server.js pinsOf.) */
 const Sx = require('./say');
 const { opens } = require('./rights');
-const N = Number, INCLUDE = 4230, PIN = 34513, VOID = 44395, MOST = 24;
+const { INCLUDE, PIN, VOID } = require('./ids');
+const N = Number, MOST = 24;
 /** @typedef {{ kind: 'intent' | 'entity', of: number, app: number, num?: number | null, link?: number }} Pin */
 const same = (/** @type {Pin} */ a, /** @type {Pin} */ b) => a.kind === b.kind && a.of === b.of;
 

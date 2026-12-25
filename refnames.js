@@ -20,7 +20,8 @@
 'use strict';
 const together = require('./together');
 const Mench = require('./engine/mench.js');
-const ENTITY = 12274, INTENT = 12273, N = Number;
+const { ENTITY, INTENT } = require('./ids');
+const N = Number;
 const ANY_NAMED = `(^|[[:space:](\\[{"'])[-+!?:;.,|=_~^*]?[@#][0-9]*[A-Za-z]`;          // a reference by name, as SQL finds it first (the engine's tokenizer decides)
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -51,7 +52,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
       if (!mine.length) continue;
       const type = sign === '@' ? ENTITY : INTENT, col = sign === '@' ? 'entity_in' : 'intent_in';
       // (the same expression as the index chains_old_name, so the lookup is by index)
-      const hit = await q(`SELECT DISTINCT coalesce(c.${col}, c.id) AS t FROM mench.chains c WHERE c.type = $2 AND c.type IN (12273, 12274)
+      const hit = await q(`SELECT DISTINCT coalesce(c.${col}, c.id) AS t FROM mench.chains c WHERE c.type = $2 AND c.type IN (${INTENT}, ${ENTITY})
         AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1)`, [mine, type]);
       const ts = hit.map(r => N(r.t));
       if (!ts.length) continue;
@@ -160,7 +161,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   async function renames(last, upto) {
     return (await q(`SELECT c.id, c.domain, c.creator, c.type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(v.value, 200), E'\\n', 1) AS was
       FROM mench.chains c JOIN mench.chains v ON v.id = c.voids
-      WHERE c.id > $1 AND c.id <= $2 AND c.type IN (12273, 12274) AND c.voids IS NOT NULL AND c.entity_out IS NULL AND c.intent_out IS NULL
+      WHERE c.id > $1 AND c.id <= $2 AND c.type IN (${INTENT}, ${ENTITY}) AND c.voids IS NOT NULL AND c.entity_out IS NULL AND c.intent_out IS NULL
         AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(v.value, 200), E'\\n', 1) ORDER BY c.id`, [last, upto]))
       .filter(r => /^[@#][A-Za-z0-9]/.test(r.was) && r.was[0] === r.now[0] && r.was.toLowerCase() !== r.now.toLowerCase()).map(r => ({ id: N(r.id), domain: N(r.domain), by: N(r.creator), was: r.was, now: r.now }));
   }

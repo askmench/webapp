@@ -12,11 +12,12 @@
 // A reply is not here: it is an intent like any other, whose text names the intent it answers with "+#" (Public Reply).
 'use strict';
 const often = require('./often');
+const ID = require('./ids'), { IDEATION: MODERATORS, VOID } = ID;
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
-const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportEntity: 3464720, reportIntent: 3464734, reply: 31834, notes: 42337, seenEntity: 44176, seenIntent: 1309378, listedEntity: 3459270, seenApp: 14067 };      // @ViewEntity "View Entity", @ViewIntent "View Intent" and @ViewApp "View App"
+const TYPE = { like: ID.LIKE, save: ID.SAVE, follow: ID.FOLLOW, subscribe: ID.SUBSCRIBE, mute: ID.MUTE, block: ID.BLOCK,
+  reportEntity: ID.REPORT_ENTITY, reportIntent: ID.REPORT_INTENT, reply: ID.REPLY, notes: ID.WARNING, seenEntity: ID.SEEN_ENTITY, seenIntent: ID.SEEN_INTENT, listedEntity: ID.LISTED_ENTITY, seenApp: ID.SEEN_APP };      // @ViewEntity "View Entity", @ViewIntent "View Intent" and @ViewApp "View App"
 // followIntent: a member follows a #hashtag as they follow a person: a Follow link from the member at the intent, shaped as a
 // like is. The intents that reference it then come into their Following.
 const ON_INTENT = { like: TYPE.like, save: TYPE.save, followIntent: TYPE.follow }, ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
@@ -24,7 +25,6 @@ const ON_INTENT = { like: TYPE.like, save: TYPE.save, followIntent: TYPE.follow 
 // open: being "under" an entity in this way does not pass an intent's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenEntity, TYPE.seenApp];
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open an intent may read
-const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower: reports are limited to the entities under it
 const N = Number;
 
 const { needs } = require('./rights');
@@ -157,7 +157,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (!me || !list.length) return { liked: [], saved: [], reposted: [], picked: {} };
     const rows = await q(`SELECT type, coalesce(intent_in, intent_out) AS intent FROM mench.links WHERE entity_in = $1 AND entity_out IS NULL AND type = ANY($2) AND (intent_out = ANY($3) OR intent_in = ANY($3))`, [me.id, [TYPE.like, TYPE.save, TYPE.repost || 0], list]);
     // the options this member chose in the polls among them (a Choose link, 7712, from the member at the poll)
-    const picks = await q(`SELECT l.intent_in, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = 7712 AND l.entity_in = $1 AND l.intent_in = ANY($2)`, [me.id, list]);
+    const picks = await q(`SELECT l.intent_in, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = ${ID.CHOOSE} AND l.entity_in = $1 AND l.intent_in = ANY($2)`, [me.id, list]);
     const picked = {}; for (const r of picks) (picked[r.intent_in] = picked[r.intent_in] || []).push(r.hashtag);
     return { liked: rows.filter(r => N(r.type) === TYPE.like).map(r => N(r.intent)), saved: rows.filter(r => N(r.type) === TYPE.save).map(r => N(r.intent)), reposted: rows.filter(r => N(r.type) === TYPE.repost).map(r => N(r.intent)), picked };
   }

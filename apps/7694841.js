@@ -26,7 +26,8 @@ const Sx = require('../say');                                  // what the serve
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
-const N = Number, VOID = 44395, MENTION = 31835;
+const { VOID, MENTION } = require('../ids');
+const N = Number;
 const BORN = { app: 'ContextServer', type: 'ContextServed', line: 'AIConnectionsLine' };
 const MOST = { ask: 8000, names: 12, line: 1200, entities: 20, waits: 60, file: 60000 };
 

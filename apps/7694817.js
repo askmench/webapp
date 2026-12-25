@@ -38,7 +38,8 @@ const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const aboutOf = require('./7694817.about');
 
-const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = ANSWERS;
+const { NEXT, MENTION, VOID } = require('../ids');
+const N = Number, REPLIES = ANSWERS;
 const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, intents: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };

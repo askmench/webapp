@@ -20,6 +20,7 @@
 //                      until then
 'use strict';
 const together = require('../together');
+const { INCLUDE, VOID, INCLUDES_ANY } = require('../ids');
 const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing');
@@ -27,7 +28,7 @@ const born = require('../born'), { may, refused } = require('../rights');
 const zones = require('../zones');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
-  const { Say } = pub, N = Number, INCLUDE = 4230, VOID = 44395;
+  const { Say } = pub, N = Number;
   const HANDLES = ['GenieBilling', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
@@ -117,7 +118,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   // for an administrator: every company whose invoices are on the ledger, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = 27984 WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL`, [K.GenieInvoice]);
+    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [r.company]); if (!u) continue;

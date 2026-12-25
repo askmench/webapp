@@ -32,7 +32,8 @@ const { idsOf } = require('../born');
 const { inert, oneLine } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { wordsOf } = require('./7694832');                      // an answer's own words, without the lines at its foot that only reference
 
-const N = Number, NEXT = 4228, REPLIES = ANSWERS;
+const { NEXT, VOID } = require('../ids');
+const N = Number, REPLIES = ANSWERS;
 const outsideOf = require('./7694844.outside');
 const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
 const SCOPES = ['intent', 'chat', 'run'], AUDIENCES = ['me', 'space', 'people', 'link', 'everyone'];
@@ -163,7 +164,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const k = await ready(), d = await copyOf(me, k, body.intent), had = (await outside.standing(me, [d.id])).get(d.id); if (!k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet"));
     if (!!body.on === !!had) return { ok: true, link: had ? had.token : '' };
     if (body.confirmed !== true) return { ok: false, ask: body.on ? Sx('SayMakeALinkToWhoeverHasItReadsTheCopyWithNoAcc08jg', "Make a link to {}? Whoever has it reads the copy, with no account, until you take it back.", d.title) : Sx('SayTakeTheLinkToBackWhoeverHasItReadsNothingFro8uxs', "Take the link to {} back? Whoever has it reads nothing from then on. The copy itself stays.", d.title) };
-    const id = await write(async run => body.on ? linkTo(run, site, me, k, d.id) : (await run(`SELECT mench.append($1, $2, 44395, p_voids => $3)`, [site.id, me.id, had.id]), 0));
+    const id = await write(async run => body.on ? linkTo(run, site, me, k, d.id) : (await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [site.id, me.id, had.id]), 0));
     log('member ' + me.id + (body.on ? ' made a link to a copy' : ' took a link to a copy back')); return { ok: true, link: id ? await outside.tokenOf(id) : '' };
   }
 

@@ -37,7 +37,8 @@ const V = require('./versions');
 const { ANSWERS } = require('./readers');
 const { inert, oneLine } = require('./apps/7663199');         // a text made safe to stand in an intent: no sign in it references anything
 
-const N = Number, INTENT_DROPDOWN = 11047, MENTION = 31835;
+const { INTENT_DROPDOWN, MENTION } = require('./ids');
+const N = Number;
 const BORN = { app: 'AIEdit', skill: 'Skill' };
 const MOST = { say: 1000, out: 20000, hour: 60, title: 100, models: 3, inside: 60, words: 24000, replies: 40, reply: 1500, said: 16000, own: 40 };
 

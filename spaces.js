@@ -26,7 +26,8 @@
    What Mench is, in full: https://mench.com/about */
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-const N = Number, IN = 4230, DEEPEST = 5;
+const { INCLUDE: IN, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
+const N = Number, DEEPEST = 5;
 // The kinds of intent placed under the two entities that say an intent goes no further. The ledger's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'] };
@@ -79,7 +80,7 @@ async function stops(run, intent) {
 }
 // the same from what an intent references, for one that is being written: [{ type, entity_in }]
 const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.includes(N(r.entity_in)));
-  return !refs.some(r => [27984, 43513].includes(N(r.type)) && p.byId.has(N(r.entity_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : ''; };
+  return !refs.some(r => [INCLUDES_ANY, INCLUDES_ALL].includes(N(r.type)) && p.byId.has(N(r.entity_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : ''; };
 
 /* ---------- the shape, held in memory ---------- */
 /* { byId: Map(id → a space), tops: the spaces under none, in their order, ... }. A space:

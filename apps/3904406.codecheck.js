@@ -15,6 +15,7 @@
 // else the writer's default one answers.
 'use strict';
 const vm = require('vm');
+const { INTENT, ENTITY } = require('../ids');
 const { ANSWERS } = require('../readers');
 const { objectIn } = require('../acts');
 const pub = require('../publish'), defaultBorn = require('../born');
@@ -94,8 +95,8 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   }
   // Mench's rules as the ledger has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
-    const [r] = await q(`SELECT p.hashtag FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (12273, 12274)
-      AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = 12273 AND c.intent_in = c.id)`, [RULES]);
+    const [r] = await q(`SELECT p.hashtag FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY})
+      AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = ${INTENT} AND c.intent_in = c.id)`, [RULES]);
     const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }

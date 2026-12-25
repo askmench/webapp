@@ -19,7 +19,8 @@
      list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
-const N = Number, INCLUDE = 4230, FOLLOW = 3453406, IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
+const { INCLUDE, FOLLOW } = require('./ids');
+const N = Number, IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */

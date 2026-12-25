@@ -20,7 +20,8 @@
    the chain of that version. */
 const Sx = require('./say');
 
-const N = Number, INTENT = 12273, CHOSE = 7712, WJ = '\u2060';
+const { INTENT, CHOOSE: CHOSE } = require('./ids');
+const N = Number, WJ = '\u2060';
 const MOST = { list: 60, from: 6 };
 
 /* ---------- what needs no ledger ---------- */

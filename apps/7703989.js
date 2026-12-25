@@ -30,7 +30,7 @@ const Sx = require('../say');
 const { refused } = require('../rights');
 
 const N = Number;
-const INCLUDE = 4230, VOID = 44395, MENTION = 31835;
+const { INCLUDE, VOID, MENTION } = require('../ids');
 const MOST = 300;                                     // bookings read again from their PMS in one run, at the most
 // words that came from a PMS (a guest's name, a listing's), made inert: a sign before a name keeps a zero-width space after
 // it, so no word of theirs becomes a reference in a task

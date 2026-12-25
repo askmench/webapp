@@ -46,7 +46,7 @@ const T = require('./42935');
 const W = require('./20382');
 const { PmsError } = require('./43017');
 const N = Number;
-const MENTION = 31835, MEMBER_PHONE = 4783;                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
+const { MENTION, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
 const TOLD = { all: 16000, short: 320, one: 4000 };            // characters of a conversation an agent is told, of a message told in short, and of any one message
 const aloud = words => '<Say>' + T.xml(words) + '</Say>';      // what a caller hears

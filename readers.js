@@ -34,8 +34,8 @@ const given = require('./given');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
 
-const NAMED = 27984;                                           // Includes Any (;@): who an intent names this way may read it
-const ANSWERS = [31834, 42337];                                // Reply and Community Notes: the links that make an intent an answer to another. Who reads one is what its limits say, as of any intent
+const { INCLUDES_ANY: NAMED, REPLY, WARNING, SINGLE, MULTI, NEXT } = require('./ids');
+const ANSWERS = [REPLY, WARNING];                                // Reply and Community Notes: the links that make an intent an answer to another. Who reads one is what its limits say, as of any intent
 const N = Number;
 const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400) : '');
 
@@ -128,7 +128,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
   /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the intent it answers.
      So an intent is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what
      an AI is told (the conversation, the intents an intent leads to, context, what is known of an entity) asks here. */
-  const ASKED_MOST = 60, WHOLE = '27984:';                    // more readers than this are not asked one by one
+  const ASKED_MOST = 60, WHOLE = `${NAMED}:`;                    // more readers than this are not asked one by one
   /** The limits each of these intents has, as one text to compare: '' for an intent anybody may read. */
   async function limitsOf(ids, run = q) {
     const out = new Map(ids.map(id => [N(id), []]));
@@ -192,7 +192,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
 };
 /* In SQL, whether the intent `p` is a choice of a question its own writer asked: a part of that intent, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */
-module.exports.CHOICE = p => `EXISTS (SELECT 1 FROM mench.links cn JOIN mench.links ck ON ck.intent_in = cn.intent_in AND ck.entity_in IN (6684, 7231) AND ck.entity_out IS NULL AND ck.intent_out IS NULL JOIN mench.intents cq ON cq.id = cn.intent_in AND cq.creator = ${p}.creator
-  WHERE cn.intent_out = ${p}.id AND cn.type = 4228 AND cn.entity_in IS NULL AND cn.entity_out IS NULL)`;
+module.exports.CHOICE = p => `EXISTS (SELECT 1 FROM mench.links cn JOIN mench.links ck ON ck.intent_in = cn.intent_in AND ck.entity_in IN (${SINGLE}, ${MULTI}) AND ck.entity_out IS NULL AND ck.intent_out IS NULL JOIN mench.intents cq ON cq.id = cn.intent_in AND cq.creator = ${p}.creator
+  WHERE cn.intent_out = ${p}.id AND cn.type = ${NEXT} AND cn.entity_in IS NULL AND cn.entity_out IS NULL)`;
 module.exports.linesOf = linesOf;
 module.exports.ANSWERS = ANSWERS;

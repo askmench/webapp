@@ -12,7 +12,7 @@
 //     the chains for it row by row.
 'use strict';
 
-const ENTITY = 12274;                                            // the type of the chain an entity is written in
+const { ENTITY, INTENT } = require('./ids');
 // The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.entities.
 const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
 /** @type {Map<number, string>} a live entity that took in an entity the code knows, and the birth it answers to */
@@ -25,7 +25,7 @@ const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b])
 // `is` is SQL for one handle in lower case, or, with `many`, for an array of them.
 const LINE = "lower(left(split_part(bc.value, E'\\n', 1), 130))";
 const IS = (alias, is, many = false) => {
-  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.chains bc WHERE bc.type IN (12273, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${ENTITY} AND bc.entity_in = bc.id AND bc.voids IS NULL))`;
+  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${ENTITY} AND bc.entity_in = bc.id AND bc.voids IS NULL))`;
   if (!heirs.size) return `(${own})`;
   const said = [...heirs].map(([id, b]) => `(${Number(id)}, '${String(b).replace(/[^a-z0-9_]/g, '')}')`).join(', ');
   return `((${own} AND ${alias}.id NOT IN (${[...heirs.keys()].map(Number).join(', ')})) OR ${alias}.id = ANY(ARRAY(SELECT bx.id FROM (VALUES ${said}) bx(id, born) WHERE bx.born = ${many ? `ANY(${is}::text[])` : is})))`;
@@ -38,7 +38,7 @@ const IS = (alias, is, many = false) => {
 const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose ledgers change under it, has not
 let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
 const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.id
-  WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.voids IS NULL ORDER BY c.id`;
+  WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.voids IS NULL ORDER BY c.id`;
 /**
  * @param {Mench.Query} q
  * @param {string[]} handles with or without their "@"
@@ -68,8 +68,8 @@ async function idsOf(q, handles) {
  */
 async function intentsOf(q, tags) {
   const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))]; if (!want.length) return new Map();
-  const rows = await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.chains bc WHERE bc.type IN (12273, ${ENTITY}) AND ${LINE} = ANY($1::text[])
-    AND bc.type = 12273 AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [want]);
+  const rows = await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.chains bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
+    AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [want]);
   return new Map(rows.map(r => [String(r.line).slice(1), Number(r.id)]));
 }
 /** an entity was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */

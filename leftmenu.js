@@ -36,7 +36,8 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('./born');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
-const N = Number, INCLUDE = 4230;
+const { INCLUDE, ENTITY } = require('./ids');
+const N = Number;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 const LIST = 'LeftMenu';
@@ -68,7 +69,7 @@ async function list(q) {
 
 
 
-const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000, ENTITY = 12274;
+const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000;
 /* A site's order and widgets. Which apps are in a site's menu stays what the site follows and blocks (above), so an app
    another change has the site follow is in its menu still. Their order, and the widgets, are an entity of the site's own,
    made as a member's own menu is (mymenu.js) the first time the field is saved:

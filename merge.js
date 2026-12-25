@@ -29,7 +29,7 @@ const N = Number;
 const { KEY } = require('./unique'), { refused, theirs } = require('./rights');
 
 const MOST = 50000;                                          // the most links of the entity merged away moved at once
-const EMAIL = 3288, PHONE = 4783;                            // the fields a member signs in with (unique.js)
+const { EMAIL, PHONE } = require('./ids');                            // the fields a member signs in with (unique.js)
 
 // "A chain that merged one entity into another", in SQL: a link from the entity to another entity and nothing else, voiding
 // the entity's own version. `m` is the merging chain, `v` the version it voids. The same shape as mench.project's.

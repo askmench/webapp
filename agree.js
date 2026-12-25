@@ -23,7 +23,8 @@ const standard = require('./answer'), { same: key } = require('./things'), { mea
 const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
 
-const N = Number, REPLY = 31834, NEXT = 4228, BORN = 'LinedUp', MOST = { answers: 60, ideas: 600, things: 30, asked: 240 };
+const { REPLY, NEXT } = require('./ids');
+const N = Number, BORN = 'LinedUp', MOST = { answers: 60, ideas: 600, things: 30, asked: 240 };
 
 /* ---------- what needs no ledger ---------- */
 /* The things several answers name, as the table of a ranking holds them. `answers`: [{ ranked, named: [{ id, name, … }] }], in their order. Back comes

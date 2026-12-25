@@ -43,6 +43,7 @@
 // budgets, is listed with their other answers, and is added up beside its feature in AI Settings (`did`).
 'use strict';
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
+const { INCLUDE } = require('../ids');
 const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
 const N = Number;
 
@@ -159,7 +160,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const at = await ids(); if (!me || !at[BORN.list]) return null;
     const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [id]))[0] || null : null;
     const listed = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list]]);
+      WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list]]);
     const mine = new Map(Object.entries(BORN).map(([k, b]) => [at[b], k])), feats = listed.filter(u => FEATURES.some(f => at[f.handle.toLowerCase()] === N(u.id)));      // only what the code can do is offered: an entity placed under the list by hand does nothing yet
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
@@ -212,7 +213,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // the features there are, by name: said once, as a member connects their first AI app, since none is on until they turn it on
   async function offered() {
     const at = await ids(), of = FEATURES.map(f => at[f.handle.toLowerCase()]).filter(Boolean); if (!of.length || !at[BORN.list]) return [];
-    return (await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = 4230 AND l.entity_out = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list], of])).map(u => ({ handle: u.handle, name: u.name || u.handle }));
+    return (await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.entity_out = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list], of])).map(u => ({ handle: u.handle, name: u.name || u.handle }));
   }
   // Who answers where a member chose `chosen` (the id of an AI app they connected, or of one of its versions) for something
   // other than a feature, as a custom agent's model is (apps/7694826.js): that app or version while it is connected, else their

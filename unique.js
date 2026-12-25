@@ -24,7 +24,8 @@ const together = require('./together');
 const Sx = require('./say');
 const { made } = require('./memory');
 
-const FOLLOW = 3453406, BLOCK = 3484679, PHONE = 4783, EMAIL = 3288, N = Number;
+const { FOLLOW, BLOCK, PHONE, EMAIL } = require('./ids');
+const N = Number;
 
 // the one form a value is compared in ('' for nothing, and for a value still encrypted)
 const keyOf = (field, value) => {

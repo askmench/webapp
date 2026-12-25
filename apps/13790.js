@@ -2,6 +2,7 @@
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const ID = require('../ids');
 
 module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named, privateFields, q, tasks,
   typesNow }) => {
@@ -28,7 +29,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     // 1. the members: the same eight limits that open or close an intent decide who is on its sheet
     const lim = await q(`SELECT type, entity_in, intent_out FROM mench.links WHERE intent_in = $1 AND type = ANY($2) AND entity_out IS NULL`, [intent, LIMITS]);
     const L = type => [...new Set(lim.filter(l => N(l.type) === type).map(l => N(l.entity_in ?? l.intent_out)).filter(Boolean))];
-    const allU = L(43513), anyU = L(27984), notAllU = L(26600), notAnyU = L(43514), anyP = L(40791), allP = L(44161), notAllP = L(44162), notAnyP = L(40793);
+    const allU = L(ID.INCLUDES_ALL), anyU = L(ID.INCLUDES_ANY), notAllU = L(ID.EXCLUDES_ALL), notAnyU = L(ID.EXCLUDES_ANY), anyP = L(ID.VIEWED_ANY), allP = L(ID.VIEWED_ALL), notAllP = L(ID.UNVIEWED_ALL), notAnyP = L(ID.UNVIEWED_ANY);
     const intents = [...new Set([intent, ...anyP, ...allP, ...notAllP, ...notAnyP])], groups = [...new Set([...allU, ...anyU, ...notAllU, ...notAnyU])];
     const saw = new Map(), within = new Map(), put = (map, key, member, last) => { if (!map.has(key)) map.set(key, new Map()); map.get(key).set(member, last); };
     for (const r of await q(`SELECT intent_in, entity_in, max(id) AS last FROM mench.links WHERE intent_in = ANY($1) AND type = ANY($2) AND entity_in IS NOT NULL GROUP BY 1, 2`, [intents, went])) put(saw, N(r.intent_in), N(r.entity_in), N(r.last));

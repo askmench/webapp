@@ -38,7 +38,7 @@ const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
-const INCLUDE = 4230, VOID = 44395;
+const { INCLUDE, VOID, REPLY } = require('./ids');
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const OPAQUE = /^S[0-9a-f]{14}$/;                            // an object an import made: its handle says nothing of it
 const breathe = () => new Promise(r => setImmediate(r));
@@ -1005,7 +1005,6 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const SUBS = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
   // What Ratings keeps on the ledger besides the ratings (registry.js): the patterns, each an entity under @RatingPatterns; the
   // marker of a suggested task; the hidden types of a reason and of a suggestion set aside; and what makes an intent a task
-  const REPLY = 31834;
   async function ratingIds() {
     const got = await born.idsOf(q, ['RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
     const list = got.ratingpatterns ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, ${born.BORN('u')} AS born

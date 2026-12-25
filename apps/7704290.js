@@ -50,7 +50,7 @@ const spaces = require('../spaces');                    // who ran a space when 
 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
-const MENTION = 31835, NEXT = 4228, ONLY = 27984;             // a reference to an entity; an intent leading to another; ;@ (Includes Any)
+const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE } = require('../ids');             // a reference to an entity; an intent leading to another; ;@ (Includes Any)
 const MOST = { name: 120, when: 600, how: 6000, listings: 60, intents: 3000 };
 const LISTING_HANDLE = /^S[0-9a-f]{14}$/;                      // the handle an import gives what it brings in
 
@@ -181,7 +181,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // which of the entities it names are spaces, and which intents are a later part of a long saved reply (the first part is the skill)
     const isSpace = await spacesApp.among([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
-    const isListing = new Set(plain.length && E ? (await q(`SELECT entity_out AS id FROM mench.links WHERE entity_in = $2 AND entity_out = ANY($1::bigint[]) AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
+    const isListing = new Set(plain.length && E ? (await q(`SELECT entity_out AS id FROM mench.links WHERE entity_in = $2 AND entity_out = ANY($1::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
     for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.spaces = s.names.filter(id => isSpace.has(id)); s.part = !!part && s.names.includes(part); delete s.plain; }
     return [...by.values()].filter(s => !s.part);
   }
