@@ -2,9 +2,9 @@
 // How often: so many times in an hour, for each member (or address, or connection). What somebody did is counted in this server's
 // memory alone, and forgotten an hour later. What Mench is: https://mench.com/about
 //
-//   const posts = often(30);  if (!posts(me.id)) throw …      may they once more? then it is counted
-//   posts(id, 5)              another most, this time
-//   posts.did(id)             when they did, within the hour: a list of times
+//   const intents = often(30);  if (!intents(me.id)) throw …      may they once more? then it is counted
+//   intents(id, 5)              another most, this time
+//   intents.did(id)             when they did, within the hour: a list of times
 'use strict';
 /** @param {number} [most] @param {{ span?: number, now?: () => number }} [how] */
 module.exports = (most = Infinity, { span = 3600000, now = Date.now } = {}) => {

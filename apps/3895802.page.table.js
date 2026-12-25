@@ -5,8 +5,8 @@
     ready = () => amDraw();
     const makers = [...new Set(r.models.flatMap(m => [m.app.who || m.app.name, ...(m.offered || []).map(o => o.who)]))];
     return appHead('AllModels', r.admin ? '<span class="btns"><button type="button" class="btn small line" data-amkey>' + icon('key') + '<span>' + (r.sources.aa.connected ? Hx('SayArtificialAnalysisConnected0csd', "{Artificial Analysis} connected") : Hx('SayConnectArtificialAnalysis7dic', "Connect {Artificial Analysis}")) + '</span></button>'
-        + '<button type="button" class="btn small line" data-amread>' + icon('redo') + '<span>' + Hx('SayReadTheSourcesNow', "Read the {sources} now") + '</span></button></span>' : '')
-      + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe015j', "{} {AI models} on {}, ranked by total score: what each costs, when it came out and how it scores. Reference {} in {a note} and every {version} you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
+        + '<button type="button" class="btn small line" data-amread>' + icon('redo') + '<span>' + Hx('SayReadTheEntitiesNow', "Read the {entities} now") + '</span></button></span>' : '')
+      + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe0i3n', "{} {AI models} on {}, ranked by total score: what each costs, when it came out and how it scores. Reference {} in {an intent} and every {version} you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
       + '<div id="ampromo"></div>'
       + '<div class="pfchips amchips" role="group" aria-label="' + Hx('SayMaker', "Maker") + '"><button type="button" class="pfchip" data-ammaker="" aria-pressed="true">' + Hx('SayEveryMaker', "Every maker") + '</button>' + makers.map(m => '<button type="button" class="pfchip" data-ammaker="' + esc(m) + '" aria-pressed="false">' + esc(m) + '</button>').join('') + '</div>'
       + '<div class="pftable amtable" id="amtable"></div>'
@@ -28,7 +28,7 @@
       name: '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.offered ? '<small class="amby">' + Hx('SayOfferedBy3cyq', "Offered by {}", m.offered.map(o => '<a href="/@' + esc(o.handle) + '"' + (o.ids ? ' title="' + esc(o.ids.join(', ')) + '"' : '') + '>' + esc(o.who) + '</a>').join(', ')) + '</small>' : '')
       + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>',
       score: '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>',
-      released: '<td class="amage">' + (m.released ? wage(m) : '–') + '</td>', arena: '<td>' + (m.arena ?? '–') + '</td>',      // its age as the New Post menu says it: the day it was released on hovering
+      released: '<td class="amage">' + (m.released ? wage(m) : '–') + '</td>', arena: '<td>' + (m.arena ?? '–') + '</td>',      // its age as the New Intent menu says it: the day it was released on hovering
       iq: '<td>' + (m.iq ?? '–') + '</td>', tpt: '<td>' + amSecs(m.tpt) + '</td>', cpt: '<td>' + amCost(m.cpt) + '</td>', input: '<td>' + amPrice(m) + '</td>' }) + '</tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
   }

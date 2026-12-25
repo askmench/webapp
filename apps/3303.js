@@ -8,7 +8,7 @@
 //   What is read   the repositories the sign-in reaches, each with what it says it is, who can see it and the branch
 //                  it opens on. That is all that is brought onto the ledger. What a repository holds (its code) is
 //                  read from GitHub when an AI app is asked about it, and is never written on the ledger
-//   What it is for being asked of by an AI app (acts.js). A member writes a post that names the connection and an AI
+//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
 //                  reads what it needs at once (files, commits, branches, pull requests), and proposes what would
 //                  change something: a commit, a pull request, a merge. A change is made only once its member has
@@ -35,8 +35,8 @@
 //                                                      { expires_in, refresh_token }; a refusal answers 200 with { error }
 //        ... grant_type=refresh_token, refresh_token   the same, for the token to renew with
 //   every request to api.github.com                    Authorization: Bearer <token>, Accept: application/vnd.github+json
-//   GET  /user                                         { id, login, name }
-//   GET  /user/repos?per_page=100&page=&sort=pushed    [{ id, full_name, private, description, language, default_branch,
+//   GET  /entity                                         { id, login, name }
+//   GET  /entity/repos?per_page=100&page=&sort=pushed    [{ id, full_name, private, description, language, default_branch,
 //                                                         html_url, archived, disabled, fork, pushed_at, created_at,
 //                                                         permissions: { push, admin } }]
 //   GET  /repos/{o}/{r}/git/ref/heads/{branch}         { object: { sha } }: the commit a branch is at
@@ -49,14 +49,14 @@
 //   GET  /repos/{o}/{r}/commits?sha=&path=&per_page=   [{ sha, commit: { message, author: { name, date } } }]
 //   GET  /repos/{o}/{r}/commits/{sha}                  ... and files: [{ filename, status, additions, deletions, patch }]
 //   GET  /repos/{o}/{r}/branches?per_page=100          [{ name, commit: { sha }, protected }]
-//   GET  /repos/{o}/{r}/pulls?state=&per_page=         [{ number, title, state, draft, user: { login }, head: { ref, sha }, base: { ref }, updated_at, html_url }]
+//   GET  /repos/{o}/{r}/pulls?state=&per_page=         [{ number, title, state, draft, entity: { login }, head: { ref, sha }, base: { ref }, updated_at, html_url }]
 //   GET  /repos/{o}/{r}/pulls/{n}  and  .../files      ... and body, merged, mergeable_state, additions, deletions; the files as a commit's
 //   POST /repos/{o}/{r}/pulls                          { title, head, base, body } → { number, html_url }
 //   PUT  /repos/{o}/{r}/pulls/{n}/merge                { merge_method: merge | squash | rebase, sha } → { merged, sha }
 //   GET  /search/code?q=<words>+repo:<o>/<r>           { total_count, items: [{ path, text_matches: [{ fragment }] }] }
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGitHub: { may: 'lines', entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -326,7 +326,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (p.draft === true) throw new PmsError(Sx('SayPullRequestOfIsADraftItIsMarkedReadyAtGitHub0xh4', "Pull request {} of {} is {a draft}: it is marked ready at {GitHub} first", '#' + n, r.full_name), { kind: 'asked' });
         return { on: r.full_name, with: { full: r.full_name, number: n, method, sha: String((p.head && p.head.sha) || '') }, says: Sx('SayMergePullRequestOfInto8nah', "Merge pull request {} of {} into {}: {}", '#' + n, r.full_name, (p.base && String(p.base.ref)) || '', String(p.title || '').slice(0, 160)) }; },
       run: async (client, w) => { const m = await client.call('PUT', client.rp(w.full) + '/pulls/' + w.number + '/merge', { merge_method: w.method, ...(w.sha ? { sha: w.sha } : {}) }); return { said: m && m.merged ? Sx('SayGitHubMergedPullRequestOf9k8b', "{GitHub} merged pull request {} of {}", '#' + w.number, w.full) : Sx('SayGitHubDidNotMergePullRequestOf152t', "{GitHub} did not merge pull request {} of {}", '#' + w.number, w.full) }; } }];
-  // The documents of one repository, for Knowledge Sources (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as the
+  // The documents of one repository, for Knowledge (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as the
   // ledger holds them. One request says where its branch stands, one more what every file is, and one each file its words
   const documents = { kind: 'PMSRepositories', at: (client, t) => client.head(t.full, t.branch), read: (client, t, f) => client.blob(t.full, f.sha),
     list: async (client, t, at) => { const got = await client.tree(t.full, at); return { cut: got.cut, files: [...got.files].filter(([p, f]) => isDocument(p) && f.size > 0 && f.size <= MOST.file).map(([path, f]) => ({ path, mark: f.sha.slice(0, 16), sha: f.sha, size: f.size })) }; } };

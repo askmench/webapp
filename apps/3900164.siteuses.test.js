@@ -8,23 +8,23 @@ let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
 const FOLLOW = 3453406, VOID = 44395, HOME = 2738, GENIE = 3585139, SHERVIN = 1, NADINE = 26696, GUEST = 555;
 
-// A ledger of links: { id, type, user_in, user_out, creator, value, live }. `conns`: the connections Connectors lists, by app.
+// A ledger of links: { id, type, entity_in, entity_out, creator, value, live }. `conns`: the connections Connectors lists, by app.
 function world({ conns = {}, admins = [SHERVIN] } = {}) {
   const links = [], chains = []; let last = 1000, v = 0;
   const live = () => links.filter(l => l.live).sort((a, b) => b.id - a.id);
   const answer = (sql, args = []) => {
     if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql) || /pg_advisory_xact_lock/.test(sql)) return [];
     if (/mench\.append/.test(sql) && /p_voids/.test(sql)) { const [domain, creator, type, voids] = args; assert.strictEqual(type, VOID); const l = links.find(x => x.id === voids); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; chains.push({ domain, creator, type, voids }); v++; return [{}]; }
-    if (/mench\.append/.test(sql)) { const [domain, creator, type, user_in, user_out, value] = args; links.push({ id: ++last, type, user_in, user_out, creator, value, live: true }); chains.push({ domain, creator, type, user_in, user_out, value }); v++; return [{}]; }
-    if (/FROM mench\.links l/.test(sql) && /l\.user_out = \$3/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.user_in) && l.user_out === args[2]).map(l => ({ id: l.id, conn: l.user_in, value: l.value || '' }));
-    if (/FROM mench\.links l/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.user_in)).map(l => ({ id: l.id, conn: l.user_in, site: l.user_out, creator: l.creator, value: l.value || '' }));
+    if (/mench\.append/.test(sql)) { const [domain, creator, type, entity_in, entity_out, value] = args; links.push({ id: ++last, type, entity_in, entity_out, creator, value, live: true }); chains.push({ domain, creator, type, entity_in, entity_out, value }); v++; return [{}]; }
+    if (/FROM mench\.links l/.test(sql) && /l\.entity_out = \$3/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.entity_in) && l.entity_out === args[2]).map(l => ({ id: l.id, conn: l.entity_in, value: l.value || '' }));
+    if (/FROM mench\.links l/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.entity_in)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
     throw new Error('a question this ledger does not know: ' + sql.slice(0, 80));
   };
   const q = async (sql, args) => answer(sql, args);
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: answer(sql, args) }), release() {} }) };
   const pms = { ofApp: async born => conns[born] || [] };
   const uses = siteuses({ q, pool, pub, pms, admins: new Set(admins), home: HOME, version: async () => String(v) });
-  return { uses, links, chains, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, user_in: conn, user_out: site, creator, value, live: true }); v++; } };
+  return { uses, links, chains, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, entity_in: conn, entity_out: site, creator, value, live: true }); v++; } };
 }
 const TW = { id: 9001, handle: 'SuperhostTwilio', name: 'Superhost Twilio', creator: SHERVIN, company: 77 }, TW2 = { id: 9002, handle: 'OtherTwilio', name: 'Other Twilio', creator: SHERVIN, company: 77 };
 const AWS = { id: 9101, handle: 'MenchAWS', name: 'Mench AWS', creator: SHERVIN, company: 77 };
@@ -41,7 +41,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     const w = world({ conns: { twilio: [TW] } });
     const done = await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: '@SuperhostTwilio', from: '+1 (778) 652-3521' });
     assert.deepStrictEqual(done, { ok: true, connection: 'SuperhostTwilio', app: 'twilio', on: true });
-    assert.deepStrictEqual(w.chains, [{ domain: HOME, creator: SHERVIN, type: FOLLOW, user_in: TW.id, user_out: HOME, value: '+17786523521' }], 'the followed is the connection, the follower the site, and the number is the link\'s value');
+    assert.deepStrictEqual(w.chains, [{ domain: HOME, creator: SHERVIN, type: FOLLOW, entity_in: TW.id, entity_out: HOME, value: '+17786523521' }], 'the followed is the connection, the follower the site, and the number is the link\'s value');
     const via = await w.uses.of('twilio', HOME);
     assert.ok(via.conn === TW && via.value === '+17786523521' && via.own === true);
     // said again as it stands, nothing more is written
@@ -67,13 +67,13 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'MenchAWS' });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'OtherTwilio' });
-    assert.deepStrictEqual(w.links.filter(l => l.live).map(l => l.user_in).sort(), [TW2.id, AWS.id], 'the first Twilio follow is voided; the AWS one, of another app, stands');
+    assert.deepStrictEqual(w.links.filter(l => l.live).map(l => l.entity_in).sort(), [TW2.id, AWS.id], 'the first Twilio follow is voided; the AWS one, of another app, stands');
     assert.ok((await w.uses.of('twilio', HOME)).conn === TW2 && (await w.uses.of('AWS', HOME)).conn === AWS);
     assert.deepStrictEqual(w.chains.filter(c => c.type === VOID).length, 1);
     // a changed number is one follow taken back and one written
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'OtherTwilio', from: '+15416553883' });
     assert.strictEqual((await w.uses.of('twilio', HOME)).value, '+15416553883');
-    assert.strictEqual(w.links.filter(l => l.live && l.user_in === TW2.id).length, 1);
+    assert.strictEqual(w.links.filter(l => l.live && l.entity_in === TW2.id).length, 1);
   });
 
   await test('taking it back voids the follow, and the site uses the home site\'s again, or none', async () => {

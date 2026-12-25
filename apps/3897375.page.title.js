@@ -2,8 +2,8 @@
 
      With the mouse on it, the title of a task its reader may change is a field: a press puts the caret there, and what is typed is
      saved by itself as soon as the typing pauses, on Enter, and when the field is left. Escape brings back what it said before. It is
-     the first line of the note, and a save is an edit of that line alone (POST /api/tasks/edit, `title`), so whatever else was
-     changed in the note meanwhile stands.
+     the first line of the intent, and a save is an edit of that line alone (POST /api/tasks/edit, `title`), so whatever else was
+     changed in the intent meanwhile stands.
 
      The mouse opens the task with Open, beside the title. A finger and the keyboard find the title a link, as every title is; at the
      head of the window, where it leads nowhere, a press of any kind makes it the field. */
@@ -87,7 +87,7 @@
     const el = titleAt(e); if (!el || el === titled.el) return;
     if (el.tagName !== 'A') titleField(el); if (!el.isContentEditable) return;
     const t = taskOf(el.dataset.tname); titled.el = el; titled.tag = el.dataset.tname; titled.was = t ? t.title || '' : titleSaid(el);
-    if (!titled.was) el.textContent = '';                      // a note with no title shows its hashtag there, which is not one
+    if (!titled.was) el.textContent = '';                      // an intent with no title shows its hashtag there, which is not one
   });
   document.addEventListener('focusout', e => {
     const el = titled.el; if (!el || e.target !== el) return;

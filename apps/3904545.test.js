@@ -44,7 +44,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.deepStrictEqual(l.fields, { BasePrice: 180, MinPrice: 120, MaxPrice: 400, Currency: 'CAD', RecommendedBasePrice: 195, PriceSync: true, PricesPushedAt: '2026-12-08T08:31:25.000Z', PricesRefreshedAt: '2026-12-08T07:02:11.000Z', PricingGroup: 'Downtown', PricingSubgroup: undefined });
     for (const key of Object.keys(l.fields)) assert.ok(M.fieldOf.has(key), key + ' is a field of the model');
     assert.ok(M.keysOf('Listings').includes('MinPrice') && M.keysOf('Listings').includes('PricingSubgroup'), 'the listing profile lists them');
-    assert.ok(!JSON.stringify(l).includes('not kept') && !JSON.stringify(l.fields).includes('a,b'), 'notes and tags are not read');
+    assert.ok(!JSON.stringify(l).includes('not kept') && !JSON.stringify(l.fields).includes('a,b'), 'intents and tags are not read');
   });
 
   await test('what PriceLabs does not hold is left empty, and a record without an id is no record', async () => {
@@ -160,7 +160,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.strictEqual(r.mpi, 0.38); assert.strictEqual(r.lastBooked, '2026-11-28'); assert.strictEqual(r.pickup7, 0); assert.strictEqual(r.pickup30, 3); assert.strictEqual(r.bedrooms, 2);
     assert.strictEqual(r.base, 180); assert.strictEqual(r.min, 120); assert.strictEqual(r.max, 400); assert.strictEqual(r.recommended, 195); assert.strictEqual(r.currency, 'CAD');
     assert.strictEqual(r.pushedAt, '2026-12-08T08:31:25.000Z'); assert.strictEqual(r.group, 'Downtown');
-    assert.ok(!JSON.stringify(r).includes('not kept'), 'notes are not read');
+    assert.ok(!JSON.stringify(r).includes('not kept'), 'intents are not read');
     assert.ok(!('tags' in pricelabs.listing(ONE).fields), 'and nothing of it is among what an import writes');
   });
   await test('an account that counts blocked nights out gives adjusted figures, and they are said to be', async () => {

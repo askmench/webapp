@@ -32,13 +32,13 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   }
   async function websiteOf(uid) {
     const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
-    const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
+    const [r] = await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator <> $2 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
     return r ? domainOf(r.value) : '';
   }
   const checked = often(20);
   async function website(site, me, body) {
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this {ledger} yet"));
-    const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [f, me.id, pub.INCLUDE]);
+    const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [f, me.id, pub.INCLUDE]);
     const write = async work => { const out = await together(pool, work);
       beat.at = 0; return out; };
     if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
@@ -51,7 +51,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     if (!by) return { ...how, ok: false, error: Sx('SayTheRecordWasNotFoundOnYetANewDNSRecordCanTak2kq0', "The record was not found on {} yet. A new DNS record can take a few minutes to show; then check again.", domain) };
     return write(async run => {
       for (const h of await mineNow(run)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, site.id, pub.INCLUDE, f, me.id, domain]);      // written by the site: it is the site that checked
+      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, site.id, pub.INCLUDE, f, me.id, domain]);      // written by the site: it is the site that checked
       console.log('[website] member ' + me.id + ' proved ' + domain + ' by ' + by);
       return { ...how, website: domain, by };
     });

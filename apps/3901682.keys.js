@@ -32,7 +32,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
     const field = await keyField(), k = field ? await keys() : null;
-    const rows = field ? await q(`SELECT l.id, l.user_out AS member, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 8`, [field, siteKey.blind(k, field, d), pub.INCLUDE]) : [];
+    const rows = field ? await q(`SELECT l.id, l.entity_out AS member, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 8`, [field, siteKey.blind(k, field, d), pub.INCLUDE]) : [];
     for (const r of rows) {
       const v = keyOpen(r.value);
       if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
@@ -42,7 +42,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
   }
   async function keyList(me) {
     const field = await keyField(), out = [];
-    for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
+    for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
       const v = keyOpen(r.value);
       const back = v && v.a ? oauth.parseBack(v.r) : null;
       if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
@@ -60,7 +60,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
     if (!via && held >= KEY_MAX) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", KEY_MAX));
     const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
-    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
+    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`,
       [site.id, me.id, pub.INCLUDE, field, me.id, siteKey.blind(k, field, d), JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) })]);
     keyMemo.delete(d);
     console.log(via ? '[agents] member ' + me.id + ' connected an agent that may ' + scope + ' (link ' + id + ')' : '[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
@@ -70,7 +70,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
   const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
   async function keyDrop(site, me, id) {
     const field = await keyField();
-    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND user_in = $2 AND user_out = $3 AND type = $4 AND post_in IS NULL AND post_out IS NULL`, [String(id), field, me.id, pub.INCLUDE]) : [];
+    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND entity_in = $2 AND entity_out = $3 AND type = $4 AND intent_in IS NULL AND intent_out IS NULL`, [String(id), field, me.id, pub.INCLUDE]) : [];
     if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
     await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]);
     for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
@@ -107,12 +107,12 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
   // The names the ledger gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
   // handle it was born with.
   const apiNames = () => made('the names of the API', async () => {
-    const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]) : [];
+    const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.entities WHERE id = ANY($1)`, [Object.values(ids)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
     // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
     const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-    const placed = lists.length ? await q(`SELECT l.user_out AS id, row_number() OVER (PARTITION BY l.user_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at FROM mench.links l
-      WHERE l.user_in = ANY($1) AND l.type = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL`, [lists, pub.INCLUDE]) : [];
+    const placed = lists.length ? await q(`SELECT l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at FROM mench.links l
+      WHERE l.entity_in = ANY($1) AND l.type = $2 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL`, [lists, pub.INCLUDE]) : [];
     const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
     for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
     return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
@@ -142,7 +142,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (sent) {
       const wait = apiOver('unknown ' + from, 20);         // an address that keeps sending keys nobody made is slowed down; a key that is known is never counted here
       if (wait) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", wait) }, { 'retry-after': String(wait) }); }
-      const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
+      const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [k.member]) : [];
       if (!usr) { req.resume(); apiMay('unknown ' + from, 20); return send(401, { error: Sx('SayThatKeyIsNotKnownHereItMayHaveBeenRevokedKey3a2e', "That key is not known here. It may have been revoked. Keys are made at {}", '' + where + (await pathOf('API'))) }); }
       if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is {a connection} {an agent} signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
       me = keyMember(usr, k);
@@ -176,13 +176,13 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (!mayEdit(me.id)) throw tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     return id ? keyDrop(site, me, id) : keyMake(site, me, body);
   }
-  // what the page of the API shows: its endpoints, scopes and uses, each a source, in the order the ledger has them
+  // what the page of the API shows: its endpoints, scopes and uses, each an entity, in the order the ledger has them
   async function apiPage(req, site) {
-    const d = await apiDocs(req, site), n = d.named, user = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
+    const d = await apiDocs(req, site), n = d.named, entity = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
     return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(k => [k, n(k).name])),
-      app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
+      app: entity('API'), lists: { endpoints: entity('APIEndpoints'), scopes: entity('APIScopes'), cases: entity('APIUseCases'), keys: entity('APIKeys') },
       endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
-      scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...user(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => user(h)) };
+      scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...entity(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => entity(h)) };
   }
   return { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };
 };

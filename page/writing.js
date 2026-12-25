@@ -1,6 +1,6 @@
-  /* ---------- writing a post ---------- */
+  /* ---------- writing an intent ---------- */
   const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', poll: null });
-  let draft = BLANK();                                      // kept while you move around the site, so a half-written post is not lost
+  let draft = BLANK();                                      // kept while you move around the site, so a half-written intent is not lost
   const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
   const sg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
   const grow = ta => { ta.style.height = 'auto'; ta.style.height = Math.max(120, ta.scrollHeight + 2) + 'px'; };
@@ -12,7 +12,7 @@
     if (!box) return;
     if (!t) return closeSug();
     sg.from = t.from;
-    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? Tx('SayTypeANameToFindASource5lmf', "Type a name to find {a source}.") : Tx('SayTypeToFindANoteAHashtagNobodyHasYetStartsANe65jw', "Type to find {a note}. {A hashtag} nobody has yet starts a new {note}.")); box.hidden = false; return; }
+    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? Tx('SayTypeANameToFindAnEntity18v7', "Type a name to find {an entity}.") : Tx('SayTypeToFindAnIntentAHashtagNobodyHasYetStarts0c7s', "Type to find {an intent}. {A hashtag} nobody has yet starts a new {intent}.")); box.hidden = false; return; }
     const mine = ++sg.seq;
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* no suggestions this time */ }
     const now = $('ta') && trigger($('ta'));
@@ -22,8 +22,8 @@
     box.innerHTML = items.map((i, k) => '<li role="option" id="sug' + k + '" data-k="' + k + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>'
         + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
         + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : '#' + i.name) + '</b><span>' + esc(i.sign === '@' ? '@' + i.name : i.title) + '</span></div></li>').join('')
-      + (free ? tip(Hx('SayIsFreePublishingStartsItAsANewNote18qi', "{} is free. Publishing starts it as a new {note}.", '<b>#' + esc(t.q) + '</b>')) : '')
-      + (!items.length && !free ? tip(t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name.")) : '');
+      + (free ? tip(Hx('SayIsFreePublishingStartsItAsANewIntent3im0', "{} is free. Publishing starts it as a new {intent}.", '<b>#' + esc(t.q) + '</b>')) : '')
+      + (!items.length && !free ? tip(t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoIntentByThatName192g', "No {intent} by that name.")) : '');
     box.hidden = false;
   }
   const suggestSoon = ta => { clearTimeout(sg.timer); sg.timer = setTimeout(() => suggest(ta), 110); };
@@ -55,13 +55,13 @@
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type, name: x.sign === '@' ? x.title || x.name : '' })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
-    const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1NewNote83dt', "1 new {note}") : Hx('SayNewNotes0m5p', "{} new {notes}", k)) + '</b>';
-    const line = r.editing ? (added && gone ? Hx('SaySavingWritesANewVersionOfTheNoteAddsAndRemov0dlw', "Saving writes a new {version} of the {note}, adds {} and removes {}.", lk(added), lk(gone)) : added ? Hx('SaySavingWritesANewVersionOfTheNoteAndAdds9iw9', "Saving writes a new {version} of the {note} and adds {}.", lk(added))
-        : gone ? Hx('SaySavingWritesANewVersionOfTheNoteAndRemoves0cgi', "Saving writes a new {version} of the {note} and removes {}.", lk(gone)) : Hx('SaySavingWritesANewVersionOfTheNoteAndLeavesIts5dfe', "Saving writes a new {version} of the {note} and leaves its {} as they are.", lk(links)))
-      : links && made ? Mx('SayPublishingWrites1NoteAndToTheLedgerAndStarts4ulg', "Publishing writes <b>1 {note}</b> and {} to the {ledger}, and starts {}.", lk(links), nw(made)) : links ? Mx('SayPublishingWrites1NoteAndToTheLedger8ipf', "Publishing writes <b>1 {note}</b> and {} to the {ledger}.", lk(links)) : made ? Mx('SayPublishingWrites1NoteToTheLedgerAndStarts3dwu', "Publishing writes <b>1 {note}</b> to the {ledger}, and starts {}.", nw(made)) : Mx('SayPublishingWrites1NoteToTheLedger9hvf', "Publishing writes <b>1 {note}</b> to the {ledger}.");
+    const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1New0w0l', "1 new") : Hx('SayNew704c', "{} new", k)) + '</b>';
+    const line = r.editing ? (added && gone ? Hx('SaySavingWritesANewVersionOfTheIntentAddsAndRem8jdd', "Saving writes a new {version} of the {intent}, adds {} and removes {}.", lk(added), lk(gone)) : added ? Hx('SaySavingWritesANewVersionOfTheIntentAndAdds5x76', "Saving writes a new {version} of the {intent} and adds {}.", lk(added))
+        : gone ? Hx('SaySavingWritesANewVersionOfTheIntentAndRemoves4z9v', "Saving writes a new {version} of the {intent} and removes {}.", lk(gone)) : Hx('SaySavingWritesANewVersionOfTheIntentAndLeavesI3pne', "Saving writes a new {version} of the {intent} and leaves its {} as they are.", lk(links)))
+      : links && made ? Mx('SayPublishingWrites1IntentAndToTheLedgerAndStar8qlb', "Publishing writes <b>1 {intent}</b> and {} to the {ledger}, and starts {}.", lk(links), nw(made)) : links ? Mx('SayPublishingWrites1IntentAndToTheLedger2spz', "Publishing writes <b>1 {intent}</b> and {} to the {ledger}.", lk(links)) : made ? Mx('SayPublishingWrites1IntentToTheLedgerAndStarts35zl', "Publishing writes <b>1 {intent}</b> to the {ledger}, and starts {}.", nw(made)) : Mx('SayPublishingWrites1IntentToTheLedger9vgm', "Publishing writes <b>1 {intent}</b> to the {ledger}.");
     const item = (x, gone) => '<li' + (gone ? ' class="gone"' : x.sign === '@' && !x.creates ? ' data-ref="' + esc(String(x.name).toLowerCase()) + '"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
       + (x.creates || gone ? '<b>' + esc(x.sign + x.name) + '</b>' : '<a href="/' + (x.sign === '@' ? '@' : '') + esc(x.name) + '" target="_blank" rel="noopener"><b>' + esc(x.sign + x.name) + '</b></a>') + ' <span class="dim">' + esc(x.type) + '</span>'
-      + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNewNote15xp', "new {note}") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new {link}") + '</em>' : '')
+      + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNew5y6m', "new") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new {link}") + '</em>' : '')
       + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
       + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
@@ -69,7 +69,7 @@
       + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (sendpreview.js)
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
-      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL5itf', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {note}.") + '</p>' : '');
+      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL3j37', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {intent}.") + '</p>' : '');
     setsSync(); spvButton();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
@@ -102,20 +102,20 @@
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { covers.push(l.cover); for (const u of l.items || []) { covers.push(u.cover); for (const v of u.versions || []) covers.push(v.cover); } }
     for (const c of covers) { const u = String(c || '').trim(); if (/^(https:\/\/|\/)\S+$/.test(u) && !refPicsHeld.has(u) && refPicsHeld.size < 400) { const i = new Image(); i.decoding = 'async'; i.src = u; refPicsHeld.set(u, i); } }
   }
-  /* The bar of the writing window: "Instead of having the file upload, to a user, to a post, emoji, and unlocked menu items
+  /* The bar of the writing window: "Instead of having the file upload, to an entity, to an intent, emoji, and unlocked menu items
      all showing in that row, we want to have them all tucked into a multi-level menu that opens up with a plus icon ... Next
      to it ... 'reply' ... [then] 'project' and then a downwards arrow."
-       +          what is added to a post, a line each: an upload, the lock (Locked to you), a link to a user and a link to
-                  a post (each opens its kinds of link beside it, on the pointer resting on it or on a press), an emoji
-       Reply      the replies the post asks for, two lists side by side: from people (the forms, which the ledger names
-                  Human Replies) and from AI (the AI apps, each with its versions under it). What the post references of
+       +          what is added to an intent, a line each: an upload, the lock (Locked to you), a link to an entity and a link to
+                  an intent (each opens its kinds of link beside it, on the pointer resting on it or on a press), an emoji
+       Reply      the replies the intent asks for, two lists side by side: from people (the forms, which the ledger names
+                  Human Replies) and from AI (the AI apps, each with its versions under it). What the intent references of
                   them is said on the button itself, with commas between several
        Space    for a member who is in one space or more: one of them, said on the button by its name once chosen
      The AI commands are no list of a menu: they stand in the line of the AI they change, as a form's settings stand in
      the form's (aiAsked). Everything listed is read from
      the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the spaces as the member's. */
   const wLists = () => LEDGER.lists || {};
-  // everything of the AI list a post can ask: the apps, each of their versions, and the entries that ask several of them
+  // everything of the AI list an intent can ask: the apps, each of their versions, and the entries that ask several of them
   const aiEntries = () => { const l = wLists().ai; return l ? l.items.flatMap(u => [u, ...(u.versions || [])]) : []; };
   // the member's own spaces, read when the window opens so its button and its menu are there at once, and again after five minutes
   const mySpaces = { at: 0, list: null, read: null };
@@ -124,35 +124,35 @@
     if (!mySpaces.read) mySpaces.read = get('/api/spaces?reads=1').then(r => { mySpaces.read = null; if (r && Array.isArray(r.list)) { mySpaces.list = r.list.filter(w => w.handle && !w.shut && !w.archived); mySpaces.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return mySpaces.list; }, () => { mySpaces.read = null; return mySpaces.list; });
     return mySpaces.list ? Promise.resolve(mySpaces.list) : mySpaces.read;      // an older list is shown at once, and read afresh behind it
   };
-  // One space: pressed, it is referenced on a line of its own and any other space of theirs leaves the post; pressed
-  // again it leaves the post. The menu closes, and the button says the space by its name.
-  // (a space is chosen in the button that says who reads the note, and the note is kept to its members: composer.js, whoPick)
+  // One space: pressed, it is referenced on a line of its own and any other space of theirs leaves the intent; pressed
+  // again it leaves the intent. The menu closes, and the button says the space by its name.
+  // (a space is chosen in the button that says who reads the intent, and the intent is kept to its members: composer.js, whoPick)
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
-  const replySays = names => names && names.length ? Tx('SayTheRepliesThisNoteAsksFor5oaj', "The {replies} this {note} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisNoteAsksForFromPeopleOrFromAI7kgb', "The {replies} this {note} asks for: from people or from AI");
+  const replySays = names => names && names.length ? Tx('SayTheRepliesThisIntentAsksFor52ri', "The {replies} this {intent} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisIntentAsksForFromPeopleOrFromA7ara', "The {replies} this {intent} asks for: from people or from AI");
   /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
-     under each of those. Every button, every line of a menu and every headline is a user there: it says that user's name, wears
+     under each of those. Every button, every line of a menu and every headline is an entity there: it says that entity's name, wears
      its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on the ledger, the
      bar follows (menuKids, start.js). What this code keeps is what a press does, for the entries it knows by the handle they
      were born with:
        NewNoteAdd      the plus. Under it NewNoteUpload opens the file chooser and NewNoteEmoji the emoji list; an entry
-                       that holds the ledger's list of the links to a user (@Mentions) or to a post (@Ideas) opens those
+                       that holds the ledger's list of the links to an entity (@Mentions) or to an intent (@Ideas) opens those
                        kinds of link one level further
        NewNoteReply    a list for each entry under it, side by side: the forms (@PostType, which the ledger names Human
                        Replies) and the AI (the entry that holds @AIApps), each with its versions
-       NewNoteWho      who reads the note: NewNotePublic, NewNoteJustMe, and the writer's own spaces where @Spaces stands
-     An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the note on a line of its own,
-     and one that has users under it opens them (a button of its own in the bar, a second level in the plus, a list in Reply). */
+       NewNoteWho      who reads the intent: NewNotePublic, NewNoteJustMe, and the writer's own spaces where @Spaces stands
+     An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the intent on a line of its own,
+     and one that has entities under it opens them (a button of its own in the bar, a second level in the plus, a list in Reply). */
   const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
   const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
-  // who can read the note: Public until it is limited to its writer or to a space (composer.js, lockSync says it as the words change)
-  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this {note}: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
-  // an entry of the bar the ledger gained since: a button that says its name, and opens the users placed under it
+  // who can read the intent: Public until it is limited to its writer or to a space (composer.js, lockSync says it as the words change)
+  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisEveryone2y0o', "Who can read this: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
+  // an entry of the bar the ledger gained since: a button that says its name, and opens the entities placed under it
   const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
   const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
   // (they stand together and give way to one another: what Reply and the last one say is cut short with an ellipsis before Publish is pushed to a line of its own)
   const barBtns = () => '<span class="wbar">' + menuKids('NewNoteMenu').map(barBtn).join('') + '</span>';
-  // what the two buttons say: the names of what the post references, as the words now stand, or the word for nothing chosen
+  // what the two buttons say: the names of what the intent references, as the words now stand, or the word for nothing chosen
   const pickedOf = (list, on) => list.filter(u => on.has(String(u.handle).toLowerCase())).map(u => String(u.name || u.handle));
   function pickSync(on) {
     const say = (id, names, none, tip) => { const l = $(id), b = l && l.closest('button'); if (!l) return;
@@ -163,7 +163,7 @@
   }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus: pointing at it opens nothing. What it is waits behind the info button at its
-  // right, which says it in a line or two (the user's description, never the whole card): on the pointer over that button,
+  // right, which says it in a line or two (the entity's description, never the whole card): on the pointer over that button,
   // and on a press, so a phone has it too.
   // How long a model has been out, on the left of the information icon, with the exact date it was released on hovering
   // over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
@@ -189,16 +189,16 @@
     const place = () => { const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), y = r.bottom + 6;
       if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
     place();
-    // a row that stands for a post (a post pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
-    const isPost = handle[0] === '#', name = isPost ? handle.slice(1) : handle;
+    // a row that stands for an intent (an intent pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
+    const isIntent = handle[0] === '#', name = isIntent ? handle.slice(1) : handle;
     // an entry of the writing window's menus: what it is came with the menus (refData), so it is said at once
-    const kept = !isPost && refHeld && refHeld.tips ? refHeld.tips[name.toLowerCase()] : null;
+    const kept = !isIntent && refHeld && refHeld.tips ? refHeld.tips[name.toLowerCase()] : null;
     if (kept) { tip.innerHTML = wiSay(kept[0], '@' + name, String(kept[1] || '').trim()); place(); return; }
-    const key = (isPost ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
-    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isPost ? 'post=' : 'user=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    const key = (isIntent ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isIntent ? 'intent=' : 'entity=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (wi.tip !== tip) return;
-    const r = hit.r, about = r && (isPost ? r.text : r.bio) ? String(isPost ? r.text : r.bio).trim() : '';
-    tip.innerHTML = wiSay(isPost ? (r && r.title && r.title !== '#' + r.post ? r.title : '#' + name) : r && r.name ? r.name : '@' + name, (isPost ? '#' : '@') + name, about);
+    const r = hit.r, about = r && (isIntent ? r.text : r.bio) ? String(isIntent ? r.text : r.bio).trim() : '';
+    tip.innerHTML = wiSay(isIntent ? (r && r.title && r.title !== '#' + r.intent ? r.title : '#' + name) : r && r.name ? r.name : '@' + name, (isIntent ? '#' : '@') + name, about);
     place();
   }
   // what an information button says: the name, the reference, and a line or two of what it is
@@ -222,7 +222,7 @@
   // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to be
   // scrolled to. Only where the screen is too short for the window with the whole menu in it does the menu keep to the room there
   // is and scroll inside itself.
-  // Where even that leaves the window taller than the screen (a long post, the answers of a choice, the panels above the bar),
+  // Where even that leaves the window taller than the screen (a long intent, the answers of a choice, the panels above the bar),
   // the window scrolls: the menu then takes what the window shows under its bar, and the rest scrolls above it.
   const wdropFit = () => { const box = $('wdrop'), d = box && box.closest('dialog'); if (!box || box.hidden) return;
     box.style.maxHeight = 'none';
@@ -236,7 +236,7 @@
      the menu by half a line, so the line pointed at was no longer the one pressed next.
        as a menu opens     the window is held where it stands and grows downwards; it goes up only as far as the screen
                            makes it, and its box (where it starts and how tall it is) is then kept (wkeep 'open')
-       as the menu grows   (a list of versions, a second level under its line, a note) the window grows downwards as far
+       as the menu grows   (a list of versions, a second level under its line, an intent) the window grows downwards as far
                            as the screen lets it; beyond that the menu scrolls inside itself. Nothing above it moves (wkeep 'grow')
        while it is open    what is added above the bar (a line of the words, the answers of a choice, the settings of a
                            form, the options of an AI reply) makes the window start higher by as much; once it starts at
@@ -297,17 +297,17 @@
     d.style.marginTop = d.getBoundingClientRect().top + 'px'; d.style.marginBottom = 'auto'; };
   const wfree = () => { const box = $('wdrop'), d = box && box.closest('dialog'); wanchor.y = null;
     if (d && (d.style.marginTop || d.style.height)) { d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; } };
-  /* The AI menu marks what the post references, both ways: "every time one of those AI agents is selected ... show a green
-     check mark next to that agent (indicating that agent is referenced within the text of the post) ... If the user ...
-     deletes or removes that reference from the post, that check mark ... should automatically be removed as well ... Also,
+  /* The AI menu marks what the intent references, both ways: "every time one of those AI agents is selected ... show a green
+     check mark next to that agent (indicating that agent is referenced within the text of the intent) ... If the entity ...
+     deletes or removes that reference from the intent, that check mark ... should automatically be removed as well ... Also,
      put smart logic in that."
-       ticked        whatever the words of the post reference, read from the words themselves each time they change
-       pressed again a ticked entry is taken out of the post
-       @AllAIAgents  asks every AI app the member connected, so choosing it takes the single apps out of the post
+       ticked        whatever the words of the intent reference, read from the words themselves each time they change
+       pressed again a ticked entry is taken out of the intent
+       @AllAIAgents  asks every AI app the member connected, so choosing it takes the single apps out of the intent
        every model   (the entry that asks every model of every app) takes out the apps, their models and @AllAIAgents
-       the reverse   an app chosen while one of those two is in the post, or a model while the second is: the member is
+       the reverse   an app chosen while one of those two is in the intent, or a model while the second is: the member is
                      told it is included already, and chooses between asking only that one and keeping the wider one */
-  const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourNote4iek', "referenced in your {note}") + '</span></span>';
+  const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourIntent0k47', "referenced in your {intent}") + '</span></span>';
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
   const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
@@ -319,10 +319,10 @@
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
   /* The answers of a choice: "Remove the poll functionality ... still have the poll functionality, but in the form of
      single choice or multiple choice. When they ... select single choice or multiple choice, you can give them similar
-     options as a poll to create their next post ... They can either reference an existing hashtag, or they can type in
-     something new, in which case it would create a hashtag." While a new post references Single Choice or Multiple
-     Choice, a list of answers stands under the words: each is new words, which become a post of their own, or the
-     #hashtag of a post that exists. When the reference leaves the words the list goes with it, and comes back as it was
+     options as a poll to create their next intent ... They can either reference an existing hashtag, or they can type in
+     something new, in which case it would create a hashtag." While a new intent references Single Choice or Multiple
+     Choice, a list of answers stands under the words: each is new words, which become an intent of their own, or the
+     #hashtag of an intent that exists. When the reference leaves the words the list goes with it, and comes back as it was
      if the reference does. Which of the two forms it is says one or several. */
   // the two forms that pick among answers, as the ledger's list of forms has them today (by their ids, so a rename is followed)
   const choiceForm = multi => formsOf().find(u => Number(u.id) === (multi ? 7231 : 6684)) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
@@ -334,12 +334,12 @@
     else if (!kind && draft.poll) { draft.pollWas = draft.poll; draft.poll = null; redrawIns(); }
   }
   const aiNote = text => { const n0 = $('wnote'); if (!n0) return; const was = n0.hidden; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); if (was !== n0.hidden) wkeep('grow'); };
-  // a line of the post, added where the caret is, on a line of its own
+  // a line of the intent, added where the caret is, on a line of its own
   const insLine = line => { const ta = $('ta'); if (!ta) return; const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd), lead = before && !before.endsWith('\n') ? '\n' : '';
     ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
     if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
     ta.dispatchEvent(new Event('input', { bubbles: true })); if (!/ $/.test(line)) { clearTimeout(sg.timer); closeSug(); } ta.focus(); };      // (chosen from a menu: no names are offered for it, they would cover the window)
-  // these references, taken out of the words of the post: the line goes with one that stood alone on it
+  // these references, taken out of the words of the intent: the line goes with one that stood alone on it
   const refTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart;
     let lines = ta.value.split('\n');
     for (const h of handles) { const re = new RegExp('(^|[^A-Za-z0-9_@])@' + h.replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'gi');
@@ -364,20 +364,20 @@
     const all = L.items.find(u => u.role === 'all'), every = L.items.find(u => u.role === 'every'), agents = L.items.filter(u => u.role === 'agent'), models = agents.flatMap(u => u.versions || []);
     const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
     aiNote('');
-    if (on.has(low)) return refTake([h]);                    // pressed again: out of the post
+    if (on.has(low)) return refTake([h]);                    // pressed again: out of the intent
     const what = u => u === every ? Tx('SayAsksEveryVersionOfEveryAIModelYouHaveConnect79hd', "{} asks every {version} of every {AI model} you have connected.", u.name) : Tx('SayAsksEveryAIModelYouHaveConnectedEachWithItsN2gn5', "{} asks every {AI model} you have connected, each with its newest {version}.", u.name);
     if (me0 === all || me0 === every) {
-      // the wider one is chosen: what it covers leaves the post, and the member is told
-      if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourNoteAlreadyAndIncludesThisItAsksEver4mvu', "{} is in your {note} already and includes this: it asks every {version} of every {AI model} you have connected.", every.name));
+      // the wider one is chosen: what it covers leaves the intent, and the member is told
+      if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourIntentAlreadyAndIncludesThisItAsksEv6we2', "{} is in your {intent} already and includes this: it asks every {version} of every {AI model} you have connected.", every.name));
       const gone = (me0 === every ? [...agents, ...models, all] : agents).filter(has);
       if (gone.length) refTake(gone.map(u => u.handle));
       insLine('@' + h);
-      if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourNote72vm', "So {} left your {note}.", namesOf(gone.map(u => u.name))));
+      if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourIntent9geo', "So {} left your {intent}.", namesOf(gone.map(u => u.name))));
       return;
     }
     const isAgent = agents.includes(me0), isModel = models.includes(me0), wide = (isAgent || isModel) && has(every) ? every : isAgent && has(all) ? all : null;
     if (wide) {
-      const c = await pickOne(Tx('SayIsAlreadyInYourNoteAndItIncludes2dda', "{} is already in your {note}, and it includes {}", wide.name, me0.name), what(wide), Tx('SayRemoveAndAdd17zd', "Remove {} and add {}", wide.name, me0.name), Tx('SayKeepWhichIncludes6eyq', "Keep {}, which includes {}", wide.name, me0.name));
+      const c = await pickOne(Tx('SayIsAlreadyInYourIntentAndItIncludes0mro', "{} is already in your {intent}, and it includes {}", wide.name, me0.name), what(wide), Tx('SayRemoveAndAdd17zd', "Remove {} and add {}", wide.name, me0.name), Tx('SayKeepWhichIncludes6eyq', "Keep {}, which includes {}", wide.name, me0.name));
       if (c !== 'a') { if (c === 'b') aiNote(Tx('SayKeptAnswersWithTheRest5edi', "Kept {}: {} answers with the rest.", wide.name, me0.name)); return; }
       refTake([wide.handle]);
     }
@@ -391,26 +391,26 @@
     if (box) box.hidden = true; wfree();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (was && box.closest('.write')) { wbar.near = true; wbarSeen(); } };
-  // The plus: what is added to a post, a line each, in this order. An upload, where the site keeps files; the lock; a link
-  // to a user and a link to a post, each with its kinds of link one level further (subOpen); an emoji.
+  // The plus: what is added to an intent, a line each, in this order. An upload, where the site keeps files; the lock; a link
+  // to an entity and a link to an intent, each with its kinds of link one level further (subOpen); an emoji.
   const wline = (attr, ic, name, more) => '<button type="button" role="menuitem" ' + attr + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>' + (more || '') + '</button>';
   const wmore = () => '<span class="wmore">' + icon('chevron-right') + '</span>';
-  const wsubOf = (kind, e) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', coverIcon(e.cover, kind === 'post' ? 'hashtag' : 'at'), e.name, wmore())
+  const wsubOf = (kind, e) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', coverIcon(e.cover, kind === 'intent' ? 'hashtag' : 'at'), e.name, wmore())
     + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(e.name) + '" hidden></div>';
-  // what a line of the plus opens one level further: the ledger's kinds of link to a user or to a post, for the entry born
-  // for that or one that holds that list; the users placed under it, for an entry the ledger gained since; nothing otherwise
-  const subKind = e => e.k === 'newnotetosource' || menuHolds(e, 'Mentions') ? 'user' : e.k === 'newnotetonote' || menuHolds(e, 'Ideas') ? 'post' : !e.k && e.kids.length ? 'n' + e.id : '';
+  // what a line of the plus opens one level further: the ledger's kinds of link to an entity or to an intent, for the entry born
+  // for that or one that holds that list; the entities placed under it, for an entry the ledger gained since; nothing otherwise
+  const subKind = e => e.k === 'newnotetosource' || menuHolds(e, 'Mentions') ? 'entity' : e.k === 'newnotetonote' || menuHolds(e, 'Ideas') ? 'intent' : !e.k && e.kids.length ? 'n' + e.id : '';
   // a line of the plus, as its entry on the ledger says it: its name, its cover, and what a press does
   const addLine = e => e.k === 'newnoteupload' ? (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', coverIcon(e.cover, 'image'), e.name) : '')
     : e.k === 'newnoteemoji' ? wline('data-emoji', coverIcon(e.cover, 'face-smile'), e.name)
     : e.k === 'newnotegif' ? (SITE.gifs ? wline('data-gifs', coverIcon(e.cover, 'image'), e.name) : '')      // where a GIPHY connection serves the site (apps/6293.page.js)
     : subKind(e) ? wsubOf(subKind(e), e)
-    : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on the ledger since: referenced in the note
+    : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on the ledger since: referenced in the intent
   const addMenu = () => '<div class="wadd" id="wadd">' + menuKids('NewNoteAdd').map(addLine).join('') + '</div>';
-  // the menu of a button the ledger added to the bar: the users placed under its entry, a line each, referenced once pressed
+  // the menu of a button the ledger added to the bar: the entities placed under its entry, a line each, referenced once pressed
   const moreMenu = kind => { const e = menuKids('NewNoteMenu').find(x => 'n' + x.id === kind);
     return '<div class="wadd">' + (e ? e.kids.map(u => wline('data-insline="@' + esc(u.handle) + '" title="' + esc(u.about || '') + '"', coverIcon(u.cover, 'at'), u.name)).join('') : '') + '</div>'; };
-  // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
+  // The replies an intent asks for, side by side: from people on the left (the forms, under the name the ledger gives their
   // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too: styles.css, .wcols.
   function replyMenu() {
     const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
@@ -425,14 +425,14 @@
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The {versions} of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
-    // a list the ledger gained since: the users placed under its entry, each referenced on a line of its own once pressed
+    // a list the ledger gained since: the entities placed under its entry, each referenced on a line of its own once pressed
     const any = e => e.kids.length ? wcol(e, 'wgrpn' + e.id, e.kids.map(u => wrow('data-wany data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')) : '';
     const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
   }
-  /* The spaces of the menu of who reads a note. A press on a space keeps the note to it alone, and the menu closes. Its box adds it
-     to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the note
-     (whoReach). In more than SPACEMANY spaces, the ones chosen stand first, then the ones this member keeps most notes to, and a
+  /* The spaces of the menu of who reads an intent. A press on a space keeps the intent to it alone, and the menu closes. Its box adds it
+     to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the intent
+     (whoReach). In more than SPACEMANY spaces, the ones chosen stand first, then the ones this member keeps most intents to, and a
      field finds a space at any level by the words of its name or its handle; Enter takes the first one found. */
   const SPACEMANY = 13;
   const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -460,18 +460,18 @@
     for (const row of box.querySelectorAll('.wspace')) { const has = w.ps.some(p => p.handle === row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
     const free = !w.others.length && !w.ps.length;
     for (const [to, on] of [['public', free && !w.mine && !w.pub.length], ['me', free && w.mine]]) for (const b of box.querySelectorAll('[data-who="' + to + '"]')) { b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); const t = b.querySelector('.wsel'); if (t) t.hidden = !on; } }
-  // Who can read the post, one of: Public, Just me, or the member's spaces. The one the words say now is ticked. A limit typed by hand is said above them
+  // Who can read the intent, one of: Public, Just me, or the member's spaces. The one the words say now is ticked. A limit typed by hand is said above them
   const whoRow = (to, ic, name, tip, on, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
   function whoMenu(mine) {
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(list.length));
-    // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
+    // a reply to a limited intent: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
     const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
-    // a space everyone may read the note for: its entry on the ledger opens the writer's spaces under it
+    // a space everyone may read the intent for: its entry on the ledger opens the writer's spaces under it
     const forSpace = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforspace" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforspace" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
       + '<div class="gsub" id="wforspace"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
-    return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheNotePublicRemovesIt7h41', "Also limited by {}, written in the {note}. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
+    return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheIntentPublicRemoves1l7l', "Also limited by {}, written in the {intent}. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (list.length > SPACEMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wspaceq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
       // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
@@ -507,7 +507,7 @@
   // the menu stands right under its button, as far as the row lets it
   const wplace = btn => { const box = $('wdrop'), row = btn && btn.closest('.row'); if (!box || !row) return; box.style.marginLeft = '0px';
     box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px'; };
-  /* The second level of the plus menu. To a user and To a post each open the kinds of link there are (the marks of the
+  /* The second level of the plus menu. To an entity and To an intent each open the kinds of link there are (the marks of the
      ledger's type tree), beside the lines where the window has room for both and under their own line where it has not. On a
      screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a press opens and
      closes it anywhere, so a phone and a keyboard have it too. One at a time. */
@@ -521,9 +521,9 @@
     const list = $('wsub' + kind), d = await refData(), par = add.querySelector('[data-wsub="' + kind + '"]');
     if (!list || !document.contains(list) || !par || wsub.open !== kind) return;      // closed, or another opened, meanwhile
     if (!list.dataset.filled) {
-      // an entry the ledger gained since opens the users placed under it; To a user and To a post, the ledger's kinds of link
+      // an entry the ledger gained since opens the entities placed under it; To an entity and To an intent, the ledger's kinds of link
       const own = /^n\d+$/.test(kind) ? ((menuKids('NewNoteAdd').find(x => 'n' + x.id === kind) || {}).kids || []) : null;
-      const types = own ? [] : d ? ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
+      const types = own ? [] : d ? ((d.s.kinds.find(k => k.key === (kind === 'entity' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
       list.innerHTML = own ? own.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('')
         : types.length ? types.map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('')
         : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of {link} could not be read. Try again.") + '</p>';
@@ -553,9 +553,9 @@
     else clearTimeout(wsub.t);                               // inside the second level: it stays
   });
   /* The settings of a form, under the bar of the writing window.
-       follows the words   the panel is the settings of a form the post references. When that reference leaves the words,
-                           by the menu or by deleting it, the panel goes to another form the post still references, or
-                           closes. Each setting the post references is ticked, with its value where it has one.
+       follows the words   the panel is the settings of a form the intent references. When that reference leaves the words,
+                           by the menu or by deleting it, the panel goes to another form the intent still references, or
+                           closes. Each setting the intent references is ticked, with its value where it has one.
        a switch            (a setting that takes nothing) is added when pressed, and taken out when pressed again
        takes a value       (a number, words, an address, a day ...): pressing it first asks for the value, right in the
                            panel, with OK and Cancel. Only OK adds the setting, whole, as "@Setting value" on a line of
@@ -571,7 +571,7 @@
   const wsetRow = (x, pic) => { const kind = x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '';
     return wrow('data-wset="' + esc(x.handle) + '"', (pic ? wic(x.cover) : '') + '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(kind) + '">' + esc(kind) + '</small>', x.handle); };
   /* A form's settings stand inside the form's own line of the list of references under the words. Every
-     form the note references that has settings shows them, for as long as it is referenced, with nothing to close.
+     form the intent references that has settings shows them, for as long as it is referenced, with nothing to close.
        kept             the list of references is written again each time the server reads the words (plan), so a
                         form's settings are one element kept between those times: set aside as the list is written
                         (setsHold) and put back into its form's line after (setsSync), with a value being typed still
@@ -588,7 +588,7 @@
     const want = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length), asked = aiAsked(on), keep = new Set([...want.map(u => String(u.id)), ...(asked ? ['ai'] : [])]);
     const lineAt = h => document.querySelector('#plan .refl li[data-ref="' + String(h).toLowerCase().replace(/[^a-z0-9_]/g, '') + '"]') || hold;
     const a = document.activeElement, typing = setsTyping || (a && a.closest && a.closest('.wsets.wsin') ? a : null); setsTyping = null;
-    for (const [id, el] of formSets) if (!keep.has(id) || !document.contains(el)) { el.remove(); formSets.delete(id); }      // its form left the post (or the window was closed): gone with it
+    for (const [id, el] of formSets) if (!keep.has(id) || !document.contains(el)) { el.remove(); formSets.delete(id); }      // its form left the intent (or the window was closed): gone with it
     for (const u of want) {
       let el = formSets.get(String(u.id));
       if (!el) { el = document.createElement('div'); el.className = 'wsets wsin'; el.dataset.form = String(u.id); el.setAttribute('role', 'group'); el.setAttribute('aria-label', Tx('SayTheSettingsOf6er6', "The settings of {}", u.name));
@@ -597,7 +597,7 @@
       if (el.parentNode !== home) home.appendChild(el);
       wsetTicks(el, on, text);
     }
-    if (asked) {                                              // how the AI answers, in the line of the first the note names
+    if (asked) {                                              // how the AI answers, in the line of the first the intent names
       let el = formSets.get('ai'); if (!el) { el = aiPanel(); formSets.set('ai', el); }
       const home = (asked.home && $(asked.home)) || lineAt(asked.at || ''); if (el.parentNode !== home) home.appendChild(el);
       aiTicks(el, on, text, asked);
@@ -610,9 +610,9 @@
   const wsetTicks = (box, on, text) => box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
     b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
     if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
-  /* How the AI a note asks is to answer it: the AI commands (commands.js), inside the line of that AI in the list of
+  /* How the AI an intent asks is to answer it: the AI commands (commands.js), inside the line of that AI in the list of
      references under the words, as a form's settings stand in the form's.
-       where         in the line of the first AI the note names, and it holds for every AI the note names: the panel says
+       where         in the line of the first AI the intent names, and it holds for every AI the intent names: the panel says
                      which. A command with no AI beside it is answered by the writer's Default AI, and then the panel
                      stands in the line of that command
        in groups     the menu @AICommandGroups on the ledger, a button for each, which says what is chosen in it. One is
@@ -621,7 +621,7 @@
        one of two    of two commands that cannot both hold (`of`: two lengths, say), choosing one takes out the other */
   const aiSetsOf = () => { const held = refHeld && refHeld.fs && Array.isArray(refHeld.fs.ai) && refHeld.fs.ai.length ? refHeld.fs.ai : null, l = (wLists().ai || {}).commands; return held || (l && l.items) || []; };
   const hasRef = (on, h) => on.has(String(h).toLowerCase());
-  // the AIs the words name, in the order they name them, and the line the panel stands in; null where the note asks no AI.
+  // the AIs the words name, in the order they name them, and the line the panel stands in; null where the intent asks no AI.
   // The AI a reply is answered by is named by no word: the panel then stands at the top, where the window says who answers,
   // once its member asks for it or the words hold a command
   function aiAsked(on) {
@@ -633,7 +633,7 @@
   /* Who answers a reply (ai.js, whoHears). The rule: the AI you reply to answers, told the whole conversation, and nobody
      else hears it unless you name them.
        the row     every AI of the conversation is a button at the top of the window, and the ones ticked answer. The one
-                   whose note is replied to is ticked from the start. Another, ticked, is referenced in the reply; All ticks
+                   whose intent is replied to is ticked from the start. Another, ticked, is referenced in the reply; All ticks
                    every one of them. The first, with its tick taken off, leaves the reference that says a reply is answered
                    only by the AIs it names (`none`, a choice of @AIFollowUps)
        under it    who answers, in words, and the way to say how (the AI commands, aiPanel) */
@@ -654,10 +654,10 @@
     const ticked = all.filter(u => hearsOn(u, on)), who = [...ticked, ...aiEntries().filter(u => hasRef(on, u.handle) && !all.some(a => a.handle.toLowerCase() === u.handle.toLowerCase()))].map(u => u.name);
     el.querySelectorAll('[data-rew]').forEach(b => { const is = ticked.some(u => u.handle === b.dataset.rew); b.classList.toggle('on', is); b.setAttribute('aria-pressed', String(is)); });
     const every = el.querySelector('[data-rewall]'); if (every) { const is = ticked.length === all.length; every.classList.toggle('on', is); every.setAttribute('aria-pressed', String(is)); }
-    const shut = !!draft.keep && !!draft.pub;      // a reply made public under a note that is not: no AI is told what everyone who reads the answer may not read (conversation.js)
-    const say = who.length ? (h.notes > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstNo9aqv', "{} answer, each told this {conversation} from its first {note} on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstNoteO524u', "{} answers, told this {conversation} from its first {note} on.", who[0]))
-        : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your {reply}.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheNotesAboveItAreNotSoT0fsi', "Your {reply} is public and the {notes} above it are not, so their words are not told.") : '')
-      : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatNoteConnectItWithYourOwnKeyAndItAns2f4j', "{} wrote that {note}. Connect it with your own key, and it answers your {reply}.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this {reply}.");
+    const shut = !!draft.keep && !!draft.pub;      // a reply made public under an intent that is not: no AI is told what everyone who reads the answer may not read (conversation.js)
+    const say = who.length ? (h.intents > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstIn1vpe', "{} answer, each told this {conversation} from its first {intent} on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstInten9ot7', "{} answers, told this {conversation} from its first {intent} on.", who[0]))
+        : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your {reply}.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheIntentsAboveItAreNotS26di', "Your {reply} is public and the {intents} above it are not, so their words are not told.") : '')
+      : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatIntentConnectItWithYourOwnKeyAndItA4d1j', "{} wrote that {intent}. Connect it with your own key, and it answers your {reply}.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this {reply}.");
     const out = el.querySelector('.rewsay span'); if (out.textContent !== say) out.textContent = say;
     const how = el.querySelector('[data-rehow]'); how.hidden = !hearsBy(on) || !aiSetsOf().length || aiEntries().some(u => hasRef(on, u.handle)); how.setAttribute('aria-expanded', String(!!draft.how));
   }
@@ -763,11 +763,11 @@
       refTake([h]); if (mine.length) linesTake(mine);
       return;
     }
-    // a post asks to pick one, or any that apply, never both: the other one leaves the post
+    // an intent asks to pick one, or any that apply, never both: the other one leaves the intent
     const PICKS = ['6684', '7231'], twin = u && PICKS.includes(String(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(String(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
     insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
-    if (twin) aiNote(Tx('SayANoteAsksToPickOneOrToPickSeveralNotBothSoLe989j', "{A note} asks to pick one or to pick several, not both. So {} left your {note}.", twin.name));
+    if (twin) aiNote(Tx('SayAnIntentAsksToPickOneOrToPickSeveralNotBothS38c1', "{An intent} asks to pick one or to pick several, not both. So {} left your {intent}.", twin.name));
   }
   // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
@@ -783,15 +783,15 @@
     const grp = e.target.closest('[data-wsg]');              // a group of what an AI can be asked: opened, or closed again
     if (grp) { e.preventDefault(); const el = grp.closest('.wsets'), ta = $('ta'), key = grp.dataset.wsg; wsgOpen(el, el.dataset.open === key ? '' : key); if (ta) { const on = aiRefs(ta.value), asked = aiAsked(on); if (asked) aiTicks(el, on, ta.value, asked); } return wdropFit(); }
     const box = $('wdrop'); if (!box || box.hidden) return;
-    const who = e.target.closest('#wdrop [data-who]');       // who can read the post: chosen, the menu closes and the button says it
+    const who = e.target.closest('#wdrop [data-who]');       // who can read the intent: chosen, the menu closes and the button says it
     if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
     if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
     const item = e.target.closest('#wdrop [role^="menuitem"]'); if (e.target.closest('[data-whoadd], [data-whoonly]')) return;      // a space added or taken out: composer.js, and the menu stays
-    // a press anywhere else closes the menu (the Reply menu stays open over the words of the post, so a reference taken out
+    // a press anywhere else closes the menu (the Reply menu stays open over the words of the intent, so a reference taken out
     // there is seen unticked here)        (what was pressed and is gone already was inside)
     if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'reply' && e.target.id === 'ta')) refShut(); return; }
-    if (box.dataset.kind !== 'reply') refShut();      // the replies stay open: several can be chosen, one after another, each ticked while the post references it
+    if (box.dataset.kind !== 'reply') refShut();      // the replies stay open: several can be chosen, one after another, each ticked while the intent references it
   });
   // The keyboard in a menu of the bar: the arrows go up and down its lines, right opens a second level and left leaves it,
   // and Escape closes the menu alone, back to its button: the window under it stays open, with what was written in it.

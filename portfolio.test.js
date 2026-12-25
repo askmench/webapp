@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function make() {
   const read = [], asked = [];
   const q = async (sql, args) => {
-    if (/SELECT DISTINCT l\.user_out AS id FROM mench\.links/.test(sql)) { const kind = Number(args[0][0]); asked.push(kind); await wait(SLOW[kind] || 5); return []; }      // the objects of a part
+    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.links/.test(sql)) { const kind = Number(args[0][0]); asked.push(kind); await wait(SLOW[kind] || 5); return []; }      // the objects of a part
     if (/max\(id\)/.test(sql)) return [{ id: 100 }];
     return [];
   };

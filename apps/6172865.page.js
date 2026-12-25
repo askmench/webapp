@@ -1,4 +1,4 @@
-  /* Background View: everything the server does by itself, in one place. Each background job is a user on the ledger,
+  /* Background View: everything the server does by itself, in one place. Each background job is an entity on the ledger,
      listed as @BackgroundJobs orders them, one line a job as a loop has one: how it stands, how often it runs, when next
      and when last. Its line opens on what it is, what its last turns came to since this server started, and the turns
      kept on the ledger (a failure, the turn that works again, a run by hand). Above the jobs, how the server itself

@@ -25,8 +25,8 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     for (const v of ['everyone', 'hidden', 'follow me', 'buttons', '__proto__', 'constructor', 'toString', '<b>', 'enc:1:abcdef']) assert.deepStrictEqual(menu.says(v), NONE, v);
   });
 
-  // a ledger that holds every user the menu names by id, and the list of the interface
-  const q = have => async (sql, params) => /FROM mench\.users WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /min\(u\.id\)/.test(sql) ? params[0].filter(h => have.includes(h)).map(h => ({ id: 900, born: h })) : [];
+  // a ledger that holds every entity the menu names by id, and the list of the interface
+  const q = have => async (sql, params) => /FROM mench\.entities WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /min\(u\.id\)/.test(sql) ? params[0].filter(h => have.includes(h)).map(h => ({ id: 900, born: h })) : [];
 
   await test('the list as the ledger holds it: in its order, each entry once, with what its link says and who can open it', async () => {
     const rows = [{ id: 5, handle: 'Search', name: 'Search', cover: 'far fa-search', about: 'Find', value: null, born: 'search', members: false, gated: false, app: true },
@@ -44,7 +44,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   // A site's Default Left Menu, checked in its profile: read from the site's follows and blocks, and saved as follows and
   // blocks. A fake ledger: the list under @LeftMenu, the site's links, and what is written.
   const FOLLOW = 30, BLOCK = 31, VOID = 44395, SITE = 500;
-  // `own`: the site's own order and widgets (siteDefault), { id, rows: [{ id, user_out, num, value, born }] }, or none
+  // `own`: the site's own order and widgets (siteDefault), { id, rows: [{ id, entity_out, num, value, born }] }, or none
   const ledger = (siteLinks, own = null) => {
     const wrote = [];
     const entries = [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: null, born: 'search', members: false, gated: false, app: true },
@@ -53,11 +53,11 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
       { id: 90, handle: 'MyProfile', name: 'My Profile', cover: '', about: '', value: 'profile', born: 'myprofile', members: false, gated: false, app: true }];
     const run = async (sql, params) => {
       if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return params[0].map(h => ({ id: h === '@leftmenu' ? 77 : 78, born: h.slice(1), live: true }));
-      if (/FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_out WHERE l\.user_in = \$1/.test(sql)) return entries;
-      if (/SELECT l\.id, l\.type, l\.user_in FROM mench\.links l WHERE l\.user_out = \$1/.test(sql)) { assert.strictEqual(params[0], SITE); return siteLinks.filter(l => params[1].includes(l.type) && params[2].includes(l.user_in)); }
+      if (/FROM mench\.links l JOIN mench\.entities u ON u\.id = l\.entity_out WHERE l\.entity_in = \$1/.test(sql)) return entries;
+      if (/SELECT l\.id, l\.type, l\.entity_in FROM mench\.links l WHERE l\.entity_out = \$1/.test(sql)) { assert.strictEqual(params[0], SITE); return siteLinks.filter(l => params[1].includes(l.type) && params[2].includes(l.entity_in)); }
       if (/coalesce\(max\(num\), 0\) AS n/.test(sql)) return [{ n: 4 }];
-      if (/JOIN mench\.links k ON k\.user_in = \$1/.test(sql)) { assert.deepStrictEqual(params.slice(1), [SITE, 4230]); return own ? [{ id: own.id, handle: 'TalkToGenieDefaultLeftMenu', name: 'Talk To Genie Default Left Menu' }] : []; }
-      if (/AS born FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_out\s+WHERE l\.user_in = \$1/.test(sql)) { assert.strictEqual(params[0], own.id); return own.rows; }
+      if (/JOIN mench\.links k ON k\.entity_in = \$1/.test(sql)) { assert.deepStrictEqual(params.slice(1), [SITE, 4230]); return own ? [{ id: own.id, handle: 'TalkToGenieDefaultLeftMenu', name: 'Talk To Genie Default Left Menu' }] : []; }
+      if (/AS born FROM mench\.links l JOIN mench\.entities u ON u\.id = l\.entity_out\s+WHERE l\.entity_in = \$1/.test(sql)) { assert.strictEqual(params[0], own.id); return own.rows; }
       if (/p_num => \$6, p_value => \$7, p_voids => \$8\) AS id/.test(sql)) { wrote.push({ type: params[2], under: params[3], what: params[4], num: params[5], value: params[6], voids: params[7] }); return [{ id: 9000 + wrote.length }]; }
       if (/p_voids => x\.id/.test(sql)) { wrote.push({ voids: params[3].slice(), type: params[2], by: params[1] }); return [{ count: params[3].length }]; }
       if (/mench\.append/.test(sql)) { wrote.push({ type: params[2], app: params[3], site: params[4], num: params[5], by: params[1], domain: params[0] }); return [{}]; }
@@ -67,7 +67,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   };
   const offered = [5, 6, 8, 9, 10, 11].map(id => ({ id, born: 'a' + id, handle: { 5: 'Search', 6: 'saved', 8: 'Loops', 9: 'Listings', 10: 'Payroll', 11: 'Credentials' }[id], name: { 5: 'Search', 6: 'Saved', 8: 'Loops', 9: 'Listings', 10: 'Payroll', 11: 'Credentials' }[id], cover: '', about: '' }));
   // the site blocks Saved, follows Payroll then Listings
-  const links = [{ id: 100, type: BLOCK, user_in: 6 }, { id: 101, type: FOLLOW, user_in: 10 }, { id: 102, type: FOLLOW, user_in: 9 }];
+  const links = [{ id: 100, type: BLOCK, entity_in: 6 }, { id: 101, type: FOLLOW, entity_in: 10 }, { id: 102, type: FOLLOW, entity_in: 9 }];
 
   await test('a site\'s Default Left Menu: what its menu shows is checked, in the order the menu draws it, the rest after it A to Z', async () => {
     const { run } = ledger(links);
@@ -78,7 +78,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.ok(!got.some(o => o.name === 'My Profile'), 'only the apps offered are listed');
   });
 
-  await test('saving it writes only what changed: a follow, a block, or one voided, from the site\'s user, by whoever saved', async () => {
+  await test('saving it writes only what changed: a follow, a block, or one voided, from the site\'s entity, by whoever saved', async () => {
     const { run, wrote } = ledger(links), opts = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
     // checked now: Search, Saved, Loops, Listings. So Saved comes back (its block voided), Loops is followed, Payroll is followed no more
     const n = await menu.setChecklist(run, { domain: 1, by: 7, siteId: SITE, options: opts, want: new Set([5, 6, 8, 9]), follow: FOLLOW, block: BLOCK, voids: VOID });
@@ -97,16 +97,16 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   // The site's own order and widgets
   const W = [{ id: 70, handle: 'AIChats', name: 'AI Chats', on: true }, { id: 71, handle: 'RecentlyCreated', name: 'Recently Created', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Posts', on: false }];
   await test('a site that put its menu in order: what it checked comes in that order, what it did not name after, as the menu draws it', async () => {
-    const own = { id: 600, rows: [{ id: 201, user_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, user_out: 5, num: 2, value: null, born: 'search' }, { id: 203, user_out: 71, num: 1000, value: 'on', born: 'recentlycreated' }] };
+    const own = { id: 600, rows: [{ id: 201, entity_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, entity_out: 5, num: 2, value: null, born: 'search' }, { id: 203, entity_out: 71, num: 1000, value: 'on', born: 'recentlycreated' }] };
     const { run } = ledger(links, own);
     const got = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
     assert.deepStrictEqual(got.filter(o => o.on).map(o => o.name), ['Listings', 'Search', 'Payroll']);
     const d = await menu.siteDefault(run, SITE);
-    assert.deepStrictEqual([d.user.id, d.apps.map(a => [a.id, a.born, a.num]), [...d.widgets]], [600, [[9, 'listings', 1], [5, 'search', 2]], [[71, { on: true, num: 1000, link: '203' }]]]);
+    assert.deepStrictEqual([d.entity.id, d.apps.map(a => [a.id, a.born, a.num]), [...d.widgets]], [600, [[9, 'listings', 1], [5, 'search', 2]], [[71, { on: true, num: 1000, link: '203' }]]]);
   });
 
-  await test('a source that an app opens stands under the site\'s menu as well, and is no app of it (pins.js)', async () => {
-    const { run } = ledger(links, { id: 600, rows: [{ id: 201, user_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, user_out: 40, num: 2, value: 'pin @45', born: 'crew' }] }), d = await menu.siteDefault(run, SITE);
+  await test('an entity that an app opens stands under the site\'s menu as well, and is no app of it (pins.js)', async () => {
+    const { run } = ledger(links, { id: 600, rows: [{ id: 201, entity_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, entity_out: 40, num: 2, value: 'pin @45', born: 'crew' }] }), d = await menu.siteDefault(run, SITE);
     assert.deepStrictEqual([d.apps.map(x => x.id), d.widgets.size], [[9], 0]);
   });
 
@@ -116,7 +116,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.deepStrictEqual(menu.siteWidgets(W, kept).map(w => [w.name, w.on, w.by]), [['Trending Posts', true, 'site'], ['Recently Created', true, 'default'], ['AI Chats', false, 'site']]);      // one it never placed keeps its place in everyone's list
   });
 
-  await test('the first save of a site\'s order makes its own menu user, as whoever saved, and places the apps and every widget under it', async () => {
+  await test('the first save of a site\'s order makes its own menu entity, as whoever saved, and places the apps and every widget under it', async () => {
     const { run, wrote } = ledger(links), opts = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
     const named = [];
     const n = await menu.setChecklist(run, { domain: 1, by: 7, siteId: SITE, siteName: 'TalkToGenie.ai', options: opts, want: new Set([10, 5, 9]), order: [10, 5, 9], widgets: W, widgetsOn: [72, 70],
@@ -132,12 +132,12 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   });
 
   await test('saving it again writes only what moved: an app in a new place over its old link, one taken out voided, a widget turned', async () => {
-    const own = { id: 600, rows: [{ id: 201, user_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, user_out: 5, num: 2, value: null, born: 'search' }, { id: 203, user_out: 10, num: 3, value: null, born: 'payroll' },
-      { id: 301, user_out: 70, num: 1000, value: 'on', born: 'aichats' }, { id: 302, user_out: 71, num: 1001, value: 'on', born: 'recentlycreated' }, { id: 303, user_out: 72, num: 1002, value: 'off', born: 'trendingposts' }] };
+    const own = { id: 600, rows: [{ id: 201, entity_out: 9, num: 1, value: null, born: 'listings' }, { id: 202, entity_out: 5, num: 2, value: null, born: 'search' }, { id: 203, entity_out: 10, num: 3, value: null, born: 'payroll' },
+      { id: 301, entity_out: 70, num: 1000, value: 'on', born: 'aichats' }, { id: 302, entity_out: 71, num: 1001, value: 'on', born: 'recentlycreated' }, { id: 303, entity_out: 72, num: 1002, value: 'off', born: 'trendingposts' }] };
     const { run, wrote } = ledger(links, own), opts = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
     // Search first, then Listings; Payroll out; Recently Created off
     await menu.setChecklist(run, { domain: 1, by: 7, siteId: SITE, siteName: 'x', options: opts, want: new Set([5, 9]), order: [5, 9], widgets: W, widgetsOn: [70], follow: FOLLOW, block: BLOCK, voids: VOID, freeHandle: async () => { throw new Error('made again'); } });
-    assert.deepStrictEqual(wrote.filter(w => 'what' in w).map(w => [w.what, w.num, w.value, w.voids]), [[5, 1, null, 202], [9, 2, null, 201], [71, 1001, 'off', 302]]);      // Trending Posts stays off where it was
+    assert.deepStrictEqual(wrote.filter(w => 'what' in w).map(w => [w.what, w.num, w.value, w.voids]), [[5, 1, null, 202], [9, 2, null, 201], [71, 1001, 'off', 302]]);      // Trending Intents stays off where it was
     assert.deepStrictEqual(wrote.filter(w => w.voids && Array.isArray(w.voids)).map(w => w.voids.map(String).sort()), [['101'], ['203']], 'Payroll: no longer followed, and out of the order');
     // nothing moved: nothing written
     const same = ledger(links, own), o2 = await menu.checklist(same.run, SITE, offered, { follow: FOLLOW, block: BLOCK });

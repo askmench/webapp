@@ -9,9 +9,9 @@ const Sx = require('../say');
 
 module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quiet, sessionCookie, sign, social }) => {
   // ---- Login As ----
-  // "allows the super admins who have the superpower of ideation to log in on behalf of any other user (to be able to test
+  // "allows the super admins who have the superpower of ideation to log in on behalf of any other entity (to be able to test
   // the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
-  // going to be logged in as that particular user." Only a member who holds @SuperpowerOfIdeation, signed in on the site
+  // going to be logged in as that particular entity." Only a member who holds @SuperpowerOfIdeation, signed in on the site
   // itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
   // with an address or a number of their own. Never as another member who holds the superpower: that would let one
   // of them act as another, the owner of the ledger included. The session made is the other member's own, as signing in
@@ -21,12 +21,12 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "{Login As} is for {members} who hold the {superpower} of {Ideation}"));
   }
-  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.user_out)) : []); };
+  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.entity_out)) : []); };
   // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
   async function loginAsList(me, text) {
     await loginAsMay(me);
     const held = await ideationIds(), words = String(text || '').trim().replace(/^@/, '').toLowerCase().slice(0, 80);
-    const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.users u JOIN mench.links c ON c.user_out = u.id AND c.user_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.post_in IS NULL AND c.post_out IS NULL`;
+    const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.entities u JOIN mench.links c ON c.entity_out = u.id AND c.entity_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL`;
     const all = await q(members, [[EMAIL, PHONE]]), may = all.filter(u => Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)));
     const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
     fit.sort((a, b) => ledgerOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
@@ -34,8 +34,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   }
   async function loginAs(site, me, body) {
     await loginAsMay(me);
-    const ref = String(body.user ?? '').trim().replace(/^@/, '');
-    const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.users WHERE id = $1` : `SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
+    const ref = String(body.entity ?? '').trim().replace(/^@/, '');
+    const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.entities WHERE id = $1` : `SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
     if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const id = Number(u.id);
     if (id === me.id) throw new pub.Say(Sx('SayThatIsYouAlready', "That is you already"));
@@ -64,14 +64,14 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     try {
       const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
       if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
-      const [u] = await kept(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [m[1]]);
+      const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [m[1]]);
       return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
     } catch (e) { return null; }
   }
   async function loginAsRecord(site, by, as, said) {
     const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
     if (!type || !pool) return;
-    await together(pool, run => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]))
+    await together(pool, run => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]))
       .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {

@@ -1,20 +1,20 @@
-  /* Drive: a member's files and the sheets, documents and presentations they opened of a post, read from the ledger
-     (apps/5990204.js). A post opened with one of those apps shows that shortcut under it from then on, for everyone who can
-     open the post; a signed-in member is also offered the ones not opened yet, more quietly, and opening one is what writes it.
-     The apps are named and drawn by their own users on the ledger. */
+  /* Drive: a member's files and the sheets, documents and presentations they opened of an intent, read from the ledger
+     (apps/5990204.js). An intent opened with one of those apps shows that shortcut under it from then on, for everyone who can
+     open the intent; a signed-in member is also offered the ones not opened yet, more quietly, and opening one is what writes it.
+     The apps are named and drawn by their own entities on the ledger. */
   const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);
   const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
     const on = list.filter(a => a.on), off = list.filter(a => !a.on);
     return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
-      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisNoteAs7zen', "Open this {note} as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
+      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisAs9n33', "Open this as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
   const drv = { tab: '', tabs: [] };
   // how an agreement stands for the reader: every one of theirs is in the folder, signed or not
   const drvState = x => x.kind !== 'agreements' || !x.state ? '' : ' · ' + (x.state === 'whole' ? Hx('SaySignedAndComplete', "Signed and complete") : x.state === 'signed' ? Hx('SayYouSignedItTheRestIsStillToGoThrough9cau', "You signed it; the rest is still to go through")
     : x.state === 'collected' ? Hx('SaySigned9f25', "{} signed", n(x.signatures)) : x.own ? Hx('SayNobodyHasSignedItYet', "Nobody has signed it yet") : Hx('SayWaitingForYourSignature', "Waiting for your signature"));
-  const drvRow = x => x.kind === 'user'
-    ? '<li class="duser"><a class="drvmain" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '"><span class="drvth">' + (/^https?:\/\/|^\//.test(x.cover || '') ? '<img class="drvth" src="' + esc(x.cover) + '" alt="" loading="lazy">' : coverIcon(x.cover, 'user')) + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">@' + esc(x.handle) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
-    : x.kind === 'post'
-    ? '<li class="dpost"><a class="drvmain" href="/' + esc(x.hashtag) + '"><span class="drvth">' + icon('hashtag') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">#' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
+  const drvRow = x => x.kind === 'entity'
+    ? '<li class="dentity"><a class="drvmain" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '"><span class="drvth">' + (/^https?:\/\/|^\//.test(x.cover || '') ? '<img class="drvth" src="' + esc(x.cover) + '" alt="" loading="lazy">' : coverIcon(x.cover, 'user')) + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">@' + esc(x.handle) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
+    : x.kind === 'intent'
+    ? '<li class="dintent"><a class="drvmain" href="/' + esc(x.hashtag) + '"><span class="drvth">' + icon('hashtag') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">#' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
     : x.kind === 'data'
     ? '<li class="file"><a class="drvmain" href="' + urlOf('mydata') + '"><span class="drvth">' + icon('box-archive') + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + Hx('SayKeptSealedItOpensOnlyForYou5flo', "Kept sealed: it opens only for you") + ' · ' + sizeOf(x.bytes) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener" download>' + Hx('SayDownload', "Download") + '</a>' : '') + '</li>'
     : x.kind === 'file'
@@ -33,11 +33,11 @@
     // them; inside a folder, the way back and that folder's own list in the same rows. The folders are the followers of
     // @Drive, in their order, each with its own name and picture as the ledger gives them (no folder drawn behind it, no
     // picture of this code's own)
-    const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['users', 'posts', 'files', 'credentials'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
+    const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['entities', 'intents', 'files', 'credentials'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
     // (the name across the whole box, never cut; under it the folder's icon, then how many it holds)
     const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><b class="drvfn">' + esc(nameOf(t)) + '</b><span class="drvfc"><span class="drvfi">' + coverIcon(t.cover, 'file') + '</span><small class="dim">' + n(t.n) + '</small></span></a>';
     // All nine kinds, always: the folders on Drive's first page, and inside a folder the same nine as a row under the way
-    // back, the one open marked. The plus beside the count adds one of them (drvMake below), from a menu of those same users.
+    // back, the one open marked. The plus beside the count adds one of them (drvMake below), from a menu of those same entities.
     const kind = t => '<a class="drvtab' + (t.key === r.tab ? ' on" aria-current="page' : '') + '" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(nameOf(t)) + '</span><b>' + n(t.n) + '</b></a>';
     if (here) setTimeout(() => { const on = document.querySelector('.drvkinds .drvtab.on'), row = on && on.parentNode;      // the open one in view, on a phone too
       if (row) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; }, 0);
@@ -46,34 +46,34 @@
       + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
           + '<nav class="drvtabs drvkinds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(kind).join('') + '</nav>'
         : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
-      // one line: a post's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
-      + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenANoteAs', "Open {a note} as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#{hashtag}") + '" aria-label="' + Hx('SayTheHashtagOfANote', "The {hashtag} of {a note}") + '" maxlength="60">'
+      // one line: an intent's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
+      + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenAnIntentAs', "Open {an intent} as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#{hashtag}") + '" aria-label="' + Hx('SayTheHashtagOfAnIntent', "The {hashtag} of {an intent}") + '" maxlength="60">'
       + '<select class="field" id="drvas" data-drvas aria-label="' + Hx('SayTheKindOfFileToOpenItAs', "The kind of file to open it as") + '"><option value="" selected disabled>' + Hx('SayChooseAType', "Choose a type") + '</option>' + apps.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>'
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.tab === 'credentials' ? (vault && vault.rows ? vaultBody(vault) : empty(Tx('SayTheVaultIsClosed', "The {vault} is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' ? Tx('SayANoteThatReferencesStartIsAFormWriteOneOrOpe438p', "{A note} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayASourceYouMakeShowsHere2s6k', "{A source} you make shows here.") : r.tab === 'posts' ? Tx('SayANoteYouWriteShowsHere2q2m', "{A note} you write shows here.") : Tx('SayOpenANoteAsASheetADocumentOrAPresentationAnd8ple', "Open {a note} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' ? Tx('SayAnIntentThatReferencesStartIsAFormWriteOneOr0lvb', "{An intent} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'entities' ? Tx('SayAnEntityYouMakeShowsHere0vdt', "{An entity} you make shows here.") : r.tab === 'intents' ? Tx('SayAnIntentYouWriteShowsHere83t7', "{An intent} you write shows here.") : Tx('SayOpenAnIntentAsASheetADocumentOrAPresentation2i69', "Open {an intent} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
   };
-  // a post opened as a kind of file: its hashtag typed, then the kind chosen (or chosen first, then Enter in the hashtag)
+  // an intent opened as a kind of file: its hashtag typed, then the kind chosen (or chosen first, then Enter in the hashtag)
   const drvOpen = () => { const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), as = $('drvas'), by = as && as.value, say = $('drvsay');
-    if (!/^[A-Za-z0-9]{1,55}$/.test(tag)) { if (say) say.textContent = Tx('SayTypeTheHashtagOfANoteFirst6w7t', "Type the {hashtag} of {a note} first."); $('drvtag').focus(); return; }
+    if (!/^[A-Za-z0-9]{1,55}$/.test(tag)) { if (say) say.textContent = Tx('SayTypeTheHashtagOfAnIntentFirst0gis', "Type the {hashtag} of {an intent} first."); $('drvtag').focus(); return; }
     if (!by) { if (say) say.textContent = Tx('SayChooseWhatToOpenItAs299d', "Choose what to open it as."); as.focus(); return; }
     go('/' + by.toLowerCase() + '/' + tag); };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault(); drvOpen(); });
   /* Adding to Drive: the menu is the folders, the followers of @Drive in their order with the names and pictures the ledger
      gives them, and each starts what makes one of its kind, where that is already made elsewhere on the site:
-       a user          New User
-       a post          New Post
+       an entity          New Entity
+       an intent          New Intent
        a file          the file chooser of Drive's own Upload files
        a credential    the vault's Add a credential, and the Drive is drawn again when it closes
-       a form          New Post with a line that references @Start (a post that references it is a form), the title above it
-       an agreement    New Post with a line that references @AgreementSign, as its form in New Post writes it
-       a sheet, a document, a presentation    New Post
+       a form          New Intent with a line that references @Start (an intent that references it is a form), the title above it
+       an agreement    New Intent with a line that references @AgreementSign, as its form in New Intent writes it
+       a sheet, a document, a presentation    New Intent
      and a form, an agreement, a sheet, a document or a presentation opens as that kind as soon as it is published, which is
-     what keeps it in that folder. A folder the ledger adds later starts New Post. Nothing is written until Publish (or Save). */
+     what keeps it in that folder. A folder the ledger adds later starts New Intent. Nothing is written until Publish (or Save). */
   const drvMake = t => {
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
-    if (t.key === 'users') return newUser(null);
+    if (t.key === 'entities') return newEntity(null);
     if (t.key === 'files') { const f = $('drvfile'); if (f) f.click(); return; }
     if (t.key === 'credentials') { vaultAdd(); const d = document.querySelector('dialog.vdlg[open]');
       if (d) d.addEventListener('close', () => { if (location.pathname === urlOf('drive')) render(); }); return; }
@@ -114,7 +114,7 @@
   document.addEventListener('change', e => { if (e.target.id === 'drvas') drvOpen(); });
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-drvx]');
-    if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your {Drive}?"), Tx('SayTakeItOut', "Take it out"), Tx('SayTheNoteIsNotChangedOpenItThisWayAgainAndItIs55jj', "The {note} is not changed. Open it this way again and it is kept again.")))) return;
+    if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your {Drive}?"), Tx('SayTakeItOut', "Take it out"), Tx('SayTheIntentIsNotChangedOpenItThisWayAgainAndIt5ofs', "The {intent} is not changed. Open it this way again and it is kept again.")))) return;
       const r = await post('/api/drive/remove', { id: x.dataset.drvx }).catch(() => null); if (r && r.ok) render(); return; }
     const m = e.target.closest('[data-drvmore]');
     if (m) { m.disabled = true; const r = await get('/api/drive?n=40&before=' + encodeURIComponent(m.dataset.drvmore) + (drv.tab ? '&tab=' + encodeURIComponent(drv.tab) : '')).catch(() => null);

@@ -1,4 +1,4 @@
-  /* Knowledge Sources (apps/7694820.js): a file, a web page or a repository as knowledge in parts. A file is read here, in
+  /* Knowledge (apps/7694820.js): a file, a web page or a repository as knowledge in parts. A file is read here, in
      the member's own browser (apps/7694820.browser.js, sent by itself as /knowledge.js, with My Data's reader beside it):
      only its words are sent. A web address is read by the server. Either way what was read is shown first, with its name
      to change and who may read it to choose, and nothing is written until its member says so. Everything the page shows
@@ -48,12 +48,12 @@
     : icon('rotate') + ' <span>' + Hx('SayInStepByItselfItsDocumentsLastChanged8ttv', "In {step} by itself. Its documents last changed {}", '<time datetime="' + esc(new Date(s.changed).toISOString()) + '" title="' + esc(new Date(s.changed).toLocaleString()) + '">' + esc(agoWords(s.changed)) + '</time>') + '</span>';
   function ksRow(x) {
     const from = x.step ? ksStep(x.step) : x.source ? (x.source.kind === 'web' ? icon('globe') : icon('file-lines')) + ' <span>' + esc(x.source.name) + '</span>' : icon('pen') + ' <span>' + Hx('SayWrittenOnMench6jq2', "Written on {Mench}") + '</span>';
-    return '<article class="agc ksd" data-ksdoc="' + esc(x.post) + '"><div class="agh"><span class="agi">' + icon(x.alone || x.space ? 'lock' : 'book-open') + '</span><div class="agn"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || x.post) + '</b></a>'
+    return '<article class="agc ksd" data-ksdoc="' + esc(x.intent) + '"><div class="agh"><span class="agi">' + icon(x.alone || x.space ? 'lock' : 'book-open') + '</span><div class="agn"><a class="u" href="/' + esc(x.intent) + '"><b>' + esc(x.title || x.intent) + '</b></a>'
       + '<p class="dim ksfrom">' + from + '</p></div></div>'
       + '<div class="agr aga"><span class="dim">' + (x.step ? (x.files === 1 ? Hx('Say1Document1hci', "1 document") : Hx('SayDocuments93kl', "{} documents", n(x.files))) + ' · ' : '') + (x.parts === 1 ? Hx('Say1Part9nqs', "1 part") : Hx('SayParts5fqj', "{} parts", n(x.parts))) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", n(x.tokens)) + (x.told ? ' · ' + (x.told === 1 ? Hx('SayToldOnce5sdk', "told once") : Hx('SayToldTimes8mgz', "told {} times", n(x.told))) : '') + (x.about ? ' · ' + Hx('SayAbout4p3r', "about {}", '<a class="u" href="' + ctxAt('@' + x.about) + '">@' + esc(x.about) + '</a>') : '') + ' · ' + (x.alone ? Hx('SayOnlyYou', "Only you") : x.space ? esc(x.space) : Hx('SayEveryone', "Everyone")) + '</span><span>'
-      + (x.step && !x.step.reading ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayLookNow', "Look now") + '</button> ' : '')
-      + (x.source && x.source.kind === 'web' ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.post) + '">' + icon('rotate') + ' ' + Hx('SayReadAgain', "Read again") + '</button> ' : '')
-      + (x.source ? '<button type="button" class="btn small line" data-ksremove="' + esc(x.post) + '">' + icon('trash') + ' ' + Hx('SayRemove', "Remove") + '</button>' : '') + '</span></div></article>';
+      + (x.step && !x.step.reading ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.intent) + '">' + icon('rotate') + ' ' + Hx('SayLookNow', "Look now") + '</button> ' : '')
+      + (x.source && x.source.kind === 'web' ? '<button type="button" class="btn small line" data-ksrefresh="' + esc(x.intent) + '">' + icon('rotate') + ' ' + Hx('SayReadAgain', "Read again") + '</button> ' : '')
+      + (x.source ? '<button type="button" class="btn small line" data-ksremove="' + esc(x.intent) + '">' + icon('trash') + ' ' + Hx('SayRemove', "Remove") + '</button>' : '') + '</span></div></article>';
   }
   function ksHtml(d) {
     const busy = ks.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ks.busy) + '</p>' : '';
@@ -98,13 +98,13 @@
     e.preventDefault();
     if (cancel) { ks.pre = null; ks.said = ''; return ksAgain(); }
     const btn = again || rm; if (btn.disabled) return; btn.disabled = true;
-    if (again) { const r = await ksSend({ do: 'refresh', post: again.dataset.ksrefresh });
+    if (again) { const r = await ksSend({ do: 'refresh', intent: again.dataset.ksrefresh });
       toast(!r.ok ? r.error : r.looked ? Tx('SayItIsInStep', "It is in step") : r.same ? Tx('SayThePageSaysWhatItSaidNothingWasChanged9ogj', "The page says what it said: nothing was changed") : Tx('SayReadAgainPartsChangedAddedRemoved34oq', "Read again: {} parts changed, {} added, {} removed", n(r.changed), n(r.added), n(r.removed)));
       return ksAgain(); }
-    const first = await ksSend({ do: 'remove', post: rm.dataset.ksremove });
+    const first = await ksSend({ do: 'remove', intent: rm.dataset.ksremove });
     if (!first.ok && !first.ask) { toast(first.error); return ksAgain(); }
     if (first.ask && !(await sure(first.ask, Tx('SayRemove', "Remove")))) { btn.disabled = false; return; }
-    const r = first.ask ? await ksSend({ do: 'remove', post: rm.dataset.ksremove, confirmed: true }) : first;
+    const r = first.ask ? await ksSend({ do: 'remove', intent: rm.dataset.ksremove, confirmed: true }) : first;
     toast(r.ok ? Tx('SayTheDocumentIsRemoved', "The document is removed") : r.error); return ksAgain();
   });
   document.addEventListener('submit', async e => {

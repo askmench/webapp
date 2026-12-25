@@ -4,7 +4,7 @@
 //
 //   sending           a member answers a thread from Messages: a text through the number the thread runs through, or
 //                     a WhatsApp message. Only a person signed in on the site sends; never an API key, never a schedule.
-//                     What was sent is written at once as that member's own post of the thread, and the thread says
+//                     What was sent is written at once as that member's own intent of the thread, and the thread says
 //                     so when its service did not deliver it
 //   a new text        to a phone number, through one of a Twilio account's numbers: its thread starts, or goes on
 //   a call            Twilio rings the member's own phone first, then the other side, who is shown the number the thread
@@ -23,7 +23,7 @@
 //                     that on for the number and said what it is there for. It is asked with that member's own AI key
 //                     (Mench pays for no AI), a few seconds after the person stopped writing, with the last of the
 //                     thread to go by. It is told who is writing: the name WhatsApp gives, and, when the number is one
-//                     a member of Mench signs in with, who that member is. Its answer is sent, and written as a post
+//                     a member of Mench signs in with, who that member is. Its answer is sent, and written as an intent
 //                     of the thread by the model that gave it, with what it took. It answers as the business's own
 //                     assistant and for the business alone: Meta does not allow a general-purpose AI on WhatsApp
 //   who is on Mench   looked up when it is asked, for a number that wrote or called in itself, and kept nowhere: a
@@ -36,7 +36,7 @@
 //                     is not written however it arrives. Giving a number back is always allowed
 'use strict';
 const often = require('../often');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ AnswerOnWhatsApp: { needs: 'company, about', may: 'number, name, from, member, member name', lists: { turns: 'them, words' }, both: true } });      // what a model is told, as the ledger has it
 const { means } = require('../theirwords');          // who asks to be written to no more, in the words the ledger lists
 const crypto = require('crypto');
@@ -87,22 +87,22 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const threadKind = (driver, conn) => driver === 'twilio' ? 'PMSTexts' : driver === 'whatsapp' ? 'PMSWhatsApp' : driver === 'pms' ? answersOf(conn).born : '';
   // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
   const reads = p => p === 'read' || p === 'write';
-  const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [id]) : []; return (u && (u.name || u.handle)) || born; };
+  const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [id]) : []; return (u && (u.name || u.handle)) || born; };
   const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
   const ask = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; } };
 
   /* ---------- finding a thread again ---------- */
-  // The first post of the thread a connection keeps a record as: { id, tag }, or null. By the same blind index the import finds it by.
+  // The first intent of the thread a connection keeps a record as: { id, tag }, or null. By the same blind index the import finds it by.
   async function headOf(r, born, recordId) {
     const at = await engine.ids(), kindId = at.kind.get(born), acct = await pms.keptOf(r.conn.id, 'pmsaccount');
     if (!kindId || !acct) return null;
     const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
-    const [p] = await q(`SELECT p.id, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = $2 AND l.value = $3 AND l.creator = $4 AND l.user_out IS NULL AND l.post_out IS NULL AND p.body IS NOT NULL ORDER BY l.id DESC LIMIT 1`, [kindId, MENTION, blind, r.conn.id]);
+    const [p] = await q(`SELECT p.id, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = $2 AND l.value = $3 AND l.creator = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL AND p.body IS NOT NULL ORDER BY l.id DESC LIMIT 1`, [kindId, MENTION, blind, r.conn.id]);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }
-  // What the first post of a thread keeps: the other side's address, the number it runs through, and their WhatsApp id.
+  // What the first intent of a thread keeps: the other side's address, the number it runs through, and their WhatsApp id.
   async function wiresOf(f) {
-    const at = await engine.ids(), text = await inbox.opened(f.post), cut = text.indexOf('\n\n'), head = cut < 0 ? text : text.slice(0, cut), out = { their: '', our: '', wa: '', conv: '' };
+    const at = await engine.ids(), text = await inbox.opened(f.intent), cut = text.indexOf('\n\n'), head = cut < 0 ? text : text.slice(0, cut), out = { their: '', our: '', wa: '', conv: '' };
     const keyOf = new Map([[String(at.field.get('Phone') || 0), 'their'], [String(at.field.get('ViaNumber') || 0), 'our'], [String(at.field.get('WhatsAppUser') || 0), 'wa'], [String(at.field.get('ConversationID') || 0), 'conv']]);
     for (const line of head.split('\n')) { const m = /^@(\d+) (.+)$/.exec(line.trim()); if (m && keyOf.has(m[1])) out[keyOf.get(m[1])] = m[2].replace(/\u2060/g, '').trim(); }
     return out;
@@ -117,11 +117,11 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     return { f, r, driver, wires: await wiresOf(f) };
   }
   // What the messages of a thread say of themselves, oldest first ({ way, via }, the last 400), and who it is with: the
-  // user its newest message from the other side was written as, when that is not the connection itself.
+  // entity its newest message from the other side was written as, when that is not the connection itself.
   async function saidIn(t) {
-    const conns = [t.f.source.id, ...t.f.source.kin], rows = await engine.threadRows(q, conns, t.f.row.post, t.f.source.id), ids = rows.filter(x => x.blind).slice(-400).map(x => x.id), said = [];
+    const conns = [t.f.source.id, ...t.f.source.kin], rows = await engine.threadRows(q, conns, t.f.row.intent, t.f.source.id), ids = rows.filter(x => x.blind).slice(-400).map(x => x.id), said = [];
     let guest = 0;
-    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) {
+    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) {
       const m = inbox.read(await inbox.opened(p)); said.push({ way: m.way, via: m.via });
       if (m.way === 'in' && !conns.includes(N(p.creator))) guest = N(p.creator);
     }
@@ -132,7 +132,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!realPhone(phone)) return null;
     let id = 0; try { id = N(await findMember(MEMBER_PHONE, phone)) || 0; } catch (e) { id = 0; }
     if (!id) return null;
-    const [u] = await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]);
+    const [u] = await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [id]);
     return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover } : null;
   }
 
@@ -141,7 +141,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function writeTwilio(connId, our, their, { texts = [], calls = [] }, by = 0) {
     const rec = T.thread({ id: our + '|' + their, our, their, texts, calls, all: true });
     if (!rec) return null;
-    if (by) for (const m of rec.msgs) if (m.side === 'out') m.from = { user: by };
+    if (by) for (const m of rec.msgs) if (m.side === 'out') m.from = { entity: by };
     return pms.take(connId, 'PMSTexts', [rec]);
   }
   const writeChat = (connId, raw) => { const rec = W.chat(raw); return rec ? pms.take(connId, 'PMSWhatsApp', [rec]) : null; };
@@ -171,9 +171,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!realPhone(their)) throw new Say(Sx('SayEnterTheNumberToWriteToWithItsCountryCodeSuc1w09', "Enter the number to write to with its country code, such as +1 604 555 0123"));
     }
     await maySend(r.conn.id, threadKind(driver, r.conn));
-    const who = (await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [me.id]))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
+    const who = (await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [me.id]))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
     // A conversation a PMS brought in: sent through that PMS, the way the guest last wrote unless another is chosen, and
-    // written here at once as the member's own post. The PMS's own word of it, when it comes, finds the message written.
+    // written here at once as the member's own intent. The PMS's own word of it, when it comes, finds the message written.
     if (driver === 'pms') {
       const A = answersOf(r.conn), app = r.conn.pms.name || Sx('SayThePMS8frg', "The {PMS}");
       if (text.length > A.most) throw new Say(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", A.most.toLocaleString('en-US')));
@@ -182,7 +182,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const was = await saidIn(t), ways = A.ways(was.said), way = (body.way && ways.find(w => w.key === String(body.way))) || ways[0];
       const got = await ask(() => A.send(client, t.wires.conv, { text, way }));
       if (!got || !got.id) throw new Say(Sx('SayDidNotSayItTookTheMessage4kt5', "{} did not say it took the {message}", app));
-      await pms.take(r.conn.id, A.born, [A.said(t.wires.conv, got, { text, who: who.name || who.handle || '', user: me.id, to: was.guest })]);
+      await pms.take(r.conn.id, A.born, [A.said(t.wires.conv, got, { text, who: who.name || who.handle || '', entity: me.id, to: was.guest })]);
       log('[msg] member ' + me.id + ' answered a conversation through connection ' + r.conn.id + ' (' + way.key + ')');
       inbox.forget(me); moved();
       return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent', via: way.name };
@@ -207,7 +207,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!num) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
     if (!their && !wa) throw new Say(Sx('SayThisConversationHasNobodyToWriteTo', "This {conversation} has nobody to write to"));
     const got = await ask(() => client.send({ from: num.at.id, to: their, wa, body: text }));
-    await writeChat(r.conn.id, { id: num.at.id + ':' + (W.phoneOf(their) || wa), our, their, wa, name, msgs: [{ id: got.id, at: now(), side: 'out', words: text, by: { user: me.id }, who: who.name || who.handle || '' }] });
+    await writeChat(r.conn.id, { id: num.at.id + ':' + (W.phoneOf(their) || wa), our, their, wa, name, msgs: [{ id: got.id, at: now(), side: 'out', words: text, by: { entity: me.id }, who: who.name || who.handle || '' }] });
     log('[msg] member ' + me.id + ' sent a WhatsApp message through connection ' + r.conn.id);
     inbox.forget(me); moved();
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent' };
@@ -216,7 +216,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js). Only for a conversation a PMS brought
      in, only where whoever runs its space switched that on there, and only while the guest's message is still the newest
      of the thread: Genie AI checks all three before it calls this. It is sent as a person's answer is, through the PMS and
-     the way the guest last wrote, with the connection given Read and write, and written at once as a post of the thread by
+     the way the guest last wrote, with the connection given Read and write, and written at once as an intent of the thread by
      the model that wrote it. `me`: the member whose connection it is. { ok, state, via } or { ok: false, why } */
   const auto = often(Infinity, { now });
   async function genieSend(me, tag, { text, by, who }) {
@@ -227,13 +227,13 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const A = answersOf(t.r.conn);
     if ((await pms.permOf(t.r.conn.id, A.born)) !== 'write') return { ok: false, why: Sx('SayItsConnectionReadsAndDoesNotSend1aj8', "its {connection} reads and does not send") };
     if (words.length > A.most || !t.wires.conv) return { ok: false, why: !t.wires.conv ? Sx('SayItWasBroughtInBeforeItCouldBeAnsweredFromHer2qif', "it was brought in before it could be answered from here") : Sx('SayTheAnswerIsTooLong82gz', "the answer is too long") };
-    if (!auto(t.r.conn.id, 120) || !auto('thread:' + t.f.row.post, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "{Genie AI} has answered this often in the last hour: the rest is left to a person") };
+    if (!auto(t.r.conn.id, 120) || !auto('thread:' + t.f.row.intent, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "{Genie AI} has answered this often in the last hour: the rest is left to a person") };
     const was = await saidIn(t);
     if (!was.said.length || was.said[was.said.length - 1].way !== 'in') return { ok: false, why: Sx('SayItWasAnsweredSince0x5x', "it was answered since") };
     const way = A.ways(was.said)[0];
     let got; try { got = await pms.clientFor(t.r.conn.id).then(client => A.send(client, t.wires.conv, { text: words, way })); } catch (e) { if (e instanceof PmsError || e instanceof Say) return { ok: false, why: e.message }; throw e; }
     if (!got || !got.id) return { ok: false, why: Sx('SayThePMSDidNotSayItTookTheMessage51z1', "the {PMS} did not say it took the {message}") };
-    await pms.take(t.r.conn.id, A.born, [A.said(t.wires.conv, got, { text: words, who: who || '', user: by, to: was.guest })]);
+    await pms.take(t.r.conn.id, A.born, [A.said(t.wires.conv, got, { text: words, who: who || '', entity: by, to: was.guest })]);
     log('[msg] Genie AI answered a conversation through connection ' + t.r.conn.id + ' (' + way.key + ')');
     inbox.forget(); moved();
     return { ok: true, state: 'sent', via: way.name };
@@ -274,10 +274,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", t.r.conn.pms.name || Sx('SayItsApp', "Its {app}")) : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind))
           : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its {connection} has read it again") : undefined };
     }
-    // "wrote in themselves": a post of the thread that came from the other side
-    const rows = phone ? await engine.threadRows(q, [t.f.source.id, ...t.f.source.kin], t.f.row.post, t.f.source.id) : [], ids = rows.filter(x => x.blind).slice(-400).map(x => x.id);
+    // "wrote in themselves": an intent of the thread that came from the other side
+    const rows = phone ? await engine.threadRows(q, [t.f.source.id, ...t.f.source.kin], t.f.row.intent, t.f.source.id) : [], ids = rows.filter(x => x.blind).slice(-400).map(x => x.id);
     let cameIn = false;
-    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
+    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
     const st = await keptOf(t.r.conn.id), line = lineOf(st, t.wires.our), kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
     return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? await memberBy(phone) : null,
       why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
@@ -444,17 +444,17 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     inbox.forget(me);
     const th = await inbox.thread(own, me, head.tag), turns = th && th.messages ? th.messages.filter(m => m.way !== 'note').slice(-24) : [];
     if (!turns.length || turns[turns.length - 1].way !== 'in') return;          // a person, or the assistant, has answered since
-    const [co] = await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [r.conn.company]), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
+    const [co] = await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [r.conn.company]), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
     const got = await ai.converse(own, me, { app: l.app, ...skill.both('AnswerOnWhatsApp', { company, number: chatRaw.our, about: l.about, name: chatRaw.name, from: chatRaw.their, member: member && member.handle, 'member name': member && member.name !== member.handle ? member.name : '',
       turns: turns.map(m => ({ them: m.way === 'in', words: String(m.text || '').slice(0, 1500) })) }) });
     if (got.error && got.held) {      // a guardrail of its member held the answer back (guard.js): nothing is sent, and what it took is written as a note of the thread
-      await writeChat(connId, { ...chatRaw, msgs: [{ at: now(), by: { user: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' }] });
+      await writeChat(connId, { ...chatRaw, msgs: [{ at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' }] });
       inbox.forget(); moved();
       log('[msg] the assistant of connection ' + connId + ' wrote an answer that a guardrail of its member held back');
       return;
     }
     if (got.error) { log('[msg] the assistant of connection ' + connId + ' gave no answer: ' + String(got.error).slice(0, 160)); return; }
-    const words = tidy(got.text, 3900), baseMsg = { at: now(), by: { user: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines };
+    const words = tidy(got.text, 3900), baseMsg = { at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines };
     let sentId = '', why = '';
     try { const client = await pms.clientFor(connId); sentId = (await client.send({ from: numberMeta, to: chatRaw.their, wa: chatRaw.wa, body: words })).id; }
     catch (e) { why = e instanceof PmsError || e instanceof Say ? e.message : Sx('SayItCouldNotBeSent97s6', "it could not be sent"); }
@@ -518,7 +518,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!l.wa) continue;                                    // a number that is not answered on Mench: what Meta says of it is not for here
       for (const c of part.chats) {
         const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: 'in' })) }, res = await writeChat(connId, raw);
-        if (!res || !res.posts) continue;                     // on the ledger already: Meta calls again when it is not answered in time
+        if (!res || !res.intents) continue;                     // on the ledger already: Meta calls again when it is not answered in time
         s.written++; inbox.forget(); moved();
         if (l.ai) soon(connId, part.number, raw);
       }

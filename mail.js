@@ -5,12 +5,12 @@
 // goes out from the default instead (the home site's own address on the ledger, or EMAIL_FROM), and that site's address
 // is not tried again for an hour. Verify an address in SES and it is used from the next message on: nothing to configure.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const refused = new Map();                                   // address -> when SES last said it is not verified
 
-// listed: the users under @EmailUs with the value of each link, as [{ id, value }]. home: the id of the site whose address is the default.
+// listed: the entities under @EmailUs with the value of each link, as [{ id, value }]. home: the id of the site whose address is the default.
 function sender(site, listed, home, fallback) {
   const of = id => { const row = (listed || []).find(x => Number(x.id) === Number(id)), v = String((row || {}).value || '').trim().toLowerCase(); return ADDRESS.test(v) && v.length <= 254 ? v : ''; };
   const standard = of(home) || String(fallback || '').trim(), own = site ? of(site.id) : '';

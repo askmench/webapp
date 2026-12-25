@@ -12,10 +12,10 @@
   function srPre(p) {
     return '<div class="agnew kspre srpre"><h2 class="sec"><span>' + Hx('SayToBeShared', "To be shared") + '</span></h2>'
       + '<p class="ksn"><b>' + esc(p.title || '#' + p.from) + '</b></p>'
-      + '<p class="ksn">' + Hx('SayACopyOfYourOwnReadableBy47lu', "A copy of your own, readable by {}.", '<b>' + esc(p.to.said) + '</b>') + ' <span class="dim">' + (p.posts === 1 ? Hx('Say1Note43ly', "1 {note}") : Hx('SayNotes6vfv', "{} {notes}", n(p.posts))) + ', ' + Hx('SayCharacters3bxa', "{} characters", n(p.chars)) + '</span></p>'
-      + (p.closed ? '<p class="hint">' + icon('lock') + ' ' + (p.closed === 1 ? Hx('Say1NoteWasWrittenForAFewBySomebodyElseItIsNotY3i5l', "1 {note} was written for a few by somebody else. It is not yours to open, and is left out.") : Hx('SayNotesWereWrittenForAFewBySomebodyElseTheyAre2z50', "{} {notes} were written for a few by somebody else. They are not yours to open, and are left out.", n(p.closed))) + '</p>' : '')
-      + (p.over ? '<p class="err">' + Hx('SayItIsLongerThanOneCopyHoldsMoreNotesAreLeftOu8xfp', "It is longer than one copy holds: {} more {notes} are left out. Share from a later {note} to carry them.", n(p.over)) + '</p>' : '')
-      + (p.context ? '<p class="hint">' + icon('layer-group') + ' ' + Hx('SayTheCopyLeadsToTheOpenContextNotesTheAnswersW25e4', "The copy leads to the {} open {context} {notes} the answers were told.", n(p.open)) + (p.held ? ' ' + Hx('SayMoreAreNotOpenToEveryoneTheyAreNeverShared2wg7', "{} more are not open to everyone: they are never shared.", n(p.held)) : '') + '</p>' : '')
+      + '<p class="ksn">' + Hx('SayACopyOfYourOwnReadableBy47lu', "A copy of your own, readable by {}.", '<b>' + esc(p.to.said) + '</b>') + ' <span class="dim">' + (p.intents === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(p.intents))) + ', ' + Hx('SayCharacters3bxa', "{} characters", n(p.chars)) + '</span></p>'
+      + (p.closed ? '<p class="hint">' + icon('lock') + ' ' + (p.closed === 1 ? Hx('Say1IntentWasWrittenForAFewBySomebodyElseItIsNo1jxp', "1 {intent} was written for a few by somebody else. It is not yours to open, and is left out.") : Hx('SayIntentsWereWrittenForAFewBySomebodyElseTheyA0js8', "{} {intents} were written for a few by somebody else. They are not yours to open, and are left out.", n(p.closed))) + '</p>' : '')
+      + (p.over ? '<p class="err">' + Hx('SayItIsLongerThanOneCopyHoldsMoreIntentsAreLeft8fr3', "It is longer than one copy holds: {} more {intents} are left out. Share from a later {intent} to carry them.", n(p.over)) + '</p>' : '')
+      + (p.context ? '<p class="hint">' + icon('layer-group') + ' ' + Hx('SayTheCopyLeadsToTheOpenContextIntentsTheAnswer6vel', "The copy leads to the {} open {context} {intents} the answers were told.", n(p.open)) + (p.held ? ' ' + Hx('SayMoreAreNotOpenToEveryoneTheyAreNeverShared2wg7', "{} more are not open to everyone: they are never shared.", n(p.held)) : '') + '</p>' : '')
       + (p.wider ? '<p class="err">' + icon('triangle-exclamation') + ' ' + Hx('SaySomeOfThisCanBeReadOnlyByYouOrByAFewTodaySha3axf', "Some of this can be read only by you or by a few today. Sharing makes the copy readable by {}.", esc(p.to.said)) + '</p>' : '')
       + (p.files ? '<p class="hint">' + icon('image') + ' ' + (p.files === 1 ? Hx('SayWithThePhotoOrVideoInIt2ocw', "With the photo or video in it.") : Hx('SayWithThePhotosAndVideosInIt8j62', "With the {} photos and videos in it.", n(p.files))) + (p.unshown ? ' ' + Hx('SayMoreAreLeftOut3ekv', "{} more are left out.", n(p.unshown)) : '') + '</p>'
           + '<div class="srpics">' + p.shows.map(f => (f.kind === 'photo' ? '<img src="' + esc(f.url) + '" alt="" loading="lazy">' : '<span>' + icon(f.kind === 'video' ? 'film' : 'microphone') + '</span>')).join('') + '</div>' : '')
@@ -27,22 +27,22 @@
     const f = sr.form, opt = (v, cur, text) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + text + '</option>';
     return appHead('ShareResults') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (sr.pre ? srPre(sr.pre) : '<form class="agnew srnew" data-srread novalidate><h2 class="sec"><span>' + Hx('SayShareSomething', "Share something") + '</span></h2>'
-        + fl('srfrom', Tx('SayWhatToShare', "What to share"), '<input class="field" id="srfrom" name="from" maxlength="62" autocomplete="off" placeholder="#" value="' + esc(f.from) + '">', Hx('SayTheHashtagOfANoteAnAnswerOrAnyNoteOfAChatOrA2mob', "The #{hashtag} of {a note}: an answer, or any {note} of a chat or a run."))
+        + fl('srfrom', Tx('SayWhatToShare', "What to share"), '<input class="field" id="srfrom" name="from" maxlength="62" autocomplete="off" placeholder="#" value="' + esc(f.from) + '">', Hx('SayTheHashtagOfAnIntentAnAnswerOrAnyIntentOfACh6tdz', "The #{hashtag} of {an intent}: an answer, or any {intent} of a chat or a run."))
         + fl('srscope', W('ShareHowMuch'), '<select class="field" id="srscope" name="scope">' + menuOpts('ShareHowMuch', f.scope) + '</select>')
         + fl('srto', W('ShareWith'), '<select class="field" id="srto" name="to">' + menuPairs('ShareWith').filter(([k]) => k !== 'space' || d.spaces.length).map(([k, name]) => opt(k, f.to, name)).join('') + '</select>')
         + '<div data-srspace' + (f.to === 'space' ? '' : ' hidden') + '>' + fl('srspace', Tx('SayWhichSpace', "Which {space}"), '<select class="field" id="srspace" name="space">' + d.spaces.map(p => opt(p.handle, f.space, esc(p.name))).join('') + '</select>', Hx('SayItsMembersCanReadTheCopy68yg', "Its {members} can read the copy.")) + '</div>'
         + '<div data-srpeople' + (f.to === 'people' ? '' : ' hidden') + '>' + fl('srpeople', Tx('SayTheirHandles6v4w', "Their @{handles}"), '<input class="field" id="srpeople" name="people" autocomplete="off" placeholder="@" value="' + esc(f.people) + '">', Hx('SayUpToWithASpaceBetweenThem81tt', "Up to {}, with a space between them.", n(d.most.people))) + '</div>'
         + '<label class="srck"><input type="checkbox" name="context"' + (f.context ? ' checked' : '') + '> <span>' + Hx('SayWithTheContextBehindIt', "With the {context} behind it") + '</span></label>'
-        + '<p class="hint">' + Hx('SayTheCopyThenLeadsToTheContextNotesTheAnswersW3ciy', "The copy then leads to the {context} {notes} the answers were told, where those are open to everyone. {Context} with a limit on it is never shared.") + '</p>'
+        + '<p class="hint">' + Hx('SayTheCopyThenLeadsToTheContextIntentsTheAnswer9tue', "The copy then leads to the {context} {intents} the answers were told, where those are open to everyone. {Context} with a limit on it is never shared.") + '</p>'
         + '<p class="err" data-msg role="alert">' + esc(sr.said) + '</p><div class="dlgbtns"><button class="btn line"' + (sr.busy ? ' disabled' : '') + '>' + Hx('SaySeeWhatWillBeShared', "See what will be shared") + '</button></div></form>')
       + '<h2 class="sec"><span>' + Hx('SayWhatYouShared', "What you shared") + '</span></h2>'
-      + (d.list.length ? d.list.map(x => '<article class="agc ksd" data-srdoc="' + esc(x.post) + '"><div class="agh"><span class="agi">' + icon(x.link ? 'link' : x.to === 'everyone' ? 'globe' : x.to === 'me' || x.to === 'link' ? 'lock' : 'user-group') + '</span><div class="agn"><a class="u" href="/' + esc(x.post) + '"><b>' + esc(x.title || '#' + x.post) + '</b></a>'
+      + (d.list.length ? d.list.map(x => '<article class="agc ksd" data-srdoc="' + esc(x.intent) + '"><div class="agh"><span class="agi">' + icon(x.link ? 'link' : x.to === 'everyone' ? 'globe' : x.to === 'me' || x.to === 'link' ? 'lock' : 'user-group') + '</span><div class="agn"><a class="u" href="/' + esc(x.intent) + '"><b>' + esc(x.title || '#' + x.intent) + '</b></a>'
           + '<p class="dim ksfrom">' + icon('share-from-square') + ' <span>' + esc(srTo(x)) + (x.context ? ' · ' + Hx('SayWithItsOpenContext2t1w', "with its open {context}") : '') + '</span></p></div></div>'
           + (x.link ? '<div class="agr srlink"><input class="field" readonly aria-label="' + Hx('SayItsLink', "Its link") + '" value="' + esc(srUrl(x.link)) + '"><button type="button" class="btn small" data-srcopy="' + esc(x.link) + '">' + icon('copy') + ' ' + Hx('SayCopyTheLink', "Copy the link") + '</button></div>'
               + '<p class="hint">' + Hx('SayWhoeverHasThisLinkReadsTheCopyWithNoAccountA5a1p', "Whoever has this link reads the copy, with no account, and can keep it as a file. No search engine lists it.") + '</p>' : '')
-          + '<div class="agr srfiles">' + srFiles({ post: x.post }) + ' <button type="button" class="btn small line" data-srlink="' + esc(x.post) + '" data-on="' + (x.link ? '' : '1') + '">' + icon(x.link ? 'xmark' : 'link') + ' ' + (x.link ? Hx('SayTakeTheLinkBack', "Take the link back") : Hx('SayMakeALink', "Make a link")) + '</button></div>'
-          + '<div class="agr aga"><span class="dim">' + (x.origin ? Hx('SayACopyMadeFrom2uz4', "A copy made from {}", '<a class="u" href="/' + esc(x.origin) + '">#' + esc(x.origin) + '</a>') : Hx('SayWhatItWasMadeFromIsGone', "What it was made from is gone")) + '</span><span><button type="button" class="btn small line" data-srremove="' + esc(x.post) + '">' + icon('rotate-left') + ' ' + Hx('SayTakeTheCopyBack', "Take the copy back") + '</button></span></div></article>').join('')
-        : empty(Tx('SayYouHaveSharedNothingYet', "You have shared nothing yet"), Tx('SayPointItAtANoteAboveYouSeeWhatWillBeInTheCopy7ucw', "Point it at {a note} above. You see what will be in the copy, and who will read it, before anything is shared.")))
+          + '<div class="agr srfiles">' + srFiles({ intent: x.intent }) + ' <button type="button" class="btn small line" data-srlink="' + esc(x.intent) + '" data-on="' + (x.link ? '' : '1') + '">' + icon(x.link ? 'xmark' : 'link') + ' ' + (x.link ? Hx('SayTakeTheLinkBack', "Take the link back") : Hx('SayMakeALink', "Make a link")) + '</button></div>'
+          + '<div class="agr aga"><span class="dim">' + (x.origin ? Hx('SayACopyMadeFrom2uz4', "A copy made from {}", '<a class="u" href="/' + esc(x.origin) + '">#' + esc(x.origin) + '</a>') : Hx('SayWhatItWasMadeFromIsGone', "What it was made from is gone")) + '</span><span><button type="button" class="btn small line" data-srremove="' + esc(x.intent) + '">' + icon('rotate-left') + ' ' + Hx('SayTakeTheCopyBack', "Take the copy back") + '</button></span></div></article>').join('')
+        : empty(Tx('SayYouHaveSharedNothingYet', "You have shared nothing yet"), Tx('SayPointItAtAnIntentAboveYouSeeWhatWillBeInTheC5qyh', "Point it at {an intent} above. You see what will be in the copy, and who will read it, before anything is shared.")))
       + '<p class="hint">' + Hx('SayNoAIModelIsAskedAnythingHere9del', "No {AI model} is asked anything here.") + '</p></div>';
   }
   views.shareresults = async () => {
@@ -64,7 +64,7 @@
     e.preventDefault(); if (sr.busy) return;
     if (cp) { const text = srUrl(cp.dataset.srcopy); try { await navigator.clipboard.writeText(text); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(text); } return; }
     if (ln) {      // a link made or taken back: asked once more either way
-      if (ln.disabled) return; ln.disabled = true; const ask = { do: 'link', post: ln.dataset.srlink, on: !!ln.dataset.on };
+      if (ln.disabled) return; ln.disabled = true; const ask = { do: 'link', intent: ln.dataset.srlink, on: !!ln.dataset.on };
       let r = await srSend(ask); if (r.ask) { if (!(await sure(r.ask, ask.on ? Tx('SayMakeTheLink', "Make the link") : Tx('SayTakeItBack', "Take it back")))) { ln.disabled = false; return; } r = await srSend({ ...ask, confirmed: true }); }
       toast(r.ok ? (ask.on ? Tx('SayTheLinkIsMadeCopyItAndSendIt3mmz', "The link is made: copy it and send it") : Tx('SayTakenBackTheLinkOpensNothingNow40qg', "Taken back: the link opens nothing now")) : r.error); return srAgain();
     }
@@ -78,10 +78,10 @@
       sr.pre = null; sr.said = ''; sr.form.from = ''; toast(Tx('SaySharedWith0fms', "Shared with {}", r.to.said)); return srAgain();
     }
     if (rm.disabled) return; rm.disabled = true;
-    const first = await srSend({ do: 'remove', post: rm.dataset.srremove });
+    const first = await srSend({ do: 'remove', intent: rm.dataset.srremove });
     if (!first.ok && !first.ask) { toast(first.error); return srAgain(); }
     if (first.ask && !(await sure(first.ask, Tx('SayTakeItBack', "Take it back")))) { rm.disabled = false; return; }
-    const r = first.ask ? await srSend({ do: 'remove', post: rm.dataset.srremove, confirmed: true }) : first;
+    const r = first.ask ? await srSend({ do: 'remove', intent: rm.dataset.srremove, confirmed: true }) : first;
     toast(r.ok ? Tx('SayTakenBackTheCopyIsRemoved97xz', "Taken back: the copy is removed") : r.error); return srAgain();
   });
   document.addEventListener('submit', async e => {

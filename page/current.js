@@ -30,7 +30,7 @@
       const p = await ask('/api/pulse');
       if (!p) return;
       // What things are called and the menus and lists made of them (LEDGER) carry a mark; the pulse repeats the mark of the
-      // server's reading. They are read again only when the two differ: a post, a reply or a view moves the pulse and leaves
+      // server's reading. They are read again only when the two differ: an intent, a reply or a view moves the pulse and leaves
       // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
       const named = !!p.l && p.l !== LEDGER.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
@@ -49,7 +49,7 @@
         if (SITE.background !== was) $('backdrop').innerHTML = '';
         frame = true;
       }
-      if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; frame = true; }      // signed out elsewhere, or renamed
+      if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; frame = true; }      // signed out elsewhere, or renamed
       if (frame) { chrome(name); backdrop(name === 'home'); }
       if (QUIET.has(name)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
@@ -74,7 +74,7 @@
   window.addEventListener('pageshow', async e => {
     if (!e.persisted) return;
     const me = await ask('/api/me');
-    if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; render(); }
+    if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; render(); }
   });
   function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
@@ -91,6 +91,6 @@
       if (href.startsWith('/') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
       return;
     }
-    const post = e.target.closest('[data-go]');
-    if (post && !window.getSelection().toString()) { if (post.dataset.start && !e.target.closest('video, button')) return focusOpen(post.dataset.start); go(post.dataset.go); }      // a home page's post that starts a walk opens the walk
+    const intent = e.target.closest('[data-go]');
+    if (intent && !window.getSelection().toString()) { if (intent.dataset.start && !e.target.closest('video, button')) return focusOpen(intent.dataset.start); go(intent.dataset.go); }      // a home page's intent that starts a walk opens the walk
   });

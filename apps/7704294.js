@@ -1,6 +1,6 @@
 // App 7704294 on mench.com: Genie AI (@GenieAI).
-/* Genie AI: "We need another app called Genie AI, and that Genie AI basically would be a portal, similar to how you see a
-   user interface for ChatGPT or Claude ... Genie AI would be giving information on the properties and the reservations to the
+/* Genie AI: "We need another app called Genie AI, and that Genie AI basically would be a portal, similar to how you see an
+   entity interface for ChatGPT or Claude ... Genie AI would be giving information on the properties and the reservations to the
    guest and assisting them with their reservation as a hospitality assistant ... Every time an inbound message comes, we want
    to scan that to see what the intent is and if we can match it to one of the skills ... If it does, then we map that,
    suggest that, and go through the responding process if we have high confidence. If we don't, then we leave it as pending
@@ -13,20 +13,20 @@
    (apps/7704290.js), numbered. It answers with the guest's intent, the one skill that answers it or none, the reply
    written from that skill and the facts alone, and how sure it is. Nothing here has a table of its own:
 
-       the reading      a post by the version that read, kept as every use of an AI is (ai.js aside), with what it took.
+       the reading      an intent by the version that read, kept as every use of an AI is (ai.js aside), with what it took.
                         Its words are the reply. It references @GenieAsked with the message read, @GenieIntent with the
                         intent, @GenieSkillUsed with the skill's hashtag, @GenieConfidence with the number, the property
-                        and the stay, and @GenieAI with where it belongs: chat:<key> or thread:<the conversation's post>
+                        and the stay, and @GenieAI with where it belongs: chat:<key> or thread:<the conversation's intent>
        the chat         a member asks as a guest would, about a property and a stay they choose: each turn is a reading
                         limited to them, and the turns that share a key are one chat
        a guest's        when a connection writes a message from a guest of a property Genie is on for (the import says so:
        message          onInbound), it is read once the guest has stopped writing, where the newest message of the
                         conversation is theirs, where it arrived now and not with an import of old ones, and where the
                         connection's member has the feature on. The reading is limited as the conversation is
-       where it stands  a link of the hidden type @ConversationAside from the reading to the conversation's first post,
+       where it stands  a link of the hidden type @ConversationAside from the reading to the conversation's first intent,
                         written by a member who reads it: genie:read:<message> (it waits for a person), genie:sent,
                         genie:auto (Genie AI sent it) or genie:dismissed. The newest stands. Only links written by who
-                        reads the conversation count: nobody else's post is taken for a reading
+                        reads the conversation count: nobody else's intent is taken for a reading
        sent by itself   only where whoever runs the space switched that on (a link of the type @GenieAutoReply from
                         them to the space, its value how sure Genie AI must be), where a skill answered, nothing is
                         left for a person, and it is at least that sure. It goes out as a person's answer does, through
@@ -37,7 +37,7 @@
 const often = require('../often');
 const ledgerOrder = require('../ledgerorder');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({
   AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'space, a placeholder', lists: { turns: 'guest?, who?, time?, words' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
   TellGenieAboutAStay: { needs: 'property, facts of the property, stay, facts of the stay, no booking, far off', may: 'over, today' },
@@ -120,7 +120,7 @@ function readAnswer(raw, byNumber) {
 }
 // what a reading says where it has nothing to send
 const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The {skill} {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheSpaceAnswersThis0abw', "No {skill} of the {space} answers this.");
-// the words of a reading's post: what follows its title, without the lines that only reference
+// the words of a reading's intent: what follows its title, without the lines that only reference
 const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(1).filter(l => !REF_LINE.test(l)).join('\n').replace(/[​⁠]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 // may Genie AI send this reading by itself? `auto`: { on, sure } of its space
 const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.person && r.confidence >= Math.max(SURE.least, N(auto.sure) || SURE.usual);
@@ -129,24 +129,24 @@ const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.per
 module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins = new Set(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = QUIET }) => {
   const Say = pub.Say;
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
-  // the users this app writes by, found by the handles they were born with, with the handle each has today
-  const users = () => made('the sources of Genie AI', async () => {
+  // the entities this app writes by, found by the handles they were born with, with the handle each has today
+  const entities = () => made('the entities of Genie AI', async () => {
     const at = await born.idsOf(q, Object.values(BORN)), out = { ready: false };
     for (const [k, h] of Object.entries(BORN)) out[k] = N(at[h.toLowerCase()]) || 0;
-    const rows = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.keys(BORN).map(k => out[k]).filter(Boolean)]);
+    const rows = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [Object.keys(BORN).map(k => out[k]).filter(Boolean)]);
     out.handle = k => (rows.find(r => N(r.id) === out[k]) || {}).handle || '';
     out.ready = Object.keys(BORN).every(k => out[k] || k === 'tells');      // (what else it may tell came later: the app works on a ledger that does not hold @GenieTells yet)
     return out;
   });
-  const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
+  const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
   /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the space (apps/7704290.js spacesOf);
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: chat:<key>
-     or thread:<post>; `limits`: the lines that keep the reading to its readers. { reading: { tag, id, by }, intent, skill,
+     or thread:<intent>; `limits`: the lines that keep the reading to its readers. { reading: { tag, id, by }, intent, skill,
      confidence, reply, person } or { none: why } where nobody reads for this member. */
   async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
-    const U = await users();
+    const U = await entities();
     if (!U.ready) return { none: 'ready' };
     const listingId = facts && facts.listing ? facts.listing.id : 0, all = (await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every);
     const words = String(asked || '').trim().slice(0, MOST.ask), lead = askFor({ facts, turns, asked: words, skills: '' }).text.length;
@@ -168,42 +168,42 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return { reading: { tag: made.hashtag, id: made.id, by: made.by, app: made.app, model: made.model }, intent: found.intent, skill: usable() ? { tag: found.skill.hashtag, name: found.skill.name } : null, confidence: usable() ? found.confidence : 0,
       reply: usable() ? found.reply : '', note: usable() ? '' : made.text, person: found.person, skills: all.length };
   }
-  // Readings as they are kept, read back: Map(post id → { tag, time, by, asked, intent, skill, confidence, reply, where, listing?, stay? })
+  // Readings as they are kept, read back: Map(intent id → { tag, time, by, asked, intent, skill, confidence, reply, where, listing?, stay? })
   async function readingsOf(ids) {
-    const U = await users(), out = new Map();
+    const U = await entities(), out = new Map();
     if (!ids.length || !U.ready) return out;
-    for (const p of await q(`SELECT p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids]))
+    for (const p of await q(`SELECT p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids]))
       out.set(N(p.id), { tag: p.hashtag, time: p.time, by: { handle: p.handle, name: p.name }, asked: '', intent: '', skill: '', confidence: 0, reply: replyOf(p.body), where: '' });
     const fields = new Map([[U.asked, 'asked'], [U.intent, 'intent'], [U.skill, 'skill'], [U.sure, 'confidence'], [U.app, 'where']]);
-    for (const l of await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND type = $3 AND user_out IS NULL AND post_out IS NULL AND value IS NOT NULL ORDER BY id`, [[...out.keys()], [...fields.keys()], MENTION])) {
-      const r = out.get(N(l.post_in)), k = fields.get(N(l.user_in)), v = String(l.value).replace(/[​⁠]/g, '');
+    for (const l of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND type = $3 AND entity_out IS NULL AND intent_out IS NULL AND value IS NOT NULL ORDER BY id`, [[...out.keys()], [...fields.keys()], MENTION])) {
+      const r = out.get(N(l.intent_in)), k = fields.get(N(l.entity_in)), v = String(l.value).replace(/[​⁠]/g, '');
       if (r) r[k] = k === 'confidence' ? Math.max(0, Math.min(100, N(v) || 0)) : v;
     }
     // each skill by its name today
     const tags = [...new Set([...out.values()].map(r => r.skill).filter(Boolean))];
-    const named = new Map((tags.length ? await q(`SELECT hashtag, body FROM mench.posts WHERE lower(hashtag) = ANY($1) AND body IS NOT NULL`, [tags.map(t => t.toLowerCase())]) : []).map(s => [s.hashtag.toLowerCase(), one(String(s.body).split('\n')[0], 160)]));
+    const named = new Map((tags.length ? await q(`SELECT hashtag, body FROM mench.intents WHERE lower(hashtag) = ANY($1) AND body IS NOT NULL`, [tags.map(t => t.toLowerCase())]) : []).map(s => [s.hashtag.toLowerCase(), one(String(s.body).split('\n')[0], 160)]));
     for (const r of out.values()) r.skill = r.skill ? { tag: r.skill, name: named.get(r.skill.toLowerCase()) || '#' + r.skill } : null;
     return out;
   }
 
   /* ---------- a space's switch: does Genie AI send by itself, and how sure must it be ---------- */
   async function autoOf(p) {
-    const U = await users();
+    const U = await entities();
     if (!U.auto || !p) return { on: false, sure: SURE.usual };
-    const [l] = await q(`SELECT value FROM mench.links WHERE type = $1 AND user_out = $2 AND creator = ANY($3::bigint[]) AND user_in = creator AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [U.auto, p.id, [...p.runners]]);
+    const [l] = await q(`SELECT value FROM mench.links WHERE type = $1 AND entity_out = $2 AND creator = ANY($3::bigint[]) AND entity_in = creator AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [U.auto, p.id, [...p.runners]]);
     const v = l ? String(l.value || '') : '', sure = /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0;
     return { on: !!sure, sure: sure || SURE.usual };
   }
   async function setAuto(site, me, body = {}) {
     person(me);
-    const U = await users(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
+    const U = await entities(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether {Genie AI} answers by itself", p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure {Genie AI} must be is a number from {} to 100", SURE.least));
     if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having {Genie AI} answer {guests} by itself has to be confirmed"));
-    await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $4, p_value => $5)`, [site.id, me.id, U.auto, p.id, on ? String(sure) : 'off']);
+    await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $4, p_value => $5)`, [site.id, me.id, U.auto, p.id, on ? String(sure) : 'off']);
     log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
@@ -215,11 +215,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
      field is of (near:Listings), or off. The newest word of whoever runs the space stands. */
   const toldKept = new Map();                                   // space → { at, list }: read for every message, so kept half a minute
   async function tellsOf(p) {
-    const U = await users(), out = new Map();
+    const U = await entities(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
-    for (const l of await q(`SELECT DISTINCT ON (l.user_in) l.user_in, l.value FROM mench.links l WHERE l.type = $1 AND l.user_out = $2 AND l.creator = ANY($3::bigint[]) AND l.user_in IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.user_in, l.id DESC`, [U.tells, p.id, [...p.runners]])) {
+    for (const l of await q(`SELECT DISTINCT ON (l.entity_in) l.entity_in, l.value FROM mench.links l WHERE l.type = $1 AND l.entity_out = $2 AND l.creator = ANY($3::bigint[]) AND l.entity_in IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.entity_in, l.id DESC`, [U.tells, p.id, [...p.runners]])) {
       const m = /^(anyone|confirmed|near):(Listings|Reservations)$/.exec(String(l.value || ''));
-      if (m) out.set(N(l.user_in), { tier: m[1], of: m[2] });
+      if (m) out.set(N(l.entity_in), { tier: m[1], of: m[2] });
     }
     return out;
   }
@@ -228,7 +228,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!p) return [];
     const had = toldKept.get(p.id);
     if (had && now() - had.at < 30000) return had.list;
-    const t = await tellsOf(p), names = new Map((t.size ? await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [[...t.keys()]]) : []).map(r => [N(r.id), r.name]));
+    const t = await tellsOf(p), names = new Map((t.size ? await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...t.keys()]]) : []).map(r => [N(r.id), r.name]));
     const list = [...t].map(([id, v]) => ({ id, name: names.get(id) || '', tier: v.tier, of: v.of })).filter(x => x.name);
     if (toldKept.size > 200) toldKept.clear();
     toldKept.set(p.id, { at: now(), list });
@@ -238,10 +238,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function customOf(site, me, p) {
     const all = await pms.customFields(site, me, '').catch(e => { if (e instanceof Say) return null; throw e; });
     if (!all || !Array.isArray(all.kinds)) return [];
-    const mine = new Set((await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...p.conns]])).map(r => String(r.handle).toLowerCase())), out = [];
-    for (const k of all.kinds) for (const u of k.users || []) {
+    const mine = new Set((await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...p.conns]])).map(r => String(r.handle).toLowerCase())), out = [];
+    for (const k of all.kinds) for (const u of k.entities || []) {
       const here = (u.fields || []).filter(f => mine.has(String(f.connection || '').toLowerCase()));
-      if (here.length && u.user && (k.of === 'Listings' || k.of === 'Reservations')) out.push({ id: N(u.user.id), handle: u.user.handle, name: u.user.name || u.user.handle, of: k.of, values: here.reduce((sum, f) => sum + (N(f.values) || 0), 0) });
+      if (here.length && u.entity && (k.of === 'Listings' || k.of === 'Reservations')) out.push({ id: N(u.entity.id), handle: u.entity.handle, name: u.entity.name || u.entity.handle, of: k.of, values: here.reduce((sum, f) => sum + (N(f.values) || 0), 0) });
     }
     return out;
   }
@@ -254,12 +254,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
-    return { ok: true, can: !!p.runs, ready: !!(await users()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
+    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
   }
-  // POST { do: 'tell', space, field: its user's handle, tier: anyone | confirmed | near | off, confirmed }
+  // POST { do: 'tell', space, field: its entity's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {
     person(me);
-    const U = await users(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
+    const U = await entities(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
     if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what {Genie AI} tells {a guest}", p.name));
@@ -267,7 +267,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
     if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose {a custom field} of this {space}'s {connections}"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
-    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
+    await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
     toldKept.delete(p.id);
     log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in space ' + p.id);
     return { ok: true, field: f.handle, tier };
@@ -276,22 +276,22 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   /* ---------- the chat ---------- */
   // the turns of the member's chats: every reading kept to them that says chat:<key>, oldest first
   async function chatRows(me, key = '') {
-    const U = await users();
+    const U = await entities();
     if (!U.ready) return [];
-    return q(`SELECT l.post_in AS id, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value ${key ? '= $4' : `LIKE 'chat:%'`}
-        AND EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = l.post_in AND o.type = $3 AND o.user_in = $${key ? 5 : 4} AND o.user_out IS NULL AND o.post_out IS NULL)
-      ORDER BY l.post_in DESC LIMIT ${key ? 60 : 600}`, key ? [U.app, MENTION, ONLY, 'chat:' + key, me.id] : [U.app, MENTION, ONLY, me.id]);
+    return q(`SELECT l.intent_in AS id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ${key ? '= $4' : `LIKE 'chat:%'`}
+        AND EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = $${key ? 5 : 4} AND o.entity_out IS NULL AND o.intent_out IS NULL)
+      ORDER BY l.intent_in DESC LIMIT ${key ? 60 : 600}`, key ? [U.app, MENTION, ONLY, 'chat:' + key, me.id] : [U.app, MENTION, ONLY, me.id]);
   }
   const keyOf = v => (/^chat:([a-f0-9]{12})$/.exec(String(v || '')) || [])[1] || '';
-  // what a turn's post names besides: the property and the stay it was asked about (handles)
-  async function contextOf(postId) {
-    const rows = await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [postId, MENTION]);
+  // what a turn's intent names besides: the property and the stay it was asked about (handles)
+  async function contextOf(intentId) {
+    const rows = await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [intentId, MENTION]);
     return { listing: (rows.find(r => r.name === 'Listing') || {}).handle || '', stay: (rows.find(r => r.name === 'Reservation') || {}).handle || '' };
   }
   // GET /api/genieai: the spaces, the chosen one's properties, who reads for the member, the switch, their chats, one chat opened, and what waits for a person
   async function page(me, query = {}) {
     if (!me) return { signin: true };
-    const U = await users();
+    const U = await entities();
     if (!U.ready) return { ok: true, ready: false };
     const spaces = await skills.spacesOf(me), want = String(query.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0] || null;
     const by = await ai.featureBy(me, BORN.feature, true), out = { ok: true, ready: true, reader: by, spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs })), space: p ? p.handle : '' };
@@ -350,20 +350,20 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   /* ---------- a guest's message, as a connection writes it ---------- */
   // who may say where a reading stands: who reads the conversation's connection (apps/3541686.js writersOf)
   const writersOf = (me, p, source) => [...new Set([me.id, ...[...admins].map(N), ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
-  const stand = async (site, by, readingId, head, state, message) => q(`SELECT mench.append($1, $2, $3, p_post_in => $4, p_post_out => $5, p_value => $6)`, [site.id, by, (await users()).aside, readingId, head, 'genie:' + state + ':' + message]);
-  // where the conversations stand: Map(first post → { reading, state, message }), the newest word of who may say
+  const stand = async (site, by, readingId, head, state, message) => q(`SELECT mench.append($1, $2, $3, p_intent_in => $4, p_intent_out => $5, p_value => $6)`, [site.id, by, (await entities()).aside, readingId, head, 'genie:' + state + ':' + message]);
+  // where the conversations stand: Map(first intent → { reading, state, message }), the newest word of who may say
   async function standing(heads, who) {
-    const U = await users(), out = new Map();
+    const U = await entities(), out = new Map();
     if (!heads.length || !U.aside) return out;
-    for (const l of await q(`SELECT DISTINCT ON (l.post_out) l.post_out, l.post_in, l.value FROM mench.links l WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.value LIKE 'genie:%' AND l.creator = ANY($3::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_out, l.id DESC`, [U.aside, heads, who])) {
-      const m = /^genie:(read|sent|auto|dismissed):(\d+)$/.exec(String(l.value)); if (m) out.set(N(l.post_out), { reading: N(l.post_in), state: m[1], message: N(m[2]) });
+    for (const l of await q(`SELECT DISTINCT ON (l.intent_out) l.intent_out, l.intent_in, l.value FROM mench.links l WHERE l.type = $1 AND l.intent_out = ANY($2::bigint[]) AND l.value LIKE 'genie:%' AND l.creator = ANY($3::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.intent_out, l.id DESC`, [U.aside, heads, who])) {
+      const m = /^genie:(read|sent|auto|dismissed):(\d+)$/.exec(String(l.value)); if (m) out.set(N(l.intent_out), { reading: N(l.intent_in), state: m[1], message: N(m[2]) });
     }
     return out;
   }
   const waitingTimers = new Map();
-  // the import's word of a message from a guest (apps/3900164.pmsimport.js onInbound): { conn, site, born, head, post, at, newest }
+  // the import's word of a message from a guest (apps/3900164.pmsimport.js onInbound): { conn, site, born, head, intent, at, newest }
   function heard(e) {
-    if (!e || e.born !== 'Conversations' || !e.newest || !e.head || !e.post) return;
+    if (!e || e.born !== 'Conversations' || !e.newest || !e.head || !e.intent) return;
     if (N(e.at) * 1000 < now() - FRESH * 1000) return;            // brought in with older ones: history, not a message to answer
     const key = N(e.head), had = waitingTimers.get(key);
     if (had) cancel(had);
@@ -381,7 +381,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!r || !r.conn) return 'gone';
     const me = await withHandle({ id: N(r.conn.creator) }), site = r.own || { id: N(e.site) };
     if (!me.handle || !(await ai.featureBy(me, BORN.feature))) return 'off';
-    const [head] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1 AND body IS NOT NULL`, [N(e.head)]);
+    const [head] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1 AND body IS NOT NULL`, [N(e.head)]);
     if (!head) return 'gone';
     inbox.forget(me);
     const ix = await inbox.index(me).catch(() => null);
@@ -392,32 +392,32 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!said.length || said[said.length - 1].way !== 'in') return 'answered';
     let from = said.length - 1; while (from > 0 && said[from - 1].way === 'in') from--;
     const asked = said.slice(from).map(m => String(m.text || '').trim()).filter(Boolean).join('\n'), last = said[said.length - 1];
-    const [lastPost] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [last.tag]);
-    if (!asked || !lastPost) return 'empty';
+    const [lastIntent] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [last.tag]);
+    if (!asked || !lastIntent) return 'empty';
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || spaces.find(x => x.conns.has(N(r.conn.id)));
     if (!p) return 'no space';
     const who = writersOf(me, p, { creator: r.conn.creator }), was = (await standing([N(e.head)], who)).get(N(e.head));
-    if (was && was.message === N(lastPost.id)) return 'read';     // this message was read already
+    if (was && was.message === N(lastIntent.id)) return 'read';     // this message was read already
     const about = th.about || [], lh = (about.find(a => a.kind === 'Listing') || {}).handle || '', sh = (about.find(a => a.kind === 'Reservation') || {}).handle || '';
     const also = await tellsFor(p);
     const facts = await portfolio.genieFacts(me, { listing: sh ? '' : lh, reservation: sh, tells: also }).then(f => f && !f.listing && lh ? portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: also }) : f);
     if (!facts) return 'reading';                                 // the listings are still being read after a start: the next message is read
     if (!facts.listing) return 'no property';                     // Genie AI answers about a property it is on for, and this one is not known
     if (!facts.listing.live) return 'not on';
-    const limits = (await q(`SELECT u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [N(e.head), ONLY])).map(x => ';@' + x.handle);
-    if (!limits.length) return 'open';                            // a conversation is never read into a post anyone could open
+    const limits = (await q(`SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [N(e.head), ONLY])).map(x => ';@' + x.handle);
+    if (!limits.length) return 'open';                            // a conversation is never read into an intent anyone could open
     const turns = said.slice(Math.max(0, from - MOST.turns), from).map(m => ({ way: m.way === 'in' ? 'in' : 'out', who: m.way === 'in' ? m.who : '', text: m.text, time: m.time }));
     let got; try { got = await reading(site, me, { p, facts, turns, asked, where: 'thread:' + N(e.head), limits }); }
     catch (err) { if (!(err instanceof Say)) throw err; log('[genie] a guest\'s message was not read for member ' + me.id + ': ' + String(err.message).slice(0, 160)); return 'refused'; }
     if (got.none) return got.none;
-    await stand(site, me.id, got.reading.id, N(e.head), 'read', N(lastPost.id));
+    await stand(site, me.id, got.reading.id, N(e.head), 'read', N(lastIntent.id));
     log('[genie] read a guest\'s message of connection ' + r.conn.id + ' as #' + got.reading.tag + ': ' + (got.skill ? 'a skill fits, ' + got.confidence + ' sure' : 'no skill fits'));
     // sent by itself, where whoever runs the space said so and it is sure enough
     const auto = await autoOf(p);
     if (sends(got, auto)) {
-      const [by] = await q(`SELECT id FROM mench.users WHERE handle = $1`, [got.reading.by.handle]);
+      const [by] = await q(`SELECT id FROM mench.entities WHERE handle = $1`, [got.reading.by.handle]);
       const done = by ? await messaging.genieSend(me, head.hashtag, { text: got.reply, by: N(by.id), who: Sx('SayGenieAI0iz1', "{Genie AI} ({})", got.reading.model) }) : { ok: false, why: Sx('SayItsWriterWasNotFound0yd8', "its writer was not found") };
-      if (done.ok) await stand(site, me.id, got.reading.id, N(e.head), 'auto', N(lastPost.id));
+      if (done.ok) await stand(site, me.id, got.reading.id, N(e.head), 'auto', N(lastIntent.id));
       else log('[genie] #' + got.reading.tag + ' was not sent by itself: ' + String(done.why).slice(0, 160));
     }
     inbox.forget(); moved();
@@ -430,25 +430,25 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const mine = new Set(ix.sources.filter(s => p.conns.has(N(s.id))).map(s => N(s.id))), open = ix.rows.filter(r => r.kind === 'Conversations' && !r.done && !r.snoozed && mine.has(r.source));
     if (!open.length) return [];
     const who = writersOf(me, p, null).concat(ix.sources.map(s => N(s.creator)));
-    const at = await standing(open.map(r => r.post), [...new Set(who)]), live = open.filter(r => { const s = at.get(r.post); return s && s.state === 'read' && s.message === r.tail; }).slice(0, 60);
+    const at = await standing(open.map(r => r.intent), [...new Set(who)]), live = open.filter(r => { const s = at.get(r.intent); return s && s.state === 'read' && s.message === r.tail; }).slice(0, 60);
     if (!live.length) return [];
-    const kept = await readingsOf(live.map(r => at.get(r.post).reading)), heads = new Map((await q(`SELECT id, hashtag, body FROM mench.posts WHERE id = ANY($1::bigint[])`, [live.map(r => r.post)])).map(x => [N(x.id), x]));
-    return live.map(r => { const k = kept.get(at.get(r.post).reading), h = heads.get(r.post), l = r.listing ? (ix.listings || new Map()).get(r.listing) : null;
+    const kept = await readingsOf(live.map(r => at.get(r.intent).reading)), heads = new Map((await q(`SELECT id, hashtag, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [live.map(r => r.intent)])).map(x => [N(x.id), x]));
+    return live.map(r => { const k = kept.get(at.get(r.intent).reading), h = heads.get(r.intent), l = r.listing ? (ix.listings || new Map()).get(r.listing) : null;
       return k && h ? { reading: k.tag, thread: h.hashtag, title: one(String(h.body || '').split('\n')[0], 120), listing: l ? l.name : '', time: r.last ? new Date(r.last * 1000).toISOString() : null, asked: k.asked, intent: k.intent, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, by: k.by } : null; }).filter(Boolean);
   }
   // a reading the member may act on: the reading, its conversation and where it stands
   async function mine(me, tag) {
-    const [post] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [String(tag || '').replace(/^#/, '').slice(0, 60)]);
-    const k = post ? (await readingsOf([N(post.id)])).get(N(post.id)) : null, m = k ? /^thread:(\d+)$/.exec(k.where) : null;
+    const [intent] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [String(tag || '').replace(/^#/, '').slice(0, 60)]);
+    const k = intent ? (await readingsOf([N(intent.id)])).get(N(intent.id)) : null, m = k ? /^thread:(\d+)$/.exec(k.where) : null;
     if (!m) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
-    const [head] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [N(m[1])]);
+    const [head] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [N(m[1])]);
     inbox.forget(me);
     const f = head ? await inbox.found(me, head.hashtag) : null;
     if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([N(m[1])], writersOf(me, p, f.source))).get(N(m[1]));
-    if (!st || st.reading !== N(post.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
-    return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(post.id) };
+    if (!st || st.reading !== N(intent.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
+    return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(intent.id) };
   }
   // POST { do: 'send', reading, text }: a person sends Genie AI's answer, as it is or changed, as their own; { do: 'dismiss', reading }
   async function act(site, me, body = {}) {
@@ -483,15 +483,15 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const f = me ? await inbox.found(me, String(tag || '').replace(/^#/, '')).catch(() => null) : null;
     if (!f || f.row.kind !== 'Conversations') return null;
     // most conversations were never read by Genie AI: that is asked first, and nothing else is read for them
-    const U = await users();
-    if (!U.aside || !(await q(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.value LIKE 'genie:%' AND l.user_in IS NULL AND l.user_out IS NULL LIMIT 1`, [U.aside, f.row.post])).length) return null;
+    const U = await entities();
+    if (!U.aside || !(await q(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.intent_out = $2 AND l.value LIKE 'genie:%' AND l.entity_in IS NULL AND l.entity_out IS NULL LIMIT 1`, [U.aside, f.row.intent])).length) return null;
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
-    const st = (await standing([f.row.post], writersOf(me, p, f.source))).get(f.row.post);
+    const st = (await standing([f.row.intent], writersOf(me, p, f.source))).get(f.row.intent);
     if (!st) return null;
     const k = (await readingsOf([st.reading])).get(st.reading);
     return k ? { reading: k.tag, state: st.state, current: st.message === f.row.tail, intent: k.intent, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
   }
 
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, users };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, entities };
 };
 Object.assign(module.exports, { BORN, MOST, SURE, FRESH, catalogue, relevance, factsText, askFor, readAnswer, replyOf, sends });

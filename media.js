@@ -1,14 +1,14 @@
 'use strict';
 // Photos and videos. A member sends a file; it is checked for what it really is, stripped of what a camera wrote into it,
-// named by the SHA-256 of its bytes, and kept in an S3 bucket. The server then writes a user on the ledger that stands for
-// the file (server.js, fileUser), and posts reference that user. The name is the file's own hash, so the same bytes are
-// always the same file and the same user, and anyone can check that a file is the one its user says it is.
+// named by the SHA-256 of its bytes, and kept in an S3 bucket. The server then writes an entity on the ledger that stands for
+// the file (server.js, fileEntity), and intents reference that entity. The name is the file's own hash, so the same bytes are
+// always the same file and the same entity, and anyone can check that a file is the one its entity says it is.
 //
 // Credentials, bucket and region come from the AWS connection the home site uses (server.js hands them in): nothing is
 // read from the server's settings, and nothing here logs a key.
 //   MEDIA_PREFIX   the folder inside it (default "m/")
 //   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
@@ -19,7 +19,7 @@ const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: 
 // served as sound.
 const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
 // The file of an import (apps/7663199.js): what another AI service exported for its member, a .zip or a .json. Taken only
-// where the sender says that is what it is (takeData), kept only sealed, and never shown in a post: nothing that takes a
+// where the sender says that is what it is (takeData), kept only sealed, and never shown in an intent: nothing that takes a
 // photo or a video takes one of these.
 const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/json'] };
 const kindOf = ext => KINDS[ext] || DATA[ext];
@@ -194,14 +194,14 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     const put = acl => client().send(new PutObjectCommand({ Bucket: at().bucket, Key, Body: fs.createReadStream(tmp), ContentLength: size, ContentType: type, CacheControl: 'public, max-age=31536000, immutable', ...(acl ? { ACL: 'public-read' } : {}) }));
     try { await put(true); } catch (e) { if (!/AccessControlListNotSupported|InvalidBucketAclWithObjectOwnership|AccessDenied/.test(e.name + ' ' + e.Code)) throw e; await put(false); }      // a bucket that has switched its ACLs off opens its files by its policy, or not at all
   }
-  // Does the bucket hand this file to anyone who asks? If it does, the post holds the bucket's own address. If not, the
-  // post holds an address on the site, which sends each reader on to the file with a pass good for an hour.
+  // Does the bucket hand this file to anyone who asks? If it does, the intent holds the bucket's own address. If not, the
+  // intent holds an address on the site, which sends each reader on to the file with a pass good for an hour.
   async function isOpen(name) {
     if (dir) return false;
     if (opened() !== null) return opened();
     const now = at();
     try { const r = await fetch(publicUrl(name), { method: 'HEAD' }); open = r.status === 200; openOf = now.bucket + '\n' + now.region; } catch (e) { return false; }
-    log('[media] the bucket ' + (open ? 'hands its files to everyone: posts hold its addresses' : 'keeps its files closed: posts hold addresses on the site, which pass each reader on'));
+    log('[media] the bucket ' + (open ? 'hands its files to everyone: intents hold its addresses' : 'keeps its files closed: intents hold addresses on the site, which pass each reader on'));
     return open;
   }
 
@@ -222,7 +222,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   }
   // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
-  // read a post that shows it.
+  // read an intent that shows it.
   async function takeSealed(req, base, sealing, voice) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base, sealing);
@@ -318,7 +318,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: at().bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
   }
 
-  // The bytes of a file, by the address a user that stands for it holds: for an AI that is shown what a post shows. A file
+  // The bytes of a file, by the address an entity that stands for it holds: for an AI that is shown what an intent shows. A file
   // kept here is read from where it is kept (a local folder, or the bucket with the server's own key); any other address
   // is read from the web. Nothing larger than `most` bytes is read: such a file answers { big: true } and its size.
   async function read(url, most) {
@@ -405,7 +405,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  // where the bucket's files are read from ('' where there is none): an address in a note that begins so is Mench's own
+  // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
   return { get on() { return isOn(); }, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

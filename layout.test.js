@@ -1,8 +1,8 @@
-// The layout of the repository holds: "only create files on the server that are named after the ID of the user that is
+// The layout of the repository holds: "only create files on the server that are named after the ID of the entity that is
 // corresponding to that file's app ... If the file did not match an app with a specific ID, then you're just going to
 // have it as a standard filename." Run: node layout.test.js
 //
-//   apps/     a file that is one app's own, named by the id of the app's user on mench.com (apps/README.md)
+//   apps/     a file that is one app's own, named by the id of the app's entity on mench.com (apps/README.md)
 //   page/     the parts of the page every app shares; page/order.json lists every part, these and each app's own
 //   the root  the server's shared modules, each under a name of its own and named in AGENTS.md
 //
@@ -24,7 +24,7 @@ const apps = ls('apps').filter(f => f !== 'README.md');
 
 test('every file of apps/ is named by the id of its app', () => {
   const odd = apps.filter(f => !APP_FILE.test(f));
-  assert.deepStrictEqual(odd, [], 'a file of apps/ begins with the id of its app\'s user, then says which part of the app it is (apps/README.md): ' + odd.join(', '));
+  assert.deepStrictEqual(odd, [], 'a file of apps/ begins with the id of its app\'s entity, then says which part of the app it is (apps/README.md): ' + odd.join(', '));
 });
 
 test('every file of apps/ is in the index, and the index names no file that is not there', () => {

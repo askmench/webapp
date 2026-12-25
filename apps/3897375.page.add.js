@@ -1,4 +1,4 @@
-  /* The box that adds a task is written in the way a post is: the title on the first line, more lines as they come (the
+  /* The box that adds a task is written in the way an intent is: the title on the first line, more lines as they come (the
      box grows with them), @ for the people on it and # for its steps. Under it stands what can be chosen instead of written:
      the space it goes in, the people it is given to, when it is due and whether it is private.
 
@@ -84,13 +84,13 @@
     const near = t.sign === '@'
       ? (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && hit(u.handle, u.name)).map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover, note: ws.name }))
       : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: Tx('SayATaskOfYours4bbj', "{a task} of yours") }));
-    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindANoteOrATaskItBecomesAStepOfThisOn34n4', "Type to find {a note} or {a task}: it becomes {a step} of this one. {A hashtag} nobody has yet starts a new {task}."));
+    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindAnIntentOrATaskItBecomesAStepOfThi7k3q', "Type to find {an intent} or {a task}: it becomes {a step} of this one. {A hashtag} nobody has yet starts a new {task}."));
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* what is close by, this time */ }
     const now = $('tadd') && trigger($('tadd'));
     if (mine !== tsg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
     const seen = new Set(near.map(i => i.name.toLowerCase())), all = [...near, ...items.filter(i => !seen.has(i.name.toLowerCase()))].slice(0, 8);
     const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !all.some(i => i.name.toLowerCase() === q);
-    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the {task} starts it as {a step}: {a task} of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name."));
+    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the {task} starts it as {a step}: {a task} of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoIntentByThatName192g', "No {intent} by that name."));
   }
   const taskSugSoon = ta => { clearTimeout(tsg.timer); tsg.timer = setTimeout(() => taskSug(ta), 110); };
   function taskSugPick(k) {
@@ -139,7 +139,7 @@
       const now = [...box.querySelectorAll('[data-tpick][aria-pressed="true"]')].map(b => b.dataset.tpick), one = pickB.dataset.tpick;
       const picks = multi ? (now.includes(one) ? now.filter(x => x !== one) : [...now, one]) : [one];
       box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      const r = await post('/api/step', { root: tag, post: tag, picks }).catch(() => null);
+      const r = await post('/api/step', { root: tag, intent: tag, picks }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
       toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the {connector} for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
       return taskOpen(tag);
@@ -175,8 +175,8 @@
     if (nw) return newSpace();
     const ed = e.target.closest('[data-tedit]');
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
-    const we = e.target.closest('[data-twsedit]');      // a space is a user: its name and its picture are changed where any user's are
-    if (we) { e.preventDefault(); return act('editUser', { k: 'user', user: we.dataset.twsedit, own: true }); }
+    const we = e.target.closest('[data-twsedit]');      // a space is an entity: its name and its picture are changed where any entity's are
+    if (we) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: we.dataset.twsedit, own: true }); }
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
@@ -195,7 +195,7 @@
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
       // what was chosen is written under its words: whoever it is given to with _@, and its writer with =@ (never as the admin of
-      // their own note)
+      // their own intent)
       const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '_@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
         due: tk.add.due || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: tk.add.priv }).catch(() => null);
       delete f.dataset.busy;
@@ -206,7 +206,7 @@
       toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
       return;
     }
-    if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) a post or a task there already is
+    if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) an intent or a task there already is
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), v = f.elements.title.value.trim(), tag = f.dataset.tstepadd, link = /^#([A-Za-z0-9]+)$/.exec(v);
       if (!v) { msg.textContent = Tx('SaySayWhatTheStepIs', "Say what the {step} is"); return; }

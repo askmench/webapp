@@ -21,10 +21,10 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
 
   // a site that answers as it should. `over` changes one part
   const site = over => { let t = 0; const x = { now: () => (t += 40), left: [], site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench' }), app: async () => ({ id: 5, handle: 'TestCases' }), contact: async () => 'owner@example.com', q: async () => x.left,
-    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.users/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: x.refs ?? 1 }]) }),
+    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: x.refs ?? 1 }]) }),
     signIn: ({ sendEmail, DEV }) => { assert.strictEqual(DEV, false, 'no code is printed'); return { loginStart: async (s, { contact }) => { if (!x.mute) sendEmail(contact, 'Your code', 'It is 123456, good for 10 minutes'); return { ok: true, ticket: 'slip' }; }, signup: async () => (x.shut ? { ok: false, error: 'closed' } : { ok: true, handle: 'TrialMember', cookie: 'c' }),
       loginVerify: async ({ contact, code, ticket }) => (code !== '123456' && !x.careless ? { ok: false } : x.forgets && ticket ? { ok: false } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }; },
-    get: async (path, o) => { assert.deepStrictEqual([path, o.cookie], ['/api/me', 'mench_session=1']); return { status: 200, data: { user: x.nobody ? null : { id: 1, handle: 'Shervin' } } }; },
+    get: async (path, o) => { assert.deepStrictEqual([path, o.cookie], ['/api/me', 'mench_session=1']); return { status: 200, data: { entity: x.nobody ? null : { id: 1, handle: 'Shervin' } } }; },
     pub: { publish: async (p, q, w) => { assert.ok(w.text.includes('@TestCases') && w.me.id === 9); if (x.silent) throw new Error('the ledger is busy'); return { id: 12 }; } },
     desk: () => ({ create: async (s, by, b) => { assert.deepStrictEqual([by.id, b.people], [1, ['TrialMember']]); return { hashtag: 'ATask' }; }, setState: async (s, who) => { assert.strictEqual(who.id, 9); return x.stuck ? { ok: false, error: 'not yours' } : (x.did = true, { ok: true, state: 'Finished' }); },
       list: async (s, who) => { assert.strictEqual(who.id, 9); return { tasks: x.unseen ? [] : [{ hashtag: 'ATask', done: !!x.did && !x.lingers }] }; } }), ...over }; return x; };
@@ -48,7 +48,7 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
   });
   await test('an AI that is asked: counted from what came, and failing when most did not', async () => {
     const say = (came, missed) => RUN.TestAIAnswers({ answered: async () => ({ came, missed: missed.map(kind => ({ kind })) }) });
-    assert.ok((await say([], [])).ok); assert.ok(/^2 of the 2 answers asked for in the last day came$/.test((await say([null, null], [])).says), 'a loop\'s note is older than its answers: they are counted, and not timed'); const ok = await say([4, 9, 30, null], ['credit', 'error']); assert.ok(ok.ok && ok.figure === '4 of 6' && /within 9.0 s/.test(ok.says) && /1 because the maker's credit was used up, 1 for another reason/.test(ok.says), ok.says);
+    assert.ok((await say([], [])).ok); assert.ok(/^2 of the 2 answers asked for in the last day came$/.test((await say([null, null], [])).says), 'a loop\'s intent is older than its answers: they are counted, and not timed'); const ok = await say([4, 9, 30, null], ['credit', 'error']); assert.ok(ok.ok && ok.figure === '4 of 6' && /within 9.0 s/.test(ok.says) && /1 because the maker's credit was used up, 1 for another reason/.test(ok.says), ok.says);
     assert.ok(!(await say([4], ['error', 'error', 'error'])).ok); assert.ok((await say([], ['key', 'key'])).ok, 'two are too few to say');
   });
   await test("a guest's message: how long after it was written it was here", async () => {

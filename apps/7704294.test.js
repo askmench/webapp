@@ -91,39 +91,39 @@ const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 
 const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [] };
-  const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
-  const posts = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
+  const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
+  const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
-  const links = [{ id: 1, type: ONLY, creator: CONN, user_in: CONN, post_in: HEAD }], asks = [], sent = [];
-  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, user_in: 1, user_out: SPACE, value: auto });
+  const links = [{ id: 1, type: ONLY, creator: CONN, entity_in: CONN, intent_in: HEAD }], asks = [], sent = [];
+  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: auto });
   let next = 20000;
   const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
     messages: [{ tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
-  const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ post: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
+  const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_post_in => \$4, p_post_out => \$5/.test(sql)) Object.assign(l, { post_in: args[3], post_out: args[4], value: args[5] }); else if (/p_user_in => \$4, p_user_out => \$5/.test(sql)) Object.assign(l, { user_in: args[3], user_out: args[4], value: args[5] }); else Object.assign(l, { user_in: args[1], user_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
-    if (/FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, ...users.get(id) }));
-    if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [u] : []; }
-    if (/SELECT id FROM mench\.users WHERE handle = \$1/.test(sql)) return [...users].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
-    if (/FROM mench\.posts p JOIN mench\.users u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => posts.has(id)).map(id => ({ ...posts.get(id), time: '2026-12-16T09:01:00Z', ...users.get(posts.get(id).creator) }));
-    if (/SELECT post_in, user_in, value FROM mench\.links WHERE post_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.post_in) && args[1].includes(l.user_in) && l.type === args[2] && l.value != null);
-    if (/SELECT hashtag, body FROM mench\.posts WHERE lower\(hashtag\) = ANY/.test(sql)) return [...posts.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
-    if (/SELECT value FROM mench\.links WHERE type = \$1 AND user_out = \$2/.test(sql)) return links.filter(l => l.type === args[0] && l.user_out === args[1] && args[2].includes(l.creator) && l.user_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
-    if (/SELECT l\.post_in AS id, l\.value FROM mench\.links l WHERE l\.user_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
-      return links.filter(l => l.user_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.post_in === l.post_in && o.type === ONLY && o.user_in === me)).map(l => ({ id: l.post_in, value: l.value })).sort((a, b) => b.id - a.id); }
+    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_intent_in => \$4, p_intent_out => \$5/.test(sql)) Object.assign(l, { intent_in: args[3], intent_out: args[4], value: args[5] }); else if (/p_entity_in => \$4, p_entity_out => \$5/.test(sql)) Object.assign(l, { entity_in: args[3], entity_out: args[4], value: args[5] }); else Object.assign(l, { entity_in: args[1], entity_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
+    if (/FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
+    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
+    if (/SELECT id FROM mench\.entities WHERE handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
+    if (/FROM mench\.intents p JOIN mench\.entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
+    if (/SELECT intent_in, entity_in, value FROM mench\.links WHERE intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.type === args[2] && l.value != null);
+    if (/SELECT hashtag, body FROM mench\.intents WHERE lower\(hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
+    if (/SELECT value FROM mench\.links WHERE type = \$1 AND entity_out = \$2/.test(sql)) return links.filter(l => l.type === args[0] && l.entity_out === args[1] && args[2].includes(l.creator) && l.entity_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
+    if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
+      return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
     if (/u\.handle ~ '\^S\[0-9a-f\]\{14\}\$' ORDER BY l\.id/.test(sql)) return [];
-    if (/SELECT DISTINCT ON \(l\.user_in\) l\.user_in, l\.value FROM mench\.links l WHERE l\.type = \$1 AND l\.user_out = \$2/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && x.user_out === args[1] && args[2].includes(x.creator) && x.user_in).sort((a, b) => a.id - b.id)) out.set(l.user_in, l); return [...out.values()]; }
-    if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, name: users.get(id).name }));
-    if (/SELECT handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ handle: users.get(id).handle }));
-    if (/SELECT DISTINCT ON \(l\.post_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.post_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.post_out, l); return [...out.values()]; }
-    if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.post_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.post_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
-    if (/SELECT hashtag FROM mench\.posts WHERE id = \$1/.test(sql)) { const p = posts.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
-    if (/SELECT id FROM mench\.posts WHERE lower\(hashtag\) = lower\(\$1\)/.test(sql)) return [...posts.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
-    if (/SELECT u\.handle FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_in WHERE l\.post_in = \$1 AND l\.type = \$2/.test(sql)) return links.filter(l => l.post_in === args[0] && l.type === args[1]).map(l => ({ handle: users.get(l.user_in).handle }));
-    if (/SELECT id, hashtag, body FROM mench\.posts WHERE id = ANY/.test(sql)) return args[0].filter(id => posts.has(id)).map(id => posts.get(id));
+    if (/SELECT DISTINCT ON \(l\.entity_in\) l\.entity_in, l\.value FROM mench\.links l WHERE l\.type = \$1 AND l\.entity_out = \$2/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && x.entity_out === args[1] && args[2].includes(x.creator) && x.entity_in).sort((a, b) => a.id - b.id)) out.set(l.entity_in, l); return [...out.values()]; }
+    if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
+    if (/SELECT handle FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
+    if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.intent_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.intent_out, l); return [...out.values()]; }
+    if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.intent_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.intent_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
+    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1/.test(sql)) { const p = intents.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT id FROM mench\.intents WHERE lower\(hashtag\) = lower\(\$1\)/.test(sql)) return [...intents.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT u\.handle FROM mench\.links l JOIN mench\.entities u ON u\.id = l\.entity_in WHERE l\.intent_in = \$1 AND l\.type = \$2/.test(sql)) return links.filter(l => l.intent_in === args[0] && l.type === args[1]).map(l => ({ handle: entities.get(l.entity_in).handle }));
+    if (/SELECT id, hashtag, body FROM mench\.intents WHERE id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => intents.get(id));
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 100));
   };
-  // the member's AI, as ai.js hands a feature out: what it is asked is kept, and what it made is written as a post with its lines
+  // the member's AI, as ai.js hands a feature out: what it is asked is kept, and what it made is written as an intent with its lines
   const ai = { featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
     feature: async (site, me, born, o) => {
       if (!connected || (!featureOn && !o.own)) return null;
@@ -131,9 +131,9 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
       const said = o.reshape(typeof answer === 'string' ? answer : JSON.stringify(answer));
       if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
       const id = ++next, lines = o.more(said), title = o.title(said);
-      posts.set(id, { id, hashtag: 'Reading' + id, body: [title, said, ...o.limits, ...lines].join('\n'), creator: 77 });
-      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...users].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, user_in: u[0], post_in: id, value: m[2] === undefined ? null : m[2] }); }
-      for (const l of o.limits) { const u = [...users].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, user_in: u[0], post_in: id }); }
+      intents.set(id, { id, hashtag: 'Reading' + id, body: [title, said, ...o.limits, ...lines].join('\n'), creator: 77 });
+      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...entities].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, entity_in: u[0], intent_in: id, value: m[2] === undefined ? null : m[2] }); }
+      for (const l of o.limits) { const u = [...entities].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, entity_in: u[0], intent_in: id }); }
       return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
     } };
   const p = { id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs, runners: new Set([1]), people: new Set([1, 99]), conns: new Set([CONN]), listings: [{ id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201' }] };
@@ -141,21 +141,21 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
   const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
-  const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], post: posts.get(HEAD) } : null) };
+  const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], intent: intents.get(HEAD) } : null) };
   const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
   // the member's custom fields, as apps/3900164.js lists them: two of this space's connection, one of another's
-  for (const [id, h, name] of [[301, 'CustomFieldInstructionsCheckin', 'Instructions Checkin'], [302, 'CustomFieldUnitLockboxCode', 'Unit Lockbox Code'], [303, 'CustomFieldPurposeOfYourVisit', 'Purpose of your visit'], [304, 'CustomFieldElsewhere', 'Elsewhere']]) users.set(id, { handle: h, name });
-  const field = (id, conn, values) => ({ user: { id, handle: users.get(id).handle, name: users.get(id).name }, type: 'text', fields: [{ connection: conn, values }] });
-  const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', users: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', users: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
+  for (const [id, h, name] of [[301, 'CustomFieldInstructionsCheckin', 'Instructions Checkin'], [302, 'CustomFieldUnitLockboxCode', 'Unit Lockbox Code'], [303, 'CustomFieldPurposeOfYourVisit', 'Purpose of your visit'], [304, 'CustomFieldElsewhere', 'Elsewhere']]) entities.set(id, { handle: h, name });
+  const field = (id, conn, values) => ({ entity: { id, handle: entities.get(id).handle, name: entities.get(id).name }, type: 'text', fields: [{ connection: conn, values }] });
+  const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', entities: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', entities: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
   const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: SPACE }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
   const timers = [];
   const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === ID.ConversationAside).map(l => l.value);
-  Object.assign(out, { a, asks, sent, links, posts, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
+  Object.assign(out, { a, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
   return out;
 }
-const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, post: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
+const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, intent: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 
 t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
@@ -284,7 +284,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
   assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', space: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
   await w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
-  assert.deepStrictEqual(w.links.filter(l => l.type === ID.GenieTells).map(l => [l.creator, l.user_in, l.user_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
+  assert.deepStrictEqual(w.links.filter(l => l.type === ID.GenieTells).map(l => [l.creator, l.entity_in, l.entity_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
   assert.deepStrictEqual(await w.a.tellsFor(w.p), [{ id: 301, name: 'Instructions Checkin', tier: 'near', of: 'Listings' }, { id: 303, name: 'Purpose of your visit', tier: 'anyone', of: 'Reservations' }]);
   // what a message is read with, and what the member is shown of it
   await w.a.consider(EVENT); await w.a.known(ME, { listing: 'S00000000000001' });
@@ -294,7 +294,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   r = await w.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(r.fields.map(f => f.tier), ['off', 'off', 'anyone']);
   // a link someone who does not run the space wrote says nothing
-  w.links.push({ id: 99999, type: ID.GenieTells, creator: 99, user_in: 302, user_out: 500, value: 'anyone:Listings' });
+  w.links.push({ id: 99999, type: ID.GenieTells, creator: 99, entity_in: 302, entity_out: 500, value: 'anyone:Listings' });
   w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true }).catch(() => {}); await new Promise(r2 => setImmediate(r2)); await new Promise(r2 => setImmediate(r2));
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   // someone who does not run it sees what is told, and changes nothing

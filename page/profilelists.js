@@ -1,46 +1,46 @@
-  /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
+  /* ---------- a profile's lists: intents, the intents that mention it, what it did, and the entities above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + esc(r.stored) + '</code>' : '';
   // a private value this reader may read (an administrator, or the connection's own members) is shown with a lock beside it
   const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val' + (r.private ? ' priv' : '') + '"' + (r.private ? ' title="' + Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "{A private value}, shown to you because you may read it") + '"' : '') + '>' + (r.private ? icon('lock') + ' ' : '') + esc(r.value) + '</div>' : '';
-  // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
+  // A row about an entity, and a row about an intent. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
   // A real person the reader does not follow yet is followed right where they are listed: the button sits just left of
   // the row's menu. Who is a real person is the ledger's to say (the group @ActiveHumans).
   const followIn = r => r.human && !r.followed && !(ME && ME.handle === r.handle)
-    ? '<button type="button" class="btn small rfol" data-act="follow" data-user="' + esc(r.handle) + '" data-inrow aria-pressed="false" aria-label="' + esc(W('Follow')) + ' @' + esc(r.handle) + '">' + esc(W('Follow')) + '</button>' : '';
-  // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each
-  // under the picture and the name the ledger gives that entry of the user menu.
-  const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), Tx('SaySeeThem07s5', "{} {}. See them", n(count), W(key)), true);
-  const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
+    ? '<button type="button" class="btn small rfol" data-act="follow" data-entity="' + esc(r.handle) + '" data-inrow aria-pressed="false" aria-label="' + esc(W('Follow')) + ' @' + esc(r.handle) + '">' + esc(W('Follow')) + '</button>' : '';
+  // What an entity's row shows under the name, as an intent's card shows its counts: followers, followings and intents, each
+  // under the picture and the name the ledger gives that entry of the entity menu.
+  const statOf = (r, key, what, count, or, tab) => peekBtn({ entity: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), Tx('SaySeeThem07s5', "{} {}. See them", n(count), W(key)), true);
+  const entityStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'intents', 'intents', r.counts.intents, 'hashtag', 'intents') + '</div>';
   // where the link puts it in a list sorted by hand: the number the chain holds, whatever wrote it (Spaces, a menu, Sort)
   const placeOf = r => r.num ? '<span class="dim">' + esc(W('chainkey')) + ' ' + n(r.num) + '</span>' : '';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + placeOf(r) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
-    followIn(r) + (typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : ''));
-  const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayANoteThatWasRemoved', "{A note} that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + placeOf(r) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + entityStats(r) + '</div></a>',
+    followIn(r) + (typeof menu === 'string' ? dd(menu, { entity: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : ''));
+  const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayAnIntentThatWasRemoved', "{An intent} that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayLimited', "Limited") + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
-    typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
+    typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { intent: r.hashtag, ...c }) : '');
   const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", total === null ? '' : '<i>' + n(total) + '</i>') + '</a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
-  // Who is above and under a source, by the kinds of link its page does not list (what an app keeps for itself, such as the AI a
+  // Who is above and under an entity, by the kinds of link its page does not list (what an app keeps for itself, such as the AI a
   // member chose): each leads to its links on the chain, which administrators read
   const restOf = u => !(u.rest && u.rest.length) ? '' : '<p class="hint pad chainrest">' + pic('history') + ' ' + Hx('SayAlsoOnTheChain7b53', "Also on the {chain}:") + ' '
     + u.rest.map(t => '<a class="at" href="' + esc(urlOf('ledger') + '?' + (u.shape === 'up' ? 'down' : 'up') + '=' + encodeURIComponent(u.handle) + '&type=' + t.id + '&state=live') + '">' + esc(t.name) + '</a> ' + n(t.count)).join(', ') + '</p>';
-  // A list is drawn by what it is made of: posts as cards, links to a post as rows about that post, links to a user as rows about that user.
+  // A list is drawn by what it is made of: intents as cards, links to an intent as rows about that intent, links to an entity as rows about that entity.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
-  // on a post: its replies and references are posts, its mentions and views are users
-  const linkRows = l => l.shape === 'replies' ? l.posts.map(p => card(p, false, 'post')).join('') : l.shape === 'references' ? l.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('')
-    : l.rows.map(r => relRow(r, l.shape === 'views' ? 'userView' : 'userPost', { link: r.id, view: l.shape === 'views', on: l.shape === 'mentions' })).join('');
-  // on a profile: posts as cards, what the user did on posts as rows about those posts, the users around it as rows about those users
-  const listOf = u => u.shape === 'posts' ? u.posts.map(p => card(p, false, 'post')).join('') : u.shape === 'mentions' ? u.posts.map(p => card(p, false, 'postUser')).join('')
-    : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'postView', { link: r.id, view: true })).join('')
-    : u.shape === 'users' ? u.rows.map(r => relRow(r, 'user', {})).join('') : u.rows.map(r => relRow(r, 'userLink', { link: r.id, between: true })).join('');
+  // on an intent: its replies and references are intents, its mentions and views are entities
+  const linkRows = l => l.shape === 'replies' ? l.intents.map(p => card(p, false, 'intent')).join('') : l.shape === 'references' ? l.rows.map(r => actRow(r, 'intentLink', { link: r.id })).join('')
+    : l.rows.map(r => relRow(r, l.shape === 'views' ? 'entityView' : 'entityIntent', { link: r.id, view: l.shape === 'views', on: l.shape === 'mentions' })).join('');
+  // on a profile: intents as cards, what the entity did on intents as rows about those intents, the entities around it as rows about those entities
+  const listOf = u => u.shape === 'intents' ? u.intents.map(p => card(p, false, 'intent')).join('') : u.shape === 'mentions' ? u.intents.map(p => card(p, false, 'intentEntity')).join('')
+    : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'intentLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'intentView', { link: r.id, view: true })).join('')
+    : u.shape === 'entities' ? u.rows.map(r => relRow(r, 'entity', {})).join('') : u.rows.map(r => relRow(r, 'entityLink', { link: r.id, between: true })).join('');
   // Under the menu: what the ledger says the chosen entry is, and, for an entry that is not everyone's to see, who sees it.
   const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + Hx('SayEveryoneSeesThisListExceptTheTypesUnder5kxs', "Everyone sees this list except the types under {}. {}", '<a class="at" href="/@HiddenTransaction">' + (esc(W('HiddenTransaction'))) + '</a>', '' + icon('lock') + (whose ? ' ' + Hx('SayThoseOnlyAndAdministratorsSee4ew0', "Those only {} and {administrators} see.", esc(whose)) : ' ' + Hx('SayThoseOnlyYouAndAdministratorsSee3zta', "Those only you and {administrators} see."))) + '</div>'
     : !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' ' + Hx('SayOnlyAndAdministratorsSeeThisList3r3r', "Only {} and {administrators} see this list.", esc(whose)) : ' ' + Hx('SayOnlyYouAndAdministratorsSeeThisList86q0', "Only you and {administrators} see this list.")) : '') + '</div>';
-  // The entries of a menu the ledger lays out (a user's, a post's): each under its own name and icon, with how many it holds.
-  // The menu of a user or a post stays where the reader left it: pressing an entry redraws the page, and the strip of
+  // The entries of a menu the ledger lays out (an entity's, an intent's): each under its own name and icon, with how many it holds.
+  // The menu of an entity or an intent stays where the reader left it: pressing an entry redraws the page, and the strip of
   // entries comes back scrolled exactly as it was. Only an entry that would be out of sight is brought just into view.
   const strip = { path: '', left: 0 };
   document.addEventListener('click', e => { const s = e.target.closest('.tabs.sub'); if (s) { strip.path = location.pathname.toLowerCase(); strip.left = s.scrollLeft; } }, true);
@@ -58,5 +58,5 @@
   // not simply the place just above the button; `bare` asks for cards without their row of counts.
   // the next part of a list, loaded by itself as its end comes near (watchMore): a quiet line, a button again only if a load failed
   const moreAt = (href, into, bare) => '<div class="more"><button type="button" class="btn line automore" data-more="' + esc(href) + '"' + (into ? ' data-into="' + into + '"' : '') + (bare ? ' data-bare' : '') + '>' + Hx('SayLoadingMore4lxg', "Loading more…") + '</button></div>';
-  const moreOf = u => u.more ? moreAt('/api/user/' + encodeURIComponent(u.handle) + '?tab=' + encodeURIComponent(u.tab) + (u.only ? '&type=' + u.only : '') + '&before=' + u.more) : '';
+  const moreOf = u => u.more ? moreAt('/api/entity/' + encodeURIComponent(u.handle) + '?tab=' + encodeURIComponent(u.tab) + (u.only ? '&type=' + u.only : '') + '&before=' + u.more) : '';
 

@@ -1,4 +1,4 @@
-  /* The ⋯ at the end of a task: Edit (the post itself), Duplicate, Space (set or change), Archive or bring back,
+  /* The ⋯ at the end of a task: Edit (the intent itself), Duplicate, Space (set or change), Archive or bring back,
      Delete. A space's ⋯, here and in Spaces, is the one of apps/5734145.page.js. */
   function dotsMenu(btn, items) {
     taskMenuClose(); taskPopClose();
@@ -26,7 +26,7 @@
       }
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
       if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
-      if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
+      if (what === 'delete') return act('removeIntent', { k: 'intent', intent: tag, mine: !!(t && t.mine) });
     }
     if (m.space) return spacesDo(what, m.space);
   }
@@ -58,7 +58,7 @@
   }
 
   /* One press on a field of a task opens what changes it, beside the field: the spaces to choose from, the people on
-     it with a search of every member, or a calendar. A choice is written at once (the task is a post, and the change is
+     it with a search of every member, or a calendar. A choice is written at once (the task is an intent, and the change is
      an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
      calendar chooses the day of the task being written. */
   const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };

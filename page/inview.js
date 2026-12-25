@@ -1,13 +1,13 @@
-  /* ---------- in view: a post counts as seen, and its videos play ----------
-     A post is seen when at least half of it (or half the screen, for a tall one) is on screen. At that moment, together,
-     its videos start, muted, and a member's View Post is written to the ledger (the server keeps it to one per half hour
-     per post). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
+  /* ---------- in view: an intent counts as seen, and its videos play ----------
+     An intent is seen when at least half of it (or half the screen, for a tall one) is on screen. At that moment, together,
+     its videos start, muted, and a member's View Intent is written to the ledger (the server keeps it to one per half hour
+     per intent). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
      wait for a press, and the view is still written. A message from someone else counts the same way, while the page is in
      front: that view is the read receipt its sender sees. The reader's own messages write none. */
   const inView = (() => {
     const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, told = new Map();
-    const keyOf = el => el.dataset.view || (el.matches('article.post[data-go]') ? el.dataset.go.slice(1) : el.matches('li.msg:not(.own)') && !document.hidden ? el.dataset.mid : '');
-    const vids = el => [...el.querySelectorAll('video')].filter(v => !v.closest('article.post') || v.closest('article.post') === el || !el.matches('article.post'))
+    const keyOf = el => el.dataset.view || (el.matches('article.intent[data-go]') ? el.dataset.go.slice(1) : el.matches('li.msg:not(.own)') && !document.hidden ? el.dataset.mid : '');
+    const vids = el => [...el.querySelectorAll('video')].filter(v => !v.closest('article.intent') || v.closest('article.intent') === el || !el.matches('article.intent'))
       .filter(v => !v.closest('.glance, .peek, dialog'));
     const io = new IntersectionObserver(es => es.forEach(e => {
       const el = e.target, seen = e.isIntersecting && (e.intersectionRatio >= 0.5 || e.intersectionRect.height >= window.innerHeight * 0.5);
@@ -15,7 +15,7 @@
       const key = keyOf(el);
       if (ME && key && /^[A-Za-z0-9]{1,55}$/.test(key)) {
         const k = key.toLowerCase(), t = told.get(k) || 0;
-        if (Date.now() - t > 1800000) { told.set(k, Date.now()); post('/api/seen', { post: key }).catch(() => told.delete(k)); }
+        if (Date.now() - t > 1800000) { told.set(k, Date.now()); post('/api/seen', { intent: key }).catch(() => told.delete(k)); }
       }
       if (calm()) return;
       vids(el).forEach(v => { if (v.dataset.held) return; v.muted = true; const go = v.play(); if (go && go.catch) go.catch(() => {}); });
@@ -23,7 +23,7 @@
     // a pause the reader makes is theirs: the video waits for them after that
     document.addEventListener('pause', e => { const v = e.target; if (v.tagName === 'VIDEO') { if (v.dataset.auto) delete v.dataset.auto; else if (!v.ended && document.contains(v)) v.dataset.held = '1'; } }, true);
     document.addEventListener('play', e => { const v = e.target; if (v.tagName === 'VIDEO') delete v.dataset.held; }, true);
-    const SEL = 'article.post[data-go], .now[data-view], li.msg[data-mid]';
+    const SEL = 'article.intent[data-go], .now[data-view], li.msg[data-mid]';
     const watch = root => { if (root.matches && root.matches(SEL)) io.observe(root); if (root.querySelectorAll) root.querySelectorAll(SEL).forEach(x => io.observe(x)); };
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) watch(n); }))).observe(document.body, { childList: true, subtree: true });
     watch(document.body);
@@ -33,7 +33,7 @@
   // page at once, with a mark that it is coming, so a press is answered before the server is
   let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
-  /* The loops that work on the app in front: a loop works on an app when its post references the app's user, or a user that
+  /* The loops that work on the app in front: a loop works on an app when its intent references the app's entity, or an entity that
      does the app's work in a loop (@NewModels, for All Models). A bar under the app's head names each, how often it runs
      and when next, and leads to it in Loops. Asked again once a minute at the most. */
   const loopsOn = new Map();                                // app → { at, loops }
@@ -97,12 +97,12 @@
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
     asBar();                                                 // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
-    // Every page is an app, and arriving at one is a view of it: written to the ledger once per arrival, with the user
-    // or the post the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
+    // Every page is an app, and arriving at one is a view of it: written to the ledger once per arrival, with the entity
+    // or the intent the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
     appPage = appOf(name);
     { const on = String(arg || '').split(/[?#]/)[0], at = name + ':' + on.toLowerCase();
-      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'user' && on ? { user: on } : (name === 'post' || ON_A_POST.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { post: on } : null); } }
+      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || ON_AN_INTENT.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
     for (const g of [grove, docAt]) if (g.stop) g.stop();     // a tree stops listening when its page is left or drawn again

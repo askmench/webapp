@@ -66,9 +66,9 @@ async function snap(tab) {
   await chrome.tabs.create({ url: chrome.runtime.getURL('snap.html') + '?tab=' + tab.id, index: tab.index + 1, openerTabId: tab.id });
   return { ok: true };
 }
-// ---- Save to my context: the page in front, or what is selected on it, opened on Mench as a post to read and publish ----
+// ---- Save to my context: the page in front, or what is selected on it, opened on Mench as an intent to read and publish ----
 // What is selected is read from the page itself (the menu hands over only its beginning), with what the page says of
-// itself. Nothing is sent to Mench from here: a tab opens on Mench with it after the #, and the member reads the post
+// itself. Nothing is sent to Mench from here: a tab opens on Mench with it after the #, and the member reads the intent
 // in the writing window there. A page Chrome lets no script into is saved by its title, or by what the menu handed over.
 async function keep(tab, selected = '') {
   if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: Tx('SayOnlyAWebPageCanBeSaved9ved', "Only a web page can be saved.") };

@@ -1,5 +1,5 @@
-  /* ---------- photos and videos in a post ----------
-     A file is sent to the server by itself, which answers its address; the address goes into the post on a line of its
+  /* ---------- photos and videos in an intent ----------
+     A file is sent to the server by itself, which answers its address; the address goes into the intent on a line of its
      own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its
      long side), which also leaves behind what the camera wrote into it; the server checks and cleans whatever arrives. */
   const UP = { busy: 0 };
@@ -25,9 +25,9 @@
       x.send(blob);
     });
   }
-  /* Who reads a note decides how a file of it is kept. One a few read is kept encrypted, and handed to them alone, by this site
+  /* Who reads an intent decides how a file of it is kept. One a few read is kept encrypted, and handed to them alone, by this site
      (server.js); one everyone reads has an address of its own. That is known as the file is sent, and where it changed since, the file is
-     sent once more as the note is published (sealFiles). */
+     sent once more as the intent is published (sealFiles). */
   const fewRead = text => { const w = whoOf(text); return w.mine || w.ps.length > 0 || w.others.length > 0; }, sentOpen = new Map();      // sentOpen: what this window sent to be read by everyone: the name it has → the file
   async function sealFiles(text) {
     if (fewRead(text)) for (const [name, blob] of sentOpen) { const at = '@' + name + '(?![A-Za-z0-9])'; if (!new RegExp(at, 'i').test(text)) continue;
@@ -54,13 +54,13 @@
       if (!few) sentOpen.set(r.handle, blob);
       if (!$('ta')) break;                                   // the reader left the page while it was on its way
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
-      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the post references the user that stands for the file, on a line of its own
+      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the intent references the entity that stands for the file, on a line of its own
       ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); plan();
     }
     UP.busy = 0; if ($('pub')) $('pub').disabled = false;
     say(failed, true);
   }
-  // Under the text: every photo, video and voice note the post references, as it will be shown, in the order the words
+  // Under the text: every photo, video and voice note the intent references, as it will be shown, in the order the words
   // reference them (the server names the references in that order). None has a button to take it out: it is there for as
   // long as its reference is in the words, and leaves when the reference is deleted.
   function upPreview(refs) {

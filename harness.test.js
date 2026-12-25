@@ -7,10 +7,10 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
-  assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the note, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a note is sent to no AI model.');
+  assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the intent, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such an intent is sent to no AI model.');
   assert.strictEqual(harness.capSays('Claude Fable 5.2', 0.0281, 0.02, 'AI Budget for One Answer'), 'Not asked of Claude Fable 5.2: this answer is taken to cost about US$0.028, more than the US$0.020 that AI Budget for One Answer in your profile allows for one answer.');
   assert.strictEqual(harness.capNoneSays(0.000001, 0.000312, 'AI Budget for One Answer'), 'Not asked: the lowest cost model your keys offer is taken to cost about US$0.00031 for this answer, more than the US$0.000001 that AI Budget for One Answer in your profile allows for one answer.'.replace('US$0.000001', harness.money(0.000001)));
-  assert.strictEqual(harness.maskSays('Anthropic', 'Email Addresses 2, Phone Numbers 1'), 'Masked before Anthropic saw this note: Email Addresses 2, Phone Numbers 1.');
+  assert.strictEqual(harness.maskSays('Anthropic', 'Email Addresses 2, Phone Numbers 1'), 'Masked before Anthropic saw this intent: Email Addresses 2, Phone Numbers 1.');
   assert.strictEqual(harness.heldTitle('Claude Opus 5.5'), 'An answer by Claude Opus 5.5 was held back');
   assert.ok(/^It holds \u201cguaranteed\u201d, and Never Answer With in your profile says an answer to you never does\./.test(harness.heldSays('guaranteed', 'Never Answer With')));
   assert.strictEqual(harness.heldLine('guaranteed'), 'Held back: the answer holds \u201cguaranteed\u201d.');
@@ -19,7 +19,7 @@ test('what a rule says: which word, which rule by its ledger name, and never a r
   assert.strictEqual(capped, 'Best Quality: Gemini 4 Carbon is the best scored of the 2 models your keys offer. 3 more would cost over the US$0.020 you allow for one answer, and were left out. About US$0.013 for this answer.');
   assert.ok(/One more would cost over the US\$0\.020 you allow for one answer, and was left out\./.test(harness.autoSays({ policy: 'best', among: 2, within: 2, cost: 0.013, kept: [], priced: true, capped: { cap: 0.02, out: 1 } }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Best Quality')));
 });
-test('what an answer says holds nothing a post would read as a reference, and fits a line', () => {
+test('what an answer says holds nothing an intent would read as a reference, and fits a line', () => {
   const pick = { policy: 'balanced', share: 0.85, among: 4, within: 2, cost: 0.01234, kept: ['web'], priced: true };
   const lines = [
     harness.autoSays(pick, { weight: 'standard', why: '' }, 'Claude @Opus #5.5', 0, 'Balanced'),
@@ -32,8 +32,8 @@ test('what an answer says holds nothing a post would read as a reference, and fi
     harness.fellSays('Gemini 4 @Carbon', 'credit', 'Claude Opus 5.5'), harness.fellSays('Grok 4.7', '', 'Claude Opus 5.5'),
     harness.overSays({ which: 'day', spent: { day: 2.61 }, caps: { day: 2.5 } }, 'Claude Haiku 5.5'), harness.nearSays('month', 21.5, 25)];
   for (const l of lines) { assert.ok(l && !/[@#\n]/.test(l) && l.length <= 400, l); }
-  assert.ok(/^Balanced: Claude Opus 5\.5 is the lowest cost of the 2 models that score at least 85% of the best, among the 4 your keys offer\. The note is of standard weight\. Kept to the models that can do what the note needs: searches the web\. About US\$0\.012 for this answer\.$/.test(lines[0]), lines[0]);
-  assert.ok(/is the one model of the 4 your keys offer that scores at least 85% of the best\. The note is heavy: it starts a tree of 9 notes\./.test(lines[1]), lines[1]);
+  assert.ok(/^Balanced: Claude Opus 5\.5 is the lowest cost of the 2 models that score at least 85% of the best, among the 4 your keys offer\. The intent is of standard weight\. Kept to the models that can do what the intent needs: searches the web\. About US\$0\.012 for this answer\.$/.test(lines[0]), lines[0]);
+  assert.ok(/is the one model of the 4 your keys offer that scores at least 85% of the best\. The intent is heavy: it starts a tree of 9 intents\./.test(lines[1]), lines[1]);
   assert.ok(/^Balanced: Grok 4\.7 is the one model your keys offer\./.test(lines[2]), lines[2]);
   assert.ok(/^Lowest Cost: Gemini 4 Carbon is the lowest cost of the 4 models your keys offer\.( Kept[^.]*\.)?$/.test(lines[3]), lines[3]);
   assert.ok(/was out of credit, so Claude Opus 5\.5 answered in its place\.$/.test(lines[6]) && /^Grok 4\.7 did not answer, so/.test(lines[7]), lines[6] + ' | ' + lines[7]);
@@ -51,7 +51,7 @@ test('money reads to the cent, and finer under a cent', () => {
   assert.strictEqual(harness.money(12.345), 'US$12.35'); assert.strictEqual(harness.money(1), 'US$1.00');
   assert.strictEqual(harness.money(0.0123), 'US$0.012'); assert.strictEqual(harness.money(0.00042), 'US$0.00042');
 });
-test('a post is one question of the hour, however many models it is asked of (15 December)', () => {
+test('an intent is one question of the hour, however many models it is asked of (15 December)', () => {
   // the count as ai.js keeps it: 60 an hour for one member
   const log = [], within = most => { if (log.length >= most) return false; log.push(1); return true; };
   // the hour it went wrong, counted by model as it was: 44 versions, a ranking of 6, then a ranking of 44, which had 7 left
@@ -60,11 +60,11 @@ test('a post is one question of the hour, however many models it is asked of (15
   assert.strictEqual(byModel(1 + 1 + 5), 7);
   assert.strictEqual(byModel(1 + 1), 2);
   assert.strictEqual(byModel(44), 7, 'which is how 37 of 44 models went unasked');
-  // counted by post: each of the three takes one turn, and every model of each is asked
+  // counted by intent: each of the three takes one turn, and every model of each is asked
   log.length = 0;
   for (const models of [44, 6, 44]) { const may = harness.turn(() => within(60)); let asked = 0; for (let i = 0; i < models + 2; i++) if (may()) asked++; assert.strictEqual(asked, models + 2); }
   assert.strictEqual(log.length, 3, 'three questions were counted, not ninety-eight');
-  // and once the hour is full a post is asked of nobody, rather than of some of those it names
+  // and once the hour is full an intent is asked of nobody, rather than of some of those it names
   while (within(60)) { /* the rest of the hour's questions */ }
   const may = harness.turn(() => within(60));
   assert.strictEqual(may(), false); assert.strictEqual(may(), false); assert.strictEqual(log.length, 60);
@@ -87,7 +87,7 @@ test('quiet hours: two times and a time zone, over midnight, and words that are 
   assert.strictEqual(harness.quietOf(v).says, '22:00\u201307:00 America/Vancouver');
   for (const bad of ['', 'at night', '25:00-07:00', '22:61-07:00', '8-8', '22:00', null, undefined]) assert.strictEqual(harness.quietOf(bad), null, String(bad));
 });
-test('what may ask: a loop and a key are held by What May Ask My AI and by quiet hours, a post written signed in never is', () => {
+test('what may ask: a loop and a key are held by What May Ask My AI and by quiet hours, an intent written signed in never is', () => {
   const night = new Date('2026-12-18T09:30:00Z'), day = new Date('2026-12-18T20:00:00Z'), quiet = '22:00-07:00 America/Vancouver', B = harness.BORN;
   assert.strictEqual(harness.mayAsk({ askedBy: 'all' }, { viaLoop: true }), ''); assert.strictEqual(harness.mayAsk({}, { viaKey: true }), '');
   assert.strictEqual(harness.mayAsk({ askedBy: 'loops' }, { viaLoop: true }), ''); assert.strictEqual(harness.mayAsk({ askedBy: 'loops' }, { viaKey: true }), B.askedBy);
@@ -112,10 +112,10 @@ test('asked once more only where waiting can help, and the most models are the b
   assert.deepStrictEqual(harness.most(['b', 'a'], 1, of).kept, ['a'], 'one with no score comes after every one that has one');
   assert.deepStrictEqual(harness.most(['a', 'b'], 5, of), { kept: ['a', 'b'], left: [] }); assert.deepStrictEqual(harness.most(['a', 'b'], 0, of).kept, ['a', 'b']); assert.deepStrictEqual(harness.most(['a', 'b'], null, of).kept, ['a', 'b']);
 });
-test('an answer is emailed once for a post, to a member who chose so, and the count lines are left off posts only for a member who chose that', () => {
+test('an answer is emailed once for an intent, to a member who chose so, and the count lines are left off intents only for a member who chose that', () => {
   const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), server = read('server.js');
   assert.ok(!/console\.log\([^\n]*x\.title/.test(server), 'the log never holds the answer\'s words');
-  assert.ok(/answered your note/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
+  assert.ok(/answered you$/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
 test('quiet hours nobody can read are said where they are typed', () => {
   assert.strictEqual(harness.quietWrong('22:00-07:00 America/Vancouver', 'AI Quiet Hours'), ''); assert.strictEqual(harness.quietWrong('22-7', 'AI Quiet Hours'), '');

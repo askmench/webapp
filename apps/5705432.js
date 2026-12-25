@@ -1,37 +1,37 @@
 // @ts-check
 // App 5705432 on mench.com: Auto (@Auto).
-// @Auto: which model answers a post, chosen by fixed rules, with no AI and no tokens.
+// @Auto: which model answers an intent, chosen by fixed rules, with no AI and no tokens.
 //
 // Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger holds (the versions a member's
 // keys can use, each with its price under @InputPrice and @OutputPrice and its score as All Models adds it up) and what
-// the post is (its words, what it shows, the tree it starts, whether it acts through a connection), and is handed back
-// one model and the reason, which the answer says on its own post.
+// the intent is (its words, what it shows, the tree it starts, whether it acts through a connection), and is handed back
+// one model and the reason, which the answer says on its own intent.
 //
-//   weight    a post is light, standard or heavy, by the AI command it references, else by what it is: its size, its tree, what it shows (weigh)
+//   weight    an intent is light, standard or heavy, by the AI command it references, else by what it is: its size, its tree, what it shows (weigh)
 //   needs     what it asks for that only some services do: watching a video, making a picture or a video, the web (needs)
 //   the rule  among the models that can do what it needs and have a price, the lowest cost one whose score is at least a
-//             share of the best: 60% for a light post, 85% for a standard one, 97% for a heavy one (Balanced). Lowest
+//             share of the best: 60% for a light intent, 85% for a standard one, 97% for a heavy one (Balanced). Lowest
 //             Cost leaves the score out; Best Quality takes the best, the cheaper of equals (choose)
 //   cost      what one answer is taken to cost: the tokens of the question, counted from its length, and the tokens an
 //             answer of its weight usually writes, at the model's own prices (estimate, costOf)
 'use strict';
 const N = Number;
-const SHARE = { light: 0.6, standard: 0.85, heavy: 0.97 };    // how near the best score a model must be, for a post of each weight
+const SHARE = { light: 0.6, standard: 0.85, heavy: 0.97 };    // how near the best score a model must be, for an intent of each weight
 const WRITES = { light: 400, standard: 900, heavy: 1800 };    // the output tokens an answer of each weight is taken to write
 const RULES = 1100, EACH_FILE = 1000;                         // the tokens the protocol's rules take before any question, and a picture
 
-// What a post asks for. No word of it is read for that: a need is said by an AI command the post references (harness.js:
-// @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the post shows,
+// What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (harness.js:
+// @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the intent shows,
 // which is what it shows and not what it says. `admin`: the web is an administrator's, for now.
 function needs(asks, { videos = 0, admin = false } = {}) {
   const a = asks && typeof asks === 'object' ? asks : {};      // (words handed here by an older caller ask for nothing)
   return { video: videos > 0, draws: !!a.draws, films: !!a.films, web: !!admin && !!a.web };
 }
 
-// How heavy a post is. No word of it decides. Now a post says so itself, by the AI command it references: @DeepThinking
+// How heavy an intent is. No word of it decides. Now an intent says so itself, by the AI command it references: @DeepThinking
 // makes it heavy and @QuickAnswer makes it light (`deep`, `quick`), whatever else is true of it, and @DeepThinking where
-// it references both. Where it references neither, only what the post is decides: heavy when it acts through a
-// connection, starts a tree of six posts or more, runs past 6,000 characters, shows a video or holds code (a fence, or a
+// it references both. Where it references neither, only what the intent is decides: heavy when it acts through a
+// connection, starts a tree of six intents or more, runs past 6,000 characters, shows a video or holds code (a fence, or a
 // line of a program: its marks, which are no words of the writer's); light when it is short, shows nothing, starts no
 // tree and answers no thread; standard otherwise.
 const CODE = /```|^\s*(?:function\b|class\b|def\b|import\b|SELECT\b|const\b|let\b|var\b|#include\b|public\b|private\b).*[({;:]\s*$/m;
@@ -69,7 +69,7 @@ function scored(cands) {
 // tells them apart; app: whose it is). Returns { pick, policy, weight, share, among, within, cost, kept: [what was needed
 // and found], priced } or null when there is nobody to choose.
 // `picks` (My Picks): how often the member picked each candidate's answer as the best ({ candidate id → times }, and
-// `picksFor`, the kind of post those picks were made on, when they are for one kind). The model picked most often is
+// `picksFor`, the kind of intent those picks were made on, when they are for one kind). The model picked most often is
 // chosen, the better scored of equals; where none of the candidates was ever picked, Balanced chooses, and says so.
 // `cap` (the member's budget for one answer, in dollars): the models this answer is taken to cost more at are left out
 // before anything is chosen. Where every one of them costs more, nothing is chosen: { pick: null, capped: { cap, least } }.
@@ -105,7 +105,7 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   return { pick, policy: picked ? 'picks' : policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced, ...(picked ? { picked } : {}), ...(capped ? { capped } : {}) };
 }
 
-// The kind of post a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
+// The kind of intent a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
 const kindOf = hashtag => { const m = /^[A-Z]?[a-z]+|^[A-Z]+(?![a-z])|^\d+/.exec(String(hashtag || '')); return m ? m[0][0].toUpperCase() + m[0].slice(1).toLowerCase() : ''; };
 
 module.exports = { needs, weigh, estimate, reads, costOf, choose, scored, kindOf, SHARE, WRITES };

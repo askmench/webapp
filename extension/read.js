@@ -45,7 +45,7 @@ export function canonical(address) {
 const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id']);
 const baseOf = host => { const p = String(host || '').toLowerCase().replace(/^www\./, '').split('.'); if (p.length < 2) return p.join('.'); return p.slice(-(p.length >= 3 && p[p.length - 1].length === 2 && SECOND.has(p[p.length - 2]) ? 3 : 2)).join('.'); };
 const SHARING = /(facebook\.com\/(sharer|share|dialog)|twitter\.com\/(intent|share|home\?)|x\.com\/(intent|share)|linkedin\.com\/(share|shareArticle|cws)|pinterest\.[a-z.]+\/pin\/create|reddit\.com\/submit|wa\.me\/|api\.whatsapp\.com|t\.me\/share|telegram\.me\/share|mailto:|news\.ycombinator\.com\/submitlink)/i;
-const NOT_A_SOURCE = /(doubleclick|googlesyndication|googleadservices|googletagmanager|google-analytics|adservice|amazon-adsystem|outbrain|taboola|addthis|sharethis|disqus|gravatar)\./i;
+const NOT_AN_ENTITY = /(doubleclick|googlesyndication|googleadservices|googletagmanager|google-analytics|adservice|amazon-adsystem|outbrain|taboola|addthis|sharethis|disqus|gravatar)\./i;
 const ACCOUNTISH = /\/(login|signin|sign-in|signup|sign-up|register|account|subscribe|subscription|cart|checkout|privacy|terms|cookies?|legal|careers|jobs|contact|about-us|advertise|help)(\/|$|\?)/i;
 
 // What the page is about, its key ideas and its sources
@@ -103,7 +103,7 @@ export function analyze(d) {
   for (const l of d.links || []) {
     let u; try { u = new URL(l.href); } catch (e) { continue; }
     const h = u.hostname.replace(/^www\./, '').toLowerCase();
-    if (!/^https?:$/.test(u.protocol) || !h.includes('.') || baseOf(h) === base || SHARING.test(l.href) || NOT_A_SOURCE.test(h) || ACCOUNTISH.test(u.pathname + '/')) continue;
+    if (!/^https?:$/.test(u.protocol) || !h.includes('.') || baseOf(h) === base || SHARING.test(l.href) || NOT_AN_ENTITY.test(h) || ACCOUNTISH.test(u.pathname + '/')) continue;
     if (u.pathname === '/' && !u.search && refs.some(r => r.base === baseOf(h))) continue;
     const at = canonical(l.href); if (!at || seen.has(at)) continue; seen.add(at);
     refs.push({ url: at, host: h, base: baseOf(h), title: l.text && l.text.length >= 3 && !/^https?:/.test(l.text) ? l.text : (h + u.pathname).replace(/\/$/, '') });
@@ -114,8 +114,8 @@ export function analyze(d) {
     words: d.words || 0, published: d.published || '', author: d.author || '', terms, ideas: ideas.map(x => x.s), refs, hosts: [...byBase].sort((a, b) => b[1] - a[1]).slice(0, 8) };
 }
 
-// The post a snap becomes: the page's title, its source, the key ideas, the sources it cites, and @Auto when asked
-export function postText({ title, page, ideas, refs, auto, asks }) {
+// The intent a snap becomes: the page's title, its source, the key ideas, the sources it cites, and @Auto when asked
+export function intentText({ title, page, ideas, refs, auto, asks }) {
   const lines = [String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200)];
   if (page) lines.push('@' + page);
   if (ideas.length) lines.push('', ...ideas.map(i => '- ' + String(i).replace(/\s+/g, ' ').trim()));

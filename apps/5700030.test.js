@@ -18,7 +18,7 @@ function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fa
     const u = new URL(url), p = u.pathname; sent.push({ method: o.method, path: p, query: u.search, body: o.body ? JSON.parse(o.body) : undefined, auth: o.headers.authorization });
     if (fails[o.method + ' ' + p]) { const f = fails[o.method + ' ' + p]; if (f === 'silent') throw new Error('no answer'); return typeof f === 'function' ? f(sent) : j(f.body, f.status, f.headers || {}); }
     if (o.headers.authorization !== 'Bearer ' + KEY) return j({ message: 'Unauthorized' }, 401);
-    if (p === '/owners') return j([{ owner: { id: 'tea-2', name: 'Second', email: 'b@example.test', type: 'team' }, cursor: 'o2' }, { owner: { id: 'tea-1', name: 'First', email: 'a@example.test', type: 'user' }, cursor: 'o1' }]);
+    if (p === '/owners') return j([{ owner: { id: 'tea-2', name: 'Second', email: 'b@example.test', type: 'team' }, cursor: 'o2' }, { owner: { id: 'tea-1', name: 'First', email: 'a@example.test', type: 'entity' }, cursor: 'o1' }]);
     if (p === '/services') { const page = u.searchParams.get('cursor') ? services.slice(100) : services.slice(0, 100); return j(page.map((s, i) => ({ service: s, cursor: 'c' + i + (u.searchParams.get('cursor') || '') }))); }
     let m;
     if ((m = /^\/services\/([^/]+)$/.exec(p))) return j(services.find(s => s.id === m[1]));
@@ -34,7 +34,7 @@ function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fa
       if (o.method === 'DELETE') { domains.splice(domains.indexOf(had), 1); return j(undefined, 204); }
       return j(out(had));
     }
-    if (p === '/logs') return j({ hasMore: true, logs: [{ id: 'l1', timestamp: '2026-12-09T17:33:52Z', message: 'clientIP="203.0.113.7" requestID="b9" responseTimeMS=37', labels: [{ name: 'type', value: 'request' }, { name: 'method', value: 'GET' }, { name: 'path', value: '/api/post/x?secret=1' }, { name: 'statusCode', value: '200' }] }] });
+    if (p === '/logs') return j({ hasMore: true, logs: [{ id: 'l1', timestamp: '2026-12-09T17:33:52Z', message: 'clientIP="203.0.113.7" requestID="b9" responseTimeMS=37', labels: [{ name: 'type', value: 'request' }, { name: 'method', value: 'GET' }, { name: 'path', value: '/api/intent/x?secret=1' }, { name: 'statusCode', value: '200' }] }] });
     if (/\/(restart|suspend|resume|rollback|cancel)$/.test(p)) return j(/rollback|cancel/.test(p) ? { id: 'dep-4', status: /cancel/.test(p) ? 'canceled' : 'update_in_progress' } : undefined, /restart/.test(p) ? 200 : 202);
     return j({ message: 'not found' }, 404);
   };
@@ -57,8 +57,8 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
   });
 
   await test('a line of a log loses the address of whoever asked, and a request is said by its method, path and status', () => {
-    const l = render.line({ timestamp: '2026-12-09T17:33:52Z', message: 'clientIP="203.0.113.7" requestID="b9" responseTimeMS=37', labels: [{ name: 'type', value: 'request' }, { name: 'method', value: 'GET' }, { name: 'path', value: '/api/post/x?token=abc' }, { name: 'statusCode', value: '200' }] });
-    assert.strictEqual(l.says, 'GET /api/post/x 200 requestID="b9" responseTimeMS=37'); assert.ok(!/203\.0\.113\.7|token=abc/.test(JSON.stringify(l)));
+    const l = render.line({ timestamp: '2026-12-09T17:33:52Z', message: 'clientIP="203.0.113.7" requestID="b9" responseTimeMS=37', labels: [{ name: 'type', value: 'request' }, { name: 'method', value: 'GET' }, { name: 'path', value: '/api/intent/x?token=abc' }, { name: 'statusCode', value: '200' }] });
+    assert.strictEqual(l.says, 'GET /api/intent/x 200 requestID="b9" responseTimeMS=37'); assert.ok(!/203\.0\.113\.7|token=abc/.test(JSON.stringify(l)));
     assert.strictEqual(render.line({ timestamp: 'x', message: '\u001b[32m==>\u001b(B\u001b[m Running' }).says, '==> Running');
     assert.strictEqual(render.line({}), null);
   });
@@ -71,7 +71,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 
   await test('the account is the workspaces the key opens, known by the first of them', async () => {
     const { A, client } = pretend();
-    assert.deepStrictEqual(await A.account(client), { id: 'tea-1', name: 'First, Second', email: 'a@example.test', raw: { workspaces: 2, type: 'user' } });
+    assert.deepStrictEqual(await A.account(client), { id: 'tea-1', name: 'First, Second', email: 'a@example.test', raw: { workspaces: 2, type: 'entity' } });
   });
 
   await test('every service is read, a hundred at a time, and the one kind is services', async () => {

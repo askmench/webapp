@@ -1,58 +1,58 @@
 'use strict';
-/* A conversation: a note, the note it answers, the one that answers, and so on up to the note it began with.
+/* A conversation: an intent, the intent it answers, the one that answers, and so on up to the intent it began with.
 
-   The rule: the AI you reply to answers, told the whole conversation from its first note on. Nobody else hears it unless
+   The rule: the AI you reply to answers, told the whole conversation from its first intent on. Nobody else hears it unless
    you name them.
 
-   Until that day a model was told the four notes above a reply and nothing before them; of its own answers it was told the
+   Until that day a model was told the four intents above a reply and nothing before them; of its own answers it was told the
    lead with the lines that say what the answer took, and not one of its ideas; and a reply to one idea was told that idea
    alone, with neither the answer it is part of nor the question.
 
-     up      the notes above a note, by the links alone. A reply stands under the note it answers (readers.js, ANSWERS). An
+     up      the intents above an intent, by the links alone. A reply stands under the intent it answers (readers.js, ANSWERS). An
              idea of an answer answers nothing itself: it stands in the answer that leads to it, so a reply to an idea goes
-             on from the whole answer. The same holds for the steps of a reply its writer wrote as several notes
-     read    those notes, oldest first, as one member may read them, each in its own words (own), with everything it leads to,
-             to the last note (context.js, down), and the pictures and videos it shows. A note that not everybody who reads the
+             on from the whole answer. The same holds for the steps of a reply its writer wrote as several intents
+     read    those intents, oldest first, as one member may read them, each in its own words (own), with everything it leads to,
+             to the last intent (context.js, down), and the pictures and videos it shows. An intent that not everybody who reads the
              answer may read is named and not told (readers.js, tells)
-     fit     how much of it is told: the first note and the last ones whole, as far as MOST.all goes, the ones between
+     fit     how much of it is told: the first intent and the last ones whole, as far as MOST.all goes, the ones between
              shortened, and past that only counted
 
-   Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of a note, which shows the
+   Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of an intent, which shows the
    conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstNote.
    What Mench is, in full: https://mench.com/about */
 const { ANSWERS } = require('./readers');
 
 const N = Number, NEXT = 4228;
-// Characters: of a whole conversation, of one note, of each note it leads to, and of a note told in short; how many notes back
+// Characters: of a whole conversation, of one intent, of each intent it leads to, and of an intent told in short; how many intents back
 // are read at all; how many pictures and videos are shown again, the nearest first; and how far up the links are followed
-const MOST = { all: 60000, note: 8000, idea: 2000, short: 320, notes: 40, files: 8, videos: 1, up: 400 };
+const MOST = { all: 60000, intent: 8000, idea: 2000, short: 320, intents: 40, files: 8, videos: 1, up: 400 };
 
-/* The notes above $1, the nearest first: { id, how }. how: 'answers', the note below it is a reply to it; 'holds', the note
+/* The intents above $1, the nearest first: { id, how }. how: 'answers', the intent below it is a reply to it; 'holds', the intent
    below it is an idea or a step of it (written by the same hand, and answering nothing the whole does not answer). */
-const answersOf = (note, as) => `SELECT 1 FROM mench.links ${as} WHERE ${as}.post_in = ${note} AND ${as}.type = ANY($2::bigint[]) AND ${as}.post_out IS NOT NULL AND ${as}.user_in IS NULL AND ${as}.user_out IS NULL`;
+const answersOf = (intent, as) => `SELECT 1 FROM mench.links ${as} WHERE ${as}.intent_in = ${intent} AND ${as}.type = ANY($2::bigint[]) AND ${as}.intent_out IS NOT NULL AND ${as}.entity_in IS NULL AND ${as}.entity_out IS NULL`;
 const UP = `WITH RECURSIVE up(id, how, d, seen) AS (
     SELECT $1::bigint, ''::text, 0, ARRAY[$1::bigint]
     UNION ALL
     SELECT x.id, x.how, up.d + 1, up.seen || x.id FROM up CROSS JOIN LATERAL (SELECT y.id, y.how FROM (
-        (SELECT a.id, 'holds'::text AS how, 0 AS first FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.posts b ON b.id = up.id
-          WHERE l.post_out = up.id AND l.type = ${NEXT} AND l.user_in IS NULL AND l.user_out IS NULL AND a.creator = b.creator AND EXISTS (${answersOf('a.id', 'r')})
-            AND NOT EXISTS (${answersOf('up.id', 'r')} AND NOT EXISTS (${answersOf('a.id', 's')} AND s.post_out = r.post_out))
+        (SELECT a.id, 'holds'::text AS how, 0 AS first FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.intents b ON b.id = up.id
+          WHERE l.intent_out = up.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.creator = b.creator AND EXISTS (${answersOf('a.id', 'r')})
+            AND NOT EXISTS (${answersOf('up.id', 'r')} AND NOT EXISTS (${answersOf('a.id', 's')} AND s.intent_out = r.intent_out))
           ORDER BY l.id LIMIT 1)
         UNION ALL
-        (SELECT l.post_out, 'answers'::text, 1 FROM mench.links l WHERE l.post_in = up.id AND l.type = ANY($2::bigint[]) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1)) y
+        (SELECT l.intent_out, 'answers'::text, 1 FROM mench.links l WHERE l.intent_in = up.id AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 1)) y
       ORDER BY y.first LIMIT 1) x
     WHERE up.d < $3 AND NOT x.id = ANY(up.seen))
   SELECT id, how FROM up WHERE d > 0 ORDER BY d`;
 /** @param {Mench.Query} q @param {number} id @param {number} [most] */
 const up = async (q, id, most = MOST.up) => (N(id) ? await q(UP, [N(id), ANSWERS, most]) : []).map(r => ({ id: N(r.id), how: String(r.how) }));
 
-/* A note's own words: its text as the ledger keeps it (references by id), without the lines that say nothing of what it
-   says. Those are a line that is one reference to a note (what it answers, what it leads to, the loop it was written in), a
-   line that is one limit, and a line about a source of `quiet` (what an answer took, was told and was asked for) or with a
+/* An intent's own words: its text as the ledger keeps it (references by id), without the lines that say nothing of what it
+   says. Those are a line that is one reference to an intent (what it answers, what it leads to, the loop it was written in), a
+   line that is one limit, and a line about an entity of `quiet` (what an answer took, was told and was asked for) or with a
    value of `says` (who asked, whose key paid). One of `alone` says nothing with nothing after it (an AI model it asked), or with a mark of the site's own. A line with a
-   thing of a ranking and its place, a caption, a task's due date and anything else a person could mean stays. Only an answer has a line of `says`: in a note a person wrote, the words
-   after a source of `quiet` are theirs ("@AIRanking these three hotels"), and a number is not (a most it may cost). */
-const LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, MARK = /^[a-z]:\S/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+[a-z]:\S.*)?[ \t]*$/gm;      // MARK: what an app of the site wrote to find a note again (Knowledge Sources, Distill, My Data)
+   thing of a ranking and its place, a caption, a task's due date and anything else a person could mean stays. Only an answer has a line of `says`: in an intent a person wrote, the words
+   after an entity of `quiet` are theirs ("@AIRanking these three hotels"), and a number is not (a most it may cost). */
+const LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, MARK = /^[a-z]:\S/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+[a-z]:\S.*)?[ \t]*$/gm;      // MARK: what an app of the site wrote to find an intent again (Knowledge, Distill, My Data)
 function own(body, { quiet = new Set(), says = new Set(), alone = null } = {}) {
   const lines = String(body || '').replace(/\r/g, '').split('\n').map(l => ({ l, m: LINE.exec(l.trim()) })), said = m => !!(m && m[4] && says.has(m[4].trim())), answer = lines.some(x => said(x.m));
   return lines.filter(({ m }) => {
@@ -63,57 +63,57 @@ function own(body, { quiet = new Set(), says = new Set(), alone = null } = {}) {
     return !quiet.has(N(id)) || (!answer && /\p{L}/u.test(value || ''));
   }).map(x => x.l).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-// the sources that stand alone on a line of these texts, or with a mark: [id]
+// the entities that stand alone on a line of these texts, or with a mark: [id]
 const aloneIn = bodies => [...new Set(bodies.flatMap(b => [...String(b || '').replace(/\r/g, '').matchAll(ALONE)].map(m => N(m[1]))))];
 const cut = (words, most) => (words.length > most ? words.slice(0, most - 1).trimEnd() + '…' : words);
 
-/* How much of each note is told. `notes`: oldest first, each { words, ideas: [{ words }], hidden }. The last is told whole,
+/* How much of each intent is told. `intents`: oldest first, each { words, ideas: [{ words }], hidden }. The last is told whole,
    then the first, then the others from the last on up, as far as there is room; from the first that does not fit, those left
    are told in short, and past that only counted.
-     { notes: [those told, each with `short` where it is, and `gap`: how many were left out right before it], left, short, whole, chars } */
-function fit(notes, most = MOST) {
+     { intents: [those told, each with `short` where it is, and `gap`: how many were left out right before it], left, short, whole, chars } */
+function fit(intents, most = MOST) {
   const size = n => 80 + (n.hidden ? 0 : n.words.length + n.ideas.reduce((a, x) => a + x.words.length + 40, 0)), brief = n => Math.min(size(n), most.short + 80);
-  const how = notes.map(() => ''), last = notes.length - 1; let room = most.all;
+  const how = intents.map(() => ''), last = intents.length - 1; let room = most.all;
   const put = (i, s, as) => { how[i] = as; room -= s; };
-  if (last >= 0) put(last, size(notes[last]), 'whole');
-  if (last > 0) { const s = size(notes[0]); put(0, s <= room ? s : brief(notes[0]), s <= room ? 'whole' : 'short'); }
+  if (last >= 0) put(last, size(intents[last]), 'whole');
+  if (last > 0) { const s = size(intents[0]); put(0, s <= room ? s : brief(intents[0]), s <= room ? 'whole' : 'short'); }
   let i = last - 1; const between = Math.min(room, most.all / 5);      // of what is told, a fifth is kept for those told in short
-  for (; i > 0; i--) { const s = size(notes[i]), rest = notes.slice(1, i).reduce((a, n) => a + brief(n), 0); if (s > room - Math.min(rest, between)) break; put(i, s, 'whole'); }
-  for (; i > 0; i--) { const s = brief(notes[i]); if (s > room) break; put(i, s, 'short'); }
+  for (; i > 0; i--) { const s = size(intents[i]), rest = intents.slice(1, i).reduce((a, n) => a + brief(n), 0); if (s > room - Math.min(rest, between)) break; put(i, s, 'whole'); }
+  for (; i > 0; i--) { const s = brief(intents[i]); if (s > room) break; put(i, s, 'short'); }
   const out = []; let gap = 0;
-  notes.forEach((n, j) => { if (!how[j]) { gap++; return; }
-    const less = how[j] === 'short' && !n.hidden && (n.words.length > most.short || n.ideas.length > 0);      // (a note as short as this is told whole anyway)
+  intents.forEach((n, j) => { if (!how[j]) { gap++; return; }
+    const less = how[j] === 'short' && !n.hidden && (n.words.length > most.short || n.ideas.length > 0);      // (an intent as short as this is told whole anyway)
     out.push({ ...n, ...(less ? { short: true, words: cut(n.words, most.short), ideas: [] } : {}), ...(gap ? { gap } : {}) }); gap = 0; });
-  const left = notes.length - out.length, short = out.filter(n => n.short).length;
-  return { notes: out, left, short, whole: !left && !short, chars: out.reduce((a, n) => a + size(n), 0) };
+  const left = intents.length - out.length, short = out.filter(n => n.short).length;
+  return { intents: out, left, short, whole: !left && !short, chars: out.reduce((a, n) => a + size(n), 0) };
 }
 
 /* The part that reads the ledger, handed what it needs (ai.js):
-     q, pub, readers     a read, the names, and which notes everybody who reads the answer may read (readers.js)
-     bodies, files       the words of notes as one member may read them, and the pictures and videos they show
-     down                these notes with everything they lead to (context.js)
-     quiet()             the sources an answer says about itself (own) */
+     q, pub, readers     a read, the names, and which intents everybody who reads the answer may read (readers.js)
+     bodies, files       the words of intents as one member may read them, and the pictures and videos they show
+     down                these intents with everything they lead to (context.js)
+     quiet()             the entities an answer says about itself (own) */
 const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), down, quiet = async () => new Set(), says = new Set() }) => {
-  /* The conversation above a note, or above and with it (`from`: a draft that answers a note is no note yet).
-       them      everybody who reads the answer (readers.js, everyone): a note one of them may not read is not told
-       also      the further notes a draft answers. A note, or a draft, that answers several is told the conversation of the
+  /* The conversation above an intent, or above and with it (`from`: a draft that answers an intent is no intent yet).
+       them      everybody who reads the answer (readers.js, everyone): an intent one of them may not read is not told
+       also      the further intents a draft answers. An intent, or a draft, that answers several is told the conversation of the
                  first, and the others each alone, right before it
-     { notes: oldest first, each { id, hashtag, by, creator, answers, words, ideas: [{ id, hashtag, words }], idea, hidden, files }, ids, depth }
-     `ideas`: the notes it leads to, each with those that one leads to inside its words; `idea`: the one of them that the note under it is
+     { intents: oldest first, each { id, hashtag, by, creator, answers, words, ideas: [{ id, hashtag, words }], idea, hidden, files }, ids, depth }
+     `ideas`: the intents it leads to, each with those that one leads to inside its words; `idea`: the one of them that the intent under it is
      about; `answers`: the hashtag of what it answers */
   async function read(me, id, { from = false, them = { open: true }, also = [] } = {}) {
     const links = await up(q, id), rows = from ? [{ id: N(id), how: 'answers' }, ...links] : links, depth = rows.length;
-    if (!from && depth) also = (await q(`SELECT l.post_out AS id FROM mench.links l WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 6`, [N(id), ANSWERS])).map(r => r.id);
-    // a note that holds the one under it stands for both: { id, idea }, nearest first
+    if (!from && depth) also = (await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.intent_in = $1 AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 6`, [N(id), ANSWERS])).map(r => r.id);
+    // an intent that holds the one under it stands for both: { id, idea }, nearest first
     const chain = [];
     rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = chain[chain.length - 1]; chain[chain.length - 1] = { id: r.id, idea: under.id }; } else chain.push({ id: r.id, idea: 0 }); });
-    const kept = chain.length > MOST.notes ? [...chain.slice(0, MOST.notes - 1), chain[chain.length - 1]] : chain, extra = [...new Set(also.map(N))].filter(x => x && !kept.some(c => c.id === x || c.idea === x)).slice(0, 4).map(x => ({ id: x, idea: 0, beside: true }));
-    const all = [...extra.reverse(), ...kept]; if (!all.length) return { notes: [], ids: [], depth: 0, passed: 0 };
+    const kept = chain.length > MOST.intents ? [...chain.slice(0, MOST.intents - 1), chain[chain.length - 1]] : chain, extra = [...new Set(also.map(N))].filter(x => x && !kept.some(c => c.id === x || c.idea === x)).slice(0, 4).map(x => ({ id: x, idea: 0, beside: true }));
+    const all = [...extra.reverse(), ...kept]; if (!all.length) return { intents: [], ids: [], depth: 0, passed: 0 };
     const d = await down(all.flatMap(c => [c.id, c.idea]).filter(Boolean), them, { not: from ? [] : [N(id)] }), may = [...d.rows.values()].filter(r => d.may.has(N(r.id))), open = await bodies(may, me), read = new Map();
     for (const r of may) { const b = open.get(String(r.id)) ?? open.get(N(r.id)); if (b !== null && b !== undefined) read.set(N(r.id), String(b)); }
     const names = await pub.lookup(q, [...read.values()], []), hush = { quiet: await quiet(), says }, words = (k, most) => cut(pub.named(own(read.get(k), hush), names).trim(), most), tag = k => (d.rows.get(k) || {}).hashtag || '';
-    const stands = new Set(all.map(c => c.id)), told = new Set(), shows = await files([...read.keys()]), notes = []; let shown = 0, films = 0;
-    // a note under another, with those it leads to inside its words, each once and numbered by its place
+    const stands = new Set(all.map(c => c.id)), told = new Set(), shows = await files([...read.keys()]), intents = []; let shown = 0, films = 0;
+    // an intent under another, with those it leads to inside its words, each once and numbered by its place
     const nest = (k, place, ids) => { if (told.has(k) || stands.has(k) || !read.has(k)) return null; told.add(k); ids.push(k); let n = 0;
       return [words(k, MOST.idea), ...(d.kids.get(k) || []).map(x => { const at = (place ? place + '.' : '') + (n + 1), pad = '  '.repeat(at.split('.').length), t = nest(x, at, ids); if (t === null) return null; n++; return pad + at + ' #' + tag(x) + ': ' + t.replace(/\n(?! )/g, '\n' + pad + '  '); }).filter(Boolean)].join('\n'); };
     for (const [i, c] of all.entries()) {                    // nearest first: the pictures nearest the reply are the ones shown again
@@ -124,9 +124,9 @@ const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), 
       if (!hidden) for (const k of ids) for (const f of shows.get(k) || []) {
         if (shown >= MOST.files || pics.some(x => x.handle === f.handle) || (f.kind === 'video' && films >= MOST.videos)) continue;
         pics.push(f); shown++; if (f.kind === 'video') films++; }
-      notes.push({ id: c.id, hashtag: r.hashtag, by: r.handle, creator: N(r.creator), answers: next ? tag(next.idea || next.id) : '', idea: c.idea ? tag(c.idea) : '', hidden, words: hidden ? '' : words(c.id, MOST.note), ideas, files: pics });
+      intents.push({ id: c.id, hashtag: r.hashtag, by: r.handle, creator: N(r.creator), answers: next ? tag(next.idea || next.id) : '', idea: c.idea ? tag(c.idea) : '', hidden, words: hidden ? '' : words(c.id, MOST.intent), ideas, files: pics });
     }
-    return { notes: notes.reverse(), ids: [...new Set([...notes.filter(n => !n.hidden).map(n => n.id), ...told])], depth, passed: chain.length - kept.length };
+    return { intents: intents.reverse(), ids: [...new Set([...intents.filter(n => !n.hidden).map(n => n.id), ...told])], depth, passed: chain.length - kept.length };
   }
   return { up: (id, most) => up(q, id, most), read };
 };

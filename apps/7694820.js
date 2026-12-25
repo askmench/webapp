@@ -1,16 +1,16 @@
-// App 7694820 on mench.com: Knowledge Sources (@KnowledgeSources).
+// App 7694820 on mench.com: Knowledge (@KnowledgeSources).
 'use strict';
-// Knowledge Sources: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
+// Knowledge: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
 //
 // On the ledger, and nowhere else. Nothing new is written there for this app but its place among the apps:
-//   a document     a note that references the source it was added to (its member, a project, a home), and leads to its parts. It is
-//                  context of that source as any note about it is (context.js): where there is no room for all of it, the parts that
+//   a document     an intent that references the entity it was added to (its member, a project, a home), and leads to its parts. It is
+//                  context of that entity as any intent about it is (context.js): where there is no room for all of it, the parts that
 //                  share words with what is asked.
 //   its origin     the document also references @KnowledgeSources, and the value of that reference says where its
 //                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.
-//   who reads it   its member chooses when adding it: only they, a space they open (every post of it is limited to them, and an
+//   who reads it   its member chooses when adding it: only they, a space they open (every intent of it is limited to them, and an
 //                  answer is told it only where everybody who reads that answer may read it: readers.js), or everyone.
 //
 // A file is read in the member's own browser (apps/7694820.browser.js): only its words are sent here, already cut into
@@ -25,11 +25,11 @@ const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
 const reader = require('./7694820.browser.js');                // a page of HTML as its title and its words
-const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
+const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const step = require('./7694820.step'), spaces = require('../spaces');
 
 const N = Number, NEXT = 4228, MENTION = 31835;
@@ -49,9 +49,9 @@ function partsFrom(list) {
   if (out.some(t => t.length > MOST.each + 8)) throw Object.assign(new Error('long'), { why: 'long' });
   return out;
 }
-// One part as a post: its name first, its limit right under it (before a block of code can open), then its words, made inert
+// One part as an intent: its name first, its limit right under it (before a block of code can open), then its words, made inert
 const partText = (only, name, text) => inert(oneLine(name, 140)).replace(/^[\s`~]+/, '') + (only ? '\n;@' + N(only) : '') + '\n\n' + inert(text).replace(/^\n+|\s+$/g, '');
-// The note that holds a document together: its name, its limit, the source it is about, where it came from, its parts in their order, and a line in words
+// The intent that holds a document together: its name, its limit, the entity it is about, where it came from, its parts in their order, and a line in words
 const rootText = ({ only, title, about, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(only ? [';@' + N(only)] : []), ...(about ? ['@' + N(about)] : []), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
 // An address as it is asked: https, nothing after a #. Null when it is not one
 function addressOf(typed) {
@@ -67,7 +67,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
   }
-  const known = () => made('the sources of Knowledge Sources', async () => {
+  const known = () => made('the entities of Knowledge', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0 };
     return v;
   });
@@ -78,7 +78,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const t = spaces.find(await spaces.now(), typed); if (!t || !(await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToASpaceYouAreIn', "Keep it to {a space} you are in"));
     return N(t.id);
   }
-  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "{Knowledge Sources} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayKnowledgeIsNotSetUpOnThisLedgerYet', "{Knowledge} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
   // address, as AI_BASE_ENDPOINTS does for an AI service: "https://pages.standin.dev=http://127.0.0.1:4031".
@@ -87,32 +87,32 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     require('http').get(standIn[1] + String(url).slice(standIn[0].length), res => { const parts = []; res.on('data', x => parts.push(x)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') })); }).on('error', () => done({ status: 0 })); });
   const asked = often(MOST.hour);                                   // the addresses a member had read this hour
 
-  // A member's documents: every note of theirs that says where it came from, the newest first, each with its parts counted and the source it is about
+  // A member's documents: every intent of theirs that says where it came from, the newest first, each with its parts counted and the entity it is about
   async function docs(me, k, run = q) {
     const rows = await run(`SELECT p.id, p.hashtag, p.body,
-        (SELECT m.value FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $2 AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
-        (SELECT m.user_in FROM mench.links m WHERE m.post_in = p.id AND m.type = $5 AND m.user_in <> $2 AND m.user_out IS NULL AND m.post_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about,
-        (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = $3 AND n.post_out IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL) AS parts,
-        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = p.id AND n.type = $3 AND n.user_in IS NULL AND n.user_out IS NULL) AS chars,
-        (SELECT x.user_in FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($4::bigint[]) AND x.user_in IS NOT NULL AND x.post_out IS NULL ORDER BY x.id LIMIT 1) AS only
-      FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $5 AND l.value ~ '^[fwr]:' AND l.user_out IS NULL AND l.post_out IS NULL)
+        (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $2 AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
+        (SELECT m.entity_in FROM mench.links m WHERE m.intent_in = p.id AND m.type = $5 AND m.entity_in <> $2 AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about,
+        (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = $3 AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts,
+        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = $3 AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars,
+        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only
+      FROM mench.intents p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.type = $5 AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)
       ORDER BY p.id DESC LIMIT $6`, [me.id, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
-    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
+    return rows.map(r => ({ id: N(r.id), intent: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
   }
-  async function page(site, me, { of = '' } = {}) {      // of: the source whose Context this was opened from
+  async function page(site, me, { of = '' } = {}) {      // of: the entity whose Context this was opened from
     mayUse(me);
-    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [k.app]) : [];
+    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [k.app]) : [];
     const on = !!k.app, list = on ? await docs(me, k) : [], used = context ? await context.usedOf(list.map(d => d.id)).catch(() => new Map()) : new Map();
     const kept = new Map(); for (const r of on ? await repos.roots(k, { me }) : []) kept.set(r.id, { ...await repos.said(r), name: r.name });
-    const at = context ? new Map((await context.readSources([...new Set(list.map(d => d.about).filter(Boolean))], N(me.id))).map(u => [u.id, u.handle])) : new Map(), open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
+    const at = context ? new Map((await context.readEntities([...new Set(list.map(d => d.about).filter(Boolean))], N(me.id))).map(u => [u.id, u.handle])) : new Map(), open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address }, abouts: await about.list(me, of),
       // the repositories of the member's own connections, and the spaces a document can be kept to
       repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), spaces: open.map(t => ({ handle: t.handle, name: t.name })),
-      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { post: d.post, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), about: at.get(d.about) || '', space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
+      docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { intent: d.intent, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), about: at.get(d.about) || '', space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
         source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
-    return N((await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $3 AND l.value ~ '^[fwr]:' AND l.user_out IS NULL AND l.post_out IS NULL)`, [me.id, k.app, MENTION]))[0].n); };
+    return N((await q(`SELECT count(*)::int AS n FROM mench.intents p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.type = $3 AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [me.id, k.app, MENTION]))[0].n); };
 
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {
@@ -136,9 +136,9 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   }
   const refusal = e => e && e.why === 'none' ? new Say(Sx('SayThereAreNoWordsToAdd', "There are no words to add")) : e && e.why === 'many' ? new Say(Sx('SayADocumentHoldsPartsAtTheMost0jfx', "A document holds {} parts at the most", MOST.parts)) : e && e.why === 'long' ? new Say(Sx('SayAPartIsLongerThanAPartHolds', "A part is longer than a part holds")) : e;
   const partName = (title, i) => Sx('SayPart499w', "{}, part {}", oneLine(title, 100), i + 1);
-  const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeSourcesParts0har', "Read from {} on {}, with {Knowledge Sources}: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeSourcesParts8qeq', "From the file {}, with {Knowledge Sources}: {} parts.", src.name, n);
+  const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeParts8r54', "Read from {} on {}, with {Knowledge}: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeParts8e2h', "From the file {}, with {Knowledge}: {} parts.", src.name, n);
 
-  // Add a document: its parts as posts, then the post that leads to them. body: { title, parts, alone, file: { name } | url }
+  // Add a document: its parts as intents, then the intent that leads to them. body: { title, parts, alone, file: { name } | url }
   async function add(site, me, body) {
     mayUse(me);
     const k = await ready(), title = oneLine(body.title, MOST.title), only = await onlyFor(me, body), of = await about.id(me, body.about);
@@ -150,39 +150,39 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const mark = markOf(parts), value = sourceValue(url ? 'w' : 'f', mark, name), src = sourceRead(value);
     const done = await write(async run => {
       const same = (await docs(me, k, run)).find(d => d.source && d.source.mark === mark);
-      if (same) throw new Say(Sx('SayThoseWordsAreInYourKnowledgeAlreadyAs815p', "Those words are in your knowledge already, as #{}", same.post));
+      if (same) throw new Say(Sx('SayThoseWordsAreInYourKnowledgeAlreadyAs815p', "Those words are in your knowledge already, as #{}", same.intent));
       const ids = []; let chains = 0;
       for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(only, partName(title, i), parts[i]) });
         if (only && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
         ids.push(res.id); chains += res.chains; }
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ only, title, about: of, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
       if (only && !res.limited) throw new Error('A document was not limited to its member');
-      return { post: res.hashtag, parts: ids.length, chains: chains + res.chains };
+      return { intent: res.hashtag, parts: ids.length, chains: chains + res.chains };
     });
     log('member ' + me.id + ' added a document from ' + (url ? 'a web address' : 'a file') + ': ' + done.parts + ' parts, ' + (only ? 'limited' : 'open'));
     return { ok: true, ...done };
   }
   // one of the member's own documents that this app added, by its hashtag: with its parts in their order
   async function mine(me, k, tag, run = q) {
-    const d = (await docs(me, k, run)).find(x => String(x.post).toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase());
+    const d = (await docs(me, k, run)).find(x => String(x.intent).toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase());
     if (!d || !d.source) throw new Say(Sx('SayThatIsNotADocumentYouAddedHere', "That is not a document you added here"));
-    d.leads = await run(`SELECT b.id, b.hashtag, b.body FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND b.creator = $3 ORDER BY n.num NULLS LAST, n.id`, [d.id, NEXT, me.id]);
+    d.leads = await run(`SELECT b.id, b.hashtag, b.body FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = $1 AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND b.creator = $3 ORDER BY n.num NULLS LAST, n.id`, [d.id, NEXT, me.id]);
     return d;
   }
-  // a repository of the member's, by its note's hashtag, or null
+  // a repository of the member's, by its intent's hashtag, or null
   const repoOf = async (me, k, tag) => (await repos.roots(k, { me })).find(r => r.hashtag.toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase()) || null;
   // Read a page again: a part whose words stand is left as it is, one that changed is rewritten in place (its #hashtag stays), what is new is added, what is gone removed
   async function refresh(site, me, body) {
     mayUse(me);
-    const k = await ready(), root = await repoOf(me, k, body.post);
+    const k = await ready(), root = await repoOf(me, k, body.intent);
     if (root) { await repos.look(site, k, root); const s = repos.stand.get(root.id) || {}; if (s.why) throw new Say(s.why); return { ok: true, looked: true }; }      // a repository asked now, before its turn
-    const d = await mine(me, k, body.post);
+    const d = await mine(me, k, body.intent);
     if (d.source.kind !== 'w') throw new Say(Sx('SayOnlyAPageFromAWebAddressIsReadAgainAddTheFil5jey', "Only a page from a web address is read again. Add the file again when it has changed"));
     const got = await fetched(me, d.source.name.replace(/%40/g, '@')), mark = markOf(got.parts);
-    if (mark === d.source.mark) return { ok: true, same: true, post: d.post, parts: d.parts };
+    if (mark === d.source.mark) return { ok: true, same: true, intent: d.intent, parts: d.parts };
     const gone = [];
     const done = await write(async run => {
-      const now = await mine(me, k, d.post, run), ids = []; let changed = 0, added = 0;
+      const now = await mine(me, k, d.intent, run), ids = []; let changed = 0, added = 0;
       for (let i = 0; i < got.parts.length; i++) {
         const text = partText(d.only, partName(d.title, i), got.parts[i]), old = now.leads[i];
         if (old && pub.clean(String(old.body || '')) === pub.clean(text)) { ids.push(N(old.id)); continue; }
@@ -194,22 +194,22 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
       const value = sourceValue('w', mark, got.url);
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ only: d.only, title: d.title, about: d.about, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
       if (d.only && !res.limited) throw new Error('A document was not limited to its member');
-      return { post: res.hashtag, parts: ids.length, changed, added };
+      return { intent: res.hashtag, parts: ids.length, changed, added };
     });
-    for (const old of gone) await manage.removePost(site, { id: me.id, admin: false }, String(old.id), { confirm: '#' + old.hashtag }).catch(e => log('a part that is gone from its page was not removed: ' + e.message));
+    for (const old of gone) await manage.removeIntent(site, { id: me.id, admin: false }, String(old.id), { confirm: '#' + old.hashtag }).catch(e => log('a part that is gone from its page was not removed: ' + e.message));
     log('member ' + me.id + ' had a page read again: ' + done.changed + ' parts changed, ' + done.added + ' added, ' + gone.length + ' removed');
     return { ok: true, same: false, ...done, removed: gone.length };
   }
   // Remove a document this app added: asked once more, then every part and the document itself
   async function remove(site, me, body) {
     mayUse(me);
-    const k = await ready(), root = await repoOf(me, k, body.post);
+    const k = await ready(), root = await repoOf(me, k, body.intent);
     if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone798b', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. The {repository} itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
-    const d = await mine(me, k, body.post);
+    const d = await mine(me, k, body.intent);
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIModelsAreToldNoneOfIt6w99', "Remove {} and its {} parts? Your {AI models} are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
     let chains = 0;
-    for (const p of d.leads) chains += (await manage.removePost(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
-    chains += (await manage.removePost(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.post })).chains;
+    for (const p of d.leads) chains += (await manage.removeIntent(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
+    chains += (await manage.removeIntent(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.intent })).chains;
     log('member ' + me.id + ' removed a document of ' + d.leads.length + ' parts');
     return { ok: true, removed: true, parts: d.leads.length, chains };
   }

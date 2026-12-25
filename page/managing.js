@@ -1,33 +1,33 @@
   /* ---------- managing: the ledger's dropdowns, the editor, removals ----------
-     A user, a post or a link carries a dropdown where the reader may change it. The dropdowns and their entries are the
-     ledger's own (the eight lists under @Dropdowns), each under its user's name and picture; the page shows the entries
+     An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns and their entries are the
+     ledger's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries
      it can carry out for this reader. An administrator may use them all, a member edits their own profile, an author
-     edits and removes their own post. The server decides again when it is asked.
+     edits and removes their own intent. The server decides again when it is asked.
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
-     dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. */
-  const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportUser', 'reportPost']);      // the entries that are a link of the member's own: on, or off
-  const LACKS = { loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeUsers: 'user', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
-  const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
-    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
+     dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
+  const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
+  const LACKS = { loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeEntities: 'user', reportIntent: 'eye', reportEntity: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editEntity: 'feather', editIntent: 'feather', unlink: 'link', removeEntity: 'times', removeIntent: 'times', history: 'redo' };      // the picture to fall back on
+  const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : !!ME && (
+    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
 
-    does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
-    : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
+    does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
+    : does === 'massEditor' ? !!ME.admin && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
-    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own || !!c.runs) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run
-    : does === 'duplicate' ? (c.post ? !!ME.admin || !!c.mine : !!c.user && !!ME.admin)        // a copy to change before it is saved: of a post, whoever may read its source; of a user, whoever may make one
-    : does === 'removeUser' ? !!c.user && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
-    : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
+    does === 'editEntity' ? !!c.entity && (!!ME.admin || !!c.own || !!c.runs) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run
+    : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its entity; of an entity, whoever may make one
+    : does === 'removeEntity' ? !!c.entity && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
+    : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
-    : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
-    : does === 'loginAs' ? !!c.user && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another user (the server asks again)
-    : does === 'linkValues' ? !!c.user && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the user's page (it may change the user and a post that references it)
-    : does === 'mergeUsers' ? !!c.user && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another user's page (the server asks again)
-    : does === 'addContext' ? !!c.post && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on a post they can open (the server asks again)
-    : does === 'aiSources' ? !!c.post && !!c.told && !ME.viaKey                        // Sources: on an answer an AI wrote for this reader (the server says which, and asks again)
-    : does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any post they can open (the server asks again)
-    : does === 'versions' ? !!c.post && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on a note that was changed since
-    : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
-    : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
+    : does === 'history' ? !!ME.admin && (!!c.link || !!c.intent || !!c.entity)
+    : does === 'loginAs' ? !!c.entity && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another entity (the server asks again)
+    : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
+    : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another entity's page (the server asks again)
+    : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
+    : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // Entities: on an answer an AI wrote for this reader (the server says which, and asks again)
+    : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
+    : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
+    : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own
+    : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.entity && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };
   const doName = does => { for (const m of Object.values(LEDGER.menus || {})) { const i = (m.items || []).find(x => x.does === does); if (i) return i.name; } return ''; };      // what the ledger calls an entry, whichever dropdown it stands in
   const dd = (kind, c) => {
@@ -73,10 +73,10 @@
   window.addEventListener('scroll', () => closeDd(), { passive: true });
   window.addEventListener('resize', () => closeDd());
 
-  // The windows of this dialog that are apps of their own, by what each saves: the user editor and a new user (the post
-  // editor and a new post are the writing window's, see composer). dlgApp: a window that belongs to a page's app (a
+  // The windows of this dialog that are apps of their own, by what each saves: the entity editor and a new entity (the intent
+  // editor and a new intent are the writing window's, see composer). dlgApp: a window that belongs to a page's app (a
   // listing, a booking, a person, a rating) says so when it opens, so it is that app's wherever it was opened from.
-  const DLG_APPS = { user: 'SourceEditor', newuser: 'NewSource' };
+  const DLG_APPS = { entity: 'EntityEditor', newentity: 'NewEntity' };
   const dlgApp = born => { const d = $('dlg'); if (!d || !d.open) return; const was = String(d.dataset.app || appPage || '').toLowerCase(); d.dataset.app = born;
     if (was !== born.toLowerCase()) appLoaded(born); };      // opened over another app's page (a listing from Search), it is its own app loaded: a view of it. On its own page, or drawn again, it is not
   // One dialog for the editor and for every confirmation. Its title is the entry that opened it, as the ledger names it.
@@ -85,7 +85,7 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
       d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
-      // A window with something to fill in (a new user, the user editor) is closed by its own buttons, not by a press beside it,
+      // A window with something to fill in (a new entity, the entity editor) is closed by its own buttons, not by a press beside it,
       // and asks first when something in it was changed. A window that only shows closes as before.
       const fills = () => !!d.querySelector('input:not([type=hidden]):not([type=checkbox][data-close]), textarea, select');
       const leave = async () => { if (d.dataset.dirty === '1' && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.dataset.dirty = ''; d.close(); };
@@ -96,7 +96,7 @@
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); return fills() ? leave() : d.close(); } if (e.target === d && !fills()) d.close(); });
     }
     d.dataset.dirty = '';
-    // A window that is an app (the user editor, a new user) says which, so what is written in it is written through it
+    // A window that is an app (the entity editor, a new entity) says which, so what is written in it is written through it
     // (appNow); a window of a page's own app keeps the app it was opened as while it is drawn again (dlgApp).
     const app = DLG_APPS[(data || {}).save] || (d.open ? d.dataset.app : '') || '', arrives = !!DLG_APPS[(data || {}).save] && !(d.open && d.dataset.app === app);
     if (app) d.dataset.app = app; else delete d.dataset.app;

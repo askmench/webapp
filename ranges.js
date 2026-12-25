@@ -2,7 +2,7 @@
 // Time ranges: "over what time", as a list on the ledger.
 //
 // AI Usage adds its numbers up over a range of time the member picks: today, yesterday, the last 7 days, the last 30
-// days (where it opens), all time, or any two dates. The choices are not written in the page: they are the users the
+// days (where it opens), all time, or any two dates. The choices are not written in the page: they are the entities the
 // ledger places under @TimeRange, in its order, each named and pictured there. What a choice means is the value of the
 // link that places it:
 //
@@ -13,11 +13,11 @@
 //     custom           two dates, chosen by whoever is looking
 //     ..., default     where a page opens when nothing was chosen (on one of them)
 //
-// So another choice ("Last 90 days": last 90) is a user placed under @TimeRange with that value, and a page offers it
+// So another choice ("Last 90 days": last 90) is an entity placed under @TimeRange with that value, and a page offers it
 // with no change to the code. A day is the member's own day: the page works out where it begins and ends by their
 // clock, and asks the server for that stretch of time.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const LIST = 'TimeRange';
@@ -71,8 +71,8 @@ async function resolve(q, born, asked = {}) {
 async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
+  const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+    WHERE l.entity_in = $1 AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

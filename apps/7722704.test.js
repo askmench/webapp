@@ -59,15 +59,15 @@ function unzip(buf) {
   });
 
   // the addresses, with a ledger in memory
-  const links = [], users = [{ id: 1, handle: 'ada', name: 'Ada', cover: '' }, { id: 2, handle: 'ben', name: 'Ben', cover: '' }];
+  const links = [], entities = [{ id: 1, handle: 'ada', name: 'Ada', cover: '' }, { id: 2, handle: 'ben', name: 'Ben', cover: '' }];
   let next = 100;
   const q = async (sql, args) => {
-    if (/mench\.append\(\$1, \$2, \$3, p_user_in => \$4, p_user_out => \$2, p_num => \$5, p_value => \$6\)/.test(sql)) { const id = ++next; links.push({ id, user_in: args[3], user_out: args[1], num: args[4], value: args[5], time: new Date().toISOString() }); return [{ id }]; }
+    if (/mench\.append\(\$1, \$2, \$3, p_entity_in => \$4, p_entity_out => \$2, p_num => \$5, p_value => \$6\)/.test(sql)) { const id = ++next; links.push({ id, entity_in: args[3], entity_out: args[1], num: args[4], value: args[5], time: new Date().toISOString() }); return [{ id }]; }
     if (/p_voids => \$4/.test(sql)) { const i = links.findIndex(l => String(l.id) === String(args[3])); links.splice(i, 1); return [{ id: ++next }]; }
-    if (/SELECT l\.id, l\.value, c\.time/.test(sql)) return links.filter(l => l.user_in === args[0] && l.user_out === args[1]).map(l => ({ id: l.id, value: l.value, time: l.time }));
-    if (/SELECT l\.id, l\.user_out AS member, l\.value/.test(sql)) return links.filter(l => l.user_in === args[0] && l.num === args[1]).map(l => ({ id: l.id, member: l.user_out, value: l.value }));
-    if (/SELECT id FROM mench\.links WHERE id = \$1/.test(sql)) return links.filter(l => String(l.id) === String(args[0]) && l.user_in === args[1] && l.user_out === args[2]).map(l => ({ id: l.id }));
-    if (/FROM mench\.users WHERE id = \$1/.test(sql)) return users.filter(u => u.id === Number(args[0]));
+    if (/SELECT l\.id, l\.value, c\.time/.test(sql)) return links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).map(l => ({ id: l.id, value: l.value, time: l.time }));
+    if (/SELECT l\.id, l\.entity_out AS member, l\.value/.test(sql)) return links.filter(l => l.entity_in === args[0] && l.num === args[1]).map(l => ({ id: l.id, member: l.entity_out, value: l.value }));
+    if (/SELECT id FROM mench\.links WHERE id = \$1/.test(sql)) return links.filter(l => String(l.id) === String(args[0]) && l.entity_in === args[1] && l.entity_out === args[2]).map(l => ({ id: l.id }));
+    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}
@@ -75,7 +75,7 @@ function unzip(buf) {
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
   let said = {};
   const b = ext({ q, said: async () => said, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
-    api: { search: async (site, t) => ({ users: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', posts: 2 }], posts: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
+    api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, entries: async me => kept[me.id] || [], act: async () => ({ ok: true, password: 'one' }) } });
   const call = (method, url, { body, cookie, bearer, fetchSite } = {}) => new Promise(resolve => {
     const { Readable } = require('stream'), req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
@@ -102,7 +102,7 @@ function unzip(buf) {
     const { newer } = await import('data:text/javascript,' + encodeURIComponent(src));
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
-  await test('every text of its windows is a source on the ledger, and what the ledger calls it goes out with the version and the download', async () => {
+  await test('every text of its windows is an entity on the ledger, and what the ledger calls it goes out with the version and the download', async () => {
     const h = require('../words').handleOf, here = { [h('Save to Mench')]: 'Keep in Mench', [h('Snap this page to Mench')]: 'Snap it' };
     said = { ...here, SayOpenTheChat: 'a text of the site, not of the extension' }; require('../say').told(said);
     const v = await call('GET', '/api/ext/version'); assert.deepStrictEqual(v.data.words, here);
@@ -131,7 +131,7 @@ function unzip(buf) {
     const bad = await call('GET', '/api/ext/me', { bearer: 'menchx_' + 'A'.repeat(43) }); assert.strictEqual(bad.code, 401); assert.strictEqual(bad.data.connect, true);
     assert.strictEqual((await call('GET', '/api/ext/me', { bearer: 'mench_' + 'A'.repeat(43) })).code, 401, 'an API key is not a browser\'s key');
     const me = await call('GET', '/api/ext/me', { bearer: token }); assert.strictEqual(me.code, 200); assert.strictEqual(me.data.member.handle, 'ada'); assert.strictEqual(me.data.vault, true);
-    const s = await call('GET', '/api/ext/search?q=rental%20rules', { bearer: token }); assert.strictEqual(s.code, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.users[0].handle, 'Found'); assert.strictEqual(s.data.users[0].bio, 'x\ny');
+    const s = await call('GET', '/api/ext/search?q=rental%20rules', { bearer: token }); assert.strictEqual(s.code, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.entities[0].handle, 'Found'); assert.strictEqual(s.data.entities[0].bio, 'x\ny');
   });
   await test('what was typed is compared on the server: kept, changed, or new', async () => {
     const check = async c => (await call('POST', '/api/ext/vault', { bearer: token, body: { check: c } })).data;
@@ -148,7 +148,7 @@ function unzip(buf) {
     assert.strictEqual((await call('POST', '/api/ext/forget', { body: { id }, cookie: ada, fetchSite: 'same-origin' })).data.total, 0);
     assert.strictEqual((await call('GET', '/api/ext/me', { bearer: token })).code, 401);
   });
-  await test('the page reader finds what a page is about, its ideas and its sources', async () => {
+  await test('the page reader finds what a page is about, its ideas and its entities', async () => {
     const read = await import('../extension/read.js');
     const paras = ['British Columbia now requires every short-term rental host to hold a provincial registration number, and Vancouver enforces its own business licence.', 'Since May, platforms like Airbnb must display a valid registration number on every listing in Vancouver, or remove the listing.', 'Several Vancouver hosts said dynamic pricing with PriceLabs kept occupancy above seventy percent through the winter months.'];
     const a = read.analyze({ url: 'https://citydesk.example/str?utm_source=x', title: "Vancouver's short-term rental rules | City Desk", siteName: 'City Desk', description: '', headings: ['What changed for hosts'], paras, text: paras.join(' '), words: 60,
@@ -163,7 +163,7 @@ function unzip(buf) {
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com/login'), 2); assert.strictEqual(fit({ url: 'https://example.com' }, 'https://id.example.com/'), 1);
     assert.strictEqual(fit({ url: 'https://example.com' }, 'http://example.com/login'), 0, 'a secure site\'s password is never offered on a plain page');
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com.evil.net/'), 0); assert.strictEqual(fit({ url: '', title: 'airbnb.com' }, 'https://www.airbnb.com/'), 2);
-    assert.strictEqual(read.postText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto', asks: 'list the key ideas of this page, one a line' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
+    assert.strictEqual(read.intentText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto', asks: 'list the key ideas of this page, one a line' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
   });
   console.log('Mench for Chrome: ' + passed + ' tests passed');
 })();

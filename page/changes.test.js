@@ -45,7 +45,7 @@ test('the words that went and the new ones are marked, and what a text says is n
   assert.deepStrictEqual(C.chMarks('', 'New.'), ['', 'New.']);
 });
 
-test('a long note is compared at once', () => {
+test('a long intent is compared at once', () => {
   const long = Array.from({ length: 280 }, (x, i) => 'Sentence ' + i + ' says something of room ' + (i % 7) + '.').join(' '), v = long.replace(/something/g, 'a thing'), t = Date.now();
   assert.strictEqual(all(C.chParts(long, [v, v.replace(/room/g, 'area')]), 2), v.replace(/room/g, 'area')); assert.ok(Date.now() - t < 2500, (Date.now() - t) + ' ms');
 });

@@ -1,4 +1,4 @@
-// Tests for which picture a note loads by itself (the page's code, picOurs and picWaits): only one Mench keeps, or one a connector
+// Tests for which picture an intent loads by itself (the page's code, picOurs and picWaits): only one Mench keeps, or one a connector
 // made for pictures lends. The functions are cut out of the page's code. Run: node page/pictures.test.js. What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert');

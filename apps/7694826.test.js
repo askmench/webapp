@@ -23,31 +23,31 @@ test('what the model is told on a run of a loop that keeps a notebook', () => {
   assert.ok(A.loopText({ on: true, text: 'n'.repeat(9000) }).length < 2200, 'a long one is cut before it is told');
 });
 test('a notebook as it is kept, and a name as it is taken', () => {
-  assert.strictEqual(A.noteOf('  Did: a.  \n\n\n\nPending: b.\r\n'), 'Did: a.\n\nPending: b.');
-  assert.strictEqual(A.noteOf(''), ''); assert.strictEqual(A.noteOf(null), '');
-  assert.ok(A.noteOf('w '.repeat(3000)).length <= A.MOST.notebook + 2);
+  assert.strictEqual(A.intentOf('  Did: a.  \n\n\n\nPending: b.\r\n'), 'Did: a.\n\nPending: b.');
+  assert.strictEqual(A.intentOf(''), ''); assert.strictEqual(A.intentOf(null), '');
+  assert.ok(A.intentOf('w '.repeat(3000)).length <= A.MOST.notebook + 2);
   assert.strictEqual(A.nameOf('  Contract\n@Reviewer  #One '), 'Contract Reviewer One');
   assert.ok(A.nameOf('x'.repeat(200)).length === A.MOST.name);
 });
 
-// On a real ledger. The AI models, the words of a note and the member's connections are stood in for
+// On a real ledger. The AI models, the words of an intent and the member's connections are stood in for
 async function whole(url) {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), spaces = require('../spaces'), born = require('../born'), N = Number;
   const pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, U = {}; class Say extends Error {} class Refuse extends Error {}
-  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, by, type, c.user_in || null, c.user_out || null, c.num || null, c.value ?? null, c.voids || null]))[0].id);
+  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, by, type, c.entity_in || null, c.entity_out || null, c.num || null, c.value ?? null, c.voids || null]))[0].id);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
     for (const h of ['Shervin', 'Bob', 'Cy', 'MENCH', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'PMSConnections', 'Workspaces', 'SubTeam', 'Active', 'Crew', 'Night', 'Mail', 'Books', 'ChatGPT', 'Claude']) U[h] = N((await q(`SELECT mench.append(12274, $2, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h, U.Shervin || 12274]))[0].id);      // each made by Shervin, the teams among them too
-    for (const h of ['AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'SubTeam']) await q(`SELECT mench.append(12274, 12274, 4230, p_user_in => 32292, p_user_out => $1)`, [U[h]]);      // the types of link among them
+    for (const h of ['AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'SubTeam']) await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => 32292, p_entity_out => $1)`, [U[h]]);      // the types of link among them
     const site = { id: U.MENCH }, who = h => ({ id: U[h], handle: h, name: h }), [sh, bob, cy] = ['Shervin', 'Bob', 'Cy'].map(who), IN = 4230;
-    for (const p of [sh, bob, cy]) await add(q, site, p.id, IN, { user_in: U.Active, user_out: p.id }); for (const t of ['Crew', 'Night']) await add(q, site, sh.id, IN, { user_in: U.Workspaces, user_out: U[t] });
-    await add(q, site, sh.id, U.SubTeam, { user_in: U.Crew, user_out: U.Night }); await add(q, site, sh.id, IN, { user_in: U.Crew, user_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { user_in: U.Night, user_out: bob.id });
+    for (const p of [sh, bob, cy]) await add(q, site, p.id, IN, { entity_in: U.Active, entity_out: p.id }); for (const t of ['Crew', 'Night']) await add(q, site, sh.id, IN, { entity_in: U.Workspaces, entity_out: U[t] });
+    await add(q, site, sh.id, U.SubTeam, { entity_in: U.Crew, entity_out: U.Night }); await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { entity_in: U.Night, entity_out: bob.id });
     born.forget(); let beat = 0; const idsOf = born.idsOf; spaces.use({ q, idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => String(beat) });
-    let spent = 0, books = 0; const notes = new Map(), choices = { [sh.id]: ['ChatGPT', 'Claude'], [bob.id]: ['Claude'], [cy.id]: [] };
-    const keep = async (by, text) => { const id = N((await q(`SELECT mench.append($1, $2, 12273, p_value => $3) AS id`, [site.id, by, '#Book' + (++books) + '\n' + text]))[0].id); notes.set(id, text); return { id, hashtag: 'Book' + books }; };
+    let spent = 0, books = 0; const intents = new Map(), choices = { [sh.id]: ['ChatGPT', 'Claude'], [bob.id]: ['Claude'], [cy.id]: [] };
+    const keep = async (by, text) => { const id = N((await q(`SELECT mench.append($1, $2, 12273, p_value => $3) AS id`, [site.id, by, '#Book' + (++books) + '\n' + text]))[0].id); intents.set(id, text); return { id, hashtag: 'Book' + books }; };
     const m = A({ q, idsOf, add, write: async f => f(q), freeHandle: async (run, name) => name.replace(/\W/g, ''), Say, Refuse, forAlone: async me => ';@' + me.handle, paidAs: async () => spent,
       features: { resolve: async (me, id) => { const has = choices[me.id], h = has.find(x => U[x] === id) || has[0]; return h ? { handle: h, name: h, how: id && U[h] === id ? 'chosen' : 'default' } : null; }, choiceId: async (me, h) => choices[me.id].includes(h) ? U[h] : 0, choices: async me => choices[me.id] },
-      readAs: async (row, me) => N(row.creator) === me.id || [U.ChatGPT, U.Claude].includes(N(row.creator)) ? notes.get(N(row.id)) : null, connections: async me => me.id === sh.id ? [{ id: U.Mail, handle: 'Mail', name: 'Mail' }, { id: U.Books, handle: 'Books', name: 'Books' }] : [],
+      readAs: async (row, me) => N(row.creator) === me.id || [U.ChatGPT, U.Claude].includes(N(row.creator)) ? intents.get(N(row.id)) : null, connections: async me => me.id === sh.id ? [{ id: U.Mail, handle: 'Mail', name: 'Mail' }, { id: U.Books, handle: 'Books', name: 'Books' }] : [],
       keep: async (st, me, o) => keep(U[o.app.handle], o.title + '\n' + o.body), publish: async (st, me, text) => keep(me.id, text) });
     const does = (me, body) => m.act(site, me, { agent: 'Reviewer', ...body }), refused = f => assert.rejects(f, e => e instanceof Say || e instanceof Refuse), agent = async me => (await m.usable(me)).find(a => a.handle === 'Reviewer');
     assert.strictEqual((await does(sh, { do: 'new', name: 'Reviewer', about: 'Reads contracts.' })).agent, 'Reviewer');

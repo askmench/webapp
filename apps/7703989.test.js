@@ -13,9 +13,9 @@ const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, 
 function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Milo', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
-    if (/SELECT id, user_out FROM mench.links WHERE user_in = \$1 AND type = \$2/.test(sql)) return listed.map(([id, link]) => ({ id: link, user_out: id }));
-    if (/DISTINCT ON \(b.user_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[2].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
-    if (/SELECT id, handle FROM mench.users WHERE id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
+    if (/SELECT id, entity_out FROM mench.links WHERE entity_in = \$1 AND type = \$2/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
+    if (/DISTINCT ON \(b.entity_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[2].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
+    if (/SELECT id, handle FROM mench.entities WHERE id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
     return [];
   };
   const client = { query: async (sql, args) => { if (/mench.append/.test(sql)) appended.push({ type: args[2], a: args[3], b: args[4] }); return { rows: [] }; }, release: () => {} };

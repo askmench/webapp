@@ -1,4 +1,4 @@
-// Phrases as a note on the ledger says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
+// Phrases as an intent on the ledger says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, KEY } = require('./theirwords'), tray = require('./tray');
@@ -43,7 +43,7 @@ test('a maker is out of credit or was asked too often, in the words it says it i
   for (const w of ['Rate limit reached for gpt-6', 'generate_content_requests_per_minute', 'Too Many Requests']) assert.ok(means('busy', w) && !means('credit', w), w);
   assert.ok(means('small', 'gpt-6.3-mini') && means('small', 'gemini-4-flash-lite') && !means('small', 'claude-opus-5-6') && !means('small', 'gemini-4-minimal'));
 });
-test('a word added to the note is understood from then on, one taken out no longer is, and without the note nothing is', () => {
+test('a word added to the intent is understood from then on, one taken out no longer is, and without the intent nothing is', () => {
   skills.put(KEY, 'a listing is live: actif, en ligne\na listing is off: hors ligne\nwrite to me no more: assez\na small version: petit\nout of credit: solde\nasked too often: trop vite');
   assert.ok(means('live', 'En ligne', true) && !means('live', 'ACTIVE', true) && means('stop', 'Assez !', true) && !means('stop', 'STOP', true));
 });

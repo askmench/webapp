@@ -1,6 +1,6 @@
-  // What keeps a connection up to date is a loop: a post of its member's that names it and says when, which the Loops app
+  // What keeps a connection up to date is a loop: an intent of its member's that names it and says when, which the Loops app
   // lists with every run and what it came to. The card names the loops that update it, says what the last run came to, and
-  // starts a new one: a post with its lines in place, private to its writer, for them to publish.
+  // starts a new one: an intent with its lines in place, private to its writer, for them to publish.
   const pmsLoops = (c, loops) => !c.updates ? '' : '<p class="pmsev">' + pic('Loops', 'clock-rotate-left') + '<a class="u" href="' + urlOf('loops') + '"><b>' + esc(W('Loops')) + '</b></a>'
     + (loops.length ? loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.paused ? ' · ' + Hx('SayPaused96st', "paused") : '') + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + (l.last.state === 'none' && !l.last.said ? Hx('SayNothingToAddOrChange3v3k', "nothing to add or change") : l.last.state === 'trouble' ? Hx('SayNotDone8zc0', "not done: {}", esc(l.last.said)) : l.last.state === 'open' ? Hx('SayUnderWay6dc1', "under way: {}", esc(l.last.said)) : esc(l.last.said)) : '') + '</span>').join('')
       : '<span class="dim">' + Hx('SayNoLoopKeepsItUpToDateYetOnItsLineStartsOne9zk8', "No {loop} keeps it up to date yet. {} on its line starts one.", esc(W('NewLoop'))) + '</span>') + '</p>';
@@ -125,16 +125,16 @@
     return '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + mark + '<span>' + text + '</span></p>';
   };
   const pmsCopy = r => r.name + ': ' + Tx('SayPreview962j', "preview") + '\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? k.total : Tx('SayAtLeast9gu3', "at least {}", k.total)) + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
-    + (k.est ? ' · ' + Tx('SayWouldWriteAboutSourcesNotesAndLinks3zbk', "would write about {} {sources}, {} {notes} and {} {links}", k.est.users, k.est.posts, k.est.links) + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : '')
+    + (k.est ? ' · ' + Tx('SayWouldWriteAboutEntitiesIntentsAndLinks6c4g', "would write about {} {entities}, {} {intents} and {} {links}", k.est.entities, k.est.intents, k.est.links) + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : '')
     + (k.fields.length ? '\n  ' + Tx('SayFieldsOfRead6juy', "fields (of {} read): {}", k.sampled, k.fields.map(f => f.path + ' ' + f.filled).join(', ')) : '')).join('\n');
-  // about what a kind would write: users, posts and links, as the import counts them
+  // about what a kind would write: entities, intents and links, as the import counts them
   // who holds what a run brings in, as its report names them: "@Site, @Company and @Member"
   const pmsHolders = r => { const hs = ((r && r.holders) || []).map(h => h.handle ? '@' + h.handle : h.name).filter(Boolean); return listed(hs) || Tx('SayItsHolders41tr', "its holders"); };
   // how many links go to each of them: "43 each to …" when they are the same number, as they are for anything new
   const pmsHeld = (held, r) => { const hs = (r && r.holders) || [], ns = (held || []).slice(0, hs.length); if (!ns.some(Boolean)) return '';
     return !ns.every(x => x === ns[0]) ? ns.map((x, i) => Tx('SayTo22du', "{} to {}", n(x), hs[i].handle ? '@' + hs[i].handle : hs[i].name)).join(', ') : ns.length > 1 ? Tx('SayEachTo5ibc', "{} each to {}", n(ns[0]), pmsHolders(r)) : Tx('SayTo22du', "{} to {}", n(ns[0]), pmsHolders(r)); };
-  const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? Tx('SayCountedOnlyItsImportIsNotBuiltYet7376', "Counted only: its import is not built yet") : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
-    ? '≈ ' + [!k.est.users ? '' : k.est.users === 1 ? Tx('Say1Source1uiw', "1 {source}") : Tx('SaySources1r0x', "{} {sources}", n(k.est.users)), !k.est.posts ? '' : k.est.posts === 1 ? Tx('Say1Note43ly', "1 {note}") : Tx('SayNotes6vfv', "{} {notes}", n(k.est.posts)), !k.est.links ? '' : (k.est.links === 1 ? Tx('Say1Link0ilm', "1 {link}") : Tx('SayLinks0a8w', "{} {links}", n(k.est.links))) + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '')].filter(Boolean).join(', ')
+  const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? Tx('SayCountedOnlyItsImportIsNotBuiltYet7376', "Counted only: its import is not built yet") : '') : !k.est ? '' : (k.est.entities || k.est.intents || k.est.links)
+    ? '≈ ' + [!k.est.entities ? '' : k.est.entities === 1 ? Tx('Say1Entity3xke', "1 {entity}") : Tx('SayEntities8fr6', "{} {entities}", n(k.est.entities)), !k.est.intents ? '' : k.est.intents === 1 ? Tx('Say1Intent2zao', "1 {intent}") : Tx('SayIntents0htp', "{} {intents}", n(k.est.intents)), !k.est.links ? '' : (k.est.links === 1 ? Tx('Say1Link0ilm', "1 {link}") : Tx('SayLinks0a8w', "{} {links}", n(k.est.links))) + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '')].filter(Boolean).join(', ')
     : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the {ledger} already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
   // What a pricing tool holds that no PMS connection of its company has brought in: it is left out, and named here so it can be looked into.
   const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisSpaceHasBroughtT0bkd', "{} left out: no {PMS} {connection} of this {space} has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
@@ -142,7 +142,7 @@
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
     const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
-    return ks.some(k => !k.required) ? Hx('SayWhatIsTickedComesToAboutSourcesNotesAndLinks3bo9', "What is ticked comes to about {} {sources}, {} {notes} and {} {links} on the {ledger}, written as @{} and kept to its readers.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
+    return ks.some(k => !k.required) ? Hx('SayWhatIsTickedComesToAboutEntitiesIntentsAndLi6f10', "What is ticked comes to about {} {entities}, {} {intents} and {} {links} on the {ledger}, written as @{} and kept to its readers.", '<b>' + (n(sum('entities'))) + '</b>', '<b>' + (n(sum('intents'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
       + (pmsHeld(held, r) ? ' ' + Hx('SayOfThoseLinksPlaceWhatItBringsInUnderTheConne78em', "Of those {links}, {} place what it brings in under the {connection}.", '<b>' + (esc(pmsHeld(held, r))) + '</b>') : '') : Tx('SayNothingIsTicked0ba2', "Nothing is ticked."); };
   function pmsHtml(handle, r) {
     if (r.run.what === 'import') return pmsImportHtml(handle, r);
@@ -159,7 +159,7 @@
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
   function pmsImportHtml(handle, r) {
     const live = r.run.state === 'running', sum = key => r.kinds.reduce((t, k) => t + (k[key] || 0), 0), t = r.totals;
-    const said = k => [k.made ? (k.posts && k.posts !== k.made ? Tx('SayNewInNotes8jwu', "{} new (in {} {notes})", n(k.made), n(k.posts)) : Tx('SayNew704c', "{} new", n(k.made))) : '', k.matched ? Tx('SayAlreadyOnTheLedger82oh', "{} already on the {ledger}", n(k.matched)) : '', k.changed ? Tx('SayChanged1gge', "{} changed", n(k.changed)) : '', k.same ? Tx('SayUnchanged2me5', "{} unchanged", n(k.same)) : '', k.failed ? Tx('SayFailed47k7', "{} failed", n(k.failed)) : '', k.gone ? Tx('SayNoLongerInThePMS9e0f', "{} no longer in the {PMS}", n(k.gone)) : '', k.left ? Tx('SayLeftOut4gqd', "{} left out", n(k.left)) : ''].filter(Boolean).join(', ');
+    const said = k => [k.made ? (k.intents && k.intents !== k.made ? Tx('SayNewInIntents2wyk', "{} new (in {} {intents})", n(k.made), n(k.intents)) : Tx('SayNew704c', "{} new", n(k.made))) : '', k.matched ? Tx('SayAlreadyOnTheLedger82oh', "{} already on the {ledger}", n(k.matched)) : '', k.changed ? Tx('SayChanged1gge', "{} changed", n(k.changed)) : '', k.same ? Tx('SayUnchanged2me5', "{} unchanged", n(k.same)) : '', k.failed ? Tx('SayFailed47k7', "{} failed", n(k.failed)) : '', k.gone ? Tx('SayNoLongerInThePMS9e0f', "{} no longer in the {PMS}", n(k.gone)) : '', k.left ? Tx('SayLeftOut4gqd', "{} left out", n(k.left)) : ''].filter(Boolean).join(', ');
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
@@ -219,11 +219,11 @@
     const r = await ask('/api/pms/objects?connection=' + encodeURIComponent(handle) + '&kind=' + encodeURIComponent(kind) + '&skip=' + (skip || 0));
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayTheyCouldNotBeRead', "They could not be read"));
     const chips = (list, title) => list.length ? '<div class="pmschips">' + list.map(o => '<a class="pmschip" href="/@' + esc(o.handle) + '" data-glance="@' + esc(o.handle) + '">' + coverIcon(o.cover, 'cube') + esc(title ? o.title || o.name : o.name) + '</a>').join('') + '</div>' : '';
-    const one = o => '<details class="pmso"><summary><b>' + esc(o.title || (o.post ? '#' + o.post : '@' + o.handle)) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary>'
-      + (o.post && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
+    const one = o => '<details class="pmso"><summary><b>' + esc(o.title || (o.intent ? '#' + o.intent : '@' + o.handle)) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary>'
+      + (o.intent && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
       + o.values.map(v => '<dt>' + coverIcon(v.cover, '') + esc(v.name) + '</dt><dd>' + esc(v.value) + '</dd>').join('') + '</dl>' + chips(o.chosen) + chips(o.tied, true)
-      + (r.sets && !o.post ? '<p class="pmsset"><button type="button" class="btn small" data-pmsset="' + esc(handle) + '" data-listing="' + esc(o.handle) + '" data-title="' + esc(o.title || '@' + o.handle) + '" data-kind="' + esc(kind) + '">' + pic('PMSChangePrices', 'chart-bar') + esc(W('PMSChangePrices')) + '</button></p>' : '')
-      + (o.post ? '<p class="hint">' + Hx('SayOnTheLedgerAsTheNoteItsWordsAreReadThereByIt9o25', "On the {ledger} as the {note} {}: its words are read there by its readers alone, you among them.", '<a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
+      + (r.sets && !o.intent ? '<p class="pmsset"><button type="button" class="btn small" data-pmsset="' + esc(handle) + '" data-listing="' + esc(o.handle) + '" data-title="' + esc(o.title || '@' + o.handle) + '" data-kind="' + esc(kind) + '">' + pic('PMSChangePrices', 'chart-bar') + esc(W('PMSChangePrices')) + '</button></p>' : '')
+      + (o.intent ? '<p class="hint">' + Hx('SayOnTheLedgerAsTheIntentItsWordsAreReadThereBy9fmu', "On the {ledger} as the {intent} {}: its words are read there by its readers alone, you among them.", '<a href="/' + esc(o.intent) + '">#' + esc(o.intent) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
         : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov4wav', "On the {ledger} as {}: what it is called and every value above are {private values} there, shown here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", listed(o.under.map(pmsAt))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
@@ -243,7 +243,7 @@
   });
   // Occupancy: the listings the member's pricing tools price, read from them as they stand, from the least booked over the
   // next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing Only. Each is shown beside its
-  // user on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
+  // entity on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
   let pmsOcc = { tag: '', syncing: true }, pmsOccAuto = false;      // what the window was last asked; whether /connectors?occupancy=… has opened it once on this visit
   const pmsPct = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + '%';
   const pmsMoney = v => v === null || v === undefined ? '' : Number(v).toLocaleString();
@@ -362,7 +362,7 @@
       pmsSetSent(r);
     }
   });
-  // The company a connection imports for: searched by name among the users of the ledger, and one chosen. The ones the
+  // The company a connection imports for: searched by name among the entities of the ledger, and one chosen. The ones the
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'

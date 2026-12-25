@@ -1,4 +1,4 @@
-  /* Versions (versions.js): from the dropdown of a note that was changed, for whoever may change it. Every version, the newest first:
+  /* Versions (versions.js): from the dropdown of an intent that was changed, for whoever may change it. Every version, the newest first:
      who wrote it, when, through which app, where its words came from, and what it changed (page/changes.js). One press brings an
      earlier one back, which is a new version again: nothing is ever taken off the ledger. */
   const nv = { data: null };
@@ -8,7 +8,7 @@
       : (m => (p.base.trim() ? '<p class="nvwas">' + m[0] + '</p>' : '') + (p.alts[0].trim() ? '<p class="nvnow">' + m[1] + '</p>' : ''))(chMarks(p.base, p.alts[0]))).join('');
   }
   function nvDraw(entry, open) {
-    const d0 = nv.data, all = d0.versions, tag = '<a class="u" href="/' + esc(d0.post) + '">#' + esc(d0.post) + '</a>';
+    const d0 = nv.data, all = d0.versions, tag = '<a class="u" href="/' + esc(d0.intent) + '">#' + esc(d0.intent) + '</a>';
     const rows = all.map((v, i) => { const before = all[i + 1];
       const says = '<b>' + (v.id === d0.version ? Hx('SayVersionTheOneEveryoneReads8oso', "{Version} {}, the one everyone reads", n(v.n)) : Hx('SayVersion7qsb', "{Version} {}", n(v.n))) + '</b> <span class="dim">' + ago(v.at) + ' · ' + esc(v.by.name) + (v.app ? ' · ' + esc(v.app) : '') + '</span>'
         + (v.from.length ? ' <span class="dim">' + Hx('SayWith1333', "with {}", v.from.map(f => '<a class="u" href="/' + esc(f.hashtag) + '">' + esc(f.by) + '</a>').join(', ')) + '</span>' : '');
@@ -19,15 +19,15 @@
     d.classList.add('wide', 'nvdlg'); d.addEventListener('close', () => { d.classList.remove('wide', 'nvdlg'); nv.data = null; }, { once: true });
   }
   let versionsOpen = async (tag, entry) => {
-    const r = await post('/api/versions', { post: tag }).catch(() => null);
+    const r = await post('/api/versions', { intent: tag }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     nv.data = r; nvDraw(entry);
   };
   versionsOpen = windowOnce(versionsOpen);
   document.addEventListener('click', async e => {
     const b = e.target.closest('.nvdlg [data-nvback]'); if (!b || !nv.data || b.disabled) return;
-    const d0 = nv.data; if (!(await sure(Tx('SayBringVersionBack1kds', "Bring {version} {} back?", b.dataset.n), Tx('SayBringItBack', "Bring it back"), Tx('SayItBecomesTheNotesNewestVersionReadByTheSameP4rwf', "It becomes the {note}'s newest {version}, read by the same people as now. The one it takes the place of stays in this list.")))) return;
-    b.disabled = true; const r = await post('/api/versions', { do: 'back', post: d0.post, to: b.dataset.nvback, version: d0.version }).catch(() => null);
+    const d0 = nv.data; if (!(await sure(Tx('SayBringVersionBack1kds', "Bring {version} {} back?", b.dataset.n), Tx('SayBringItBack', "Bring it back"), Tx('SayItBecomesTheIntentsNewestVersionReadByTheSam6eol', "It becomes the {intent}'s newest {version}, read by the same people as now. The one it takes the place of stays in this list.")))) return;
+    b.disabled = true; const r = await post('/api/versions', { do: 'back', intent: d0.intent, to: b.dataset.nvback, version: d0.version }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    $('dlg').close(); toast(r.same ? Tx('SayTheNoteSaysThatAlready', "The {note} says that already") : Tx('SayVersionIsBack6v80', "{Version} {} is back", b.dataset.n), '/' + r.hashtag, '#' + r.hashtag); render();
+    $('dlg').close(); toast(r.same ? Tx('SayItSaysThatAlready', "It says that already") : Tx('SayVersionIsBack6v80', "{Version} {} is back", b.dataset.n), '/' + r.hashtag, '#' + r.hashtag); render();
   });

@@ -1,10 +1,10 @@
-// App 6293 on mench.com: GIPHY (@GIPHY). The GIFs of the New Note window: which connection a site shows them through.
+// App 6293 on mench.com: GIPHY (@GIPHY). The GIFs of the New window: which connection a site shows them through.
 // What Mench is, in full: https://mench.com/about
 //
 //   What it is     a library of GIFs. An app made at developers.giphy.com has an API key, and the key asks GIPHY's search and
 //                  what is popular now
-//   What it is for a site that follows the connection (apps/3900164.siteuses.js) offers GIF in the plus of the New Note window.
-//                  What a member picks becomes a line of the note with its address, shown as any photo's address on a line
+//   What it is for a site that follows the connection (apps/3900164.siteuses.js) offers GIF in the plus of the New window.
+//                  What a member picks becomes a line of the intent with its address, shown as any photo's address on a line
 //                  is; the page's side is apps/6293.page.js
 //   Who asks       the member's own browser. GIPHY has its search and its media asked for by the reader's own device and by no
 //                  server in between, so this key is handed to every member who opens the picker, signed in on the site: the one
@@ -22,7 +22,7 @@
 //   GET https://api.giphy.com/v1/gifs/search           ?api_key=&q= (50 characters) &limit=&offset=&rating=&lang=   (the page asks it)
 //   GET https://api.giphy.com/v1/gifs/trending         ?api_key=&limit=&offset=&rating=                             (the page asks it)
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a source on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -54,7 +54,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
   return { born: 'GIPHY', who: 'GIPHY', pictures: ['giphy.com'], asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 },      /* its key tried once a day */
-    get where() { return Sx('SayAtDevelopersGiphyComSignInPressCreateAnAppCh7lpv', "At developers.giphy.com: sign in, press Create an App, choose API, and copy its API key here. Then assign the {connection} to {}, or press Use it: GIF is in the plus of the {New Note} window from then on. {GIPHY} has every search made by the {member}'s own browser, so this key is handed to each {member} who opens the picker. It opens {GIPHY}'s public library and nothing else. A new key takes 100 searches an hour for the whole site; more is asked for at {GIPHY}.", '@MENCH'); } };
+    get where() { return Sx('SayAtDevelopersGiphyComSignInPressCreateAnAppCh9x6y', "At developers.giphy.com: sign in, press Create an App, choose API, and copy its API key here. Then assign the {connection} to {}, or press Use it: GIF is in the plus of the {New} window from then on. {GIPHY} has every search made by the {member}'s own browser, so this key is handed to each {member} who opens the picker. It opens {GIPHY}'s public library and nothing else. A new key takes 100 searches an hour for the whole site; more is asked for at {GIPHY}.", '@MENCH'); } };
 };
 /* What the picker asks with, for a member signed in on the site: { ok, key, rating }. uses: the connection each site uses; pms: Connectors */
 module.exports.pickerOf = ({ uses, pms }) => async site => {

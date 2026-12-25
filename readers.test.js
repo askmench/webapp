@@ -3,31 +3,31 @@ const test = require('node:test'), assert = require('node:assert');
 const make = require('./readers'), given = require('./given');
 const { linesOf } = make;
 
-const ANY = 27984, ALL = 43513, NOTE = 44161, RUNS = given.RUNS, LIMITS = [ALL, ANY, NOTE];
-const MARKS = { [ANY]: ';@', [ALL]: ':@', [NOTE]: ':#', 31834: '+#', 31835: '@' }, mark = id => MARKS[id] || '';
+const ANY = 27984, ALL = 43513, INTENT = 44161, RUNS = given.RUNS, LIMITS = [ALL, ANY, INTENT];
+const MARKS = { [ANY]: ';@', [ALL]: ':@', [INTENT]: ':#', 31834: '+#', 31835: '@' }, mark = id => MARKS[id] || '';
 const me = { id: 1, handle: 'Shervin', name: 'Shervin' };
-const row = (type, handle, more = {}) => ({ type, value: null, user_in: 9, handle, name: '', hashtag: null, ...more });
+const row = (type, handle, more = {}) => ({ type, value: null, entity_in: 9, handle, name: '', hashtag: null, ...more });
 const lines = (rows, more = {}) => linesOf(rows, { limits: LIMITS, mark, me, ...more }).map(x => x.line);
 
-test('a reply to an open note starts open, whomever the note names', () => {
+test('a reply to an open intent starts open, whomever the intent names', () => {
   assert.deepStrictEqual(lines([]), []);
   assert.deepStrictEqual(lines([row(RUNS, 'Ana')]), []);
 });
 
-test('a reply starts with every limit of the note it answers, as it stands there', () => {
+test('a reply starts with every limit of the intent it answers, as it stands there', () => {
   assert.deepStrictEqual(lines([row(ANY, 'Superhost')]), [';@Superhost']);
   assert.deepStrictEqual(lines([row(ALL, 'Camp'), row(ALL, 'Vancouver', { value: 'north  side' })]), [':@Camp', ':@Vancouver north side']);
-  assert.deepStrictEqual(lines([row(NOTE, null, { user_in: null, hashtag: 'SafetyWalk' })]), [':#SafetyWalk']);
+  assert.deepStrictEqual(lines([row(INTENT, null, { entity_in: null, hashtag: 'SafetyWalk' })]), [':#SafetyWalk']);
   assert.deepStrictEqual(linesOf([row(ANY, 'Superhost', { name: 'Superhost Management' })], { limits: LIMITS, mark, me })[0].name, 'Superhost Management');
 });
 
-test('whom the work of the note is given to reads the reply, and is given nothing by it', () => {
-  assert.deepStrictEqual(lines([row(ANY, 'Cleaners'), row(RUNS, 'Ana', { user_in: 5 })]), [';@Cleaners', ';@Ana']);
-  assert.deepStrictEqual(lines([row(ANY, 'Cleaners'), row(RUNS, 'Shervin', { user_in: 1 })]), [';@Cleaners']);      // whoever writes it reads it anyway
-  assert.deepStrictEqual(lines([row(ANY, 'Ana', { user_in: 5 }), row(RUNS, 'Ana', { user_in: 5 })]), [';@Ana']);      // said once
+test('whom the work of the intent is given to reads the reply, and is given nothing by it', () => {
+  assert.deepStrictEqual(lines([row(ANY, 'Cleaners'), row(RUNS, 'Ana', { entity_in: 5 })]), [';@Cleaners', ';@Ana']);
+  assert.deepStrictEqual(lines([row(ANY, 'Cleaners'), row(RUNS, 'Shervin', { entity_in: 1 })]), [';@Cleaners']);      // whoever writes it reads it anyway
+  assert.deepStrictEqual(lines([row(ANY, 'Ana', { entity_in: 5 }), row(RUNS, 'Ana', { entity_in: 5 })]), [';@Ana']);      // said once
 });
 
-test('who wrote the note reads the reply where its limits leave them out', () => {
+test('who wrote the intent reads the reply where its limits leave them out', () => {
   assert.deepStrictEqual(lines([row(ANY, 'Cleaners')], { writer: { handle: 'Bob', name: 'Bob' } }), [';@Cleaners', ';@Bob']);
 });
 
@@ -36,7 +36,7 @@ test('a limit that cannot be written again never opens the reply to more people:
   assert.deepStrictEqual(lines([row(ALL, 'Camp'), row(ALL, null)], { writer: { handle: 'Bob' } }), [';@Shervin', ';@Bob']);
 });
 
-// the door every note of a member's goes through
+// the door every intent of a member's goes through
 const door = ({ rows = [], closed = [], limited = false, refs = [], people = [], reads = false }) => {
   const asked = [], q = async (sql, args) => { asked.push({ sql, args }); return /AS reads/.test(sql) ? [{ id: 7, handle: 'Bob', name: 'Bob', reads }] : /SELECT p\.id, p\.creator/.test(sql) ? closed : rows; };
   const pub = { types: async () => ({ byId: new Map(Object.entries(MARKS).map(([id, m]) => [Number(id), { prefix: m.slice(0, -1), sign: m.slice(-1) }])) }), parse: async () => ({ refs }), isLimited: () => limited };
@@ -47,43 +47,43 @@ const answers = id => ({ sign: '#', creates: false, node: { id }, as: { id: 3183
 test('a reply says who reads it where it did not say so itself', async () => {
   const d = door({ refs: [answers(50)], closed: [{ id: 50, creator: 1 }], rows: [row(ANY, 'Superhost')] });
   assert.deepStrictEqual((await d.due('Yes\n+#Plan', me)).map(x => x.line), [';@Superhost']);
-  assert.match(d.asked[0].sql, /NOT OPEN\(\$2\) AND \(p\.creator = \$3 OR \$4 OR GRANTED\(p,\$3\)\)/);      // only a note its writer may open
+  assert.match(d.asked[0].sql, /NOT OPEN\(\$2\) AND \(p\.creator = \$3 OR \$4 OR GRANTED\(p,\$3\)\)/);      // only an intent its writer may open
 });
 
-test('nothing is added to a note that names its readers, that answers nothing, or that only names another note', async () => {
+test('nothing is added to an intent that names its readers, that answers nothing, or that only names another intent', async () => {
   assert.deepStrictEqual(await door({ limited: true, refs: [answers(50)], closed: [{ id: 50, creator: 1 }] }).due('Yes\n;@Ana\n+#Plan', me), []);
   const none = door({ refs: [] }); assert.deepStrictEqual(await none.due('Hello', me), []); assert.strictEqual(none.asked.length, 0);
   assert.deepStrictEqual(await door({ refs: [{ sign: '#', creates: false, node: { id: 50 }, as: { id: 4228 } }], closed: [{ id: 50, creator: 1 }] }).due('See #Plan', me), []);
 });
 
-test('who wrote the note is named only where they are a person its limits leave out', async () => {
+test('who wrote the intent is named only where they are a person its limits leave out', async () => {
   const at = { refs: [answers(50)], closed: [{ id: 50, creator: 7 }], rows: [row(ANY, 'Superhost')] }, of = async more => (await door({ ...at, ...more }).due('Yes', me)).map(x => x.line);
   assert.deepStrictEqual(await of({ people: [7] }), [';@Superhost', ';@Bob']);
   assert.deepStrictEqual(await of({ people: [] }), [';@Superhost']);                    // an AI model, a connection
   assert.deepStrictEqual(await of({ people: [7], reads: true }), [';@Superhost']);      // in the space already
 });
 
-// what is written inside a note: the choices of a question, and the note a #hashtag nobody had starts
+// what is written inside an intent: the choices of a question, and the intent a #hashtag nobody had starts
 const says = (id, sign, name, more = {}) => ({ sign, creates: false, value: '', as: { id }, node: sign === '@' ? { id: more.id || 9, handle: name, name } : { id: more.id || 9, hashtag: name }, ...more });
-test('a choice, and a note a new hashtag starts, are read by whoever reads the note they are written in', async () => {
+test('a choice, and an intent a new hashtag starts, are read by whoever reads the intent they are written in', async () => {
   const d = door({}), of = (refs, author = 1) => d.within(refs, me, author, async () => [{ handle: 'Bob', name: 'Bob' }]);
   assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost'), says(RUNS, '@', 'Ana', { id: 5 }), says(31835, '@', 'Coffee'), { sign: '#', creates: true, name: 'NewIdea', as: { id: 4228 } }]), [';@Superhost', ';@Ana']);
-  assert.deepStrictEqual(await of([says(31835, '@', 'Coffee')]), [], 'an open note starts open ones');
-  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost')], 7), [';@Superhost', ';@Bob'], 'written into a note by somebody who may change it: its writer reads it too');
+  assert.deepStrictEqual(await of([says(31835, '@', 'Coffee')]), [], 'an open intent starts open ones');
+  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost')], 7), [';@Superhost', ';@Bob'], 'written into an intent by somebody who may change it: its writer reads it too');
   const spaces = require('./spaces'); spaces.stub([{ id: 60, handle: 'Superhost' }], { kept: [70] });
   assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost', { id: 60 }), says(31835, '@', 'todo', { id: 70 })]), [';@Superhost', '@OnlyThisSpace'], 'and goes no further than the task it is in'); spaces.stub();
 });
-test('a program that changes a note and leaves out who reads it does not open it', async () => {
-  assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(NOTE, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
+test('a program that changes an intent and leaves out who reads it does not open it', async () => {
+  assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(INTENT, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
   assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
-  // that it goes no further than its space is no limit by itself: without it, the note would be read by the spaces under it from then on
-  const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisSpace', { user_in: 70 })];
+  // that it goes no further than its space is no limit by itself: without it, the intent would be read by the spaces under it from then on
+  const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisSpace', { entity_in: 70 })];
   assert.deepStrictEqual(await door({ rows: only }).still(50, 'New words'), [';@Superhost', '@OnlyThisSpace']);
   assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisSpace', { id: 70 })] }).still(50, 'New words\n@OnlyThisSpace'), [';@Superhost'], 'said once');
-  assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open note stays open');
+  assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open intent stays open');
 });
-test('a note shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {
-  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.users a/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
+test('an intent shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {
+  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.entities a/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
   await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@900'), /@900 is a photo or a video that is not open to you/, 'by its number, without the name it leads to');
   await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@image12AB'), /@Image12ab is a photo/);
   const { sql, args } = seen[seen.length - 1]; assert.match(sql, /NOT SEEN\(a,1\)/); assert.deepStrictEqual(args, [['image12ab'], []]);
@@ -95,11 +95,11 @@ test('whoever\'s key pays for an answer reads it too, so what is told beside the
   assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1] }), [10, 11])], [10, 11]);
   assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1], also: [5] }), [10, 11])], [10]);
 });
-test('a note names no note that is not open to its writer, by its hashtag or by its number', async () => {
+test('an intent names no intent that is not open to its writer, by its hashtag or by its number', async () => {
   const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
   await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
   await assert.rejects(social([{ id: 6, hashtag: 'Plan', handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
   await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];
-  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.post_in = \$6/, 'what the note names already stays');
+  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$6/, 'what the intent names already stays');
   const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
 });

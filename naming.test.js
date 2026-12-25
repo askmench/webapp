@@ -1,5 +1,5 @@
-// A new note's hashtag: made from its title with fixed rules, never by an AI, so naming a note spends no tokens. The same
-// rules name every note Mench names: the first press of Publish, a note published with no hashtag, and an AI app's answer.
+// A new intent's hashtag: made from its title with fixed rules, never by an AI, so naming an intent spends no tokens. The same
+// rules name every intent Mench names: the first press of Publish, an intent published with no hashtag, and an AI app's answer.
 // Which words count for nothing is said on the ledger (the skill #NameANoteFromItsTitle).
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -45,7 +45,7 @@ test('a title ends where a second thought begins, once it has three words', () =
   assert.strictEqual(pub.titleTag('Choose the no-hookup dishwasher: best quality for its price'), 'ChooseNoHookupDishwasher');
   assert.strictEqual(pub.titleTag('Ask what you want before you answer'), 'AskWhatWantBeforeAnswer', 'two words are not yet a thought');
 });
-test('the words that count for nothing are the ledger\'s: a phrase added there names the next note, and with no such note every word counts', () => {
+test('the words that count for nothing are the ledger\'s: a phrase added there names the next intent, and with no such intent every word counts', () => {
   skills.put(naming.KEY, LISTS.replace('pass over: ', 'pass over: quick question, '));
   assert.strictEqual(pub.titleTag('Quick question: can you give me the wifi password'), 'WifiPassword');
   skills.put(naming.KEY, LISTS);
@@ -58,16 +58,16 @@ test('references and addresses are not part of a name, and a name is at most 40 
   const long = pub.titleTag('Planning the 8-day meal program for Burning Man 2026 with Costco sourcing and Reno prep');
   assert.ok(long.length <= 40 && /^Planning8DayMealProgram/.test(long), long);
 });
-test('a title with nothing to name it by is named from the words of the whole post', () => {
+test('a title with nothing to name it by is named from the words of the whole intent', () => {
   assert.strictEqual(pub.titleTag('سلام دوستان'), '');
   assert.strictEqual(pub.intentTag('سلام دوستان\nCleaning the studio, cleaning the kitchen', 'سلام دوستان').base, 'CleaningStudioKitchen');
   assert.strictEqual(pub.intentTag('Need a plumber ASAP\nThe kitchen sink leaks', 'Need a plumber ASAP').base, 'NeedPlumberASAP');
 });
-test('a note that is a picture and nothing else is named by its kind; one with words under the picture, by them', () => {
+test('an intent that is a picture and nothing else is named by its kind; one with words under the picture, by them', () => {
   const gif = 'https://media1.giphy.com/media/v1.Y2lk/giphy.gif?cid=ab&ct=g'; assert.strictEqual(pub.intentTag(gif, gif).base, 'GIF'); assert.strictEqual(pub.intentTag('https://a.example/b.jpg', 'https://a.example/b.jpg').base, 'JPG');
   assert.ok(pub.PICTURE.test(gif) && !pub.PICTURE.test(gif + ' and words') && !pub.PICTURE.test('https://a.example/page'));
 });
-test('naming spends no tokens: the first press, a post published with no hashtag and its preview call no AI', () => {
+test('naming spends no tokens: the first press, an intent published with no hashtag and its preview call no AI', () => {
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), from = server.indexOf('  async naming(site, body, me) {'), body = server.slice(from, server.indexOf('\n  },', from));
   assert.ok(!/\bai\.|\.ask\(|service/.test(body), 'the first press asks an AI');
   const src = fs.readFileSync(path.join(__dirname, 'publish.js'), 'utf8');

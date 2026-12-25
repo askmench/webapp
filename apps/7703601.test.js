@@ -1,4 +1,4 @@
-// Supply Orders (apps/7703601.js): "a new @SupplyOrders app where it also maps to a post tree for Supply Orders that starts
+// Supply Orders (apps/7703601.js): "a new @SupplyOrders app where it also maps to an intent tree for Supply Orders that starts
 // off by collecting the property from the list of Genie active properties. Then it gives two options for the order delivery:
 // either today or upon the next checkout."
 const assert = require('assert');
@@ -30,9 +30,9 @@ function ledgerOf() {
 }
 const shaped = () => { const l = ledgerOf(); return shapeOf(ID.get(ROOT), l.kids, l.cards, l.asks, l.refs, { genie: 7, checkout: 8 }); };
 
-t('read back, the tree is the form: notes, the property, two deliveries, a number for each item, then the custom order', () => {
+t('read back, the tree is the form: intents, the property, two deliveries, a number for each item, then the custom order', () => {
   const steps = shaped(), kinds = steps.map(s => s.kind);
-  assert.deepStrictEqual(kinds.slice(0, 4), ['intro', 'property', 'choice', 'note']);
+  assert.deepStrictEqual(kinds.slice(0, 4), ['intro', 'property', 'choice', 'intent']);
   assert.deepStrictEqual(steps[2].options.map(o => [o.title, o.checkout]), [['Today', false], ['Upon the next checkout', true]]);
   assert.strictEqual(kinds.filter(k => k === 'number').length, 2);
   assert.strictEqual(steps[4].title, 'Paper Towels 12-Pack');
@@ -60,7 +60,7 @@ const ME = { id: 77 };
 const LIST = [{ h: 'Room201', t: 'VASUIT R201-12EX', address: '12 Example Street', next: '2026-12-18' }, { h: 'Studio', t: 'Cambie #3 Studio', address: '4100 Cambie St', next: '' }];
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
-  const pub = { Say, POST: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
+  const pub = { Say, INTENT: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
   // (their spaces, in one reading: apps/5734145.js, mine)
   const spacesApp = { mine: async () => [{ id: 502, handle: 'MENCH', name: 'MENCH', connections: [{ id: 20 }] }, { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', runs: true, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'Empty', name: 'Empty', connections: [] }] };
   require('../spaces').stub();
@@ -71,7 +71,7 @@ const good = { space: 'SuperhostManagement', listing: 'Room201', delivery: 'Supp
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
 
-t('an order is one post, as the member: the property, the delivery with its day, each item with how many, limited to the space', async () => {
+t('an order is one intent, as the member: the property, the delivery with its day, each item with how many, limited to the space', async () => {
   const { a, wrote } = app(), r = await a.add('site', ME, good);
   assert.deepStrictEqual(r, { ok: true, hashtag: 'Order1', day: today, checkout: false, items: 2, custom: false });
   assert.strictEqual(wrote[0].me.id, 77);
@@ -102,7 +102,7 @@ t('what is needed: a space of theirs, a Genie property, a delivery the form offe
   await refused(app({ list: null }).a.add('site', ME, good), /being read/);
   await refused(app().a.add('site', null, good), /Sign in/);
 });
-t('a number for a post that is no item of the form is not ordered', async () => {
+t('a number for an intent that is no item of the form is not ordered', async () => {
   const { a, wrote } = app();
   await a.add('site', ME, { ...good, items: { SupplyPaperTowels: 1, SupplyOrderForm: 5, Elsewhere: 3 } });
   assert.ok(!/SupplyOrderForm 5|Elsewhere/.test(wrote[0].text));

@@ -1,6 +1,6 @@
   /* ---------- lists that go on ----------
      The next batch of a list loads by itself when the reader comes within a window's height of its end, on every list
-     that has more: a profile's posts and links, a post's links, the home feed. Nothing is pressed. */
+     that has more: a profile's intents and links, an intent's links, the home feed. Nothing is pressed. */
   async function loadMore(b) {
     if (!b || b.disabled || !b.isConnected) return;
     b.disabled = true; b.textContent = Tx('SayLoadingMore4lxg', "Loading more…");
@@ -10,10 +10,10 @@
       if (mine !== turn || !b.isConnected) return;           // the reader has moved on
       if (!u) throw new Error('no answer');
       if (u.locked) return render();                        // the reader was signed out meanwhile: the page is drawn again as it now is for them
-      const more = u.list ? u.list.more : u.more;           // a post's list of links, or a profile's, the home feed's or the ledger's
+      const more = u.list ? u.list.more : u.more;           // an intent's list of links, or a profile's, the home feed's or the ledger's
       const chains = Array.isArray(u.rows) && u.tip !== undefined;      // a batch of chains, on the ledger page
       if (chains) lgKeep(u);
-      const html = chains ? u.rows.map(x => chainRow(x)).join('') : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.posts.map(homeCard).join('') : listOf(u);
+      const html = chains ? u.rows.map(x => chainRow(x)).join('') : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.intents.map(homeCard).join('') : listOf(u);
       const into = b.dataset.into && $(b.dataset.into);
       if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;
@@ -67,8 +67,8 @@
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
     } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
-    // N: a new post, for anyone signed in. U: a new user, where the New User button is shown. Each does what its button in the
+    // N: a new intent, for anyone signed in. U: a new entity, where the New Entity button is shown. Each does what its button in the
     // menu does
     else if (bare && !e.repeat && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
-    else if (bare && !e.repeat && ME && $('userbtn') && !$('userbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
+    else if (bare && !e.repeat && ME && $('memberbtn') && !$('memberbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); newEntity(null); }
   });

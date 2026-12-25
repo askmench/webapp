@@ -1,4 +1,4 @@
-// Who wrote a note, who runs it, who does it (given.js)
+// Who wrote an intent, who runs it, who does it (given.js)
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const given = require('./given');
@@ -12,7 +12,7 @@ test('a task its writer gives themselves says the work is theirs, and does not n
   assert.strictEqual(given.own('Ask _@Shervin first', me), 'Ask =@Shervin first', 'inside a sentence');
   assert.strictEqual(given.own('Call\n_@Shervin', { ...me, mark: '|@' }), 'Call\n|@Shervin', 'with the mark the ledger has for it today');
 });
-test('anywhere else the line goes: the writer of a note is its admin already', () => {
+test('anywhere else the line goes: the writer of an intent is its admin already', () => {
   assert.strictEqual(given.own('A thought\n_@Shervin\n@Books', { ...me, task: false }), 'A thought\n@Books');
   assert.strictEqual(given.own('Ask _@Shervin first', { ...me, task: false }), 'Ask @Shervin first', 'and words around it stay');
 });
@@ -24,9 +24,9 @@ test('both marks give a task; until the ledger holds the new one, only the old',
   const was = given.type.id; given.type.id = 0; assert.deepStrictEqual(given.TYPES(), [3453361]);
   given.type.id = 77; assert.deepStrictEqual(given.TYPES(), [3453361, 77]); given.type.id = was;
 });
-test('Tasks asks who runs a note (_@ alone) in two places only; everywhere else it asks who has the task', () => {
+test('Tasks asks who runs an intent (_@ alone) in two places only; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
-  assert.deepStrictEqual(lines.map(l => /const NAMED = /.test(l) ? 'its number' : /const admins = by\(\[GRANT\]\)/.test(l) ? 'its admins' : /\[post\.id, GRANT, me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),
+  assert.deepStrictEqual(lines.map(l => /const NAMED = /.test(l) ? 'its number' : /const admins = by\(\[GRANT\]\)/.test(l) ? 'its admins' : /\[intent\.id, GRANT, me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),
     ['its number', 'its admins', 'may this member change it'], 'a new line that reads _@ alone leaves out the tasks given with =@: ask given.TYPES()');
 });
-console.log(passed + ' who a note is given to tests passed');
+console.log(passed + ' who an intent is given to tests passed');

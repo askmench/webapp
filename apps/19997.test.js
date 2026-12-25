@@ -18,7 +18,7 @@ function amazon(answers = {}) {
   };
   return { fetch, asked };
 }
-const WHO = { status: 200, text: '<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><Arn>arn:aws:iam::123456789012:user/mench-mail</Arn><UserId>AIDAEXAMPLE</UserId><Account>123456789012</Account></GetCallerIdentityResult></GetCallerIdentityResponse>' };
+const WHO = { status: 200, text: '<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><Arn>arn:aws:iam::123456789012:entity/mench-mail</Arn><UserId>AIDAEXAMPLE</UserId><Account>123456789012</Account></GetCallerIdentityResult></GetCallerIdentityResponse>' };
 const MAIL = { status: 200, text: JSON.stringify({ SendingEnabled: true, ProductionAccessEnabled: true, SendQuota: { Max24HourSend: 50000, SentLast24Hours: 12 } }) };
 const tokenOf = async (a, c) => (await a.issue(c)).token;
 
@@ -57,8 +57,8 @@ const tokenOf = async (a, c) => (await a.issue(c)).token;
     const am = amazon({ sts: WHO, ses: MAIL, s3: { status: 200 } }), a = aws({ fetch: am.fetch });
     const client = a.open({ token: await tokenOf(a, { id: ID, secret: SECRET, region: REGION, bucket: 'my-bucket' }) });
     const acct = await a.account(client);
-    assert.strictEqual(acct.id, 'arn:aws:iam::123456789012:user/mench-mail');
-    assert.strictEqual(acct.name, 'user/mench-mail in account 123456789012');
+    assert.strictEqual(acct.id, 'arn:aws:iam::123456789012:entity/mench-mail');
+    assert.strictEqual(acct.name, 'entity/mench-mail in account 123456789012');
     assert.ok(/sends email, up to 50,000 a day/.test(acct.raw.email));
     assert.deepStrictEqual(am.asked.map(x => x.service + ' ' + x.method), ['sts POST', 's3 HEAD', 'ses GET']);
     assert.ok(am.asked.every(x => /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEEXAMPLE12\/\d{8}\/us-west-2\/(sts|s3|ses)\/aws4_request, SignedHeaders=[a-z0-9;-]+, Signature=[0-9a-f]{64}$/.test(x.headers.authorization)), 'every request is signed');

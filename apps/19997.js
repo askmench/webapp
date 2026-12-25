@@ -8,7 +8,7 @@
 //   What it is for a site that follows the connection (server.js, "the connection a site uses") sends its sign-in codes
 //                  and notices through it (Amazon SES), and the home site keeps its photos and videos in its bucket
 //                  (Amazon S3). server.js and media.js do that with Amazon's own SDK, given the key by keys() below
-//   What is read   onto the ledger: the account itself (which user the key is, in which account), as Stripe's is.
+//   What is read   onto the ledger: the account itself (which entity the key is, in which account), as Stripe's is.
 //                  Nothing else is brought in
 //   When it is made  the key is tried at once: Amazon is asked who it is (STS). Where a bucket is named it is asked
 //                  for, and a bucket that is missing, closed to this key or in another region stops the connection with
@@ -20,13 +20,13 @@
 //   every request  Authorization: AWS4-HMAC-SHA256 Credential=<id>/<day>/<region>/<service>/aws4_request,
 //                  SignedHeaders=…, Signature=…; with x-amz-date and x-amz-content-sha256
 //   POST https://sts.<region>.amazonaws.com/           Action=GetCallerIdentity&Version=2011-06-15
-//                                                      → <Arn>arn:aws:iam::123456789012:user/Alice</Arn><UserId>…</UserId><Account>123456789012</Account>
+//                                                      → <Arn>arn:aws:iam::123456789012:entity/Alice</Arn><UserId>…</UserId><Account>123456789012</Account>
 //   GET  https://email.<region>.amazonaws.com/v2/email/account
 //                                                      → { SendingEnabled, ProductionAccessEnabled, SendQuota: { Max24HourSend, SentLast24Hours } }
 //   HEAD https://<bucket>.s3.<region>.amazonaws.com/   200 it is there and this key may list it; 403 not this key's;
 //                                                      404 no such bucket; 301 or 400 with x-amz-bucket-region: it is in another region
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -88,7 +88,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, endpoint = AMAZON, sleep = ms
       }
     }
     const said = r => (tag(r.text, 'Code') || (() => { try { const j = JSON.parse(r.text); return String(j.__type || j.code || j.Code || '').split('#').pop(); } catch (e) { return ''; } })()).slice(0, 80);
-    // Who the key is: the user, and the account it belongs to
+    // Who the key is: the entity, and the account it belongs to
     async function me() {
       const r = await call('sts', 'POST', '/', { body: 'Action=GetCallerIdentity&Version=2011-06-15', headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8', accept: 'text/xml' } });
       if (r.status === 403 || r.status === 401) {
@@ -127,7 +127,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, endpoint = AMAZON, sleep = ms
       spent: () => ({ requests: lane.made, limited: 0 }), ring: crypto.createHash('sha256').update('aws:' + id).digest('hex').slice(0, 32) };
   }
 
-  // Which user the key is, and what it can reach. A bucket that was named and cannot be used stops the connection here.
+  // Which entity the key is, and what it can reach. A bucket that was named and cannot be used stops the connection here.
   async function account(client) {
     const who = await client.me(), kept = await client.store();
     if (kept.missing) throw new PmsError(Sx('SayThereIsNoS3BucketCalledCheckItsNameOrLeaveTh5tpl', "There is no S3 bucket called {}. Check its name, or leave the bucket empty for a key that only sends email", client.bucket), { kind: 'error', path: 's3' });

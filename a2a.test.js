@@ -8,43 +8,43 @@ const test = (name, fn) => waits.push((async () => { try { await fn(); passed++;
 const throws = (work, code, like) => { try { work(); } catch (e) { assert.ok(e instanceof Fail, String(e && e.stack)); assert.strictEqual(e.code, code, e.message); if (like) assert.ok(like.test(e.message), e.message); return e; } assert.fail('it should have failed'); };
 const M = (text, more = {}) => ({ messageId: 'm-' + Math.random().toString(36).slice(2), role: 'ROLE_USER', parts: [{ text }], ...more });
 
-// A pretend ledger: posts, the answers to them, the links of the three hidden types, and a clock.
+// A pretend ledger: intents, the answers to them, the links of the three hidden types, and a clock.
 function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { id: 2, handle: 'Auto', name: 'Auto', about: 'One model answers, chosen by fixed rules.', auto: true }, { id: 3, handle: 'AIWorkflow', name: 'AI Workflow', about: 'Steps in order.', flow: true }, { id: 4, handle: 'AllModels', name: 'All Models', about: 'Every model.', every: true }], asks = text => (/@claude\b/i.test(text) ? ['Claude'] : /@auto\b/i.test(text) ? ['Claude'] : /@allmodels\b/i.test(text) ? ['Claude', 'ChatGPT'] : /@aiworkflow\b|\+#Flow/i.test(text) ? ['AIWorkflow'] : []) } = {}) {
   let clock = 1765400000000, nextId = 5000;
-  const posts = new Map(), links = [], published = [], logs = [];
+  const intents = new Map(), links = [], published = [], logs = [];
   const T = { task: 900, failed: 901, flowRun: 902 };
   const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, workflowrun: T.flowRun });
   const pub = { lookup: async () => ({}), named: body => body };
   const q = async (sql, args) => {
-    if (/^SELECT mench\.append/.test(sql)) { const [, by, type, userIn, postOut, num, value] = args; links.push({ id: ++nextId, type, creator: by, user_in: userIn, post_out: postOut, num, value, time: new Date(clock) }); return [{}]; }
-    if (/FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.user_in = \$2 AND l\.user_out IS NULL AND l\.post_in IS NULL/.test(sql)) {
-      let rows = links.filter(l => l.type === args[0] && l.user_in === args[1]);
-      if (/AND l\.post_out = \$3/.test(sql)) rows = rows.filter(l => l.post_out === args[2]);
+    if (/^SELECT mench\.append/.test(sql)) { const [, by, type, entityIn, intentOut, num, value] = args; links.push({ id: ++nextId, type, creator: by, entity_in: entityIn, intent_out: intentOut, num, value, time: new Date(clock) }); return [{}]; }
+    if (/FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.entity_in = \$2 AND l\.entity_out IS NULL AND l\.intent_in IS NULL/.test(sql)) {
+      let rows = links.filter(l => l.type === args[0] && l.entity_in === args[1]);
+      if (/AND l\.intent_out = \$3/.test(sql)) rows = rows.filter(l => l.intent_out === args[2]);
       if (/split_part\(l\.value/.test(sql)) rows = rows.filter(l => String(l.value).split('\n')[0] === args[2]);
       const ctx = / AND l\.num = (\d+)/.exec(sql) || (/AND l\.num = \$3/.test(sql) ? [0, args[2]] : null); if (ctx) rows = rows.filter(l => Number(l.num) === Number(ctx[1]));
       const below = / AND l\.id < (\d+)/.exec(sql); if (below) rows = rows.filter(l => l.id < Number(below[1]));
       rows = rows.slice().sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
       const lim = /LIMIT \$3/.test(sql) ? args[2] : /LIMIT 1/.test(sql) ? 1 : 1000;
-      return rows.slice(0, lim).map(l => ({ id: l.id, post_out: l.post_out, num: l.num, value: l.value, time: l.time }));
+      return rows.slice(0, lim).map(l => ({ id: l.id, intent_out: l.intent_out, num: l.num, value: l.value, time: l.time }));
     }
-    if (/SELECT count\(\*\)::int AS n FROM mench\.links/.test(sql)) { const ctx = / AND l\.num = (\d+)/.exec(sql); return [{ n: links.filter(l => l.type === args[0] && l.user_in === args[1] && (!ctx || Number(l.num) === Number(ctx[1]))).length }]; }
-    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.posts p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = posts.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
-    if (/SELECT hashtag FROM mench\.posts WHERE id = \$1 AND creator = \$2/.test(sql)) { const p = posts.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
-    if (/SELECT a\.id, a\.hashtag, a\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.posts a/.test(sql)) return [...posts.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
-    if (/SELECT a\.hashtag FROM mench\.links l JOIN mench\.posts a/.test(sql)) return [...posts.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
-    if (/SELECT l\.value, c\.time FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.post_out = \$2 AND l\.user_in = \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.post_out === args[1] && l.user_in === args[2]).map(l => ({ value: l.value, time: l.time }));
-    if (/SELECT 1 FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.user_in = \$2 AND c\.time >= \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.user_in === args[1] && l.time >= args[2] && (l.post_out === args[4] || String(l.value).includes(args[3]))).slice(0, 1).map(() => ({}));
-    if (/SELECT b\.body FROM mench\.links l JOIN mench\.posts b/.test(sql)) return [...posts.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
+    if (/SELECT count\(\*\)::int AS n FROM mench\.links/.test(sql)) { const ctx = / AND l\.num = (\d+)/.exec(sql); return [{ n: links.filter(l => l.type === args[0] && l.entity_in === args[1] && (!ctx || Number(l.num) === Number(ctx[1]))).length }]; }
+    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
+    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1 AND creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT a\.id, a\.hashtag, a\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.intents a/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
+    if (/SELECT a\.hashtag FROM mench\.links l JOIN mench\.intents a/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
+    if (/SELECT l\.value, c\.time FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.intent_out = \$2 AND l\.entity_in = \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.intent_out === args[1] && l.entity_in === args[2]).map(l => ({ value: l.value, time: l.time }));
+    if (/SELECT 1 FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.entity_in = \$2 AND c\.time >= \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.entity_in === args[1] && l.time >= args[2] && (l.intent_out === args[4] || String(l.value).includes(args[3]))).slice(0, 1).map(() => ({}));
+    if (/SELECT b\.body FROM mench\.links l JOIN mench\.intents b/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
     throw new Error('not asked for here: ' + sql.slice(0, 120));
   };
-  const post = (creator, body, more = {}) => { const id = ++nextId; posts.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return posts.get(id); };
-  // what the site's own way of publishing answers with: the new post and who was asked
-  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of notes in one hour. Try again a little later' } }; const p = post(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, chains: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
-  const answer = (to, me, body, by = 'ClaudeFable52', byName = 'Claude Fable 5.2') => post(77, body, { answers: to, askedBy: me.id, by, byName });
+  const intent = (creator, body, more = {}) => { const id = ++nextId; intents.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return intents.get(id); };
+  // what the site's own way of publishing answers with: the new intent and who was asked
+  const publish = me => async text => { if (/REFUSED/.test(text)) return { status: 400, data: { ok: false, error: 'That is a lot of intents in one hour. Try again a little later' } }; const p = intent(me.id, text); published.push(p); return { status: 200, data: { ok: true, id: p.id, hashtag: p.hashtag, chains: 3, asks: asks(text), ...(/@batch\b/i.test(text) ? { batched: ['Claude'] } : {}), ...(/HELDBACK/.test(text) ? { stopped: { field: 'AINeverSend', word: 'heldback' } } : {}) } }; };
+  const answer = (to, me, body, by = 'ClaudeFable52', byName = 'Claude Fable 5.2') => intent(77, body, { answers: to, askedBy: me.id, by, byName });
   const A = a2a({ q, pub, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; for (const fn of A.onTick || []) await fn(); } });
   const ctx = me => ({ me, site: { id: 2738, name: 'Mench' }, where: 'https://mench.com', apps, publish: publish(me), replyMark: async () => '+#' });
   const call = (me, method, params, version = '1.0', id = 1) => A.handle({ jsonrpc: '2.0', id, method, params }, version, ctx(me));
-  return { A, call, posts, links, published, logs, answer, post, T, tick: ms => { clock += ms; }, now: () => clock, apps };
+  return { A, call, intents, links, published, logs, answer, intent, T, tick: ms => { clock += ms; }, now: () => clock, apps };
 }
 const me = { id: 1, handle: 'Shervin', scope: 'write' }, other = { id: 2, handle: 'Cora', scope: 'write' }, reader = { id: 1, handle: 'Shervin', scope: 'read' };
 
@@ -59,7 +59,7 @@ test('the card is made from the ledger\'s AI apps, and says where the agent is a
   assert.deepStrictEqual(c.securityRequirements, [{ schemes: { memberKey: { list: [] } } }]);
   assert.deepStrictEqual(c.skills.map(s => [s.id, s.name, s.description, s.tags]), [['Claude', 'Claude', 'Answers as Claude.', ['ai', 'model']], ['Auto', 'Auto', 'Auto', ['ai', 'router']], ['AllPhotoAgents', 'All Photo Agents', 'Pictures.', ['ai', 'pictures']]]);
   for (const s of c.skills) assert.ok(s.id && s.name && s.description && s.tags.length && s.examples[0].startsWith('@' + s.id + ' '), 'a skill has what the protocol requires');
-  assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as a note/.test(c.description));
+  assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as an intent/.test(c.description));
 });
 test('an AI command on the card is a command, never a model; one that only says something beside an AI app is shown beside @Auto, and one for loops alone is no skill', () => {
   const apps = [{ handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { handle: 'Auto', name: 'Auto', about: 'Chooses.', auto: true },
@@ -126,14 +126,14 @@ test('where a task stands is read from what came of it', () => {
   assert.strictEqual(stateOf({ asked: 1, answers: 0, flow: true, ran: true }), STATE.failed);
   assert.strictEqual(stateOf({ asked: 1, answers: 2, flow: true, ran: false, quiet: 3 * min, age: 4 * min }), STATE.completed, 'a run that was not noted is over once it has been quiet');
 });
-test('a text names a user by its handle, whatever its case, and not by a longer one; a post is read out without its reference lines', () => {
+test('a text names an entity by its handle, whatever its case, and not by a longer one; an intent is read out without its reference lines', () => {
   assert.deepStrictEqual([names('ask @claude now', ['Claude']), names('@Claude2 is new', ['Claude']), names('mail me@Claude.com', ['Claude']), names('(@Auto)', ['Claude', 'Auto']), names('no one', ['Claude'])], [true, false, false, true, false]);
   assert.strictEqual(spoken('The title\nA line of words.\n+#Post\n@Shervin asked, with their own key\n@InputTokens 2000\n\n\n\nMore words @Claude said.'), 'The title\nA line of words.\n\nMore words @Claude said.');
 });
 
-test('a message that names an AI app is a post as the key\'s member; its task ends when the answer comes, and the answer is its artifact', async () => {
+test('a message that names an AI app is an intent as the key\'s member; its task ends when the answer comes, and the answer is its artifact', async () => {
   const w = world(), m = M('What should a host check?\n@Claude');
-  let answered = false; w.A.onTick = [async () => { if (!answered && w.published.length) { answered = true; const a = w.answer(w.published[0].id, me, 'A checklist for hosts\nCheck the lock and the linen.\n+#' + w.published[0].hashtag + '\n@1 asked, with their own key\n@InputTokens 2000'); w.post(77, 'First idea\nThe lock.', { ideaOf: a.id }); } }];
+  let answered = false; w.A.onTick = [async () => { if (!answered && w.published.length) { answered = true; const a = w.answer(w.published[0].id, me, 'A checklist for hosts\nCheck the lock and the linen.\n+#' + w.published[0].hashtag + '\n@1 asked, with their own key\n@InputTokens 2000'); w.intent(77, 'First idea\nThe lock.', { ideaOf: a.id }); } }];
   const r = await w.call(me, 'SendMessage', { message: m });
   assert.strictEqual(r.status, 200);
   const t = r.body.result.task, p = w.published[0];
@@ -146,12 +146,12 @@ test('a message that names an AI app is a post as the key\'s member; its task en
   assert.ok(/^https:\/\/mench\.com\/P\d+$/.test(t.artifacts[0].metadata.url) && t.artifacts[0].metadata.by === '@ClaudeFable52');
   assert.deepStrictEqual(t.history, [{ messageId: m.messageId, role: 'ROLE_USER', parts: [{ text: 'What should a host check?' }], contextId: t.contextId, taskId: t.id }]);
   assert.deepStrictEqual(t.metadata, { hashtag: p.hashtag, url: 'https://mench.com/' + p.hashtag, asked: ['@Claude'] });
-  // the record is one link of the hidden type, written as the member: the member at the post, its number the context
+  // the record is one link of the hidden type, written as the member: the member at the intent, its number the context
   const rec = w.links.filter(l => l.type === w.T.task);
-  assert.deepStrictEqual(rec.map(l => [l.creator, l.user_in, l.post_out, l.num, l.value]), [[1, 1, p.id, p.id, m.messageId + '\nClaude\n']]);
-  assert.ok(w.logs.some(l => /\[a2a\] member 1 sent a message: post \d+, context \d+, asked Claude$/.test(l)) && !w.logs.some(l => /host check/.test(l)), 'the log says who was asked, never what was said');
+  assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 1, p.id, p.id, m.messageId + '\nClaude\n']]);
+  assert.ok(w.logs.some(l => /\[a2a\] member 1 sent a message: intent \d+, context \d+, asked Claude$/.test(l)) && !w.logs.some(l => /host check/.test(l)), 'the log says who was asked, never what was said');
 });
-test('a message that names no AI app is answered by @Auto; one that answers a post with a line of its own is published as it is', async () => {
+test('a message that names no AI app is answered by @Auto; one that answers an intent with a line of its own is published as it is', async () => {
   const w = world();
   let r = await w.call(me, 'SendMessage', { message: M('What is the capital of Peru?'), configuration: { returnImmediately: true } });
   assert.strictEqual(w.published[0].body, 'What is the capital of Peru?\n@Auto');
@@ -160,8 +160,8 @@ test('a message that names no AI app is answered by @Auto; one that answers a po
   assert.strictEqual(w.published[1].body, 'Hi, can we check in at noon?\n+#FlowOfMine', 'a reply to a workflow is not given @Auto');
   assert.strictEqual(w.links.filter(l => l.type === w.T.task)[1].value.split('\n')[2], 'w', 'and its record says it runs a workflow');
   const none = world({ apps: [{ id: 1, handle: 'Claude', name: 'Claude', about: '' }] });
-  r = await none.call(me, 'SendMessage', { message: M('Just a note.') });
-  assert.strictEqual(none.published[0].body, 'Just a note.', 'on a ledger with no @Auto nothing is added');
+  r = await none.call(me, 'SendMessage', { message: M('Just an intent.') });
+  assert.strictEqual(none.published[0].body, 'Just an intent.', 'on a ledger with no @Auto nothing is added');
   assert.deepStrictEqual([r.body.result.task.status.state, /nobody could be asked/.test(r.body.result.task.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);
 });
 test('a message that names only a command that says something beside an AI app names nobody: @Auto answers it; @AIRanking alone asks as it always did', async () => {
@@ -195,8 +195,8 @@ test('the same message from the same member is the same task: nothing is posted 
 });
 test('a context is a thread: the next message answers the newest answer, and a task takes one message', async () => {
   const w = world();
-  const first = (await w.call(me, 'SendMessage', { message: M('Plan a welcome note\n@Claude'), configuration: { returnImmediately: true } })).body.result.task;
-  const ans = w.answer(Number(first.id), me, 'A welcome note\nWelcome!');
+  const first = (await w.call(me, 'SendMessage', { message: M('Plan a welcome intent\n@Claude'), configuration: { returnImmediately: true } })).body.result.task;
+  const ans = w.answer(Number(first.id), me, 'A welcome intent\nWelcome!');
   const second = (await w.call(me, 'SendMessage', { message: M('Shorter please\n@Claude', { contextId: first.contextId }), configuration: { returnImmediately: true } })).body.result.task;
   assert.strictEqual(w.published[1].body, 'Shorter please\n@Claude\n+#' + ans.hashtag, 'it replies to the answer, so the AI reads what came before');
   assert.deepStrictEqual([second.contextId, second.id !== first.id], [first.contextId, true]);
@@ -224,8 +224,8 @@ test('a task is read by the member whose key made it, and by nobody else', async
   r = await w.call(me, 'CancelTask', { id: t.id });
   assert.deepStrictEqual([r.body.error.code, r.body.error.data[0].reason], [-32002, 'TASK_NOT_CANCELABLE']);
   assert.strictEqual((await w.call(other, 'CancelTask', { id: t.id })).body.error.code, -32001);
-  w.posts.get(Number(t.id)).gone = true;
-  assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_CANCELED', 'a task whose post was removed');
+  w.intents.get(Number(t.id)).gone = true;
+  assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_CANCELED', 'a task whose intent was removed');
 });
 test('tasks are listed newest first, a page at a time, to their own member', async () => {
   const w = world(), made = [];
@@ -268,19 +268,19 @@ test('what the agent does not do is said with the protocol\'s own errors; a vers
   r = await w.call(reader, 'SendMessage', { message: M('x\n@Claude') });
   assert.deepStrictEqual([r.status, r.body.error.code, w.published.length], [403, -32600, 0], 'a key that only reads sends nothing');
   r = await w.call(me, 'SendMessage', { message: M('REFUSED\n@Claude') });
-  assert.deepStrictEqual([r.body.error.code, /a lot of notes in one hour/.test(r.body.error.message), w.links.length], [-32602, true, 0], 'what the site would not publish is no task');
+  assert.deepStrictEqual([r.body.error.code, /a lot of intents in one hour/.test(r.body.error.message), w.links.length], [-32602, true, 0], 'what the site would not publish is no task');
   r = await w.call(me, 'SendMessage', { message: { messageId: 'p', role: 'ROLE_USER', parts: [{ url: 'https://x/a.pdf' }] } });
   assert.deepStrictEqual([r.body.error.code, r.body.error.data[0].reason], [-32005, 'CONTENT_TYPE_NOT_SUPPORTED']);
 });
 test('how a task ended is said in words: held back by a rule, failed, a workflow that ran, every model', async () => {
   const w = world();
   let t = (await w.call(me, 'SendMessage', { message: M('HELDBACK words'), configuration: { returnImmediately: true } })).body.result.task;
-  // (the pretend ledger asks @Claude for @Auto; a post a rule held back is asked of nobody)
+  // (the pretend ledger asks @Claude for @Auto; an intent a rule held back is asked of nobody)
   const held = world({ asks: () => [] });
   t = (await held.call(me, 'SendMessage', { message: M('HELDBACK words') })).body.result.task;
   assert.deepStrictEqual([t.status.state, /a rule its member set held it back/.test(t.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);
   t = (await w.call(me, 'SendMessage', { message: M('Will fail\n@Claude'), configuration: { returnImmediately: true } })).body.result.task;
-  w.links.push({ id: 9001, type: w.T.failed, creator: 1, user_in: 1, post_out: Number(t.id), num: 1, value: 'claude-opus-5-5 credit', time: new Date(w.now()) });
+  w.links.push({ id: 9001, type: w.T.failed, creator: 1, entity_in: 1, intent_out: Number(t.id), num: 1, value: 'claude-opus-5-5 credit', time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts], ['TASK_STATE_FAILED', 'Nobody answered: the one that was asked did not.', undefined]);
   // a workflow: its steps are answered one after another, and its run is noted when it ends
@@ -288,7 +288,7 @@ test('how a task ended is said in words: held back by a rule, failed, a workflow
   w.answer(Number(t.id), me, 'Step one\nSorted.');
   assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_WORKING', 'one step in, more to come');
   w.answer(Number(t.id), me, 'Step two\nDrafted.');
-  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, user_in: 1, post_out: Number(t.id), num: 5, value: 'Run on its own note: 2 of 2 steps answered', time: new Date(w.now()) });
+  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, entity_in: 1, intent_out: Number(t.id), num: 5, value: 'Run on its own intent: 2 of 2 steps answered', time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts.map(a => a.name)], ['TASK_STATE_COMPLETED', '2 answers, by Claude Fable 5.2.', ['Step one', 'Step two']]);
   // every model: the count of who was asked is a floor, so the task ends once it has been quiet for a moment

@@ -1,8 +1,8 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The connection a site uses. A site's own texts, its
-// own email, its files and the GIFs of its notes each go through a connection an administrator made in Connectors, and the ledger says which:
+// own email, its files and the GIFs of its intents each go through a connection an administrator made in Connectors, and the ledger says which:
 //
-//   a site uses a connection by following it     a Follow link from the site's own user to the connection (user_in the
-//                                                connection, user_out the site), written by an administrator: the same
+//   a site uses a connection by following it     a Follow link from the site's own entity to the connection (entity_in the
+//                                                connection, entity_out the site), written by an administrator: the same
 //                                                link by which a site follows an app for its menu
 //   one at a time                                setting a site to use a connection takes back its follow of any other
 //                                                connection of that app. Should two stand all the same, the newest counts
@@ -20,7 +20,7 @@ const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory');
 const N = Number, FOLLOW = 3453406, VOID = 44395;
-const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
 // What a site's own work goes through: [what it is for, the app as its connector is born]
@@ -31,9 +31,9 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = a
   // Every connection of one app an administrator made, and the follows of sites at them that an administrator wrote, newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
     const conns = (await pms.ofApp(bornAs)).filter(c => c.company && admins.has(N(c.creator)));
-    // (a member who follows a connection is among these rows too: only a site's own user is ever asked for, below)
-    const rows = conns.length ? (await q(`SELECT l.id, l.user_in AS conn, l.user_out AS site, l.creator, coalesce(l.value, '') AS value FROM mench.links l
-      WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [FOLLOW, conns.map(c => c.id)]))
+    // (a member who follows a connection is among these rows too: only a site's own entity is ever asked for, below)
+    const rows = conns.length ? (await q(`SELECT l.id, l.entity_in AS conn, l.entity_out AS site, l.creator, coalesce(l.value, '') AS value FROM mench.links l
+      WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [FOLLOW, conns.map(c => c.id)]))
       .filter(r => admins.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
     return { conns, rows };
   });
@@ -67,12 +67,12 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = a
     let did = 'same';
     await together(pool, async run => {
       // every follow this site has at a connection of this app: it uses one at a time, so setting one takes the others back
-      const had = await run(`SELECT l.id, l.user_in AS conn, coalesce(l.value, '') AS value FROM mench.links l WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.user_out = $3 AND ${LIVE('l')} ORDER BY l.id DESC`,
+      const had = await run(`SELECT l.id, l.entity_in AS conn, coalesce(l.value, '') AS value FROM mench.links l WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND l.entity_out = $3 AND ${LIVE('l')} ORDER BY l.id DESC`,
         [FOLLOW, (await read(app)).conns.map(c => c.id), N(site.id)]);
       const here = had.filter(l => N(l.conn) === found.id), stands = on && had.length === 1 && here.length === 1 && String(here[0].value).trim() === number;
       if (!stands) {
         for (const l of on ? had : here) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, N(l.id)]); did = 'off'; }
-        if (on) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), N(me.id), FOLLOW, found.id, N(site.id), number || null]); did = 'on'; }
+        if (on) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [N(site.id), N(me.id), FOLLOW, found.id, N(site.id), number || null]); did = 'on'; }
       }
     });
     moved();

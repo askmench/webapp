@@ -3,12 +3,12 @@
 // whole; when one does not, the page says which, and what it found, in words that can be handed to whoever (a person or an
 // AI) will put it right.
 //
-//   a case       one thing that has to be true ("Every chain follows the one before it"). It is a user on the ledger,
+//   a case       one thing that has to be true ("Every chain follows the one before it"). It is an entity on the ledger,
 //                placed under its group: its name is the statement, its description says
 //                what is looked at. Rename it or reword it on the ledger and the page follows
 //   a group      the cases of one part of the site, in the ledger's order, placed under @TestCases
 //   the ledger's own lists as cases
-//                three groups have no cases of their own making. Their cases are users the ledger already holds: every
+//                three groups have no cases of their own making. Their cases are entities the ledger already holds: every
 //                app that is a page (its address must answer a visitor, or lead them to sign in, and what the page asks
 //                the server for once it is open must be answered to the administrator who is looking), every endpoint
 //                of the API (it must answer, or refuse a caller with no key), every site (its home page must answer
@@ -36,7 +36,7 @@
 // This file holds the cases and how each is checked. What it needs to know of the server (the database, the site key, a
 // way to ask the server for a page) is handed in by server.js, so the cases can be tried without one (apps/3904955.test.js).
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
 // Three groups whose cases are a list the ledger already holds, after any of their own: its pages, its endpoints, its sites
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
@@ -65,10 +65,10 @@ const RUN = {
   },
   async TestChainRead(x) {
     const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
-      (SELECT count(*) FROM (SELECT version FROM mench.users ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS users,
-      (SELECT count(*) FROM (SELECT version FROM mench.posts ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS posts`);
-    const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.users) && (N(r.users) === 1 ? Sx('Say1Source1uiw', "1 {source}") : Sx('SaySources1r0x', "{} {sources}", N(r.users))), N(r.posts) && (N(r.posts) === 1 ? Sx('Say1Note43ly', "1 {note}") : Sx('SayNotes6vfv', "{} {notes}", N(r.posts)))].filter(Boolean);
-    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no {chain}: what the pages show and what the {ledger} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000SourcesAnd1000NotesEac0mr6', "The newest 3,000 {links}, 1,000 {sources} and 1,000 {notes} each go back to their {chain}"));
+      (SELECT count(*) FROM (SELECT version FROM mench.entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS entities,
+      (SELECT count(*) FROM (SELECT version FROM mench.intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS intents`);
+    const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
+    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no {chain}: what the pages show and what the {ledger} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents35lt', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {chain}"));
   },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
@@ -143,22 +143,22 @@ const RUN = {
 
   async TestWordsHeld(x) {
     const w = x.words();
-    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotSourcesOnTheLed6iir', "{} of the {} texts the page writes are not {sources} on the {ledger}: they are shown as the code has them, and cannot be changed on the {ledger}", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
+    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotEntitiesOnTheLe9dzc', "{} of the {} texts the page writes are not {entities} on the {ledger}: they are shown as the code has them, and cannot be changed on the {ledger}", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
   },
   async TestIconsHeld(x) {
     const i = await x.icons();
-    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoSourceOnTheLedger8h5a', "1 icon has no {source} on the {ledger}: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoSourceOnTheLedger6532', "{} icons have no {source} on the {ledger}: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachASource0sc9', "{} icons, each {a source}", i.want));
+    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoEntityOnTheLedger6ek6', "1 icon has no {entity} on the {ledger}: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoEntityOnTheLedger4c1c', "{} icons have no {entity} on the {ledger}: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachAnEntity819e', "{} icons, each {an entity}", i.want));
   },
   async TestNamesHeld(x) {
     const n = await x.names();
-    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoSourceOnTheLedgerSoT9k7f', "1 name the pages borrow has no {source} on the {ledger}, so the page shows the {handle} instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoSourceOnTheLedgerSo1lb2', "{} names the pages borrow have no {source} on the {ledger}, so the page shows the {handle} instead: {}", n.missing.length, list(n.missing.map(h => '@' + h)))))
-      // what the texts call a thing by its source (terms.js): one that has none is said as the code has it, and nobody can rename it
-      : n.bare.length ? fail(Sx('SaySaidByTheTextsAndNoSourceOnTheLedgerSoRenami92zq', "Said by the texts and no {source} on the {ledger}, so renaming changes nothing: {}", list(n.bare.map(h => '@' + h))))
-      : pass(Sx('SayNamesAndTermsEachASource25yg', "{} names and {} terms, each {a source}", n.want, n.terms));
+    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoEntityOnTheLedgerSoT9wjy', "1 name the pages borrow has no {entity} on the {ledger}, so the page shows the {handle} instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoEntityOnTheLedgerSo7dv8', "{} names the pages borrow have no {entity} on the {ledger}, so the page shows the {handle} instead: {}", n.missing.length, list(n.missing.map(h => '@' + h)))))
+      // what the texts call a thing by its entity (terms.js): one that has none is said as the code has it, and nobody can rename it
+      : n.bare.length ? fail(Sx('SaySaidByTheTextsAndNoEntityOnTheLedgerSoRenami7cqq', "Said by the texts and no {entity} on the {ledger}, so renaming changes nothing: {}", list(n.bare.map(h => '@' + h))))
+      : pass(Sx('SayNamesAndTermsEachAnEntity2as5', "{} names and {} terms, each {an entity}", n.want, n.terms));
   },
   async TestTypesHeld(x) {
     const t = await x.types();
-    return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "{Links} stand of a type under none of the four kinds of {link}: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no {source} on the {ledger}: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no {source} on the {ledger}: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASourceAndEveryLinkThatStandsIsOfAT8oq0', "{} types, each {a source}, and every {link} that stands is of a type under one of the four kinds", t.want));
+    return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "{Links} stand of a type under none of the four kinds of {link}: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoEntityOnTheLedger9gd3', "1 type has no {entity} on the {ledger}: {}", list(t.missing)) : Sx('SayTypesHaveNoEntityOnTheLedger1bbc', "{} types have no {entity} on the {ledger}: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachAnEntityAndEveryLinkThatStandsIsOfA6mpj', "{} types, each {an entity}, and every {link} that stands is of a type under one of the four kinds", t.want));
   },
   async TestMenuHeld(x) {
     const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;
@@ -167,7 +167,7 @@ const RUN = {
   },
   async TestModelHeld(x, m) {
     const i = await (m.importer = m.importer || x.importer());
-    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, {profile}, field and choice is on the {ledger}")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The {ledger} lacks 1 {source} of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The {ledger} lacks {} {sources} of the model: {}", i.lacks.length, list(i.lacks))));
+    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, {profile}, field and choice is on the {ledger}")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1EntityOfTheModel2qpv', "The {ledger} lacks 1 {entity} of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksEntitiesOfTheModel9mew', "The {ledger} lacks {} {entities} of the model: {}", i.lacks.length, list(i.lacks))));
   },
   async TestAppsHeld(x) {
     const a = await x.pagesHeld();
@@ -176,11 +176,11 @@ const RUN = {
 
   async TestSkillsHeld(x) {
     const s = x.skills(), said = [...s.missing.map(k => '#' + k), ...s.troubles.map(t => '#' + t.skill + ' (' + t.why + ')')];
-    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The {site} is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} {skills}, each {a note}, read again {}", s.of, ago(s.at, x.now())));
+    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The {site} is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachAnIntentReadAgain1ium', "{} {skills}, each {an intent}, read again {}", s.of, ago(s.at, x.now())));
   },
   async TestSourcesHeld(x) {
     const gone = x.lacking();
-    return gone.length ? fail(Sx('SayTheCodeLookedForTheseAndTheLedgerHoldsNoSour5ol7', "The code looked for these and the {ledger} holds no {source} born so: {}", list(gone.map(h => '@' + h)))) : pass(Sx('SayEveryOneItLookedForIsThere', "Every one it looked for is there"));
+    return gone.length ? fail(Sx('SayTheCodeLookedForTheseAndTheLedgerHoldsNoEnti7mdl', "The code looked for these and the {ledger} holds no {entity} born so: {}", list(gone.map(h => '@' + h)))) : pass(Sx('SayEveryOneItLookedForIsThere', "Every one it looked for is there"));
   },
 
   async TestPageProfile(x) {
@@ -188,8 +188,8 @@ const RUN = {
     return shell(got, '/@' + site.handle);
   },
   async TestPagePost(x) {
-    const [p] = await x.q(`SELECT p.hashtag FROM mench.posts p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
-    if (!p) return pass(Sx('SayTheLedgerHoldsNoNoteEveryoneMayRead', "The {ledger} holds no {note} everyone may read"));
+    const [p] = await x.q(`SELECT p.hashtag FROM mench.intents p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
+    if (!p) return pass(Sx('SayTheLedgerHoldsNoIntentEveryoneMayRead', "The {ledger} holds no {intent} everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },
   async TestPageData(x) {
@@ -337,13 +337,13 @@ function shell(got, path) {
   return pass(Sx('SayAnsweredInMs3zux', "Answered in {} ms", got.ms));
 }
 
-/* ---------- the groups whose cases are users the ledger already holds ---------- */
+/* ---------- the groups whose cases are entities the ledger already holds ---------- */
 const ROWS = {
   // every app that is a page of its own: its address must answer
   // (most pages are for members, so what one reads is asked for as the administrator who opened Test Cases; a page that
   // reads nothing until its reader does something is checked by its address alone)
   async apps(x, m) {
-    return (await x.apps()).map(a => ({ user: a, run: async () => {
+    return (await x.apps()).map(a => ({ entity: a, run: async () => {
       const page = shell(await x.get(a.path), a.path);
       if (!page.ok || !a.data) return page;
       const got = await x.get(a.data, { me: m.me }), at = a.data.split('?')[0];
@@ -353,20 +353,20 @@ const ROWS = {
     } }));
   },
   // every endpoint of the API: one that needs no key answers, one that needs a key refuses a caller without one
-  // (an address with a post, a user or a list in it is asked for ones that are there: the first post the feed lists, the
-  // site's own user, the first list that post or user names. Where there is none to ask for, that is said, and is no failure)
+  // (an address with an intent, an entity or a list in it is asked for ones that are there: the first intent the feed lists, the
+  // site's own entity, the first list that intent or entity names. Where there is none to ask for, that is said, and is no failure)
   async endpoints(x, m) {
     const site = await x.site();
-    const tagOf = () => m.tag || (m.tag = x.get('/api/v1/feed', { api: true }).then(f => { const p = f.data && Array.isArray(f.data.posts) ? f.data.posts[0] : null; return p ? String(p.hashtag) : ''; }));
-    return (await x.endpoints()).map(e => ({ user: e, run: async () => {
+    const tagOf = () => m.tag || (m.tag = x.get('/api/v1/feed', { api: true }).then(f => { const p = f.data && Array.isArray(f.data.intents) ? f.data.intents[0] : null; return p ? String(p.hashtag) : ''; }));
+    return (await x.endpoints()).map(e => ({ entity: e, run: async () => {
       let path = e.path.replace('{handle}', encodeURIComponent(site.handle)).replace('{id}', '1');
       if (e.needs !== 'none') path = path.replace('{hashtag}', 'x').replace('{list}', 'x');      // refused before the address is looked at
-      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the {feed} lists no {note}")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
+      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoIntent24cr', "Nothing to ask for: the {feed} lists no {intent}")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
       if (path.includes('{list}')) {
         const of = path.slice(0, path.indexOf('/{list}')), up = await x.get(of, { api: true }), lists = (up.data && up.data.lists) || [];
         if (up.status !== 200) return fail(Sx('SayGETWhoseListsThisReadsAnswered6r5x', "GET {}, whose lists this reads, answered {}", of, (up.status || up.error)));
         if (!lists.length) return pass(Sx('SayNothingToAskForNamesNoList637i', "Nothing to ask for: {} names no list", of));
-        // the list everyone reads of a user or a post, where it has one: who follows it, what answers it. Otherwise the first it names
+        // the list everyone reads of an entity or an intent, where it has one: who follows it, what answers it. Otherwise the first it names
         const one = lists.find(l => /^(followers|replies)$/i.test(String(l.list))) || lists.find(l => /^(followings|references)$/i.test(String(l.list))) || lists[0];
         path = path.replace('{list}', encodeURIComponent(one.list || one.name));
       }
@@ -378,7 +378,7 @@ const ROWS = {
   },
   // every site: its home page answers under its own address, and says its own name
   async sites(x) {
-    return (await x.sites()).map(s => ({ user: s, run: async () => {
+    return (await x.sites()).map(s => ({ entity: s, run: async () => {
       if (!s.host) return fail(Sx('SayTheLedgerGivesNoAddressToAnswerAt2qwx', "The {ledger} gives @{} no address to answer at", s.handle));
       const got = await x.get('/', { host: s.host }), ok = shell(got, 'https://' + s.host + '/');
       if (!ok.ok || got.status !== 200) return ok;
@@ -409,7 +409,7 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
         let list$ = [];
         try { list$ = await within(() => ROWS[rows](x, m), each, true); }
         catch (e) { group.cases.push({ handle: g.handle, name: g.name, cover: g.cover, about: g.about, ok: false, says: clip(Sx('SayItsCasesCouldNotBeReadFromTheLedger1npo', "Its cases could not be read from the {ledger}: {}", (e && e.message))), ms: 0 }); }
-        for (const r of list$) { const one = { handle: r.user.handle, name: r.user.name, cover: r.user.cover, about: r.user.about || '', ok: false, says: '', ms: 0, listed: true }; group.cases.push(one); jobs.push({ one, what: r.user.name, run: r.run }); }
+        for (const r of list$) { const one = { handle: r.entity.handle, name: r.entity.name, cover: r.entity.cover, about: r.entity.about || '', ok: false, says: '', ms: 0, listed: true }; group.cases.push(one); jobs.push({ one, what: r.entity.name, run: r.run }); }
       }
       groups.push(group);
     }

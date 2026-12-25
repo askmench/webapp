@@ -1,9 +1,9 @@
-  /* Custom Agents, with Agent Notebooks (apps/7694826.js): the agents a member made. Each is a user: its name, what it is for,
-     and the model that answers as it. Referenced in a post, its model answers as the agent, told what it is for, the posts of
+  /* Custom Agents, with Agent Notebooks (apps/7694826.js): the agents a member made. Each is an entity: its name, what it is for,
+     and the model that answers as it. Referenced in an intent, its model answers as the agent, told what it is for, the intents of
      context that name it, and its notebook. The page makes one, changes who answers as it, turns its notebook on or off and opens
      it to rewrite, says which connections it may use, what it may spend and which spaces may ask it, and removes it (asked once
      more). One that somebody else shares with a space of the member's is theirs to ask: its model and its notebook are for them
-     alone, the rest is its maker's. Its name and what it is for are changed in the user editor, as any user's are. The names of
+     alone, the rest is its maker's. Its name and what it is for are changed in the entity editor, as any entity's are. The names of
      the app and of the notebooks are the ledger's. */
   const ag = { data: null, open: '' };                                   // open: the agent whose connections are being chosen
   const agModel = (to, choices, label) => '<select class="field aifby agm" ' + label + '><option value=""' + (to ? '' : ' selected') + '>' + esc(W('DefaultAI') === 'DefaultAI' ? Tx('SayYourDefaultAIModel85vz', "Your default {AI model}") : W('DefaultAI')) + '</option>'
@@ -17,13 +17,13 @@
       + '<div class="agr"><span class="agl">' + Hx('SayAnswersWith', "Answers with") + '</span>' + (d.connected ? agModel(a.model ? a.model.to : '', d.choices, 'data-agmodel="' + esc(a.handle) + '" data-was="' + esc(a.model ? a.model.to : '') + '" aria-label="' + Hx('SayTheModelThatAnswersAs5xjc', "The {model} that answers as {}", esc(a.name)) + '"') + (a.model && !a.model.to ? '<small class="dim">' + Hx('SayNow7hiz', "now {}", esc(a.model.name)) + '</small>' : '')
         : '<span class="dim">' + (!own ? Hx('SayAnAIModelSharedWithTheSpaceWhereThereIsOneOr7fx5', "{An AI model} shared with the {space}, where there is one. Or connect your own in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') : Hx('SayNobodyYetConnectAnAIModelWithYourOwnKeyIn9o5f', "Nobody yet: connect {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>')) + '</span>') + '</div>'
       + (own ? agUses(a, d) + agSpend(a) + agSpaces(a, d) : '')
-      + '<div class="agr"><span class="agl">' + esc(W('Skill')) + '</span><span>' + (a.posts ? Hx('SaySkillsToldWithEveryAnswerItWrites2skb', "{} {skills}, told with every answer it writes", n(a.posts)) : Hx('SayNoneYetASkillSaysHowItAnswersAndWhatItKnows1ska', "None yet: {a skill} says how it answers and what it knows")) + ' · <a class="u" href="' + ctxAt('@' + a.handle) + '">' + esc(W('Context')) + '</a></span>'
+      + '<div class="agr"><span class="agl">' + esc(W('Skill')) + '</span><span>' + (a.intents ? Hx('SaySkillsToldWithEveryAnswerItWrites2skb', "{} {skills}, told with every answer it writes", n(a.intents)) : Hx('SayNoneYetASkillSaysHowItAnswersAndWhatItKnows1ska', "None yet: {a skill} says how it answers and what it knows")) + ' · <a class="u" href="' + ctxAt('@' + a.handle) + '">' + esc(W('Context')) + '</a></span>'
         + (!own ? '' : '<button type="button" class="btn small line" data-agadd="' + esc(a.handle) + '">' + icon('plus') + ' ' + Hx('SayAddASkill', "Add {a skill}") + '</button>') + '</div>'
       + '<div class="agr"><span class="agl" data-glance="@' + esc(d.notebooks ? d.notebooks.handle : 'AgentNotebooks') + '">' + esc(notes) + '</span>'
         + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!nb.on + '" data-agnb="' + esc(a.handle) + '" aria-label="' + Hx('SayKeepsANotebook9tw6', "{} keeps {a notebook}", esc(a.name)) + '"><i></i></button>'
         + '<span class="dim">' + (!nb.on ? Hx('SayOffOnEachAnswerItWritesIsToldItsNotebookAndH89b2', "Off. On, each answer it writes is told its {notebook} and hands it back: a little more to read and to write, paid with your key.") : nb.chars ? Hx('SayCharacters19qt', "{} characters{}", n(nb.chars), nb.mine ? Hx('SayInYourWords28gt', ", in your words") : '') : Hx('SayOnAndEmptyUntilItsNextAnswer5au9', "On, and empty until its next answer")) + '</span>'
         + (nb.on ? '<button type="button" class="btn small line" data-agnotes="' + esc(a.handle) + '">' + icon('book') + ' ' + Hx('SayOpen', "Open") + '</button>' : '') + '</div>'
-      + '<div class="agr aga"><span class="dim">' + Hx('SayReferenceInANoteAndItAnswers1w9f', "Reference {} in {a note}, and it answers.", '<b>@' + esc(a.handle) + '</b>') + '</span>' + (!own ? '' : '<span><button type="button" class="btn small line" data-agedit="' + esc(a.handle) + '">' + icon('pen') + ' ' + Hx('SayEdit', "Edit") + '</button> <button type="button" class="btn small line" data-agremove="' + esc(a.handle) + '">' + icon('times') + ' ' + Hx('SayRemove', "Remove") + '</button></span>') + '</div></article>';
+      + '<div class="agr aga"><span class="dim">' + Hx('SayReferenceInAnIntentAndItAnswers59od', "Reference {} in {an intent}, and it answers.", '<b>@' + esc(a.handle) + '</b>') + '</span>' + (!own ? '' : '<span><button type="button" class="btn small line" data-agedit="' + esc(a.handle) + '">' + icon('pen') + ' ' + Hx('SayEdit', "Edit") + '</button> <button type="button" class="btn small line" data-agremove="' + esc(a.handle) + '">' + icon('times') + ' ' + Hx('SayRemove', "Remove") + '</button></span>') + '</div></article>';
   }
   // the connections it may use: whichever its maker has, or those ticked and no others
   function agUses(a, d) {
@@ -74,7 +74,7 @@
     if (!d.open) d.showModal();
   }
   document.addEventListener('click', async e => {
-    { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editUser', { k: 'user', user: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the user editor, as for any user
+    { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the entity editor, as for any entity
     const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agspaceoff]');
     if (ag.data && save) { const box = save.closest('[data-aguses]'); save.disabled = true;
       const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
@@ -111,9 +111,9 @@
     e.preventDefault();
     const f = make || save, msg = f.querySelector('[data-msg]'), btn = f.querySelector('button.btn:not(.line)'); if (btn.disabled) return;
     btn.disabled = true; msg.textContent = '';
-    const r = await post('/api/customagents', make ? { do: 'new', name: f.elements.name.value, about: f.elements.about.value, to: f.elements.to ? f.elements.to.value : '' } : { do: 'notes', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
+    const r = await post('/api/customagents', make ? { do: 'new', name: f.elements.name.value, about: f.elements.about.value, to: f.elements.to ? f.elements.to.value : '' } : { do: 'intents', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     if (save) { const d = $('agndlg'); if (d && d.open) d.close(); }
-    toast(make ? Tx('SayIsMadeReferenceItInANoteAndItAnswers7xsq', "@{} is made: reference it in {a note} and it answers", r.agent) : r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+    toast(make ? Tx('SayIsMadeReferenceItInAnIntentAndItAnswers9yux', "@{} is made: reference it in {an intent} and it answers", r.agent) : r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
     return agAgain();
   });

@@ -41,7 +41,7 @@ async function trial(pool, work, { most = 6000 } = {}) {
 const wayIn = (x, T, mail) => x.signIn({ pool: T.pool, q: T.q, DEV: false, beat: {}, log: () => {}, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); } });
 const codeIn = m => (/(?:^|\D)(\d{6})(?:\D|$)/.exec((m && m.text) || '') || [])[1] || '';
 
-/* Somebody new: they join, publish a note, are given a task and finish it. Gone through once in a run, for the three cases that ask of it.
+/* Somebody new: they join, publish an intent, are given a task and finish it. Gone through once in a run, for the three cases that ask of it.
    → { joined, published, done: how many milliseconds each took, or missing where it was not reached; stopped: the first thing that went wrong } */
 async function newcomer(x) {
   const out = {}; let at = x.now(); const took = name => { out[name] = x.now() - at; at = x.now(); };
@@ -53,12 +53,12 @@ async function newcomer(x) {
       if (!asked.ok || !code) throw new Error(asked.error || Sx('SayNoCodeCameForANewAddress52qw', "no code came for a new address"));
       const taken = await door.loginVerify({ contact, code, ticket: asked.ticket }); if (!taken.ok || !taken.fresh) throw new Error(taken.error || Sx('SayTheCodeWasNotTakenAsSomebodyNews0zv3', "the code was not taken as somebody new's"));
       const made = await door.signup(site, { ticket: taken.ticket, name: Sx('SayTrialMember35h6', "Trial {Member}") }, 'trial'); if (!made.ok || !made.cookie) throw new Error(made.error || Sx('SayNoAccountWasMade9px8', "no account was made"));
-      const [u] = await T.q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnTheLedger6ubb', "the account that was made is not on the {ledger}"));
+      const [u] = await T.q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = lower($1)`, [made.handle]); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnTheLedger6ubb', "the account that was made is not on the {ledger}"));
       took('joined'); out.at = 'published';
       const me = { id: N(u.id), handle: u.handle, name: u.name, cover: '', admin: false };
-      const note = await x.pub.publish(T.pool, T.q, { site, me, text: Sx('SayATrialOfPublishingTakenBackAtOnce22ck', "A trial of publishing, taken back at once") + '\n@' + app.handle });
-      const [held] = await T.q(`SELECT p.hashtag, (SELECT count(*) FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2) AS refs FROM mench.posts p WHERE p.id = $1 AND p.creator = $3`, [note.id, app.id, me.id]);
-      if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheNoteWasWrittenWithoutItsReference9ni4', "the {note} was written without its reference") : Sx('SayTheNoteWasNotOnTheLedgerOnceItWasPublished2cv8', "the {note} was not on the {ledger} once it was published"));
+      const intent = await x.pub.publish(T.pool, T.q, { site, me, text: Sx('SayATrialOfPublishingTakenBackAtOnce22ck', "A trial of publishing, taken back at once") + '\n@' + app.handle });
+      const [held] = await T.q(`SELECT p.hashtag, (SELECT count(*) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2) AS refs FROM mench.intents p WHERE p.id = $1 AND p.creator = $3`, [intent.id, app.id, me.id]);
+      if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheIntentWasWrittenWithoutItsReference5lcl', "the {intent} was written without its reference") : Sx('SayTheIntentWasNotOnTheLedgerOnceItWasPublished6t4x', "the {intent} was not on the {ledger} once it was published"));
       took('published'); out.at = 'done';
       const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: Sx('SayATrialOfATaskTakenBackAtOnce1bqt', "A trial of {a task}, taken back at once"), people: [me.handle] });
       const theirs = async () => ((await desk.list(site, me)).tasks || []).find(t => t.hashtag === task.hashtag), before = await theirs(); if (!before || before.done) throw new Error(Sx('SayItWasNotInTheTasksOfWhoeverItWasGivenTo5mm4', "it was not in the {tasks} of whoever it was given to"));
@@ -86,12 +86,12 @@ const RUN = {
       return !now.ok || !now.cookie ? { why: Sx('SayTheRightCodeWasRefused', "The right code was refused") } : !later.ok ? { why: Sx('SayTheRightCodeWasRefusedAfterADeploy', "The right code was refused after a deploy") } : { cookie: String(now.cookie).split(';')[0] };
     });
     if (got.why) return fail(got.why);
-    const who = await x.get('/api/me', { cookie: got.cookie }), u = who.data && who.data.user;
+    const who = await x.get('/api/me', { cookie: got.cookie }), u = who.data && who.data.entity;
     return u && N(u.id) === N(m.me.id) || (u && String(u.handle).toLowerCase() === String(m.me.handle).toLowerCase()) ? pass(Sx('SayACodeWasMadeAndTakenAWrongOneRefusedAndThePa6c1b', "A code was made and taken, a wrong one refused, and the page knew who came, in {}", secs(x.now() - t)), secs(x.now() - t))
       : fail(Sx('SayTheCodeWasTakenAndThePageStillDidNotKnowWhoC2i2t', "The code was taken, and the page still did not know who came: /api/me answered {}", who.status || who.error));
   },
   TestJoin: (x, m) => step(x, m, 'joined', ms => Sx('SaySomebodyNewGotACodeAndAnAccountInItWasTakenB79o6', "Somebody new got a code and an account, in {}. It was taken back at once", ms), why => Sx('SaySomebodyNewCouldNotJoin9mxp', "Somebody new could not join: {}", why)),
-  TestPublish: (x, m) => step(x, m, 'published', ms => Sx('SayANoteWasWrittenWithItsReferenceInItWasTakenB04ok', "{A note} was written, with its reference, in {}. It was taken back at once", ms), why => Sx('SayANoteCouldNotBePublished9xfc', "{A note} could not be published: {}", why)),
+  TestPublish: (x, m) => step(x, m, 'published', ms => Sx('SayAnIntentWasWrittenWithItsReferenceInItWasTak2sjf', "{An intent} was written, with its reference, in {}. It was taken back at once", ms), why => Sx('SayAnIntentCouldNotBePublished15ts', "{An intent} could not be published: {}", why)),
   TestTaskDone: (x, m) => step(x, m, 'done', ms => Sx('SayATaskWasGivenToAMemberWhoFinishedItInItWasTa1840', "{A task} was given to {a member}, who finished it, in {}. It was taken back at once", ms), why => Sx('SayATaskCouldNotBeGivenAndFinished6tse', "{A task} could not be given and finished: {}", why)),
   // What was asked of AI models in the last day, by everybody, on their own keys
   async TestAIAnswers(x) {
@@ -104,9 +104,9 @@ const RUN = {
   // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on the ledger
   async TestGuestMessages(x) {
     const k = await x.guests(), now = x.now() / 1000; if (!k.at || !k.list) return pass(Sx('SayNoConnectionBringsInMessages', "No {connection} brings in {messages}"));
-    const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, split_part(l.value, '.', 1)::float8 AS sent FROM (SELECT post_in, value FROM mench.links WHERE user_in = $1 AND post_in IS NOT NULL ORDER BY post_in DESC LIMIT 600) l
-      JOIN mench.posts p ON p.id = l.post_in JOIN mench.chains c ON c.id = p.id WHERE l.value ~ '^[0-9]{10}[.]' AND split_part(l.value, '.', 1)::float8 > $3
-        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.user_out = p.creator AND g.user_in = $2 AND g.post_in IS NULL AND g.post_out IS NULL)`, [k.at, k.list, now - DAY]);
+    const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, split_part(l.value, '.', 1)::float8 AS sent FROM (SELECT intent_in, value FROM mench.links WHERE entity_in = $1 AND intent_in IS NOT NULL ORDER BY intent_in DESC LIMIT 600) l
+      JOIN mench.intents p ON p.id = l.intent_in JOIN mench.chains c ON c.id = p.id WHERE l.value ~ '^[0-9]{10}[.]' AND split_part(l.value, '.', 1)::float8 > $3
+        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, now - DAY]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
     const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), late = rows.filter(r => N(r.came) - N(r.sent) > 600), just = rows.filter(r => now - N(r.sent) < 21600), slow = just.filter(r => N(r.came) - N(r.sent) > 600);
     const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi33rl', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than ten minutes", rows.length, half, late.length);

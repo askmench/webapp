@@ -1,4 +1,4 @@
-// App 44403 on mench.com: New Note (@NewNote, born @NewIdea).
+// App 44403 on mench.com: New (@NewNote, born @NewIdea).
 // What a member began to write and did not publish yet, kept for them on every device.
 'use strict';
 const together = require('../together');
@@ -8,17 +8,17 @@ const Sx = require('../say');
 module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
   // Drafts and scheduling. A draft is a link of the hidden type @Draft at its writer: the words (and the poll with them)
   // as its value, read by its writer alone (@Draft is under @PrivateValues, so no list shows it), and a draft that is to
-  // be published later carries its time as the link's number, in seconds. Nothing of a draft is a post until it is
+  // be published later carries its time as the link's number, in seconds. Nothing of a draft is an intent until it is
   // published.
   const DRAFT_MOST = 50;
   const draftKey = async (id, json) => JSON.stringify(json);
-  // (a draft kept early on could hold the further notes of a thread: they are read as the rest of its words, so nothing a
+  // (a draft kept early on could hold the further intents of a thread: they are read as the rest of its words, so nothing a
   // member wrote is lost)
   const draftRead = async (id, value) => { try { const j = value ? JSON.parse(value) : null; if (j && Array.isArray(j.thread)) { j.text = [j.text, ...j.thread].filter(x => String(x || '').trim()).join('\n\n'); delete j.thread; } return j; } catch (e) { return null; } };
-  const DRAFT_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
+  const DRAFT_ROWS = `l.entity_in = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`;
   async function drafts(me) {
     const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
-    const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.user_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
+    const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.entity_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
     const out = [];
     for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
       out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: null, late: j.late || null, error: j.error || '', saved: r.time }); }
@@ -36,18 +36,18 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
       kept = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
     }
     return together(pool, async run => {
-      const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out = $2`, [t, me.id]);
+      const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.entity_out = $2`, [t, me.id]);
       if (id && !have.some(h => String(h.id) === id)) { if (body.remove) return { ok: true, chains: 0 }; }
       else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
       let made = null;
       if (kept) {
         if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} {drafts}. Publish or delete one first", DRAFT_MOST));
-        [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
+        [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
       }
       return { ok: true, id: made ? String(made) : null, when };
     }).then(out => { beat.at = 0; return out; });
   }
   /* what stands behind the longer ones */
-  const draftUnread = e => { if (e instanceof pub.Say) throw e; console.error('[ai] a draft was not read: ' + quiet(e)); return { ok: true, none: 'error', things: [], posts: [] }; };
+  const draftUnread = e => { if (e instanceof pub.Say) throw e; console.error('[ai] a draft was not read: ' + quiet(e)); return { ok: true, none: 'error', things: [], intents: [] }; };
   return { drafts, draftSave, draftUnread };
 };

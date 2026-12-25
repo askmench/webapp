@@ -1,4 +1,4 @@
-// node replies.test.js: who answers a reply to a post an AI wrote
+// node replies.test.js: who answers a reply to an intent an AI wrote
 'use strict';
 const assert = require('assert');
 const { plans } = require('./replies');
@@ -20,7 +20,7 @@ test('a reply to a person asks nobody: the ledger lists its writer under no AI a
 test('a reply to a video an AI made is asked of the app that made it, with the model that made it', () => {
   // #ExtendVideoNotZoomConsistentlySameWhen replies to a video by @GeminiOmni12Flash: somebody answers
   assert.deepStrictEqual(plans([6100], [omni, carbon, imagine]), [{ id: 6100, handle: 'GeminiOmni12Flash', name: 'Gemini Omni 1.2 Flash', app: GEMINI, kind: 'video', model: 'gemini-omni-1.2-flash', listed: true, how: 'make' }]);
-  assert.deepStrictEqual(plans([6102], [omni, carbon, imagine]).map(p => [p.app, p.kind, p.how]), [[GROK, 'video', 'make']], 'only the app whose model wrote the post replied to');
+  assert.deepStrictEqual(plans([6102], [omni, carbon, imagine]).map(p => [p.app, p.kind, p.how]), [[GROK, 'video', 'make']], 'only the app whose model wrote the intent replied to');
 });
 test('a reply to a picture is the same, also by a picture model its app lists no more', () => {
   const pic = { id: 6103, handle: 'NanoBanana3', name: 'Nano Banana 3', app: GEMINI, kind: 'image', model: 'nano-banana-3', listed: true };
@@ -41,7 +41,7 @@ test('a reply to a version its app has taken off its list is answered by its app
   // where it is still on one app's list, that is the one asked: the other is left alone
   assert.deepStrictEqual(plans([6104], [old, { ...old, app: OPENROUTER, model: 'openai/gpt-5', listed: true }]).map(p => [p.app, p.how]), [[OPENROUTER, 'version']]);
 });
-test('a user an app lists as a chat version and as a picture model answers as a chat version does', () => {
+test('an entity an app lists as a chat version and as a picture model answers as a chat version does', () => {
   const both = { id: 6105, handle: 'Gemini38FlashImage', name: 'Gemini 3.8 Flash Image', app: GEMINI, model: 'gemini-3.8-flash-image', listed: true };
   assert.deepStrictEqual(plans([6105], [{ ...both, kind: 'image' }, { ...both, kind: 'chat' }]).map(p => [p.kind, p.how]), [['chat', 'version']]);
 });

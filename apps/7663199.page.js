@@ -55,10 +55,10 @@
           for (const [id, n] of Object.entries(r.have || {})) into.set(id, n);
           st.left = r.left;
         }
-      let fresh = 0, grown = 0, same = 0, posts = 0;
-      // (a conversation or a document that is not here yet is a post of its own, beside one for each of its messages or parts)
-      for (const [id, n] of sizes) { const had = st.have.get(id); if (had === undefined) { fresh++; posts += n + 1; } else if (had < n) { grown++; posts += n - had; } else same++; }
-      Object.assign(st, { fresh, grown, same, posts, docPosts: docs.reduce((t, d) => { const had = st.haveDocs.get(d.id); return t + (had === undefined ? d.messages.length + 1 : Math.max(0, d.messages.length - had)); }, 0), state: 'ready' });
+      let fresh = 0, grown = 0, same = 0, intents = 0;
+      // (a conversation or a document that is not here yet is an intent of its own, beside one for each of its messages or parts)
+      for (const [id, n] of sizes) { const had = st.have.get(id); if (had === undefined) { fresh++; intents += n + 1; } else if (had < n) { grown++; intents += n - had; } else same++; }
+      Object.assign(st, { fresh, grown, same, intents, docIntents: docs.reduce((t, d) => { const had = st.haveDocs.get(d.id); return t + (had === undefined ? d.messages.length + 1 : Math.max(0, d.messages.length - had)); }, 0), state: 'ready' });
     } catch (e) {
       if (md.scan[key] !== st) return;
       st.state = 'failed';
@@ -90,7 +90,7 @@
   // what is written is found on the ledger and not written twice.
   async function mdBring(key) {
     const st = md.scan[key]; if (!st || st.state !== 'ready' || (md.job && md.job.busy)) return;
-    const D = await mdLib(), want = { ...st.want }, job = md.job = { key, busy: true, state: 'chats', wrote: 0, of: (want.chats ? st.posts : 0) + (want.docs ? st.docPosts : 0), convs: 0, up: 0, stop: false, error: '', kept: 0, lines: 0 };
+    const D = await mdLib(), want = { ...st.want }, job = md.job = { key, busy: true, state: 'chats', wrote: 0, of: (want.chats ? st.intents : 0) + (want.docs ? st.docIntents : 0), convs: 0, up: 0, stop: false, error: '', kept: 0, lines: 0 };
     st.state = 'bringing'; mdPaint();
     const STOP = {}, fail = w => { job.error = w || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); throw STOP; };
     try {
@@ -107,7 +107,7 @@
         for (const x of r.items || []) {
           if (x.error) { job.skipped = (job.skipped || 0) + 1; job.why = x.error; if (x.full) fail(x.error); continue; }
           if (x.moved) job.later = (job.later || 0) + 1;      // the ledger held more or less of it than this page was told: left for the next reading of the file
-          job.wrote += x.posts !== undefined ? x.posts : x.wrote || 0; mdTick();
+          job.wrote += x.intents !== undefined ? x.intents : x.wrote || 0; mdTick();
         }
       };
       const add = async (item, size) => { if (queue.length >= 40 || weight + size > 180000) await flush(); queue.push(item); weight += size; };
@@ -121,7 +121,7 @@
           if (job.stop) throw STOP;
         }
       };
-      if (want.chats && st.posts) {
+      if (want.chats && st.intents) {
         // The file is read again and each conversation sent, the one last spoken in last, so that it is the newest on the
         // ledger as it was at its service. A file lists them in an order of its own, so they are taken in spans of forty
         // million characters, oldest span first: each span is read out of the file in one pass, held, and sent in order.
@@ -177,11 +177,11 @@
     const x = ((md.data && md.data.imports) || []).find(i => i.id === id); if (!x) return;
     const what = [x.chats ? Tx('SayConversations5hwy', "{} {conversations}", n(x.chats)) : '', x.memory ? Tx('SayLinesOfMemory62aw', "{} lines of memory", n(x.memory)) : '', x.docs ? Tx('SayDocuments93kl', "{} documents", n(x.docs)) : ''].filter(Boolean).join(', ');
     if (!(await sure(Tx('SayTakeThisImportBack7uye', "Take this import back?"), Tx('SayTakeItBack', "Take it back"), (what ? Tx('SayItWrote1eud', "It wrote {}.", what) + ' ' : '') + Tx('SayTheyComeOffTheSiteAndItsFileCanNoLongerBeOpe09si', "They come off the {site} and its file can no longer be opened. The {ledger} keeps the {chains} that wrote them: nothing on it is ever deleted.")))) return;
-    md.back = { id, posts: 0 }; mdPaint();
+    md.back = { id, intents: 0 }; mdPaint();
     for (let turn = 0; turn < 4000; turn++) {
       const r = await mdSend('/api/mydata', { remove: { import: id, confirmed: true } });
       if (!r || !r.ok) { md.back = null; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return render(); }
-      md.back.posts += r.posts || 0; mdTick();
+      md.back.intents += r.intents || 0; mdTick();
       if (r.done) break;
     }
     md.back = null; toast(Tx('SayTheImportIsTakenBack', "The import is taken back")); render();
@@ -202,8 +202,8 @@
       if (!convs.length) { md.out = null; mdPaint(); return toast(Tx('SayYouHaveNoConversationsWithAIAgentsToTakeOutY5x8e', "You have no {conversations} with {AI agents} to take out yet")); }
       const enc = new TextEncoder(), day = new Date().toISOString().slice(0, 10), acct = D.nameOf('member:' + ME.handle);
       const blob = shape === 'md' ? new Blob([D.toMarkdown(convs, { you: Tx('SayYou', "You") })], { type: 'text/markdown' })
-        : new Blob(D.zipStore(shape === 'claude' ? [{ name: 'conversations.json', bytes: enc.encode(JSON.stringify(convs.map(c => D.toClaude(c, acct)))) }, { name: 'users.json', bytes: enc.encode(JSON.stringify([{ uuid: acct, full_name: ME.name || ME.handle }])) }]
-          : [{ name: 'conversations.json', bytes: enc.encode(JSON.stringify(convs.map(D.toChatGPT))) }, { name: 'user.json', bytes: enc.encode(JSON.stringify({ id: acct })) }]), { type: 'application/zip' });
+        : new Blob(D.zipStore(shape === 'claude' ? [{ name: 'conversations.json', bytes: enc.encode(JSON.stringify(convs.map(c => D.toClaude(c, acct)))) }, { name: 'entities.json', bytes: enc.encode(JSON.stringify([{ uuid: acct, full_name: ME.name || ME.handle }])) }]
+          : [{ name: 'conversations.json', bytes: enc.encode(JSON.stringify(convs.map(D.toChatGPT))) }, { name: 'entity.json', bytes: enc.encode(JSON.stringify({ id: acct })) }]), { type: 'application/zip' });
       mdSave(blob, 'mench-' + ME.handle.toLowerCase() + '-' + (shape === 'md' ? 'ai-chats-' + day + '.md' : 'as-' + shape + '-' + day + '.zip'));
       toast(Tx('SayConversationsWrittenToTheFile2vg8', "{} {conversations} written to the file", n(convs.length)));
     } catch (e) { toast((e && e.message) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -223,12 +223,12 @@
   function mdJob(job) {
     const share = job.of ? Math.min(1, job.wrote / job.of) : job.state === 'chats' ? 0 : 1;
     if (job.busy) return '<div class="mdjob" data-mdjob aria-live="polite"><p><b>' + (job.state === 'file' ? Hx('SayKeepingTheFileInYourDrive52hc', "Keeping the file in your {Drive}") : job.state === 'memory' ? Hx('SayWritingWhatItRemembered', "Writing what it remembered") : job.state === 'docs' ? Hx('SayWritingTheDocuments', "Writing the documents") : Hx('SayWritingTheConversations', "Writing the {conversations}")) + '</b> <span class="dim">'
-      + (job.state === 'file' ? Math.round(job.up * 100) + '%' : Hx('SayOfNotes7s58', "{} of {} {notes}", n(job.wrote), n(job.of))) + '</span></p>' + mdBar(job.state === 'file' ? job.up : share)
+      + (job.state === 'file' ? Math.round(job.up * 100) + '%' : Hx('SayOfIntents7gid', "{} of {} {intents}", n(job.wrote), n(job.of))) + '</span></p>' + mdBar(job.state === 'file' ? job.up : share)
       + '<p class="dim">' + Hx('SayKeepThisPageOpenUntilItIsDoneIfItIsInterrupt8m5f', "Keep this page open until it is done. If it is interrupted, choose the same file again and it goes on from where it stopped.") + '</p>'
       + (job.state === 'file' ? '' : '<p><button type="button" class="btn small line" data-mdstop' + (job.stop ? ' disabled' : '') + '>' + (job.stop ? Hx('SayStopping5r49', "Stopping…") : Hx('SayStop', "Stop")) + '</button></p>') + '</div>';
     const head = job.state === 'done' ? Hx('SayItIsBroughtIn', "It is brought in") : job.state === 'stopped' ? Hx('SayStopped', "Stopped") : Hx('SayItStoppedBeforeTheEnd', "It stopped before the end");
     return '<div class="mdjob ' + (job.state === 'done' ? 'ok' : 'warn') + '" aria-live="polite"><p><b>' + head + '</b></p><ul class="mdsum">'
-      + (job.wrote ? '<li>' + Hx('SayNotesWritten1t5l', "{} {notes} written", n(job.wrote)) + '</li>' : '') + (job.lines ? '<li>' + Hx('SayLinesAddedToWhatAIModelsAreToldAboutYou4v7h', "{} lines added to what {AI models} are told about you", n(job.lines)) + '</li>' : '')
+      + (job.wrote ? '<li>' + Hx('SayIntentsWritten5dkc', "{} {intents} written", n(job.wrote)) + '</li>' : '') + (job.lines ? '<li>' + Hx('SayLinesAddedToWhatAIModelsAreToldAboutYou4v7h', "{} lines added to what {AI models} are told about you", n(job.lines)) + '</li>' : '')
       + (job.kept ? '<li>' + Hx('SayTheFileIsKeptInYourDriveSealed0uh3', "The file is kept in your {Drive}, sealed: {}", sizeOf(job.kept)) + '</li>' : '') + (job.fileWhy ? '<li class="warn">' + esc(job.fileWhy) + '</li>' : '')
       + (job.later ? '<li class="warn">' + Hx('SaySomeConversationsHadChangedOnTheLedgerMeanwh3ny1', "Some {conversations} had changed on the {ledger} meanwhile. Choose the file again to finish them") + '</li>' : '')
       + (job.skipped ? '<li class="warn">' + Hx('SayConversationsWereNotWritten2to2', "{} {conversations} were not written: {}", n(job.skipped), esc(job.why || '')) + '</li>' : '') + (job.error ? '<li class="warn">' + esc(job.error) + '</li>' : '')
@@ -239,20 +239,20 @@
   function mdFound(p, st) {
     const s = st.sum, as = mdProv(st.as), tick = (k, label, note, off) => '<label class="mdwant' + (off ? ' off' : '') + '"><input type="checkbox" data-mdwant="' + k + '" data-mdkey="' + esc(p.key) + '"' + (st.want[k] && !off ? ' checked' : '') + (off ? ' disabled' : '') + '><span><b>' + label + '</b>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</span></label>';
     const range = s.first && s.last ? Hx('SayFromTo4q98', "from {} to {}", esc(mdDay(s.first)), esc(mdDay(s.last))) : '';
-    const nothing = !st.posts && !st.memory.length && !st.told.length && !st.docPosts;
+    const nothing = !st.intents && !st.memory.length && !st.told.length && !st.docIntents;
     return '<div class="mdfound"><p class="mdfile"><b>' + esc(st.name) + '</b> <span class="dim">' + sizeOf(st.bytes) + '</span>' + (st.as !== p.key && s.conversations ? ' <span class="mdas">' + Hx('SayThisIsAFileOfItIsBroughtInAsThat3qa4', "This is a file of {}: it is brought in as that", esc(mdName(as))) + '</span>' : '') + '</p>'
       + (s.conversations ? '<p>' + Hx('SayConversationsMessages3xym', "{} {conversations}, {} {messages}", n(s.conversations), n(s.messages)) + (range ? ', ' + range : '') + '. <span class="dim">' + (st.same || st.grown ? Hx('SayAreNewHaveGrownSinceAreHereAlready4d8d', "{} are new, {} have grown since, {} are here already.", n(st.fresh), n(st.grown), n(st.same)) : Hx('SayNoneOfThemIsHereYet8anw', "None of them is here yet.")) + '</span></p>'
         : '<p>' + Hx('SayNoConversationsThatAreReadHereWereFoundInIt496z', "No {conversations} that are read here were found in it.") + '</p>')
       + (s.unread || s.bad ? '<p class="dim">' + Hx('SayEntriesInItWereNotConversationsOrCouldNotBeR9z4k', "{} entries in it were not {conversations}, or could not be read, and are left out.", n(s.unread + s.bad)) + '</p>' : '')
       + '<div class="mdwants">'
-      + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.posts ? Hx('SayNotesOnlyYouCanOpenOneForEachConversationAnd8ed8', "{} {notes} only you can open: one for each {conversation} and one for each {message}, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '',
-        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesEachANoteThatNamesYouTheyGoWithEveryQue29m6', "{} lines, each {a note} that names you: they go with every question of yours", n(st.memory.length))) : '',
-        instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayANoteThatNamesYouSoItGoesWithEveryQuestionOf71vs', "{A note} that names you, so it goes with every question of yours. Off unless you tick it")) : '',
-        docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsNotes285u', "{} documents, {} {notes}", n(st.docs.length), n(st.docPosts))) : '',
+      + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.intents ? Hx('SayIntentsOnlyYouCanOpenOneForEachConversationA66ww', "{} {intents} only you can open: one for each {conversation} and one for each {message}, the service's answers written in its name", n(st.intents)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.intents) : '',
+        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesEachAnIntentThatNamesYouTheyGoWithEvery80vz', "{} lines, each {an intent} that names you: they go with every question of yours", n(st.memory.length))) : '',
+        instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayAnIntentThatNamesYouSoItGoesWithEveryQuestio5knt', "{An intent} that names you, so it goes with every question of yours. Off unless you tick it")) : '',
+        docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsIntents8dcq', "{} documents, {} {intents}", n(st.docs.length), n(st.docIntents))) : '',
         knowledge: st.docs.length ? tick('knowledge', esc(menuSay('MyDataParts', 'knowledge')), Hx('SayTheyNameYouTooSoThePartsThatShareWordsWithAQ05pj', "They name you too, so the parts that share words with a question of yours go with it")) : '',
         file: tick('file', esc(menuSay('MyDataParts', 'file')), st.bytes > MD_KEEP ? Hx('SayItIsLargerThanTheThatAreKept4l73', "It is larger than the {} that are kept", sizeOf(MD_KEEP)) : Hx('SaySealedInThisSitesFileStoreItOpensOnlyForYou2bbj', "Sealed in this site's file store: it opens only for you"), st.bytes > MD_KEEP) })
       + '</div>'
-      + (st.left !== undefined && st.posts + st.docPosts > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMoreNotesTodayOfADayItStopsTher64sa', "You can bring in {} more {notes} today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
+      + (st.left !== undefined && st.intents + st.docIntents > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMoreIntentsTodayOfADayItStopsTh2sxd', "You can bring in {} more {intents} today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
       + '<p class="mdgo"><button type="button" class="btn" data-mdgo="' + esc(p.key) + '">' + (nothing ? Hx('SayKeepTheFile', "Keep the file") : Hx('SayBringItIn', "Bring it in")) + '</button> <button type="button" class="btn line" data-mdclear="' + esc(p.key) + '">' + Hx('SayChooseAnotherFile', "Choose another file") + '</button></p></div>';
   }
   // one service, open: its steps, the file, and the prompt that brings what it remembers
@@ -269,7 +269,7 @@
       + '<ol class="mdsteps"><li>' + Hx('SayCopyThisPromptAndSendItToInANewChat7q48', "Copy this prompt and send it to {} in a new chat.", esc(mdName(p))) + '<span class="mdprompt"><code data-mdprompt>' + esc(mdPrompt()) + '</code><button type="button" class="btn small line" data-mdcopy>' + icon('copy') + '<span>' + Hx('SayCopy', "Copy") + '</span></button></span></li>'
       + '<li>' + Hx('SayPasteItsAnswerHere2w5f', "Paste its answer here.") + '<textarea class="field" rows="5" data-mdpaste="' + esc(p.key) + '" spellcheck="false" aria-label="' + Hx('SayWhatItWroteAboutYou', "What it wrote about you") + '">' + esc(md.paste[p.key] || '') + '</textarea></li></ol>'
       + (said ? '<p class="' + (said.ok ? 'mdok' : 'warn') + '" role="status">' + esc(said.text) + '</p>' : '')
-      + '<p><button type="button" class="btn small" data-mdadd="' + esc(p.key) + '">' + Hx('SayAddItToMyAIMemory5p8q', "Add it to my {AI Memory}") + '</button> <span class="dim">' + Hx('SayAFactToALineEachANoteOnlyYouCanOpen32dn', "A fact to a line, each {a note} only you can open.") + '</span></p></details></div>';
+      + '<p><button type="button" class="btn small" data-mdadd="' + esc(p.key) + '">' + Hx('SayAddItToMyAIMemory5p8q', "Add it to my {AI Memory}") + '</button> <span class="dim">' + Hx('SayAFactToALineEachAnIntentOnlyYouCanOpen57ba', "A fact to a line, each {an intent} only you can open.") + '</span></p></details></div>';
   }
   function mdIn(r) {
     const by = new Map(); for (const x of r.imports) { const c = by.get(x.provider) || { chats: 0, memory: 0 }; c.chats += x.chats; c.memory += x.memory; by.set(x.provider, c); }
@@ -280,9 +280,9 @@
     const imp = x => { const p = mdProv(x.provider), back = md.back && md.back.id === x.id;
       return '<li><span class="mdn"><b>' + esc(mdName(p)) + '</b><small class="dim">' + [esc(mdDay(new Date(x.at).getTime())), x.chats ? Hx('SayConversationsMessages3xym', "{} {conversations}, {} {messages}", n(x.chats), n(x.messages)) : '', x.memory ? Hx('SayLinesOfMemory62aw', "{} lines of memory", n(x.memory)) : '', x.instructions ? Hx('SayInstructions6tbe', "{} instructions", n(x.instructions)) : '', x.docs ? Hx('SayDocuments93kl', "{} documents", n(x.docs)) : ''].filter(Boolean).join(' · ') + '</small></span>'
         + (x.file ? '<a class="btn small line" href="' + esc(x.file.url) + '" target="_blank" rel="noopener" download>' + Hx('SayTheFile6xlc', "The file, {}", sizeOf(x.file.bytes)) + '</a>' : '')
-        + (back ? '<span class="dim" data-mdbacksaid>' + Hx('SayTakingItBackNotes2yro', "Taking it back: {} {notes}", n(md.back.posts)) + '</span>' : '<button type="button" class="btn small line" data-mdback="' + esc(x.id) + '">' + Hx('SayTakeBack', "Take back") + '</button>') + '</li>'; };
-    return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsNotesOnlyYouCanOpen6va9', "What you bring in is written as {notes} only you can open on this {site}. {An agent} is told of it only when it answers {a note} that is yours alone.") + '</span></li>'
-      + '<li>' + icon('circle-info') + '<span>' + Hx('SayNothingOnTheLedgerIsEncryptedSoWhoeverRunsTh8e5m', "Nothing on the {ledger} is encrypted, so whoever runs this {site}'s database can read it, as with any {note}. And the {ledger} never deletes: an import you take back comes off the {site}, and the {chains} that wrote it stay.") + '</span></li>'
+        + (back ? '<span class="dim" data-mdbacksaid>' + Hx('SayTakingItBackIntents6m19', "Taking it back: {} {intents}", n(md.back.intents)) + '</span>' : '<button type="button" class="btn small line" data-mdback="' + esc(x.id) + '">' + Hx('SayTakeBack', "Take back") + '</button>') + '</li>'; };
+    return '<ul class="mdfacts"><li>' + icon('lock') + '<span>' + Hx('SayWhatYouBringInIsWrittenAsIntentsOnlyYouCanOp29fy', "What you bring in is written as {intents} only you can open on this {site}. {An agent} is told of it only when it answers {an intent} that is yours alone.") + '</span></li>'
+      + '<li>' + icon('circle-info') + '<span>' + Hx('SayNothingOnTheLedgerIsEncryptedSoWhoeverRunsTh2n28', "Nothing on the {ledger} is encrypted, so whoever runs this {site}'s database can read it, as with any {intent}. And the {ledger} never deletes: an import you take back comes off the {site}, and the {chains} that wrote it stay.") + '</span></li>'
       + '<li>' + icon('circle-check') + '<span>' + Hx('SayNoAIModelIsAskedAnythingWhileItIsBroughtInIt6x5m', "No {AI model} is asked anything while it is brought in. It costs you nothing.") + '</span></li></ul>'
       + '<h2 class="sec"><span>' + Hx('SayBringInFrom', "Bring in from") + '</span></h2><ul class="mdprov">' + r.providers.map(row).join('') + '</ul>'
       + '<h2 class="sec"><span>' + Hx('SayBroughtIn', "Brought in") + '</span><b>' + n(r.imports.length) + '</b></h2>'
@@ -296,10 +296,10 @@
       + '<p class="mdgo">' + menuPairs('MyDataShapes').map(([k, name]) => b(k, name)).join(' ') + '</p>'
       + (busy ? '<p class="dim" data-mdoutsaid aria-live="polite">' + Hx('SayReadingYourConversations081o', "Reading your {conversations}: {}", n(busy.got)) + '</p>' : '') + '</div>'
       + '<h2 class="sec"><span>' + Hx('SayWhatAgentsHereAreToldAboutYou', "What {agents} here are told about you") + '</span><b>' + n(r.total.memory) + '</b></h2>'
-      + '<div class="mdout"><p>' + Hx('SayTheNotesYouWroteThatNameYouAsAFewLinesOfWord062a', "The {notes} you wrote that name you, as a few lines of words to paste into another service.") + '</p>'
+      + '<div class="mdout"><p>' + Hx('SayTheIntentsYouWroteThatNameYouAsAFewLinesOfWo2x0g', "The {intents} you wrote that name you, as a few lines of words to paste into another service.") + '</p>'
       + '<p class="mdgo"><button type="button" class="btn small" data-mdmem="copy">' + icon('copy') + '<span>' + Hx('SayCopyTheMemoryText', "Copy the memory text") + '</span></button> <button type="button" class="btn small line" data-mdmem="save">' + Hx('SayDownloadItMd6rfd', "Download it (.md)") + '</button></p></div>'
       + '<h2 class="sec"><span>' + Hx('SayEverythingYouWroteOnThisSite', "Everything you wrote on this {site}") + '</span></h2>'
-      + '<div class="mdout"><p>' + Hx('SayYourNotesAndYourLinksAsTheLedgerKeepsThemPri2umq', "Your {notes} and your {links} as the {ledger} keeps them, private ones included.") + '</p><p class="mdgo"><a class="btn small line" href="/api/export.json" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsJSON30m8', "Download as JSON") + '</a> <a class="btn small line" href="/api/export.md" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsMarkdown4l44', "Download as Markdown") + '</a></p></div>'
+      + '<div class="mdout"><p>' + Hx('SayYourIntentsAndYourLinksAsTheLedgerKeepsThemP046m', "Your {intents} and your {links} as the {ledger} keeps them, private ones included.") + '</p><p class="mdgo"><a class="btn small line" href="/api/export.json" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsJSON30m8', "Download as JSON") + '</a> <a class="btn small line" href="/api/export.md" target="_blank" rel="noopener" download>' + Hx('SayDownloadAsMarkdown4l44', "Download as Markdown") + '</a></p></div>'
       + '<h2 class="sec"><span>' + Hx('SayWhereToTakeIt', "Where to take it") + '</span></h2><dl class="mdwhere">' + where.map(w => '<dt>' + esc(w[0]) + '</dt><dd>' + w[1] + '</dd>').join('') + '</dl>';
   }
   // The words of a message as they came: paragraphs, a block of code kept as one, an address made a link. Nothing in them
@@ -313,12 +313,12 @@
     }
     if (code !== null) block();
     return out.join(''); };
-  // One conversation that was brought in, to read: who said what, in order, and the way to go on with it. A post that
+  // One conversation that was brought in, to read: who said what, in order, and the way to go on with it. An intent that
   // asks an agent and leads to this conversation gives the agent all of it; limited to its writer, so is the answer.
   function mdReader(c) {
     const from = c.provider && c.provider.name ? c.provider.name : Tx('SayAnotherAIService7c3v', "Another AI service"), doc = c.kind === 'doc';
-    const go = c.agents.length ? '<p class="mdgo">' + c.agents.map(a => '<button type="button" class="btn small line" data-mdcont="' + esc(a.handle) + '" data-mdpost="' + esc(c.post) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></button>').join('')
-        + (c.agents.length > 1 ? '<button type="button" class="btn small" data-mdcont="' + esc(H('AllAIAgents')) + '" data-mdpost="' + esc(c.post) + '">' + Hx('SayAllMyAgents', "All my {agents}") + '</button>' : '') + '</p>'
+    const go = c.agents.length ? '<p class="mdgo">' + c.agents.map(a => '<button type="button" class="btn small line" data-mdcont="' + esc(a.handle) + '" data-mdintent="' + esc(c.intent) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></button>').join('')
+        + (c.agents.length > 1 ? '<button type="button" class="btn small" data-mdcont="' + esc(H('AllAIAgents')) + '" data-mdintent="' + esc(c.intent) + '">' + Hx('SayAllMyAgents', "All my {agents}") + '</button>' : '') + '</p>'
       : '<p class="mdgo"><a class="btn small" href="' + urlOf('agents') + '">' + Hx('SayConnectAnAgentFirst', "Connect {an agent} first") + '</a></p>';
     return appHead('MyData') + '<div class="mydata mdread"><nav class="drvpath" aria-label="' + esc(W('MyData')) + '"><a href="' + (doc ? urlOf('mydata') : urlOf('aichats')) + '" data-back>' + icon('arrow-left') + '<span>' + esc(doc ? W('MyData') : W('AIChats')) + '</span></a></nav>'
       + '<header class="mdchead"><h2>' + esc(c.title) + '</h2><p class="dim">' + [esc(from), c.at ? esc(mdDay(c.at)) : '', doc ? Hx('SayParts5fqj', "{} parts", n(c.messages.length)) : Hx('SayMessages9zej', "{} {messages}", n(c.messages.length)), Hx('SayBroughtInWithMyData5pgq', "brought in with {My Data}")].filter(Boolean).join(' · ') + '</p></header>'
@@ -343,7 +343,7 @@
     const j = md.job, box = document.querySelector('[data-mdjob]');
     if (j && j.busy && box) { const tmp = document.createElement('div'); tmp.innerHTML = mdJob(j); box.replaceWith(tmp.firstChild); }
     const seen = document.querySelector('[data-mdseen]'), st = md.open && md.scan[md.open]; if (seen && st && st.seen) seen.textContent = Tx('SayConversationsSoFar4luo', "{} {conversations} so far", n(st.seen));
-    const back = document.querySelector('[data-mdbacksaid]'); if (back && md.back) back.textContent = Tx('SayTakingItBackNotes2yro', "Taking it back: {} {notes}", n(md.back.posts));
+    const back = document.querySelector('[data-mdbacksaid]'); if (back && md.back) back.textContent = Tx('SayTakingItBackIntents6m19', "Taking it back: {} {intents}", n(md.back.intents));
     const outs = document.querySelector('[data-mdoutsaid]'); if (outs && md.out) outs.textContent = Tx('SayReadingYourConversations081o', "Reading your {conversations}: {}", n(md.out.got));
   }
   document.addEventListener('click', async e => {
@@ -358,7 +358,7 @@
     if ((b = t('mdcopy'))) { const c = b.parentElement.querySelector('[data-mdprompt]'); try { await navigator.clipboard.writeText(c ? c.textContent : ''); toast(Tx('SayThePromptIsCopied', "The prompt is copied")); } catch (err) { toast(Tx('SayTheClipboardIsClosedToThisPageSelectThePromp4tl1', "The clipboard is closed to this page: select the prompt and copy it")); } return; }
     if ((b = t('mdadd'))) { b.disabled = true; return mdPasteAdd(b.dataset.mdadd); }
     if ((b = t('mdback'))) return mdTakeBack(b.dataset.mdback);
-    if ((b = t('mdcont'))) return composer({ text: '\n\n@' + b.dataset.mdcont + '\n;@' + ME.handle + '\n#' + b.dataset.mdpost, atStart: true });      // the question goes on the first line, left empty for it (a box drops the first line break it is given, hence two); under it the agent, the limit, and the conversation it leads to
+    if ((b = t('mdcont'))) return composer({ text: '\n\n@' + b.dataset.mdcont + '\n;@' + ME.handle + '\n#' + b.dataset.mdintent, atStart: true });      // the question goes on the first line, left empty for it (a box drops the first line break it is given, hence two); under it the agent, the limit, and the conversation it leads to
     if ((b = t('mdout'))) return mdOut(b.dataset.mdout);
     if ((b = t('mdmem'))) { const text = await mdMemory();
       if (text === null) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
@@ -381,7 +381,7 @@
     const chat = new URLSearchParams(location.search).get('chat');
     if (chat) {                                             // one conversation that was brought in, to read
       md.data = null;
-      const c = await get('/api/mydata/chat?post=' + encodeURIComponent(chat)).catch(e => ({ ok: false, error: e.message }));
+      const c = await get('/api/mydata/chat?intent=' + encodeURIComponent(chat)).catch(e => ({ ok: false, error: e.message }));
       return c && c.ok ? mdReader(c) : appHead('MyData') + empty(Tx('SayThatConversationIsNotHere', "That {conversation} is not here"), (c && c.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     }
     md.tab = new URLSearchParams(location.search).get('tab') === 'out' ? 'out' : 'in';

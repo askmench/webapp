@@ -2,16 +2,16 @@
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), at = require('./bookings');
-// A stand-in ledger: sources by id, each with every name it was ever called (the last is today's), and what stands under each
+// A stand-in ledger: entities by id, each with every name it was ever called (the last is today's), and what stands under each
 const LEDGER = () => ({
   born: { bookingstages: 1, pmslistingtype: 2 },
   names: { 11: ['Asked'], 12: ['Held'], 13: ['Confirmed'], 16: ['Not going ahead'], 21: ['Inquiry'], 22: ['Confirmed'], 23: ['Canceled', 'Annulée'], 24: ['Something New'], 31: ['Single Unit'], 32: ['Multi-Unit', 'Several units'], 19976: ['Airbnb'], 30372: ['Booking.com', 'Booking'], 30373: ['VRBO', 'Vrbo'], 41: ['hopper', 'Hopper'], 42: ['Direct', 'Our own page'], 43: ['Booking.com'] },
   under: { 1: [[11, 'bookingasked'], [12, 'bookingheld'], [13, 'bookingsure'], [16, 'bookingoff']], 2: [[31, 'pmslistingtypesingle'], [32, 'pmslistingtypemulti']], 11: [[21, 'pmsreservationinquiry']], 13: [[22, 'pmsreservationconfirmed']], 16: [[23, 'pmsreservationcanceled']], 12: [] } });
 const asks = L => async (sql, args) => {
   if (/split_part\(c\.value, E'\n', 3\)/.test(sql)) return args[0].flatMap(id => (L.names[id] || []).map(name => ({ id, name })));
-  if (/l\.user_in AS list/.test(sql)) return args[0].flatMap(list => (L.under[list] || []).map(([id, born]) => ({ list, id, handle: 'H' + id, name: L.names[id].at(-1), born })));
-  if (/FROM mench\.users u WHERE u\.id = ANY/.test(sql)) return args[0].map(id => ({ id, handle: 'H' + id, name: 'n' }));
-  return (args[0] || []).filter(h => L.born[String(h).replace(/^@/, '').toLowerCase()]).map(h => { const b = String(h).replace(/^@/, '').toLowerCase(); return { h: b, handle: b, born: b, id: L.born[b], user_in: L.born[b] }; });
+  if (/l\.entity_in AS list/.test(sql)) return args[0].flatMap(list => (L.under[list] || []).map(([id, born]) => ({ list, id, handle: 'H' + id, name: L.names[id].at(-1), born })));
+  if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].map(id => ({ id, handle: 'H' + id, name: 'n' }));
+  return (args[0] || []).filter(h => L.born[String(h).replace(/^@/, '').toLowerCase()]).map(h => { const b = String(h).replace(/^@/, '').toLowerCase(); return { h: b, handle: b, born: b, id: L.born[b], entity_in: L.born[b] }; });
 };
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
@@ -31,7 +31,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     L = LEDGER(); L.under[12] = [[22, 'pmsreservationconfirmed']]; L.under[13] = [];
     await at.read(asks(L)); assert.deepStrictEqual([at.stageOf('Confirmed'), at.sure('Confirmed'), at.taken('Confirmed')], ['held', false, true]);
   });
-  await test('how a listing is built is known by its source, whatever it is called', async () => {
+  await test('how a listing is built is known by its entity, whatever it is called', async () => {
     L = LEDGER(); await at.read(asks(L)); assert.deepStrictEqual(['Multi-Unit', 'several units', 'Single Unit', 'a word nobody knows'].map(at.builtOf), ['multi', 'multi', 'single', 'single']);
   });
   await test('a booking site is known by every name it had, and two channels of one name are one site', async () => {

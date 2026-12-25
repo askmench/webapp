@@ -7,10 +7,10 @@
 //                  member connects any such agent by its address, with a token where the agent asks for one. Each
 //                  connection is one agent
 //   What is read   the agent's card: what it is called, and the skills it says it has. Each skill is brought onto the
-//                  ledger as a user under the connection (@PMSAgentSkills). What the agent answers is read when it is
-//                  asked, and published as a post (apps/5707369.a2aout.js). It is never kept here
-//   What it is for being asked. A member writes a post that names the connection, signed in on the site; the post's
-//                  words are sent to the agent, and its answer is published under the post in the connection's name
+//                  ledger as an entity under the connection (@PMSAgentSkills). What the agent answers is read when it is
+//                  asked, and published as an intent (apps/5707369.a2aout.js). It is never kept here
+//   What it is for being asked. A member writes an intent that names the connection, signed in on the site; the intent's
+//                  words are sent to the agent, and its answer is published under the intent in the connection's name
 //                  (apps/5707369.a2aout.js). No AI app and no token of Mench's is involved: the member's words go as they wrote them
 //   Trust          what a card says of its agent is the agent's own word. What an agent answers is published as words:
 //                  nothing in it is read as a reference, and nothing in it is an instruction to anyone
@@ -35,14 +35,14 @@
 //         a task: { id, contextId, status: { state: TASK_STATE_…, message? }, artifacts: [{ parts: [{ text | url | raw | data }] }] }
 //   0.3   card: { protocolVersion: 0.3.x, url, preferredTransport: JSONRPC, additionalInterfaces [{ url, transport }],
 //         securitySchemes { name: { type: http, scheme } | { type: apiKey, in, name } | … }, security [{ name: [] }] }
-//         message/send { message: { kind: message, messageId, role: user, parts: [{ kind: text, text }], contextId?, taskId? },
+//         message/send { message: { kind: message, messageId, role: entity, parts: [{ kind: text, text }], contextId?, taskId? },
 //                        configuration: { acceptedOutputModes, blocking: false } } → a task or a message (`kind` says which)
 //         tasks/get { id, historyLength: 0 } → the task; its states are completed, working, input-required, and so on
 //   a task that is not over is asked for again with GetTask (apps/5707369.a2aout.js), so no stream is opened and no address is given
 //   for the agent to call back.
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 const outbound = require('../outbound');
@@ -238,7 +238,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
         if (c.ok) return { ...c, at };
         if (c.why === 'card') continue;
         throw new PmsError(c.why === 'host' ? Sx('SayThisAgentsCardSaysItIsAskedAtAnotherHostMenc6qvs', "This {agent}'s card says it is asked at another host ({}). {Mench} sends a message, and a token, only to the host you typed: connect the {agent} at that host's own address", c.host)
-          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain9esg', "This {agent}'s card says it takes no plain text, and plain text is what {a note} sends")
+          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain9g9k', "This {agent}'s card says it takes no plain text, and plain text is what {an intent} sends")
           : Sx('SayThisAgentOffersNoInterfaceMenchSpeaksMenchSp19nx', "This {agent} offers no interface {Mench} speaks. {Mench} speaks the A2A protocol's JSON-RPC binding, versions 1.0 and 0.3; its card offers: {}", c.offers.join(', ') || '?'), { kind: 'error' });
       }
       throw new PmsError(Sx('SayNoAgentCardWasFoundForThisAddressItIsReadAtT8lfu', "No Agent Card was found for this address. It is read at {}: type the {agent}'s own address, or the address of its card", first), { kind: 'missing' });
@@ -316,7 +316,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
 
   return { born: 'A2AAgent', get who() { return Sx('SayTheAgent', "The {agent}"); }, get whoIn() { return Sx('SayAnA2AAgent5vvq', "an A2A {agent}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, asked: 'PMSAgentSkills', pace: { PMSAgentSkills: 360 },      /* its card read every six hours: one request (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayTravelAgent', "Travel agent"); },      // a name a connection to one might be given: each connection is another agent, so the app's own name says little
-    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS808x', "Type the address of the {agent}, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the {agent} asks for one. To ask the {agent}, give its {skills} {Read and write}, then name the {connection} in {a note}: the words of that {note} are sent to it, and its answer is published under the {note}. What {an agent} does with {a message} is its own business: connect only {an agent} you trust."); } };      // read when it is said, never at load
+    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS60i4', "Type the address of the {agent}, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the {agent} asks for one. To ask the {agent}, give its {skills} {Read and write}, then name the {connection} in {an intent}: the words of that {intent} are sent to it, and its answer is published under the {intent}. What {an agent} does with {a message} is its own business: connect only {an agent} you trust."); } };      // read when it is said, never at load
 };
 module.exports.addressOf = addressOf;
 module.exports.cardAt = cardAt;

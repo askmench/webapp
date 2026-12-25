@@ -1,20 +1,20 @@
 // A ranking: several models rank the same things, and the ledger holds every order.
 //
 // "Because all these different models are trying to rank the same eight products, one of them would first go and create
-// these eight products on the Mench chain as users, because that's what they are... then each model would simply output
-// the ranks of those users, with a number next to them... What we don't want to happen is that they each go and, at
-// the same time, create different users for the same vacuum."
+// these eight products on the Mench chain as entities, because that's what they are... then each model would simply output
+// the ranks of those entities, with a number next to them... What we don't want to happen is that they each go and, at
+// the same time, create different entities for the same vacuum."
 //
-// So a ranking is three kinds of post under the post that asked, each written in the Mench protocol and nothing else:
+// So a ranking is three kinds of intent under the intent that asked, each written in the Mench protocol and nothing else:
 //
-//   the list      one model goes first (ai.js chooses which). It reads the post and what it shows, and names the things
-//                 to rank. Each becomes a user, made once, or is found again by its name. Its post references @RankedThings,
-//                 then each thing on a line of its own with what the post says of it as the rest of the line, then
+//   the list      one model goes first (ai.js chooses which). It reads the intent and what it shows, and names the things
+//                 to rank. Each becomes an entity, made once, or is found again by its name. Its intent references @RankedThings,
+//                 then each thing on a line of its own with what the intent says of it as the rest of the line, then
 //                 @AIRanking with who listed them and why.
-//   a ranking     every model asked ranks those same users. Its answer ends with one line for each: the user, a space,
-//                 its place ("@DysonR2 1"). That is a mention with a value, as any post may write: so a person may
+//   a ranking     every model asked ranks those same entities. Its answer ends with one line for each: the entity, a space,
+//                 its place ("@DysonR2 1"). That is a mention with a value, as any intent may write: so a person may
 //                 reply with an order of their own in the same lines, and theirs is read with the models'.
-//   the sum-up    the model that listed answers the post itself with every order in view. The places by average are
+//   the sum-up    the model that listed answers the intent itself with every order in view. The places by average are
 //                 worked out here, by arithmetic, and written under it.
 //
 // Nothing in this file reads the ledger or asks a service: it is handed what a model wrote, or what the ledger holds,
@@ -23,11 +23,11 @@
 const N = Number;
 const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
 
-// What asks for a ranking is a reference to @AIRanking in the post, and nothing else (ai.js). No word of the post asks
-// for one: what a post asks of an AI is said by a user it references, which the ledger names and anyone can see, never
+// What asks for a ranking is a reference to @AIRanking in the intent, and nothing else (ai.js). No word of the intent asks
+// for one: what an intent asks of an AI is said by an entity it references, which the ledger names and anyone can see, never
 // by a word this code picked.
 
-// One line of plain words: nothing a post would read as a reference, no line breaks, no more than `most` characters.
+// One line of plain words: nothing an intent would read as a reference, no line breaks, no more than `most` characters.
 const plain = (v, most) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/g, ' ').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
 // What two names share when they name the same thing: their letters and digits, whatever the spacing, case and marks.
 const key = name => String(name ?? '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -46,8 +46,8 @@ function read(raw) {
 }
 
 // The things a model listed: [{ name, about, facts, handle }], each once, twelve at most, in the order it gave them.
-// `handle` is set only where the model says the post itself names that thing with an @handle; ai.js checks it against
-// the users the post really references. A thing needs a name with a letter or a digit in it.
+// `handle` is set only where the model says the intent itself names that thing with an @handle; ai.js checks it against
+// the entities the intent really references. A thing needs a name with a letter or a digit in it.
 function thingsOf(raw) {
   const j = typeof raw === 'string' ? read(raw) : raw, list = j && Array.isArray(j.things) ? j.things : [], seen = new Set(), out = [];
   for (const x of list) {
@@ -79,16 +79,16 @@ function ranksOf(raw, handles, names = {}) {
   return out;
 }
 
-// What a model says of things that were chosen already. `given`: [{ id, handle, name }], the users a post references
+// What a model says of things that were chosen already. `given`: [{ id, handle, name }], the entities an intent references
 // that are things on the ledger: its writer chose them before publishing (ai.js: readDraft), so they are the set, every
 // one of them and no other. The model that goes first is asked for an entry for each, with its handle; it may name one
 // by its name instead, or by a shorter or longer form of that name. Each given thing is handed back in its own order
 // with the facts of the entry that is plainly its own: the same handle; else the same name, whatever its spacing and
 // case; else the one entry whose name holds its name or is held by it, where that fits no other. An entry adds no
 // thing and is used once. A thing the model said nothing of keeps its place, with no facts.
-// A post references more than the things it asks to rank: the shop that sells them, their maker, a place. The reading
-// before publishing makes each of those a user as well, so the model that goes first may say of an entry that it is
-// not one of the things to rank ("ranked": false): that user is handed back with `ranked: false` and no facts, and the
+// An intent references more than the things it asks to rank: the shop that sells them, their maker, a place. The reading
+// before publishing makes each of those an entity as well, so the model that goes first may say of an entry that it is
+// not one of the things to rank ("ranked": false): that entity is handed back with `ranked: false` and no facts, and the
 // run leaves it out. Only an entry that is plainly a given thing's own can say so, and a set is two things at least:
 // where fewer would be left, nothing is left out.
 function factsFor(raw, given) {
@@ -109,7 +109,7 @@ function factsFor(raw, given) {
   return out.map(o => o.out && keep ? { id: o.id, handle: o.handle, name: o.name, facts: '', made: false, ranked: false } : { id: o.id, handle: o.handle, name: o.name, facts: o.facts || '', made: false });
 }
 
-// A place a post wrote for a thing: the whole value of the mention is a whole number from 1. Anything else (a price,
+// A place an intent wrote for a thing: the whole value of the mention is a whole number from 1. Anything else (a price,
 // a sentence, "1 of 8") is not a place. Returns the number, or null.
 const placeOf = value => { const m = /^\s*(\d{1,3})\s*$/.exec(String(value ?? '')); const n = m ? N(m[1]) : 0; return n >= 1 && n <= MOST.place ? n : null; };
 
@@ -134,8 +134,8 @@ function tableOf(things, columns) {
 const meanSays = mean => (Math.round(N(mean) * 10) / 10).toFixed(1);
 
 // @AIRanking referenced with no AI app beside it: every app its writer connected ranks, as with @AllAIAgents. `apps`: the
-// AI apps and commands as ai.apps() lists them; `refs`: the ids of the users the post references; `rankId`: @AIRanking;
-// `named`: how many versions of an app the post names itself. A command that only says something beside an AI app
+// AI apps and commands as ai.apps() lists them; `refs`: the ids of the entities the intent references; `rankId`: @AIRanking;
+// `named`: how many versions of an app the intent names itself. A command that only says something beside an AI app
 // (`beside`: @DeepThinking and the like) is no AI app beside it, so "@AIRanking @DeepThinking" still asks them all.
 const alone = (apps, refs, rankId, named = 0) => !N(named) && !(apps || []).some(a => a.id !== rankId && !a.beside && refs.includes(a.id));
 

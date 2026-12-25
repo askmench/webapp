@@ -1,4 +1,4 @@
-// @Auto's rules (apps/5705432.js): which model answers a post is chosen by fixed tests, with no AI and no tokens
+// @Auto's rules (apps/5705432.js): which model answers an intent is chosen by fixed tests, with no AI and no tokens
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const route = require('./5705432');
@@ -10,22 +10,22 @@ const KEYS = [C('fable', 'claude', 8, 40, 100, { web: true }), C('opus', 'claude
   C('astra', 'gpt', 8, 40, 99, { draws: true }), C('sol', 'gpt', 2, 10, 90, { draws: true }), C('luna', 'gpt', 0.05, 0.25, 55, { draws: true }),
   C('carbon', 'gemini', 4, 20, 97, { video: true, draws: true, films: true }), C('flash', 'gemini', 0.75, 3.75, 80, { video: true, draws: true, films: true })];
 const est = w => route.estimate(w, 800, 0);
-test('a post is light, standard or heavy by fixed tests', () => {
+test('an intent is light, standard or heavy by fixed tests', () => {
   assert.strictEqual(route.weigh({ text: 'What is the capital of Canada?' }).weight, 'light');
-  assert.strictEqual(route.weigh({ text: 'Translate this into French:\n' + 'word '.repeat(200) }).weight, 'standard', 'no word makes a post light: past 400 characters it is standard');
+  assert.strictEqual(route.weigh({ text: 'Translate this into French:\n' + 'word '.repeat(200) }).weight, 'standard', 'no word makes an intent light: past 400 characters it is standard');
   assert.strictEqual(route.weigh({ text: 'x'.repeat(900) }).weight, 'standard');
   assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', files: 1 }).weight, 'standard');
   assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', thread: 2 }).weight, 'standard');
-  assert.deepStrictEqual(route.weigh({ text: 'Compare these two leases and analyze the risk' }), { weight: 'light', why: 'short' }, 'no word makes a post heavy');
+  assert.deepStrictEqual(route.weigh({ text: 'Compare these two leases and analyze the risk' }), { weight: 'light', why: 'short' }, 'no word makes an intent heavy');
   assert.deepStrictEqual(route.weigh({ text: 'Analyze the strategy, compare the roadmap and audit the contract. ' + 'x'.repeat(900) }), { weight: 'standard', why: '' });
-  // what a post references says so (the AI commands @DeepThinking and @QuickAnswer), whatever else is true of it
+  // what an intent references says so (the AI commands @DeepThinking and @QuickAnswer), whatever else is true of it
   assert.deepStrictEqual(route.weigh({ text: 'Which one?', deep: true }), { weight: 'heavy', why: 'deep' });
   assert.deepStrictEqual(route.weigh({ text: 'x'.repeat(9000), tree: 8, acts: true, quick: true }), { weight: 'light', why: 'quick' });
   assert.deepStrictEqual(route.weigh({ text: 'Which one?', deep: true, quick: true }), { weight: 'heavy', why: 'deep' }, 'the deeper of the two where both are referenced');
   assert.deepStrictEqual(route.weigh({ text: 'Restart it', acts: true }), { weight: 'heavy', why: 'acts' });
   assert.deepStrictEqual(route.weigh({ text: 'Go', tree: 8 }), { weight: 'heavy', why: 'tree' });
   assert.deepStrictEqual(route.weigh({ text: 'Why does this fail?\n```\nconst a = 1;\n```' }), { weight: 'heavy', why: 'code' });
-  assert.strictEqual(route.weigh({ text: 'A plan for dinner' }).weight, 'light', 'one common word does not make a short post heavy');
+  assert.strictEqual(route.weigh({ text: 'A plan for dinner' }).weight, 'light', 'one common word does not make a short intent heavy');
 });
 test('Balanced takes the lowest cost model within a share of the best score', () => {
   const light = route.choose(KEYS, { policy: 'balanced', weight: 'light', est: est('light') });
@@ -50,9 +50,9 @@ test('what only some services do narrows the choice, where one of them can', () 
   const boxed = route.choose(BOXED, { policy: 'lowest', weight: 'standard', need: { code: true }, est: est('standard') });
   assert.strictEqual(boxed.pick.id, 'haiku', 'the cheapest that can run code, not the cheapest of all');
   assert.deepStrictEqual(boxed.kept, ['code']);
-  assert.strictEqual(route.choose(BOXED.filter(c => c.app === 'gpt'), { policy: 'lowest', weight: 'standard', need: { code: true }, est: est('standard') }).pick.id, 'luna', 'with no model that can, the post is still answered');
+  assert.strictEqual(route.choose(BOXED.filter(c => c.app === 'gpt'), { policy: 'lowest', weight: 'standard', need: { code: true }, est: est('standard') }).pick.id, 'luna', 'with no model that can, the intent is still answered');
   const none = route.choose(KEYS.filter(c => c.app === 'claude'), { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') });
-  assert.strictEqual(none.pick.id, 'haiku', 'with no service that watches video the post is still answered');
+  assert.strictEqual(none.pick.id, 'haiku', 'with no service that watches video the intent is still answered');
   assert.deepStrictEqual(none.kept, []);
 });
 test('a model with no price is not chosen while a priced one can answer; with none priced the best listed is', () => {
@@ -67,7 +67,7 @@ test('a model with no score is taken as the scored one nearest its price; nothin
   const none = route.scored([C('big', 'x', 8, 40, null), C('small', 'x', 0.1, 0.5, null)]);
   assert.ok(none[0].rate === 100 && none[1].rate < 20, JSON.stringify(none.map(x => x.rate)));
 });
-test('needs are said by the AI commands a post references, never read from its words; the web only for an administrator', () => {
+test('needs are said by the AI commands an intent references, never read from its words; the web only for an administrator', () => {
   assert.deepStrictEqual(route.needs({ draws: true }), { video: false, draws: true, films: false, web: false });
   assert.strictEqual(route.needs({ films: true }).films, true);
   assert.strictEqual(route.needs({ web: true }, { admin: true }).web, true);
@@ -99,9 +99,9 @@ test('My Picks takes the model the member picked as best most often, and Balance
   const elsewhere = route.choose(KEYS, { policy: 'picks', weight: 'heavy', est: est('heavy'), picks: { 'a-model-not-offered': 9 } });
   assert.strictEqual(elsewhere.policy, 'balanced', 'picks of models the keys no longer offer do not count');
   const video = route.choose(KEYS, { policy: 'picks', weight: 'standard', est: est('standard'), picks, need: { video: true } });
-  assert.ok(video.pick.video && video.policy === 'balanced', 'what the post needs comes first: none of the picked models watches video');
+  assert.ok(video.pick.video && video.policy === 'balanced', 'what the intent needs comes first: none of the picked models watches video');
 });
-test('the kind of post a hashtag names is its first word', () => {
+test('the kind of intent a hashtag names is its first word', () => {
   assert.strictEqual(route.kindOf('FindReliableCleanerStudioYaletown'), 'Find');
   assert.strictEqual(route.kindOf('HowLongToBoilAnEgg'), 'How');
   assert.strictEqual(route.kindOf('howlong'), 'Howlong');

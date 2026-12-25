@@ -1,15 +1,15 @@
   /* ---------- All AI Agents: an agent asks to be let in ----------
      An agent a member is connecting sends them to this site, and this is what they are asked: who is asking, by its own
-     user where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
+     entity where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
      be sent once they answer; and what it may do, which nothing chooses for them. Their answer goes to the server, which
      says where to go next. It is never drawn inside another page. */
   /* The connections of AI agents, as rows of Connectors' one list of connections. Each row says whether it is live and
      when it was last used; what else there is to say of it is under it. Two kinds: a member's connection to an AI app
-     with a key of theirs, a user they named (one to each app); and an agent that brings Mench in (@FullAccess), signed
+     with a key of theirs, an entity they named (one to each app); and an agent that brings Mench in (@FullAccess), signed
      in from its own app. d: /api/agents. Each row: { at: when it was last active, html }. */
   function agentRows(d) {
     const mayName = k => (d.scopes.find(x => x.key === k) || { name: k }).name;
-    // how to connect: the post that says it, whole, with where it is on the ledger
+    // how to connect: the intent that says it, whole, with where it is on the ledger
     const steps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
       + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
     const row = (key, iconHtml, name, href, sub, live, when, details) => { const open = pmsWide.has(key);
@@ -28,10 +28,10 @@
           bad ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
           c.used ? cnxWhen('used', c.used) : '<span class="dim cnxt" tabindex="0" title="' + Hx('SayNotUsedYet94fi', "not used yet") + '" aria-label="' + Hx('SayNotUsedYet94fi', "not used yet") + '">–</span>',
           '<p class="pmsm"><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a> · <a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + esc(a.name) + '</a> ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>'
-          + (a.key.version ? '<p class="pmsev">' + icon('robot') + '<span>' + Hx('SayItAnswersWithTheNewestVersionYourKeyCanUseWh24si', "It answers with {}, the newest {version} your key can use, when {a note} references @{}.", '<a href="/@' + esc(a.key.version.handle) + '" data-glance="@' + esc(a.key.version.handle) + '">' + esc(a.key.version.name) + '</a>', esc(a.handle)) + '</span></p>' : '')
+          + (a.key.version ? '<p class="pmsev">' + icon('robot') + '<span>' + Hx('SayItAnswersWithTheNewestVersionYourKeyCanUseWh6u1w', "It answers with {}, the newest {version} your key can use, when {an intent} references @{}.", '<a href="/@' + esc(a.key.version.handle) + '" data-glance="@' + esc(a.key.version.handle) + '">' + esc(a.key.version.name) + '</a>', esc(a.handle)) + '</span></p>' : '')
           + (bad ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></p>' : '')
           // Default AI, the same setting as in AI Settings: the connection that is it says so, any other is made it with one press
-          + (a.default ? '<p class="pmsev">' + icon('star') + '<span>' + Hx('SayThisIsYourItAnswersANoteThatReferencesAndDoe7hso', "This is your {}: it answers {a note} that references @{}, and does the AI features you gave to nobody else.", esc(a.default.name), esc(a.default.handle)) + '</span></p>' : '')
+          + (a.default ? '<p class="pmsev">' + icon('star') + '<span>' + Hx('SayThisIsYourItAnswersAnIntentThatReferencesAnd3u6v', "This is your {}: it answers {an intent} that references @{}, and does the AI features you gave to nobody else.", esc(a.default.name), esc(a.default.handle)) + '</span></p>' : '')
           + '<p class="pmsacts"><button type="button" class="btn small line" data-aiopen="' + esc(a.handle) + '">' + Hx('SayManage', "Manage") + '</button>'
           + (!a.default && d.defaultAI ? ' <button type="button" class="btn small line" data-aidefault="' + esc(a.handle) + '" data-aidfof="' + esc(d.defaultAI.handle) + '">' + icon('star') + ' ' + Hx('SayMakeItMy02s3', "Make it my {}", esc(d.defaultAI.name)) + '</button>' : '') + '</p>' + steps(a.steps.partial)) });
       }
@@ -82,7 +82,7 @@
           : Hx('SayMenchDoesNotKnowThisAppByWhereItSendsYouBack8c8u', "{Mench} does not know this app by where it sends you back: {} is what it calls itself. Go on only if you started this yourself, a moment ago, in an app you trust.", '<b>' + esc(a.name) + '</b>')) + '</span></p>')
       + (a.full ? '<p class="err">' + Hx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF3u7i', "You have {} {connections}, the most {a member} holds. End one first.", esc(a.most)) + '</p><p>' + home + '</p>'
         : '<fieldset class="apks"><legend>' + Hx('SayWhatItMayDo', "What it may do") + '</legend>' + a.scopes.map(x => '<label><input type="radio" name="may" value="' + esc(x.key) + '"><span><b data-glance="@' + esc(x.handle) + '">' + esc(x.name) + '</b><small>' + esc(x.about) + '</small></span></label>').join('') + '</fieldset>')
-      + '<p class="hint">' + Hx('SayItActsAsYouItReadsWhatYouCanReadYourLimitedN5tfe', "It acts as you: it reads what you can read, your limited {notes} and your {messages} included, and what it writes is written as you. {A note} by someone else can ask {an agent} to do things, so let {an agent} that writes ask you first. You end the {connection} on this page whenever you like.") + '</p>'
+      + '<p class="hint">' + Hx('SayItActsAsYouItReadsWhatYouCanReadYourLimitedI73mq', "It acts as you: it reads what you can read, your limited {intents} and your {messages} included, and what it writes is written as you. {An intent} by someone else can ask {an agent} to do things, so let {an agent} that writes ask you first. You end the {connection} on this page whenever you like.") + '</p>'
       + '<p class="err" role="alert" hidden></p>'
       + '<div class="agbtns"><button type="button" class="btn line" data-agno>' + Hx('SayDoNotConnect', "Do not connect") + '</button>' + (a.full ? '' : '<button class="btn" data-aggo disabled>' + Hx('SayConnect', "Connect") + '</button>') + '</div></form>';
   }
@@ -109,7 +109,7 @@
   // are typed into a window and sent once, and the server keeps them as private values: nothing here keeps them, and nothing the
   // server answers holds one.
   /* All AI Agents. How many AI agents there are, which this member has connected and how, and the way to Connectors, where
-     every key is added, changed and removed and agents are let in. Referenced in a post, @AllAIAgents still has every agent
+     every key is added, changed and removed and agents are let in. Referenced in an intent, @AllAIAgents still has every agent
      the member connected answer it (ai.js). */
   views.agents = async () => {      // not in the App Store: the AI apps are in Connectors, so its address leads there, an agent's sign-in included
     location.replace(urlOf('pms') + location.search + '#aimodels');

@@ -1,4 +1,4 @@
-/* Knowledge Sources (apps/7694820.js): "A PDF, a Word file, a text file or a web address becomes a knowledge document
+/* Knowledge (apps/7694820.js): "A PDF, a Word file, a text file or a web address becomes a knowledge document
    split into parts."
 
    This file takes the words out of a file. It runs in the member's own browser, so a file is read where it lies and

@@ -1,6 +1,6 @@
   /* Payroll's reimbursements (apps/7687070.reimburse.js). The form the plus opens: the amount, in the space's currency;
      the property, found by typing its nickname, title or address among the listings Genie is on for; a title; and a photo
-     of the receipt, sent first and kept sealed. All four are needed. Sent, it is a post that Payroll pays back in the
+     of the receipt, sent first and kept sealed. All four are needed. Sent, it is an intent that Payroll pays back in the
      period it was written in. */
   const ex = { space: '', listing: null, receipt: null, busy: false, data: null, hot: -1, open: false };
   // /expenses, where Expenses was: Payroll, with the form open

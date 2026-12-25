@@ -2,17 +2,17 @@
      The app @WhoToFollow. The AI apps come first, since following one is how it is connected; then the members most
      followed. Five are shown. Each follow keeps its row (now followed) and brings one more in under the list, up to ten. */
   const sug = { all: null, shown: 5, done: new Set(), busy: false, told: new Set() };
-  // each user listed to a signed-in member is told to the server once a page: shown twice without a follow, they give way to others
+  // each entity listed to a signed-in member is told to the server once a page: shown twice without a follow, they give way to others
   function sugTell() {
     if (!ME || !sug.all) return;
     const fresh = sug.all.slice(0, sug.shown).map(x => x.handle).filter(h => !sug.told.has(h) && !sug.done.has(h));
     if (!fresh.length) return;
     fresh.forEach(h => sug.told.add(h));
-    post('/api/shown', { users: fresh }).catch(() => {});
+    post('/api/shown', { entities: fresh }).catch(() => {});
   }
   const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
-  // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that user, and gone where the list has no such entry
+  // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that entity, and gone where the list has no such entry
   const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || (chromeMenu.ledgers && !foot)) return '';
     return '<h2><a href="' + (foot ? esc(foot.href) : urlOf('suggest')) + '">' + (foot ? coverIcon(foot.cover, 'user') : pic('WhoToFollow', 'user')) + '<span>' + esc(foot ? foot.name : W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
   function sugDraw() {
@@ -20,11 +20,11 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* Pins: the users and posts a member pinned in their own left menu, under its apps. A user is its picture, its name and
-     the number of posts it wrote; a post is its hashtag alone and the number of posts in the tree it leads to. A press
+  /* Pins: the entities and intents a member pinned in their own left menu, under its apps. An entity is its picture, its name and
+     the number of intents it wrote; an intent is its hashtag alone and the number of intents in the tree it leads to. A press
      opens it. They are added and taken out in the menu's own window (the cog). */
   const pins = { rows: null, at: '' };
-  const pinRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
+  const pinRow = x => x.kind === 'entity' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="#' + esc(x.hashtag) + '">' + icon('hashtag') + '<span>' + esc(x.hashtag) + '</span><b>' + n(x.count) + '</b></a></li>';
   function pinsDraw() {
     let box = $('pins');
@@ -59,12 +59,12 @@
     box.hidden = !box.innerHTML;
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
-  /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
-     picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
+  /* Recently Created at the foot of the menu: the ten latest entities and intents the member made, one line each. An entity is its
+     picture and its name; an intent is the first line of its words, with no hashtag. Its title leads to the app, which has
      all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number ends the line, at
      the far right; a plus, where a widget has one, stands just before the number. */
   const rc = { rows: null, total: 0, at: '' };
-  const rcRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
+  const rcRow = x => x.kind === 'entity' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span></a></li>';
   function recentDraw() {
     let box = $('recent'); const on = wdgOn('recentlycreated') ? chromeMenu.recent : null;
@@ -77,9 +77,9 @@
     box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span></a><b>' + n(rc.total) + '</b></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
     box.hidden = !box.innerHTML;
   }
-  const recentSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('RecentlyCreated'), on: !show }).catch(() => null);
+  const recentSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('RecentlyCreated'), on: !show }).catch(() => null);
     if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
+    const me = await ask('/api/me'); if (me && me.entity) ME = me.entity; render(); };
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-recenton]')) { e.preventDefault(); return recentSet(true); }
     const more = e.target.closest('[data-recentmore]');
@@ -87,4 +87,4 @@
       if (!r || !r.rows) { more.disabled = false; return; }
       $('rclist').insertAdjacentHTML('beforeend', r.rows.map(rcLine).join('')); if (r.more) { more.dataset.recentmore = r.more; more.disabled = false; } else more.parentNode.remove(); }
   });
-  const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'user' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'user' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
+  const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'entity' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'entity' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';

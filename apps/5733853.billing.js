@@ -20,7 +20,7 @@
 //                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
@@ -101,7 +101,7 @@ const cents = (amount, currency) => Math.round(N(amount) * (ZERO.has(String(curr
 const LEAST = 0.5;                                           // the least Stripe charges in most currencies: a fee below it is not invoiced
 const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: String(currency || 'USD').toUpperCase() }).format(N(amount)); } catch (e) { return N(amount).toFixed(2) + ' ' + currency; } };
 
-// An invoice as a post's words: its first line, the sum, and a line a property
+// An invoice as an intent's words: its first line, the sum, and a line a property
 function invoiceText({ company, ym, currency, total }, rows) {
   const lines = [Sx('SayGenieInvoiceFor7spr', "{Genie} {invoice} for {}, {}", nameOf(ym), String(currency).toUpperCase()),
     total.props === 1 ? Sx('SayForOnEarnedBy1GenieListing6jip', "For {}: {}, on {} earned by 1 {Genie} {listing}.", company, money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieListings0r7x', "For {}: {}, on {} earned by {} {Genie} {listings}.", company, money(total.fee, currency), money(total.income, currency), total.props), ''];
@@ -109,7 +109,7 @@ function invoiceText({ company, ym, currency, total }, rows) {
   return lines.join('\n');
 }
 
-// The words of a note that explains the commission, its figures worked out again: each says a pair of rates [Genie's, a property
+// The words of an intent that explains the commission, its figures worked out again: each says a pair of rates [Genie's, a property
 // manager's] in percent, the amounts they come to on $10,000, what lies between the two, and which part one is of the other
 const PARTS = { 2: () => Sx('SayOneHalf1cwl', "one-half"), 3: () => Sx('SayOneThird7uak', "one-third"), 4: () => Sx('SayOneQuarter0ggv', "one-quarter"), 5: () => Sx('SayOneFifth98zt', "one-fifth"), 6: () => Sx('SayOneSixth4uqb', "one-sixth"), 7: () => Sx('SayOneSeventh1kb7', "one-seventh"), 8: () => Sx('SayOneEighth36y0', "one-eighth"), 9: () => Sx('SayOneNinth1n2l', "one-ninth"), 10: () => Sx('SayOneTenth728h', "one-tenth") };
 function restated(text, was, now) {

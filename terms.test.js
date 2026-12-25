@@ -1,25 +1,25 @@
-// terms.js: a text says what Mench calls a thing by its source, so one rename reaches every form of the word. Run: node
+// terms.js: a text says what Mench calls a thing by its entity, so one rename reaches every form of the word. Run: node
 // terms.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const terms = require('./terms'), words = require('./words');
 let passed = 0, failed = 0;
 const test = (what, fn) => { try { fn(); passed++; } catch (e) { failed++; console.error('FAILED: ' + what + '\n ' + String(e.message).split('\n').slice(0, 14).join('\n ')); } };
-// the keys of these texts as the ledger would have them if each source here were called this: { the handle it was born with: its name }
+// the keys of these texts as the ledger would have them if each entity here were called this: { the handle it was born with: its name }
 const said = (text, names, handles = {}) => { const now = {}; for (const k of terms.keysIn(text)) { const v = terms.say(k, h => names[h], h => handles[h]); if (v !== k) now[k] = v; } return terms.fill(text, now); };
 
 test('nothing renamed: a text reads as it was written, and nothing is sent to the page', () => {
-  const t = 'Nobody else is in this {space}. {A note} of {AI models}, {an app} and {the ledger} {}';
-  assert.strictEqual(terms.plain(t), 'Nobody else is in this space. A note of AI models, an app and the ledger {}');
+  const t = 'Nobody else is in this {space}. {An intent} of {AI models}, {an app} and {the ledger} {}';
+  assert.strictEqual(terms.plain(t), 'Nobody else is in this space. An intent of AI models, an app and the ledger {}');
   for (const [k, born] of [['space', 'Spaces'], ['a space', 'Spaces'], ['Spaces', 'Spaces'], ['AI model', 'AI Models'], ['models', 'AI Models'], ['an app', 'Apps']]) assert.strictEqual(terms.say(k, () => born), k);
 });
-test('one source renamed: one and several, small and capital, with the article the new word needs', () => {
+test('one entity renamed: one and several, small and capital, with the article the new word needs', () => {
   const to = { Workspaces: 'Projects' };
   assert.strictEqual(said('{Spaces} you belong to: share it with {a space}, or with several {spaces}. This {space}', to), 'Projects you belong to: share it with a project, or with several projects. This project');
-  assert.strictEqual(said('{A note} by {}, or {a note} of yours', { Post: 'Idea' }), 'An idea by {}, or an idea of yours');
+  assert.strictEqual(said('{An intent} by {}, or {an intent} of yours', { Post: 'Idea' }), 'An idea by {}, or an idea of yours');
   assert.strictEqual(said('{An app}, {an app}', { apps: 'Tools' }), 'A tool, a tool');
   assert.strictEqual(said('{a subspace} and {subspaces}', { SubTeam: 'Subproject' }), 'a subproject and subprojects');
-  assert.strictEqual(said('{A note} and {a source}', { Post: 'Hour', users: 'URLs' }), 'An hour and a URL');
+  assert.strictEqual(said('{An intent} and {an entity}', { Post: 'Hour', users: 'URLs' }), 'An hour and a URL');
 });
 test('a name of several words: capitals of its own stay, the rest is written as the text writes it, and its last word stands for it', () => {
   const to = { AIApps: 'AI Assistants' };
@@ -28,12 +28,12 @@ test('a name of several words: capitals of its own stay, the rest is written as 
   assert.strictEqual(said('{Your} {skills}, {a skill}', { Skill: 'House Rules' }), 'Your rules, a rule');
   assert.strictEqual(said('open the {left menu}', { LeftMenu: 'Side Bar' }), 'open the side bar');
 });
-test('what one app or button is called is said letter for letter, and a handle as the source has it today', () => {
-  assert.strictEqual(said('Open {AI Settings}, then {New Note}', { AIUsage: 'My AIs', NewIdea: 'New Idea' }), 'Open My AIs, then New Idea');
-  assert.strictEqual(said('a note that references {@Skill}', {}, { Skill: 'GenieSkills' }), 'a note that references @GenieSkills');
+test('what one app or button is called is said letter for letter, and a handle as the entity has it today', () => {
+  assert.strictEqual(said('Open {AI Settings}, then {New}', { AIUsage: 'My AIs', NewIdea: 'New Idea' }), 'Open My AIs, then New Idea');
+  assert.strictEqual(said('an intent that references {@Skill}', {}, { Skill: 'GenieSkills' }), 'an intent that references @GenieSkills');
   assert.strictEqual(terms.bornOf('AI Settings'), 'AIUsage'); assert.strictEqual(terms.bornOf('an AI model'), 'AIApps'); assert.strictEqual(terms.bornOf('Skills'), 'Skill');
 });
-test('a renamed text keeps saying its terms, and one whose source is called nothing says what it was written with', () => {
+test('a renamed text keeps saying its terms, and one whose entity is called nothing says what it was written with', () => {
   assert.strictEqual(terms.fill('Your {spaces}', { spaces: 'projects' }), 'Your projects'); assert.strictEqual(said('Your {spaces}', { Workspaces: '' }), 'Your spaces');
 });
 test('one and several, for the words English has rules for and the ones it has not', () => {
@@ -55,13 +55,13 @@ test('every term the site says is one the code knows, and each text says its ter
   assert.deepStrictEqual(odd, []); assert.deepStrictEqual(want.split || [], []);
 });
 test('the article of a term stands inside its braces, since a new word may need the other one', () => {
-  assert.strictEqual(terms.say('A source', () => 'Entities'), 'An entity'); assert.strictEqual(terms.say('an AI model', () => 'Models'), 'a model');
+  assert.strictEqual(terms.say('An entity', () => 'Entities'), 'An entity'); assert.strictEqual(terms.say('an AI model', () => 'Models'), 'a model');
   const outside = words.want(words.sources(__dirname)).words.map(w => w.text).filter(t => /(?<![A-Za-z0-9{])[Aa]n? \**\{[A-Za-z]/.test(t));
   assert.deepStrictEqual(outside, []);
 });
 test('what the tray lays says its terms too, at any depth, and a value a skill fills in is none', () => {
-  const laid = { sources: [{ bio: 'What is kept to {a space}', under: [['X', 1, 'follow']] }], skills: [{ words: '{{source}} of {a space}: {{each notes}}{{note}}{{end}}' }], by: '', n: 3, none: null };
+  const laid = { entities: [{ bio: 'What is kept to {a space}', under: [['X', 1, 'follow']] }], skills: [{ words: '{{entity}} of {a space}: {{each intents}}{{intent}}{{end}}' }], by: '', n: 3, none: null };
   assert.deepStrictEqual(terms.keysIn(JSON.stringify(laid)), ['a space', 'a space']);
-  assert.deepStrictEqual(terms.through(laid, { 'a space': 'a project' }), { sources: [{ bio: 'What is kept to a project', under: [['X', 1, 'follow']] }], skills: [{ words: '{{source}} of a project: {{each notes}}{{note}}{{end}}' }], by: '', n: 3, none: null });
+  assert.deepStrictEqual(terms.through(laid, { 'a space': 'a project' }), { entities: [{ bio: 'What is kept to a project', under: [['X', 1, 'follow']] }], skills: [{ words: '{{entity}} of a project: {{each intents}}{{intent}}{{end}}' }], by: '', n: 3, none: null });
 });
 console.log(failed ? 'terms: some tests failed' : 'terms: ' + passed + ' tests passed'); if (failed) process.exitCode = 1;

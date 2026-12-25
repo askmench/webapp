@@ -4,7 +4,7 @@
 //
 //   What it is     a pricing tool prices the listings of a PMS. It has no listings of its own: each one it holds is a
 //                  listing of Guesty, of Hostaway, and so on, named by that PMS and by the id the PMS gave it. So
-//                  nothing it holds becomes a new user on the ledger. `adopts` says so: apps/3900164.pmsimport.js finds the listing
+//                  nothing it holds becomes a new entity on the ledger. `adopts` says so: apps/3900164.pmsimport.js finds the listing
 //                  a PMS connection of the same company already brought in, and writes this connection's values on it.
 //                  A listing no PMS connection has brought in is left out, and said
 //   What is read   the key settings of each listing and nothing else: the base, minimum and maximum price, the
@@ -31,7 +31,7 @@
 //                                  with what each listing now holds and, where a part was refused, `errors`
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 

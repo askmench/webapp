@@ -13,7 +13,7 @@ same(question('/api/search?full=1&q=%2B1%20604%20555%200100'), ['/api/search', {
 same(question('/api/spaces?find=genie'), ['/api/spaces', { 'x-asked': 'find=genie' }]);
 same(question('/api/handle?name=Ann%20Lee'), ['/api/handle', { 'x-asked': 'name=Ann%20Lee' }]);
 // one that carries none goes as ever
-for (const p of ['/api/feed?before=2', '/api/search?q=', '/api/me', '/api/user/Shervin?tab=posts&type=3', '/api/x?seq=4']) same(question(p), [p, {}], p);
+for (const p of ['/api/feed?before=2', '/api/search?q=', '/api/me', '/api/entity/Shervin?tab=intents&type=3', '/api/x?seq=4']) same(question(p), [p, {}], p);
 // the words of Search and of the Ledger stand after a #, whatever they hold
 for (const words of ['shervin test', 'a#b&c=d?e', 'é ملا', '50%']) { at.hash = typedTo(words); ok(/^#q=[^\s]+$/.test(at.hash), words); same(typedAt(), words); }
 at.hash = ''; same([typedAt(), typedTo('')], ['', '']);

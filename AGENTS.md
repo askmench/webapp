@@ -6,34 +6,35 @@ in full, and how it sits on the ledger is in `apps/<id>.md`, beside its code; wh
 
 ## What Mench is
 
-An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **The note `#about`,
-https://mench.com/about, is the full account**: the top of a tree of notes on the ledger that says what Mench is, how the
+An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **The intent `#about`,
+https://mench.com/about, is the full account**: the top of a tree of intents on the ledger that says what Mench is, how the
 protocol works, how to use it and how to build on it. The app Documents shows the whole tree as one document, at
-https://mench.com/documents/about. A program or an AI model reads the same notes as
-plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Any note has such a text (`/Hashtag.md`),
-and so has any source (`/@Handle.md`). Read it before the
+https://mench.com/documents/about. A program or an AI model reads the same intents as
+plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Any intent has such a text (`/Hashtag.md`),
+and so has any entity (`/@Handle.md`). Read it before the
 code; what follows here is only what someone changing the code needs on top of it.
 
-One Node.js process answers for many domains; each domain is a user on the ledger.
+One Node.js process answers for many domains; each domain is an entity on the ledger.
 
-**The ledger is everything.** One append-only table, `mench.chains`, holds every user, post and link ever written.
+**The ledger is everything.** One append-only table, `mench.chains`, holds every entity, intent and link ever written.
 Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). Three tables are
-caches of it (`mench.users`, `mench.posts`, `mench.links`), kept by the database. There is one way to write,
-`mench.append()`, defined in `db/schema.sql`. A user is an entity (`@handle`), a post is an intent (`#hashtag`), and what
-happens between them is a link of a type that is itself a user, under one of the four kinds (`@Follows`, `@Views`,
-`@Mentions`, `@Ideas`). The database refuses a link of any other type.
+caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the database. There is one way to write,
+`mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
+(`#hashtag`) is why: what somebody means to say, ask or do. A message, a reply, a task and an AI's answer are each an intent, called by
+what they are where they stand. What happens between them is a link of a type that is itself an entity, under one of the four kinds
+(`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type.
 
-**Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is a user,
-read live with its own name, picture and description. A list is the users placed under another user, in the order of
+**Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is an entity,
+read live with its own name, picture and description. A list is the entities placed under another entity, in the order of
 `num` on the links that place them. The site invents no names.
 
-**What a thing is called is the ledger's to say**, today source, note, project and AI model, and the texts in the code say it in braces, by the
-word they were written with (`{note}`, `{space}`). The code, the tables and the addresses of the API still say user, post
-and AI app: names of the code, which nobody but a developer reads. A space that was born under an older word is found by the
-handle it was born with (`Workspaces`, `SubTeam`, `OnlyThisTeam`), which never changes. No text, name or description
-says user, post or AI app to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). See "Saying what Mench calls a thing".
+**What a thing is called is the ledger's to say**, today entity, intent, project and AI model, and the texts in the code say it in braces, by the
+word they were written with (`{intent}`, `{space}`). The code, the tables and the addresses of the API say entity and intent too. Only the
+handle something was **born** with keeps an older word, because it never changes: `'users'` finds @Entities, `'Post'` @Intent, `'NewIdea'` the
+button New, `Workspaces` the spaces (`TERMS` and `NAMES` in `terms.js`). No text, name or description says user, post, source, note or AI app
+to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). See "Saying what Mench calls a thing".
 
-**A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
+**A handle can change; an id never does.** The code finds an entity by its id, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
 
 ## The stack
@@ -51,14 +52,14 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | Path | What is there |
 |---|---|
 | `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large; see "Taking an app out of the shared files". |
-| `apps/` | **Each app's own files, named by the id of the app's user on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` says what the app does, in full: read it before you change the app, and say there what you changed. |
+| `apps/` | **Each app's own files, named by the id of the app's entity on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` says what the app does, in full: read it before you change the app, and say there what you changed. |
 | `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
-| `docs/` | What no app owns: `ledger.md` (how sources, notes and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
+| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). |
+| `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
 
@@ -72,38 +73,40 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `server.js` the web server (above).
 - `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
-- `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
-- `naming.js` the hashtag of a note, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
-- `phrases.js` phrases as a note on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
+- `publish.js` writing an intent: what a member typed becomes one intent chain and one link chain per reference.
+- `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
+- `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
-- `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
-- `related.js` what changes with a name: the sources named after the one being renamed, and the descriptions, links and notes that say it, shown in
+- `manage.js` changing the ledger by hand: editing and removing entities and intents, and the links between entities.
+- `related.js` what changes with a name: the entities named after the one being renamed, and the descriptions, links and intents that say it, shown in
   the new words in the window that renames it and written with it.
-- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once, and words of a description a change makes untrue. Usually empty. See "Adding a source the code needs".
+- `tray.js` what the code needs and the ledger does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. See "Adding an entity the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
-- `memory.js` what the server has read of the ledger's sources and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
-- `sources.js` a source by its birth, what stands under it, and a tree of both, as the ledger says them now.
-- `born.js` finding a user by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of a user already found: compared, it reads every user there is.
-- `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
+- `memory.js` what the server has read of the ledger's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
+- `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.
+- `older.js` what the ledger kept in a value while an entity was called a user and an intent a post, read in the words of today: nothing on the
+  ledger is changed, so what was written then says it as it did.
+- `born.js` finding an entity by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
+- `refnames.js` names that follow a rename: every text that names an entity or an intent by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
-- `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given before. No note names its own writer as its admin.
-- `versions.js` the versions of a note: what of it a model may write again, a new one saved, the ones before read and brought back.
-- `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise. And what an AI may be told for
+- `given.js` who the work of an intent is given to: `=@` (Given To), and `_@` (Admin Entity) as a task was given before. No intent names its own writer as its admin.
+- `versions.js` the versions of an intent: what of it a model may write again, a new one saved, the ones before read and brought back.
+- `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
-- `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
+- `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
 - `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With
   `x-timing: plan` the log says besides how the database went about the longest.
 - `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
-- `merge.js` Merge, from a user's dropdown: one user into another.
-- `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
-- `unique.js` Unique per User: an email or a phone number belongs to one user.
-- `profiles.js` dynamic profiles: the fields the ledger asks of a user, read from the ledger's own lists.
-- `points.js` points: what a member earned by discovering notes, and by writing notes others discover, counted from the ledger.
+- `merge.js` Merge, from an entity's dropdown: one entity into another.
+- `linkvalues.js` Mass Edit Links, from an entity's dropdown: the value on each intent that references an entity.
+- `unique.js` Unique per Entity: an email or a phone number belongs to one entity.
+- `profiles.js` dynamic profiles: the fields the ledger asks of an entity, read from the ledger's own lists.
+- `points.js` points: what a member earned by discovering intents, and by writing intents others discover, counted from the ledger.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
@@ -111,26 +114,26 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
-- `often.js` how often somebody may do a thing: so many times in an hour. `const posts = often(30); if (!posts(me.id)) throw …`
-- `shape.js` how long a tree of posts is to walk.
+- `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(30); if (!intents(me.id)) throw …`
+- `shape.js` how long a tree of intents is to walk.
 - `lang.js` which language a text is written in, worked out offline.
-- `answers.js` the answers to a post that asks several things at once.
+- `answers.js` the answers to an intent that asks several things at once.
 
 **The words of the site**
 
-- `words.js` what the site says in its own words, as users on the ledger: which texts, in which lists.
+- `words.js` what the site says in its own words, as entities on the ledger: which texts, in which lists.
 - `say.js` the server's side of it: `Sx()`.
-- `terms.js` the words the texts take from sources: `{space}`, `{a space}` and `{Spaces}` are all said by the one source that names it, so that
-  renaming that source changes every text. See "Saying what Mench calls a thing".
+- `terms.js` the words the texts take from entities: `{space}`, `{a space}` and `{Spaces}` are all said by the one entity that names it, so that
+  renaming that entity changes every text. See "Saying what Mench calls a thing".
 
 **Menus and looks**
 
-- `leftmenu.js` the left menu: the users the ledger places under `@LeftMenu`.
+- `leftmenu.js` the left menu: the entities the ledger places under `@LeftMenu`.
 - `mymenu.js` a member's own left menu on a site.
-- `pins.js` an app that stands in a left menu with the note or the source it opens on: Documents with `#about`, Tasks with one space.
+- `pins.js` an app that stands in a left menu with the intent or the entity it opens on: Documents with `#about`, Tasks with one space.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
 - `menucount.js` the number beside each entry of the left menu.
-- `menus.js` every other menu, as the ledger lists it: the bar of the New Note window (a tree), and every row of tabs,
+- `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".
 - `fonts.js` the header font, the body font and the size of the text.
@@ -138,22 +141,22 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 **AI**
 
-- `skills.js` the instructions the site works by: each a skill on the ledger, a note that references `@Skill`, read from memory. See "Telling a model something".
-- `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
+- `skills.js` the instructions the site works by: each a skill on the ledger, an intent that references `@Skill`, read from memory. See "Telling a model something".
+- `ai.js` AI apps: a member's own key, and the reply an AI app writes when an intent references it.
 - `stream.js` an AI model's answer, read while its maker writes it: the pieces of each service put together, and what an answer that was cut off had taken.
 - `tally.js` what an answer took and what that cost, as the lines it ends with.
-- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one note says over its writer's settings (`settings`).
-- `commands.js` AI commands: what a note references beside its AI to say how it is answered. One that only changes what the model is told
-  needs no code: a source under `@AICommands`, and a skill that references it.
-- `context.js` the context of a note: what it references, and nothing else. The one rule of what an AI model is told: a note it leads to with
-  its whole tree, a source it references with that source's notes, as far as its member goes, and only what everybody who reads the answer may read.
-- `sendpreview.js` what an answer to a note is made of and what each part comes to, counted before the note is published.
-- `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
+- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).
+- `commands.js` AI commands: what an intent references beside its AI to say how it is answered. One that only changes what the model is told
+  needs no code: an entity under `@AICommands`, and a skill that references it.
+- `context.js` the context of an intent: what it references, and nothing else. The one rule of what an AI model is told: an intent it leads to with
+  its whole tree, an entity it references with that entity's intents, as far as its member goes, and only what everybody who reads the answer may read.
+- `sendpreview.js` what an answer to an intent is made of and what each part comes to, counted before the intent is published.
+- `guard.js` guardrails: what is masked before a model sees an intent, and what an answer is held back for.
 - `rank.js` a ranking: several models rank the same things.
-- `replies.js` who answers a reply to a note an AI wrote.
-- `conversation.js` a conversation: the notes above a reply up to the first, and how much of them an AI is told. An answer, what is shown before
-  one is asked for, and the page of a note all read it here.
-- `aiedit.js` AI Edit, from a note's dropdown: up to three of a member's models write a new version of the note, or of the notes inside it too, and the member keeps the parts that are better.
+- `replies.js` who answers a reply to an intent an AI wrote.
+- `conversation.js` a conversation: the intents above a reply up to the first, and how much of them an AI is told. An answer, what is shown before
+  one is asked for, and the page of an intent all read it here.
+- `aiedit.js` AI Edit, from an intent's dropdown: up to three of a member's models write a new version of the intent, or of the intents inside it too, and the member keeps the parts that are better.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
@@ -164,7 +167,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **Hospitality (what the PMS connections brought in)**
 
 - `portfolio.js` Listings, People, Reservations, Reviews, Channels and their calendars: one file for several apps.
-- `bookings.js` where a booking stands, how a listing is built and which booking site a channel is: by the source a PMS's word belongs to, and never by the word.
+- `bookings.js` where a booking stands, how a listing is built and which booking site a channel is: by the entity a PMS's word belongs to, and never by the word.
 
 **The page**
 
@@ -172,13 +175,13 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## The rules every change follows
 
-**The rules are on the ledger, not in this file**. Each is a note, a skill of the space @MENCH, titled by its
-intention, and all of them stand under one note:
+**The rules are on the ledger, not in this file**. Each is an intent, a skill of the space @MENCH, titled by its
+intention, and all of them stand under one intent:
 
     https://mench.com/BuildMenchByTheseRules         as a page
     https://mench.com/BuildMenchByTheseRules.md      as text: read it before you change anything
 
-A rule is changed there, by an administrator, and holds from then on. A new rule is a new note under one of these. What
+A rule is changed there, by an administrator, and holds from then on. A new rule is a new intent under one of these. What
 follows is only which rules there are, so that you know what to look for:
 
 - **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEverySourceTheCodeNamesOnTheLedger`, `#TitleEveryNoteByItsIntention`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEverySourceAndNoteAContext`.
@@ -195,10 +198,10 @@ follows is only which rules there are, so that you know what to look for:
 ### Saying something to a reader
 
 On the page, write the text plainly where it is shown, then run `node tools/words.js --write`: it reads the page with
-a parser and wraps each text in a call that names its user. `Tx(handle, text, ...values)` is a text, `Hx` the same made
+a parser and wraps each text in a call that names its entity. `Tx(handle, text, ...values)` is a text, `Hx` the same made
 safe for HTML, `Mx` one that keeps a few tags of its own (`<b>`, `<i>`, `<code>`). A `{}` in the text is where a value
 goes. On the server, write `Sx('', "The text {}", value)` where a person will read it, then run
-`node tools/words.js --fix`, which gives the call its handle. At the next start the server writes a user for every new
+`node tools/words.js --fix`, which gives the call its handle. At the next start the server writes an entity for every new
 text, and takes off the ledger each one that is said no more (`[words]` in the log). `node tools/words.js` alone says what is still bare, and ends with an error when anything is.
 
 What is put into the page as HTML is escaped first: `esc()` around whatever somebody wrote, `Hx` in place of `Tx` for a text of the site
@@ -208,94 +211,97 @@ A word kept in a table (the maker of an AI model, where a key is made) is `Sx.la
 What a reader sees is never compared with a typed word: keep a key beside it, and say the words where they are shown.
 
 A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
-follow the ledger when its user is renamed.
+follow the ledger when its entity is renamed.
 
 ### Saying what Mench calls a thing
 
-The words Mench speaks in (note, source, space, AI model, connector, site, listing, invoice and the rest) are sources, listed under `@Terminology`,
-and so is every app, service and company a text names. A text says one in braces, as the code calls it, and it is said as that source is called
-today. So renaming one source changes it everywhere, and the code never knows: it says `{space}`, whatever `@Spaces` is called by now.
+The words Mench speaks in (intent, entity, space, AI model, connector, site, listing, invoice and the rest) are entities, listed under `@Terminology`,
+and so is every app, service and company a text names. A text says one in braces, as the code calls it, and it is said as that entity is called
+today. So renaming one entity changes it everywhere, and the code never knows: it says `{space}`, whatever `@Spaces` is called by now.
 
 - `"Nobody else is in this {space}"`, `"Share it with {a space}"`, `"{Spaces} you belong to"`: one or several, small or capital. The article stands
-  inside, because a new word may need the other one (a note, an idea). `TERMS` in `terms.js` says which source is behind a word.
+  inside, because a new word may need the other one (an intent, an idea). `TERMS` in `terms.js` says which entity is behind a word.
 - `{model}` is the last word of a longer name (AI Models). `{AI Settings}`, `{Stripe}`, `{a PMS}` is what one app, page, service or company is called,
   letter for letter; the ones that mean nothing else are in `CALLED` (`terms.js`), and the tool puts them in braces by itself.
 - `{[Publish]}` is what a button says: the button's own text, where another text speaks of it.
 - One thing has one name in every text: a stay somebody booked is a `{reservation}`, a place that is let a `{listing}`, a program that answers an `{AI model}`.
-  `{@Skill}` is the handle a source goes by today.
+  `{@Skill}` is the handle an entity goes by today.
 - `node tools/words.js --write` puts the braces in a new text of the page and `--fix` in one of the server; `node tools/words.js` fails where a term
   stands bare. It leaves the words that mean something else as often as not (a link to a page, to reply) to whoever writes the text.
 - Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it.
 - What a sentence is handed is a word too. A key of the code is never shown: `W(t.state)` says a state by its name, and a text each stands for
-  `'users'` or `'stopped'`.
+  `'entities'` or `'stopped'`.
 - A name or a description laid in `tray.js` says a term in braces too, and is written on the ledger with the word of that day.
-- What the server writes itself is a text too: the description of a source it makes, the title of a note, the lines of an email, what a loop did.
+- What the server writes itself is a text too: the description of an entity it makes, the title of an intent, the lines of an email, what a loop did.
 
-**A source whose name comes from another follows it with the link `@NamedAfter`**: New Note follows Note. Whoever renames Note is shown New Note
-and every other in the new words, with the descriptions and notes that say it, and changes them together (`related.js`). A new source whose name
+**An entity whose name comes from another follows it with the link `@NamedAfter`**: New Entity follows Entity. Whoever renames Entity is shown New Entity
+and every other in the new words, with the descriptions and intents that say it, and changes them together (`related.js`). A new entity whose name
 holds such a word says so where it is laid in `tray.js`: `named: 'Post'`, the handle the one behind it was born with.
+
+**The word is left out where it is plain without it.** An intent is what everything here is, so the button says New, a dropdown Delete, and a line
+"Only you can read this". It is said where a reader would otherwise ask what is meant: "2 intents", "That intent does not exist".
 
 ### Telling a model something
 
-Nothing a model, an agent or a guest-facing assistant is told is typed in the code: each instruction is a skill, a note on the
-ledger that references `@Skill`, `@MENCH` and each source it is about (`skills.js`; `skills.test.js` fails where one is typed).
+Nothing a model, an agent or a guest-facing assistant is told is typed in the code: each instruction is a skill, an intent on the
+ledger that references `@Skill`, `@MENCH` and each entity it is about (`skills.js`; `skills.test.js` fails where one is typed).
 
 1. Beside the code that needs it, say what the skill has to hold: `const skill = require('./skills').reads({ ReviewAnAnswer:
    { needs: 'answer', may: 'by' } })`. `needs` are the values the code fills in and the skill must keep, `may` the ones it may
    leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
    from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
 2. Write its first words in `tray.js`, under `skills`: the hashtag it is born with, a title that says its intention, one line that says
-   when it applies, the sources it is about, and what it says. The server writes it once at its next start, in the name the tray says (`by`: the
+   when it applies, the entities it is about, and what it says. The server writes it once at its next start, in the name the tray says (`by`: the
    site's own, `''`, until the owner has read it).
-3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any note, and the
+3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any intent, and the
    site does as it says within five minutes. A change that loses what the code needs is refused where it is made.
-4. To give a skill something new the code needs, edit the note on mench.com first, then push the code that needs it.
+4. To give a skill something new the code needs, edit the intent on mench.com first, then push the code that needs it.
 
 In a test, `require('./skills').stub()` stands each skill in as the bare list of what it holds, since a test has no ledger.
 
-### Adding a source the code needs
+### Adding an entity the code needs
 
-Nothing the ledger holds is said again in the code: no name, no picture, no description, no order. The code names a source by
+Nothing the ledger holds is said again in the code: no name, no picture, no description, no order. The code names an entity by
 the handle it was born with, which never changes.
 
-1. Lay it in `tray.js`, under `sources`: its handle, name, cover, description, and what it stands under. Two sources the
+1. Lay it in `tray.js`, under `entities`: its handle, name, cover, description, and what it stands under. Two entities the
    ledger holds already are placed by a line under `links`. What is written in the owner's name he has read first; anything else is written by the site itself (`by: ''`).
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
-   `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`sources.js`).
+   `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`entities.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
    A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written. What Mench calls a
-   thing stands in braces in the tray too (`{a space}`), and is written as its source is called that day.
+   thing stands in braces in the tray too (`{a space}`), and is written as its entity is called that day.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.
 
 ### Deciding what the site does
 
-Never by a word (`#LetAReferenceDecideAndNeverAWord`): not by what a source is called, what a note says or what a text begins with.
-Whoever renames a source or writes in another language would change what the site does, and nobody would see it.
+Never by a word (`#LetAReferenceDecideAndNeverAWord`): not by what an entity is called, what an intent says or what a text begins with.
+Whoever renames an entity or writes in another language would change what the site does, and nobody would see it.
 `wordsdecide.test.js` reads every file and fails where a new word decides.
 
-- **What stands under a source** decides: whether a booking holds its nights is the stage its status is placed under (`bookings.js`),
-  what a number counts is the unit its term is placed under. Moving the source changes what the site does; renaming it does not.
-- **What a note references** decides what is done with it.
+- **What stands under an entity** decides: whether a booking holds its nights is the stage its status is placed under (`bookings.js`),
+  what a number counts is the unit its term is placed under. Moving the entity changes what the site does; renaming it does not.
+- **What an intent references** decides what is done with it.
 - **A word that comes from elsewhere** (a booking system, an AI maker, a person on WhatsApp) is matched once to what it means here,
   by a line of the skill `#KnowWhatOtherServicesMean`: `means('credit', text)` (`theirwords.js`).
-- **What is kept by its name**, because it was read from another service, is found by every name its source was ever called (`called` in `sources.js`).
+- **What is kept by its name**, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
 - **What a member keeps for themselves** goes on the ledger (`keeps.js`), never in one browser alone.
 
 ### Reading the ledger from memory
 
-What a source is called and what stands under a list are asked for on every page, and change a few times a day. They are read
-once and kept (`memory.js`): `made('what it is', async () => …)` keeps what the function makes of the ledger's sources, and
-makes it again when a chain changes one of the sources or lists it read. Never keep a note, a link with a note in it, a count
+What an entity is called and what stands under a list are asked for on every page, and change a few times a day. They are read
+once and kept (`memory.js`): `made('what it is', async () => …)` keeps what the function makes of the ledger's entities, and
+makes it again when a chain changes one of the entities or lists it read. Never keep an intent, a link with an intent in it, a count
 of either, or who may read what: those are asked of the database each time (`q`). While one page is put together, the same
 question is asked of the database once.
 
 ### Adding a screen (an app)
 
-Three things: a source under `@apps` (laid in `tray.js`), its entry in `APP_VIEWS` (`page/start.js`), and its state
+Three things: an entity under `@apps` (laid in `tray.js`), its entry in `APP_VIEWS` (`page/start.js`), and its state
 in `APP_STATE` (`server.js`). Then give the app its own files from the first day:
 
-1. Start the server once so the source is written, and read its id (`GET /api/apps` on mench.com after the
+1. Start the server once so the entity is written, and read its id (`GET /api/apps` on mench.com after the
    deploy; on a development copy the id differs, so use mench.com's).
 2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs
    (`module.exports = ({ pool, q, pub }) => ({ … })`) and is required once in `server.js`.
@@ -312,11 +318,11 @@ Until the id is known the files may carry a working name at the root; rename the
 ### Adding a menu
 
 A menu, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in, the lines of a
-dropdown: whatever a person chooses or reads from is a list of users on the ledger, never a list typed in the page.
+dropdown: whatever a person chooses or reads from is a list of entities on the ledger, never a list typed in the page.
 `menus.typed.test.js` fails where one is typed.
 
 1. Lay the menu and its new entries in `tray.js`: the menu under its app's group, which stands under `@Menus`, each entry under
-   the menu with its place in it. An entry the ledger holds already is a line under `links`. A new name says note and source.
+   the menu with its place in it. An entry the ledger holds already is a line under `links`. A new name says intent and entity, or neither where it is plain without.
 2. Say what the code calls each choice, and nothing else: `{ TheMenu: { key: 'TheHandleOfTheEntry' } }`, an app's own in
    `apps/<id>.menus.js` (every such file is read by itself; give it its line in `apps/README.md`), one of several apps or none in
    `menus.js`. `_: 'names'` where the page asks for one name at a time (`menuSay`), `_: 'tips'` where it says the descriptions; the
@@ -332,9 +338,9 @@ dropdown: whatever a person chooses or reads from is a list of users on the ledg
    - The menu's own title is `W('X')`.
    Read a menu when it is drawn, never once when a file is loaded.
 4. Type no title in the page: not the menu's, not an entry's.
-5. Never place a menu under an app's own user: what stands under an app often means something else (the reservations
+5. Never place a menu under an app's own entity: what stands under an app often means something else (the reservations
    under `@Reservations`, the apps under `@apps`). Every menu stands in its app's group, under `@Menus`.
-6. An entry of a dropdown (on a source, a note, a link) is a source placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
+6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
 
 The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server), which is kept in memory:
 sort a menu on the ledger, rename an entry or take one out, and every page follows within seconds.
@@ -343,19 +349,19 @@ sort a menu on the ledger, rename an entry or take one out, and every page follo
 
 About is where every person and every bot is sent (`/about`, `/about.md`, `/llms.txt`), so it is kept up to date with the
 code: a change that adds or ends something a member can do is said there the same day. It is no app, no page of the code's and
-no file. It is the note `#about` on mench.com, at its own address like any note, and the notes it leads to. The app Documents
+no file. It is the intent `#about` on mench.com, at its own address like any intent, and the intents it leads to. The app Documents
 (`apps/44348.js`) shows them all as one document at `/documents/about`, which is what the left menu of mench.com opens.
 
-- **To change what it says**, edit that note on mench.com, like any note. About follows at once.
-- **To add to it**, write a note titled by its intention and lead to it from the branch it belongs to, on a line of its
-  own. When it goes live with a push, lay it in `tray.js` under `notes` instead: `{ key: 'ItsHashtag', title, words, refs,
-  after: 'TheBranchItStandsUnder' }`. In `words`, `@@Handle` references a source by the handle it was born with, `##Hashtag`
-  a note, and any other sign is only a sign. The server writes it once, in the name the tray says (the site's
+- **To change what it says**, edit that intent on mench.com, like any intent. About follows at once.
+- **To add to it**, write an intent titled by its intention and lead to it from the branch it belongs to, on a line of its
+  own. When it goes live with a push, lay it in `tray.js` under `intents` instead: `{ key: 'ItsHashtag', title, words, refs,
+  after: 'TheBranchItStandsUnder' }`. In `words`, `@@Handle` references an entity by the handle it was born with, `##Hashtag`
+  an intent, and any other sign is only a sign. The server writes it once, in the name the tray says (the site's
   own until the owner has read it). Once mench.com holds it, take it out of the tray.
-- **To show a list the ledger holds** (the kinds of link, the AI models), reference the source that lists it alone on a line,
+- **To show a list the ledger holds** (the kinds of link, the AI models), reference the entity that lists it alone on a line,
   and reference `@SourceList`: never write the list out.
-- **Which references make a note act** (`@start`, `@todo`, `@Domains`, an AI model) is on the pages of those sources: name
-  one in a note of About and the note does what it says.
+- **Which references make an intent act** (`@start`, `@todo`, `@Domains`, an AI model) is on the pages of those entities: name
+  one in an intent of About and the intent does what it says.
 
 ### Changing the page
 
@@ -390,8 +396,8 @@ Check with `npm test`, then start the server on a development copy and compare w
 ### Type notes
 
 There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from its JSDoc
-notes (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.User`, `Mench.Chain`, `Mench.Query`). To bring a
-file in: add the line, run `npm run types`, and note what it asks for. A line the checker is wrong about is marked
+intents (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Chain`, `Mench.Query`). To bring a
+file in: add the line, run `npm run types`, and intent what it asks for. A line the checker is wrong about is marked
 `// @ts-expect-error` with the reason.
 
 ## Test before you push

@@ -1,7 +1,7 @@
 'use strict';
 // The widgets of the left menu, and the window that edits the menu.
 //
-// The five he then chose from a list, off by default too: My Tasks Due, Recently Viewed, Saved Posts, Upcoming Events, AI
+// The five he then chose from a list, off by default too: My Tasks Due, Recently Viewed, Saved Intents, Upcoming Events, AI
 // Spend. (mymenu.js, and pins in server.js).
 //
 // On the ledger:
@@ -11,7 +11,7 @@
 //     @LeftMenuWidgets  ->  a widget, num 1 .. n   in the order they are drawn; value "on": shown unless turned off
 //     a member's menu   ->  a widget, value on|off  that member's choice on that site, after the menu's entries
 //
-// A widget is a user: an app that exists (AI Chats, Recently Created, Who to Follow) or one written here. Which widgets
+// A widget is an entity: an app that exists (AI Chats, Recently Created, Who to Follow) or one written here. Which widgets
 // there are, their names, pictures and order are read from the list, so one added or renamed on the ledger follows.
 // What each new widget shows is read by server.js (it knows who may open what); this file knows only the list.
 const born = require('./born');
@@ -19,7 +19,7 @@ const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const INCLUDE = 4230, N = Number;
-const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const HOLD = 'LeftMenuWidgets', EDITOR = 'LeftMenuEditor';
 
 module.exports = ({ q }) => {
@@ -27,7 +27,7 @@ module.exports = ({ q }) => {
   const list = () => made('the widgets', async () => {
     const hold = N(await born.idOf(q, HOLD).catch(() => 0)) || 0;
     return !hold ? [] : (await q(`SELECT u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value
-      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [hold, INCLUDE]))
+      FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [hold, INCLUDE]))
       .map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: String(r.value || '').trim().toLowerCase() === 'on' }));
   });
   // the same list as one member has it on one site: `chosen` is their own choices (id -> true|false), from their menu

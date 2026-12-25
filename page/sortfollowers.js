@@ -1,21 +1,21 @@
-  /* Sort followers (55 at most, one thin line each, in a window as tall as the screen): who follows a user, put in order by
+  /* Sort followers (55 at most, one thin line each, in a window as tall as the screen): who follows an entity, put in order by
      hand. The newest first, by name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2,
      3 ... on the ledger, and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
   sortFollowers = windowOnce(sortFollowers);                // it reads who follows before it opens (page/onewindow.js)
   async function sortFollowers(handle) {
     const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
     if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (r.too) return toast(Tx('SayMoreThanFollowTooManyToSortByHand4jqc', "More than {} follow @{}: too many to sort by hand", r.most || 55, r.user.handle));
+    if (r.too) return toast(Tx('SayMoreThanFollowTooManyToSortByHand4jqc', "More than {} follow @{}: too many to sort by hand", r.most || 55, r.entity.handle));
     if (r.hidden) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold {private values}, so this list is not sorted by hand"));
     let list = r.rows.slice();
-    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', Tx('SaySortTheFollowersOf0sr1', "Sort the {followers} of @{}", r.user.handle));
+    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', Tx('SaySortTheFollowersOf0sr1', "Sort the {followers} of @{}", r.entity.handle));
     const draw = () => {
       // one thin line a follower: their picture, @handle, then their name; the arrows move it with the keyboard
       d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '" title="' + esc((i + 1) + '. @' + x.handle + (x.kind ? ' · ' + x.kind : '')) + '">' + avatar(x)
         + '<span class="sname"><b>@' + esc(x.handle) + '</b> ' + esc(x.name) + '</span>'
         + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button></li>').join('');
     };
-    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SaySortTheFollowersOf8ec7', "Sort the {followers} of {}", esc(r.user.name)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SaySortTheFollowersOf8ec7', "Sort the {followers} of {}", esc(r.entity.name)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<p class="dim">' + (r.sorted ? Hx('SayInTheOrderYouSet2fi9', "In the order you set.") + ' ' : Hx('SayNewestFirstAsTheyHaveAlwaysBeen4s91', "Newest first, as they have always been.") + ' ') + Hx('SayDragARowOrUseItsArrowsOrPutThemAllInOneOrder9pcg', "Drag a row, or use its arrows; or put them all in one order:") + '</p>'
       // the orders a whole list can be put in are the ledger's (@SortFollowersBy, menus.js), each under its own name
       + '<div class="sby" role="group" aria-label="' + esc(W('SortFollowersBy')) + '">' + menuChoices('SortFollowersBy').map(e => '<button type="button" class="btn line small" data-sby="' + esc(e.key) + '">' + esc(e.name) + '</button>').join('') + '</div>'
@@ -24,7 +24,7 @@
     document.body.appendChild(d); draw(); d.showModal();
     let dragged = null;
     const done = async (body) => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
-      const res = await post('/api/order', { user: r.user.handle, ...body }).catch(() => null);
+      const res = await post('/api/order', { entity: r.entity.handle, ...body }).catch(() => null);
       if (!res || !res.ok) { b.disabled = false; d.querySelector('[data-msg]').textContent = (res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       d.close(); d.remove(); toast(body.reset ? Tx('SayOrderResetTheNewestFirst95op', "Order reset: the newest first") : Tx('SaySavedInThisOrder', "Saved in this order")); render(); };
     d.addEventListener('click', e => {

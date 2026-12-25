@@ -99,7 +99,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.strictEqual(await nm.iconOf({ id: 6, cover: '' }, firm('far fa-at')), 'far fa-robot', 'a company with a plain icon hands nothing on');
     assert.deepStrictEqual(asked, [3, 4, 5, 6]);
   });
-  await test('one model, one user: a model reached through a route is the one its maker lists', async () => {
+  await test('one model, one entity: a model reached through a route is the one its maker lists', async () => {
     assert.strictEqual(nm.plainId('meta/muse-ember-1.1:free'), nm.plainId('muse-ember-1.1'));
     assert.strictEqual(nm.plainId('anthropic/claude-opus-5.5'), nm.plainId('claude-opus-5-5'));
     const theirs = [{ id: 1, handle: 'MuseSpark11', model: 'muse-spark-1.1' }, { id: 2, handle: 'MuseEmber10', model: 'muse-ember-1.0' }, { id: 3, handle: 'MuseEmber11', model: 'muse-ember-1.1' }];
@@ -142,7 +142,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual(order(['muse-wonder-1.0', 'muse-spark-1.3', 'muse-spark-1.2', 'muse-spark-1.1'], ['muse-ember-1.0', 'muse-ember-1.1']), ['muse-wonder-1.0', 'muse-spark-1.3', 'muse-spark-1.2', 'muse-spark-1.1', 'muse-ember-1.1', 'muse-ember-1.0']);
     assert.deepStrictEqual(order([], ['muse-ember-1.0', 'muse-wonder-1.1']), ['muse-wonder-1.1', 'muse-ember-1.0'], 'an empty list takes the larger first');
   });
-  await test('a voice, live or speech-to-text model is not one that answers posts', async () => {
+  await test('a voice, live or speech-to-text model is not one that answers intents', async () => {
     const S = nm.SERVICES;
     assert.deepStrictEqual(['gpt-live-1.1', 'gpt-realtime-2.1', 'gpt-6.2-astra', 'gpt-6-luna', 'o5-pro'].map(id => S[42858].chat(id)), [false, false, true, true, true]);
     assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-live-4-flash', 'gemini-4-neon', 'gemini-3.5-flash'].map(id => S[3455007].chat(id)), [false, false, true, true]);
@@ -219,9 +219,9 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     delete process.env.AI_BASE_GEMINI;
     await s.close();
   });
-  // (an answer was written to the note as it was when it was asked, minutes before. One limited meanwhile was answered in the
-  // open, and one removed or renamed meanwhile came back as an empty note, made by the reply to a name nobody has)
-  await test('an answer is written to the note as it stands by then: its name and its limits are read again once the model is done', async () => {
+  // (an answer was written to the intent as it was when it was asked, minutes before. One limited meanwhile was answered in the
+  // open, and one removed or renamed meanwhile came back as an empty intent, made by the reply to a name nobody has)
+  await test('an answer is written to the intent as it stands by then: its name and its limits are read again once the model is done', async () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8'), out = require('fs').readFileSync(require('path').join(__dirname, 'apps/5707369.a2aout.js'), 'utf8');
     for (const [name, s] of [['ai.js', src], ['the agents', out]]) assert.ok(!/mark\(REPLY\) \+ (p\.hashtag|me\.loopTag)/.test(s), name + ' replies to a name read before the model was asked');
   });

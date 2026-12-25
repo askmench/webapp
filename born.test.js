@@ -1,4 +1,4 @@
-// born.js: a user found by the handle it was born with, and a merged user's births followed to the one it became.
+// born.js: an entity found by the handle it was born with, and a merged entity's births followed to the one it became.
 // No database: the chains are stood in for. Run: node born.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
@@ -8,20 +8,20 @@ let passed = 0, chain = Promise.resolve();
 // one after another: what born.js keeps is shared, as it is in the server
 const t = (name, fn) => { chain = chain.then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; }); };
 
-// users 10 (born Skill, an app) and 20 (born Skills, a field); 30 is MergedInto. `merged`: 10 was merged into 20
+// entities 10 (born Skill, an app) and 20 (born Skills, a field); 30 is MergedInto. `merged`: 10 was merged into 20
 function ledger(merged) {
-  const users = new Map([[20, 'skills'], [30, 'mergedinto'], [40, 'loops'], ...(merged ? [] : [[10, 'skill']])]);
+  const entities = new Map([[20, 'skills'], [30, 'mergedinto'], [40, 'loops'], ...(merged ? [] : [[10, 'skill']])]);
   return async (sql, args) => {
-    if (/SELECT min\(u\.id\) AS id/.test(sql)) {      // the births of live users, as BORN says them
+    if (/SELECT min\(u\.id\) AS id/.test(sql)) {      // the births of live entities, as BORN says them
       const out = new Map();
-      for (const [id, b] of users) { const as = born.heirs.get(id) || b; if (args[0].includes(as) && !out.has(as)) out.set(as, id); }
+      for (const [id, b] of entities) { const as = born.heirs.get(id) || b; if (args[0].includes(as) && !out.has(as)) out.set(as, id); }
       return [...out].map(([b, id]) => ({ id, born: b }));
     }
-    if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return [[10, 'skill'], [20, 'skills'], [30, 'mergedinto'], [40, 'loops']].filter(([, b]) => args[0].includes('@' + b)).map(([id, b]) => ({ id, born: b, live: users.has(id) }));      // every chain a user was born in
-    if (/SELECT 1 FROM mench\.users WHERE id = \$1/.test(sql)) return users.has(args[0]) ? [{ 1: 1 }] : [];
-    if (/SELECT m\.user_out AS into FROM mench\.chains m/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : [];
-    if (/SELECT m\.user_in AS gone/.test(sql)) return merged ? [{ gone: 10, born: 'skill' }] : [];
-    if (/AS born FROM mench\.users u WHERE u\.id = \$1/.test(sql)) return users.has(args[0]) ? [{ born: users.get(args[0]) }] : [];
+    if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return [[10, 'skill'], [20, 'skills'], [30, 'mergedinto'], [40, 'loops']].filter(([, b]) => args[0].includes('@' + b)).map(([id, b]) => ({ id, born: b, live: entities.has(id) }));      // every chain an entity was born in
+    if (/SELECT 1 FROM mench\.entities WHERE id = \$1/.test(sql)) return entities.has(args[0]) ? [{ 1: 1 }] : [];
+    if (/SELECT m\.entity_out AS into FROM mench\.chains m/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : [];
+    if (/SELECT m\.entity_in AS gone/.test(sql)) return merged ? [{ gone: 10, born: 'skill' }] : [];
+    if (/AS born FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ born: entities.get(args[0]) }] : [];
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 80));
   };
 }
@@ -30,29 +30,29 @@ t('a handle somebody typed is looked up by its birth too, and one nobody was bor
   born.forget(); born.heirs.clear(); born.keep.lacks = true; const asked = [], l = ledger(true), q = async (sql, a) => { asked.push(sql); return l(sql, a); };
   assert.strictEqual(await born.typedOf(q, '@Loops'), 40); assert.strictEqual(await born.typedOf(q, 'Skill'), 20, 'one merged away leads to the one it became');
   asked.length = 0; assert.strictEqual(await born.typedOf(q, 'Nobody'), null); assert.strictEqual(asked.length, 1, 'one question, of the index');
-  assert.deepStrictEqual(born.lacking(), [], 'the site does not take it for a source of its own'); assert.ok(!born.kept('Nobody'), 'and it is free for whoever wants it');
+  assert.deepStrictEqual(born.lacking(), [], 'the site does not take it for an entity of its own'); assert.ok(!born.kept('Nobody'), 'and it is free for whoever wants it');
   await born.idOf(q, 'Nobody'); assert.ok(born.kept('nobody') && born.lacking().includes('nobody'), 'unlike one the code itself looks for'); born.keep.lacks = false; born.forget();
 });
-t('a user is found by the handle it was born with', async () => {
+t('an entity is found by the handle it was born with', async () => {
   born.forget(); born.heirs.clear();
   assert.deepStrictEqual(await born.idsOf(ledger(false), ['Skill', '@Skills', 'Nobody']), { skill: 10, skills: 20 });
 });
-t('a merged user\'s handle leads to the user it was merged into, and that user answers to the app\'s birth', async () => {
+t('a merged entity\'s handle leads to the entity it was merged into, and that entity answers to the app\'s birth', async () => {
   born.forget(); born.heirs.clear();
   const q = ledger(true);
   const heirs = await born.settle(q, { keys: ['skill', 'loops'], apps: ['skill', 'loops'] });
   assert.deepStrictEqual([...heirs], [[20, 'skill']], 'the field took in the app: it is the app now');
   assert.deepStrictEqual(await born.idsOf(q, ['Skill', 'Skills']), { skill: 20, skills: 20 });
-  assert.ok(born.BORN('u').includes("CASE u.id WHEN 20 THEN 'skill' ELSE"), 'every query that asks a user\'s birth hears the app\'s');
+  assert.ok(born.BORN('u').includes("CASE u.id WHEN 20 THEN 'skill' ELSE"), 'every query that asks an entity\'s birth hears the app\'s');
   born.heirs.clear(); born.forget();
-  assert.ok(!born.BORN('u').includes('CASE'), 'with no merge to follow, the birth is the user\'s own');
+  assert.ok(!born.BORN('u').includes('CASE'), 'with no merge to follow, the birth is the entity\'s own');
 });
-t('finding a user by its birth asks the index of names, and never reads the birth of every user', () => {
+t('finding an entity by its birth asks the index of names, and never reads the birth of every entity', () => {
   born.heirs.clear();
   const one = born.IS('u', 'lower($1)'), many = born.IS('u', '$1', true);
   for (const sql of [one, many]) { assert.ok(sql.includes('bc.type IN (12273, 12274)') && sql.includes("lower(left(split_part(bc.value, E'\\n', 1), 130))"), 'as the index chains_old_name is written'); assert.ok(!/WHERE bc\.id = u\.id/.test(sql)); }
   born.heirs.set(20, 'skill');
-  assert.ok(/NOT IN \(20\)/.test(born.IS('u', '$1')) && born.IS('u', '$1').includes("(20, 'skill')"), 'a user that took in another answers to that birth, and no longer to its own');
+  assert.ok(/NOT IN \(20\)/.test(born.IS('u', '$1')) && born.IS('u', '$1').includes("(20, 'skill')"), 'an entity that took in another answers to that birth, and no longer to its own');
   born.heirs.clear();
 });
 t('a handle the code reads as a permission, or looks for and does not find, is not given to a member', async () => {
@@ -65,14 +65,14 @@ t('an app merged into another app stays the app it was merged into', async () =>
   assert.strictEqual(heirs.size, 0);
 });
 
-// the notes the site writes once are looked for by the index of names, never by reading every note
-t('a note the site writes once is found by the index of names, never by reading every note', async () => {
-  const seen = [], found = await born.notesOf(async (sql, args) => { seen.push([sql, args]); return [{ line: '#supplyorderform', id: '77' }]; }, ['SupplyOrderForm', '#Other', 'other']);
+// the intents the site writes once are looked for by the index of names, never by reading every intent
+t('an intent the site writes once is found by the index of names, never by reading every intent', async () => {
+  const seen = [], found = await born.intentsOf(async (sql, args) => { seen.push([sql, args]); return [{ line: '#supplyorderform', id: '77' }]; }, ['SupplyOrderForm', '#Other', 'other']);
   assert.deepStrictEqual([...found], [['supplyorderform', 77]]);
   assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
   assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index chains_old_name is written');
-  assert.deepStrictEqual([...await born.notesOf(async () => { throw new Error('asked for nothing'); }, [])], []);
-  for (const f of ['apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
+  assert.deepStrictEqual([...await born.intentsOf(async () => { throw new Error('asked for nothing'); }, [])], []);
+  for (const f of ['apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every intent to find one');
 });
 
 chain.then(() => console.log('born: ' + passed + ' tests passed'));

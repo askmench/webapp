@@ -1,8 +1,8 @@
   /* AI Settings: the fields of the AI Harness and the AI Guardrails, answered on the page. Apply Changes is pressable once
-     something differs from what is saved, and sends only that, through the member's own editor's address (the user's handle,
+     something differs from what is saved, and sends only that, through the member's own editor's address (the entity's handle,
      name, picture and description go as they are, so only the profile changes). Answers that would be given up are named and
      asked about once, as the editor asks. */
-  let aisetUser = null;
+  let aisetEntity = null;
   // the limits on one app or one model whose boxes were changed: [{ to, value }]
   const aisetLimits = f => [...f.querySelectorAll('[data-ailimit]')].filter(i => i.value.trim() !== i.dataset.was).map(i => ({ to: i.dataset.ailimit, value: i.value.trim() }));
   // the AI features whose tick or whose doer was changed: [{ feature, to }] with `to` 'off', '' (their default) or the handle of an app or a model
@@ -22,17 +22,17 @@
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches || !f.matches('form[data-aiset]')) return;
     e.preventDefault();
-    const btn = f.querySelector('.aisave [type=submit]'), said = f.querySelector('.aisaid'), changed = dpRead(f), limits = aisetLimits(f), feats = aisetFeatures(f), u = aisetUser;
+    const btn = f.querySelector('.aisave [type=submit]'), said = f.querySelector('.aisaid'), changed = dpRead(f), limits = aisetLimits(f), feats = aisetFeatures(f), u = aisetEntity;
     if ((!changed && !limits.length && !feats.length) || !u || String(u.id) !== f.dataset.aiset) return;
     btn.disabled = true;
     const body = { handle: u.handle, name: u.name, cover: u.cover, bio: u.bio, profile: changed };
     try {
       let chains = 0;
       if (changed) {
-        let r = await post('/api/manage/user/' + encodeURIComponent(u.id), body);
+        let r = await post('/api/manage/entity/' + encodeURIComponent(u.id), body);
         if (!r.ok && r.ask) {                                 // answers were given up: named, and asked once more before they are taken off the ledger
           if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
-          r = await post('/api/manage/user/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
+          r = await post('/api/manage/entity/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
         }
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
         chains += r.chains || 0;
@@ -43,7 +43,7 @@
         chains += r.chains || 0; const box = f.querySelector('[data-ailimit="' + CSS.escape(l.to) + '"]'); if (box) box.dataset.was = l.value;
       }
       for (const x of feats) {                                // each AI feature turned on or off, or given to another model (apps/3895805.js)
-        const r = await post('/api/ai/feature', x); if (ME && r.autos) ME.autos = r.autos;      // (which of them the New Note window asks: page/composer.js)
+        const r = await post('/api/ai/feature', x); if (ME && r.autos) ME.autos = r.autos;      // (which of them the New window asks: page/composer.js)
         if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
         chains += r.chains || 0;
       }
@@ -62,7 +62,7 @@
     const here = urlOf('usage'), at = new URLSearchParams(location.search), DAY = /^\d{4}-\d{2}-\d{2}$/, tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
     const dates = DAY.test(at.get('from') || '') && DAY.test(at.get('to') || ''), named = /^[A-Za-z0-9]{1,55}$/.test(at.get('range') || '') ? at.get('range') : '';
     const [r, ed] = await Promise.all([get('/api/ai/usage?' + new URLSearchParams({ ...(dates ? { from: at.get('from'), to: at.get('to') } : named ? { range: named } : {}), tz })),
-      get('/api/manage/user/' + encodeURIComponent(ME.handle)).catch(() => null)]);      // AI Settings: the member's own profiles, as their editor reads them
+      get('/api/manage/entity/' + encodeURIComponent(ME.handle)).catch(() => null)]);      // AI Settings: the member's own profiles, as their editor reads them
     const options = (r && r.ranges) || [], on = r && r.range ? r.range : null, said = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
     const first = options.find(o => o.first), open = dates || (!!r && !r.ok && !!at.get('from'));
     const picker = !options.length ? '' : '<div class="urange"><div class="chips" role="group" aria-label="' + Hx('SayOverWhatTime', "Over what time") + '">' + options.map(o => o.kind === 'custom'
@@ -81,7 +81,7 @@
     // The harness: where the member's budgets stand over the last 24 hours and the last 30 days, and what they chose for @Auto,
     // for a fallback and for a budget that is spent. Every name here is the ledger's: the profile @AIHarness, its fields and the
     // options the member is placed under. It is changed in the editor, which opens on it.
-    const B = r.budget && r.budget.ok && r.budget.profile ? r.budget : null, edits = entryOf('user', 'editUser');
+    const B = r.budget && r.budget.ok && r.budget.profile ? r.budget : null, edits = entryOf('entity', 'editEntity');
     const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
       return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
         + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
@@ -112,15 +112,15 @@
           + '<button type="button" class="btn small line" data-uharness="' + esc(G.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + '<p class="uopts">' + (G.mask ? '<span class="ubo"><span data-glance="@' + esc(G.mask.handle) + '">' + esc(G.mask.name) + '</span> ' + (G.masks.length ? G.masks.map(m => '<b data-glance="@' + esc(m.handle) + '">' + icon('check') + esc(m.name) + '</b>').join(' ') : '<small class="dim">' + Hx('SayNothing', "Nothing") + '</small>') + '</span>' : '')
           + G.lists.map(l => '<span class="ubo"><span data-glance="@' + esc(l.handle) + '">' + esc(l.name) + '</span> ' + (l.count ? '<b>' + n(l.count) + '</b>' : '<small class="dim">' + Hx('SayNone', "None") + '</small>') + '</span>').join('') + '</p>' : '')
-      + (B.auto ? '<p class="hint">' + Hx('SayReferenceInANoteAndTheRulesAboveChooseWhichO4u72', "Reference {}@{}{} in {a note} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '') + '</section>';
+      + (B.auto ? '<p class="hint">' + Hx('SayReferenceInAnIntentAndTheRulesAboveChooseWhi40o6', "Reference {}@{}{} in {an intent} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '') + '</section>';
 
     const profOf = h => ed && ed.ok !== false && ed.profile && h ? (ed.profile.profiles || []).find(x => String(x.handle).toLowerCase() === String(h).toLowerCase()) || null : null;
-    const PH = B && ed && ed.user ? profOf(B.profile.handle) : null, PG = PH && G && G.profile ? profOf(G.profile.handle) : null;
+    const PH = B && ed && ed.entity ? profOf(B.profile.handle) : null, PG = PH && G && G.profile ? profOf(G.profile.handle) : null;
     const part = (p, pict, top) => '<section class="uhar aiset"><h2 class="sec"><span data-glance="@' + esc(p.handle) + '">' + coverIcon(p.cover, pict) + ' ' + esc(p.name) + '</span></h2>'
       + (p.about ? '<p class="aisay dim">' + esc(p.about) + '</p>' : '') + (top || '') + '<div class="dps">' + p.fields.map(dpField).join('') + '</div></section>';
     const told = ME ? '<p class="utold"><a class="u" href="' + ctxAt('@' + ME.handle) + '">' + pic('Context', 'list-ul') + ' ' + Hx('SayWhatGoesWithEveryQuestionOfYours', "What goes with every question of yours") + '</a></p>' : '';
-    const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInANoteAndTheRulesAboveChooseWhichO4u72', "Reference {}@{}{} in {a note} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
-    /* AI Features (apps/3895805.js). The list, each feature and what it says are the ledger's (@AIFeatures and the users under
+    const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAnIntentAndTheRulesAboveChooseWhi40o6', "Reference {}@{}{} in {an intent} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
+    /* AI Features (apps/3895805.js). The list, each feature and what it says are the ledger's (@AIFeatures and the entities under
        it). A tick is the feature on, and none is until its member ticks it; beside it, who does it: @Auto, which chooses the
        lowest cost of their models that is good enough, their Default AI, an AI app they connected, or one of its models. Under
        it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken to cost.
@@ -138,7 +138,7 @@
         + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
             + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'
           : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
-    // Default AI (apps/3895805.js): who answers a post that references it and does the features given to nobody else. The AI app
+    // Default AI (apps/3895805.js): who answers an intent that references it and does the features given to nobody else. The AI app
     // connected first until another is chosen here, or in Connectors: the same setting
     const D = F && F.default && F.connected ? F.default : null;
     const dfltRow = !D ? '' : '<div class="aif aidf" id="defaultai"><span class="aifon"><span data-glance="@' + esc(D.handle) + '">' + coverIcon(D.cover, 'star') + '<b>' + esc(D.name) + '</b></span></span>'
@@ -151,10 +151,10 @@
         + (F.list.about ? '<p class="aisay dim">' + esc(F.list.about) + '</p>' : '')
         + (F.connected ? '' : '<p class="hint">' + Hx('SayNoneOfTheseIsOnYetConnectAnAIModelWithYourOw3wau', "None of these is on yet: connect {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
         + '<div class="aifs">' + dfltRow + F.features.map(featRow).join('') + '</div></section>';
-    if (PH) { aisetUser = ed.user; ready = aisetReady; }
-    else if (featPart && ME) { aisetUser = { id: ME.id, handle: ME.handle }; ready = aisetReady; }      // where the profiles cannot be read, the AI features are still the member's to set
+    if (PH) { aisetEntity = ed.entity; ready = aisetReady; }
+    else if (featPart && ME) { aisetEntity = { id: ME.id, handle: ME.handle }; ready = aisetReady; }      // where the profiles cannot be read, the AI features are still the member's to set
     const saveBar = '<div class="aisave"><span class="aisaid dim" role="status" aria-live="polite"></span><button class="btn" type="submit" disabled>' + pic('ApplyChanges', 'check') + '<span>' + esc(W('ApplyChanges')) + '</span></button></div>';
-    const harness = !PH ? summary + (featPart && ME ? '<form class="aisets" data-aiset="' + esc(ME.id) + '" novalidate>' + featPart + saveBar + '</form>' : '') : '<form class="aisets" data-aiset="' + esc(ed.user.id) + '" novalidate>'
+    const harness = !PH ? summary + (featPart && ME ? '<form class="aisets" data-aiset="' + esc(ME.id) + '" novalidate>' + featPart + saveBar + '</form>' : '') : '<form class="aisets" data-aiset="' + esc(ed.entity.id) + '" novalidate>'
         + part(PH, 'gauge-high', budgetBars) + featPart + (PG ? part(PG, 'shield') : '')
         + saveBar + '</form>'
       + (told || autoHint ? '<section class="uhar">' + told + autoHint + '</section>' : '');
@@ -191,8 +191,8 @@
     const why = a => [a.auto ? [W('Auto'), a.auto] : null, a.fell ? [W('AIFallback'), a.fell] : null, a.batch ? [(word('Batch') || {}).name || 'Batch', a.batch] : null, a.team ? [W('AITeam'), a.team] : null, a.flow ? [W('AIWorkflow'), a.flow] : null, a.over ? [W('AIBudgetSpent'), a.over] : null,
       a.told ? [W('Context'), a.told] : null].filter(Boolean);
     const each = !TR.answers.length ? '' : '<h2 class="sec"><span>' + Hx('SayEachAnswer', "Each answer") + '</span><small class="dim">' + Hx('SayTheLatest5304', "the latest {}", n(TR.answers.length)) + '</small></h2><ul class="utr">'
-      + TR.answers.map(a => '<li><div class="utr1"><button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-aibest="' + esc(a.post) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + pic('BestAnswer', 'check') + '</button>'
-          + '<a class="utq" href="/' + esc(a.post) + '">' + (a.question ? '#' + esc(a.question) : '#' + esc(a.post)) + '</a><span class="utm">' + (a.version.handle ? '<a href="/@' + esc(a.version.handle) + '" data-glance="@' + esc(a.version.handle) + '">' + esc(a.version.name) + '</a>' : '') + '</span><time class="dim">' + esc(when(a.at)) + '</time></div>'
+      + TR.answers.map(a => '<li><div class="utr1"><button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-aibest="' + esc(a.intent) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + pic('BestAnswer', 'check') + '</button>'
+          + '<a class="utq" href="/' + esc(a.intent) + '">' + (a.question ? '#' + esc(a.question) : '#' + esc(a.intent)) + '</a><span class="utm">' + (a.version.handle ? '<a href="/@' + esc(a.version.handle) + '" data-glance="@' + esc(a.version.handle) + '">' + esc(a.version.name) + '</a>' : '') + '</span><time class="dim">' + esc(when(a.at)) + '</time></div>'
         + '<div class="utr2">' + [a.seconds ? sec1(a.seconds) : '', (a.input || a.output) ? Hx('SayInOut2jj3', "{} in, {} out", num(a.input || 0), num(a.output || 0)) : '', a.cached ? Hx('SayCached1njm', "{} cached", num(a.cached)) : '', a.runs ? (a.runs === 1 ? Hx('Say1CodeRun0uoi', "1 code run") : Hx('SayCodeRuns2a3r', "{} code runs", n(a.runs))) : '', a.rounds ? Hx('SayRounds6clm', "{} rounds", n(a.rounds)) : '', a.searches ? Hx('SaySearches51hh', "{} searches", n(a.searches)) : '',
             ...r.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => cash(a.cost[c.cost]))].filter(Boolean).map(x => '<span>' + x + '</span>').join('')
             + (a.asker ? '<span>' + Hx('SayAskedBy2dox', "asked by {}", '<a href="/@' + esc(a.asker.handle) + '" data-glance="@' + esc(a.asker.handle) + '">' + esc(a.asker.name) + '</a>') + '</span>' : '')
@@ -206,7 +206,7 @@
     // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
     const whole = !on || on.kind === 'all', span = on && on.since && on.until ? Math.round((new Date(on.until + 'T12:00:00') - new Date(on.since + 'T12:00:00')) / 86400000) + 1 : 0, byDay = !whole && span > 1 && span <= 92;
     return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>' + harness + picker
-      + (!t.answers ? (whole ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIModelWithYourOwnKeyReferenceItInA9ohr', "Connect {an AI model} with your own key, reference it in {a note}, and what its answer took is counted here."))
+      + (!t.answers ? (whole ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIModelWithYourOwnKeyReferenceItInA51tc', "Connect {an AI model} with your own key, reference it in {an intent}, and what its answer took is counted here."))
           : empty(Tx('SayNoAIAnswersInThisTime9cc7', "No AI answers in this time"), Tx('SayNothingYourKeysPaidForWasWrittenInThisStretc4ct3', "Nothing your keys paid for was written in this stretch of time. Choose a longer one above.")))
       : '<div class="utiles">' + tile(Tx('SayAnswers', "Answers"), n(t.answers)) + tile(W('InputTokens'), num(t.input)) + (t.cached ? tile(W('CachedInputTokens'), num(t.cached)) : '') + tile(W('OutputTokens'), num(t.output))
           + (t.images ? tile(W('ImagesMade'), n(t.images)) : '') + (t.seconds ? tile(W('VideoSeconds'), secs(t.seconds)) : '')
@@ -219,5 +219,5 @@
         + (byDay ? '<h2 class="sec"><span>' + Hx('SayByDay', "By day") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayDay', "Day")) + '<tbody>' + (r.days || []).map(d => '<tr><th scope="row">' + esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</th>' + cells(d) + '</tr>').join('') + '</tbody></table></div>'
           : whole || span > 92 ? '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>' : '')
         + each + lost
-        + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnNoteWhatItTookItRefer2gx6', "Every answer says on its own {note} what it took: it references {}{@InputTokens}{} and {}{@OutputTokens}{} with the counts its provider reported, {}{@ImagesMade}{} and {}{@VideoSeconds}{} for the pictures and video it made, and a cost {source} in the currency its {models} are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}{@InputPrice}{}, {}{@OutputPrice}{}, {}{@ImagePrice}{} and {}{@VideoPrice}{}. What was read from a maker's cache, and an answer that came through {a batch}, are priced as the maker prices them where the {ledger} holds those prices. Your provider's bill is the final word: taxes, and a price the {ledger} does not hold, can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
+        + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnIntentWhatItTookItRef4i67', "Every answer says on its own {intent} what it took: it references {}{@InputTokens}{} and {}{@OutputTokens}{} with the counts its provider reported, {}{@ImagesMade}{} and {}{@VideoSeconds}{} for the pictures and video it made, and a cost {entity} in the currency its {models} are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}{@InputPrice}{}, {}{@OutputPrice}{}, {}{@ImagePrice}{} and {}{@VideoPrice}{}. What was read from a maker's cache, and an answer that came through {a batch}, are priced as the maker prices them where the {ledger} holds those prices. Your provider's bill is the final word: taxes, and a price the {ledger} does not hold, can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
   };

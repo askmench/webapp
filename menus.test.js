@@ -32,15 +32,15 @@ test('every key the page asks a menu of names for is a key of that menu, and a m
   assert.deepStrictEqual([...wrong], []);
 });
 
-// a stand-in for the ledger: the users it holds by the handle each was born with, and what the one read of the trees answers
+// a stand-in for the ledger: the entities it holds by the handle each was born with, and what the one read of the trees answers
 const ledger = ({ ids, rows = [], held = [] }) => { const asked = [], w = {};
-  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.users WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
+  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.entities WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
   return { q, asked, get args() { return w.args; }, opt: { idsOf: async (run, handles) => Object.fromEntries(handles.filter(h => ids[h]).map(h => [h, ids[h]])), include: 4230, order: a => a + '.num' } }; };
 const R = (id, depth, pos, path, above, handle, name) => ({ id, depth, pos, path, above, handle, name, cover: 'far fa-star', about: 'About ' + name });
 
-test('the ledger\'s answer is put together in its own order, and a user placed since is an entry with no key', async () => {
+test('the ledger\'s answer is put together in its own order, and an entity placed since is an entry with no key', async () => {
   const ids = { newnotemenu: 10, newnoteadd: 11, newnotereply: 12, newnotewho: 13, posttype: 4737, newnotepublic: 20 };
-  const l = ledger({ ids, rows: [R(10, 0, 0, '10', '', 'NewNoteMenu', 'New Note Menu'),
+  const l = ledger({ ids, rows: [R(10, 0, 0, '10', '', 'NewNoteMenu', 'New Menu'),
     R(13, 1, 1, '10.1', '10', 'WhoReads', 'Readers'), R(12, 1, 2, '10.2', '10', 'NewNoteReply', 'Answer'), R(11, 1, 3, '10.3', '10', 'NewNoteAdd', 'Add'),      // re-sorted and renamed on the ledger
     R(20, 2, 1, '10.1.1', '10.1', 'NewNotePublic', 'Everyone'), R(4737, 2, 1, '10.2.1', '10.2', 'FormBuilder', 'Human Replies'), R(999, 2, 2, '10.2.2', '10.2', 'Surveys', 'Surveys')] });
   const t = (await menus.tree(l.q, l.opt)).newnotemenu;
@@ -52,9 +52,9 @@ test('the ledger\'s answer is put together in its own order, and a user placed s
   assert.strictEqual(t.kids[0].kids[0].about, 'About Everyone');
   assert.strictEqual(l.asked.filter(s => /WITH RECURSIVE/.test(s)).length, 1, 'the trees are read in one question');
   const sql = l.asked.find(s => /WITH RECURSIVE/.test(s));
-  assert.ok(/l\.type = \$2 AND l\.post_in IS NULL AND l\.post_out IS NULL/.test(sql) && sql.includes('ORDER BY ' + require('./ledgerorder').UNDER('l')), 'the entries are not the users placed under it, in the ledger\'s order');
+  assert.ok(/l\.type = \$2 AND l\.intent_in IS NULL AND l\.intent_out IS NULL/.test(sql) && sql.includes('ORDER BY ' + require('./ledgerorder').UNDER('l')), 'the entries are not the entities placed under it, in the ledger\'s order');
   assert.ok(/t\.own OR \(t\.upown AND NOT \(t\.id = ANY\(\$3::bigint\[\]\)\)\)/.test(sql) && /t\.depth < 3/.test(sql) && /LIMIT 60/.test(sql), 'a long list of the ledger is walked into, or the read has no end');
-  assert.deepStrictEqual(l.asked.find(x => /WITH RECURSIVE/.test(x)) && l.args[3].slice().sort(), [10, 11, 12, 13, 20], 'the users this file wrote are not told to the read');
+  assert.deepStrictEqual(l.asked.find(x => /WITH RECURSIVE/.test(x)) && l.args[3].slice().sort(), [10, 11, 12, 13, 20], 'the entities this file wrote are not told to the read');
 });
 
 test('the ledger\'s answer says each choice\'s key, whatever it is called today and wherever it stands; one placed since has none', async () => {
@@ -89,7 +89,7 @@ test('the page reads the choices of a menu with their keys, in the ledger\'s ord
 });
 
 const at = (k, name, kids = []) => ({ k, id: 1, handle: k, name, cover: '', about: '', kids });
-const BAR = () => ({ newnotemenu: at('newnotemenu', 'New Note Menu', [at('newnoteadd', 'Add'), at('newnotereply', 'Reply', [at('posttype', 'Human Replies'), at('newnoteaireplies', 'AI Replies', [at('aiapps', 'AI Apps')])]), at('newnotewho', 'Who can read this note', [at('newnotepublic', 'Public')])]) });
+const BAR = () => ({ newnotemenu: at('newnotemenu', 'New Menu', [at('newnoteadd', 'Add'), at('newnotereply', 'Reply', [at('posttype', 'Human Replies'), at('newnoteaireplies', 'AI Replies', [at('aiapps', 'AI Apps')])]), at('newnotewho', 'Who can read this intent', [at('newnotepublic', 'Public')])]) });
 test('the page finds an entry by the handle it was born with, and what stands under it in the ledger\'s order', () => {
   const r = reader({ tree: BAR() });
   assert.deepStrictEqual(r.menuKids('NewNoteMenu').map(e => e.k), ['newnoteadd', 'newnotereply', 'newnotewho']);
@@ -101,7 +101,7 @@ test('the page finds an entry by the handle it was born with, and what stands un
 test('when the ledger is read again the page reads the trees again, and a page with no trees draws none', () => {
   const r = reader({ tree: BAR() }), again = BAR();
   again.newnotemenu.kids.reverse(); again.newnotemenu.kids[0].name = 'Readers';
-  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Who can read this note');
+  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Who can read this intent');
   r.set({ tree: again });
   assert.deepStrictEqual(r.menuKids('NewNoteMenu').map(e => e.k), ['newnotewho', 'newnotereply', 'newnoteadd']);
   assert.strictEqual(r.menuNode('NewNoteWho').name, 'Readers');

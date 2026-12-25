@@ -26,7 +26,7 @@
 //   DELETE /v2/invoicing/invoices/{id}                 a draft that was never sent
 //   live: https://api-m.paypal.com        sandbox: https://api-m.sandbox.paypal.com
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 

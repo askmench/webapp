@@ -32,4 +32,13 @@ async function keep(pool, log = () => {}) {
     return done;
   } finally { await q('SELECT pg_advisory_unlock(64168)').catch(() => {}); await q('RESET statement_timeout').catch(() => {}); client.release(); }
 }
-module.exports = { keep, parts };
+// The schema under a postfix: every object it makes in the schema `mench`, and every mention of one, takes the postfix; an index is named
+// beside its table, so its name takes it too. The schema itself is there already.
+/** @param {string} sql @param {string} postfix @param {string} [schema] what says which objects there are */
+function under(sql, postfix, schema = fs.readFileSync(SCHEMA, 'utf8')) {
+  const made = new Set([...schema.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|SEQUENCE|FUNCTION|VIEW)\s+mench\.([a-z_0-9]+)/gi)].map(m => m[1]));
+  return sql.replace(/^CREATE SCHEMA mench;\s*$/m, '')
+    .replace(/\bmench\.([a-z_0-9]+)\b/g, (m, name) => made.has(name) ? 'mench.' + name + '_' + postfix : m)
+    .replace(/\b(CREATE\s+(?:UNIQUE\s+)?INDEX\s+)([a-z_0-9]+)(\s+ON\s+mench\.)/gi, (m, a, name, b) => a + name + '_' + postfix + b);
+}
+module.exports = { keep, parts, under, SCHEMA };

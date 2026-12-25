@@ -5,7 +5,7 @@
   let vaultRows = [];
   const vHost = u => String(u || '').replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
   const vRow = x => '<li data-vid="' + esc(x.id) + '" data-vsay="' + esc((x.title + ' ' + x.username + ' ' + x.url).toLowerCase()) + '"><span class="vmain"><b>' + esc(x.title) + '</b><span class="dim">' + esc([x.username, vHost(x.url)].filter(Boolean).join(' · ')) + '</span><code class="vsecret" hidden></code></span>'
-    + (x.username ? '<button type="button" class="btn small line" data-vcopyuser>' + Hx('SayCopySource', "Copy {source}") + '</button>' : '')
+    + (x.username ? '<button type="button" class="btn small line" data-vcopyname>' + Hx('SayCopyUserName', "Copy user name") + '</button>' : '')
     + (x.password ? '<button type="button" class="btn small line" data-vcopy>' + Hx('SayCopyPassword', "Copy password") + '</button><button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : x.notes ? '<button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : '')
     + '<button type="button" class="tdots" data-vdrop aria-label="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '" title="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '">' + icon('times') + '</button></li>';
   const vaultPaint = r => { vaultRows = r.rows; const l = $('vlist'), h = document.querySelector('[data-vtotal]'); if (h) h.textContent = n(r.total); menuNums(true);      // the number beside Credentials in the menu follows at once
@@ -57,7 +57,7 @@
     const li = e.target.closest('#vlist li[data-vid]'); if (!li) return;
     const x = vaultRows.find(v => v.id === li.dataset.vid); if (!x) return;
     const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); toast(said); } catch (err) { toast(Tx('SayTheClipboardIsClosedToThisPageUseShow4xb9', "The clipboard is closed to this page: use {[Show]}")); } };
-    if (e.target.closest('[data-vcopyuser]')) return copy(x.username, Tx('SayUserNameCopied', "User name copied"));
+    if (e.target.closest('[data-vcopyname]')) return copy(x.username, Tx('SayUserNameCopied', "User name copied"));
     if (e.target.closest('[data-vcopy]')) { const r = await vaultSend({ reveal: x.id }); if (r) copy(r.password, Tx('SayPasswordCopied', "Password copied")); return; }
     if (e.target.closest('[data-vshow]')) { const box = li.querySelector('.vsecret'), b = e.target.closest('[data-vshow]');
       if (!box.hidden) { box.hidden = true; box.textContent = ''; b.textContent = Tx('SayShow', "Show"); return; }

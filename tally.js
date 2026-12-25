@@ -29,7 +29,7 @@ function costOf(p, u) {
 const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
 
 /** The lines an answer ends with: what it took (tokens, pictures, seconds of video, searches) and, for each currency its parts are
-    priced in, what that cost: one total per answer. f: the sources each is written as (ai.js, fields)
+    priced in, what that cost: one total per answer. f: the entities each is written as (ai.js, fields)
     @param {any} f @param {{ used: any, price: any }} text @param {{ kind: string, use: any, price: any }[]} media @returns {string[]} */
 function tally(f, text, media) {
   /** @type {string[]} */ const out = [];

@@ -1,12 +1,12 @@
 // App 7256 on mench.com: Search (@Search).
-// What a search finds: sources and notes by their words, the values on their links, and what a member's connections brought in.
+// What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
-  homeFeed, isAdmin, pms, pool, portfolio, present, privateFields, privateValues, q, quietUsers, slowPool, social }) => {
-  // How deep the search page reads, people and posts: a reader who scrolls this far is asked to narrow the search instead
+  homeFeed, isAdmin, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
+  // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
   const SEARCH_DEEP = { u: 400, p: 900 };
   // What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
   // what it has not shown yet. A page reads more than the one before, so a result can rank higher on it than it did; with this
@@ -21,30 +21,30 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     return { sid: id, ...made };
   }
   // What the guide to searching says besides its own words: the names of the marks that narrow a search, as the ledger
-  // names them, and a post of this site to try them on. Nothing is counted for it, so it is light.
+  // names them, and an intent of this site to try them on. Nothing is counted for it, so it is light.
   async function searchGuide(site) {
     const t = await pub.types(q), marks = {};
     for (const k of t.kinds) for (const x of k.types) { const m = x.prefix === null ? '' : x.prefix + x.sign; if (m) marks[m] = x.name; }
-    let post = '';
-    try { const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited); if (lead) post = lead.hashtag; } catch (e) { console.error('[search] ' + e.message); }
-    return { ok: true, marks, post };
+    let intent = '';
+    try { const lead = (await homeFeed(site)).intents.find(p => p.counts.next > 0 && !p.limited); if (lead) intent = lead.hashtag; } catch (e) { console.error('[search] ' + e.message); }
+    return { ok: true, marks, intent };
   }
-  // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.
+  // Search people and intents with PostgreSQL's own text indexes; nothing outside the database is asked.
   // Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and
   // titles, the words in the text. Every word typed may be the start of a longer one. "@" in front looks at people only, "#" at
-  // posts only, and a number finds the user or the post with that id. When almost nothing is found, names spelled nearly the
-  // same are offered (pg_trgm, where the database has it). Posts: candidates are chosen first and checked for access after.
-  // Search. Words find what holds them all. Beyond words, a search is narrowed the way a post is limited:
+  // intents only, and a number finds the entity or the intent with that id. When almost nothing is found, names spelled nearly the
+  // same are offered (pg_trgm, where the database has it). Intents: candidates are chosen first and checked for access after.
+  // Search. Words find what holds them all. Beyond words, a search is narrowed the way an intent is limited:
   //   "two words"   the words exactly as written, side by side
   //   -word         nothing that holds this word (or -"these words")
-  //   @… or #…      at the very start: people only, or posts only
-  //   :@name ;@name ,@name .@name    only what belongs to all of these users, to any of them, to none of them, not to all of them
-  //   :#name ;#name ,#name .#name    the same, by posts
+  //   @… or #…      at the very start: people only, or intents only
+  //   :@name ;@name ,@name .@name    only what belongs to all of these entities, to any of them, to none of them, not to all of them
+  //   :#name ;#name ,#name .#name    the same, by intents
   // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the Viewed ones
-  // for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the posts that reference
-  // it or were written by it or by the people under it. What belongs to a post: the posts joined to it (it leads to them, or they
+  // for intents), under the names the ledger gives them. What belongs to an entity: the people under it, and the intents that reference
+  // it or were written by it or by the people under it. What belongs to an intent: the intents joined to it (it leads to them, or they
   // reply to it or reference it), and, for its author and administrators, the people who viewed it. from (the search page only):
-  // how many people and posts it shows already, to read the next ones. 'done' leaves that kind out.
+  // how many people and intents it shows already, to read the next ones. 'done' leaves that kind out.
   async function search(site, text, me, full, from = {}) {
     const raw = String(text || '').trim().slice(0, 240);
     const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
@@ -54,10 +54,10 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const clock = { t0: Date.now(), at: Date.now(), parts: [] }, lap = what => { const t = Date.now(); clock.parts.push(what + ' ' + (t - clock.at)); clock.at = t; };
     const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
     const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
-    let only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
-    if (uDone) only = only === 'users' ? 'none' : 'posts';
-    if (pDone) only = only === 'posts' || only === 'none' ? 'none' : 'users';
-    const noU = only === 'posts' || only === 'none', noP = only === 'users' || only === 'none';
+    let only = raw[0] === '@' ? 'entities' : raw[0] === '#' ? 'intents' : '';
+    if (uDone) only = only === 'entities' ? 'none' : 'intents';
+    if (pDone) only = only === 'intents' || only === 'none' ? 'none' : 'entities';
+    const noU = only === 'intents' || only === 'none', noP = only === 'entities' || only === 'none';
     // what was typed, taken apart
     const rest = [], marks = [], phrases = [], minus = [];
     let left = raw.replace(/^[@#]\s*/, '');
@@ -68,12 +68,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (m) marks.push({ mark: m[1], sign: m[2], name: m[3] }); else if (no) minus.push(no[1].toLowerCase()); else rest.push(tok);
     }
     const s = rest.join(' ').toLowerCase().trim(), words = ((s + ' ' + phrases.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
-    const out = { q: raw, users: [], posts: [], fuzzy: false };
-    // the users and posts the restrictors name, and what each restrictor is called on the ledger
+    const out = { q: raw, entities: [], intents: [], fuzzy: false };
+    // the entities and intents the restrictors name, and what each restrictor is called on the ledger
     const tt = await pub.types(q), named = [];
     if (marks.length) {
-      const us = await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = ANY($1)`, [marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase())]);
-      const ps = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase())]);
+      const us = await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = ANY($1)`, [marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase())]);
+      const ps = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase())]);
       for (const x of marks) {
         const hit = x.sign === '@' ? us.find(u => u.handle.toLowerCase() === x.name.toLowerCase()) : ps.find(p0 => p0.hashtag.toLowerCase() === x.name.toLowerCase());
         const type = (x.sign === '@' ? tt.ref['@'] : tt.ref['#']).get(x.mark);
@@ -84,16 +84,16 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (named.some(x => !x.id || !x.type)) return out;        // a restrictor that names nothing narrows to nothing
     if (!words.length && !named.length) return out;
     if (!named.length && !phrases.length && (s.length < 2 && !/^\d+$/.test(s))) return out;
-    // The narrowing, written once for a user row (u) and once for a post row (p), and added to every query below.
+    // The narrowing, written once for an entity row (u) and once for an intent row (p), and added to every query below.
     // Ids are numbers read from the ledger just above; words the reader typed go in as parameters.
     const follow = (await followTypes(admin)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
-    // each is a list read once (the people under a user, the posts that reference it, the posts joined to a post), not a look-up for every row
-    const under = x => `(SELECT m.user_out FROM mench.links m WHERE m.user_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL)`;
+    // each is a list read once (the people under an entity, the intents that reference it, the intents joined to an intent), not a look-up for every row
+    const under = x => `(SELECT m.entity_out FROM mench.links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
     const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
-        : (admin || (mine && x.owner === mine) ? `u.id IN (SELECT v.user_in FROM mench.links v WHERE v.post_in = ${x.id} AND v.user_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed a post is its author's to know
-      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ${x.id} AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL))`
-        : `(p.id = ${x.id} OR p.id IN (SELECT j.post_out FROM mench.links j WHERE j.post_in = ${x.id} AND j.post_out IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL)
-            OR p.id IN (SELECT j.post_in FROM mench.links j WHERE j.post_out = ${x.id} AND j.post_in IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL))` };
+        : (admin || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
+      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
+        : `(p.id = ${x.id} OR p.id IN (SELECT j.intent_out FROM mench.links j WHERE j.intent_in = ${x.id} AND j.intent_out IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL)
+            OR p.id IN (SELECT j.intent_in FROM mench.links j WHERE j.intent_out = ${x.id} AND j.intent_in IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL))` };
     const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
     const likeAny = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
     const narrow = (k, at, loose = false) => {                // k: 'u' or 'p'; at: the number of the next free parameter; loose: found by a value, which holds the quoted words itself
@@ -108,26 +108,26 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.intents c WHERE c.creator = u.id) AS intents`;
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
-    const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+    const entities = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.entities u WHERE (${where})${n.sql}${quietEntities('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
-    const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
+    const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
       const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.posts p ON p.id = x.id`, [LIMITS, mine, admin, ...args, ...n.args]);
-      if (rows.length >= L) capped.p = true;                  // counted before the posts this reader may not open are left out
+      FROM (SELECT p.id, ${tier} AS tier FROM mench.intents p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, admin, ...args, ...n.args]);
+      if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
-      if (!noU) out.users = await users('true', '50', 'posts DESC, u.id', nU + 6, []);
-      if (!noP) out.posts = await posts('true', '50', [], `${VIEWS} DESC, p.id DESC`);
+      if (!noU) out.entities = await entities('true', '50', 'intents DESC, u.id', nU + 6, []);
+      if (!noP) out.intents = await intents('true', '50', [], `${VIEWS} DESC, p.id DESC`);
     } else if (!searching.ready) {                            // the indexes are not there (yet): plain matching on names
       const any = '%' + pre;
-      if (!noU) out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
-      if (!noP) out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
+      if (!noU) out.entities = await entities(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'intents DESC, u.id', nU, [any]);
+      if (!noP) out.intents = await intents(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
     } else {
       lap('setup');
       // the values on links are read while the names are (they need nothing the names find): the two longest parts side by side
@@ -136,51 +136,51 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       const hitsSoon = byValues ? valueHits(vw, me, raw) : null;
       if (hitsSoon) hitsSoon.catch(() => {});                  // read below; a failure there is its own
       const [ua, ub, uc, pa, pb, pc] = await Promise.all([
-        noU || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
-          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, posts DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
-        noU ? [] : users(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'posts DESC, length(u.handle), u.id', nU + 6, [tq]),
-        noU || !long ? [] : users(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'posts DESC, u.id', 12, [tq]),
-        noP || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
-        noP ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
+        noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
+          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
+        noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, length(u.handle), u.id', nU + 6, [tq]),
+        noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, u.id', 12, [tq]),
+        noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
+        noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
+        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
       lap('names');
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
-      out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
+      out.entities = [...ua, ...ub, ...uc]; out.intents = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
       if (byValues) {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
         // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
         let hits = await hitsSoon, spread = null; lap('values');
         if (hits.length >= 600) { capped.u = true; capped.p = true; }      // valueHits reads 600 at most
-        if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
+        if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.intent_in ?? h.intent_out ?? 'u' + h.entity_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
         // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
         // then one that opens with it; then any other value, in the same order
         const E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
-        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.user_in)) ? [86, 89, 90][at] : [65, 75, 80][at]; };
-        const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
-        for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
+        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.entity_in)) ? [86, 89, 90][at] : [65, 75, 80][at]; };
+        const byEntity = new Map(), byIntent = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
+        for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.intent_in ?? h.intent_out; if (pid != null) keep(byIntent, String(pid), h); else if (h.entity_out != null) keep(byEntity, String(h.entity_out), h); }
         const [vu, vp] = await Promise.all([
-          noU || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
-          noP || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
+          noU || !byEntity.size ? [] : entities(`u.id = ANY($1::bigint[])`, '65', 'intents DESC, u.id', 60, [[...byEntity.keys()]], true),
+          noP || !byIntent.size ? [] : intents(`p.id = ANY($4::bigint[])`, '65', [[...byIntent.keys()]], undefined, 60, true)]);
         lap('valued');
-        const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
-        const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
-        const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
-        for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
-        for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
+        const fields = [...new Set(hits.map(h => Number(h.entity_in)).filter(Boolean))];
+        const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
+        const said = h => ({ field: fname.get(Number(h.entity_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
+        for (const r of vu) { const h = byEntity.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
+        for (const r of vp) { const h = byIntent.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         await importedNames(vu, me); lap('imported');
-        out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
-        out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
+        out.entities.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
+        out.intents.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
       }
-      if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
+      if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.entities.length + out.intents.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin, mine)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, admin, mine)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
-          noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
-        out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
-        out.users.push(...fu); out.posts.push(...fp);
+          noP ? [] : intents(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
+        out.fuzzy = fu.length + fp.length > 0 && out.entities.length + out.intents.length === 0;
+        out.entities.push(...fu); out.intents.push(...fp);
       }
     }
     // one row for each, in its best tier; within a tier the busiest and most viewed first
@@ -188,30 +188,30 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
     const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
-    const rankedU = best(out.users, r => Number(r.posts)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
+    const rankedU = best(out.entities, r => Number(r.intents)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
     if (served) for (const r of topU) served.u.add(String(r.id));
     lap('ranked');
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
     lap('named');
-    out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
+    out.entities = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], intents: Number(u.intents), matched: u.matched, opens: u.opens || undefined }));
     lap('people');
-    // the people's counts and the posts' cards, side by side
-    const countsSoon = full ? countsOf(out.users.map(u => u.id), admin) : null;
+    // the people's counts and the intents' cards, side by side
+    const countsSoon = full ? countsOf(out.entities.map(u => u.id), admin) : null;
     if (countsSoon) countsSoon.catch(() => {});
-    const rankedP = best(out.posts, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
+    const rankedP = best(out.intents, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
     if (served) for (const r of chosen) served.p.add(String(r.id));
     const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
     lap('counts');
     const cards = (await present(chosen, { embeds: full === 'page' ? 'else' : '' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
-    if (full) { const cs = await countsSoon; out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
+    if (full) { const cs = await countsSoon; out.entities = out.entities.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page an entity shows its counts, as an intent does
     lap('cards');
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
-    out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
+    out.intents = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
       snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) || (c.matched ? (c.matched.field ? c.matched.field + ': ' : '') + c.matched.value : '') }));
     // the apps whose name or handle holds every word: a third kind of result, which opens the app at its address
-    // (/handle). The same user is listed among the users too (@handle), for its profile.
+    // (/handle). The same entity is listed among the entities too (@handle), for its profile.
     const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
     out.apps = [];
     // on the search page: where the next page starts, and whether there is one. A kind ends when it has no more ranked past
@@ -224,8 +224,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       out.deepest = (!noU && served.u.size >= SEARCH_DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= SEARCH_DEEP.p && (rankedP.length > nP || capped.p));
     }
     if (!deep && !noU && appWords.length && !named.length) {
-      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.user_out)) : []);
-      const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
+      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.entity_out)) : []);
+      const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
       out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
         .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
         .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
@@ -242,11 +242,11 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
   // The values on links. Every word of three letters or more must be in one value, read through the index on the words inside
   // values (chains_value_like; a link's id is the id of the chain that wrote it, so only live links answer). Which values a
-  // reader may find is said just below. A value finds the post it is on, or else the user it was written to (a listing by its
-  // nickname, say); a post is shown only to whoever may open it (search's own check). Who finds what by a value:
+  // reader may find is said just below. A value finds the intent it is on, or else the entity it was written to (a listing by its
+  // nickname, say); an intent is shown only to whoever may open it (search's own check). Who finds what by a value:
   //   - a value any list shows: everyone, as before;
-  //   - a member's email or phone (the two contact fields): an administrator, for every user; anyone else, for themselves
-  //     and for the users they made, which is the authority over a user the rest of the code goes by;
+  //   - a member's email or phone (the two contact fields): an administrator, for every entity; anyone else, for themselves
+  //     and for the entities they made, which is the authority over an entity the rest of the code goes by;
   //   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
   //     connection; anyone else, for the connections they read in the space they are in, as before;
   //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
@@ -265,16 +265,16 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
     // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
     // $5 what nobody searches, $6 the contact fields, $7 an administrator, $8 the reader
-    const MAY = `l.type <> $1 AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.user_in, 0) = ANY($5::bigint[])) AND (l.user_out IS NOT NULL OR l.post_in IS NOT NULL OR l.post_out IS NOT NULL)
-          AND (NOT (coalesce(l.user_in, 0) = ANY($2::bigint[]))
-            OR (l.user_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
-            OR (l.user_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.user_out = $8 OR EXISTS (SELECT 1 FROM mench.users o WHERE o.id = l.user_out AND o.creator = $8))))))`;
+    const MAY = `l.type <> $1 AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
+          AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
+            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
+            OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, admin, mine];
-    const SHOWN = `l.user_in, l.user_out, l.post_in, l.post_out, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported, coalesce(l.user_in = ANY($6::bigint[]), false) AS contact`;
+    const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;
     // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
     // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
-    // does when a statement runs out of time. Else it would fail whole, and with it whatever asked: a post asked of 44
-    // models at once searches 44 times for what is around the post.
+    // does when a statement runs out of time. Else it would fail whole, and with it whatever asked: an intent asked of 44
+    // models at once searches 44 times for what is around the intent.
     let client = null;
     try { client = await (slowPool || pool).connect(); }
     catch (e) {
@@ -290,12 +290,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
           AND ${MAY}
         LIMIT 600`, [...args, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
       const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
-        WHERE l.user_in = ANY($9::bigint[]) AND l.value IS NOT NULL AND regexp_replace(l.value, '\\D', '', 'g') LIKE $10 AND ${MAY} LIMIT 200`, [...args, phones, '%' + digits + '%'])).rows;
+        WHERE l.entity_in = ANY($9::bigint[]) AND l.value IS NOT NULL AND regexp_replace(l.value, '\\D', '', 'g') LIKE $10 AND ${MAY} LIMIT 200`, [...args, phones, '%' + digits + '%'])).rows;
       await client.query('COMMIT');
       // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
       // and an email or a phone number written as some other value is not something to look people up by: it is found where
       // it is a contact this reader may search (above), or what a connection of theirs brought in, or by an administrator
-      const seen = new Set(), one = r => { const k = [r.user_in, r.user_out, r.post_in, r.post_out, r.value].join(':'); if (seen.has(k)) return false; seen.add(k); return true; };
+      const seen = new Set(), one = r => { const k = [r.entity_in, r.entity_out, r.intent_in, r.intent_out, r.value].join(':'); if (seen.has(k)) return false; seen.add(k); return true; };
       return [...byDigits, ...rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (admin || r.imported || r.contact || !(contactish(String(r.value || '').trim()) || holdsEmail(String(r.value || '')))))].filter(one);
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
@@ -303,7 +303,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       return [];
     } finally { client.release(); }
   }
-  const holdsEmail = v => /[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}/.test(v);      // an email anywhere in a longer value (an old list that kept one beside a note): not what a visitor looks people up by either
+  const holdsEmail = v => /[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}/.test(v);      // an email anywhere in a longer value (an old list that kept one beside an intent): not what a visitor looks people up by either
   const contactish = v => /^\S+@\S+\.\S+$/.test(v) || (/^\+?[\d\s().-]+$/.test(v) && (v.match(/\d/g) || []).length >= 9 && !/^\d{4}-\d{2}-\d{2}/.test(v));      // an email, or a phone number (not a date)
   function startsIn(value, w) {
     const low = value.toLowerCase(), L = /\p{L}/u, D = /\p{N}/u;
@@ -321,21 +321,21 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (!objs.length || !me) return;
     await privateFields();
     // an administrator signed in on the site reads every connection's; anyone else, the connections they read
-    const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE user_out = ANY($1::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
+    const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE entity_out = ANY($1::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
     const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
-    const links = await q(`SELECT user_in, user_out, value FROM mench.links WHERE user_out = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`,
+    const links = await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE entity_out = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`,
       [objs.map(r => Number(r.id)), [...titles, ...privateValues.kinds.keys()], keepers]);
     for (const r of objs) {
-      const its = links.filter(l => Number(l.user_out) === Number(r.id));
-      const t = titles.map(f => its.find(l => Number(l.user_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.user_in))).find(Boolean) || '';
+      const its = links.filter(l => Number(l.entity_out) === Number(r.id));
+      const t = titles.map(f => its.find(l => Number(l.entity_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.entity_in))).find(Boolean) || '';
       if (t) r.title = String(t.value).replace(/\s+/g, ' ').trim().slice(0, 120);
       r.opens = k === 'Listings' ? 'listing' : k === 'Reservations' ? 'booking' : PEOPLE_KINDS.includes(k) ? 'person' : '';
     }
   }
   // what the database offers a search, asked once at a start: the text indexes, and an extension that finds names spelled nearly the same (db/schema.sql)
   async function searchReady() {
-    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.posts_text_search') IS NOT NULL AS words, to_regclass('mench.users_name_like') IS NOT NULL AS near, to_regclass('mench.chains_value_like') IS NOT NULL AS vals,
+    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.intents_text_search') IS NOT NULL AS words, to_regclass('mench.entities_name_like') IS NOT NULL AS near, to_regclass('mench.chains_value_like') IS NOT NULL AS vals,
       (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
     Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
   }

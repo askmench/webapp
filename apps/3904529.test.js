@@ -65,7 +65,7 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     // a thread of drafts alone is nothing; one with no subject says so; mail from the mailbox to itself is its own
     assert.strictEqual(gmailOf.thread({ id: 't2', messages: [mail('d', 1, 'office@stays.test', 'x@y.co', 'draft', { labels: ['DRAFT'] })] }, 'office@stays.test'), null);
     assert.strictEqual(gmailOf.thread({ id: 't3', messages: [mail('n', 5, 'x@y.co', 'office@stays.test', 'hi', { subject: '' })] }, 'office@stays.test').title, '(no subject)');
-    assert.strictEqual(gmailOf.thread({ id: 't4', messages: [mail('s', 5, 'office@stays.test', 'office@stays.test', 'note to self')] }, 'office@stays.test').msgs[0].side, 'out');
+    assert.strictEqual(gmailOf.thread({ id: 't4', messages: [mail('s', 5, 'office@stays.test', 'office@stays.test', 'intent to self')] }, 'office@stays.test').msgs[0].side, 'out');
     assert.strictEqual(gmailOf.thread(null, 'office@stays.test'), null);
   });
 

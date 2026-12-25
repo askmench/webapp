@@ -1,10 +1,10 @@
-  /* ---------- a user's cover: typed, picked or sent ----------
-     The picture of a user is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
-     a user that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
-     emoji from the full set, a sample icon to learn the form from, and a photo, which is sent, becomes a user of its own
+  /* ---------- an entity's cover: typed, picked or sent ----------
+     The picture of an entity is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
+     an entity that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
+     emoji from the full set, a sample icon to learn the form from, and a photo, which is sent, becomes an entity of its own
      (or is found, if the ledger has that file already) and is referenced here as @thatUser. */
   const cvUrls = new Map();                                  // "@handle" → the picture it stands for, as far as this page has learned
-  const coverField = (id, u, pictures) => fl(id, W('usercover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
+  const coverField = (id, u, pictures) => fl(id, W('entitycover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
     + '<div class="cvset" data-for="' + id + '"><div class="cvtools">' + menuChoices('CoverKinds').filter(e => e.key !== 'upload' || (ME && SITE.uploads)).map(e => '<button type="button" class="btn line small" data-cv="' + e.key + '"' + (e.key === 'emoji' ? ' aria-expanded="false"' : '') + '>' + (e.key === 'upload' ? coverIcon(e.cover, 'image') + ' ' : '') + esc(e.name) + '</button>').join('')
     + (ME && SITE.uploads ? '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvfile>' : '') + '</div>'
     + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? Hx('SayOrTypeOneAnEmojiIconClassesAndTheHandleOfAPh8buu', "Or type one: an emoji, icon classes, @ and the {handle} of a photo, or the https address of an image.") : Hx('SayOrTypeOneAnEmojiIconClassesOrAndTheHandleOfA1bhg', "Or type one: an emoji, icon classes, or @ and the {handle} of a photo.")) + '</p><div class="cvemo" hidden></div></div>';
@@ -12,7 +12,7 @@
     const box = $(input.id + '_p'); if (!box) return;
     const v = input.value.trim(), name = ((input.form && input.form.elements.name) || {}).value || '?', low = v.toLowerCase();
     if (/^@[A-Za-z0-9]{1,55}$/.test(v)) {
-      if (!cvUrls.has(low)) { let r = null; try { r = await get('/api/glance?user=' + encodeURIComponent(v.slice(1))); } catch (e) { /* drawn as unknown */ } cvUrls.set(low, r && /^https:\/\//.test(r.cover || '') ? r.cover : ''); if (input.value.trim().toLowerCase() !== low) return; }
+      if (!cvUrls.has(low)) { let r = null; try { r = await get('/api/glance?entity=' + encodeURIComponent(v.slice(1))); } catch (e) { /* drawn as unknown */ } cvUrls.set(low, r && /^https:\/\//.test(r.cover || '') ? r.cover : ''); if (input.value.trim().toLowerCase() !== low) return; }
       box.innerHTML = avatar({ cover: cvUrls.get(low), name }); return;
     }
     box.innerHTML = avatar({ cover: v, name });
@@ -51,14 +51,14 @@
     const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
     if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
-    coverSet(input, '@' + r.handle, Hx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the {source} {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The {ledger} had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
+    coverSet(input, '@' + r.handle, Hx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheEntity6egq', "The photo is now the {entity} {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The {ledger} had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
   });
   document.addEventListener('input', e => {
     if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);
     if (e.target.matches('[data-cover]')) coverShow(e.target);
     if (e.target.name === 'name' && e.target.form) { const c = e.target.form.querySelector('[data-cover]'); if (c) coverShow(c); }
   });
-  /* A new user, a new space, a new member: the name is typed first. Moving on from it, the handle is made from it (one
+  /* A new entity, a new space, a new member: the name is typed first. Moving on from it, the handle is made from it (one
      nobody has, from the ledger) and a picture is suggested for it: the emoji whose name or words best match the name's
      words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
      description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
@@ -123,10 +123,10 @@
     clearTimeout(hWait); out.className = 'hsay'; out.textContent = '';
     if (!v || v.toLowerCase() === (box.dataset.was || '').toLowerCase()) return;
     hWait = setTimeout(async () => {
-      let r = null; try { r = await get('/api/names?kind=users&q=' + encodeURIComponent(v)); } catch (err) { return; }
+      let r = null; try { r = await get('/api/names?kind=entities&q=' + encodeURIComponent(v)); } catch (err) { return; }
       if (mine !== hTurn || !r) return;
-      out.className = 'hsay ' + (!r.valid ? 'no' : r.users.taken ? 'no' : 'yes');
-      out.textContent = !r.valid ? r.why : r.users.taken ? Tx('SayIsTaken0p99', "@{} is taken", r.users.taken.handle) + (r.users.taken.name ? Tx('SayBy8cx2', ", by {}", r.users.taken.name) : '') : Tx('SayIsAvailable4inf', "@{} is available", r.name);
+      out.className = 'hsay ' + (!r.valid ? 'no' : r.entities.taken ? 'no' : 'yes');
+      out.textContent = !r.valid ? r.why : r.entities.taken ? Tx('SayIsTaken0p99', "@{} is taken", r.entities.taken.handle) + (r.entities.taken.name ? Tx('SayBy8cx2', ", by {}", r.entities.taken.name) : '') : Tx('SayIsAvailable4inf', "@{} is available", r.name);
     }, 140);
   });
   document.addEventListener('submit', async e => {
@@ -144,8 +144,8 @@
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close(); toast(Tx('SayNewSpace', "New {space}"), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }
-      if (kind === 'newuser') {
-        const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null,
+      if (kind === 'newentity') {
+        const r = await post('/api/manage/entity', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null,
           copyOf: form.dataset.copyof || undefined });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close();
@@ -154,39 +154,39 @@
           toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} {links}", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, {private values})", n(left)) : ''));
           return go('/@' + r.handle);
         }
-        render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
+        render(); toast(W('NewEntity'), '/@' + r.handle, '@' + r.handle); return;
       }
       if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); } return; }
       if (kind === 'report') {
-        const r = await post('/api/report', { post: form.dataset.post, user: form.dataset.user, reason: d.get('reason') });
+        const r = await post('/api/report', { intent: form.dataset.intent, entity: form.dataset.entity, reason: d.get('reason') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close();
         return toast(Tx('SayReportedToTheModerators23f5', "Reported {} to the moderators", r.reported));
       }
-      const body = kind === 'user' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
+      const body = kind === 'entity' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
           ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
-        : { confirm: d.get('confirm') || (kind === 'removeUser' || kind === 'removePost' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
-      const changed = kind === 'user' ? dpRead(form) : null;
+        : { confirm: d.get('confirm') || (kind === 'removeEntity' || kind === 'removeIntent' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
+      const changed = kind === 'entity' ? dpRead(form) : null;
       if (changed) body.profile = changed;
-      if (kind === 'user') { const also = await relPicked(form); if (!also) { btn.disabled = false; return sayIn(form, Tx('SayLookThroughWhatChangesWithItThenSaveAgain5kg4', "Look through what changes with it, then save again")); } if (also.length) body.also = also; }      // what takes its name from this one, or says it (page/related.js)
-      let r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
-        : '/api/manage/' + (kind === 'removeUser' ? 'user/' : 'post/') + form.dataset.id + '/remove', body);
+      if (kind === 'entity') { const also = await relPicked(form); if (!also) { btn.disabled = false; return sayIn(form, Tx('SayLookThroughWhatChangesWithItThenSaveAgain5kg4', "Look through what changes with it, then save again")); } if (also.length) body.also = also; }      // what takes its name from this one, or says it (page/related.js)
+      let r = await post(kind === 'entity' ? '/api/manage/entity/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
+        : '/api/manage/' + (kind === 'removeEntity' ? 'entity/' : 'intent/') + form.dataset.id + '/remove', body);
       if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off the ledger
         if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
-        r = await post('/api/manage/user/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
+        r = await post('/api/manage/entity/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
       }
       if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
       $('dlg').close();
       const [name, arg] = route();
-      if (kind === 'user') {
+      if (kind === 'entity') {
         toast(!r.chains ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
-        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.user || null; chrome(name); }
-        if (name === 'user' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
+        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.entity || null; chrome(name); }
+        if (name === 'entity' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
         return render();
       }
       toast(kind === 'unlink' ? W('Updated') : Tx('SayWasRemoved6f33', "{} was removed", r.name));
       // the page of what was just removed has nothing left to show: go back to where the reader came from, or home
-      if ((kind === 'removeUser' && name === 'user' && '@' + String(arg).toLowerCase() === String(r.name).toLowerCase()) || (kind === 'removePost' && name === 'post' && '#' + String(arg).toLowerCase() === String(r.name).toLowerCase())) return go(views.backHref || '/');
+      if ((kind === 'removeEntity' && name === 'entity' && '@' + String(arg).toLowerCase() === String(r.name).toLowerCase()) || (kind === 'removeIntent' && name === 'intent' && '#' + String(arg).toLowerCase() === String(r.name).toLowerCase())) return go(views.backHref || '/');
       render();
     } catch (err) { btn.disabled = false; sayIn(form, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });

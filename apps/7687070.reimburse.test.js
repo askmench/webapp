@@ -16,8 +16,8 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
   const wrote = [], asked = [];
   const q = async (sql, args) => {
     asked.push({ sql, args });
-    if (/SELECT handle FROM mench.users WHERE id = \$1/.test(sql)) return args[0] === 31 ? [{ handle: 'PayrollExpense' }] : [];
-    if (/FROM mench.users u WHERE lower\(u.handle\)/.test(sql)) { const f = files[String(args[0]).toLowerCase()]; return f && f.creator === args[3] && args[1] === 4260 ? [f] : []; }
+    if (/SELECT handle FROM mench.entities WHERE id = \$1/.test(sql)) return args[0] === 31 ? [{ handle: 'PayrollExpense' }] : [];
+    if (/FROM mench.entities u WHERE lower\(u.handle\)/.test(sql)) { const f = files[String(args[0]).toLowerCase()]; return f && f.creator === args[3] && args[1] === 4260 ? [f] : []; }
     if (/count\(\*\) AS n/.test(sql)) return [{ n: '3' }];
     return [];
   };
@@ -44,7 +44,7 @@ t('the spaces an expense can be for are the member\'s with a currency, and their
   assert.strictEqual(ps[0].currency.code, 'CAD');
   assert.ok(ps.currencies.has('usdollars'));
 });
-t('an expense is one post, written as the member: the amount, the currency, the listing, the receipt, limited to the space', async () => {
+t('an expense is one intent, written as the member: the amount, the currency, the listing, the receipt, limited to the space', async () => {
   const { a, wrote, seen } = app(), r = await a.add('site', ME, good);
   assert.deepStrictEqual(r, { ok: true, hashtag: 'Expense1', amount: 24.5, currency: 'CAD' });
   assert.strictEqual(wrote.length, 1);

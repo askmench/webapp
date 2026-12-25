@@ -1,7 +1,7 @@
 'use strict';
 /* Spaces: who is in one, and what that opens. The one rule, which every screen and every check goes by.
 
-     a space        a source placed under @Spaces (Spaces), or under @Space (the spaces Tasks made for itself, spaces like the others), or that a connection imports for. One can stand under another, five levels deep:
+     a space        an entity placed under @Spaces (Spaces), or under @Space (the spaces Tasks made for itself, spaces like the others), or that a connection imports for. One can stand under another, five levels deep:
                    a link of the type @SubSpace from the space above to the one under it
      in a space     placed under it by somebody who runs it. Asking to join is a link too, its value `join`: it opens nothing. On
                    a space that is also a site, thousands are placed by signing up there: in the space is who is said to be, by
@@ -12,26 +12,26 @@
                    administrator runs every space. A space with no administrator of its own is run by whoever made it, who can
                    step down (the value `member`) or leave (`out`) once somebody runs a space above it: no space is without one
 
-   Who reads a note kept to a space:
+   Who reads an intent kept to a space:
 
      whoever opens the space
      and whoever it speaks to: the people of the spaces under it, and on a site's space everyone who signed up there. Not where the
-                   note references @OnlyThisSpace or a kind of note placed under that source (a task, a skill)
+                   intent references @OnlyThisSpace or a kind of intent placed under that entity (a task, a skill)
      and no more than who runs the space, where it references a kind placed under @OnlyWhoRunsTheSpace (what payroll writes)
 
    The shape of the spaces (which there are, which stands under which, who is in each) is held in memory and read again whenever
    the ledger has moved, once a second at the most (pulse.js, the first pulse: it says who may read what). Where a reader is
-   placed is read from the ledger in the question itself, once for a question, however many notes it goes through: walked for every note, one count of a much named member's notes would run for up to an hour.
+   placed is read from the ledger in the question itself, once for a question, however many intents it goes through: walked for every intent, one count of a much named member's intents would run for up to an hour.
 
    What Mench is, in full: https://mench.com/about */
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const N = Number, IN = 4230, DEEPEST = 5;
-// The kinds of note placed under the two sources that say a note goes no further. The ledger's list is what counts; these
-// stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary note
+// The kinds of intent placed under the two entities that say an intent goes no further. The ledger's list is what counts; these
+// stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'] };
 const BORN = ['Workspaces', 'workspace', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'ArchivedTasks', ...Object.entries(KEEPS).flat(2)];
-const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
 
@@ -45,64 +45,64 @@ const use = given => { Object.assign(has, given); held = EMPTY; at = null; signe
 
 /* ---------- in SQL ---------- */
 // `x` is a space: a column, or an id. The database is handed the spaces, which are few: asked to look each one up it would take
-// a question about who reads thirty notes for one about millions of rows, and go through every note kept to anybody
+// a question about who reads thirty intents for one about millions of rows, and go through every intent kept to anybody
 const IS_SPACE = x => `${x} = ANY(${list(held.byId.keys())})`;
-// A site: the source a domain is served as, now or ever (one whose domain was taken away still holds everyone who signed up there)
-const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.user_in = ${N(has.domains)} AND sd.user_out = ${x} AND sd.value ~ '[.]')
-    OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.user_out = ${x} AND sc.user_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
-/* The sources a member is in, as SQL for a set of ids: the spaces, and any other source they are placed under. `w` is the member:
+// A site: the entity a domain is served as, now or ever (one whose domain was taken away still holds everyone who signed up there)
+const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.entity_in = ${N(has.domains)} AND sd.entity_out = ${x} AND sd.value ~ '[.]')
+    OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.entity_out = ${x} AND sc.entity_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
+/* The entities a member is in, as SQL for a set of ids: the spaces, and any other entity they are placed under. `w` is the member:
    an id, or the place of a parameter ('$2'). What somebody writes about themselves counts only on a space they made, or where a
    site administrator wrote it. */
 const NOT_IN = a => `coalesce(${a}.value, '') NOT IN ('join', 'out')`;      // asked to join, or left
-const PLACED = w => `SELECT gm.user_in AS id FROM mench.links gm WHERE gm.type = ${IN} AND gm.user_out = ${w} AND gm.user_in IS NOT NULL AND ${NOT_IN('gm')} AND ${BARE('gm')}
-    AND (gm.creator <> gm.user_out OR gm.creator = ANY(${list(has.admins)}) OR NOT ${IS_SPACE('gm.user_in')}${held.made.length ? ` OR gm.user_in IN (SELECT mt.id FROM (VALUES ${pairs(held.made)}) mt(id, who) WHERE mt.who = ${w})` : ''})`
-  + (held.sites.length ? ` AND (gm.user_in <> ALL(${list(held.sites)}) OR gm.value IN ('member', 'admin'))` : '')
+const PLACED = w => `SELECT gm.entity_in AS id FROM mench.links gm WHERE gm.type = ${IN} AND gm.entity_out = ${w} AND gm.entity_in IS NOT NULL AND ${NOT_IN('gm')} AND ${BARE('gm')}
+    AND (gm.creator <> gm.entity_out OR gm.creator = ANY(${list(has.admins)}) OR NOT ${IS_SPACE('gm.entity_in')}${held.made.length ? ` OR gm.entity_in IN (SELECT mt.id FROM (VALUES ${pairs(held.made)}) mt(id, who) WHERE mt.who = ${w})` : ''})`
+  + (held.sites.length ? ` AND (gm.entity_in <> ALL(${list(held.sites)}) OR gm.value IN ('member', 'admin'))` : '')
   + (held.makers.length ? ` UNION ALL SELECT mk.id FROM (VALUES ${pairs(held.makers)}) mk(id, who) WHERE mk.who = ${w}` : '');
 // what they open: those, and the spaces under them
 const OPENS = w => !held.down.length ? `(${PLACED(w)})` : `(WITH gd AS MATERIALIZED (${PLACED(w)}) SELECT id FROM gd UNION ALL SELECT gk.b FROM gd JOIN (VALUES ${pairs(held.down)}) gk(a, b) ON gk.a = gd.id)`;
-// the spaces a note of which speaks to them, though they do not open it: those above theirs, and the sites they signed up on
+// the spaces an intent of which speaks to them, though they do not open it: those above theirs, and the sites they signed up on
 const SPEAKS = w => [held.up.length && `SELECT gu.b FROM (${PLACED(w)}) gd JOIN (VALUES ${pairs(held.up)}) gu(a, b) ON gu.a = gd.id`,
-  held.sites.length && `SELECT gs.user_in FROM mench.links gs WHERE gs.type = ${IN} AND gs.user_out = ${w} AND gs.user_in = ANY(${list(held.sites)}) AND ${NOT_IN('gs')} AND ${BARE('gs')}`].filter(Boolean).join(' UNION ALL ');
-// what they run, as far as a note of payroll asks: a site administrator every space, anyone else the ones the picture says
+  held.sites.length && `SELECT gs.entity_in FROM mench.links gs WHERE gs.type = ${IN} AND gs.entity_out = ${w} AND gs.entity_in = ANY(${list(held.sites)}) AND ${NOT_IN('gs')} AND ${BARE('gs')}`].filter(Boolean).join(' UNION ALL ');
+// what they run, as far as an intent of payroll asks: a site administrator every space, anyone else the ones the picture says
 const RUNS = w => `(SELECT gn.b FROM (VALUES ${pairs(held.runs.length ? held.runs : [[0, 0]])}) gn(a, b) WHERE gn.a = ${w})`;
-const NAMES = (note, ids) => `EXISTS (SELECT 1 FROM mench.links gx WHERE gx.post_in = ${note}.id AND gx.user_in = ANY(${list(ids)}) AND gx.user_out IS NULL AND gx.post_out IS NULL)`;
-/* Whether the source in `col`, which the note `note` is kept to, lets the member `w` read it, as SQL for true or false. */
-const READS = (col, note, w) => {
-  const speaks = SPEAKS(w), no = [...held.kept, ...held.own], runs = held.own.length ? ` AND (NOT ${NAMES(note, held.own)} OR NOT ${IS_SPACE(col)} OR ${w} = ANY(${list(has.admins)}) OR ${col} IN ${RUNS(w)})` : '';
-  return `((${col} IN ${OPENS(w)}${runs})` + (speaks ? ` OR (${col} IN (${speaks})${no.length ? ` AND NOT ${NAMES(note, no)}` : ''})` : '') + ')'; };
+const NAMES = (intent, ids) => `EXISTS (SELECT 1 FROM mench.links gx WHERE gx.intent_in = ${intent}.id AND gx.entity_in = ANY(${list(ids)}) AND gx.entity_out IS NULL AND gx.intent_out IS NULL)`;
+/* Whether the entity in `col`, which the intent `intent` is kept to, lets the member `w` read it, as SQL for true or false. */
+const READS = (col, intent, w) => {
+  const speaks = SPEAKS(w), no = [...held.kept, ...held.own], runs = held.own.length ? ` AND (NOT ${NAMES(intent, held.own)} OR NOT ${IS_SPACE(col)} OR ${w} = ANY(${list(has.admins)}) OR ${col} IN ${RUNS(w)})` : '';
+  return `((${col} IN ${OPENS(w)}${runs})` + (speaks ? ` OR (${col} IN (${speaks})${no.length ? ` AND NOT ${NAMES(intent, no)}` : ''})` : '') + ')'; };
 
-/* What a reply to this note says beside its readers, where the note goes no further than its space, or than who runs it: the
-   reply is not the task or the payroll the note is, so by its limits alone it would speak to the spaces under. '@OnlyThisSpace',
+/* What a reply to this intent says beside its readers, where the intent goes no further than its space, or than who runs it: the
+   reply is not the task or the payroll the intent is, so by its limits alone it would speak to the spaces under. '@OnlyThisSpace',
    '@OnlyWhoRunsTheSpace', or '' (readers.js for what people write, ai.js for what an AI does). `run` asks the database. */
-async function stops(run, note) {
-  return !held.kept.length && !held.own.length ? '' : stopOf(await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [note]));
+async function stops(run, intent) {
+  return !held.kept.length && !held.own.length ? '' : stopOf(await run(`SELECT l.type, l.entity_in FROM mench.links l WHERE l.intent_in = $1 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [intent]));
 }
-// the same from what a note references, for one that is being written: [{ type, user_in }]
-const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.includes(N(r.user_in)));
-  return !refs.some(r => [27984, 43513].includes(N(r.type)) && p.byId.has(N(r.user_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : ''; };
+// the same from what an intent references, for one that is being written: [{ type, entity_in }]
+const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.includes(N(r.entity_in)));
+  return !refs.some(r => [27984, 43513].includes(N(r.type)) && p.byId.has(N(r.entity_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : ''; };
 
 /* ---------- the shape, held in memory ---------- */
 /* { byId: Map(id → a space), tops: the spaces under none, in their order, ... }. A space:
      { id, handle, name, cover, creator, site, closed, archived, place (its place on the list of spaces), up (the space above, 0),
        hung (the link that puts it there, and its number), kids: [ids, in order],
-       people: Map(member → 'admin' | 'member'), others: [sources placed in it that have no account], asking: [members who asked to join] } */
+       people: Map(member → 'admin' | 'member'), others: [entities placed in it that have no account], asking: [members who asked to join] } */
 async function read() {
   const { q } = has, ids = await has.idsOf(q, BORN), lists = [ids.workspaces, ids.workspace].map(N).filter(Boolean);
-  const listed = await q(`SELECT l.user_out AS id, l.num, l.id AS link FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.user_out IS NOT NULL AND ${BARE('l')}`, [lists]);
-  const for$ = ids.pmscompanyof ? await q(`SELECT DISTINCT k.num AS id FROM mench.links k WHERE k.user_in = $1 AND k.type = ${IN} AND k.num <> k.creator AND ${BARE('k')}`, [ids.pmscompanyof]) : [];
+  const listed = await q(`SELECT l.entity_out AS id, l.num, l.id AS link FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE('l')}`, [lists]);
+  const for$ = ids.pmscompanyof ? await q(`SELECT DISTINCT k.num AS id FROM mench.links k WHERE k.entity_in = $1 AND k.type = ${IN} AND k.num <> k.creator AND ${BARE('k')}`, [ids.pmscompanyof]) : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
   for (const u of every.length ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${IS_SITE('u.id')} AS site,
-        EXISTS (SELECT 1 FROM mench.links c WHERE c.user_in = $2 AND c.user_out = u.id AND c.type = ${IN} AND ${BARE('c')}) AS closed,
-        EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $3 AND a.user_out = u.id AND a.user_in IS NOT NULL AND ${BARE('a')}) AS archived
-      FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [every, ids.closedteams || 0, ids.archivedtasks || 0]) : [])
+        EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $2 AND c.entity_out = u.id AND c.type = ${IN} AND ${BARE('c')}) AS closed,
+        EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $3 AND a.entity_out = u.id AND a.entity_in IS NOT NULL AND ${BARE('a')}) AS archived
+      FROM mench.entities u WHERE u.id = ANY($1::bigint[])`, [every, ids.closedteams || 0, ids.archivedtasks || 0]) : [])
     byId.set(N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true, closed: u.closed === true, archived: u.archived === true, place: null, up: 0, hung: null, kids: [], people: new Map(), others: [], asking: [] });
   for (const r of listed) { const t = byId.get(N(r.id)); if (t && (!t.place || ledgerOrder.under([t.place, { id: N(r.link), num: N(r.num) || 0 }])[0] !== t.place)) t.place = { id: N(r.link), num: N(r.num) || 0 }; }
   const known = [...byId.keys()], sites = known.filter(id => byId.get(id).site);
 
   // which stands under which: the newest link stands, and whatever would close a ring is read as standing at the top
   const under = new Map();
-  if (ids.subteam && known.length) for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.num FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NOT NULL AND ${BARE('l')} ORDER BY l.id`, [known, ids.subteam])) {
-    const a = N(l.user_in), b = N(l.user_out); if (a !== b && byId.has(a)) under.set(b, { up: a, id: N(l.id), num: N(l.num) || 0 }); }
+  if (ids.subteam && known.length) for (const l of await q(`SELECT l.id, l.entity_in, l.entity_out, l.num FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NOT NULL AND ${BARE('l')} ORDER BY l.id`, [known, ids.subteam])) {
+    const a = N(l.entity_in), b = N(l.entity_out); if (a !== b && byId.has(a)) under.set(b, { up: a, id: N(l.id), num: N(l.num) || 0 }); }
   for (const id of [...under.keys()]) { const seen = new Set([id]); for (let x = under.get(id); x; x = under.get(x.up)) { if (seen.has(x.up)) { under.delete(id); break; } seen.add(x.up); } }
   for (const [id, x] of under) Object.assign(byId.get(id), { up: x.up, hung: { id: x.id, num: x.num } });
   const order = (rows, of) => ledgerOrder.under(rows.map(t => ({ ...(of(t) || { id: t.id, num: 0 }), t }))).map(x => x.t);
@@ -111,9 +111,9 @@ async function read() {
 
   // who is in each (PLACED says the same of one member): on a site, only who is said to be
   const members = await has.members(), stepped = new Set();      // stepped: the spaces whose maker said they no longer run it
-  if (known.length) for (const m of await q(`SELECT m.user_in AS space, m.user_out AS who, m.value, m.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.user_out = m.user_out AND a.user_in = ANY($3::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person
-      FROM mench.links m WHERE m.user_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.user_out IS NOT NULL AND ${BARE('m')} AND (m.user_in <> ALL($2::bigint[]) OR m.value IN ('member', 'admin', 'join', 'out'))
-        AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = $4 AND cx.user_out = m.user_out AND cx.type = ${IN} AND ${BARE('cx')}) ORDER BY m.id`, [known, sites, members, ids.pmsconnections || 0])) {
+  if (known.length) for (const m of await q(`SELECT m.entity_in AS space, m.entity_out AS who, m.value, m.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($3::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person
+      FROM mench.links m WHERE m.entity_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.entity_out IS NOT NULL AND ${BARE('m')} AND (m.entity_in <> ALL($2::bigint[]) OR m.value IN ('member', 'admin', 'join', 'out'))
+        AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.entity_in = $4 AND cx.entity_out = m.entity_out AND cx.type = ${IN} AND ${BARE('cx')}) ORDER BY m.id`, [known, sites, members, ids.pmsconnections || 0])) {
     const t = byId.get(N(m.space)), who = N(m.who), by = N(m.creator); if (who === t.id) continue;
     if (m.value === 'member' || m.value === 'out') { if (who === t.creator) stepped.add(t.id); if (m.value === 'out') continue; }
     if (m.value === 'join') { if (!t.asking.includes(who)) t.asking.push(who); continue; }
@@ -122,18 +122,18 @@ async function read() {
     if (m.value === 'admin' || !t.people.has(who)) t.people.set(who, m.value === 'admin' ? 'admin' : 'member'); }
   // a space with no administrator of its own is its maker's, while they have an account, unless they stepped down and somebody
   // runs a space above it. From the top down, since that is what a space under another is asked
-  const makers = [], alive = new Set((await q(`SELECT DISTINCT a.user_out AS id FROM mench.links a WHERE a.user_out = ANY($1::bigint[]) AND a.user_in = ANY($2::bigint[]) AND a.type = ${IN} AND ${BARE('a')}`, [[...new Set([...byId.values()].map(t => t.creator))], members])).map(r => N(r.id)));
+  const makers = [], alive = new Set((await q(`SELECT DISTINCT a.entity_out AS id FROM mench.links a WHERE a.entity_out = ANY($1::bigint[]) AND a.entity_in = ANY($2::bigint[]) AND a.type = ${IN} AND ${BARE('a')}`, [[...new Set([...byId.values()].map(t => t.creator))], members])).map(r => N(r.id)));
   const own = t => [...t.people.values()].includes('admin'), run = t => own(t) || (!!t.up && !t.closed && run(byId.get(t.up)));
   for (const t of [...byId.values()].sort((a, b) => above$({ byId }, a.id).length - above$({ byId }, b.id).length)) {
     if (!own(t) && alive.has(t.creator) && !(stepped.has(t.id) && run(t))) { if (!t.people.has(t.creator)) makers.push([t.id, t.creator]); t.people = new Map([[t.creator, 'admin'], ...[...t.people].filter(([id]) => id !== t.creator)]); }
     t.asking = t.asking.filter(id => !t.people.has(id)); }
 
-  // what is placed under the two sources that say a note goes no further
+  // what is placed under the two entities that say an intent goes no further
   const kinds = new Map();
-  for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.user_out IS NOT NULL AND ${BARE('l')}`, [[ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)]))
-    kinds.set(N(r.user_in), [...(kinds.get(N(r.user_in)) || []), N(r.user_out)]);
-  // (marks: how a note references each of the two, by the handles they have today)
-  const said = h => { const id = N(ids[h.toLowerCase()]) || 0; return [id, ...(kinds.get(id) || KEEPS[h].map(k => N(ids[k.toLowerCase()])))].filter(Boolean); }, named = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)])).map(u => [N(u.id), '@' + u.handle]));
+  for (const r of await q(`SELECT l.entity_in, l.entity_out FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE('l')}`, [[ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)]))
+    kinds.set(N(r.entity_in), [...(kinds.get(N(r.entity_in)) || []), N(r.entity_out)]);
+  // (marks: how an intent references each of the two, by the handles they have today)
+  const said = h => { const id = N(ids[h.toLowerCase()]) || 0; return [id, ...(kinds.get(id) || KEEPS[h].map(k => N(ids[k.toLowerCase()])))].filter(Boolean); }, named = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)])).map(u => [N(u.id), '@' + u.handle]));
   return whole({ ids, byId, tops, sites, makers, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '' } });
 }
 // which space opens which, which are above which, and who runs which, as pairs: what a question to the ledger is asked with
@@ -186,12 +186,12 @@ const runners = (p, id) => { const out = new Set(has.admins); for (let t = p.byI
 /* Did somebody run this space when they wrote something for it? Its runners today, whoever made it until they stepped down or
    left, and whoever was one of its administrators, or of a space above it, at the time: a payroll or an instruction that an
    administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. A chain's
-   id says when it was written. Answers (who, chain) → true or false; ask it of a note's `version`, so that a change counts as of its own day. */
+   id says when it was written. Answers (who, chain) → true or false; ask it of an intent's `version`, so that a change counts as of its own day. */
 async function ran(id) {
   const p = await now(), t = p.byId.get(N(id)); if (!t) return () => false;
-  const today = runners(p, id), spans = await has.q(`SELECT c.user_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS b FROM mench.chains c
-    WHERE c.user_in = ANY($1::bigint[]) AND c.type = ${IN} AND c.value = 'admin' AND c.user_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.user_in = $3 AND s.user_out = $2 AND s.type = ${IN} AND s.value IN ('member', 'out') AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
+  const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS b FROM mench.chains c
+    WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${IN} AND c.value = 'admin' AND c.entity_out IS NOT NULL AND ${BARE('c')}
+    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.entity_in = $3 AND s.entity_out = $2 AND s.type = ${IN} AND s.value IN ('member', 'out') AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
   return (who, chain) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(chain) && (!x.b || N(x.b) > N(chain)));
 }
 /* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
@@ -214,12 +214,12 @@ async function signedUp(ids) {
   const p = await now(); if (signed.at !== at) { signed.at = at; signed.by = new Map(); }
   const want = ids.map(N).filter(id => p.byId.has(id) && p.byId.get(id).site), missing = want.filter(id => !signed.by.has(id));
   if (missing.length) { for (const id of missing) signed.by.set(id, new Set());
-    for (const r of await has.q(`SELECT m.user_in AS site, m.user_out AS who FROM mench.links m WHERE m.user_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.user_out IS NOT NULL AND ${NOT_IN('m')} AND ${BARE('m')}
-        AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_out = m.user_out AND a.user_in = ANY($2::bigint[]) AND a.type = ${IN} AND ${BARE('a')})`, [missing, await has.members()])) signed.by.get(N(r.site)).add(N(r.who)); }
+    for (const r of await has.q(`SELECT m.entity_in AS site, m.entity_out AS who FROM mench.links m WHERE m.entity_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.entity_out IS NOT NULL AND ${NOT_IN('m')} AND ${BARE('m')}
+        AND EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($2::bigint[]) AND a.type = ${IN} AND ${BARE('a')})`, [missing, await has.members()])) signed.by.get(N(r.site)).add(N(r.who)); }
   return new Map(want.map(id => [id, signed.by.get(id)]));
 }
-/* The members who can read a note kept to these spaces, as READS answers for each of them: Map(member → how: 'in' (placed in one of
-   them), 'above' (in a space above), 'under' (only in a space under), 'signed' (signed up on its site)). `only`: the note goes no further than its space. */
+/* The members who can read an intent kept to these spaces, as READS answers for each of them: Map(member → how: 'in' (placed in one of
+   them), 'above' (in a space above), 'under' (only in a space under), 'signed' (signed up on its site)). `only`: the intent goes no further than its space. */
 async function readers(ids, { only = false } = {}) {
   const p = await now(), out = new Map(), take = (from, how) => { for (const who of from) if (!out.has(who)) out.set(who, how); }, all = [...new Set(ids.map(N))].filter(id => p.byId.has(id));
   for (const id of all) take(p.byId.get(id).people.keys(), 'in');

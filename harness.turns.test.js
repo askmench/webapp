@@ -51,7 +51,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     store.run('API', () => give());
     assert.strictEqual(await mine, 'Loops');
   });
-  // how ai.js uses it: an answer's reading takes a turn that is given back before its model is asked, and each post it writes takes one
+  // how ai.js uses it: an answer's reading takes a turn that is given back before its model is asked, and each intent it writes takes one
   await test('ai.js reads by turns and writes by turns, and never holds a turn while a model answers', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8');
     const now = src.slice(src.indexOf('async function answerNow('));

@@ -1,20 +1,20 @@
 // @ts-check
 // What a member keeps for themselves and finds again on every device. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Each is one link from the source that says what it is to the member, with what is kept as its value, written by the member
+/* Each is one link from the entity that says what it is to the member, with what is kept as its value, written by the member
    and taken back when it changes:
 
      widths   @SecondMenuWidth    how wide the second menu of an app is, in pixels: "tasks=260 messages=320"
-     emoji    @RecentEmoji        the emoji they put in their notes last, the newest first
+     emoji    @RecentEmoji        the emoji they put in their intents last, the newest first
      blind    @ArenaNamesHidden   Model Arena keeps back who wrote each answer until the best is picked: the link is there, or it is not
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
 
-   Their sources stand under @PrivateValues: no list, search or download says what is in them. The phone is told to its member
+   Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone is told to its member
    alone, when they are about to call; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
-   member has looked at needs no such link: a message is seen when a View Post of it is written (page/inview.js), and the number
+   member has looked at needs no such link: a message is seen when a View Intent of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
 const together = require('./together');
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const N = Number, INCLUDE = 4230, VOID = 44395, WIDE = ['tasks', 'messages'];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
@@ -39,14 +39,14 @@ const SHUT = ['phone'];                                       // told when it is
  * @param {{ q: Mench.Query, pool: any, idsOf: any, tidy: (v: any) => string, own: (id: number) => Promise<string>, Say: any, Refuse: any }} at
  */
 module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
-  const HAD = `FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out = $2 AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL ORDER BY id`;
+  const HAD = `FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`;
   const fields = async () => { const at = await idsOf(q, Object.values(KEEPS).map(k => k.born)); return new Map(Object.entries(KEEPS).map(([what, k]) => [what, N(at[k.born.toLowerCase()]) || 0])); };
 
   /** All that this member keeps, but what is told only when asked for: { widths, emoji, blind } */
   async function of(me) {
     const at = await fields(), out = {}; if (!me) return out;
-    const rows = await q(`SELECT user_in, value ${HAD}`, [[...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), N(me.id)]);
-    for (const r of rows) for (const [what, id] of at) if (id === N(r.user_in)) out[what] = KEEPS[what].read(String(r.value || ''));
+    const rows = await q(`SELECT entity_in, value ${HAD}`, [[...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), N(me.id)]);
+    for (const r of rows) for (const [what, id] of at) if (id === N(r.entity_in)) out[what] = KEEPS[what].read(String(r.value || ''));
     return out;
   }
   /** The phone that rings when this member calls somebody: the one they called with last, else the one in their profile */
@@ -59,12 +59,12 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
   async function keep(site, me, what, given) {
     const k = Object.hasOwn(KEEPS, what) ? KEEPS[what] : null, id = k ? (await fields()).get(what) : 0;
     if (!k) throw new Say(Sx('SayUnknownAction', "Unknown action"));
-    if (!id) return { ok: true, chains: 0 };                  // a ledger that does not hold its source yet: nothing is kept
+    if (!id) return { ok: true, chains: 0 };                  // a ledger that does not hold its entity yet: nothing is kept
     return together(pool, async run => {
       const had = await run(`SELECT id, value ${HAD}`, [[id], N(me.id)]), last = had[had.length - 1], value = k.write(given, String((last || {}).value || ''), tidy);
       const stands = value === null ? !had.length : had.length === 1 && String(last.value || '') === value;
       if (!stands) for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, l.id]);
-      if (!stands && value !== null) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), N(me.id), INCLUDE, id, N(me.id), value || null]);
+      if (!stands && value !== null) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [N(site.id), N(me.id), INCLUDE, id, N(me.id), value || null]);
       return { ok: true, chains: stands ? 0 : had.length + (value === null ? 0 : 1) };
     }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }

@@ -2,7 +2,7 @@
 //
 // Nothing here runs: no file requires this one, and there is no build step. An editor reads it, and so does
 // `npm run types`, which checks every source that begins with `// @ts-check`. A note in a source names a shape as
-// Mench.User, Mench.Chain, Mench.Query and so on:
+// Mench.Entity, Mench.Chain, Mench.Query and so on:
 //
 //     /** @param {Mench.Query} q  @param {string} handle  @returns {Promise<number | null>} */
 //
@@ -16,42 +16,42 @@ declare namespace Mench {
   interface Chain {
     id: Id;
     time: Date;
-    /** The site the chain was written on: a user. */
+    /** The site the chain was written on: an entity. */
     domain: Id;
     /** Who wrote it: a member, an AI model, or the site itself. */
     creator: Id;
-    /** What kind of chain it is: a user (the type of a link, or the kinds "user" and "post" themselves). */
+    /** What kind of chain it is: an entity (the type of a link, or the kinds "entity" and "intent" themselves). */
     type: Id;
-    user_in: Id | null;
-    user_out: Id | null;
-    post_in: Id | null;
-    post_out: Id | null;
+    entity_in: Id | null;
+    entity_out: Id | null;
+    intent_in: Id | null;
+    intent_out: Id | null;
     /** A place in an order, or a number the type gives a meaning to. */
     num: Id | null;
     /** The chain this one replaces or cancels. Nothing is ever updated or deleted. */
     voids: Id | null;
-    /** The only content column. A user's is "@handle\ncover\nname\nbio"; a post's is "#hashtag\nbody". */
+    /** The only content column. An entity's is "@handle\ncover\nname\nbio"; an intent's is "#hashtag\nbody". */
     value: string | null;
-    /** The app the chain was written through: a user under @apps, or 0. Never a permission. */
+    /** The app the chain was written through: an entity under @apps, or 0. Never a permission. */
     app: Id;
   }
 
-  /** A row of mench.users: a user as it stands now. Its id is the chain that created it and never changes. */
+  /** A row of mench.entities: an entity as it stands now. Its id is the chain that created it and never changes. */
   interface User {
     id: Id;
     /** The chain that holds its current version. */
     version: Id;
     creator: Id;
-    /** Can change at any time. Code finds a user by its id, or by the handle it was born with (born.js). */
+    /** Can change at any time. Code finds an entity by its id, or by the handle it was born with (born.js). */
     handle: string;
     name: string | null;
     cover: string | null;
     bio: string | null;
-    /** The live links under this user, counted by type. */
+    /** The live links under this entity, counted by type. */
     stats: Record<string, any>;
   }
 
-  /** A row of mench.posts: a post as it stands now. */
+  /** A row of mench.intents: an intent as it stands now. */
   interface Post {
     id: Id;
     version: Id;
@@ -67,10 +67,10 @@ declare namespace Mench {
     id: Id;
     type: Id;
     creator: Id;
-    user_in: Id | null;
-    user_out: Id | null;
-    post_in: Id | null;
-    post_out: Id | null;
+    entity_in: Id | null;
+    entity_out: Id | null;
+    intent_in: Id | null;
+    intent_out: Id | null;
     num: Id | null;
     value: string | null;
   }
@@ -86,7 +86,7 @@ declare namespace Mench {
     [more: string]: any;
   }
 
-  /** The site a request is for: one for each domain, itself a user on the ledger. */
+  /** The site a request is for: one for each domain, itself an entity on the ledger. */
   interface Site {
     id: number;
     handle: string;

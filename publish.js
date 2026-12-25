@@ -1,11 +1,11 @@
-// Writing posts. A member types names (@handle, #hashtag). The ledger stores ids (@1, #107766), so a handle or a
-// hashtag can change without breaking a reference; names are put back whenever a post is shown.
-// The grammar is the engine's. What each prefix means (":@" opens a post only to people under that user,
+// Writing intents. A member types names (@handle, #hashtag). The ledger stores ids (@1, #107766), so a handle or a
+// hashtag can change without breaking a reference; names are put back whenever an intent is shown.
+// The grammar is the engine's. What each prefix means (":@" opens an intent only to people under that entity,
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
 const together = require('./together');
 const { made } = require('./memory');
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
 const { mergedInto } = require('./merge');
@@ -13,8 +13,8 @@ const lang = require('./lang.js');
 const born = require('./born');
 const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
 
-const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
-const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, USER = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
+const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is an entity that lists its types
+const GROUPS = 3470452, INCLUDE = 4230, INTENT = 12273, ENTITY = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the entity that lists the four kinds in their order
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
@@ -23,23 +23,23 @@ const taken = say => Object.assign(new Say(say), { taken: true });
 
 /* ---------- names: the ledger stores references as ids, these put the names back ---------- */
 const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
-async function lookup(q, texts, userIds = []) {
-  const pids = new Set(), uids = new Set(userIds.map(Number));
+async function lookup(q, texts, entityIds = []) {
+  const pids = new Set(), uids = new Set(entityIds.map(Number));
   for (const t of texts) for (const m of String(t || '').matchAll(REF)) (m[3] === '#' ? pids : uids).add(Number(m[4]));
   const [ps, us] = await Promise.all([
-    pids.size ? q('SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)', [[...pids]]) : [],
-    uids.size ? q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...uids]]) : []]);
+    pids.size ? q('SELECT id, hashtag FROM mench.intents WHERE id = ANY($1)', [[...pids]]) : [],
+    uids.size ? q('SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)', [[...uids]]) : []]);
   const un = new Map(us.map(x => [Number(x.id), x])), pn = new Map(ps.map(x => [Number(x.id), x.hashtag])), was = new Map();
   const lost = [...[...uids].filter(id => !un.has(id)).map(id => ['@', id]), ...[...pids].filter(id => !pn.has(id)).map(id => ['#', id])];
   const ask = lost.filter(([sign, id]) => !((gone.get(sign + id) || {}).until > Date.now()));
   if (ask.length) {
-    // a user merged into another (merge.js): its id in a post's words names the user it is now
+    // an entity merged into another (merge.js): its id in an intent's words names the entity it is now
     const asked = sign => ask.filter(x => x[0] === sign).map(x => x[1]), into = await mergedInto(q, asked('@')).catch(() => new Map());
-    const now = into.size ? await q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...new Set(into.values())]]) : [];
+    const now = into.size ? await q('SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)', [[...new Set(into.values())]]) : [];
     for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
     // one removed since: the last name it had, from the last chain that wrote it. Kept five minutes, as is that it never had one
     if (gone.size > 20000) gone.clear();
-    for (const [sign, slot, type, others] of [['@', 'user_in', USER, 'c.user_out IS NULL AND c.post_in IS NULL'], ['#', 'post_in', POST, 'c.user_in IS NULL AND c.post_out IS NULL']]) {
+    for (const [sign, slot, type, others] of [['@', 'entity_in', ENTITY, 'c.entity_out IS NULL AND c.intent_in IS NULL'], ['#', 'intent_in', INTENT, 'c.entity_in IS NULL AND c.intent_out IS NULL']]) {
       const ids = asked(sign).filter(id => !(sign === '@' && un.has(id))); if (!ids.length) continue;
       const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.chains c WHERE c.${slot} = ANY($1::bigint[]) AND c.type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
       for (const id of ids) gone.set(sign + id, { until: Date.now() + 300000, name: last.get(id) || '' });
@@ -56,48 +56,48 @@ const named = (text, { pn, un, was }, seen) => String(text || '').replace(REF, (
   if (name && seen) seen.add(sign + name);                  // which names in a text are real references
   return name || last ? lead + prefix + sign + (name || last) : all;
 });
-// A post's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the post).
-// The search index on a post's name (db/schema.sql, posts_name_search) was built on the older rule, where no line that
+// An intent's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the intent).
+// The search index on an intent's name (db/schema.sql, intents_name_search) was built on the older rule, where no line that
 // opens with a reference is a title. Search keeps to that expression so the index answers it; everything shown uses TITLE.
 const TITLE_INDEXED = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
-// TITLE_PLAIN: what a post's words say first, for a query that itself keeps a limited post from whoever may not read it.
-// TITLE: the same, and nothing for a post with a limit on it (see limitWith below), so a list that names posts never names
+// TITLE_PLAIN: what an intent's words say first, for a query that itself keeps a limited intent from whoever may not read it.
+// TITLE: the same, and nothing for an intent with a limit on it (see limitWith below), so a list that names intents never names
 // what a limited one says: the page names it by its hashtag, or opens it for a reader who may read it. `col` is <alias>.body.
 const TITLE_PLAIN = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
 const TITLE = col => {
   if (!limiter || !limiter.limits.length) return TITLE_PLAIN(col);
-  const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.posts';
-  return `CASE WHEN EXISTS (SELECT 1 FROM mench.links lim WHERE lim.post_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[])) THEN NULL ELSE ${TITLE_PLAIN(col)} END`;
+  const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.intents';
+  return `CASE WHEN EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[])) THEN NULL ELSE ${TITLE_PLAIN(col)} END`;
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
 // The tree is read from the ledger and kept in the server's memory (memory.js), which reads it again when a type changes
 const types = q => made('the types of link', () => readTypes(q));
 async function readTypes(q) {
-  // Everything a kind or a type is called comes from its user on the ledger: name, cover, the first line of its bio.
+  // Everything a kind or a type is called comes from its entity on the ledger: name, cover, the first line of its bio.
   // The order is the ledger's as well: the number on the link that lists it, and among equal numbers the newest link first.
   const heads = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
-      (SELECT row_number FROM (SELECT l.user_out, row_number() OVER (ORDER BY ${ledgerOrder.UNDER('l')}) FROM mench.links l
-         WHERE l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL) o WHERE o.user_out = u.id LIMIT 1) AS place
-    FROM mench.users u WHERE u.id = ANY($1)`, [Object.values(KIND), LINKS, INCLUDE]);
-  const rows = await q(`SELECT l.user_in AS kind, l.user_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
-      (SELECT g.name FROM mench.links gl JOIN mench.users g ON g.id = gl.user_in
-         JOIN mench.links gg ON gg.user_out = g.id AND gg.user_in = $2 AND gg.type = $3 AND gg.post_in IS NULL AND gg.post_out IS NULL
-        WHERE gl.user_out = l.user_out AND gl.type = $3 AND gl.post_in IS NULL AND gl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('gg')} LIMIT 1) AS grp
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [Object.values(KIND), GROUPS, INCLUDE]);
+      (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${ledgerOrder.UNDER('l')}) FROM mench.links l
+         WHERE l.entity_in = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place
+    FROM mench.entities u WHERE u.id = ANY($1)`, [Object.values(KIND), LINKS, INCLUDE]);
+  const rows = await q(`SELECT l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
+      (SELECT g.name FROM mench.links gl JOIN mench.entities g ON g.id = gl.entity_in
+         JOIN mench.links gg ON gg.entity_out = g.id AND gg.entity_in = $2 AND gg.type = $3 AND gg.intent_in IS NULL AND gg.intent_out IS NULL
+        WHERE gl.entity_out = l.entity_out AND gl.type = $3 AND gl.intent_in IS NULL AND gl.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('gg')} LIMIT 1) AS grp
+    FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+    WHERE l.entity_in = ANY($1) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [Object.values(KIND), GROUPS, INCLUDE]);
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
-  const byId = new Map(), ref = { '@': new Map(), '#': new Map(), user: new Map() };
+  const byId = new Map(), ref = { '@': new Map(), '#': new Map(), entity: new Map() };
   for (const r of rows) {
     const kind = kinds.find(k => k.id === Number(r.kind)), m = /^([+\-!?:;.,|=_~^*x]?)([@#])$/.exec(r.cover);     // a reference type's cover is its prefix and its sign
     const t = { id: Number(r.id), kind: kind.key, handle: r.handle, name: r.name, group: r.grp || '', about: r.bio.split('\n')[0],
       prefix: m ? (m[1] === 'x' ? '=' : m[1]) : null, sign: m ? m[2] : null, icon: m ? '' : r.cover };
     kind.types.push(t); byId.set(t.id, t);
-    if (m && kind.key === 'mentions' && t.sign === '@') ref['@'].set(t.prefix, t);        // in a post: # to @
-    if (m && kind.key === 'ideas' && t.sign === '#') ref['#'].set(t.prefix, t);           // in a post: # to #
-    if (m && kind.key === 'follows' && t.sign === '@') ref.user.set(t.prefix, t);         // in a profile: @ to @
+    if (m && kind.key === 'mentions' && t.sign === '@') ref['@'].set(t.prefix, t);        // in an intent: # to @
+    if (m && kind.key === 'ideas' && t.sign === '#') ref['#'].set(t.prefix, t);           // in an intent: # to #
+    if (m && kind.key === 'follows' && t.sign === '@') ref.entity.set(t.prefix, t);         // in a profile: @ to @
   }
   return { at: Date.now(), kinds, byId, ref, refIds: [...ref['@'].values(), ...ref['#'].values()].map(t => t.id) };
 }
@@ -111,19 +111,19 @@ async function parse(q, text) {
     if (/^[0-9]+$/.test(s.name)) { if (s.name.length <= 15) ids[s.sign].add(s.name); } else names[s.sign].add(s.name.toLowerCase());
   }
   const [us, ps] = await Promise.all([
-    names['@'].size + ids['@'].size ? q(`SELECT id, handle, name, cover FROM mench.users WHERE lower(handle) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['@']], [...ids['@']]]) : [],
-    names['#'].size + ids['#'].size ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.posts WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['#']], [...ids['#']]]) : []]);
+    names['@'].size + ids['@'].size ? q(`SELECT id, handle, name, cover FROM mench.entities WHERE lower(handle) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['@']], [...ids['@']]]) : [],
+    names['#'].size + ids['#'].size ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['#']], [...ids['#']]]) : []]);
   const tn = await lookup(q, ps.map(p => p.title));
-  const users = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', voided_by: null }]));
-  const posts = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), voided_by: null }]));
-  const byHandle = new Map([...users.values()].map(u => [u.handle.toLowerCase(), u])), byTag = new Map([...posts.values()].map(p => [p.hashtag.toLowerCase(), p]));
-  const parsed = Mench.read({ users, posts, user: n => byHandle.get(String(n).replace(/^@/, '').toLowerCase()), post: n => byTag.get(String(n).replace(/^#/, '').toLowerCase()) }, text);
+  const entities = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', voided_by: null }]));
+  const intents = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), voided_by: null }]));
+  const byHandle = new Map([...entities.values()].map(u => [u.handle.toLowerCase(), u])), byTag = new Map([...intents.values()].map(p => [p.hashtag.toLowerCase(), p]));
+  const parsed = Mench.read({ entities, intents, entity: n => byHandle.get(String(n).replace(/^@/, '').toLowerCase()), intent: n => byTag.get(String(n).replace(/^#/, '').toLowerCase()) }, text);
   parsed.refs = parsed.refs.filter(s => {                    // a prefix means something only when this ledger has a type for it
     s.as = t.ref[s.sign].get(s.prefix);
     if (!s.as) { s.ref = false; s.text = s.prefix + s.sign + s.name; }
     return !!s.as;
   });
-  for (const ln of parsed.lines) {                           // a line wires the post only if what it opens with is still a reference
+  for (const ln of parsed.lines) {                           // a line wires the intent only if what it opens with is still a reference
     const first = ln.segs.findIndex(s => s.ref);
     ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
   }
@@ -139,40 +139,40 @@ async function parse(q, text) {
 // the address of a photo or a video alone on a line: the page shows it (MEDIA in page/renderers.js)
 const PICTURE = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
 const baseTag = title => {
-  const shown = PICTURE.exec(String(title).trim()); if (shown) return shown[1].toUpperCase();      // a note that is a picture and nothing else: GIF, JPG
+  const shown = PICTURE.exec(String(title).trim()); if (shown) return shown[1].toUpperCase();      // an intent that is a picture and nothing else: GIF, JPG
   let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
-  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = Sx('SayNote', "{Note}").replace(/[^A-Za-z0-9]/g, '') + base;
+  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = Sx('SayIntent', "{Intent}").replace(/[^A-Za-z0-9]/g, '') + base;
   return base;
 };
-// A note's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
-// notes that may say the same and the sources an AI may refer to. Where nothing gives it a name, its letters as they are.
+// An intent's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
+// intents that may say the same and the entities an AI may refer to. Where nothing gives it a name, its letters as they are.
 const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, title); return { words, base: tag || baseTag(title) }; };
-// The names of posts and of apps are one space: /name opens the app whose handle it is, or else the post whose hashtag it is. So
-// no post takes the handle of an app (a user placed under @apps), and no app the hashtag of a post.
+// The names of intents and of apps are one space: /name opens the app whose handle it is, or else the intent whose hashtag it is. So
+// no intent takes the handle of an app (an entity placed under @apps), and no app the hashtag of an intent.
 const APPS = 6287;
-const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.users u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
-  AND EXISTS (SELECT 1 FROM mench.links al WHERE al.user_in = ${APPS} AND al.user_out = u.id AND al.type = ${INCLUDE} AND al.post_in IS NULL AND al.post_out IS NULL)`;
+const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.entities u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
+  AND EXISTS (SELECT 1 FROM mench.links al WHERE al.entity_in = ${APPS} AND al.entity_out = u.id AND al.type = ${INCLUDE} AND al.intent_in IS NULL AND al.intent_out IS NULL)`;
 const appNamed = async (q, name) => (await q(APP_NAMED.replace(" OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')", ''), [name])).length > 0;
 async function freeTag(q, base) {                           // the hashtag itself if nobody has it, otherwise with the next number
-  const taken = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE lower(hashtag) = lower($1) OR lower(hashtag) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
-  for (const r of await q(APP_NAMED, [base])) taken.add(r.h);      // an app's address is its handle, right after the slash where a post's hashtag opens: one name, one of the two
+  const taken = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.intents WHERE lower(hashtag) = lower($1) OR lower(hashtag) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
+  for (const r of await q(APP_NAMED, [base])) taken.add(r.h);      // an app's address is its handle, right after the slash where an intent's hashtag opens: one name, one of the two
   let name = base, n = 1;
   while (taken.has(name.toLowerCase())) name = base + (++n);
   return name;
 }
 const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
 
-/* ---------- the language a post is written in ---------- */
-// The ledger lists the languages under @Languages, each a user, with its two-letter code as the value of the link that
-// lists it. English is the default and is never written on a post. A post in any other language references that
-// language: where its author did not, the reference is added as its last line before the post is written, so the
+/* ---------- the language an intent is written in ---------- */
+// The ledger lists the languages under @Languages, each an entity, with its two-letter code as the value of the link that
+// lists it. English is the default and is never written on an intent. An intent in any other language references that
+// language: where its author did not, the reference is added as its last line before the intent is written, so the
 // ledger holds it like any other reference. An author who references a language (English included) has said which it
 // is, and nothing is added.
 const LANGUAGES = 3287, DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
 const languages = q => made('the languages', () => readLanguages(q));
 async function readLanguages(q) {
-  const rows = await q(`SELECT u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [LANGUAGES, INCLUDE]);
+  const rows = await q(`SELECT u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+    WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [LANGUAGES, INCLUDE]);
   return { ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
     byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
 }
@@ -185,26 +185,26 @@ async function spoken(q, text, parsed, code) {
   return to && text.length + to.handle.length + 2 <= 20000 ? { text: text + '\n@' + to.handle, added: to } : { text, added: null };
 }
 
-/* ---------- a post's reference links: the ones it has, and the one a reference asks for ---------- */
+/* ---------- an intent's reference links: the ones it has, and the one a reference asks for ---------- */
 const num = x => x === null || x === undefined ? null : Number(x);
-async function linksOf(run, post, t) {
-  return (await run(`SELECT id, type, user_in, post_out, num, value FROM mench.links
-    WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL AND num_nonnulls(user_in, post_out) = 1 ORDER BY ${ledgerOrder.LEADS('')}`, [post, t.refIds]))
-    .map(l => ({ id: Number(l.id), type: Number(l.type), user_in: num(l.user_in), post_out: num(l.post_out), num: num(l.num), value: l.value }));
+async function linksOf(run, intent, t) {
+  return (await run(`SELECT id, type, entity_in, intent_out, num, value FROM mench.links
+    WHERE intent_in = $1 AND type = ANY($2) AND entity_out IS NULL AND num_nonnulls(entity_in, intent_out) = 1 ORDER BY ${ledgerOrder.LEADS('')}`, [intent, t.refIds]))
+    .map(l => ({ id: Number(l.id), type: Number(l.type), entity_in: num(l.entity_in), intent_out: num(l.intent_out), num: num(l.num), value: l.value }));
 }
-const wantOf = (r, post) => ({ type: r.as.id, post_in: post, user_in: r.sign === '@' ? r.node.id : null, post_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
-const keyOf = l => l.type + ':' + (l.user_in ?? '') + ':' + (l.post_out ?? '') + ':' + (l.value ?? '');
+const wantOf = (r, intent) => ({ type: r.as.id, intent_in: intent, entity_in: r.sign === '@' ? r.node.id : null, intent_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
+const keyOf = l => l.type + ':' + (l.entity_in ?? '') + ':' + (l.intent_out ?? '') + ':' + (l.value ?? '');
 
-// What publishing this text would write, without writing anything. When it edits a post, also what the edit adds and removes.
+// What publishing this text would write, without writing anything. When it edits an intent, also what the edit adds and removes.
 async function preview(q, text, me, edit) {
   text = clean(text);
   if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
   const t = await types(q);
   let parsed = await parse(q, text.slice(0, 20000));
-  const said = await spoken(q, text.slice(0, 20000), parsed);                           // a post not in English that names no language is given its language
+  const said = await spoken(q, text.slice(0, 20000), parsed);                           // an intent not in English that names no language is given its language
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
-  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
+  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
@@ -213,22 +213,22 @@ async function preview(q, text, me, edit) {
     return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, as: s.as.id, creates: !!s.creates, value: s.value || '',
       id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
       hidden: !!parsed.lines[s.line].bare && s.sign === '#', state: !current ? '' : same ? 'kept' : 'new',
-      limit: !!(limiter && !s.creates && s.as && limiter.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the post: the writer's lock shuts on it
+      limit: !!(limiter && !s.creates && s.as && limiter.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the intent: the writer's lock shuts on it
   });
   const gone = before.filter(l => !kept.has(l.id));
   const [gu, gp] = await Promise.all([
-    gone.some(l => l.user_in) ? q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [gone.filter(l => l.user_in).map(l => l.user_in)]) : [],
-    gone.some(l => l.post_out) ? q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [gone.filter(l => l.post_out).map(l => l.post_out)]) : []]);
-  const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
-    return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
+    gone.some(l => l.entity_in) ? q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1)`, [gone.filter(l => l.entity_in).map(l => l.entity_in)]) : [],
+    gone.some(l => l.intent_out) ? q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1)`, [gone.filter(l => l.intent_out).map(l => l.intent_out)]) : []]);
+  const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.entity_in ? gu.find(x => Number(x.id) === l.entity_in) : gp.find(x => Number(x.id) === l.intent_out);
+    return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.entity_in ?? l.intent_out), value: l.value || '' }; });
   const limited = isLimited(parsed);
   return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: parsed.lost.map(h => Sx('SayDoesNotExistSoItStaysAsPlainText8f14', "@{} does not exist, so it stays as plain text", h)), refs, removes, editing: !!current,
     language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
-/* ---------- a post with a limit on it ---------- */
-// The server names the types that limit who reads a post (limitWith, server.js). A post that carries any of them (a message,
-// a private task, a report, what a connection brings in) is written as it reads, like every post: the server gives its
+/* ---------- an intent with a limit on it ---------- */
+// The server names the types that limit who reads an intent (limitWith, server.js). An intent that carries any of them (a message,
+// a private task, a report, what a connection brings in) is written as it reads, like every intent: the server gives its
 // words, and the values on its links, only to its author and to whoever its limits name. Its hashtag, unless its author
 // chose one, is made at random, so its name, which anyone can look up, says nothing about it.
 let limiter = null;
@@ -236,63 +236,63 @@ const limitWith = l => { limiter = l; };
 const randomTag = () => 'S' + require('crypto').randomBytes(7).toString('hex');
 const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.as && limiter.limits.includes(r.as.id));
 
-// A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the users
-// that are such tags (guardWith): a post written through an API key that would gain a reference to one is refused,
-// whatever its key may otherwise do. An AI app writes as its own user and changes no post but its own.
+// A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the entities
+// that are such tags (guardWith): an intent written through an API key that would gain a reference to one is refused,
+// whatever its key may otherwise do. An AI app writes as its own entity and changes no intent but its own.
 let guarded = null;
 const guardWith = g => { guarded = g; };
-// Who else changes a post, and what a change of it may not do (a task is changed by its creator and by the members it names with
+// Who else changes an intent, and what a change of it may not do (a task is changed by its creator and by the members it names with
 // _@, and who a task is given to is changed only by the people it is given to). The server names both (editWith), and nothing
 // here knows what a task is:
-//   editors(run, me, post)                  true when this member may change the post though they did not write it
-//   guard(run, { me, post, before, want })  throws a Say when this change may not be made: `before` the references the
-//                                           post has, `want` the ones it would have
-//   check(post, parsed)                     why the new words of this post are not taken, or '' (a skill the site works by: skills.js)
-//   changed(post)                           said once a change of a post is kept
+//   editors(run, me, intent)                  true when this member may change the intent though they did not write it
+//   guard(run, { me, intent, before, want })  throws a Say when this change may not be made: `before` the references the
+//                                           intent has, `want` the ones it would have
+//   check(intent, parsed)                     why the new words of this intent are not taken, or '' (a skill the site works by: skills.js)
+//   changed(intent)                           said once a change of an intent is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
-//   own(run, { text, author })              the words of a note with nothing in them that names its writer as its admin (given.js)
-//   within(refs, me, author, run)           the lines that keep a note written inside this one to the readers of this one (readers.js)
+//   own(run, { text, author })              the words of an intent with nothing in them that names its writer as its admin (given.js)
+//   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
 let editRules = { editors: null, guard: null, check: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
-/* ---------- publishing: one post chain, one link chain for every reference ---------- */
-// One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
+/* ---------- publishing: one intent chain, one link chain for every reference ---------- */
+// One intent, written inside a transaction already open (run is its connection, the writer lock already taken), so a
 // poll and its options go onto the ledger together or not at all. Names are read through the same
-// connection, so a post written a moment before in this transaction is found when the next one references it.
-// `as` (given by an import alone, never by a request): the user a new post is written in the name of, when that is not its
-// writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their post. Every link of it
-// is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose a post is.
+// connection, so an intent written a moment before in this transaction is found when the next one references it.
+// `as` (given by an import alone, never by a request): the entity a new intent is written in the name of, when that is not its
+// writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
+// is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose an intent is.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false }) {
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
   const t = await types(run);
-  const add = async (c, by) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
-    [site.id, by || me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-  // A poll: each option becomes a post of its own, and the question references @Poll, the ledger's own @SingleChoice or
+  const add = async (c, by) => Number((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
+    [site.id, by || me.id, c.type, c.entity_in ?? null, c.intent_in ?? null, c.intent_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  // A poll: each option becomes an intent of its own, and the question references @Poll, the ledger's own @SingleChoice or
   // @MultipleChoice, and each option on a line of its own, so it leads on to them in their order. A vote is a Choose
   // link, as an answer in a walk is.
   // The answers of a choice: "Remove the poll functionality ... still have the poll functionality, but in the form of
   // single choice or multiple choice ... They can either reference an existing hashtag, or they can type in something
-  // new, in which case it would create a hashtag." `options` are the answers typed under a new post that references
-  // Single Choice or Multiple Choice: the #hashtag of a post the member can open is referenced as it is; any other words
-  // become a post of their own, written with the question or not at all. The question then references each on a line of
-  // its own, as a post that leads to them does. Nothing references @Poll any more.
+  // new, in which case it would create a hashtag." `options` are the answers typed under a new intent that references
+  // Single Choice or Multiple Choice: the #hashtag of an intent the member can open is referenced as it is; any other words
+  // become an intent of their own, written with the question or not at all. The question then references each on a line of
+  // its own, as an intent that leads to them does. Nothing references @Poll any more.
   if (Array.isArray(options) && options.length) {
     if (edit) throw new Say(Sx('SayTheAnswersOfAChoiceAreSetWhenItIsPublishedEd3o0v', "The answers of a choice are set when it is published. Edit the words to change what it references"));
     const typed = options.map(o => String(o || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean);
     if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
     const pre = await parse(run, text), stays = isLimited(pre) && editRules.within ? await editRules.within(pre.refs, me, Number(as) || me.id, run) : [];
-    const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
+    const [choice] = await run(`SELECT handle FROM mench.entities WHERE id = $1`, [multi ? 7231 : 6684]);
     if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this {ledger} yet"));
     const lines = [], seen = new Set();
     // each new answer's hashtag starts with the question's first words, so answers do not take the hashtags of plain words
     const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
     for (const t of typed) {
       const named = /^#([A-Za-z0-9]{1,55})$/.exec(t);
-      if (named) {                                            // a post that exists, by its hashtag: referenced, never written again
-        const [p] = await run(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [named[1]]);
-        if (!p) throw new Say(Sx('SayIsNotANoteTypeWordsForANewAnswerOrTheHashtag6jm2', "#{} is not {a note}. Type words for a new answer, or the {hashtag} of {a note} that exists", named[1]));
+      if (named) {                                            // an intent that exists, by its hashtag: referenced, never written again
+        const [p] = await run(`SELECT p.hashtag FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [named[1]]);
+        if (!p) throw new Say(Sx('SayIsNotAnIntentTypeWordsForANewAnswerOrTheHash6mev', "#{} is not {an intent}. Type words for a new answer, or the {hashtag} of {an intent} that exists", named[1]));
         if (seen.has(p.hashtag.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
         seen.add(p.hashtag.toLowerCase()); lines.push('#' + p.hashtag); continue;
       }
@@ -301,18 +301,18 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (o.length > 120) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
       if (seen.has('w:' + o.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
       seen.add('w:' + o.toLowerCase());
-      if (stays.length) { lines.push('#' + (await writeOne(run, { site, me, text: [o, ...stays].join('\n'), language: DEFAULT_LANGUAGE })).hashtag); continue; }      // a choice of a note kept to some is read by whoever reads the note, and its hashtag says nothing
-      const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: POST, value: '#' + ot + '\n' + o }); lines.push('#' + ot);
+      if (stays.length) { lines.push('#' + (await writeOne(run, { site, me, text: [o, ...stays].join('\n'), language: DEFAULT_LANGUAGE })).hashtag); continue; }      // a choice of an intent kept to some is read by whoever reads the intent, and its hashtag says nothing
+      const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: INTENT, value: '#' + ot + '\n' + o }); lines.push('#' + ot);
     }
     // the form itself is referenced once: by the words already, or here
     const has = new RegExp('(^|[^A-Za-z0-9_@])@' + choice.handle + '(?![A-Za-z0-9_])', 'i').test(text);
     // (a form the server writes itself, a request an administrator approves or declines with one press, keeps that press: it
     // still references @Poll, which is how the page knows to offer it; `form` is something no request from a page can set)
     let press = '';
-    if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : []; if (poll) press = '\n@' + poll.handle; }
+    if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.entities WHERE id = $1`, [pollId]) : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
-  if (editRules.own && /_@/.test(text)) { const [p] = edit ? await run(`SELECT creator FROM mench.posts WHERE id = $1`, [edit]) : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
+  if (editRules.own && /_@/.test(text)) { const [p] = edit ? await run(`SELECT creator FROM mench.intents WHERE id = $1`, [edit]) : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
   let parsed = await parse(run, text);
   const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
@@ -323,58 +323,58 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   {
     let current = null;
     if (edit) {
-      [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
-      if (!current) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
-      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeANote', "Only its author or {an administrator} can change {a note}"));
+      [current] = await run(`SELECT id, version, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]);
+      if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
+      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAnInt0j7b', "Only its author or {an administrator} can change {an intent}"));
     }
     const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
-    const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
+    const holder = (await run(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
     if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of {an app}. Choose another {hashtag}", tag));
 
-    const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within(parsed.refs, me, author, run) : [];      // a #hashtag nobody has yet becomes a new post of its own, read by whoever reads the one it is written in
+    const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within(parsed.refs, me, author, run) : [];      // a #hashtag nobody has yet becomes a new intent of its own, read by whoever reads the one it is written in
     for (const r of parsed.refs) {
       if (!r.creates) continue;
       const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-      if (key === tag.toLowerCase()) throw new Say(Sx('SayANoteCannotReferenceItself', "{A note} cannot reference itself"));
-      if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: POST, value: '#' + r.name + '\n' + words }), hashtag: r.name });
+      if (key === tag.toLowerCase()) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
+      if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: INTENT, value: '#' + r.name + '\n' + words }), hashtag: r.name });
       r.node = made.get(key);
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id
-    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
-    const post = current ? Number(current.id) : chain;
+    const chain = await add({ type: INTENT, intent_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
+    const intent = current ? Number(current.id) : chain;
 
     // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
-    const before = current ? await linksOf(run, post, t) : [], kept = new Set();
-    if (current && editRules.check) { const why = editRules.check(post, parsed); if (why) throw new Say(why); }
-    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
+    const before = current ? await linksOf(run, intent, t) : [], kept = new Set();
+    if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
+    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: parsed.refs.map(r => wantOf(r, intent)) });
     let n = 0, written = 1 + made.size;
-    // What an edit adds: the users and posts the post did not reference before. Whatever a new post sets off for what it
-    // references (an AI app or agent asked, a reply to an AI's post), an edit sets off for these, and only these, so a
+    // What an edit adds: the entities and intents the intent did not reference before. Whatever a new intent sets off for what it
+    // references (an AI app or agent asked, a reply to an AI's intent), an edit sets off for these, and only these, so a
     // reference already there is not asked twice.
-    const had = current ? { users: new Set(before.filter(l => l.user_in).map(l => l.user_in)), posts: new Set(before.filter(l => l.post_out).map(l => l.post_out)) } : null;
-    const added = { users: [], posts: [] };
+    const had = current ? { entities: new Set(before.filter(l => l.entity_in).map(l => l.entity_in)), intents: new Set(before.filter(l => l.intent_out).map(l => l.intent_out)) } : null;
+    const added = { entities: [], intents: [] };
     for (const r of parsed.refs) {
-      const want = { ...wantOf(r, post), num: ++n };
-      if (want.post_out === post) throw new Say(Sx('SayANoteCannotReferenceItself', "{A note} cannot reference itself"));
+      const want = { ...wantOf(r, intent), num: ++n };
+      if (want.intent_out === intent) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
       if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }
       else {
-        if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
+        if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
         await write(want); written++;
-        if (had && want.user_in && !had.users.has(Number(want.user_in)) && !added.users.includes(Number(want.user_in))) added.users.push(Number(want.user_in));
-        if (had && want.post_out && !had.posts.has(Number(want.post_out)) && !added.posts.includes(Number(want.post_out))) added.posts.push(Number(want.post_out));
+        if (had && want.entity_in && !had.entities.has(Number(want.entity_in)) && !added.entities.includes(Number(want.entity_in))) added.entities.push(Number(want.entity_in));
+        if (had && want.intent_out && !had.intents.has(Number(want.intent_out)) && !added.intents.includes(Number(want.intent_out))) added.intents.push(Number(want.intent_out));
       }
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
-    const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
+    const holderOf = await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, intent]);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
-    return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
+    return { id: intent, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
   }
 }
-// A post, written in one transaction.
+// An intent, written in one transaction.
 async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form }) {
   const out = await together(pool, run => writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true }))
     .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
@@ -386,19 +386,19 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
 // The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
 // they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
 // begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
-// (among: SQL that narrows the sources looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos)
+// (among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos)
 async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '' } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), MOST = 8, BEST = 2000;
   if (!s) return [];
   const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
   if (sign === '@') {                                       // the busiest writers ahead of the rest
-    const find = (where, args) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS wrote
-        FROM mench.users u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${BEST}) u WHERE true${skip} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${MOST}`, args);
+    const find = (where, args) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS wrote
+        FROM mench.entities u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${BEST}) u WHERE true${skip} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${MOST}`, args);
     const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
     if (rows.length < MOST) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins]));
     return rows.slice(0, MOST).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
-  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.posts p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${BEST}) p
+  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.intents p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${BEST}) p
       WHERE ${openSql.replace('$L', '$2')} OR p.creator = $3 ORDER BY p.exact DESC, length(p.hashtag), p.hashtag LIMIT ${MOST}`, [s, limits, me ? me.id : 0, ...args]);
   const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
   if (rows.length < MOST && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
@@ -407,4 +407,4 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

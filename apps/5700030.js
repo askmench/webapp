@@ -7,7 +7,7 @@
 //   What is read   the account's services, each with what it is, where it runs and what it is built from. That is all
 //                  that is brought onto the ledger. A service's deploys and its logs change by the minute, so they are
 //                  read from Render when they are asked for and never written
-//   What it is for being asked of by an AI app (acts.js). A member writes a post that names the connection and an AI
+//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
 //                  reads what it needs at once, and proposes what would change something: a deploy, a restart, a
 //                  rollback, a cancelled deploy, a suspension. A change is carried out only once its member has read
@@ -25,7 +25,7 @@
 // Read from Render's own description of its API (api-docs.render.com, its OpenAPI document), December 2026:
 //   every request  Authorization: Bearer <key>. A list answers [{ <thing>, cursor }], a hundred at most; the next page is
 //                  asked for with the last cursor. An error answers { id, message }
-//   GET  /v1/owners                                    [{ owner: { id, name, email, type: user | team }, cursor }]
+//   GET  /v1/owners                                    [{ owner: { id, name, email, type: entity | team }, cursor }]
 //   GET  /v1/services?limit=&cursor=                   [{ service: { id, name, ownerId, type: web_service | static_site |
 //                                                         private_service | background_worker | cron_job, repo, branch,
 //                                                         autoDeploy: yes | no, suspended: suspended | not_suspended,
@@ -50,7 +50,7 @@
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInRender: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
 const { PmsError } = require('./43017');

@@ -6,7 +6,7 @@
    their Arena score. Publicly available and indexable."
 
    Every version of every AI app on the ledger is a row. What is known of it is kept on the ledger as links to the
-   version's user, the way its prices already are (@InputPrice, @OutputPrice), each from a user that names the measure:
+   version's entity, the way its prices already are (@InputPrice, @OutputPrice), each from an entity that names the measure:
      @ReleasedOn          the day it came out: from Artificial Analysis, else the day its maker's list says it was made
      @IntelligenceIndex   Artificial Analysis's Intelligence Index (0 to 100)
      @CostPerTask         what one Intelligence Index task cost to run, in US dollars (Artificial Analysis)
@@ -25,10 +25,10 @@
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
 const together = require('../together');
 const born = require('../born');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const N = x => Number(x) || 0;
 const INCLUDE = 4230, VOID = 44395, FOLLOW = 3453406;
-const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const FACTS = ['ReleasedOn', 'IntelligenceIndex', 'CostPerTask', 'TimePerTask', 'FirstTokenSeconds', 'OutputSpeed', 'ArenaScore', 'ModelPromo'];
 const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/language/models/free',      // (each read from a stand-in on the local test site only)
   // the endpoint of a paid (Pro) key, which adds time per task: asked first, and the free one when the key is not Pro
@@ -58,7 +58,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
 
   /* ---------- the Artificial Analysis key ---------- */
   async function keyLink(run, me, at) {
-    const rows = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${LIVE('mench.links')} ORDER BY id DESC`, [FOLLOW, at.artificialanalysis, me.id]);
+    const rows = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${LIVE('mench.links')} ORDER BY id DESC`, [FOLLOW, at.artificialanalysis, me.id]);
     return rows.filter(r => { try { const j = JSON.parse(r.value); return !!(j && j.k); } catch (e) { return false; } });
   }
   async function keyFor(me) {
@@ -69,7 +69,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
   // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only {an administrator} connects the {sources} of the index"));
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheEntitiesOfTheI6t5w', "Only {an administrator} connects the {entities} of the index"));
     const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {
@@ -83,7 +83,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const value = JSON.stringify({ k: key });
     await write(async run => {
       for (const old of await keyLink(run, me, at)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, old.id]);
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, at.artificialanalysis, me.id, value]);
+      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, at.artificialanalysis, me.id, value]);
     });
     log('[models] member ' + me.id + ' connected Artificial Analysis');
     return { ok: true };
@@ -136,11 +136,11 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     // who offers each: its maker's own app, and every service that follows it (@OpenRouter; ai.js, routeFollows)
     const routes = ai.offeredBy ? await ai.offeredBy(out.map(v => v.id)).catch(() => new Map()) : new Map();
     for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
-    const users = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
+    const entities = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
     const facts = new Map();
-    if (users.length && measures.length) for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [measures.map(x => x[1]), users, INCLUDE])) {
-      const h = (measures.find(x => x[1] === N(l.user_in)) || [])[0]; if (!h) continue;
-      const f = facts.get(N(l.user_out)) || {}; f[h] = { id: N(l.id), value: String(l.value ?? '') }; facts.set(N(l.user_out), f);
+    if (entities.length && measures.length) for (const l of await q(`SELECT l.id, l.entity_in, l.entity_out, l.value FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [measures.map(x => x[1]), entities, INCLUDE])) {
+      const h = (measures.find(x => x[1] === N(l.entity_in)) || [])[0]; if (!h) continue;
+      const f = facts.get(N(l.entity_out)) || {}; f[h] = { id: N(l.id), value: String(l.value ?? '') }; facts.set(N(l.entity_out), f);
     }
     for (const v of out) v.facts = facts.get(v.id) || {};
     return { at, versions: out };
@@ -165,7 +165,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', Sx('SayFreeArtificialAnalysisListsBothItsPricesAtNo54yp', "Free: {Artificial Analysis} lists both its prices at nothing"));
     }
     if (want.length) await write(async run => {
-      for (const w of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, at[w.h.toLowerCase()], w.v, w.value, w.old]);
+      for (const w of want) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, at[w.h.toLowerCase()], w.v, w.value, w.old]);
     });
     log('[models] the index read as member ' + me.id + ': Artificial Analysis ' + (said.aa.error ? '(' + said.aa.error + ')' : said.aa.read + ' rows, ' + said.aa.met + ' versions met') + '; Arena ' + (said.arena.error ? '(' + said.arena.error + ')' : said.arena.read + ' rows, ' + said.arena.met + ' versions met') + '; ' + want.length + ' facts written');
     return { ...said, wrote: want.length };
@@ -175,8 +175,8 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
     if (!at.releasedon || !ids.length) return out;
-    for (const l of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [at.releasedon, ids, INCLUDE]))
-      if (/^\d{4}-\d{2}-\d{2}/.test(String(l.value || ''))) out.set(N(l.user_out), String(l.value).slice(0, 10));
+    for (const l of await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [at.releasedon, ids, INCLUDE]))
+      if (/^\d{4}-\d{2}-\d{2}/.test(String(l.value || ''))) out.set(N(l.entity_out), String(l.value).slice(0, 10));
     return out;
   }
 
@@ -196,7 +196,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
         iq: n(v, 'IntelligenceIndex'), tpt: n(v, 'TimePerTask'), cpt: n(v, 'CostPerTask'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
-    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
+    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
     const aaOn = me && me.admin ? !!(await keyFor(me)) : undefined;
     return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
   }

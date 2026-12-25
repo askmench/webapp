@@ -11,7 +11,7 @@
 //   owed      Whether a loop is owed a run is read from the ledger, not from what a server remembers: it is owed the
 //             latest minute its schedule names since its last view, within the last day. So a run no server made (none
 //             was running, or the one that began it stopped before it left a view) is made by the first server that
-//             looks, once. Never a minute from before its post was last written or before it was last set going again:
+//             looks, once. Never a minute from before its intent was last written or before it was last set going again:
 //             a schedule changed at three does not fire for nine that morning, and a loop that is resumed does not run
 //             for what it skipped.
 //   cut off   A run that begins when its time came leaves a view at once, under way, which its end replaces. A
@@ -34,16 +34,16 @@
 const Sx = require('../say');                                  // what a turn says it did: Background View shows it
 
 const CATCHUP = 24 * 60, AGAIN = 2;
-const keyOf = post => 'mench-loop-' + post;                   // the name of a loop's claim
+const keyOf = intent => 'mench-loop-' + intent;                   // the name of a loop's claim
 const at = minute => new Date(minute * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(ms))) : ms < 90000 ? Sx('SayS4n1c', "{} s", (ms / 1000).toFixed(1)) : Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)));      // how long a run took, said shortly
 
 // now(): the time. log(line), error(line). claims: claims.js. cron: apps/3904406.cron.js. loops: apps/3904406.js (how a view reads).
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
 // started. stopping(): was it asked to stop. And how the ledger is read and written:
-//   loopsOf()            → [{ post, hashtag, spec, creator, version }]: every loop with a schedule that reads
-//   lastOf(posts)        → Map post → { id, num, value, state }: its newest view that says how a run stands or ended
-//   pausedOf(posts)      → Map or Set of the posts that are paused
+//   loopsOf()            → [{ intent, hashtag, spec, creator, version }]: every loop with a schedule that reads
+//   lastOf(intents)        → Map intent → { id, num, value, state }: its newest view that says how a run stands or ended
+//   pausedOf(intents)      → Map or Set of the intents that are paused
 //   floorOf(loop)        → the minute up to which the loop is owed nothing
 //   cutsOf(loop, num)    → how many times the run of that minute was already found cut off
 //   writeCut(loop, view, { state, value })  writes what became of an unfinished view, in its place
@@ -52,7 +52,7 @@ const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(
 module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => String((e && e.message) || e).slice(0, 240), claims, cron, loops, open: OPEN = 190,
   ready = () => true, stopping = () => false, loopsOf, lastOf, pausedOf = async () => new Map(), floorOf = async () => 0, cutsOf, writeCut, run }) => {
   const trouble = error || log;                               // a line of the log for what went wrong: read by whoever keeps the server, never shown on a page
-  const runs = new Map();                                    // post → { hashtag, found, began }: found owed by this server, and not ended. began: 0 while it waits its turn
+  const runs = new Map();                                    // intent → { hashtag, found, began }: found owed by this server, and not ended. began: 0 while it waits its turn
   const state = { minute: 0, looked: 0, cut: 0, madeUp: 0, did: [] }, going = new Set();
   const said = () => state.did.splice(0).join('; ');
   // Every loop as this minute finds it → what the runs that ended since the last look came to, in words ('' when none did)
@@ -62,12 +62,12 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     const minute = Math.floor(now() / 60000);
     if (stopping() || minute === state.minute) return said();
     state.minute = minute;
-    const all = (await loopsOf()).filter(l => l.spec), posts = all.map(l => l.post);
-    const [last, paused] = await Promise.all([lastOf(posts), Promise.resolve().then(() => pausedOf(posts)).catch(() => new Map())]);
+    const all = (await loopsOf()).filter(l => l.spec), intents = all.map(l => l.intent);
+    const [last, paused] = await Promise.all([lastOf(intents), Promise.resolve().then(() => pausedOf(intents)).catch(() => new Map())]);
     const list = [];
     for (const loop of all) {
-      if (paused.has(loop.post) || runs.has(loop.post)) continue;
-      const v = last.get(loop.post), open = !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= OPEN;      // (an unfinished view older than a run can last is a leftover: its minute is long past)
+      if (paused.has(loop.intent) || runs.has(loop.intent)) continue;
+      const v = last.get(loop.intent), open = !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= OPEN;      // (an unfinished view older than a run can last is a leftover: its minute is long past)
       let owed = 0;
       try {
         if (!open) {
@@ -76,7 +76,7 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
           if (!owed) continue;
         }
       } catch (e) { trouble('[loops] #' + loop.hashtag + ': ' + quiet(e)); continue; }
-      runs.set(loop.post, { hashtag: loop.hashtag, found: now(), began: 0 });
+      runs.set(loop.intent, { hashtag: loop.hashtag, found: now(), began: 0 });
       list.push({ loop, v, open, owed });
     }
     if (list.length) { const p = round(list, minute).catch(e => trouble('[loops] ' + quiet(e))).finally(() => going.delete(p)); going.add(p); }
@@ -87,14 +87,14 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     for (const { loop, v, open, owed: found } of list) {
       try {
         if (stopping()) continue;                            // the server was asked to stop: nothing is begun now, and the next server finds it owed
-        const key = keyOf(loop.post);
+        const key = keyOf(loop.intent);
         if (!(await claims.take(key))) continue;             // it is being run now, here or on another server
         let keep = false, owed = found, again = 0;
         try {
-          const mine = runs.get(loop.post); if (mine) mine.began = now();
+          const mine = runs.get(loop.intent); if (mine) mine.began = now();
           if (open) {
             // under way, and nobody has it. Looked at once more now that it is ours: its server may just have ended it
-            const fresh = (await lastOf([loop.post])).get(loop.post);
+            const fresh = (await lastOf([loop.intent])).get(loop.intent);
             if (!fresh || fresh.id !== v.id) continue;
             if (!loops.isStarted(v)) {
               // Past its first view: what the loop asks was asked (its connections were being updated when the server
@@ -124,13 +124,13 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
           else state.did.push(Sx('SayRanIn6uam', "ran #{} in {}{}", loop.hashtag, long, on));
         } finally { if (!keep) await claims.free(key).catch(() => {}); }
       } catch (e) { trouble('[loops] #' + loop.hashtag + ': ' + quiet(e)); }
-      finally { runs.delete(loop.post); }
+      finally { runs.delete(loop.intent); }
     }
     if (state.did.length > 200) state.did.splice(0, state.did.length - 200);
   }
   return { due, looked: () => state.looked, counts: () => ({ cut: state.cut, madeUp: state.madeUp }),
-    // the runs this server is making now, and the ones it found and has not begun: [{ post, hashtag, found, began }]
-    runs: () => [...runs.entries()].map(([post, r]) => ({ post: Number(post), ...r })),
+    // the runs this server is making now, and the ones it found and has not begun: [{ intent, hashtag, found, began }]
+    runs: () => [...runs.entries()].map(([intent, r]) => ({ intent: Number(intent), ...r })),
     idle: () => Promise.all([...going]) };                   // settles when every round begun so far has ended (a test waits for it)
 };
 Object.assign(module.exports, { CATCHUP, AGAIN, keyOf, at });

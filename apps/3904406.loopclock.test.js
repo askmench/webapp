@@ -26,38 +26,38 @@ function database() {
 const told = v => v && (v.state || v.value) ? '(' + (v.state || 'found') + ') ' + (v.value || '') : '(blank)';
 function ledger() {
   const views = []; let id = 100;
-  const live = post => views.filter(v => v.post === post && !v.voided);
+  const live = intent => views.filter(v => v.intent === intent && !v.voided);
   const isCut = v => v.state === 'cut';
   return { views,
-    write(post, num, says, voids) { if (voids) { const old = views.find(v => v.id === voids); assert.ok(old && !old.voided, 'a view is replaced once'); old.voided = true; } views.push({ id: ++id, post, num, value: (says && says.value) || null, state: (says && says.state) || '' }); return id; },
-    lastOf: async posts => new Map(posts.map(p => [p, live(p).filter(v => !isCut(v)).sort((a, b) => b.id - a.id)[0]]).filter(x => x[1]).map(([p, v]) => [p, { id: v.id, num: v.num, value: v.value, state: v.state }])),
-    cutsOf: async (loop, num) => live(loop.post).filter(v => v.num === num && isCut(v)).length,
-    of: post => live(post).map(v => v.num + ': ' + told(v)) };
+    write(intent, num, says, voids) { if (voids) { const old = views.find(v => v.id === voids); assert.ok(old && !old.voided, 'a view is replaced once'); old.voided = true; } views.push({ id: ++id, intent, num, value: (says && says.value) || null, state: (says && says.state) || '' }); return id; },
+    lastOf: async intents => new Map(intents.map(p => [p, live(p).filter(v => !isCut(v)).sort((a, b) => b.id - a.id)[0]]).filter(x => x[1]).map(([p, v]) => [p, { id: v.id, num: v.num, value: v.value, state: v.state }])),
+    cutsOf: async (loop, num) => live(loop.intent).filter(v => v.num === num && isCut(v)).length,
+    of: intent => live(intent).map(v => v.num + ': ' + told(v)) };
 }
 const MIN = 60000, T0 = Date.UTC(2026, 11, 12, 8, 58), M0 = T0 / MIN;      // 08:58 UTC: two minutes before nine
-const LOOPS = () => [{ post: 1, hashtag: 'Morning', spec: cron.parse('0 9 * * *'), creator: 7, version: 11 }, { post: 2, hashtag: 'Hourly', spec: cron.parse('30 * * * *'), creator: 7, version: 12 }];
+const LOOPS = () => [{ intent: 1, hashtag: 'Morning', spec: cron.parse('0 9 * * *'), creator: 7, version: 11 }, { intent: 2, hashtag: 'Hourly', spec: cron.parse('30 * * * *'), creator: 7, version: 12 }];
 // A world: one ledger, one database, one clock on the wall. server() is a server of it: a clock of loops with claims of
 // its own. Its runs do what loopRun does: nothing if a view of that minute stands, else one that says it is under way at once,
 // the work, and the view of its end in place of the first.
 function world({ list = LOOPS() } = {}) {
-  // (each loop's post was written a minute before the test begins: nothing from before that is owed)
-  const L = ledger(), db = database(), w = { now: T0, L, db, list, paused: new Set(), floors: new Map(list.map(l => [l.post, M0 - 1])), logs: [] };
+  // (each loop's intent was written a minute before the test begins: nothing from before that is owed)
+  const L = ledger(), db = database(), w = { now: T0, L, db, list, paused: new Set(), floors: new Map(list.map(l => [l.intent, M0 - 1])), logs: [] };
   w.at = minute => { w.now = minute * MIN + 5000; };
   w.server = (name, { slow = false } = {}) => {
     const s = { name, began: [], ended: [], gates: [], dead: false, stop: false, client: null };
     const claims = claimsOf({ open: async () => (s.client = db.open()) });
     s.claims = claims;
     s.clock = clockOf({ now: () => w.now, log: line => w.logs.push(name + ' ' + line), claims, cron, loops, open: 190, stopping: () => s.stop,
-      loopsOf: async () => w.list, lastOf: L.lastOf, pausedOf: async () => w.paused, floorOf: async loop => { w.floored = (w.floored || 0) + 1; return w.floors.get(loop.post) || 0; }, cutsOf: L.cutsOf,
-      writeCut: async (loop, view, value) => { L.write(loop.post, view.num, value, view.id); },
+      loopsOf: async () => w.list, lastOf: L.lastOf, pausedOf: async () => w.paused, floorOf: async loop => { w.floored = (w.floored || 0) + 1; return w.floors.get(loop.intent) || 0; }, cutsOf: L.cutsOf,
+      writeCut: async (loop, view, value) => { L.write(loop.intent, view.num, value, view.id); },
       run: async (loop, minute, { done }) => {
-        const last = (await L.lastOf([loop.post])).get(loop.post);
+        const last = (await L.lastOf([loop.intent])).get(loop.intent);
         if (last && last.num >= minute) return null;
-        const first = L.write(loop.post, minute, loops.STARTED);
+        const first = L.write(loop.intent, minute, loops.STARTED);
         s.began.push(loop.hashtag + ' ' + (minute - M0));
         if (slow) await new Promise(go => s.gates.push(go));       // the work: ends when the test lets it
         if (s.dead) return new Promise(() => {});                  // a server that stopped writes nothing more
-        L.write(loop.post, minute, s.says ? { state: 'found', value: s.says } : null, first);
+        L.write(loop.intent, minute, s.says ? { state: 'found', value: s.says } : null, first);
         s.ended.push(loop.hashtag + ' ' + (minute - M0));
         return { open: false };
       } });
@@ -116,7 +116,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     assert.deepStrictEqual(c.began, ['Hourly ' + (60 * 30 - 28)], 'the half hour just gone, and not the twenty-nine before it');
   });
 
-  await test('nothing is owed from before the post was last written, or from before the loop was set going again', async () => {
+  await test('nothing is owed from before the intent was last written, or from before the loop was set going again', async () => {
     const w = world(), a = w.server('a');
     w.floors.set(1, M0 + 10);                                  // written (or resumed) at 09:08: nine o'clock was not its to run
     w.at(M0 + 20); await a.look(); await a.clock.idle();
@@ -180,7 +180,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     const w = world({ list: [LOOPS()[0]] }), a = w.server('a'), b = w.server('b');
     let done = null;
     const run = clockOf({ now: () => w.now, claims: a.claims, cron, loops, loopsOf: async () => w.list, lastOf: w.L.lastOf, cutsOf: w.L.cutsOf, writeCut: async () => { throw new Error('not cut off'); },
-      run: async (loop, minute, o) => { done = o.done; w.L.write(loop.post, minute, { state: 'open', value: 'updating @GuestyCanada' }); return { open: true }; } });
+      run: async (loop, minute, o) => { done = o.done; w.L.write(loop.intent, minute, { state: 'open', value: 'updating @GuestyCanada' }); return { open: true }; } });
     w.at(M0 + 2); await run.due(); await run.idle();
     assert.deepStrictEqual(a.claims.mine(), ['mench-loop-1'], 'the claim is kept: a connection is still being updated');
     w.at(M0 + 3); await run.due(); await run.idle(); await b.look(); await b.clock.idle();
@@ -198,8 +198,8 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     w.at(M0 + 2); assert.strictEqual(await a.look(), '', 'the look returns at once: the run goes on by itself');
     await until(() => a.began.length === 1);
     assert.deepStrictEqual(a.clock.runs().map(r => [r.hashtag, r.began > 0]), [['Morning', true]]);
-    // (each says which post it is the run of: a server that stops tells by it whose answers the run made again will ask, server.js)
-    assert.deepStrictEqual(a.clock.runs().map(r => r.post), [1]);
+    // (each says which intent it is the run of: a server that stops tells by it whose answers the run made again will ask, server.js)
+    assert.deepStrictEqual(a.clock.runs().map(r => r.intent), [1]);
     w.at(M0 + 32); await a.look(); await until(() => a.began.length === 2);
     assert.deepStrictEqual(a.began, ['Morning 2', 'Hourly 32'], 'half an hour on, the other loop runs though the first has not ended');
     assert.strictEqual(a.clock.looked(), w.now, 'and Test Cases is told the loops were looked at');
@@ -211,7 +211,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
   });
 
   await test('the loops of one look run one after the other, and a server asked to stop begins nothing more', async () => {
-    const both = [{ post: 1, hashtag: 'First', spec: cron.parse('0 9 * * *'), creator: 7, version: 11 }, { post: 2, hashtag: 'Second', spec: cron.parse('0 9 * * *'), creator: 7, version: 12 }];
+    const both = [{ intent: 1, hashtag: 'First', spec: cron.parse('0 9 * * *'), creator: 7, version: 11 }, { intent: 2, hashtag: 'Second', spec: cron.parse('0 9 * * *'), creator: 7, version: 12 }];
     const w = world({ list: both }), a = w.server('a', { slow: true }), b = w.server('b');
     w.at(M0 + 2); await a.look(); await until(() => a.began.length === 1);
     await tick(); await tick();

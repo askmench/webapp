@@ -1,11 +1,11 @@
   /* ---------- a home page that is a tree to walk (a site the ledger lists under @HomeTree) ----------
-     The site stands at the root as the user it is, a circle. The posts it pins are its first branches, squares, and each
-     post branches into the posts it leads to. One node is "here": the posts it leads to are named beside it, and a press on
+     The site stands at the root as the entity it is, a circle. The intents it pins are its first branches, squares, and each
+     intent branches into the intents it leads to. One node is "here": the intents it leads to are named beside it, and a press on
      one steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press too.
-     Everything named is a post on the ledger; nothing is drawn that is not there. */
+     Everything named is an intent on the ledger; nothing is drawn that is not there. */
   // What a site's home states under its name (@HomeFacts): each with its name and value as the ledger gives them, leading
-  // to the post that explains it, or to the user itself
-  const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.post ? '/' + f.post : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
+  // to the intent that explains it, or to the entity itself
+  const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.intent ? '/' + f.intent : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
   const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
   function groveHtml(forest) {
     const hint = (word('HomeTree') || {}).about || '', more = word('LearnMore');
@@ -14,16 +14,16 @@
       + '<div class="go">' + (more && LEDGER.about ? '<a class="btn" href="' + urlOf('doc') + '/' + esc(LEDGER.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
-      + '<a class="down" href="#feed" data-down aria-label="' + esc(W('posts')) + '">' + icon('chevron-down') + '</a></section>';
+      + '<a class="down" href="#feed" data-down aria-label="' + esc(W('intents')) + '">' + icon('chevron-down') + '</a></section>';
   }
   function groveStart(forest, sec, grove) {
     const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg');
     if (!box || !svg) return;
     if (grove.stop) grove.stop();
-    const P = forest.posts, hint = (word('HomeTree') || {}).about || '', calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
+    const P = forest.intents, hint = (word('HomeTree') || {}).about || '', calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
     const kids = path => path.length ? ((P[path[path.length - 1]] || { next: [] }).next.filter(t => P[t] && !path.includes(t))) : forest.roots.filter(t => P[t]);
     const ok = path => Array.isArray(path) && path.every((t, i) => kids(path.slice(0, i)).includes(t));
-    let path = ok(grove.path) ? grove.path : forest.roots.length === 1 ? [forest.roots[0]] : [];      // a site with one pinned post opens on it
+    let path = ok(grove.path) ? grove.path : forest.roots.length === 1 ? [forest.roots[0]] : [];      // a site with one pinned intent opens on it
     const idOf = p => p.join('/'), nodes = new Map(), edges = new Map(), at = new Map();               // what is drawn, by the path that leads to it
     let frame = 0, want = new Map(), lines = [];
     // where everything stands for the node that is "here": the step before it to the left, what it leads to on the right
@@ -72,19 +72,19 @@
       // nodes: one button for each, made once and moved
       for (const [id, w] of next) {
         let el = nodes.get(id);
-        const post = w.path.length ? P[w.path[w.path.length - 1]] : null, title = post ? post.title : SITE.name;
+        const intent = w.path.length ? P[w.path[w.path.length - 1]] : null, title = intent ? intent.title : SITE.name;
         if (!el) {
           el = document.createElement('button'); el.type = 'button'; el.dataset.node = id;
-          el.innerHTML = '<span class="g">' + (post ? '' : avatar({ cover: SITE.logo, name: SITE.name })) + '</span><span class="lb"></span>';
+          el.innerHTML = '<span class="g">' + (intent ? '' : avatar({ cover: SITE.logo, name: SITE.name })) + '</span><span class="lb"></span>';
           el.querySelector('.lb').textContent = title;
           box.appendChild(el); nodes.set(id, el);
           const from = at.get(idOf(w.path.slice(0, -1))) || here;                       // a new node grows out of the one it follows
           at.set(id, { x: from.x, y: from.y, r: w.r, o: 0 });
         }
-        el.className = 'nd ' + (post ? 'npost ' : 'nsite ') + w.role + (w.leaf ? ' leaf' : ''); el.removeAttribute('aria-hidden');
+        el.className = 'nd ' + (intent ? 'nintent ' : 'nsite ') + w.role + (w.leaf ? ' leaf' : ''); el.removeAttribute('aria-hidden');
         el.style.setProperty('--i', w.i || 0);
         el.tabIndex = w.role === 'far' ? -1 : 0;
-        el.setAttribute('aria-label', w.role === 'here' ? (post ? Tx('SayOpenThisNote1hjt', "{}. Open this {note}", title) : title) : w.role === 'past' ? Tx('SayBackTo1isk', "Back to {}", title) : title);
+        el.setAttribute('aria-label', w.role === 'here' ? (intent ? Tx('SayOpenThis1wto', "{}. Open this", title) : title) : w.role === 'past' ? Tx('SayBackTo1isk', "Back to {}", title) : title);
         if (w.role === 'here') el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
       }
       // the order in the page is the order on the screen, so the Tab key walks it as the eye does: back, here, the choices from the top
@@ -113,12 +113,12 @@
         signals();
       };
       frame = requestAnimationFrame(tick);
-      // beside the tree: the way walked, and what the post that is "here" says
-      const post = path.length ? P[path[path.length - 1]] : null, steps = [[], ...path.map((t, i) => path.slice(0, i + 1))], shown = steps.length > 5 ? [steps[0], null, ...steps.slice(-3)] : steps;
+      // beside the tree: the way walked, and what the intent that is "here" says
+      const intent = path.length ? P[path[path.length - 1]] : null, steps = [[], ...path.map((t, i) => path.slice(0, i + 1))], shown = steps.length > 5 ? [steps[0], null, ...steps.slice(-3)] : steps;
       trail.innerHTML = '<ol class="crumbs">' + shown.map(s => s === null ? '<li class="gap" aria-hidden="true">…</li>'
-        : '<li class="' + (s.length ? 'npost' : 'nsite') + (s.length === path.length ? ' here' : '') + '"><button type="button" data-step="' + esc(idOf(s)) + '"' + (s.length === path.length ? ' aria-current="step"' : '') + '>' + esc(s.length ? P[s[s.length - 1]].title : SITE.name) + '</button></li>').join('') + '</ol>'
-        + '<p class="said">' + esc(post ? post.text : hint) + '</p>'
-        + (post ? '<a class="open" href="/' + esc(path[path.length - 1]) + '">' + icon('arrow-right') + '<span>#' + esc(path[path.length - 1]) + '</span></a>' : '');
+        : '<li class="' + (s.length ? 'nintent' : 'nsite') + (s.length === path.length ? ' here' : '') + '"><button type="button" data-step="' + esc(idOf(s)) + '"' + (s.length === path.length ? ' aria-current="step"' : '') + '>' + esc(s.length ? P[s[s.length - 1]].title : SITE.name) + '</button></li>').join('') + '</ol>'
+        + '<p class="said">' + esc(intent ? intent.text : hint) + '</p>'
+        + (intent ? '<a class="open" href="/' + esc(path[path.length - 1]) + '">' + icon('arrow-right') + '<span>#' + esc(path[path.length - 1]) + '</span></a>' : '');
       const row = trail.querySelector('.crumbs'); row.scrollLeft = row.scrollWidth;
     }
     const step = to => { if (!ok(to)) return; path = to; grove.path = to; draw(false); };
@@ -127,7 +127,7 @@
       const b = e.target.closest('[data-node], [data-step]');
       if (!b || !sec.contains(b)) return;
       const id = b.dataset.node !== undefined ? b.dataset.node : b.dataset.step, to = id ? id.split('/') : [];
-      if (idOf(to) === idOf(path)) { if (path.length && b.dataset.node !== undefined) go('/' + path[path.length - 1]); return; }      // the node that is "here" opens its post
+      if (idOf(to) === idOf(path)) { if (path.length && b.dataset.node !== undefined) go('/' + path[path.length - 1]); return; }      // the node that is "here" opens its intent
       step(to);
       if (b.dataset.node !== undefined) { const first = box.querySelector('.nd.next') || box.querySelector('.nd.here'); if (first && e.detail === 0) first.focus(); }   // by keyboard, the reader goes on from the first choice
     };
@@ -152,10 +152,10 @@
   views.home = async () => {
     const bg = SITE.background || '';
     const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + '</div></div>';
-    // a site the ledger lists under @HomeTree opens on its own posts as a tree; with nothing to walk it opens as any other
+    // a site the ledger lists under @HomeTree opens on its own intents as a tree; with nothing to walk it opens as any other
     const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
     const walk = !!forest && !!forest.roots && forest.roots.length > 0;
     if (walk) ready = () => groveStart(forest, $('grove'), grove);
-    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayNotesThatStartASequenceOnWillAppearHere1hdj', "{Notes} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
+    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartASequenceOnWillAppearHere700z', "{Intents} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
       + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
   };

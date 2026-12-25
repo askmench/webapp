@@ -2,39 +2,39 @@
 // A loop's turn: when it is owed one, whom it asks and with what, what comes of it, and the page that lists them.
 'use strict';
 const born = require('../born'), claimsOf = require('../claims'), mail = require('../mail'), pub = require('../publish'),
-  registry = require('../registry'), engine = require('../skills'), sources = require('../sources'),
+  registry = require('../registry'), engine = require('../skills'), entities = require('../entities'),
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
 
 module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  claims, contactOf, core, holds, inNameOf, isFresh, lookup, made, mayPost, named, newModelsRun, ownWords, payroll,
+  claims, contactOf, core, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
   pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, social, state, stopping, unassign }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   async function loopLinks(only) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
     const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const rows = await q(`SELECT l.post_in AS post, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-      WHERE l.user_in = $1 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
-        -- a post a model wrote is never a loop, whatever its words (an answer that repeated its question's @Loops line became one on 12 December)
-        AND NOT EXISTS (SELECT 1 FROM mench.links lv JOIN mench.users v ON v.id = lv.user_in WHERE lv.user_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${born.BORN('v')} LIKE '%versions')
+    const rows = await q(`SELECT l.intent_in AS intent, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+      WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
+        -- an intent a model wrote is never a loop, whatever its words (an answer that repeated its question's @Loops line became one on 12 December)
+        AND NOT EXISTS (SELECT 1 FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_in WHERE lv.entity_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${born.BORN('v')} LIKE '%versions')
         ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
     const out = [], met = new Set();
     for (const r of rows) {
-      if (met.has(String(r.post)) || engine.isCore(r.post)) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line (a skill about loops is no loop)
+      if (met.has(String(r.intent)) || engine.isCore(r.intent)) continue; met.add(String(r.intent));                 // one schedule an intent: its first @Loops line (a skill about loops is no loop)
       const value = r.value;
-      out.push({ post: Number(r.post), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
+      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
     }
     return out;
   }
-  // the users a loop's post references, each once
-  const loopRefs = async post => (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [post])).map(r => Number(r.user_in));
-  // the loops among these posts that are paused: { post → { link, by, at } }
-  async function loopPaused(posts) {
-    const type = await born.idOf(q, 'LoopPaused').catch(() => 0), out = new Map(); if (!type || !posts.length) return out;
-    for (const r of await q(`SELECT l.id, l.post_out, c.time, u.handle FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
-      WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
+  // the entities a loop's intent references, each once
+  const loopRefs = async intent => (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [intent])).map(r => Number(r.entity_in));
+  // the loops among these intents that are paused: { intent → { link, by, at } }
+  async function loopPaused(intents) {
+    const type = await born.idOf(q, 'LoopPaused').catch(() => 0), out = new Map(); if (!type || !intents.length) return out;
+    for (const r of await q(`SELECT l.id, l.intent_out, c.time, u.handle FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.entities u ON u.id = l.creator
+      WHERE l.type = $1 AND l.intent_out = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.entity_out IS NULL ORDER BY l.id`, [type, intents])) out.set(Number(r.intent_out), { link: Number(r.id), by: r.handle, at: r.time });
     return out;
   }
   // ---- what a loop's agent may read, and whom a loop may email: both by the authority of the loop's writer ----
@@ -42,57 +42,57 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // The ledger's totals now and seven days ago. "Before" counts what is here today and was already here then.
   async function ledgerWeek() {
     const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE time <= now() - interval '7 days') AS chains0,
-      (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS users0,
-      (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS posts0,
+      (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.entities u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS entities0,
+      (SELECT count(*) FROM mench.intents) AS intents, (SELECT count(*) FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS intents0,
       (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
-    return [[Sx('SayChains', "{Chains}"), 'chains'], [Sx('SaySources', "{Sources}"), 'users'], [Sx('SayNotes', "{Notes}"), 'posts'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
+    return [[Sx('SayChains', "{Chains}"), 'chains'], [Sx('SayEntities', "{Entities}"), 'entities'], [Sx('SayIntents', "{Intents}"), 'intents'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {
-    // Whether its answer is emailed is said by the AI command the post references, @EmailAnswer (harness.js). No word of a
+    // Whether its answer is emailed is said by the AI command the intent references, @EmailAnswer (harness.js). No word of a
     // loop written since is read for it. A loop written before @EmailAnswer was could not reference it, and is read as it was
     // written (apps/3904406.js, emails): its words are read only where the reference is not there.
     const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
-    const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
-    const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
-    const email = loops.emails({ referenced, post: loop.post, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
+    const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [loop.intent, mailer.id])).length > 0;
+    const older = !referenced && !!mailer && loops.olderThan(loop.intent, mailer.id), [was] = older ? await q(`SELECT body FROM mench.intents WHERE id = $1`, [loop.intent]) : [];
+    const email = loops.emails({ referenced, intent: loop.intent, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
     // the ledger's numbers take the database five seconds to count, so they are counted for a loop that asks somebody, and for no other
-    const refs = await loopRefs(loop.post), asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id))));
-    const rows = asks && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
+    const refs = await loopRefs(loop.intent), asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id))));
+    const rows = asks && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
     const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
     return { told, rows, email };
   }
-  // Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
-  // among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
+  // Whom a loop's email goes to: the members its intent is limited to (:@ every one of these, ;@ any of these), its writer
+  // among them, and the writer alone when it has no limit. The writer must have authority over each entity the limit names:
   // a space they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
   // which. A limit of another kind is not followed yet: the writer alone is written to.
-  // (following a source is no authority: any member can follow most sources)
+  // (following an entity is no authority: any member can follow most entities)
   const LOOP_EMAIL_MOST = 200;
-  async function loopAudience(me, post) {
-    const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
+  async function loopAudience(me, intent) {
+    const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2::bigint[])`, [intent, LIMITS]);
     if (!named.length) return { ids: [me.id], names: [] };
     if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
     const p = await spaces.now(), how = await spaces.of(me), refused = named.filter(n => !(Number(n.id) === Number(me.id) || how.boss || (p.byId.has(Number(n.id)) ? how.runs.has(Number(n.id)) : Number(n.creator) === Number(me.id)))).map(n => n.handle);
     if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
     // who each stands for: a space, the people it lists, its own and those of the spaces under it (spaces.js; the spaces above may open
-    // the post, and are not written to); any other source, itself and who is placed under it
-    const only = p.kept.length > 0 && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post, p.kept])).length > 0;
-    const each = async n => p.byId.has(Number(n.id)) ? new Set([...await spaces.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT user_out FROM mench.links WHERE type = ${pub.INCLUDE} AND user_in = $1 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [n.id])).map(r => Number(r.user_out))]);
+    // the intent, and are not written to); any other entity, itself and who is placed under it
+    const only = p.kept.length > 0 && (await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [intent, p.kept])).length > 0;
+    const each = async n => p.byId.has(Number(n.id)) ? new Set([...await spaces.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT entity_out FROM mench.links WHERE type = ${pub.INCLUDE} AND entity_in = $1 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [n.id])).map(r => Number(r.entity_out))]);
     const ids = new Set([me.id]); let all = null;
     for (const n of named) { const who = await each(n); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
     for (const id of all || []) ids.add(id);
     return { ids: [...ids], names: named.map(n => n.handle) };
   }
-  // The email itself: what the agents answered in this run (the posts written since `tip` in reply to the loop's post), sent
+  // The email itself: what the agents answered in this run (the intents written since `tip` in reply to the loop's intent), sent
   // to each member of the audience who keeps an email address, has not turned notifications off and has not muted or blocked
   // the writer. One email a member a run, two hundred members at the most.
   async function loopEmail(site, me, loop, tip, brief) {
-    const who = await loopAudience(me, loop.post);
+    const who = await loopAudience(me, loop.intent);
     if (who.refused) return { undone: [Sx('SayNoEmailWasSentItsWriterHasNoAuthorityOverOnl34ed', "no email was sent: its writer has no authority over {} (only who runs {a space}, whoever made a list, or {an administrator}, emails its {members})", who.refused.map(h => '@' + h).join(', '))] };
     // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
     let answers = [];
     for (const until = Date.now() + (brief.wait || 180000); ;) {
-      answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.post, [31834, 42337, 1734047], tip, me.id]);
+      answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.intent, [31834, 42337, 1734047], tip, me.id]);
       if (answers.length) { const { human } = await realPeople(answers.map(a => Number(a.creator))); answers = answers.filter(a => !human.has(Number(a.creator))).slice(0, 3); }      // a reply of a person is not what the agent answered, and is sent to nobody in its name
       if (answers.length || Date.now() > until) break;
       await new Promise(done => setTimeout(done, 2000));
@@ -100,7 +100,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const said = answers.map(a => ownWords(a.body)).filter(Boolean);
     if (!said.length) return { undone: [Sx('SayNoEmailWasSentTheAIModelWroteNoAnswer9h4s', "no email was sent: the {AI model} wrote no answer")] };
     const lines = said[0].split('\n'), title = lines[0].replace(/^(subject|title)\s*:\s*/i, '').trim(), words = [lines.slice(1).join('\n').trim(), ...said.slice(1)].filter(Boolean).join('\n\n');
-    const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.user_out)));
+    const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.entity_out)));
     const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the {loop} #{} of @{} on {}. To stop emails from @{}, mute them on their {profile}: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its {members}", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
     const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
     let sent = 0, skipped = 0, failed = 0;
@@ -129,20 +129,20 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
     // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
     // run since it was found owed
-    const states = await runStates(), [was] = type ? await q(`SELECT l.num, l.creator FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 AND ${NOT_CUT('$3', '$4')} ORDER BY l.id + 0 DESC LIMIT 1`, [loop.post, type, states.of.cut || 0, loops.CUT + '%']) : [];
+    const states = await runStates(), [was] = type ? await q(`SELECT l.num, l.creator FROM mench.links l WHERE l.intent_out = $1 AND l.type = $2 AND ${NOT_CUT('$3', '$4')} ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, type, states.of.cut || 0, loops.CUT + '%']) : [];
     if (!byHand && was && Number(was.num) >= minute) return null;
     // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
     if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
     const starter = byHand ? Number(by.id) : Number(await born.idOf(q, 'Loops').catch(() => 0)) || me.id;      // who started this run writes its view
     const run = { asked: [], synced: [], scouted: null, why: '', stopped: false };
     const write = async ({ state, value }, voids) => { if (!type) return 0;
-      try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_user_out => $9) AS id`, [site.id, starter, type, me.id, loop.post, minute, (states.of[state] ? value : loops.asWords(state, value)) || null, voids || null, states.of[state] || null]); beat.at = 0; return Number(r.id); }
+      try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_entity_out => $9) AS id`, [site.id, starter, type, me.id, loop.intent, minute, (states.of[state] ? value : loops.asWords(state, value)) || null, voids || null, states.of[state] || null]); beat.at = 0; return Number(r.id); }
       catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; } };
     // A run whose time came says at once that it has begun: its view is under way, with no words, until its end replaces it. If
     // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
     // leaves none: who pressed it is there to press again.
     let marker = 0;
-    // a new account's loops wait, as its own posts are held back for its first days
+    // a new account's loops wait, as its own intents are held back for its first days
     if (!byHand && await isFresh(me)) {
       run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", FRESH_DAYS);
       if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
@@ -155,12 +155,12 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
       // itself (7691979.checkout.js), before any agent it names is asked, and tells that agent what it did
       try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
-        if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
+        if (cs && (await loopRefs(loop.intent)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
-      run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
-      // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
+      run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
+      // a loop that asks for an email sends what its agent answered to the members its intent is limited to, where its writer has authority over each of them
       if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: [Sx('SayTheEmailWasNotSentItDidNotWorkThisTime7wte', "the email was not sent: it did not work this time")] }; });
         run.did = sent.did || []; run.undone = sent.undone || [];
         // The email has gone out: the run says so at once, in place of its first view. A run cut off from here on is past
@@ -170,22 +170,22 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
     // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
     const ended = new Map(); let settle = () => {};
-    if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.post, hashtag: loop.hashtag }); }
+    if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.intent), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.intent, hashtag: loop.hashtag }); }
       catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
     // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new
     // ones
-    if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
+    if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.intent)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
     // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each space its writer runs
     // (apps/7687070.js)
-    if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
+    if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.intent) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
       catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")] }]; }
     // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS,
     // with a task for each (apps/7703989.js)
-    if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.post)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
+    if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.intent)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
       catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")] }]; }
     // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating
-    if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
+    if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.intent)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
       catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
     const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
@@ -229,83 +229,83 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   }
   // The loops that reference an app: "If we load the app, that app indicates the loop, so they can click on it, go to the
   // loop, and see the loop to understand what's happening at what frequency." The member's own loops (every loop, for an
-  // administrator) whose post references the app's user, by the handle it was born with, or a user that does the app's work
+  // administrator) whose intent references the app's entity, by the handle it was born with, or an entity that does the app's work
   // inside a loop (loops.about: @NewModels, for All Models).
   async function loopsOfApp(me, app) {
     const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
     if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
     const ids = new Set(Object.values(found).map(Number));
-    const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.post)), out = [];
+    const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.intent)), out = [];
     for (const loop of list) {
-      if (!(await loopRefs(loop.post)).some(r => ids.has(r))) continue;
-      const [p] = await q(`SELECT body, creator FROM mench.posts WHERE id = $1`, [loop.post]); if (!p) continue;
-      const body = await bodyFor({ id: loop.post, body: p.body, creator: p.creator }, me), head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
-      const stop = paused.get(loop.post), next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null, last = (await loopViews(loop.post, { limit: 1 })).views[0];
+      if (!(await loopRefs(loop.intent)).some(r => ids.has(r))) continue;
+      const [p] = await q(`SELECT body, creator FROM mench.intents WHERE id = $1`, [loop.intent]); if (!p) continue;
+      const body = await bodyFor({ id: loop.intent, body: p.body, creator: p.creator }, me), head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
+      const stop = paused.get(loop.intent), next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null, last = (await loopViews(loop.intent, { limit: 1 })).views[0];
       out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, paused: !!stop || undefined,
         last: last ? { at: last.at, state: last.state, said: String(last.said || '').slice(0, 200) } : null });
     }
     return { ok: true, loops: out };
   }
-  // The choices @AIOrchestrator offers a member (harness.js): one for each AI model that answers, a source of its own placed under
+  // The choices @AIOrchestrator offers a member (harness.js): one for each AI model that answers, an entity of its own placed under
   // the field and under its model, so that choosing one places the member under a choice and never under the model. Its handle is
   // made of the one the model was born with, which never changes. Written when the ledger holds none for a model yet
   async function leadChoices() {
     const at = await born.idOf(q, 'AIOrchestrator'), bots = at ? (await ai.apps()).filter(a => a.service && a.born) : []; if (!bots.length) return;
-    const [like] = await sources.under(q, at), camel = b => String(b).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
-    const made = await registry.write(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[ai] ' + line), sources: bots.map((a, i) => ({ handle: camel(a.born) + 'GoesFirst', name: Sx('SayGoesFirst9sq7', "{} Goes First", a.name), cover: like ? like.cover : a.cover,
-      bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG6myd', "Choose it under {AI Orchestrator} in your {profile} and {} goes first when {a note} asks several {AI models} to rank the same things, where it is one of those asked: it lists the things, each {a source} on {Mench}, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
-    if (made.users) { beat.at = 0; console.log('[ai] ' + made.users + ' choices of who goes first written'); }
+    const [like] = await entities.under(q, at), camel = b => String(b).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
+    const made = await registry.write(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[ai] ' + line), entities: bots.map((a, i) => ({ handle: camel(a.born) + 'GoesFirst', name: Sx('SayGoesFirst9sq7', "{} Goes First", a.name), cover: like ? like.cover : a.cover,
+      bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG4d95', "Choose it under {AI Orchestrator} in your {profile} and {} goes first when {an intent} asks several {AI models} to rank the same things, where it is one of those asked: it lists the things, each {an entity} on {Mench}, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
+    if (made.entities) { beat.at = 0; console.log('[ai] ' + made.entities + ' choices of who goes first written'); }
   }
   // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again. Which loops are owed a
   // run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the ledger, and the run
   // itself (loopRun).
   const loopClockOf = require('./3904406.loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
-  // how a run stands, by the source its view names (apps/3904406.js, STATES): { of: a state → its source, at: a source → its state }
+  // how a run stands, by the entity its view names (apps/3904406.js, STATES): { of: a state → its entity, at: an entity → its state }
   const runStates = () => made('the states of a run', async () => { const got = await born.idsOf(q, Object.values(loops.STATES)), of = {}, at = new Map();
     for (const [state, h] of Object.entries(loops.STATES)) { const id = Number(got[h.toLowerCase()]) || 0; if (id) { of[state] = id; at.set(id, state); } } return { of, at }; });
-  // a view that says a run was cut off, and is made again, is no word on how a run ended: by the source it names, or by the words
+  // a view that says a run was cut off, and is made again, is no word on how a run ended: by the entity it names, or by the words
   // an older one begins with
-  const NOT_CUT = (id, words, l = 'l.') => `${l}user_out IS DISTINCT FROM ${id} AND NOT (${l}user_out IS NULL AND coalesce(${l}value, '') LIKE ${words})`;
-  // the newest view of each of these loops that says how a run stands or ended: { post → { id, num, value, state } }
-  async function loopLast(posts) {
-    const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), out = new Map(); if (!type || !posts.length) return out;
+  const NOT_CUT = (id, words, l = 'l.') => `${l}entity_out IS DISTINCT FROM ${id} AND NOT (${l}entity_out IS NULL AND coalesce(${l}value, '') LIKE ${words})`;
+  // the newest view of each of these loops that says how a run stands or ended: { intent → { id, num, value, state } }
+  async function loopLast(intents) {
+    const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), out = new Map(); if (!type || !intents.length) return out;
     const states = await runStates();
-    for (const r of await q(`SELECT DISTINCT ON (l.post_out) l.post_out, l.id, l.num, l.value, l.user_out FROM mench.links l
-      WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4')} ORDER BY l.post_out, l.id DESC`, [type, posts, states.of.cut || 0, loops.CUT + '%'])) out.set(Number(r.post_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.user_out)) || '' });
+    for (const r of await q(`SELECT DISTINCT ON (l.intent_out) l.intent_out, l.id, l.num, l.value, l.entity_out FROM mench.links l
+      WHERE l.type = $1 AND l.intent_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4')} ORDER BY l.intent_out, l.id DESC`, [type, intents, states.of.cut || 0, loops.CUT + '%'])) out.set(Number(r.intent_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.entity_out)) || '' });
     return out;
   }
-  // the minute up to which a loop is owed nothing: when its post was last written, or when it was last set going again
+  // the minute up to which a loop is owed nothing: when its intent was last written, or when it was last set going again
   async function loopFloor(loop) {
     const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
-    const [r] = await q(`SELECT greatest((SELECT time FROM mench.chains WHERE id = $1), (SELECT max(v.time) FROM mench.chains p JOIN mench.chains v ON v.voids = p.id WHERE p.post_out = $2 AND p.type = $3)) AS at`, [loop.version, loop.post, paused]);
+    const [r] = await q(`SELECT greatest((SELECT time FROM mench.chains WHERE id = $1), (SELECT max(v.time) FROM mench.chains p JOIN mench.chains v ON v.voids = p.id WHERE p.intent_out = $2 AND p.type = $3)) AS at`, [loop.version, loop.intent, paused]);
     return r && r.at ? Math.floor(new Date(r.at).getTime() / 60000) : 0;
   }
   const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
-    loopsOf: () => loopLinks(), lastOf: posts => loopLast(posts), pausedOf: posts => loopPaused(posts), floorOf: loop => loopFloor(loop),
+    loopsOf: () => loopLinks(), lastOf: intents => loopLast(intents), pausedOf: intents => loopPaused(intents), floorOf: loop => loopFloor(loop),
     // how many times the run of that minute was already found cut off: each time left a view that says so
-    cutsOf: async (loop, num) => { const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); return type ? Number((await q(`SELECT count(*)::int AS n FROM mench.links WHERE post_out = $1 AND type = $2 AND num = $3 AND NOT (${NOT_CUT('$4', '$5', '')})`, [loop.post, type, num, (await runStates()).of.cut || 0, loops.CUT + '%']))[0].n) : 0; },
+    cutsOf: async (loop, num) => { const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); return type ? Number((await q(`SELECT count(*)::int AS n FROM mench.links WHERE intent_out = $1 AND type = $2 AND num = $3 AND NOT (${NOT_CUT('$4', '$5', '')})`, [loop.intent, type, num, (await runStates()).of.cut || 0, loops.CUT + '%']))[0].n) : 0; },
     // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
     writeCut: async (loop, view, { state, value }) => {
       const id = (await runStates()).of[state] || null;
       const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) throw new Error('@LoopRun is not on the ledger');
       const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]);
-      await asApp('Loops', () => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_user_out => $9)`, [dom ? Number(dom.domain) : HOME.id, app || loop.creator, type, loop.creator, loop.post, view.num, id ? value : loops.asWords(state, value), view.id, id]));
+      await asApp('Loops', () => q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_entity_out => $9)`, [dom ? Number(dom.domain) : HOME.id, app || loop.creator, type, loop.creator, loop.intent, view.num, id ? value : loops.asWords(state, value), view.id, id]));
       beat.at = 0;
     },
     run: (loop, minute, o) => asApp('Loops', () => loopRun(loop, minute, null, o)) });
   // (a run begun by the clock goes on after the turn of @JobLoops that found it: it is the doing of Loops all the same, see asApp)
   const loopsDue = () => loopClock.due();
-  // the connections among these users, as the Loops app and a connection's card name them
-  const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
-    return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
+  // the connections among these entities, as the Loops app and a connection's card name them
+  const connsOf = async entities => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
+    return list && entities.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY u.id`, [list, entities, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
   // the loops of a member that name each connection: { a connection's handle → [{ hashtag, cron, says, next, last }] }, for its card in Connectors
   async function loopsNaming(me) {
-    const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.post));
+    const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.intent));
     for (const loop of list) {
-      const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
-      const [last] = type ? await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
+      const conns = await connsOf(await loopRefs(loop.intent)); if (!conns.length) continue;
+      const [last] = type ? await q(`SELECT l.value, l.entity_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_out = $1 AND l.type = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
       const read = last ? loopRead(last, await runStates()) : null;
-      for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
+      for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next && !paused.has(loop.intent) ? next.getTime() : null, paused: paused.has(loop.intent) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
     }
     return out;
   }
@@ -313,14 +313,14 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
   const LOOP_PAGE = 30;
   // a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
-  const loopRead = (r, states) => { const v = loops.read(r.value, states.at.get(Number(r.user_out)));
+  const loopRead = (r, states) => { const v = loops.read(r.value, states.at.get(Number(r.entity_out)));
     return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOP_WAIT + 600000 ? { ...v, state: 'trouble', said: Sx('SayItWasCutShortAndNeverSaidHowItEnded0odf', "{}: it was cut short and never said how it ended", v.said) } : v; };
-  async function loopViews(post, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
+  async function loopViews(intent, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
     const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) return { views: [], more: false };
-    const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [post, type, deep];      // a view that found something or met trouble says so: a blank one is neither
+    const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [intent, type, deep];      // a view that found something or met trouble says so: a blank one is neither
     if (before) args.push(before);
-    const states = await runStates(), rows = await q(`SELECT l.id, l.value, l.user_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
-      WHERE l.post_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND (coalesce(l.value, '') <> '' OR l.user_out IS NOT NULL)" : ''} ORDER BY l.id DESC LIMIT $3`, args);
+    const states = await runStates(), rows = await q(`SELECT l.id, l.value, l.entity_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.entities u ON u.id = l.creator
+      WHERE l.intent_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND (coalesce(l.value, '') <> '' OR l.entity_out IS NOT NULL)" : ''} ORDER BY l.id DESC LIMIT $3`, args);
     // the oldest runs were all written as the loop's writer: one by hand said so in its words. Since then who wrote it is who
     // started it
     const [since] = app ? await q(`SELECT min(id) AS id FROM mench.links WHERE type = $1 AND creator = $2`, [type, app]) : [], from = since && since.id ? Number(since.id) : Infinity;
@@ -330,24 +330,24 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
   }
   // how many views a loop has, and how many of each kind
-  async function loopCount(post) {
+  async function loopCount(intent) {
     const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); if (!type) return { all: 0, found: 0, trouble: 0, open: 0, none: 0 };
-    const [n] = await q(`SELECT count(*) AS n FROM mench.links WHERE post_out = $1 AND type = $2`, [post, type]);
-    const states = await runStates(), said = await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 AND (coalesce(l.value, '') <> '' OR l.user_out IS NOT NULL) ORDER BY l.id DESC LIMIT 5000`, [post, type]);
+    const [n] = await q(`SELECT count(*) AS n FROM mench.links WHERE intent_out = $1 AND type = $2`, [intent, type]);
+    const states = await runStates(), said = await q(`SELECT l.value, l.entity_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_out = $1 AND l.type = $2 AND (coalesce(l.value, '') <> '' OR l.entity_out IS NOT NULL) ORDER BY l.id DESC LIMIT 5000`, [intent, type]);
     const t = { found: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
     const last = said.find(r => loopRead(r, states).state === 'found');
     return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
   }
   // the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
   async function loopsOf(me) {
-    const list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.post));
-    const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
-    const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.post)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
+    const list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.intent));
+    const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
+    const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
     for (const loop of list.slice(0, 200)) {
-      const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [loop.post]); if (!p) continue;
+      const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE p.id = $1`, [loop.intent]); if (!p) continue;
       const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
-      const refs = await loopRefs(loop.post), conns = await connsOf(refs);
-      const seen = await loopViews(loop.post, { limit: 6 }), count = await loopCount(loop.post), stop = paused.get(loop.post);
+      const refs = await loopRefs(loop.intent), conns = await connsOf(refs);
+      const seen = await loopViews(loop.intent, { limit: 6 }), count = await loopCount(loop.intent), stop = paused.get(loop.intent);
       const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
       const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
@@ -355,30 +355,30 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
         // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI
         // apps, the connections, and New Models
         asks: [...(await ai.modelsAmong(refs).catch(() => [])), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
-        notebook: mine ? { on: books.has(loop.post), books: ((books.get(loop.post) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined });
+        notebook: mine ? { on: books.has(loop.intent), books: ((books.get(loop.intent) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined });
     }
-    const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];
+    const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [app]) : [];
     return { ok: true, loops: out, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
   }
   // its writer turns a loop's notebook on or off, or rewrites what an app wrote down on its last run: { hashtag, on } | { hashtag, app, text }
   async function loopNotebook(site, me, body) {
     const loop = await loopMine(me, body.hashtag); if (!loop || loop.creator !== me.id) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
-    return ai.notebooks.loopAct(site, me, { id: loop.post, hashtag: loop.hashtag }, body, (await ai.apps()).filter(a => a.service));
+    return ai.notebooks.loopAct(site, me, { id: loop.intent, hashtag: loop.hashtag }, body, (await ai.apps()).filter(a => a.service));
   }
   const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
   // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
   async function loopViewsOf(me, hashtag, only, before) {
     const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours") };
     const kind = ['found', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
-    return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.post, { only: kind, before: from })), count: await loopCount(loop.post) };
+    return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.intent, { only: kind, before: from })), count: await loopCount(loop.intent) };
   }
   async function loopNow(me, body) {
     const loop = await loopMine(me, body.hashtag);
     if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
-    if (!mayPost(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
+    if (!mayIntent(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // a run by hand holds the loop's claim as any run does: one loop is run by one server at a time, and a run that goes on
     // (a connection being updated) is known to be alive for as long as its claim is held
-    const key = loopKey(loop.post);
+    const key = loopKey(loop.intent);
     if (!(await claims.take(key).catch(() => false))) throw new pub.Say(Sx('SayThatLoopIsRunningNowTryAgainOnceItHasEnded4qzx', "That {loop} is running now. Try again once it has ended"));
     let keep = false, r = null;
     try { r = await loopRun(loop, Math.floor(Date.now() / 60000), me, { done: () => { claims.free(key).catch(() => {}); } }); keep = !!(r && r.open); }
@@ -392,16 +392,16 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const loop = await loopMine(me, body.hashtag);
     if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
     const type = await born.idOf(q, 'LoopPaused').catch(() => 0); if (!type) throw new pub.Say(Sx('SayALoopCannotBePausedHereYet', "{A loop} cannot be paused here yet"));
-    const now = (await loopPaused([loop.post])).get(loop.post), want = body.pause !== false;
-    if (want && !now) await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, type, loop.post]);
+    const now = (await loopPaused([loop.intent])).get(loop.intent), want = body.pause !== false;
+    if (want && !now) await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_out => $4)`, [site.id, me.id, type, loop.intent]);
     if (!want && now) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, now.link]);
     if (want !== !!now) { beat.at = 0; console.log('[loops] #' + loop.hashtag + ' was ' + (want ? 'paused' : 'set going again') + ' by member ' + me.id); }
     return { ok: true, paused: want };
   }
-  // a post that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most
+  // an intent that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most
   async function loopCheck(me, text, editing) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return;
-    const [u] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]); if (!u) return;
+    const [u] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [id]); if (!u) return;
     const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
     if (!line) return;
     if (!loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi385y', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes", u.handle, u.handle, u.handle));
@@ -410,15 +410,15 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
   // cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
   async function loopsStand() {
-    const all = (await loopLinks()).filter(l => l.spec), posts = all.map(l => l.post), minute = Math.floor(Date.now() / 60000);
-    const [last, paused] = await Promise.all([loopLast(posts), loopPaused(posts).catch(() => new Map())]);
-    const open = all.filter(l => { const v = last.get(l.post); return !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= LOOP_OPEN; });
-    const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.post))).catch(() => null) : new Set();
+    const all = (await loopLinks()).filter(l => l.spec), intents = all.map(l => l.intent), minute = Math.floor(Date.now() / 60000);
+    const [last, paused] = await Promise.all([loopLast(intents), loopPaused(intents).catch(() => new Map())]);
+    const open = all.filter(l => { const v = last.get(l.intent); return !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= LOOP_OPEN; });
+    const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.intent))).catch(() => null) : new Set();
     // under way with nobody at it for two minutes and more: not held in the database, and not a run this server is still making
-    const waiting = taken ? open.filter(l => !taken.has(loopKey(l.post)) && !claims.has(loopKey(l.post)) && !paused.has(l.post) && minute - last.get(l.post).num >= 2).map(l => l.hashtag) : [];
+    const waiting = taken ? open.filter(l => !taken.has(loopKey(l.intent)) && !claims.has(loopKey(l.intent)) && !paused.has(l.intent) && minute - last.get(l.intent).num >= 2).map(l => l.hashtag) : [];
     // a run this server began more than half an hour ago and has not ended: what it asks (an AI, an email) takes minutes
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
-    return { loops: all.length, paused: all.filter(l => paused.has(l.post)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
+    return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
   return { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand };
 };

@@ -1,12 +1,12 @@
   /* ---------- Calendar (@calendar) ----------
-     A month of every date that bears on the member: the dates on the links of their posts and of the posts that name them
-     (a task's due date, when it may start, a date a form asked for), and the days they wrote posts. A day opens its list. */
+     A month of every date that bears on the member: the dates on the links of their intents and of the intents that name them
+     (a task's due date, when it may start, a date a form asked for), and the days they wrote intents. A day opens its list. */
   const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   views.calendar = async () => {
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
-    // My Calendar and Multi Calendar: two tabs, for a member with a property Genie is on for. The tabs are the users under
+    // My Calendar and Multi Calendar: two tabs, for a member with a property Genie is on for. The tabs are the entities under
     // @CalendarKinds, in their followers' order, by their own names.
     if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('MultiCalendar'));
     // Upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
@@ -43,7 +43,7 @@
     const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
     const dim = x => aside(x) ? ' gone' : '';
-    const chip = (x, timed) => '<a class="cchip' + (x.post.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.post)) + '" title="' + esc(x.field.name + ': ' + (x.post.title || '#' + x.post.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.post) + '</a>';
+    const chip = (x, timed) => '<a class="cchip' + (x.intent.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
     const weekend = d => d.getDay() === 0 || d.getDay() === 6;
     const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
     const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
@@ -59,7 +59,7 @@
         cells.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + (gone ? ' gone' : '') + ((i % cols) === cols - 1 ? ' last' : '') + '" role="gridcell">'
           + '<a class="cnum" data-keep href="' + esc(at({ v: 'month', d: key })) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? Hx('SayDated58ym', ", {} dated", v.dates.length) : '') + '">' + d.getDate() + '</a>'
           + v.dates.slice(0, 3).map(x => chip(x)).join('') + (v.dates.length > 3 ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - 3) + '</a>' : '')
-          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayNotesWritten1t5l', "{} {notes} written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
+          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayIntentsWritten5dkc', "{} {intents} written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
       });
       const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');
       const sel = byDay.get(pick) || { dates: [], posted: [] };
@@ -78,21 +78,21 @@
       body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
     }
     function calLine(x) {
-      return '<a class="cline' + (x.post.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.post)) + '"><b>' + esc(clock(x.time)) + '</b><span>' + named(x.post) + '</span><small>' + esc(x.field.name) + '</small></a>';
+      return '<a class="cline' + (x.intent.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.intent)) + '"><b>' + esc(clock(x.time)) + '</b><span>' + named(x.intent) + '</span><small>' + esc(x.field.name) + '</small></a>';
     }
     function calAgenda(day, sel) {
       const d = dayAt(day);
       return '<section class="cagenda" aria-live="polite"><h2><a data-keep href="' + esc(at({ v: 'day', d: day })) + '">' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</a></h2>'
-        + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li class="' + dim(x).trim() + '"><span class="ctime">' + esc(clock(x.time) || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
-            + sel.posted.map(x => '<li class="wrote' + dim({ over: true }) + '"><span class="ctime">' + esc(clock(new Date(x.at).toTimeString().slice(0, 5))) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
+        + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li class="' + dim(x).trim() + '"><span class="ctime">' + esc(clock(x.time) || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.intent)) + '">' + (x.intent.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.intent) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
+            + sel.posted.map(x => '<li class="wrote' + dim({ over: true }) + '"><span class="ctime">' + esc(clock(new Date(x.at).toTimeString().slice(0, 5))) + '</span><a href="/' + esc(x.intent.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.intent) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
           : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
     }
     const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
     const c = r.counts || { upcoming: 0, past: 0, all: 0 };
     const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
-    // Upcoming, Past, All: the users under @CalendarShow, in their followers' order, by their own names
+    // Upcoming, Past, All: the entities under @CalendarShow, in their followers' order, by their own names
     const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow') || Tx('SayWhichEvents', "Which events")) + '">' + inOrder('CalendarShow', [['upcoming', 'CalendarUpcoming', () => Tx('SayUpcoming', "Upcoming")], ['past', 'CalendarPast', () => Tx('SayPast', "Past")], ['all', 'CalendarAll', () => Tx('SayAll', "All")]], x => x[1]).map(([k, h, said]) => choice(k, esc(W(h) || said()))).join('') + '</nav>';
-    // Month, Week, Day: the users under @CalendarViews, in their followers' order, by their own names
+    // Month, Week, Day: the entities under @CalendarViews, in their followers' order, by their own names
     const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];
     const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'

@@ -29,7 +29,7 @@
 //   GET  /v1/checkout/sessions/{id}?expand[]=setup_intent  { status, customer, setup_intent: { status, payment_method } }
 //   POST /v1/payment_intents                           amount, currency, customer, payment_method, off_session, confirm → { id, status }
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -73,7 +73,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
         if (res.status >= 500 && (method === 'GET' || idem) && attempt < 3) { await sleep(900 * attempt); continue; }
         const said = saidBy(got);
         if (res.status === 401) throw new PmsError(Sx('SayStripeDidNotAcceptThisKeyMakeANewOneInTheStr877z', "{Stripe} did not accept this key. Make a new one in the {Stripe} Dashboard, under Developers, API keys"), { kind: 'auth', path, status: 401 });
-        if (res.status === 403) throw new PmsError(Sx('SayThisStripeKeyMayNotDoThatARestrictedKeyNeeds1xjm', "This {Stripe} key may not do that. A restricted key needs Customers, Checkout Sessions, Payment Intents and Payment Methods set to Write"), { kind: 'auth', path, status: 403 });
+        if (res.status === 403) throw new PmsError(Sx('SayThisStripeKeyMayNotDoThatARestrictedKeyNeeds1xjm', "This {Stripe} key may not do that. A restricted key needs Customers, Checkout Sessions, Payment {Intents} and Payment Methods set to Write"), { kind: 'auth', path, status: 403 });
         const err = new PmsError(said.message ? Sx('SayStripeSaid7fto', "{Stripe} said: {}", said.message.split(key).join('…')) : Sx('SayStripeAnswered5ljk', "{Stripe} answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 402 ? 'card' : 'error', path, status: res.status });
         err.stripe = said;
         throw err;

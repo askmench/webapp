@@ -1,4 +1,4 @@
-// Knowledge Sources (apps/7694820.js, apps/7694820.browser.js): a file's words read by fixed rules, the rules that need no
+// Knowledge (apps/7694820.js, apps/7694820.browser.js): a file's words read by fixed rules, the rules that need no
 // ledger, a web address read through a stand-in for the network, and that it is wired where it must be.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -63,8 +63,8 @@ test('a page of HTML: its title, its article, and none of its scripts, menus or 
   assert.ok(!/Home|Footer|var a/.test(d.text));
 });
 test('a file is known by how it begins: text as written, and what is no kind this reads says so', async () => {
-  const t = await K.read(fileOf('notes.md', Buffer.from('﻿# Notes\n\nWater on Mondays.\r\n', 'utf8')), lib);
-  assert.deepStrictEqual([t.kind, t.title, t.text, t.why], ['text', 'notes', '# Notes\n\nWater on Mondays.', '']);
+  const t = await K.read(fileOf('intents.md', Buffer.from('﻿# Notes\n\nWater on Mondays.\r\n', 'utf8')), lib);
+  assert.deepStrictEqual([t.kind, t.title, t.text, t.why], ['text', 'intents', '# Notes\n\nWater on Mondays.', '']);
   assert.strictEqual((await K.read(fileOf('utf16.txt', Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from('Olá', 'utf16le')])), lib)).text, 'Olá');
   assert.strictEqual((await K.read(fileOf('photo.txt', Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 13, 1, 2, 3])), lib)).why, 'kind', 'a picture named .txt is still a picture');
   assert.strictEqual((await K.read(fileOf('old.doc', Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 1, 2])), lib)).why, 'olddoc');
@@ -82,7 +82,7 @@ test('parts: none longer than a part holds, cut where a paragraph ends, and no m
   assert.strictEqual(long.parts.length, K.MOST.parts); assert.ok(long.over > 0);
   assert.ok(K.wordy('Check-in is after 4 pm.') > 0.95 && K.wordy('\u0001\u0002\u0003\u0004ab') < 0.5);
 });
-test('a part and a document as posts: the limit right under the name, and no sign in a file\'s words references anything', () => {
+test('a part and a document as intents: the limit right under the name, and no sign in a file\'s words references anything', () => {
   const p = S.partText(7, 'Guide, part 1', 'Ask @Shervin or see #Rules.\n;@9\n```\ncode\n```').split('\n');
   assert.deepStrictEqual(p.slice(0, 3), ['Guide, part 1', ';@7', '']);
   assert.ok(!/[@#](?=[A-Za-z0-9])/.test(p.slice(3).join('\n')), 'every @ and # of the file is made inert');
@@ -137,7 +137,7 @@ test('a document is cut at its headings: a part says one thing, short sections s
   assert.strictEqual(R.partsOf('| a | b |\n|---|---|\n| 1 | 2 |').title, '', 'a line in a table draws no title');
 });
 test('a path and its mark as the value of a reference, and which documents are meant', () => {
-  const mark = '0123456789abcdef'; for (const p of ['docs/ai.md', 'My notes #1 @home 50%.md', 'é/ü.txt', 'a  b.md']) { const v = R.valueOf(mark, p); assert.ok(!/[@#\s]/.test(v), v); assert.deepStrictEqual(R.valueRead(v), { mark, name: p }); }
+  const mark = '0123456789abcdef'; for (const p of ['docs/ai.md', 'My intents #1 @home 50%.md', 'é/ü.txt', 'a  b.md']) { const v = R.valueOf(mark, p); assert.ok(!/[@#\s]/.test(v), v); assert.deepStrictEqual(R.valueRead(v), { mark, name: p }); }
   assert.strictEqual(R.valueRead('w:0123456789abcdef:https://a.example'), null);
   const files = [{ path: 'README.md', mark, size: 5 }, { path: 'docs/a.md', mark, size: 7 }, { path: 'docs/b/c.md', mark, size: 9 }, { path: 'x/y.md', mark, size: 1 }];
   assert.strictEqual(R.markOf(files), R.markOf([...files].reverse())); assert.notStrictEqual(R.markOf(files), R.markOf(files.slice(1)));
@@ -145,35 +145,35 @@ test('a path and its mark as the value of a reference, and which documents are m
   const many = Array.from({ length: 300 }, (v, i) => ({ path: 'docs/' + (i < 220 ? 'api/v' + i % 2 : 'how') + '/p' + i + '.md', mark, size: 1 })); assert.deepStrictEqual(R.foldersOf(many).map(f => [f.under, f.n]), [['', 300], ['docs/', 300], ['docs/api/', 220], ['docs/api/v0/', 110], ['docs/api/v1/', 110], ['docs/how/', 80]], 'a folder that holds more than is kept is offered by the folders in it');
   assert.deepStrictEqual(['', './', 'docs/', '/docs/', '../x/', 'docs', 'a/../b/'].map(R.underOf), ['', './', 'docs/', 'docs/', null, null, null]);
   assert.deepStrictEqual(['README.md', 'docs/b/c.md'].map(p => [R.inFolder(p, ''), R.inFolder(p, './'), R.inFolder(p, 'docs/')]), [[true, true, false], [true, false, true]]);
-  assert.deepStrictEqual(['README.md', 'readme', 'docs/a.rst', 'notes.txt', 'LICENSE.md', 'requirements-dev.txt', 'node_modules/x/README.md', '.github/a.md', 'web/dist/a.md', 'app.js'].map(D.isDocument), [true, true, true, true, false, false, false, false, false, false]);
-  const note = R.noteText({ title: '# Uses @x', only: 7, refs: ['@5'], leads: [9], words: '#Rules @Shervin' }).split('\n'); assert.deepStrictEqual(note.slice(1, 5), [';@7', '@5', '#9', '']); assert.ok(!/[@#](?=[A-Za-z0-9])/.test(note[0] + note[5]));
+  assert.deepStrictEqual(['README.md', 'readme', 'docs/a.rst', 'intents.txt', 'LICENSE.md', 'requirements-dev.txt', 'node_modules/x/README.md', '.github/a.md', 'web/dist/a.md', 'app.js'].map(D.isDocument), [true, true, true, true, false, false, false, false, false, false]);
+  const intent = R.intentText({ title: '# Uses @x', only: 7, refs: ['@5'], leads: [9], words: '#Rules @Shervin' }).split('\n'); assert.deepStrictEqual(intent.slice(1, 5), [';@7', '@5', '#9', '']); assert.ok(!/[@#](?=[A-Za-z0-9])/.test(intent[0] + intent[5]));
   assert.strictEqual(R.saying('A title\n;@7\n@5\n\nWords.'), R.saying('A title\n;@7\n\nWords.\n@4321'), 'a reference alone on a line is not what it says');
 });
-// On a real ledger, with a repository, a connection and the writing of a note stood in for
+// On a real ledger, with a repository, a connection and the writing of an intent stood in for
 async function whole(url) {
   const { Pool } = require('pg'), born = require('../born'), pool = new Pool({ connectionString: url, max: 1 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}; class Say extends Error {}
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-    for (const [id, h, kind] of [[4228, 'NextType', 4486], [31835, 'MentionType', 13550], [27984, 'AnyType', 13550]]) { await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => $2)`, [id, '@' + h + '\n\n' + h]); await q(`SELECT mench.append(12274, 12274, 4230, p_user_in => $1, p_user_out => $2)`, [kind, id]); }
+    for (const [id, h, kind] of [[4228, 'NextType', 4486], [31835, 'MentionType', 13550], [27984, 'AnyType', 13550]]) { await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => $2)`, [id, '@' + h + '\n\n' + h]); await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, id]); }
     for (const h of ['Shervin', 'MENCH', 'KnowledgeSources', 'PMSRepositories', 'PMSTitle', 'PMSBranch', 'PMSVisibility', 'Hub', 'Repo']) U[h] = N((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id);
-    const link = (by, type, c) => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_num => $8, p_value => $9)`, [U.MENCH, by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null]);
+    const link = (by, type, c) => q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_num => $8, p_value => $9)`, [U.MENCH, by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null]);
     await link(U.Hub, 4230, { ui: U.PMSRepositories, uo: U.Repo, v: '99\nabc' }); for (const [f, v] of [['PMSTitle', 'ask/web'], ['PMSBranch', 'main'], ['PMSVisibility', 'Private']]) await link(U.Hub, 4230, { ui: U[f], uo: U.Repo, v });
-    // a note written: its lines that reference become links, as publish.js makes them
-    let notes = 0; const writeOne = async (run, { me, text, edit, hashtag }) => { const [was] = edit ? await run('SELECT version, hashtag, creator FROM mench.posts WHERE id = $1', [edit]) : []; assert.ok(!was || N(was.creator) === me.id, 'a note is written again by whoever wrote it'); notes++;
-      const add = async (c, p) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [U.MENCH, me.id, c.type, c.ui || null, p || null, c.po || null, c.num || null, c.v || null, c.voids || null]))[0].id);
-      const tag = was ? was.hashtag : hashtag || 'S' + notes, id = await add({ type: 12273, v: '#' + tag + '\n' + text, voids: was ? was.version : null }, edit), post = edit || id; let num = 0;
-      if (edit) for (const l of await run('SELECT id FROM mench.links WHERE post_in = $1', [post])) await add({ type: 44395, voids: l.id });
-      for (const l of text.split('\n')) { const m = /^(;?)([@#])(\d+)(?: (.+))?$/.exec(l); if (m) await add({ type: m[2] === '#' ? 4228 : m[1] ? 27984 : 31835, ui: m[2] === '@' ? m[3] : null, po: m[2] === '#' ? m[3] : null, num: ++num, v: m[4] }, post); }
-      return { id: post, hashtag: tag, limited: /^;@\d+$/m.test(text) || undefined }; };
+    // an intent written: its lines that reference become links, as publish.js makes them
+    let intents = 0; const writeOne = async (run, { me, text, edit, hashtag }) => { const [was] = edit ? await run('SELECT version, hashtag, creator FROM mench.intents WHERE id = $1', [edit]) : []; assert.ok(!was || N(was.creator) === me.id, 'an intent is written again by whoever wrote it'); intents++;
+      const add = async (c, p) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [U.MENCH, me.id, c.type, c.ui || null, p || null, c.po || null, c.num || null, c.v || null, c.voids || null]))[0].id);
+      const tag = was ? was.hashtag : hashtag || 'S' + intents, id = await add({ type: 12273, v: '#' + tag + '\n' + text, voids: was ? was.version : null }, edit), intent = edit || id; let num = 0;
+      if (edit) for (const l of await run('SELECT id FROM mench.links WHERE intent_in = $1', [intent])) await add({ type: 44395, voids: l.id });
+      for (const l of text.split('\n')) { const m = /^(;?)([@#])(\d+)(?: (.+))?$/.exec(l); if (m) await add({ type: m[2] === '#' ? 4228 : m[1] ? 27984 : 31835, ui: m[2] === '@' ? m[3] : null, po: m[2] === '#' ? m[3] : null, num: ++num, v: m[4] }, intent); }
+      return { id: intent, hashtag: tag, limited: /^;@\d+$/m.test(text) || undefined }; };
     let at = 1, asked = [], fails = 0, reach = true; const files = new Map([['README.md', '# Web\n\nWhat it is.'], ['docs/long.md', '# Long\n\n' + ['One', 'Two', 'Three'].map(h => '## ' + h + '\n\n' + (h + ' is said here at some length. ').repeat(40)).join('\n\n')], ['docs/old.md', '# Old\n\nIt goes.'], ['app.js', 'x()']]), sha = t => require('crypto').createHash('sha1').update(t).digest('hex');
     const adapter = { documents: { kind: 'PMSRepositories', at: async () => { asked.push('at'); return 'c' + at; }, list: async () => { asked.push('list'); return { cut: false, files: [...files].filter(([p]) => D.isDocument(p)).map(([p, t]) => ({ path: p, mark: sha(t).slice(0, 16), size: t.length })) }; }, read: async (c, t, f) => { asked.push(f.path); if (fails && --fails === 0) throw Object.assign(new Error('GitHub did not answer'), { kind: 'network' }); return files.get(f.path); } } };
     born.forget(); const known = async () => ({ app: U.KnowledgeSources }), pms = { overview: async me => reach && me.id === U.Shervin ? [{ id: U.Hub, handle: 'Hub', name: 'Hub', own: true, ready: true, service: 'GitHub', adapter, kinds: new Map([['PMSRepositories', 'read']]) }] : [], clientFor: async id => { assert.strictEqual(id, U.Hub); return {}; } };
     let t = 0; const make = () => R({ q, pub: { Say, writeOne, freeTag: async (run, tag) => tag }, write: work => work(q), known, pms: () => pms, LIMITS: [27984], now: () => t }), site = { id: U.MENCH }, me = { id: U.Shervin }; let k = make();
-    const settled = async (s = k) => { for (let i = 0; i < 200; i++) { const [r] = await s.roots(await known()); if (r && r.mark !== R.NONE) return r; await new Promise(done => setTimeout(done, 10)); } throw new Error('it was not read'); }, all = async () => (await q(`SELECT p.id, p.version, p.creator, p.body, (SELECT count(*)::int FROM mench.links l WHERE l.post_in = p.id AND l.type = 27984 AND l.user_in = $1) AS mine FROM mench.posts p WHERE p.body IS NOT NULL ORDER BY p.id`, [U.Shervin])).map(r => ({ ...r, title: r.body.split('\n')[0] }));
+    const settled = async (s = k) => { for (let i = 0; i < 200; i++) { const [r] = await s.roots(await known()); if (r && r.mark !== R.NONE) return r; await new Promise(done => setTimeout(done, 10)); } throw new Error('it was not read'); }, all = async () => (await q(`SELECT p.id, p.version, p.creator, p.body, (SELECT count(*)::int FROM mench.links l WHERE l.intent_in = p.id AND l.type = 27984 AND l.entity_in = $1) AS mine FROM mench.intents p WHERE p.body IS NOT NULL ORDER BY p.id`, [U.Shervin])).map(r => ({ ...r, title: r.body.split('\n')[0] }));
     assert.deepStrictEqual((await k.things(me)).map(x => [x.full, x.branch, x.open]), [['ask/web', 'main', false]]); assert.deepStrictEqual(await k.things({ id: U.MENCH }), []);
-    // read whole, each note kept to its member; then one request says that nothing changed
+    // read whole, each intent kept to its member; then one request says that nothing changed
     assert.strictEqual((await k.add(site, me, { repository: 'Repo', under: '' }, me.id)).files, 3); await settled(); let now = await all();
-    assert.deepStrictEqual(now.map(n => [n.title, N(n.creator) === me.id, n.mine]), [['ask/web', true, 1], ['Web (README.md)', false, 1], ['Long (docs/long.md)', false, 1], ['Two (docs/long.md)', false, 1], ['Three (docs/long.md)', false, 1], ['Long (docs/long.md)', false, 1], ['Old (docs/old.md)', false, 1]].map(x => x), 'his note, a note for each document and its parts');
+    assert.deepStrictEqual(now.map(n => [n.title, N(n.creator) === me.id, n.mine]), [['ask/web', true, 1], ['Web (README.md)', false, 1], ['Long (docs/long.md)', false, 1], ['Two (docs/long.md)', false, 1], ['Three (docs/long.md)', false, 1], ['Long (docs/long.md)', false, 1], ['Old (docs/old.md)', false, 1]].map(x => x), 'his intent, an intent for each document and its parts');
     await assert.rejects(k.add(site, me, { repository: 'Repo', under: '' }, me.id), Say, 'not twice'); await assert.rejects(k.add(site, { id: U.MENCH }, { repository: 'Repo' }, 0), Say, 'nobody else\'s');
     asked = []; t += 60000; assert.strictEqual(await k.follow(site), ''); assert.deepStrictEqual(asked, ['at']); assert.strictEqual(await k.follow(site), ''); assert.deepStrictEqual(asked, ['at'], 'not before its minute');
     // one section changed, one document new, one gone: those are read, and the parts that say what they said stand
@@ -184,7 +184,7 @@ async function whole(url) {
     for (let i = 0; i < 60; i++) files.set('more/' + String(i).padStart(2, '0') + '.md', '# Page ' + i + '\n\nWords of page ' + i); at++; asked = []; fails = 50; t += 60000; await k.follow(site); let [r] = await k.roots(await known());
     assert.ok(r.mark === R.NONE && /did not answer/.test((await k.said(r)).step.why)); const half = (await k.said(r)).files; assert.ok(half >= 20 && half < 63, String(half)); asked = []; await k.follow(site); assert.deepStrictEqual(asked, [], 'not at once'); k = make(); asked = []; await k.follow(site); [r] = await k.roots(await known());
     assert.strictEqual(asked.filter(x => /\.md$/.test(x)).length, 63 - half); assert.deepStrictEqual([r.mark === R.NONE, (await k.said(r)).files], [false, 63]);
-    // another name for it; its connection gone; and its note removed, with what it led to in the turns after
+    // another name for it; its connection gone; and its intent removed, with what it led to in the turns after
     await link(U.Hub, 4230, { ui: U.PMSTitle, uo: U.Repo, v: 'ask/site' }); t += 60000; await k.follow(site); [r] = await k.roots(await known()); assert.deepStrictEqual([r.name, r.mark === R.NONE], ['ask/site', false]);
     reach = false; k = make(); await k.follow(site); assert.ok(/connection is gone/.test((await k.said(r)).step.why)); assert.strictEqual((await k.said(r)).files, 63, 'kept as it stands'); reach = true;
     await k.remove(site, await known(), r); assert.strictEqual((await k.roots(await known())).length, 0); for (let i = 0; i < 300 && (await all()).length; i++) await new Promise(done => setTimeout(done, 10)); assert.deepStrictEqual(await all(), [], 'nothing of it is left'); passed++;

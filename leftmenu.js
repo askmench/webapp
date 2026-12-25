@@ -1,9 +1,9 @@
-// The left menu: every entry and every button of it is a user the ledger places under @LeftMenu, in the ledger's order. The
+// The left menu: every entry and every button of it is an entity the ledger places under @LeftMenu, in the ledger's order. The
 // page holds no list of its own.
 //
 // Open @LeftMenu and the whole menu is there: the apps it leads to, the member's own profile, the big button under it,
 // the control that folds it, and the suggestions at its foot. Open any of them (All Agents, say) and @LeftMenu is among
-// the users it is placed under. So the menu is changed on the ledger: place an app under @LeftMenu and it is offered,
+// the entities it is placed under. So the menu is changed on the ledger: place an app under @LeftMenu and it is offered,
 // take it away and it is gone from every menu, change the number on its link and it moves, rename it or give it another
 // cover and the menu follows.
 //
@@ -16,14 +16,14 @@
 //     profile    it stands for the member's own profile: shown under their own name, leading to their own page
 //     button     it is the big button under the menu, for a member (New Prompt)
 //     visitor    with button: the big button a visitor sees instead (Log in)
-//     admin      with button: the second button (New User), shown to every member who may open its app: every signed-in
+//     admin      with button: the second button (New Entity), shown to every member who may open its app: every signed-in
 //                member, or only the holders of a superpower the ledger places the app under
 //     fold       it is the control that folds the menu to its icons
 //     foot       it is listed at the foot of the menu (Who to Follow)
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
 //                follow does not bring it to another site
 //
-// An entry is an app. An app stands in a menu with a note or a source of its own to open on, as well: Documents with #about
+// An entry is an app. An app stands in a menu with an intent or an entity of its own to open on, as well: Documents with #about
 // (pins.js).
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
@@ -33,11 +33,11 @@
 // entry out of everyone's menu: @apps itself sits under one on the ledger.) A site or a member that blocks an app
 // leaves it out of their menu, as before.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('./born');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number, INCLUDE = 4230;
-const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 const LIST = 'LeftMenu';
 
@@ -59,46 +59,46 @@ async function list(q) {
   if (!id) return [];
   const need = N(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0, seen = new Set();
   const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value, ${born.BORN('u')} AS born,
-      EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $3 AND m.user_out = u.id AND m.type = $2 AND ${LIVE('m')}) AS members,
-      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
+      EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_in = $3 AND m.entity_out = u.id AND m.type = $2 AND ${LIVE('m')}) AS members,
+      EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
+    FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
   return rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
     says: says(r.value), members: !!r.members, gated: !!r.gated }));
 }
 
 
 
-const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000, USER = 12274;
+const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000, ENTITY = 12274;
 /* A site's order and widgets. Which apps are in a site's menu stays what the site follows and blocks (above), so an app
-   another change has the site follow is in its menu still. Their order, and the widgets, are a user of the site's own,
+   another change has the site follow is in its menu still. Their order, and the widgets, are an entity of the site's own,
    made as a member's own menu is (mymenu.js) the first time the field is saved:
 
        @SiteLeftMenus  ->  the site's menu          (what it is)
        the site        ->  the site's menu          (where it is used)
        the site's menu ->  an app, num 1 .. n        (the order of the site's menu; an app it does not name comes after)
        the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order)
-       the site's menu ->  a note or a source, value the app that opens it, num its place among the apps   (pins.js) */
-// the user that keeps a site's order: placed under @SiteLeftMenus and under the site's user, the first written
+       the site's menu ->  an intent or an entity, value the app that opens it, num its place among the apps   (pins.js) */
+// the entity that keeps a site's order: placed under @SiteLeftMenus and under the site's entity, the first written
 async function siteHolder(run, siteId) {
   const kind = N(await born.idOf(run, SITE_KIND).catch(() => 0)) || 0;
-  if (!kind || !siteId) return { kind, user: null };
-  const [u] = await run(`SELECT u.id, u.handle, u.name FROM mench.users u
-      JOIN mench.links k ON k.user_in = $1 AND k.user_out = u.id AND k.type = $3 AND ${LIVE('k')}
-      JOIN mench.links s ON s.user_in = $2 AND s.user_out = u.id AND s.type = $3 AND ${LIVE('s')}
+  if (!kind || !siteId) return { kind, entity: null };
+  const [u] = await run(`SELECT u.id, u.handle, u.name FROM mench.entities u
+      JOIN mench.links k ON k.entity_in = $1 AND k.entity_out = u.id AND k.type = $3 AND ${LIVE('k')}
+      JOIN mench.links s ON s.entity_in = $2 AND s.entity_out = u.id AND s.type = $3 AND ${LIVE('s')}
     ORDER BY u.id LIMIT 1`, [kind, N(siteId), INCLUDE]);
-  return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
+  return { kind, entity: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
 }
-// what it holds: { user, apps: [{ id, born, num, link }] in order, widgets: Map(id -> { on, num, link }) }. A widget's
-// place says it is one (its link has the value on or off); an app's has no value; a source that an app opens (pins.js) says `pin`.
+// what it holds: { entity, apps: [{ id, born, num, link }] in order, widgets: Map(id -> { on, num, link }) }. A widget's
+// place says it is one (its link has the value on or off); an app's has no value; an entity that an app opens (pins.js) says `pin`.
 async function siteDefault(run, siteId) {
-  const { kind, user } = await siteHolder(run, siteId);
-  if (!user) return { kind, user: null, apps: [], widgets: new Map() };
-  const rows = await run(`SELECT l.id, l.user_out, l.num, l.value, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [user.id, INCLUDE]);
+  const { kind, entity } = await siteHolder(run, siteId);
+  if (!entity) return { kind, entity: null, apps: [], widgets: new Map() };
+  const rows = await run(`SELECT l.id, l.entity_out, l.num, l.value, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+    WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [entity.id, INCLUDE]);
   const state = r => ['on', 'off'].includes(String(r.value || '').trim().toLowerCase());
   const apps = [], seen = new Set();
-  for (const r of rows) if (!state(r) && !/^pin /.test(r.value || '') && !seen.has(N(r.user_out))) { seen.add(N(r.user_out)); apps.push({ id: N(r.user_out), born: r.born, num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }); }
-  return { kind, user, apps, widgets: new Map(rows.filter(state).map(r => [N(r.user_out), { on: String(r.value).trim().toLowerCase() === 'on', num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }])) };
+  for (const r of rows) if (!state(r) && !/^pin /.test(r.value || '') && !seen.has(N(r.entity_out))) { seen.add(N(r.entity_out)); apps.push({ id: N(r.entity_out), born: r.born, num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }); }
+  return { kind, entity, apps, widgets: new Map(rows.filter(state).map(r => [N(r.entity_out), { on: String(r.value).trim().toLowerCase() === 'on', num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }])) };
 }
 // the widgets as a site has them: every widget (widgets.js list(), in its order, each { id, on }) with the site's choice
 // of on or off, in the site's order where it put them in one
@@ -114,11 +114,11 @@ async function checklist(run, siteId, offered, { follow, block }) {
   const entries = await list(run), at = new Map(entries.map((e, i) => [e.id, i]));
   const everyone = new Set(entries.filter(e => !e.says.follow && !e.says.site && !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot).map(e => e.id));
   const ids = [...new Set(offered.map(a => N(a.id)))];
-  const links = ids.length ? await run(`SELECT l.id, l.type, l.user_in FROM mench.links l WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [N(siteId), [follow, block], ids]) : [];
+  const links = ids.length ? await run(`SELECT l.id, l.type, l.entity_in FROM mench.links l WHERE l.entity_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [N(siteId), [follow, block], ids]) : [];
   const seen = new Set(), out = [];
   for (const a of offered) {
     const id = N(a.id); if (seen.has(id)) continue; seen.add(id);
-    const mine = links.filter(l => N(l.user_in) === id), follows = mine.filter(l => N(l.type) === follow), blocks = mine.filter(l => N(l.type) === block), all = everyone.has(id);
+    const mine = links.filter(l => N(l.entity_in) === id), follows = mine.filter(l => N(l.type) === follow), blocks = mine.filter(l => N(l.type) === block), all = everyone.has(id);
     out.push({ id, born: a.born, handle: a.handle, name: a.name || a.handle, cover: a.cover || '', about: a.about || '', everyone: all,
       follows: follows.map(l => String(l.id)), blocks: blocks.map(l => String(l.id)), since: follows.length ? N(follows[0].id) : 0, on: !blocks.length && (all || follows.length > 0) });
   }
@@ -129,12 +129,12 @@ async function checklist(run, siteId, offered, { follow, block }) {
 }
 // Saving the checklist, inside the transaction that saves the profile. `options`: what checklist() read; `want`: the ids
 // checked. Each follow or block is written as adopt() writes one (last among the app's followers), by `by`, from the
-// site's user; a link given up is voided. The number of chains written.
+// site's entity; a link given up is voided. The number of chains written.
 async function setChecklist(run, { domain, by, siteId, siteName = '', options, want, order = null, widgets = null, widgetsOn = null, follow, block, voids, freeHandle = null }) {
   let made = 0;
   const link = async (type, app) => {
-    const [{ n }] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [app, [follow, INCLUDE]]);
-    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [N(domain), N(by), type, app, N(siteId), N(n) + 1]);
+    const [{ n }] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [app, [follow, INCLUDE]]);
+    await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6)`, [N(domain), N(by), type, app, N(siteId), N(n) + 1]);
     made++;
   };
   const gone = [];
@@ -150,32 +150,32 @@ async function setChecklist(run, { domain, by, siteId, siteName = '', options, w
   return made + ids.length + (order ? await setOrder(run, { domain, by, siteId, siteName, order, widgets: widgets || [], widgetsOn: widgetsOn || [], voids, freeHandle }) : 0);
 }
 // one chain, by whoever changes the menu: its id
-const adds = (run, domain, by) => async c => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-  [N(domain), N(by), c.type ?? INCLUDE, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-// The source that keeps a site's menu, made the first time something is put in it, by whoever puts it there: { id, handle, name, made: the
+const adds = (run, domain, by) => async c => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
+  [N(domain), N(by), c.type ?? INCLUDE, c.entity_in ?? null, c.entity_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+// The entity that keeps a site's menu, made the first time something is put in it, by whoever puts it there: { id, handle, name, made: the
 // chains that took }, or null where @SiteLeftMenus is not on this ledger yet, and it waits for the next start
 async function keeper(run, { domain, by, siteId, siteName, freeHandle }) {
-  const { kind, user } = await siteHolder(run, siteId); if (!kind || user) return user && { ...user, made: 0 };
+  const { kind, entity } = await siteHolder(run, siteId); if (!kind || entity) return entity && { ...entity, made: 0 };
   const name = Sx('SayDefaultLeftMenu6df3', "{} {Default Left Menu}", String(siteName || '').replace(/\s+/g, ' ').trim()).trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
-  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheDefaultLeftMenuOfThisSiteTheAppsPlacedUnd8w16', "The default {left menu} of this {site}: the {apps} placed under it, in the order of their numbers, and the {widgets} everyone here has. Set in the {Website Settings} of the {site} ({Default Left Menu}).") });
-  await add({ user_in: kind, user_out: id });
-  await add({ user_in: N(siteId), user_out: id });
+  const add = adds(run, domain, by), id = await add({ type: ENTITY, value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheDefaultLeftMenuOfThisSiteTheAppsPlacedUnd8w16', "The default {left menu} of this {site}: the {apps} placed under it, in the order of their numbers, and the {widgets} everyone here has. Set in the {Website Settings} of the {site} ({Default Left Menu}).") });
+  await add({ entity_in: kind, entity_out: id });
+  await add({ entity_in: N(siteId), entity_out: id });
   return { id, handle, name, made: 3 };
 }
-// The site's order and widgets, written under the site's own menu user (made here the first time, by whoever saved): the
+// The site's order and widgets, written under the site's own menu entity (made here the first time, by whoever saved): the
 // apps checked, 1 .. n in the order asked; every widget, the ones on first in the order asked, then the others, each with
 // on or off. A link that already says the same is left as it is; one that moves is written again over the old one; an
 // app no longer checked has its link voided. `widgets`: every widget (widgets.js list()), `widgetsOn`: the ids on, in order.
 async function setOrder(run, { domain, by, siteId, siteName, order, widgets, widgetsOn, voids, freeHandle }) {
-  const now = await siteDefault(run, siteId), user = await keeper(run, { domain, by, siteId, siteName, freeHandle });
-  if (!user) return 0;
-  let made = user.made; const put = adds(run, domain, by), add = async c => { made++; return put(c); };
+  const now = await siteDefault(run, siteId), entity = await keeper(run, { domain, by, siteId, siteName, freeHandle });
+  if (!entity) return 0;
+  let made = entity.made; const put = adds(run, domain, by), add = async c => { made++; return put(c); };
   // the apps, in the order asked
   const kept = new Set();
   for (let i = 0; i < order.length; i++) {
     const id = N(order[i]), had = now.apps.find(a => a.id === id);
     if (had) { kept.add(had.link); if (had.num === i + 1) continue; }
-    await add({ user_in: user.id, user_out: id, num: i + 1, voids: had ? N(had.link) : null });
+    await add({ entity_in: entity.id, entity_out: id, num: i + 1, voids: had ? N(had.link) : null });
   }
   const off = now.apps.filter(a => !kept.has(a.link)).map(a => N(a.link));
   // the widgets: the ones on in the order asked, then the rest as their list has them
@@ -184,7 +184,7 @@ async function setOrder(run, { domain, by, siteId, siteName, order, widgets, wid
   for (let i = 0; i < seq.length; i++) {
     const id = seq[i], to = on.includes(id) ? 'on' : 'off', num = WIDGETS_FROM + i, had = now.widgets.get(id);
     if (had && had.num === num && (had.on ? 'on' : 'off') === to) continue;
-    await add({ user_in: user.id, user_out: id, num, value: to, voids: had ? N(had.link) : null });
+    await add({ entity_in: entity.id, entity_out: id, num, value: to, voids: had ? N(had.link) : null });
   }
   if (off.length) { await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [N(domain), N(by), N(voids), off]); made += off.length; }
   return made;

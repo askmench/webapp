@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey');
 const Sx = require('../say');
 
-module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, USER_CHAIN, beat, contactOf,
+module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf,
   findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, sendEmail, sendText, sessionCookie,
   sign, social, log = line => console.log(line) }) => {
   // one member, as they sign in or join: their session is given what the chain says now
@@ -55,13 +55,13 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       const reach = async f => who.field === f ? who.text : contactOf(who.id, f);
       field = body.by === 'text' ? PHONE : EMAIL; to = await reach(field);
       if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
-      codes.set(who.text, { hash: sha(code), user: who.id, until, tries: 0 });
+      codes.set(who.text, { hash: sha(code), entity: who.id, until, tries: 0 });
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
       field = fresh.field; to = fresh.text;
       if (field === PHONE && !mayText(to)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
       if (!mayInvite(ip, field === PHONE)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-      codes.set(to, { hash: sha(code), user: 0, field, until, tries: 0 });
+      codes.set(to, { hash: sha(code), entity: 0, field, until, tries: 0 });
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     }
     if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
@@ -98,24 +98,24 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (!c || c.until < now) {
       if (codes.size > 5000) for (const [k, v] of codes) if (v.until < now) codes.delete(k);
       if (codes.size > 20000 || !body.ticket) return wrong;
-      const who = await findMember(key); codes.set(key, c = { slip: true, user: who ? who.id : 0, field: email ? EMAIL : PHONE, until: now + 600000, tries: 0 });
+      const who = await findMember(key); codes.set(key, c = { slip: true, entity: who ? who.id : 0, field: email ? EMAIL : PHONE, until: now + 600000, tries: 0 });
     }
     if (++c.tries > 5) return wrong;
     if (!(c.slip ? await slipHolds(body.ticket, key, digits) : sha(digits) === c.hash)) return wrong;
     c.tries = 5;
-    if (c.user) { await backAgain(Number(c.user)).catch(() => {}); await checkAdmin(c.user).catch(e => console.error('[admins] member ' + c.user + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.user) }; }
+    if (c.entity) { await backAgain(Number(c.entity)).catch(() => {}); await checkAdmin(c.entity).catch(e => console.error('[admins] member ' + c.entity + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.entity) }; }
     // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
     const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
     return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
   }
   // Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveUsers, by themselves.
   async function backAgain(id) {
-    const rows = await q(`SELECT id FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
+    const rows = await q(`SELECT id FROM mench.links WHERE entity_out = $1 AND entity_in = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
     if (!rows.length) return;
     await together(pool, async run => {
       for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, id, LEDGER.voided, r.id]);
-      if (!(await run(`SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).length)
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
+      if (!(await run(`SELECT 1 FROM mench.links WHERE entity_out = $1 AND entity_in = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).length)
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
     }).then(() => { beat.at = 0; console.log('[sign-in] member ' + id + ' is back: notifications on again'); }, e => console.error('[sign-in] ' + e.message));
   }
   const joined = often();
@@ -136,23 +136,23 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "{A handle} is letters and digits only, with at least one letter, 55 at most"));
     if (!mayJoin(ip)) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
     const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
-      const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
-        [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
+      const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`,
+        [site.id, creator, type, c.entity_in ?? null, c.entity_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
       // one account to an email, one to a phone number: said by what it is, with what to do
       if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
-      if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
+      if (asked && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
       const handle = asked || await freeHandle(run, name);
       if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
-      const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
-      const id = await add(GUEST, USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
-      await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
-      await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
-      if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
+      const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
+      const id = await add(GUEST, ENTITY_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
+      await add(id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
+      await add(id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
+      if (!(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { entity_in: site.id, entity_out: id });
       // a new Mench: the first member to join a ledger that has no other member and no administrator is given the superpower
       // of Ideation by the site, so it has its administrator. A ledger with members never does this.
       const power = await born.idOf(q, 'SuperpowerOfIdeation');
-      if (power && !(await ledgerAdmins()).length && Number((await run(`SELECT count(*) AS n FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [ACTIVE, pub.INCLUDE]))[0].n) === 1) {
-        await add(site.id, pub.INCLUDE, { user_in: power, user_out: id });
+      if (power && !(await ledgerAdmins()).length && Number((await run(`SELECT count(*) AS n FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [ACTIVE, pub.INCLUDE]))[0].n) === 1) {
+        await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id });
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }
       // an invitation: whoever joins through a member's invite link is linked to them as @Invited, and the two follow each other
@@ -160,11 +160,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
       let invitedBy = '';
       if (invited) {
-        const [host] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.type = $3 AND a.post_in IS NULL AND a.post_out IS NULL)`, [inv, await members(), pub.INCLUDE]);
+        const [host] = await run(`SELECT u.id, u.handle FROM mench.entities u WHERE lower(u.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = ANY($2::bigint[]) AND a.entity_out = u.id AND a.type = $3 AND a.intent_in IS NULL AND a.intent_out IS NULL)`, [inv, await members(), pub.INCLUDE]);
         if (host) {
-          await add(id, invited, { user_in: Number(host.id), user_out: id });
-          await add(id, social.TYPE.follow, { user_in: Number(host.id), user_out: id, num: await social.nextNum(run, Number(host.id)) });
-          await add(Number(host.id), social.TYPE.follow, { user_in: id, user_out: Number(host.id), num: 0 });
+          await add(id, invited, { entity_in: Number(host.id), entity_out: id });
+          await add(id, social.TYPE.follow, { entity_in: Number(host.id), entity_out: id, num: await social.nextNum(run, Number(host.id)) });
+          await add(Number(host.id), social.TYPE.follow, { entity_in: id, entity_out: Number(host.id), num: 0 });
           invitedBy = host.handle;
         }
       }

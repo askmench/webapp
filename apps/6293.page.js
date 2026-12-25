@@ -1,6 +1,6 @@
-  /* ---------- GIFs: GIPHY's library, in the New Note window ---------- */
+  /* ---------- GIFs: GIPHY's library, in the New window ---------- */
   // GIPHY's search is asked by this browser itself, with the key of the connection the site uses, as GIPHY has it (apps/6293.js). What
-  // is picked becomes a line of the note with its address, shown as any photo's address on a line is. Its results stand in its own order,
+  // is picked becomes a line of the intent with its address, shown as any photo's address on a line is. Its results stand in its own order,
   // and nothing of them is kept: a search is asked again each time. A new key takes 100 requests an hour for the whole site, so
   // a search waits until its words stand still, and more of it is read only once the reader has scrolled to its end.
   const GIF = { key: '', rating: '', q: null, at: 0, more: false, busy: false, turn: 0, t: 0 };

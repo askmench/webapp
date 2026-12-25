@@ -5,7 +5,7 @@
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], reply: null, requests: false,
     source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
   const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
-  // each menu of the list: [what it sets, the user on the ledger that names it], drawn in the order of that menu's followers
+  // each menu of the list: [what it sets, the entity on the ledger that names it], drawn in the order of that menu's followers
   const MSG_STATUS = [['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll'], ['snoozed', 'MessagesSnoozed']];
   const MSG_SHOW = [['', 'MessagesShowEvery'], ['unread', 'MessagesShowUnread'], ['priority', 'MessagesShowPriority'], ['starred', 'MessagesShowStarred'], ['assigned', 'MessagesShowAssigned']];
   const MSG_DATES = [['', 'MessagesAnyTime'], ['today', 'MessagesToday'], ['yesterday', 'MessagesYesterday'], ['7', 'MessagesLast7Days'], ['30', 'MessagesLast30Days'], ['90', 'MessagesLast90Days'], ['between', 'MessagesBetweenDates']];
@@ -37,7 +37,7 @@
     if (!right || !side || getComputedStyle(side).display === 'none') return window.scrollTo(0, document.documentElement.scrollHeight);
     const over = right.getBoundingClientRect().bottom - window.innerHeight; if (over > 1) window.scrollBy(0, over); };
   const threadOf = key => /^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key);
-  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh3s9j', "{A message} is {a note} limited with {} to the people in its chat: only they can read it. {A conversation} with {an AI model} holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
+  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAnIntentLimitedWithToThePeopleInIt3ku7', "{A message} is {an intent} limited with {} to the people in its chat: only they can read it. {A conversation} with {an AI model} holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public.
   // What a connection brought in sits in the same list: a conversation with a guest, an email thread, a review. Each is a
@@ -157,7 +157,7 @@
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct {messages}")) + '</select>' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
-      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one {note} each, as they were first brought in. Press {[Update]} on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
+      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneIntentEachAsTheyWereFirstBroughtI39tx', "{} are still one {intent} each, as they were first brought in. Press {[Update]} on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(list, at, box) {
@@ -199,7 +199,7 @@
   // A thread a connection brought in: what it is about, then every message in the order they were sent. What came from the
   // other side stands on the left, what our side sent on the right, a note of the team's between them. The words are shown
   // as they were written and name nobody: an @ a guest typed is not a reference.
-  // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
+  // Messages: direct and group chats. A chat is the intents limited with ;@ to the same members; a message is one of them,
   // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
   views.messages = async arg => {
     document.title = W('Messages') + ' | ' + SITE.name;

@@ -13,7 +13,7 @@
   };
   const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&genie=' + encodeURIComponent(pf.p.genie) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
   const pfPeopleTake = (r, more, skip) => Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, kinds: r.kinds, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can });
-  /* Genie for people: team users, home owners and vendors are switched on or off for Genie, one at a time on their row or
+  /* Genie for people: team entities, home owners and vendors are switched on or off for Genie, one at a time on their row or
      everyone the search and filters show at once; a guest is on by being one. Under the search, a filter by Genie and one
      by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
      they own or stayed at, and those listings' tags. */

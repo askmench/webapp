@@ -1,19 +1,19 @@
 // App 7704290 on mench.com: Skills (@Skill).
 /* Skills: "For Genie-activated properties, we want to create a new app called Skills. The idea here is that every skill is
-   basically a post that's referencing a skill ... When we identify a certain post as a skill, essentially it means it's a
+   basically an intent that's referencing a skill ... When we identify a certain intent as a skill, essentially it means it's a
    foundational truth for the scope of that skill, depending on how it's been constrained. Regardless of that, that skill would
    be used in the core logic of Genie AI as the personal assistant ... we're going to constantly be adding skills to grow our
-   skills database, which is basically this flat database. It could be hierarchical as well, but all the posts that reference the
-   user skill are going to be a skill."
+   skills database, which is basically this flat database. It could be hierarchical as well, but all the intents that reference the
+   entity skill are going to be a skill."
 
-   Nothing here has a table of its own. A skill is a post, and what makes it one is the user it references:
+   Nothing here has a table of its own. A skill is an intent, and what makes it one is the entity it references:
 
-       @Skill            the app's own user: a post that references it on a line of its own is a skill
+       @Skill            the app's own entity: an intent that references it on a line of its own is a skill
        @Skills           (with an s) a field of the Burner Profile since long before. The saved replies a PMS connection
                          brought in were written referencing it (apps/3900164.pmsimport.js), and are read as
                          skills as they were written; what an import writes from now on references @Skill
 
-   What a skill says is its post's words: its first line the name, the lines up to the first empty line when it applies,
+   What a skill says is its intent's words: its first line the name, the lines up to the first empty line when it applies,
    the rest what to say or do. A line that only references (the kind, a property, the space) is the ledger's, not the
    skill's, and is left out of its words.
 
@@ -26,18 +26,18 @@
                          names; one that references none applies to every property of its space Genie is on for
        its writer        Genie answers guests by its skills, so a skill is in force for a space only when whoever runs
                          that space wrote it (its maker, its administrators), or one of its connections did. Anyone
-                         else's post that names the space is not a skill of it, whatever it says
+                         else's intent that names the space is not a skill of it, whatever it says
        a tree            a skill that leads to another skill (#hashtag on a line of its own) is shown above it
 
    Who reads the list: the member, for the spaces they belong to. Who adds a skill here: whoever runs the space.
 
-   Tags. A skill's tags are the users it references that say what it is about: not the kind, the spaces, the properties, the
-   users it is limited to, or a field a connection writes a value in. A saved reply's folder is a tag too. The page groups and
+   Tags. A skill's tags are the entities it references that say what it is about: not the kind, the spaces, the properties, the
+   entities it is limited to, or a field a connection writes a value in. A saved reply's folder is a tag too. The page groups and
    narrows the skills by them.
 
    The core engine works by skills as well (skills.js): what Mench tells an AI, and the rules it is built by, are skills of the
    space @MENCH, the platform itself. Everyone reads them here, last in the list of spaces; an administrator changes them, as any
-   note. They name a space that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
+   intent. They name a space that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
    name.
 
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a space, and a loop is work the
@@ -45,20 +45,20 @@
    (forSpace). It is listed here like any other, under its tags. */
 'use strict';
 const { made } = require('../memory');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const spaces = require('../spaces');                    // who ran a space when a skill was written
 
 const N = Number;
-const BORN = ['Skill', 'Skills'];                              // the users a skill references, by the handles they were born with: the app's own first
-const MENTION = 31835, NEXT = 4228, ONLY = 27984;             // a reference to a user; a post leading to another; ;@ (Includes Any)
-const MOST = { name: 120, when: 600, how: 6000, listings: 60, posts: 3000 };
+const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
+const MENTION = 31835, NEXT = 4228, ONLY = 27984;             // a reference to an entity; an intent leading to another; ;@ (Includes Any)
+const MOST = { name: 120, when: 600, how: 6000, listings: 60, intents: 3000 };
 const LISTING_HANDLE = /^S[0-9a-f]{14}$/;                      // the handle an import gives what it brings in
 
 /* ---------- the rules: pure, no ledger ---------- */
-// a line that only references: a user with what follows it as the link's value, or a post it leads to
+// a line that only references: an entity with what follows it as the link's value, or an intent it leads to
 const REF_LINE = /^[ \t]*[-+!?:;.,|=_~^*]?(@[A-Za-z0-9_.]+([ \t].*)?|#[A-Za-z0-9]+[ \t]*)$/;
 const tidy = s => String(s ?? '').replace(/[​⁠]/g, '').replace(/[ \t]+$/gm, '');
-// A skill, read from a post's words as they read with every name put back: { name, when, how }
+// A skill, read from an intent's words as they read with every name put back: { name, when, how }
 function parse(text) {
   const lines = String(text ?? '').replace(/\r/g, '').split('\n'), at = lines.findIndex(l => l.trim());
   if (at < 0) return { name: '', when: '', how: '' };
@@ -71,15 +71,15 @@ function parse(text) {
 // a member's words in a skill written here, made inert: a sign before a name keeps a zero-width space after it, so no word
 // of theirs becomes a reference or a limit (Supply Orders and Expenses do the same); what reads it takes the space out
 const inert = v => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
-// The words of the post a skill is written as: its name, when it applies, an empty line, what to say or do, then what it
+// The words of the intent a skill is written as: its name, when it applies, an empty line, what to say or do, then what it
 // references: the kind, each property it is for, and the space it is kept to.
 function compose({ name, when, how, kind, listings = [], space }) {
   const one = s => inert(s).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
   const body = inert(how).split('\n').map(l => l.replace(/^[ \t]+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + space].join('\n');
 }
-/* Whether a skill is in force for a space, and why not: fixed rules, on what its post references and who wrote it.
-     s        { creator, version, spaces: [the spaces it names], limits: [the users it is limited to with ;@] }
+/* Whether a skill is in force for a space, and why not: fixed rules, on what its intent references and who wrote it.
+     s        { creator, version, spaces: [the spaces it names], limits: [the entities it is limited to with ;@] }
      p        { id, runners: Set (who runs it), wrote: (who, version) → did they run it when they wrote that (spaces.js, ran),
                 conns: Set (its connections, with the earlier ones each took up) }
    '' when it is in force, or the reason it is not: 'other' (it is another space's, or kept to someone else),
@@ -103,7 +103,7 @@ function scopeOf(named, listings) {
 }
 // is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
 const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
-/* A skill's tags: the users its words reference (a save or a like by a member is no reference) that say what it is about. Not the users it is limited to, the spaces it
+/* A skill's tags: the entities its words reference (a save or a like by a member is no reference) that say what it is about. Not the entities it is limited to, the spaces it
    belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
      s        { names, limits, spaces, listings }
      fields   Set of the ids of the fields a connection writes */
@@ -117,10 +117,10 @@ const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.inc
 /* ---------- the ledger ---------- */
 module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
-  // the users a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
-  const kinds = () => made('the sources a skill references', async () => {
+  // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
+  const kinds = () => made('the entities a skill references', async () => {
     const at = await born.idsOf(q, [...BORN, 'Loops']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
-    const [own] = at.skill ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [at.skill]) : [];
+    const [own] = at.skill ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [at.skill]) : [];
     return { ids, loops: N(at.loops) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
@@ -151,24 +151,24 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   // the platform's own space, whose skills are what the core engine works by: for everyone to read, run by the administrators. What
   // the site wrote in its own name is among them, as the engine reads it (skills.js)
   async function coreSpace(me) {
-    const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]) : [];
+    const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [id]) : [];
     return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: !!me.admin, runners: new Set([...[...admins].map(N), id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
   }
 
-  /* Every post that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,
-     names: [every user it references], limits: [the users it is limited to with ;@], limited (it carries a limit),
+  /* Every intent that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,
+     names: [every entity it references], limits: [the entities it is limited to with ;@], limited (it carries a limit),
      listings: [the listings it references plainly] }], newest first. Nothing is opened here: who may read which is the
      caller's to say. */
   async function all() {
     const K = await kinds();
     if (!K.ids.length) return [];
-    const rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.posts p
-      WHERE p.body IS NOT NULL AND p.id IN (SELECT k.post_in FROM mench.links k WHERE k.user_in = ANY($1::bigint[]) AND k.type = $2 AND k.post_in IS NOT NULL AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '')
-      ORDER BY p.id DESC LIMIT ${MOST.posts}`, [K.ids, MENTION]);
+    const rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.intents p
+      WHERE p.body IS NOT NULL AND p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = ANY($1::bigint[]) AND k.type = $2 AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')
+      ORDER BY p.id DESC LIMIT ${MOST.intents}`, [K.ids, MENTION]);
     if (!rows.length) return [];
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [] }]));
-    for (const l of await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [[...by.keys()]])) {
-      const s = by.get(N(l.post_in)), u = N(l.user_in), t = N(l.type);
+    for (const l of await q(`SELECT l.intent_in, l.type, l.entity_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [[...by.keys()]])) {
+      const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
       if (!s || K.ids.includes(u)) continue;
       if (!s.names.includes(u)) s.names.push(u);
       if (LIMITS.includes(t)) { s.limited = true; if (!s.readers.includes(u)) s.readers.push(u); }      // who may read it (any kind of limit): never a tag
@@ -176,16 +176,16 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
       if (t === MENTION && (l.value === null || l.value === '') && !s.plain.includes(u)) s.plain.push(u);
       if (t === MENTION && !s.mentions.includes(u)) s.mentions.push(u);      // what its words reference (a save, a like or a view by a member is no reference)
     }
-    // which of the sources referenced plainly are listings: what an import placed under @Listings
+    // which of the entities referenced plainly are listings: what an import placed under @Listings
     const plain = [...new Set([...by.values()].flatMap(s => s.plain))];
-    // which of the users it names are spaces, and which posts are a later part of a long saved reply (the first part is the skill)
+    // which of the entities it names are spaces, and which intents are a later part of a long saved reply (the first part is the skill)
     const isSpace = await spacesApp.among([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
-    const isListing = new Set(plain.length && E ? (await q(`SELECT user_out AS id FROM mench.links WHERE user_in = $2 AND user_out = ANY($1::bigint[]) AND type = 4230 AND post_in IS NULL AND post_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
+    const isListing = new Set(plain.length && E ? (await q(`SELECT entity_out AS id FROM mench.links WHERE entity_in = $2 AND entity_out = ANY($1::bigint[]) AND type = 4230 AND intent_in IS NULL AND intent_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
     for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.spaces = s.names.filter(id => isSpace.has(id)); s.part = !!part && s.names.includes(part); delete s.plain; }
     return [...by.values()].filter(s => !s.part);
   }
-  // the words of posts as they read, each name put back: Map(id → text)
+  // the words of intents as they read, each name put back: Map(id → text)
   async function wordsOf(rows) {
     const names = await pub.lookup(q, rows.map(r => r.body), []);
     return new Map(rows.map(r => [r.id, pub.named(r.body, names)]));
@@ -220,23 +220,23 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const mine = cand.filter(s => s.creator === me.id || !s.limited || opened.has(String(s.id)) || (s.limits.some(id => p.conns.has(id)) && p.conns.has(s.creator)));
     const words = await wordsOf(mine), ids = mine.map(s => s.id);
     // who wrote each, and the tree: a skill another skill leads to
-    const who = new Map((mine.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(mine.map(s => s.creator))]]) : []).map(u => [N(u.id), u]));
+    const who = new Map((mine.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(mine.map(s => s.creator))]]) : []).map(u => [N(u.id), u]));
     const up = new Map();
-    if (ids.length > 1) for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1::bigint[]) AND l.post_out = ANY($1::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])) if (!up.has(N(l.post_out)) && N(l.post_in) !== N(l.post_out)) up.set(N(l.post_out), { id: N(l.post_in), place: up.size });
+    if (ids.length > 1) for (const l of await q(`SELECT l.intent_in, l.intent_out FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1::bigint[]) AND l.intent_out = ANY($1::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])) if (!up.has(N(l.intent_out)) && N(l.intent_in) !== N(l.intent_out)) up.set(N(l.intent_out), { id: N(l.intent_in), place: up.size });
     // what a connection keeps of a saved reply besides its words: its folder and its language
     const E = await pms.engine.ids().catch(() => null), fField = E ? N(E.field.get('ReplyFolder')) || 0 : 0, lField = E ? N(E.field.get('Language')) || 0 : 0, kept = new Map();
     const brought = mine.filter(s => p.conns.has(s.creator)).map(s => s.id);
-    if (brought.length && (fField || lField)) for (const l of await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND type = $3 AND user_out IS NULL AND post_out IS NULL AND value IS NOT NULL ORDER BY id`, [brought, [fField, lField].filter(Boolean), MENTION])) {
-      const k = kept.get(N(l.post_in)) || {}; if (N(l.user_in) === fField) k.folder = String(l.value).slice(0, 80); else k.language = String(l.value).slice(0, 12); kept.set(N(l.post_in), k);
+    if (brought.length && (fField || lField)) for (const l of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND type = $3 AND entity_out IS NULL AND intent_out IS NULL AND value IS NOT NULL ORDER BY id`, [brought, [fField, lField].filter(Boolean), MENTION])) {
+      const k = kept.get(N(l.intent_in)) || {}; if (N(l.entity_in) === fField) k.folder = String(l.value).slice(0, 80); else k.language = String(l.value).slice(0, 12); kept.set(N(l.intent_in), k);
     }
     const tagOf = new Map(mine.map(s => [s.id, s.hashtag])), byId = new Map(listings.map(l => [N(l.id), l])), connName = new Map(p.list.flatMap(c => [[c.id, c.name], ...c.kin.map(k => [k, c.name])]));
-    // the tags: the users the skills reference that say what they are about, and the folders their connections kept them in
+    // the tags: the entities the skills reference that say what they are about, and the folders their connections kept them in
     const fields = new Set(E && E.field ? [...E.field.values()].map(N).filter(Boolean) : []), tagIds = new Map(mine.map(s => [s.id, tagsOf(s, fields)]));
-    const tagUsers = new Map(tagIds.size ? (await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...tagIds.values()].flat())]])).map(u => [N(u.id), u]) : []);
-    const keysOf = s => { const k = kept.get(s.id); return [...(tagIds.get(s.id) || []).filter(id => tagUsers.has(id)).map(id => '@' + tagUsers.get(id).handle), ...(k && k.folder ? ['f:' + k.folder] : [])]; };
+    const tagEntities = new Map(tagIds.size ? (await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...tagIds.values()].flat())]])).map(u => [N(u.id), u]) : []);
+    const keysOf = s => { const k = kept.get(s.id); return [...(tagIds.get(s.id) || []).filter(id => tagEntities.has(id)).map(id => '@' + tagEntities.get(id).handle), ...(k && k.folder ? ['f:' + k.folder] : [])]; };
     const tally = new Map();
     for (const s of mine) for (const key of keysOf(s)) tally.set(key, (tally.get(key) || 0) + 1);
-    const tags = [...tally].map(([key, count]) => { const u = key.startsWith('@') ? [...tagUsers.values()].find(x => '@' + x.handle === key) : null;
+    const tags = [...tally].map(([key, count]) => { const u = key.startsWith('@') ? [...tagEntities.values()].find(x => '@' + x.handle === key) : null;
       return { key, name: u ? u.name : key.slice(2), cover: u ? u.cover : '', folder: !u || undefined, count }; })
       .sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
     const skills = mine.map(s => {
@@ -248,7 +248,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     });
     return { ok: true, ready: true, kind, spaces: said, space: p.handle, loading: p.listings === null || undefined,
       listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, tags,
-      loopTag: K.loops && tagUsers.has(K.loops) ? '@' + tagUsers.get(K.loops).handle : undefined, ...(p.core ? { core: true } : {}), can: { add: p.runs && !p.core } };
+      loopTag: K.loops && tagEntities.has(K.loops) ? '@' + tagEntities.get(K.loops).handle : undefined, ...(p.core ? { core: true } : {}), can: { add: p.runs && !p.core } };
   }
 
   // POST /api/skills { space, name, when, how, listings: [handles] }: one skill, written as the member, kept to the space

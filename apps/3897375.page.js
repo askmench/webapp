@@ -1,11 +1,11 @@
   /* ---------- tasks: the app @tasks ----------
-     A task is a post that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
+     A task is an intent that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
      them, and the ones in their spaces) by when they are due, with the spaces to filter by on the left. A task
-     opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
+     opens in a window: its words, its steps (the intents it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   // TODO's groups, in this order: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to
-  // Sunday), anything later, and what has no due date the groups by due day: the users under @TaskDueGroups, in their followers'
+  // Sunday), anything later, and what has no due date the groups by due day: the entities under @TaskDueGroups, in their followers'
   // order, by their own names. Read when a list is drawn, so a rename or a new order on the ledger shows at once
   const tGroups = () => inOrder('TaskDueGroups', [['past', 'TasksOverdue', () => Tx('SayOverdue', "Overdue")], ['today', 'TasksDueToday', () => Tx('SayToday', "Today")], ['tomorrow', 'TasksDueTomorrow', () => Tx('SayTomorrow', "Tomorrow")], ['week', 'TasksDueThisWeek', () => Tx('SayThisWeek', "This week")], ['next', 'TasksDueNextWeek', () => Tx('SayNextWeek', "Next week")], ['later', 'TasksDueLater', () => Tx('SayLaterOn', "Later on")], ['none', 'TasksNoDueDate', () => Tx('SayNoDueDate', "No due date")]], x => x[1]).map(([k, h, said]) => [k, W(h) || said()]);
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
@@ -71,7 +71,7 @@
       : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
   const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
   const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
-  // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
+  // the eye with a slash: an intent or a task kept to its author, and to whoever else it names with ;@
   // The lock: open by default; shut, it limits what is written to its writer with ;@ and their handle, so only they read it. It
   // shuts by itself when what is written already carries a limit, and says on hover why and to whom.
   const lockSay = on => on ? Tx('SayLockedOnlyYouAndWhoeverItNamesWithCanReadItP1qnq', "Locked: only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
@@ -129,7 +129,7 @@
       + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
       + '</div></li>';
   }
-  // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
+  // the way in: a box written like an intent, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
     return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
       + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new {task}: its title on the first line, then anything else about it. _@ gives it to someone, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
@@ -204,7 +204,7 @@
       + '<ul class="wstree tstree" aria-label="' + esc(W('Workspaces')) + '"></ul>'
       + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
       + '</nav>';
-    // a space is a user: its name and its picture (an emoji or a photo) are changed where any user's are
+    // a space is an entity: its name and its picture (an emoji or a photo) are changed where any entity's are
     const wsHead = cur ? '<div class="twshead">' + wsAbove(cur).reverse().map(x => '<a class="twsup" data-keep href="' + esc(listHref(x.handle, tk.view)) + '" title="' + Hx('SayTheTasksOfAndOfEverySpaceUnderIt3aci', "The {tasks} of {} and of every {space} under it", esc(x.name)) + '">' + esc(x.name) + '</a><i class="twsin" aria-hidden="true">/</i>').join('')
       + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
       + '<span class="twstabs">' + inOrder('tasks', [      // in the order of @tasks' followers, as the menu beside it
@@ -212,7 +212,7 @@
         ['UnassignedTasks', waiting.some(inWs) || free ? '<a data-keep href="' + esc(listHref(cur.handle, 'free')) + '"' + (free ? ' aria-current="page"' : '') + '>' + esc(freeName) + ' <i>' + waiting.filter(inWs).length + '</i></a>' : ''],
         ['CompletedTasks', '<a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a>']
       ], x => x[0]).map(x => x[1]).join('') + '</span>'
-      + (cur.runs ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('SourceEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
+      + (cur.runs ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('EntityEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
       // its people are seen and changed where every space's are, in Spaces
       + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(urlOf('spaces') + '?space=' + encodeURIComponent(cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "{Members} {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
@@ -236,7 +236,7 @@
     const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt3ide', "{A task} nobody has taken shows here for the people of its {space}. Whoever assigns it to themselves works on it."))
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
-      : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsANoteThatReferencesItIsL2pyt', "Write one above. {A task} is {a note} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
+      : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   // The number beside Calendar: the member's tasks still to come on their own day, read after the list is drawn so the list
@@ -338,7 +338,7 @@
       [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToReadByItsPeopleAndThoseOfTheSpacesAbov2qco', "Kept to {}: read by its people and those of the {spaces} above it, and by the people it names", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names")) : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
-    // A step. A plain post has a status here, in this task, set from its own status button as a task's is (there is no check). A
+    // A step. A plain intent has a status here, in this task, set from its own status button as a task's is (there is no check). A
     // step that is a task is the task it is: it opens in this window, shows how far its own steps are, and is finished only after
     // them.
     // A step that leads to steps of its own (an area and its items) is finished after them. The next one to do is the
@@ -375,7 +375,7 @@
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
       : Hx('SaySet7fxi', "set") + ' <a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a> ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>');
     // its steps: how far they are, each one, and a line that adds another
-    // (a step is added by a line in the post itself, through Edit, as the description says: so no box adds one here)
+    // (a step is added by a line in the intent itself, through Edit, as the description says: so no box adds one here)
     const stepsSec = steps.length || t.hidden ? '<section class="tsec tstepsec"><h3>' + Hx('SaySteps', "{Steps}") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
       + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsDone', "{Steps} done") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
       + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayCheckWhatHasNothingUnderItWhatIsAboveItIsChe9kee', "Check what has nothing under it: what is above it is checked by itself once everything under it is, and so is this {task}. {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every {step} is done: the {task} can be finished now.")) + '</p>' : '')
@@ -403,8 +403,8 @@
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
-      // The task description is the post itself, title and all, read as written: every reference, limit and step is a line
-      // of it, and it is changed in the same box as any post, where a new line adds whatever it names. a task that is also a
+      // The task description is the intent itself, title and all, read as written: every reference, limit and step is a line
+      // of it, and it is changed in the same box as any intent, where a new line adds whatever it names. a task that is also a
       // form: its choices, picked here; what was picked, and by whom, shows on each
       + (t.form && t.form.options.length ? '<section class="tsec tformsec"><h3>' + (t.form.multi ? Hx('SayYourChoices', "Your choices") : Hx('SayYourDecision', "Your decision")) + '</h3><div class="tform" data-tform="' + esc(t.hashtag) + '"' + (t.form.multi ? ' data-multi="1"' : '') + '>'
           + t.form.options.map(o => '<button type="button" class="btn' + (o.picked ? '' : ' line') + '" data-tpick="' + esc(o.hashtag) + '" aria-pressed="' + (o.picked ? 'true' : 'false') + '">' + (o.picked ? icon('check') + ' ' : '') + esc(o.title) + '</button>').join('') + '</div>'
@@ -412,7 +412,7 @@
           + '</section>' : '')
       + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "{Task} description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
-      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayTheNote', "The {note}") + '</a></p></section>'
+      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayTheIntent', "The {intent}") + '</a></p></section>'
       // its steps as a checklist: the tree it leads to, each step checked off here; what has nothing under it is checked by
       // hand, and what is above it follows
       + stepsSec

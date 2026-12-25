@@ -1,6 +1,6 @@
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
   let pmsSeen = null, pmsTimer = 0, agSeen = null;      // agSeen: the AI models of Connectors' first group, as /api/agents last said
-  // A connection is one line: its name, which opens its user; what is under way or what it holds, in a few words; and a button
+  // A connection is one line: its name, which opens its entity; what is under way or what it holds, in a few words; and a button
   // for everything that can be done with it. The rest (the kinds it brought in, its loops, a preview or an import as it goes)
   // stands under the line, closed until it is opened or a preview starts. Drawn in the app and on the page of the app it
   // connects to; `shared` is one another member made, which is read and nothing else.
@@ -63,7 +63,7 @@
   // and says so there. Taking it back is asked once more.
   const pmsUseSays = (what, site) => what === 'texts' ? [Hx('SaySendsItsOwnTextsThroughThisConnectionSignInC2hwq', "{} sends its own texts through this {connection}: sign-in codes and notices.", site), Hx('SayCanSendItsOwnTextsThroughThisConnectionSignI1vrt', "{} can send its own texts through this {connection}: sign-in codes and notices.", site)]
     : what === 'email' ? [Hx('SaySendsItsOwnEmailThroughThisConnectionAndKeep70oz', "{} sends its own email through this {connection} and keeps its photos and videos in its bucket.", site), Hx('SayCanSendItsOwnEmailThroughThisConnectionAndKe1hxw', "{} can send its own email through this {connection} and keep its photos and videos in its bucket.", site)]
-    : what === 'gifs' ? [Hx('SayGIFsFromThisConnectionAreOfferedToTheMembers7qlk', "GIFs from this {connection} are offered to the {members} of {} in the {New Note} window.", site), Hx('SayGIFsFromThisConnectionCanBeOfferedToTheMembe0lge', "GIFs from this {connection} can be offered to the {members} of {} in the {New Note} window.", site)]
+    : what === 'gifs' ? [Hx('SayGIFsFromThisConnectionAreOfferedToTheMembers51cs', "GIFs from this {connection} are offered to the {members} of {} in the {New} window.", site), Hx('SayGIFsFromThisConnectionCanBeOfferedToTheMembe26xt', "GIFs from this {connection} can be offered to the {members} of {} in the {New} window.", site)]
     : [Hx('SayIsSetToTakePaymentsThroughThisConnectionNoth5hk5', "{} is set to take payments through this {connection}. Nothing takes payments through it yet.", site), Hx('SayCanBeSetToTakePaymentsThroughThisConnectionN6jtg', "{} can be set to take payments through this {connection}. Nothing takes payments through it yet.", site)];
   const pmsUses = (c, r) => {
     const u = r && r.uses && r.uses[c.handle]; if (!u || !c.company) return '';
@@ -156,8 +156,8 @@
     // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
     const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
     const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
-    // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-    const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite90oi', "You are on {}. {A connection} made here belongs to this {site} for good, and imports for {a space} you choose when you make it. The {connection} is placed under three {sources}: this {site} ({}), that {space}, and you ({}). Everything it brings in is placed under the {connection} alone. The {members} of the {space} read it too. Your {connections} are listed and managed from every {site} you sign in on; each stays with the {site} it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
+    // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's entity
+    const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite6hxv', "You are on {}. {A connection} made here belongs to this {site} for good, and imports for {a space} you choose when you make it. The {connection} is placed under three {entities}: this {site} ({}), that {space}, and you ({}). Everything it brings in is placed under the {connection} alone. The {members} of the {space} read it too. Your {connections} are listed and managed from every {site} you sign in on; each stays with the {site} it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
     // what the companies this member belongs to brought in through other members' connections: read here, nothing else
     const sharedCard = c => pmsCard(c, r, true);
     const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your {spaces}") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';

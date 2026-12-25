@@ -1,4 +1,4 @@
-// Guardrails: what the harness checks before a post is sent to an AI, and before an answer is written. Kept wholly in the
+// Guardrails: what the harness checks before an intent is sent to an AI, and before an answer is written. Kept wholly in the
 // Mench protocol: every rule is a field of a dynamic profile, @AIGuardrails, which each member fills in the editor like
 // any other profile. A choice is the link that places the member under an option; a list of words is the value of their
 // link under a field.
@@ -9,9 +9,9 @@
 //     @MaskEmails        email addresses
 //     @MaskPhones        phone numbers
 //   @AIMaskWords       words or phrases of the member's own, masked the same way
-//   @AINeverSend       words or phrases: a post that holds one, or answers or leads to a post that does, is sent to no AI
+//   @AINeverSend       words or phrases: an intent that holds one, or answers or leads to an intent that does, is sent to no AI
 //   @AINeverAnswer     words or phrases: an answer that holds one is held back, and says so in its place
-// A space takes the same profile: its maker fills it, and its rules hold, beside each member's own, for every post
+// A space takes the same profile: its maker fills it, and its rules hold, beside each member's own, for every intent
 // that names the space and is written by one of its people.
 //
 // A mask goes both ways. What is sent holds "[email 1]" where the address stood, the same stand-in for the same
@@ -21,7 +21,7 @@
 //
 // Every test here is a fixed rule: a pattern or a word found in a text. No AI is asked and no tokens are spent to
 // check. When a rule changes what is sent, the answer says so on a line of its own, as it says its token counts; when
-// one stops a post from being sent, a link of the hidden type @FailedAnswer at the post names the rule.
+// one stops an intent from being sent, a link of the hidden type @FailedAnswer at the intent names the rule.
 'use strict';
 const { made } = require('./memory');
 const N = Number;
@@ -119,27 +119,27 @@ function masker(rules) {
 
 /* ---------- the ledger ---------- */
 module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
-  // the users the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
-  const users = () => made('the sources of the guardrails', async () => {
-    const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : [], by = {};
+  // the entities the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
+  const entities = () => made('the entities of the guardrails', async () => {
+    const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids]) : [], by = {};
     for (const [k, born] of Object.entries(BORN)) { const r = rows.find(x => N(x.id) === at[born]); if (r) by[k] = { id: N(r.id), handle: r.handle, name: r.name || r.handle }; }
     return by;
   });
-  // What a member set: { kinds: Set of keys|cards|emails|phones, words, never, neverAnswer, users, any }. One read of their links.
-  // `also`: the ids of the spaces a post names. A space takes the same profile, filled by its maker, and its rules
-  // hold beside the member's own for a post that names it: what either masks is masked, what either never sends is not sent.
+  // What a member set: { kinds: Set of keys|cards|emails|phones, words, never, neverAnswer, entities, any }. One read of their links.
+  // `also`: the ids of the spaces an intent names. A space takes the same profile, filled by its maker, and its rules
+  // hold beside the member's own for an intent that names it: what either masks is masked, what either never sends is not sent.
   async function of(me, also = []) {
-    const U = await users(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], users: U, any: false };
+    const U = await entities(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], entities: U, any: false };
     const ids = Object.values(U).map(u => u.id);
     if (!me || !ids.length) return none;
-    const rows = await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [[me.id, ...also.map(N).filter(Boolean)], ids, PLACED]);
-    const on = k => !!U[k] && rows.some(r => N(r.user_in) === U[k].id), list = k => U[k] ? listOf(rows.filter(r => N(r.user_in) === U[k].id).map(r => r.value || '').join('\n')) : [];
-    const out = { kinds: new Set(KINDS.filter(on)), words: list('words'), never: list('never'), neverAnswer: list('neverAnswer'), users: U };
+    const rows = await q(`SELECT l.entity_in, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [[me.id, ...also.map(N).filter(Boolean)], ids, PLACED]);
+    const on = k => !!U[k] && rows.some(r => N(r.entity_in) === U[k].id), list = k => U[k] ? listOf(rows.filter(r => N(r.entity_in) === U[k].id).map(r => r.value || '').join('\n')) : [];
+    const out = { kinds: new Set(KINDS.filter(on)), words: list('words'), never: list('never'), neverAnswer: list('neverAnswer'), entities: U };
     out.any = out.kinds.size > 0 || out.words.length > 0 || out.never.length > 0 || out.neverAnswer.length > 0;
     return out;
   }
   // what an answer says its masks did: the name of each kind as the ledger has it, with how many: "Email Addresses 2, Phone Numbers 1"
-  const masked = (set, counts) => [...KINDS.map(k => [k, set.users[k]]), ['words', set.users.words]].filter(([k, u]) => u && counts[k]).map(([k, u]) => u.name + ' ' + counts[k]).join(', ');
-  return { users, of, masked };
+  const masked = (set, counts) => [...KINDS.map(k => [k, set.entities[k]]), ['words', set.entities.words]].filter(([k, u]) => u && counts[k]).map(([k, u]) => u.name + ' ' + counts[k]).join(', ');
+  return { entities, of, masked };
 };
 Object.assign(module.exports, { BORN, KINDS, LABEL, listOf, holds, finder, luhn, findAll, masker });

@@ -2,13 +2,13 @@
 // Mench as a connector inside an AI agent: what /mcp answers, by the Model Context Protocol.
 //
 // A member adds this site's /mcp address to their agent (Claude, ChatGPT, Grok, Gemini, an editor, a script), signs in
-// once (oauth.js), and from then on the agent has Mench among its tools: it searches, reads posts and whole sequences,
+// once (oauth.js), and from then on the agent has Mench among its tools: it searches, reads intents and whole sequences,
 // and, where the member allowed it, writes as that member. The agent keeps everything it knows from its own chats with
 // the member; Mench is one more thing it can reach.
 //
 // There is one table of what can be done here, and it is not in this file: every tool is an endpoint of the API
 // (apps/3901682.js), carried out the same way as a request to /api/v1, as the member the key belongs to. A tool's title and
-// description are the name and the description the ledger gives that endpoint's user, so renaming one there renames the
+// description are the name and the description the ledger gives that endpoint's entity, so renaming one there renames the
 // tool. This file says only what each tool is called, and speaks the protocol.
 //
 // Two forms of the protocol are answered at the same address. From its revision of 2026-07-28 a request stands alone:
@@ -16,7 +16,7 @@
 // `initialize`. Which one a request is in is read from the request itself, so nothing is remembered between requests
 // and no session is ever given out.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ UseMenchFromAnotherApp: { needs: 'site, member, address', may: 'ai models' } });      // what an agent is told as it connects, as the ledger has it
 const apiv1 = require('./apps/3901682');
 
@@ -24,11 +24,11 @@ const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26
 const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.modelcontextprotocol/clientInfo', caps: 'io.modelcontextprotocol/clientCapabilities', server: 'io.modelcontextprotocol/serverInfo' };
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, header: -32020, version: -32022 };
 
-// the endpoint, by the handle its user was born with → what the tool is called. An endpoint not named here is not a tool.
-const TOOLS = { APIMe: 'whoami', APILedger: 'ledger_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_post', APIPostSource: 'read_post_source',
-  APIPostTree: 'read_sequence', APIPostList: 'read_post_list', APIReadUser: 'read_user', APIUserList: 'read_user_list', APIWritePost: 'publish_post', APIReply: 'reply_to_post', APIEditPost: 'edit_post',
-  APIRemovePost: 'remove_post', APILike: 'like_post', APISave: 'save_post', APIFollow: 'follow_user', APICreateUser: 'create_user', APIEditUser: 'edit_user', APIRemoveUser: 'remove_user',
-  APILink: 'place_user', APIUnlink: 'unlink_users', APIContext: 'get_context', APIRemember: 'remember' };
+// the endpoint, by the handle its entity was born with → what the tool is called. An endpoint not named here is not a tool.
+const TOOLS = { APIMe: 'whoami', APILedger: 'ledger_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
+  APIPostTree: 'read_sequence', APIPostList: 'read_intent_list', APIReadUser: 'read_entity', APIUserList: 'read_user_list', APIWritePost: 'publish_intent', APIReply: 'reply_to_intent', APIEditPost: 'edit_intent',
+  APIRemovePost: 'remove_intent', APILike: 'like_intent', APISave: 'save_intent', APIFollow: 'follow_entity', APICreateUser: 'create_entity', APIEditUser: 'edit_entity', APIRemoveUser: 'remove_entity',
+  APILink: 'place_entity', APIUnlink: 'unlink_entities', APIContext: 'get_context', APIRemember: 'remember' };
 const QUIET = new Set(['APISave', 'APIRemember']);                         // what only its member sees: every other write shows to others
 const byTool = new Map(apiv1.ENDPOINTS.filter(e => TOOLS[e.key]).map(e => [TOOLS[e.key], e]));
 const toggles = e => !!e.methods && e.methods.includes('PUT') && e.methods.includes('DELETE');
@@ -38,7 +38,7 @@ const removes = e => e.method === 'DELETE' || toggles(e);
 // administrator's key made as Administrator (a connection an agent signed in for never is).
 const allowed = (e, me) => e.needs === 'none' || e.needs === 'read' || (e.needs === 'write' && me.scope !== 'read') || (e.needs === 'admin' && !!me.admin);
 
-// One tool, as the protocol lists it. `named` gives what the ledger calls the endpoint's user today.
+// One tool, as the protocol lists it. `named` gives what the ledger calls the endpoint's entity today.
 function toolOf(e, named) {
   const u = named(e.key), props = {}, required = [];
   for (const p of e.params) { props[p.name] = { type: 'string', description: p.about() }; if (p.required) required.push(p.name); }

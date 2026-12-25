@@ -17,16 +17,16 @@ test('an answer\'s own words: without the lines at its foot that only reference'
   assert.strictEqual(A.wordsOf(body), 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays');
   assert.strictEqual(A.wordsOf('Only a title'), 'Only a title'); assert.strictEqual(A.wordsOf(''), '');
 });
-test('names hidden: the same order every time for one post, and not simply the order the answers were written in', () => {
+test('names hidden: the same order every time for one intent, and not simply the order the answers were written in', () => {
   const ids = ['A1', 'A2', 'A3', 'A4', 'A5'];
   assert.deepStrictEqual(A.blindOrder(ids, 77), A.blindOrder([...ids].reverse(), 77));
   assert.deepStrictEqual([...A.blindOrder(ids, 77)].sort(), ids);
   const orders = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(seed => A.blindOrder(ids, seed).join(',')));
-  assert.ok(orders.size >= 6, 'the order follows the post');
+  assert.ok(orders.size >= 6, 'the order follows the intent');
 });
-test('an arena is a post two models or more answered; what it cost is its answers\' costs added up', () => {
-  const v = h => ({ handle: h, name: h }), answers = [{ question: 'Q1', post: 'a', version: v('GPT'), cost: { USD: 0.02 } }, { question: 'Q1', post: 'b', version: v('Claude'), cost: { USD: 0.03 } }, { question: 'Q2', post: 'c', version: v('GPT'), cost: {} },
-    { question: 'Q3', post: 'd', version: v('GPT'), cost: {} }, { question: 'Q3', post: 'e', version: v('GPT'), cost: {} }, { question: '', post: 'f', version: v('GPT'), cost: {} }];
+test('an arena is an intent two models or more answered; what it cost is its answers\' costs added up', () => {
+  const v = h => ({ handle: h, name: h }), answers = [{ question: 'Q1', intent: 'a', version: v('GPT'), cost: { USD: 0.02 } }, { question: 'Q1', intent: 'b', version: v('Claude'), cost: { USD: 0.03 } }, { question: 'Q2', intent: 'c', version: v('GPT'), cost: {} },
+    { question: 'Q3', intent: 'd', version: v('GPT'), cost: {} }, { question: 'Q3', intent: 'e', version: v('GPT'), cost: {} }, { question: '', intent: 'f', version: v('GPT'), cost: {} }];
   const arenas = A.arenasOf(answers);
   assert.deepStrictEqual(arenas.map(a => [a.question, a.answers.length]), [['Q1', 2]], 'one model answering twice is no arena, and neither is one answer');
   assert.deepStrictEqual(A.costOf(arenas[0].answers), { USD: 0.05 });
@@ -36,8 +36,8 @@ test('the arena asks no model and writes nothing; a member sees only what was an
   const own = fs.readFileSync(path.join(__dirname, '7694832.js'), 'utf8');
   assert.ok(!/mench\.append|aside\(|service\.ask|writeOne|publish\(/.test(own), 'it reads, and nothing else');
   const v = h => ({ handle: h, name: h }), seen = [];
-  const ai = { traces: async me => { seen.push(me.id); return { answers: me.id === 5 ? [{ question: 'Q1', post: 'a', version: v('GPT'), cost: {}, at: 't' }, { question: 'Q1', post: 'b', version: v('Claude'), cost: {}, best: true }] : [] }; }, readAs: async row => row.body };
-  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'modelarena', id: 1 }] : /FROM mench\.posts WHERE hashtag = ANY/.test(sql) ? [{ id: 9, hashtag: 'Q1', body: 'Which kettle?\nmore', creator: 5 }, { id: 10, hashtag: 'a', body: 'Steel\nGet steel.\n@AIInput 5', creator: 2 }, { id: 11, hashtag: 'b', body: 'Glass\nGet glass.', creator: 3 }].filter(p => args[0].includes(p.hashtag)) : [];
+  const ai = { traces: async me => { seen.push(me.id); return { answers: me.id === 5 ? [{ question: 'Q1', intent: 'a', version: v('GPT'), cost: {}, at: 't' }, { question: 'Q1', intent: 'b', version: v('Claude'), cost: {}, best: true }] : [] }; }, readAs: async row => row.body };
+  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'modelarena', id: 1 }] : /FROM mench\.intents WHERE hashtag = ANY/.test(sql) ? [{ id: 9, hashtag: 'Q1', body: 'Which kettle?\nmore', creator: 5 }, { id: 10, hashtag: 'a', body: 'Steel\nGet steel.\n@AIInput 5', creator: 2 }, { id: 11, hashtag: 'b', body: 'Glass\nGet glass.', creator: 3 }].filter(p => args[0].includes(p.hashtag)) : [];
   const k = A({ q, pub: { Say }, ai });
   const list = await k.page(null, { id: 5 }); assert.deepStrictEqual(list.list.map(x => [x.question, x.title, x.answers, x.picked]), [['Q1', 'Which kettle?', 2, true]]);
   const one = (await k.page(null, { id: 5 }, '#q1')).one; assert.deepStrictEqual(one.answers.map(a => a.text).sort(), ['Glass\nGet glass.', 'Steel\nGet steel.']); assert.ok(one.picked);

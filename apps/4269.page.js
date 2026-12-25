@@ -39,11 +39,11 @@
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
   const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); };
-  const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
+  const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewEntity') + ' ' + esc(W('NewEntity')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
-    + '<label for="jhandle">' + esc(W('userhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayMadeFromYourNameIfLeftEmpty9q61', "made from your name if left empty") + '"></div>'
-    + '<label for="jbio">' + esc(W('UserBio')) + '</label><textarea class="field" id="jbio" name="bio" rows="3" maxlength="2000"></textarea>'
+    + '<label for="jhandle">' + esc(W('entityhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayMadeFromYourNameIfLeftEmpty9q61', "made from your name if left empty") + '"></div>'
+    + '<label for="jbio">' + esc(W('EntityBio')) + '</label><textarea class="field" id="jbio" name="bio" rows="3" maxlength="2000"></textarea>'
     + '<div class="row"><button class="btn">' + esc(W('login')) + '</button></div><p class="err" data-msg role="alert"></p></form>';
   document.addEventListener('input', e => { if (e.target.id === 'jhandle') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; } });
   document.addEventListener('submit', async e => {
@@ -56,7 +56,7 @@
       const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value, invite: inviteNow() || undefined });
       if (r.ok) { try { sessionStorage.removeItem('mench.invite'); } catch (e) { /* nothing kept */ } }
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); btn.disabled = false; return; }
-      ME = (await get('/api/me')).user;
+      ME = (await get('/api/me')).entity;
       if (onward()) arrived(); else go(urlOf('firststeps'));      // someone new starts at their first steps, unless they were on their way somewhere
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment."); btn.disabled = false; }
   });
@@ -71,7 +71,7 @@
         const r = await post('/api/login/verify', { contact, code: f.code.value, ticket: f.dataset.ticket });      // (the slip that came with the code, so that a deploy in between is not noticed)
         if (!r.ok) { msg.textContent = r.error; return; }
         if (r.fresh) { f.outerHTML = joinForm(contact, r.ticket, r.suggest); const first = $('jname'); if (first) { first.focus(); first.select(); } return; }      // not a member yet: the rest of the profile
-        ME = (await get('/api/me')).user; arrived();
+        ME = (await get('/api/me')).entity; arrived();
       } else {
         const want = e.submitter ? e.submitter.value : 'auto', by = want === 'auto' ? (contact.includes('@') ? 'email' : /^[+\d][\d\s().-]{6,}$/.test(contact) ? 'text' : 'email') : want;
         const r = await post('/api/login/start', { contact, by });

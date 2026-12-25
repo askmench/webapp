@@ -19,11 +19,11 @@ const OPTIONS = [
   { field: FIELD.size, id: 31, handle: 'LargeFont', name: 'Large Font', google: null, css: null, scale: '1.15', chosen: 3 },
   { field: FIELD.size, id: 32, handle: 'MediumFont', name: 'Medium Font', google: null, css: null, scale: '1', chosen: 0 },
   { field: FIELD.size, id: 33, handle: 'HugeFont', name: 'Huge Font', google: null, css: null, scale: '4', chosen: 0 }];
-const UNDER = { 500: [12, 11, 31], 600: [21], 700: [22, 33], 800: [] };      // a member under two header fonts, a site, a user under what cannot be drawn, nobody
+const UNDER = { 500: [12, 11, 31], 600: [21], 700: [22, 33], 800: [] };      // a member under two header fonts, a site, an entity under what cannot be drawn, nobody
 const ledger = () => {
   const q = async (sql, params) => {
     if (/AS chosen/.test(sql)) { assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), [4230, 41011], GOOGLE, CSS_FAMILY]); return OPTIONS; }
-    if (/l\.user_out = \$1 AND l\.user_in = ANY/.test(sql)) { return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
+    if (/l\.entity_out = \$1 AND l\.entity_in = ANY/.test(sql)) { return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
     return [];                                                // the id of the list of sizes: found or not, the stand-in hands the sizes over
   };
   return { fonts: fontsOf({ q }) }; };
@@ -95,7 +95,7 @@ const ledger = () => {
     assert.deepStrictEqual(options[13], { kind: 'head', css: '"Georgia", serif', href: '' });
   });
 
-  await test('what a user chose: the first of a field\'s options they sit under, in the field\'s order; nothing where they chose none', async () => {
+  await test('what an entity chose: the first of a field\'s options they sit under, in the field\'s order; nothing where they chose none', async () => {
     const { fonts } = ledger();
     const m = await fonts.pieces(500);
     assert.deepStrictEqual([m.head.handle, m.body, m.size], ['DMSerifDisplayHeader', null, { handle: 'LargeFont', name: 'Large Font', scale: 1.15 }]);

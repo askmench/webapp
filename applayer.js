@@ -9,7 +9,7 @@
 //   1. The app in hand: which app the work now running belongs to. A request names it (the page or the window in front
 //      of its member, said by the site's own page), a job with no page behind it is started as one (Loops, Connectors,
 //      Genie Billing, the API), and everything either starts, awaited or not, stays that app's until it ends. An answer
-//      an AI writes to a post is the doing of the app the post was written in; what a loop asks is the doing of Loops.
+//      an AI writes to an intent is the doing of the app the intent was written in; what a loop asks is the doing of Loops.
 //      Kept with AsyncLocalStorage, so no function passes it to the next.
 //
 //   2. The stamp: every `mench.append(...)` the server sends to the database goes out as `mench.append_via(<app>, ...)`
@@ -18,7 +18,7 @@
 //      hand, a statement goes out as it was written and its chains carry 0: the server's own start (the registry, the
 //      words of the site) is the one place that happens.
 //
-//   3. The directory: the users placed under @apps, and @apps itself (the app that lists them), found by the handle
+//   3. The directory: the entities placed under @apps, and @apps itself (the app that lists them), found by the handle
 //      each was born with or the one it has today.
 //
 // The app says where a chain came from. It is never a reason to refuse one, and it opens nothing: what a member may do
@@ -72,11 +72,11 @@ function track(pool, told) {
 }
 
 /* ---------- 3. the directory ---------- */
-// { q, home, include }: how to ask the ledger, the id of @apps, and the type that places a user under another
+// { q, home, include }: how to ask the ledger, the id of @apps, and the type that places an entity under another
 function directory({ q, home, include }) {
   const read = () => made('the apps, by name', async () => {
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born FROM mench.users u
-      WHERE u.id = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY u.id`, [home, include]);
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born FROM mench.entities u
+      WHERE u.id = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = u.id AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) ORDER BY u.id`, [home, include]);
     const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' }));
     return { born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
   });
@@ -90,8 +90,8 @@ function directory({ q, home, include }) {
     return (address ? d.handle.get(s) || d.born.get(s) : d.born.get(s) || d.handle.get(s)) || 0;
   }
   // The app a request came from. What the page says first (the app in front: a window over a page is the window's).
-  // Failing that, the page it was sent from: an app's address is its handle, a profile's starts with @, any other is a
-  // post's hashtag, and the home page has none. `named`: what those three are called, by the handles they were born with.
+  // Failing that, the page it was sent from: an app's address is its handle, a profile's starts with @, any other is an
+  // intent's hashtag, and the home page has none. `named`: what those three are called, by the handles they were born with.
   async function ofRequest(req, named = {}) {
     const said = await find(String(req.headers['x-mench-app'] || '').slice(0, 120));
     if (said || !req.headers.referer) return said;
@@ -100,7 +100,7 @@ function directory({ q, home, include }) {
     const first = path.replace(/^\/+/, '').split('/')[0];
     if (!first) return find(named.home || 'home');
     if (first[0] === '@') return find(named.profile || 'profile');
-    return (await find(first, true)) || find(named.post || 'post');
+    return (await find(first, true)) || find(named.intent || 'post');
   }
   return { read, find, ofRequest };
 }

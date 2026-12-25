@@ -18,7 +18,7 @@
 // What is handed to the agent in the end is not made here: it is a Mench API key (server.js, keyMake), written as the
 // member who allowed it, so every connection is a link on the ledger the member can see and end.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto'), dns = require('dns').promises, net = require('net'), https = require('https');
 
 class Refuse extends Error { constructor(code, say, status = 400) { super(say); this.code = code; this.say = say; this.status = status; } }

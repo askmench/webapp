@@ -1,6 +1,6 @@
-  /* Who to Follow: the sources a member does not follow yet, best first. A few of them stand at the foot of the left menu
+  /* Who to Follow: the entities a member does not follow yet, best first. A few of them stand at the foot of the left menu
      (page/menufoot.js); this is its page. */
-  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
+  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.entities; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
      the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
   const sugp = { list: [], more: false, busy: false, done: new Set(), turn: 0 };
@@ -22,7 +22,7 @@
     let r = null; try { r = await get('/api/tofollow?at=' + (sugp.list.length - sugp.done.size)); } catch (e) { /* said below */ }
     sugp.busy = false;
     if (mine !== sugp.turn) return;
-    if (r && r.users) { const have = new Set(sugp.list.map(x => x.handle)); sugp.list.push(...r.users.filter(x => !have.has(x.handle))); sugp.more = !!r.more && sugp.list.length < 250; }
+    if (r && r.entities) { const have = new Set(sugp.list.map(x => x.handle)); sugp.list.push(...r.entities.filter(x => !have.has(x.handle))); sugp.more = !!r.more && sugp.list.length < 250; }
     sugPageDraw();
   }
   const sugSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) sugPageMore(false); }, { rootMargin: '600px' }) : null;
@@ -33,11 +33,11 @@
     if (!ME) return go(loginFor());
     if (b.disabled) return;
     b.disabled = true;
-    const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
+    const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', entity: handle, on: true }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
     if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
     else { sug.done.add(handle); sug.shown = Math.min(12, sug.all.length, sug.shown + 1); sugDraw(); }
     if (b.hasAttribute('data-ai')) aiOpen(handle, true);
-    else if (route()[0] === 'user') render();
+    else if (route()[0] === 'entity') render();
   }, true);
   views.suggest = async () => { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; };

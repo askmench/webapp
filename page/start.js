@@ -1,16 +1,16 @@
 /* Mench web app: reads and writes the ledger through the server's API.
    Addresses, as the ledger's own @URLStructure lays them down:
               /            the home of the site you are on (@Home)
-              /@handle     one user; ?tab= picks an entry of the ledger's user menu by its handle, as in ?tab=Followers
-              /hashtag     one post; opening it enters discovery mode, where its author's sequence decides what comes next
-              /apphandle   an app: a user the ledger lists under @apps, at the address its handle spells, as in /stats,
-                           /search, /history. An app that reads one post is followed by its hashtag (/sheet/hashtag,
+              /@handle     one entity; ?tab= picks an entry of the ledger's entity menu by its handle, as in ?tab=Followers
+              /hashtag     one intent; opening it enters discovery mode, where its author's sequence decides what comes next
+              /apphandle   an app: an entity the ledger lists under @apps, at the address its handle spells, as in /stats,
+                           /search, /history. An app that reads one intent is followed by its hashtag (/sheet/hashtag,
                            /documents/hashtag), and /history/123 is one chain, shown whole. An app's address takes precedence
                            over a hashtag of the same name.
-   No page has an address of its own making: APP_VIEWS says which user of the ledger each page of this code stands for,
-   and the address is that user's handle, read from the ledger each time.
-   Every page is an app, the three above too: the home page is @Home, a user's page is @Profile and a post's page is @Post,
-   and so are the windows that write a post or a user (@NewIdea, @IdeaEditor, @NewSource, @SourceEditor). The page tells the
+   No page has an address of its own making: APP_VIEWS says which entity of the ledger each page of this code stands for,
+   and the address is that entity's handle, read from the ledger each time.
+   Every page is an app, the three above too: the home page is @Home, an entity's page is @Profile and an intent's page is @Post,
+   and so are the windows that write an intent or an entity (@NewIdea, @IdeaEditor, @NewSource, @SourceEditor). The page tells the
    server which app is in front with everything it asks (appNow), so each chain written says the app it came through, and
    every arrival at a page or a window is written as a view of its app. */
   'use strict';
@@ -26,20 +26,20 @@
     history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, u);      // one page further in
     history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, u);       // the same page, under another address
     if (!(history.state && typeof history.state === 'object' && DEPTH in history.state)) swap({ ...keep(history.state), [DEPTH]: 0 }, '', location.href); }      // the first page of this load (a reload keeps what it had)
-  // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
-  // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
+  // What things are called. A part of this page that stands for an entity on the ledger (an app, a menu entry, a button)
+  // shows that entity's own name and cover. They arrive with the page and are read again whenever the ledger changes.
   let LEDGER = window.MENCH_WORDS || { words: {} };
   const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
   const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
-  // A menu made of the users of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
+  // A menu made of the entities of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
   // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
   // menu. What the list does not hold comes after what it holds, as this code has it.
   const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEDGER.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
     return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
-  // A menu of several levels is a tree of users on the ledger (menus.js). LEDGER.tree holds each tree whole, as the ledger
+  // A menu of several levels is a tree of entities on the ledger (menus.js). LEDGER.tree holds each tree whole, as the ledger
   // has it now. menuKids(key) is what stands under one of its entries, in the order of that entry's followers: [{ k, id,
   // handle, name, cover, about, kids }], where `k` is the handle the entry was born with, in lower case, for an entry this
-  // code knows (so the code says what a press on it does, whatever it is called today), and '' for a user somebody placed
+  // code knows (so the code says what a press on it does, whatever it is called today), and '' for an entity somebody placed
   // there on the ledger since. Nothing of a menu is typed here: its names, its icons, its order and what it holds are the
   // ledger's.
   let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
@@ -57,7 +57,7 @@
   if (!menusWhole(LEDGER)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) LEDGER = l; }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
-  // entry is declared), so the code decides by the key and says the name. A user somebody placed under the menu on the
+  // entry is declared), so the code decides by the key and says the name. An entity somebody placed under the menu on the
   // ledger since has no key and is left out here: a press on it could mean nothing.
   const menuChoices = list => menuKids(list).filter(e => e.key !== undefined);
   // The same choices as this page's lists take them: [key, name (safe for HTML), what the code adds to it (a count)].
@@ -75,17 +75,17 @@
   const menuHeads = (list, cls = {}, vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<th scope="col"' + (cls[k] ? ' class="' + cls[k] + '"' : '') + '>' + name + '</th>').join('');
   const menuCells = (list, cells) => menuChoices(list).map(e => cells[e.key] === undefined ? '' : cells[e.key]).join('');
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
-  // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
-  // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
-  // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes, {space} where the
-  // name of that source goes. The calls
+  // What the page says in its own words. Every such text is also an entity on the ledger, born with the text as its name
+  // and listed under @Words (words.js; the server writes the entities it finds in this file at its start). The page shows
+  // the name the ledger gives that entity today, so renaming it there renames it here. {} is where a value goes, {space} where the
+  // name of that entity goes. The calls
   // are written by a tool: write the text plainly and run `node tools/words.js --write`. On a merge conflict in this
   // file, keep your own line and run it again.
   //   Tx: a place that takes plain text.   Hx: inside HTML, escaped.   Mx: inside HTML, escaped, with <b>, <i>, <code>… kept.
   // They are plain functions on purpose: a text written before the ledger's words are read still gets its own.
-  const SAID = new Map();                                    // what has been shown: the handle of a text's user → what it says now
+  const SAID = new Map();                                    // what has been shown: the handle of a text's entity → what it says now
   function saidAs(handle, text) { let L; try { L = LEDGER; } catch (e) { L = window.MENCH_WORDS; } L = L || {}; const now = (L.said || {})[handle], name = meant(typeof now === 'string' && now ? now : text, L.terms || {}); try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
-  // What Mench calls a thing stands in a text in braces, "Nobody else is in this {space}", and is said as its own source is called
+  // What Mench calls a thing stands in a text in braces, "Nobody else is in this {space}", and is said as its own entity is called
   // today (terms.js). LEDGER.terms holds the words that are no longer as this code has them: { space: 'project' }.
   function meant(text, now) { return text.indexOf('{') < 0 ? text : text.replace(/\{(@?[A-Za-z][A-Za-z0-9 .'’&+-]*|\[[A-Z][A-Za-z ]*\])\}/g, (all, key, at) => { const w = now[key]; return w === undefined ? key.replace(/^\[|\]$/g, '') : /^[A-Z]/.test(key) && /^[a-z]/.test(w) && /(?:^|[.!?:]\s+)$/.test(text.slice(0, at)) ? w[0].toUpperCase() + w.slice(1) : w; }); }
   function Tx(handle, text) { const a = arguments, name = saidAs(handle, text); let i = 2; return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? '' + a[i++] : ''); }
@@ -93,21 +93,21 @@
   function Hx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'); let out = saidSafe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + saidSafe(parts[k]); return out; }
   function Mx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'), safe = s => saidSafe(s).replace(/&#60;(\/?)(b|i|em|strong|code|u|kbd|small|mark|sup|sub)&#62;/g, '<$1$2>'); let out = safe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + safe(parts[k]); return out; }
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
-  // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
-  // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
+  // The pages of this code that are apps, and the entity of the ledger each stands for (a key of the legend's words). A page's
+  // address is "/" and that entity's handle, as the ledger spells it today: rename the handle and the address follows.
   const views = {};                                        // every screen, by the name this code calls it: each is written in its app's own part (apps/<id>.page.js)
-  const APP_VIEWS = { context: 'Context', chromeext: 'ChromeExtension', loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', spaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', expenses: 'Expenses', duplicatecontacts: 'DuplicateContacts', customagents: 'CustomAgents', knowledgesources: 'KnowledgeSources', distill: 'Distill', modelarena: 'ModelArena', shareresults: 'ShareResults', contextserver: 'ContextServer', domains: 'Domains', supplyorders: 'SupplyOrders', unassign: 'Unassign', skills: 'Skill', genieai: 'GenieAI', licenses: 'Licenses', taskmapper: 'TaskMapper', customfields: 'CustomFields', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { context: 'Context', chromeext: 'ChromeExtension', loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', spaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', suggest: 'WhoToFollow', messages: 'Messages', entitydupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', expenses: 'Expenses', duplicatecontacts: 'DuplicateContacts', customagents: 'CustomAgents', knowledgesources: 'KnowledgeSources', distill: 'Distill', modelarena: 'ModelArena', shareresults: 'ShareResults', contextserver: 'ContextServer', domains: 'Domains', supplyorders: 'SupplyOrders', unassign: 'Unassign', skills: 'Skill', genieai: 'GenieAI', licenses: 'Licenses', taskmapper: 'TaskMapper', customfields: 'CustomFields', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['context', 'chromeext', 'loginas', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'supplyorders', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields'];      // the apps this page draws itself; the server answers for the rest (logout, json)
+  const PAGES = ['context', 'chromeext', 'loginas', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'supplyorders', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields'];      // the apps this page draws itself; the server answers for the rest (logout, json)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front.
      A page is an app: the three whose address is not their app's handle are named here, the rest in APP_VIEWS, each by the
-     handle its user was born with. A window that writes a post or a user is an app too, and while one is open it is the
+     handle its entity was born with. A window that writes an intent or an entity is an app too, and while one is open it is the
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
-     each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
-  const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
-  const ON_A_POST = new Set(['forms', 'presentation', 'sheet', 'doc']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+     each chain the request leads to. It is an intent of where a thing was done, and never opens anything. */
+  const PAGE_APPS = { home: 'home', entity: 'Profile', intent: 'Post' };      // (an app is found by its handle whatever the case: @Home)
+  const ON_AN_INTENT = new Set(['forms', 'presentation', 'sheet', 'doc']);      // the pages that open on an intent, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
@@ -121,7 +121,7 @@
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
   const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + encodeURIComponent(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
-  // it opened on (a post, a user) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
+  // it opened on (an intent, an entity) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
   const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const get = async path => {
@@ -132,8 +132,8 @@
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);
   };
-  // The address a profile is read at, from the page's own address (views.user) or from a link's.
-  const userPath = (handle, sp) => '/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '');
+  // The address a profile is read at, from the page's own address (views.entity) or from a link's.
+  const entityPath = (handle, sp) => '/api/entity/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '');
   // A profile asked early: as the pointer comes to rest on a link to one, or a finger touches it, so the page that opens
   // a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very address;
   // otherwise the page asks as ever. Never on a connection that asks to save data.
@@ -143,7 +143,7 @@
     if (early.size > 8) early.clear();
     early.set(path, { at: Date.now(), answer: fetch(path, { headers: { accept: 'application/json', 'x-mench-app': 'Profile' } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null) });
   };
-  // the answer asked early, as get() would give it (null: no such user), or undefined when there is none to take
+  // the answer asked early, as get() would give it (null: no such entity), or undefined when there is none to take
   const earlyTake = async path => {
     const e = early.get(path); early.delete(path);
     if (!e || Date.now() - e.at > 10000) return undefined;
@@ -158,7 +158,7 @@
     let url; try { url = new URL(a.href, location.href); } catch (e) { return ''; }
     if (url.origin !== location.origin) return '';
     let p = ''; try { p = decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, ''); } catch (e) { return ''; }
-    return p.startsWith('@') && p.length > 1 && url.pathname + url.search !== location.pathname + location.search ? userPath(p.slice(1), url.searchParams) : '';
+    return p.startsWith('@') && p.length > 1 && url.pathname + url.search !== location.pathname + location.search ? entityPath(p.slice(1), url.searchParams) : '';
   };
   let earlyWait = 0;
   document.addEventListener('mouseover', e => {

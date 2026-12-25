@@ -11,11 +11,11 @@ test('no question to the database runs without a limit (18 to 22 December 2026: 
   // whoever needs longer says so where it is needed, and nobody else
   const freed = files.filter(f => /statement_timeout = 0/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort(); assert.deepStrictEqual(freed, ['apps/3445693.js', 'apps/5705313.js', 'db/keep.js'], 'reading the whole ledger, a fork, an index');
 });
-test('the newest link between two sources is found among the few there are, never by walking the ledger back from its end', () => {
+test('the newest link between two entities is found among the few there are, never by walking the ledger back from its end', () => {
   const P = /`(SELECT(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?FROM mench\.links(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?ORDER BY (?:\w+\.)?id(?: \+ 0)?) DESC LIMIT 1`/g, wrong = [];
   for (const f of files) for (const m of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(P)) {
     let flat = m[1], was = ''; while (was !== flat) { was = flat; flat = flat.replace(/\((?!\$\d)(?:[^()]|\$\{[^}]*\})*\)/g, '~'); }      // what the outer question asks
-    const ends = new Set([...flat.matchAll(/\b(user_in|user_out|post_in|post_out) = (?:\$\d|ANY)/g)].map(x => x[1]));
+    const ends = new Set([...flat.matchAll(/\b(entity_in|entity_out|intent_in|intent_out) = (?:\$\d|ANY)/g)].map(x => x[1]));
     if (ends.size >= 2 && !m[1].endsWith('+ 0')) wrong.push(f + ': ' + m[1].slice(0, 120));
   }
   assert.deepStrictEqual(wrong, [], 'write "ORDER BY id + 0 DESC LIMIT 1": where both ends are popular PostgreSQL reads every link there is to find that none matches (up to 7.6 seconds, 22 December 2026)');

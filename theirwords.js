@@ -2,7 +2,7 @@
 // What the words of other services mean here, as the ledger says it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A booking system, an AI maker or somebody on WhatsApp says a thing in words of their own: "NOT_LISTED", "insufficient_quota",
-   "STOP". What each means here, one note says for all, the skill #KnowWhatOtherServicesMean, a line for each meaning. A service
+   "STOP". What each means here, one intent says for all, the skill #KnowWhatOtherServicesMean, a line for each meaning. A service
    that begins to say it otherwise is answered by adding its word there, and with no such line nothing is taken to mean it. How a
    phrase is written is in phrases.js. */
 const phrases = require('./phrases');

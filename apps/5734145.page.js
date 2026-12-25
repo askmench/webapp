@@ -82,20 +82,20 @@
   function spacesUndo() { const way = ws.undo.pop(); if (way) way(); }
   const spacesTold = text => toast(text, spacesUndo, Tx('SayUndo', "Undo"));
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && ws.undo.length && document.querySelector('.wstree') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) { e.preventDefault(); spacesUndo(); } });
-  /* A space made on the spot: a name is all it needs, and its picture, its people and the rest wait for its line. Or one made of a
-     source that exists (`source`: its handle and picture), with all that it holds. Its line stands there before the server has
+  /* A space made on the spot: a name is all it needs, and its picture, its people and the rest wait for its line. Or one made of an
+     entity that exists (`entity`: its handle and picture), with all that it holds. Its line stands there before the server has
      answered: the last under the space it was added to, or the first of the list */
-  function spacesMake(name, to, source) {
-    const w = { id: --ws.made, handle: '', name, cover: source ? source.cover : '', under: 0, depth: 0, level: 1, below: 0, kids: 0, members: 1, role: 'admin', runs: true, saving: true };
+  function spacesMake(name, to, entity) {
+    const w = { id: --ws.made, handle: '', name, cover: entity ? entity.cover : '', under: 0, depth: 0, level: 1, below: 0, kids: 0, members: 1, role: 'admin', runs: true, saving: true };
     wsSeen.list = [w, ...spacesList()]; if (to) { spacesFold(to.id, false); spacesPut(w, to, null); }
-    if (source) ws.undo = []; else spacesKeep(() => { const now = spacesBy(w.id); if (now) spacesDrop(now, !now.kids && now.members < 2 && !now.staff); });      // a source stays what it was made
+    if (entity) ws.undo = []; else spacesKeep(() => { const now = spacesBy(w.id); if (now) spacesDrop(now, !now.kids && now.members < 2 && !now.staff); });      // an entity stays what it was made
     ws.lit = new Set([w.id]); spacesDraw();
-    return spacesSave(() => ({ ...(source ? { do: 'adopt', user: source.handle } : { do: 'new', name }), under: to ? to.handle : '' }), r => {
+    return spacesSave(() => ({ ...(entity ? { do: 'adopt', entity: entity.handle } : { do: 'new', name }), under: to ? to.handle : '' }), r => {
       const was = w.id, li = document.querySelector('.wstree > [data-wsid="' + was + '"]'); Object.assign(w, { id: r.id, handle: r.handle, name: r.name, saving: false });      // what was done to its line meanwhile holds for the space
       for (const x of spacesList()) if (x.under === was) x.under = w.id;
       for (const k of ['open', 'add', 'last']) if (ws[k] === was) ws[k] = w.id; if (ws.sel.delete(was)) ws.sel.add(w.id); if (ws.boxes.has(was)) { ws.boxes.set(w.id, ws.boxes.get(was)); ws.boxes.delete(was); }
       if (li) li.dataset.wsid = w.id; spacesDraw();
-      if (source) toast(Tx('SayIsASpace4cbd', "{} is {a space}", w.name)); else spacesTold(Tx('SaySpaceMade', "{Space} made")); }, [Tx('SayMakeASpace31cp', "Make {} {a space}?", name), Tx('SayMakeItASpace', "Make it {a space}")]);
+      if (entity) toast(Tx('SayIsASpace4cbd', "{} is {a space}", w.name)); else spacesTold(Tx('SaySpaceMade', "{Space} made")); }, [Tx('SayMakeASpace31cp', "Make {} {a space}?", name), Tx('SayMakeItASpace', "Make it {a space}")]);
   }
   // Put away, or brought back
   function spacesShelve(w, on, back) {
@@ -114,7 +114,7 @@
   const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs, add: here && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here, copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
   function spacesDo(what, w) {
     w = spacesBy(w.id); if (!w) return;
-    if (what === 'edit') { mySpaces.at = 0; return act('editUser', { k: 'user', user: w.handle }); }      // its own window, as for any source; what is saved there shows on its line (page/act.js)
+    if (what === 'edit') { mySpaces.at = 0; return act('editEntity', { k: 'entity', entity: w.handle }); }      // its own window, as for any entity; what is saved there shows on its line (page/act.js)
     if (what === 'copyHandle') return copyText('@' + w.handle);
     if (what === 'add') return spacesAdd(w);
     if (what === 'move') return spacesWhere([w]);
@@ -131,7 +131,7 @@
     const b = li.querySelector('[data-wsopen]'); if (b) b.focus({ preventScroll: true });
   }
 
-  /* ---------- the box: it finds a space, adds one, makes a source one, and asks to join ---------- */
+  /* ---------- the box: it finds a space, adds one, makes an entity one, and asks to join ---------- */
   const wsBox = { items: [], at: 0, found: [], for: '', timer: 0, adding: false };      // adding: one was added since the caret came to it, so a list of names goes in one after the other
   const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New {space} under {}", to.name) : Tx('SayFindASpaceOrAddOne13o8', "Find {a space}, or add one");
     return '<div class="wsbox"><span class="wsic">' + icon(to ? 'plus' : 'search') + '</span><input type="text" data-wsq maxlength="60" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '">'
@@ -153,7 +153,7 @@
   function spacesSug(input) {
     const box = input.closest('.wsbox'), ul = box.querySelector('.sug'), typed = input.value.trim(), to = spacesBoxOf(input), who = spaceOfBox(input), items = wsBox.items = who ? spaceOffers(typed, who) : spacesOffers(typed, to); if (wsBox.at >= items.length) wsBox.at = 0;
     ul.innerHTML = items.length ? items.map((o, i) => '<li role="option" data-wsopt="' + i + '" aria-selected="' + (i === wsBox.at) + '"' + (o.k === 'asked' ? ' aria-disabled="true"' : '') + '><span class="wsic">' + (o.k === 'new' ? icon('plus') : coverIcon(o.cover, who ? 'user' : 'building')) + '</span><div><b>' + esc(o.k === 'new' ? Tx('SayAdd8fz4', "Add {}", o.name) : o.name) + '</b>' + (o.about ? '<span>' + esc(o.about) + '</span>' : '') + '</div></li>').join('')
-      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnASourceIntoASpace9ued', "Type a name, or @ to turn {a source} into {a space}.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnASource4i41', "Type a name to find {a space} or add one, or @ to turn {a source} into {a space}.")) + '</li>';
+      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnAnEntityIntoASpace9nnm', "Type a name, or @ to turn {an entity} into {a space}.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnAnEntit2op2', "Type a name to find {a space} or add one, or @ to turn {an entity} into {a space}.")) + '</li>';
     ul.hidden = !ul.innerHTML; input.setAttribute('aria-expanded', String(!ul.hidden)); const on = ul.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
   const spacesSugShut = box => { const ul = box && box.querySelector('.sug'); if (ul) { ul.hidden = true; ul.innerHTML = ''; box.querySelector('input').setAttribute('aria-expanded', 'false'); } };

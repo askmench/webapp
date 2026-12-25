@@ -2,7 +2,7 @@
 // mailbox read as threads.
 //
 // apps/3900164.js connects it and keeps what it needs as private values; this file asks Google; apps/3900164.pmsimport.js writes what it answers as
-// threads of posts, one post an email, each answering the one before it in its thread.
+// threads of intents, one intent an email, each answering the one before it in its thread.
 //
 //   how it connects   through an application the company makes in its own Google Cloud (its consent screen set to
 //                     Internal, so Google asks for no review): its client ID and secret are typed into Connectors, then
@@ -16,13 +16,13 @@
 //   new mail          asked for once a minute (apps/3900164.js): the threads with mail since the last look are read again, and
 //                     only the emails the ledger lacks are written
 //   an email          its sender is found on the ledger by their address (apps/3900164.pmsimport.js): a guest a PMS connection brought
-//                     in who writes to the mailbox is the same user. What the mailbox itself sent is the connection's own
-//                     post, and names whom it was sent to. Drafts are not read; spam and the bin are not listed
-//   quoted mail       an answer usually carries the whole thread under it. That part is left out: each email is a post
-//                     of its own, and the one it answers is the post before it
+//                     in who writes to the mailbox is the same entity. What the mailbox itself sent is the connection's own
+//                     intent, and names whom it was sent to. Drafts are not read; spam and the bin are not listed
+//   quoted mail       an answer usually carries the whole thread under it. That part is left out: each email is an intent
+//                     of its own, and the one it answers is the intent before it
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGmail: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const { PmsError } = require('./43017');
 const N = Number;

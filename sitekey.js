@@ -8,14 +8,14 @@
 //     session      what signs a member's session cookie, a sign-in code and a website's verification token
 //     index        the fingerprint of a value (blind below): the identity an import gives a record it brought in, so it
 //                  finds that record again; and the mark by which a member is found from an email or an API key
-//     files        the key of a file of a limited post: the file store is a public bucket, so such a file is kept there
-//                  encrypted and handed only to a reader who may open the post (media.js)
+//     files        the key of a file of a limited intent: the file store is a public bucket, so such a file is kept there
+//                  encrypted and handed only to a reader who may open the intent (media.js)
 //     vault        the key of the credentials a member keeps (apps/5840354.js): each is locked before it is
 //                  written, so a copy of the database without this key opens none of them
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the
 // database (a backup, a fork) carries it. Another key would sign every member out, stop every API key, lock the files of
-// limited notes and make an import write every record a second time.
+// limited intents and make an import write every record a second time.
 //
 // Whoever runs the site keeps a copy of the key somewhere safe (a password manager): lost, it cannot be made again.
 'use strict';
@@ -61,7 +61,7 @@ async function open({ given, mayMake = async () => true, temporary = false, log 
 // mark of an API key. It says "the same value" and nothing else; the value itself is on the ledger as it reads.
 const blind = (keys, field, text) => (crypto.createHmac('sha256', keys.index).update(field + ':' + text).digest().readBigUInt64BE(0) & 0x7fffffffffffffffn).toString();
 
-/* ---------- the file of a limited post ---------- */
+/* ---------- the file of a limited intent ---------- */
 // Named by a keyed fingerprint of its hash, so its name says nothing about the file, and encrypted under a key made from the
 // site key and that name. AES-256-CTR, so any part of a video opens on its own when a player asks for it.
 const fileName = (keys, sha) => crypto.createHmac('sha256', keys.index).update('file:' + sha).digest('hex');

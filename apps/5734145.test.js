@@ -25,13 +25,13 @@ function app(more = {}) {
   let last = 5000;
   const run = async (sql, args = []) => {
     if (/mench\.append\(/.test(sql)) { wrote.push({ by: args[1], type: args[2], from: args[3], to: args[4], num: args[5], value: args[6], voids: args[7] }); return [{ id: ++last }]; }
-    if (/FROM mench\.users WHERE lower\(handle\) = lower\(\$1\)/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
-    if (/^SELECT id, handle, .* FROM mench\.users WHERE id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
-    if (/SELECT name, cover, bio FROM mench\.users/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
+    if (/FROM mench\.entities WHERE lower\(handle\) = lower\(\$1\)/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
+    if (/^SELECT id, handle, .* FROM mench\.entities WHERE id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
+    if (/SELECT name, cover, bio FROM mench\.entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
     if (/u\.name LIMIT/.test(sql)) return [{ id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '' }];
-    if (/^SELECT id FROM mench\.users WHERE lower\(handle\) = 'currency'/.test(sql)) return [{ id: 76 }];
-    if (/^SELECT id, user_out FROM mench\.links WHERE type = \$1 AND user_out = ANY/.test(sql) && args[0] === ids.subteam) return args[1].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, user_out: id }));
-    if (/^SELECT id FROM mench\.links WHERE user_in = \$1 AND user_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
+    if (/^SELECT id FROM mench\.entities WHERE lower\(handle\) = 'currency'/.test(sql)) return [{ id: 76 }];
+    if (/^SELECT id, entity_out FROM mench\.links WHERE type = \$1 AND entity_out = ANY/.test(sql) && args[0] === ids.subteam) return args[1].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
+    if (/^SELECT id FROM mench\.links WHERE entity_in = \$1 AND entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
@@ -124,7 +124,7 @@ test('what the page is sent: a tree in its order, a closed space with nothing bu
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
-test('a space says who a note kept to it reaches: everyone who can open the note, whoever administers the site too, each once and by where they stand', async () => {
+test('a space says who an intent kept to it reaches: everyone who can open the intent, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
   assert.deepStrictEqual(got, [['Canada', { n: 5, in: 1, under: 1, above: 2, signed: 0, site: 1 }, 0], ['Cleaning', { n: 5, in: 1, under: 0, above: 3, signed: 0, site: 1 }, 0]]);
   assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['Canada'], { only: true }), { ok: true, n: 4, in: 1, under: 0, above: 2, signed: 0, site: 1 }, 'no further than the space: whoever opens it');
@@ -171,12 +171,12 @@ async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number;
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
-    const IN = spaces.IN, USER = 12274; await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
-    const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-    const user = async (handle, by) => { const id = await add(by, USER, { value: '@' + handle + '\n\n' + handle }); return id; };
-    const L = {}; for (const h of ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await user(h, 1);
+    const IN = spaces.IN, ENTITY = 12274; await q(`SELECT mench.append(12274, 12274, 12274, p_id => 1, p_value => E'@Site\\n\\nSite')`); await q(`SELECT setval('mench.chains_id_seq', 50000)`);
+    const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+    const entity = async (handle, by) => { const id = await add(by, ENTITY, { value: '@' + handle + '\n\n' + handle }); return id; };
+    const L = {}; for (const h of ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await entity(h, 1);
     for (const h of ['subteam', 'teamorder']) await add(1, IN, { in: 32292, out: L[h] });      // the two of them that are types of link
-    const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await user(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
+    const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });
     const a = make({ pool, q, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: born, freeHandle: async (_, name) => name.replace(/\W/g, ''), isMember: async id => Object.values(who).some(w => w.id === id), moved: () => { beat++; } });
@@ -214,16 +214,16 @@ async function whole(url) {
     is((await act('ada', { do: 'add', space: 'Company', member: 'cy', below: 'out' })).out, 1); is([await placed('cy'), (await a.one(who.ada, 'Night')).above.map(m => m.handle).includes('cy'), (await a.list(who.cy)).list.some(w => w.handle === 'Night')], [['Company'], true, true], 'out of the one under it, which they open from above');
     await act('ada', { do: 'add', space: 'Night', member: 'cy' }); await act('ada', { do: 'remove', space: 'Company', member: 'cy', confirmed: true }); is([await tree('ada'), await placed('cy')], was, 'and back as it was');
     // a place at the top of a member's own list goes when the space goes under another they open
-    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND user_in = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
+    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND entity_in = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
     // taken out of the company, a space is its own again; and deleted, the spaces under it go up to where it stood
     await no('bo', { do: 'move', space: 'Canada', under: '' }, /Only who runs Company/); await act('ada', { do: 'delete', space: 'Canada', confirmed: true }); is(await tree('ada'), 'Company 3\n  Night 3\n  USA 1');
     // what somebody wrote while they ran a space is the space's after they left; what they write afterwards is not
     await act('ada', { do: 'add', space: 'USA', member: 'cy', role: 'admin' }); const before = await add(who.cy.id, IN, { in: L.active, out: who.cy.id }); await act('ada', { do: 'remove', space: 'USA', member: 'cy', confirmed: true }); const after = await add(who.cy.id, IN, { in: L.active, out: who.cy.id });
     const ran = await spaces.ran(spaces.find(await spaces.now(), 'USA').id); is([ran(who.cy.id, before), ran(who.cy.id, after), ran(who.di.id, before), ran(who.ada.id, after)], [true, false, false, true]);
-    // a source made a space
-    const old = await user('OldCrew', who.di.id); await add(who.di.id, IN, { in: old, out: who.cy.id });
-    const asks = await act('di', { do: 'adopt', user: '@OldCrew' }); is([asks.ok, /already holds 1/.test(asks.ask)], [false, true]); await no('cy', { do: 'adopt', user: 'OldCrew' }, Refuse); await no('di', { do: 'adopt', user: 'cy' }, /A member is not made a space/);
-    await act('di', { do: 'adopt', user: 'OldCrew', confirmed: true }); is(await tree('cy'), 'OldCrew 2\nNight 3');
+    // an entity made a space
+    const old = await entity('OldCrew', who.di.id); await add(who.di.id, IN, { in: old, out: who.cy.id });
+    const asks = await act('di', { do: 'adopt', entity: '@OldCrew' }); is([asks.ok, /already holds 1/.test(asks.ask)], [false, true]); await no('cy', { do: 'adopt', entity: 'OldCrew' }, Refuse); await no('di', { do: 'adopt', entity: 'cy' }, /A member is not made a space/);
+    await act('di', { do: 'adopt', entity: 'OldCrew', confirmed: true }); is(await tree('cy'), 'OldCrew 2\nNight 3');
     /* Forty spaces and a few hundred moves by three people, chosen by chance: after each, the tree each of them has on their page
        (moved there by the page's own functions, before the server is asked) is the one the server then answers; and every move
        the page would not offer is refused, with nothing changed */

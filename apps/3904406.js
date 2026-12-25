@@ -1,15 +1,15 @@
 // @ts-check
 // App 3904406 on mench.com: Loops (@Loops).
 // Loop views: "Every time a loop runs, a view needs to be generated, with the creator of that view being whoever initiated
-// the loop. It could be an app, a user, or a human, but the point is: for every unique run of the loop, a view is generated.
+// the loop. It could be an app, an entity, or a human, but the point is: for every unique run of the loop, a view is generated.
 // That view might have some metadata, or it might be just blank, meaning that the loop was just checked but nothing was
 // added. If the view is not blank, it has a value, meaning that something was added. The value would hold the summary of what
 // happened, so that we can go back in all the views and exactly see the views that found something or changed something
 // within that loop."
 //
-// A view is a link of the type @LoopRun, one of the @Views, at the loop's post. Who wrote it is who started that run:
+// A view is a link of the type @LoopRun, one of the @Views, at the loop's intent. Who wrote it is who started that run:
 // the Loops app when its time came, the member who ran it by hand. Its number is the minute it ran in, its value what the run
-// came to in words, and how it stands is the source the view names (its user_out), one of those under @LoopViewKinds:
+// came to in words, and how it stands is the entity the view names (its entity_out), one of those under @LoopViewKinds:
 //
 //   @LoopViewsFound     it added or changed what the words say
 //   @LoopViewsTrouble   it could not do its work, and the words say why: a run that failed is never read as "nothing new"
@@ -25,9 +25,9 @@
 //
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a source on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
-// how a run stands, each by the handle its source was born with; and, for a ledger that does not hold one of them, for the turns of a job and for older runs, the words that said so
+// how a run stands, each by the handle its entity was born with; and, for a ledger that does not hold one of them, for the turns of a job and for older runs, the words that said so
 const STATES = { found: 'LoopViewsFound', trouble: 'LoopViewsTrouble', open: 'LoopViewsUnderWay', cut: 'LoopViewsCutOff' };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 const asWords = (state, value) => { const v = String(value == null ? '' : value); return state === 'trouble' ? NOT_DONE + v : state === 'open' ? UNDER_WAY + (v || 'started') : state === 'cut' ? CUT + ': ' + v : v || null; };
@@ -45,7 +45,7 @@ const N = v => Number(v) || 0, at$ = hs => hs.map(h => '@' + h).join(' ');
 const askedSaid = hs => Sx('SayAsked1kxs', "asked {}", at$(hs)), updating = who => Sx('SayUpdating7w2b', "updating {}", who);
 
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
-//   synced: [{ handle, started, said, sent, told: { state, made, changed, posts, chains, failed, bad: [kinds], error }, lost }],
+//   synced: [{ handle, started, said, sent, told: { state, made, changed, intents, chains, failed, bad: [kinds], error }, lost }],
 //   scouted: { found: [words], trouble: [words] }, why: what kept the whole run from happening, stopped: a rule of its writer's kept it from every AI }
 // → { value: null or the words, state: 'none' | 'found' | 'trouble' | 'open', found: [...], trouble: [...] }
 function outcome(run) {
@@ -61,9 +61,9 @@ function outcome(run) {
       continue;
     }
     const t = s.told, bad = (t.bad || []).slice(0, 6);
-    // what it wrote: records that are new or changed, messages brought in, changes sent out. What the source no longer lists ("gone") is
+    // what it wrote: records that are new or changed, messages brought in, changes sent out. What the entity no longer lists ("gone") is
     // counted on every run and written by none, so it is no change; chains written with none of these counted are said as chains
-    const bits = [N(t.made) ? Sx('SayNew704c', "{} new", N(t.made)) : '', N(t.changed) ? Sx('SayChanged1gge', "{} changed", N(t.changed)) : '', !N(t.posts) ? '' : N(t.posts) === 1 ? Sx('Say1Message5257', "1 {message}") : Sx('SayMessages9zej', "{} {messages}", N(t.posts)), sent].filter(Boolean);
+    const bits = [N(t.made) ? Sx('SayNew704c', "{} new", N(t.made)) : '', N(t.changed) ? Sx('SayChanged1gge', "{} changed", N(t.changed)) : '', !N(t.intents) ? '' : N(t.intents) === 1 ? Sx('Say1Message5257', "1 {message}") : Sx('SayMessages9zej', "{} {messages}", N(t.intents)), sent].filter(Boolean);
     if (!bits.length && N(t.chains)) bits.push(N(t.chains) === 1 ? Sx('Say1ChainWritten6r5y', "1 {chain} written") : Sx('SayChainsWritten810d', "{} {chains} written", N(t.chains)));
     if (bits.length) found.push('@' + s.handle + ': ' + bits.join(', '));
     if (t.state === 'done' && !N(t.failed) && !bad.length) continue;
@@ -72,10 +72,10 @@ function outcome(run) {
   }
   if (scouted) { found.push(...(scouted.found || [])); trouble.push(...(scouted.trouble || [])); }
   for (const m of run.more || []) { found.push(...(m.found || [])); trouble.push(...(m.trouble || [])); }      // what a run did beyond its answers and connections (live ratings: server.js liveRatingsRun)
-  // what the run itself sent or changed beyond its answers (an email to the post's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
+  // what the run itself sent or changed beyond its answers (an email to the intent's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
   found.push(...(run.did || [])); trouble.push(...(run.undone || []));
-  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh2ob1', "nobody was asked: one of its writer's own rules keeps this {note} from every {AI model}")
-    : Sx('SayNobodyWasAskedNoAIModelThisNoteReferencesIsC7td1', "nobody was asked: no {AI model} this {note} references is connected with its writer's key, and it names no {connection} of its writer"));
+  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh4kuh', "nobody was asked: one of its writer's own rules keeps this {intent} from every {AI model}")
+    : Sx('SayNobodyWasAskedNoAIModelThisIntentReferencesI9apf', "nobody was asked: no {AI model} this {intent} references is connected with its writer's key, and it names no {connection} of its writer"));
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
   if (open.length) return { state: 'open', found, trouble, value: cut([...found, updating(open.join(' '))].join('; ')) };
   if (!found.length && !trouble.length) return { state: 'none', found, trouble, value: null };
@@ -120,20 +120,20 @@ function cutLate(v) {
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])].join('; ') });
 
-// Whether a loop's answer is emailed. The AI command @EmailAnswer asks for it (`referenced`: the loop's post references
-// it), and no word of a post does. A loop written before that user was could not reference it: its post is older than
-// the user (`post` < `mailer`, both numbers of the one ledger). Such a loop is read as it was written, by the word
+// Whether a loop's answer is emailed. The AI command @EmailAnswer asks for it (`referenced`: the loop's intent references
+// it), and no word of an intent does. A loop written before that entity was could not reference it: its intent is older than
+// the entity (`intent` < `mailer`, both numbers of the one ledger). Such a loop is read as it was written, by the word
 // "email" among its writer's own words (`words`), so that what a member had already set
 // up goes on as they set it up. A loop written since is asked by its reference alone.
 const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
-const olderThan = (post, mailer) => N(post) > 0 && N(mailer) > 0 && N(post) < N(mailer);
-const emails = ({ referenced = false, post = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(post, mailer) && EMAIL_WORD.test(String(words || '')));
+const olderThan = (intent, mailer) => N(intent) > 0 && N(mailer) > 0 && N(intent) < N(mailer);
+const emails = ({ referenced = false, intent = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(intent, mailer) && EMAIL_WORD.test(String(words || '')));
 
-// Which references make a loop a loop of an app. The app's own user does, and so does a user that does the app's work
+// Which references make a loop a loop of an app. The app's own entity does, and so does an entity that does the app's work
 // inside a loop. There is one today: @NewModels fills All Models. The loop that imports new models is not made to
-// reference All Models itself, because in a post that reference has a meaning of its own: it asks every model version.
+// reference All Models itself, because in an intent that reference has a meaning of its own: it asks every model version.
 // The server had added it for this bar, and 42 versions were answering every run on their member's keys. Handles are the
-// ones the users were born with.
+// ones the entities were born with.
 const WORKS_FOR = { allmodels: ['NewModels'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];

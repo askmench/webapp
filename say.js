@@ -1,16 +1,16 @@
 // @ts-check
-// What the server says in its own words, as users on the ledger (see words.js).
+// What the server says in its own words, as entities on the ledger (see words.js).
 //
 // The rule: the site invents no names. A text the server writes itself, a refusal, a note under a report, a line of
-// an email, is a user on the ledger like every text of the page: born with that text as its name, written by the
+// an email, is an entity on the ledger like every text of the page: born with that text as its name, written by the
 // site, listed under @Words by the part of the site that says it. Rename it there and the server says the new words,
 // with no deploy.
 //
 //     throw new Say(Sx('SayEnterAName', "Enter a name"));
 //     throw new Say(Sx('SayIsTakenChooseAnotherHandle2qkz', "@{} is taken. Choose another handle", handle));
 //
-// The first argument is the handle the text's user was born with, made from the text (words.handleOf), so the same
-// text is the same user wherever it is written, in the page or here. {} is where a value goes; the values follow, in
+// The first argument is the handle the text's entity was born with, made from the text (words.handleOf), so the same
+// text is the same entity wherever it is written, in the page or here. {} is where a value goes; the values follow, in
 // order. Nobody writes these calls by hand: write the refusal plainly and run `node tools/words.js --write`, or write
 // Sx('', "…") and run `node tools/words.js --fix`, which gives the call its handle.
 //
@@ -25,13 +25,13 @@
 
 const terms = require('./terms');
 
-let SAID = Object.create(null);                               // the handle of a text's user → what it says now, for the texts that were renamed
+let SAID = Object.create(null);                               // the handle of a text's entity → what it says now, for the texts that were renamed
 let MEANT = Object.create(null);                              // what stands in braces → what its source is called now, for those called something else than the text has it
 
 // The text as the ledger has it today, its values where its {} stand. A value with no place left is left out, and a
 // place with no value stays empty, as on the page.
 /**
- * @param {string} handle the handle of the text's user on the ledger ('' until tools/words.js --fix has named it)
+ * @param {string} handle the handle of the text's entity on the ledger ('' until tools/words.js --fix has named it)
  * @param {string} text the text as the source has it, each {} a place for a value
  * @param {...any} values what stands in the places, in their order
  * @returns {string}
@@ -41,7 +41,7 @@ function Sx(handle, text, ...values) {
   let i = 0;
   return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < values.length ? String(values[i++]) : '');
 }
-// What the ledger says today: { handle: text } for the texts whose user says something else than the source.
+// What the ledger says today: { handle: text } for the texts whose entity says something else than the source.
 Sx.told = said => { const next = Object.create(null); for (const [handle, text] of Object.entries(said || {})) if (typeof text === 'string' && text) next[handle] = text; SAID = next; };
 Sx.changed = () => Object.keys(SAID).length;
 // ...and what the terms are called: { space: 'project' }. Asked with nothing, it says what it was told.

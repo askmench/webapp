@@ -1,29 +1,29 @@
-  /* The page of a note: its words, the notes inside it, where it leads next, and each kind of link it has. */
-  views.post = async tag => {
+  /* The page of an intent: its words, the intents inside it, where it leads next, and each kind of link it has. */
+  views.intent = async tag => {
     const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '';
-    const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
-    if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.post(p.moved); }      // an old hashtag leads to the one it has now
+    const p = await get('/api/intent/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
+    if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.intent(p.moved); }      // an old hashtag leads to the one it has now
     if (p && p.movedApp) { history.replaceState(null, '', '/' + p.movedApp.toLowerCase() + location.search); render(); return ''; }      // an app's old address leads to the one it has now
     if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
     if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
     if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
-    // a question's notes are its answers: each has a press that chooses it, beside what it says
+    // a question's intents are its answers: each has a press that chooses it, beside what it says
     const choice = !p.poll && (p.input === 'single' || p.input === 'multi'), chooses = x => '<a class="btn small line embpick" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + Hx('SayChoose', "Choose") + '</a>';
     const body = bodyOf(p, { most: Infinity, each: EMB_PAGE, ...(choice && p.opens !== 'steps' ? { pick: chooses } : {}) });
     transFor = p;
     const next = p.nexts[0];
     document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
-    // a walk starts at a post that references @start, and goes on from a post that a walk led to; any other post is read as it is
-    // (a post that neither references @start nor leads anywhere is not a tree, and is never walked.)
-    views.nextHref = null; views.focusTag = p.agreement || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (a post that asks for a signature always opens its walk: that is where it is signed)
+    // a walk starts at an intent that references @start, and goes on from an intent that a walk led to; any other intent is read as it is
+    // (an intent that neither references @start nor leads anywhere is not a tree, and is never walked.)
+    views.nextHref = null; views.focusTag = p.agreement || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (an intent that asks for a signature always opens its walk: that is where it is signed)
     const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
-    const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
+    const more = l.more ? moreAt('/api/intent/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
     const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
       + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + (l.shape === 'context' ? ctxTab('#' + p.hashtag) : linkRows(l)) + more;
     if (l.shape === 'context') ready = (was => () => { if (was) was(); ctxFill(); })(ready);
-    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}) });      // (its sheet, document and presentation stand under the post: driveBar)
+    const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('intent', { intent: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}) });      // (its sheet, document and presentation stand under the intent: driveBar)
     views.backHref = p.previous ? '/' + p.previous : '/';
-    // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
+    // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the intent itself
     const up = p.above || [], upRow = x => x.locked
       ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(x.hashtag)) + '</div></div>'
       : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
@@ -39,17 +39,17 @@
         if (room) room.style.height = Math.max(0, at + window.innerHeight - (document.documentElement.scrollHeight - room.offsetHeight)) + 'px';
         window.scrollTo(0, at); mine = window.scrollY; };
       place(); for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
-    // a note that leads nowhere and names an app that sets out from a note (its address for one says `?from=`: Domains) is begun in that
+    // an intent that leads nowhere and names an app that sets out from an intent (its address for one says `?from=`: Domains) is begun in that
     // app, so its button says Start, and nothing says the reader is done
     const begins = !p.nexts.length && !p.closedNexts ? /class="at ref appref" href="(\/[a-z0-9]+\?from=[A-Za-z0-9]+)"/i.exec(body.html) : null;
     return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
-      + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisNote', "The {conversation} above this {note}") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the {conversation} above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
+      + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisIntent', "The {conversation} above this {intent}") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the {conversation} above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
       + (p.previous && !up.some(x => x.hashtag === p.previous) ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
       + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
       + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + body.media + agrBar(p) + driveBar(p) + pollOf(p) + askedOf(p) + offerOf(p) + aisOf(p) + quotesOf(p) + flowBar(p) + rankBar(p) + transBar(p)
       + (choice && !(p.embeds || []).length ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
       + '<div class="go">' + (begins ? '<a class="btn" href="' + begins[1] + '">' + esc(W('start')) + '</a>' : views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.agreement && ME && !p.agreement.signed ? Tx('SaySign', "Sign") : p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
-      + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfNotesBy4f35', "A sequence of {} {notes} by @{}.", p.tree, esc(p.author.handle)) + (p.starts && !p.mine ? '' : ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one {document}.") + '</a>') : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOneNoteAtATime7a29', "Swipe up or press ↓ to go through it one {note} at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "{step} is") : Hx('SayStepsAre41t5', "{steps} are"))) : '') + '</span></div>'
+      + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfIntentsBy8cf2', "A sequence of {} {intents} by @{}.", p.tree, esc(p.author.handle)) + (p.starts && !p.mine ? '' : ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one {document}.") + '</a>') : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOneIntentAtATime9hm5', "Swipe up or press ↓ to go through it one {intent} at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "{step} is") : Hx('SayStepsAre41t5', "{steps} are"))) : '') + '</span></div>'
       + actsOf(p, true) + '</div>' + replyBox(p)
       + (!p.nexts.length && !p.closedNexts && !begins ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
       + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');

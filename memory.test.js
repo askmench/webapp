@@ -1,11 +1,11 @@
-// Memory (memory.js): what is read of the ledger's sources is read once, dropped when a chain changes it, and read again
+// Memory (memory.js): what is read of the ledger's entities is read once, dropped when a chain changes it, and read again
 // behind whoever asks once it is five minutes old. Run: node memory.test.js      What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), memory = require('./memory');
 let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push([name, fn]);
-const LIST = 'SELECT u.id, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1', ONE = 'SELECT id, name FROM mench.users WHERE id = ANY($1)', CALLED = 'SELECT id, name FROM mench.users WHERE lower(handle) = ANY($1)';
-// a ledger of three sources, two of them placed under source 900
+const LIST = 'SELECT u.id, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1', ONE = 'SELECT id, name FROM mench.entities WHERE id = ANY($1)', CALLED = 'SELECT id, name FROM mench.entities WHERE lower(handle) = ANY($1)';
+// a ledger of three entities, two of them placed under entity 900
 const world = () => { const w = { t: 1e6, asked: 0, names: { 101: 'A', 102: 'B', 103: 'C' }, under: [101, 102], fail: false };
   w.kept = memory({ now: () => w.t, q: async (sql, args) => { w.asked++; await null; if (w.fail) throw new Error('away'); const row = id => ({ id: String(id), name: w.names[id] }); return sql === LIST ? w.under.map(row) : sql === ONE ? args[0].map(row) : [row(103)]; } });
   w.menu = () => w.kept.made('menu', async () => { w.made = (w.made || 0) + 1; return (await w.kept(LIST, [900])).map(r => r.name).join('') + (await w.kept(ONE, [[103]]))[0].name; });
@@ -15,7 +15,7 @@ test('the database is asked once, however many ask, and what is handed out can b
   const w = world(), [a, b] = await Promise.all([w.kept(LIST, [900]), w.kept(LIST, [900])]); a[0].name = 'changed';
   assert.strictEqual(b[0].name, 'A'); assert.strictEqual((await w.kept(LIST, [900]))[0].name, 'A'); assert.strictEqual(w.asked, 1);
 });
-test('a source given another name drops what holds it, and a chain about something else drops nothing', async () => {
+test('an entity given another name drops what holds it, and a chain about something else drops nothing', async () => {
   const w = world(); await w.kept(LIST, [900]); await w.kept(ONE, [[103]]);
   w.kept.changed([[555, null, '@somebody'], [555, 556]]); await w.kept(LIST, [900]); assert.strictEqual(w.asked, 2);
   w.names[101] = 'A2'; w.kept.changed([[101, null, '@a']]); assert.strictEqual((await w.kept(LIST, [900]))[0].name, 'A2'); await w.kept(ONE, [[103]]); assert.strictEqual(w.asked, 3);
@@ -24,7 +24,7 @@ test('a link placed under a list drops the list, and one placed under what the l
   const w = world(); await w.kept(LIST, [900]); w.kept.changed([[101, 777]]); await w.kept(LIST, [900]); assert.strictEqual(w.asked, 1);
   w.under = [102, 101]; w.kept.changed([[900, 102]]); assert.deepStrictEqual((await w.kept(LIST, [900])).map(r => r.name), ['B', 'A']);
 });
-test('a source looked for by a handle is looked for again once something takes that handle', async () => {
+test('an entity looked for by a handle is looked for again once something takes that handle', async () => {
   const w = world(); await w.kept(CALLED, [['tasks']]); w.kept.changed([[888, null, '@Tasks']]); await w.kept(CALLED, [['tasks']]); assert.strictEqual(w.asked, 2);
 });
 test('what is made of such answers is made once, and again only when one of them changed', async () => {

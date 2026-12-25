@@ -1,7 +1,7 @@
   /* ---------- a glance: the card that opens over a reference ----------
      Resting the pointer on an @user or a #post anywhere (or reaching it with the keyboard) opens a small card: who or what
      it is, and its numbers. Each number is a button that opens its first eight, as everywhere else, so a reader can look
-     at a user's followers or a post's replies without leaving the page they are reading. */
+     at an entity's followers or an intent's replies without leaving the page they are reading. */
   const gl = { box: null, for: null, wait: 0, gone: 0, memo: new Map() };
   const glClose = () => { clearTimeout(gl.wait); clearTimeout(gl.gone); if (gl.box) { if (peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))) peekClose(); gl.box.remove(); gl.box = null; gl.for = null; } };
   const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
@@ -10,25 +10,25 @@
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
-  // every link group a user or a post has with anything in it, by the ledger's own names, each leading to that list
+  // every link group an entity or an intent has with anything in it, by the ledger's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
     if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnTheLedger4zcr', "This is no longer on the {ledger}.") + '</p>';
-    if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(r.post)) + '</p>';
-    if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
-      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.user) + '?tab=' + encodeURIComponent(k));
-    const body = rich(r.text, r.known, undefined, undefined, undefined, undefined, r.post), pic = (r.files || [])[0];
+    if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(r.intent)) + '</p>';
+    if (r.entity) return '<a class="glhead" href="/@' + esc(r.entity) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.entity }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.entity) + '</small></span></a>'
+      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.entity) + '?tab=' + encodeURIComponent(k));
+    const body = rich(r.text, r.known, undefined, undefined, undefined, undefined, r.intent), pic = (r.files || [])[0];
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
-      + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
+      + '<a class="gltitle" href="/' + esc(r.intent) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.intent) + '</small></a>'
       + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
-      + (r.starts && r.counts.next ? '<div class="acts gls"><span class="actg">' + seqBtn(r.post, r.counts.next, r.shape) + '</span></div>' : '') + glGroups(r.groups, k => '/' + esc(r.post) + '?links=' + encodeURIComponent(k));
+      + (r.starts && r.counts.next ? '<div class="acts gls"><span class="actg">' + seqBtn(r.intent, r.counts.next, r.shape) + '</span></div>' : '') + glGroups(r.groups, k => '/' + esc(r.intent) + '?links=' + encodeURIComponent(k));
   }
   async function glOpen(a) {
     if (gl.for === a && gl.box) return;
     glClose();
-    const href = glName(a), user = href.startsWith('/@'), name = href.slice(user ? 2 : 1), key = (user ? '@' : '#') + name.toLowerCase();
-    if (!user && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not a post
-    const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (user ? '@' : '#') + name);
+    const href = glName(a), entity = href.startsWith('/@'), name = href.slice(entity ? 2 : 1), key = (entity ? '@' : '#') + name.toLowerCase();
+    if (!entity && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not an intent
+    const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (entity ? '@' : '#') + name);
     box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
     const over = a.closest('dialog[open]'); (over || document.body).appendChild(box); if (over) box.style.position = 'fixed';
     gl.box = box; gl.for = a;
@@ -37,10 +37,10 @@
     place();
     box.addEventListener('mouseenter', () => clearTimeout(gl.gone)); box.addEventListener('mouseleave', glLater);
     let hit = gl.memo.get(key);
-    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (user ? 'user=' : 'post=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (entity ? 'entity=' : 'intent=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (gl.box !== box) return;
     box.innerHTML = glHtml(hit.r);
-    if (over) box.querySelectorAll('a[href]').forEach(l => { l.target = '_blank'; l.rel = 'noopener'; });      // over a window (a post being written, a walk) nothing in the card may take the reader away from it
+    if (over) box.querySelectorAll('a[href]').forEach(l => { l.target = '_blank'; l.rel = 'noopener'; });      // over a window (an intent being written, a walk) nothing in the card may take the reader away from it
     place();
   }
   document.addEventListener('mouseover', e => {

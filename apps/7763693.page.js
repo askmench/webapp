@@ -1,13 +1,13 @@
   /* Domains (apps/7763693.js). The domain is the one thing asked: the name is made from it, and the line, the picture, what the
-     site is for and its first note each start as something good enough. The preview beside them is the site as it will open.
+     site is for and its first intent each start as something good enough. The preview beside them is the site as it will open.
      Pressed, the site is made and its domain is on its way: four steps, the records it needs with what each says today in plain
      words, looked at again every fifteen seconds while the page is open. */
-  const dm = { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', note: '', kind: 'community', cover: '', pic: '', own: {}, busy: false, seq: 0, sites: null, at: {}, timer: null };
-  const dmNote = (kind, name) => (kind === 'personal' ? Tx('SayHelloThisIs5sfj', "Hello, this is {}", name) : Tx('SayWelcomeTo49ks', "Welcome to {}", name)) + '\n\n'
+  const dm = { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', intent: '', kind: 'community', cover: '', pic: '', own: {}, busy: false, seq: 0, sites: null, at: {}, timer: null };
+  const dmIntent = (kind, name) => (kind === 'personal' ? Tx('SayHelloThisIs5sfj', "Hello, this is {}", name) : Tx('SayWelcomeTo49ks', "Welcome to {}", name)) + '\n\n'
     + (kind === 'manager' ? Tx('SayStayingWithUsOrThinkingAboutItWriteHereAndWe5di6', "Staying with us, or thinking about it? Write here and we will help.") : kind === 'personal' ? Tx('SayWhatIWriteAndWhatIAmWorkingOnGoesHere1qlk', "What I write and what I am working on goes here.") : Tx('SayThisIsWhereWeWriteAskAndPlanTogetherSayHello9vsq', "This is where we write, ask and plan together. Say hello in {a reply}."));
   const dmName = () => (dm.own.name ? dm.name : (dm.look && dm.look.ok && dm.look.name) || '').trim() || Tx('SayYourSite', "Your {site}");
   const dmLine = () => (dm.own.line ? dm.line : Tx('SayWelcomeTo49ks', "Welcome to {}", dmName()));
-  const dmFirst = () => (dm.own.note ? dm.note : dmNote(dm.kind, dmName()));
+  const dmFirst = () => (dm.own.intent ? dm.intent : dmIntent(dm.kind, dmName()));
   views.domains = async () => {
     document.title = W('Domains') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -23,7 +23,7 @@
   };
   // One site of theirs: its domains, each with how far it is
   const dmSite = s => '<section class="dmsite"><h2>' + avatar({ cover: s.cover, name: s.name }, 's') + ' <a href="/@' + esc(s.handle) + '">' + esc(s.name) + '</a>' + (s.by ? ' <small class="dim">@' + esc(s.by.handle) + '</small>' : '') + ((dm.sites || {}).may ? '<button type="button" class="btn small line" data-dmadd="' + esc(s.handle) + '" data-dmname="' + esc(s.name) + '">' + icon('plus') + ' ' + (s.hosts.length ? Hx('SayAnotherDomain', "Another {domain}") : Hx('SayConnectADomain', "Connect {a domain}")) + '</button>' : '') + '</h2>'
-    + (s.hosts.length ? '' : '<p class="dim">' + Hx('SayItHasNoDomainNowTheSiteItsSpaceAndItsNotesAr6a7j', "It has no {domain} now. The {site}, its {space} and its {notes} are all there.") + '</p>')
+    + (s.hosts.length ? '' : '<p class="dim">' + Hx('SayItHasNoDomainNowTheSiteItsSpaceAndItsIntents2c9i', "It has no {domain} now. The {site}, its {space} and its {intents} are all there.") + '</p>')
     + s.hosts.map(h => '<div class="dmhost" data-dmhost="' + esc(h.host) + '"><p class="dmline"><b>' + (h.on === 'site' ? '<a href="https://' + esc(h.host) + '" target="_blank" rel="noopener">' + esc(h.host) + '</a>' : esc(h.host)) + '</b> <span class="dmstate" data-dmstate>' + (h.on === 'way' ? Hx('SayOnItsWay', "On its way") : '') + '</span><span class="dmacts">'
       + (h.on === 'site' ? '<button type="button" class="btn small line" data-dmcheck="' + esc(h.host) + '">' + Hx('SayLookNow', "Look now") + '</button> ' : '') + '<button type="button" class="btn small line" data-dmclose="' + esc(h.host) + '">' + Hx('SayClose', "Close") + '</button></span></p><div class="dmway" data-dmway>' + (dm.at[h.host] ? dmWay(dm.at[h.host]) : h.on === 'way' ? '<p class="dim">' + Hx('SayLookingAtItsDNS6ipm', "Looking at its DNS…") + '</p>' : '') + '</div></div>').join('') + '</section>';
   // How far a domain is: the steps, and under the first the records with what each says today
@@ -53,14 +53,14 @@
     + '<label class="dmf"><span>' + Hx('SayInOneLine', "In one line") + '</span><input class="field" id="dmtag" type="text" maxlength="160" value="' + esc(dm.own.line ? dm.line : '') + '"></label>'
     + '<fieldset class="dmf dmkinds"><legend>' + esc(W('SiteKinds')) + '</legend>' + menuChoices('SiteKinds').map(e => '<label class="dmkind' + (dm.kind === e.key ? ' on' : '') + '"><input type="radio" name="dmkind" value="' + esc(e.key) + '"' + (dm.kind === e.key ? ' checked' : '') + '><span>' + coverIcon(e.cover) + '<b>' + esc(e.name) + '</b><small>' + esc(e.about || '') + '</small></span></label>').join('') + '</fieldset>'
     + '<div class="dmf"><span>' + Hx('SayItsPicture', "Its picture") + '</span><p class="dmpic"><button type="button" class="btn small line" data-dmpic>' + icon('image') + ' ' + Hx('SayChooseAPicture', "Choose a picture") + '</button> <small id="dmpicsay" class="dim">' + Hx('SayUntilThenItsFirstLetter09mp', "Until then, its first letter") + '</small><input type="file" id="dmfile" accept="image/jpeg,image/png,image/webp" hidden></p></div>'
-    + '<label class="dmf"><span>' + Hx('SayYourFirstNote', "Your first {note}") + '</span><textarea class="field" id="dmnote" rows="4" maxlength="4000"></textarea><small>' + Hx('SayItIsPublishedAsYoursAndStandsAtTheTopOfYourS7net', "It is published as yours and stands at the top of your {site}. Change it, or empty it to start without one.") + '</small></label></div>'
-    + '<div class="dmgo"><button type="submit" class="btn" id="dmgo">' + icon('check') + ' ' + Hx('SayMakeMySite', "Make my {site}") + '</button><p class="exsay" id="dmsay" role="alert" hidden></p><small class="dim" id="dmtold">' + Hx('SayEverythingCanBeChangedLaterTheAdministrators55g6', "Everything can be changed later. The {administrators} of {Mench} get {a note} with these answers.") + '</small></div></div>'
+    + '<label class="dmf"><span>' + Hx('SayYourFirstIntent', "Your first {intent}") + '</span><textarea class="field" id="dmintent" rows="4" maxlength="4000"></textarea><small>' + Hx('SayItIsPublishedAsYoursAndStandsAtTheTopOfYourS7net', "It is published as yours and stands at the top of your {site}. Change it, or empty it to start without one.") + '</small></label></div>'
+    + '<div class="dmgo"><button type="submit" class="btn" id="dmgo">' + icon('check') + ' ' + Hx('SayMakeMySite', "Make my {site}") + '</button><p class="exsay" id="dmsay" role="alert" hidden></p><small class="dim" id="dmtold">' + Hx('SayEverythingCanBeChangedLaterTheAdministrators31ig', "Everything can be changed later. The {administrators} of {Mench} get {an intent} with these answers.") + '</small></div></div>'
     + '<div class="dmpreview" aria-label="' + Hx('SayYourSiteAsItWillOpen', "Your {site} as it will open") + '"><div class="dmbar">' + icon('lock') + '<span id="dmaddr"></span></div><div class="dmpage"><nav id="dmnav" aria-hidden="true"></nav><div class="dmhome"><div class="dmhero" id="dmhero"></div><div class="dmfirst" id="dmfirst"></div></div></div></div></form>';
   // the preview and the defaults, drawn from what has been typed so far
   function dmDraw() {
     if (!$('dmform')) return; const name = dmName(), k = dm.look, known = k && k.ok, first = dmFirst().split('\n'), there = known && k.taken && k.taken.mine;
     $('dmaddr').textContent = known ? k.host : dm.typed || Tx('SayMybrandCom9qwf', "mybrand.com");
-    $('dmname').placeholder = name; $('dmtag').placeholder = dmLine(); if (!dm.own.note && document.activeElement !== $('dmnote')) $('dmnote').value = dmFirst();
+    $('dmname').placeholder = name; $('dmtag').placeholder = dmLine(); if (!dm.own.intent && document.activeElement !== $('dmintent')) $('dmintent').value = dmFirst();
     $('dmhandle').textContent = known && !dm.own.name ? '@' + k.handle : '';
     $('dmown').hidden = !(known && k.own && !dm.site); if (known && k.own && !dm.site) $('dmown').innerHTML = Hx('SayIsYoursAlready5cpj', "{} is yours already.", '<a href="/@' + esc(k.own.handle) + '">@' + esc(k.own.handle) + '</a>') + ' <button type="button" class="btn small line" data-dmadd="' + esc(k.own.handle) + '" data-dmname="' + esc(k.own.name) + '">' + Hx('SayMakeItThisSite', "Make it this {site}") + '</button>';
     const old = !!(dm.site || there); $('dmrest').hidden = old; document.querySelector('.dmpreview').hidden = old; $('dmform').classList.toggle('one', old); $('dmtold').hidden = old;      // a site that is made already: only its domain is asked
@@ -83,7 +83,7 @@
     dmWait = setTimeout(async () => { const r = await get('/api/domains?look=' + encodeURIComponent(t)).catch(() => null); if (n !== dm.seq) return; dm.look = r && (r.ok || r.bad) ? r : null; dmDraw(); }, /\.[a-z]{2,}$/i.test(t) ? 350 : 900); }
   document.addEventListener('input', e => { const t = e.target, v = t.value; if (!t.id || !t.closest || !t.closest('#dmform')) return;
     if (t.id === 'dmdom') { dm.typed = v; return dmTyped(); }
-    if (t.id === 'dmname') { dm.name = v; dm.own.name = !!v.trim(); } else if (t.id === 'dmtag') { dm.line = v; dm.own.line = !!v.trim(); } else if (t.id === 'dmnote') { dm.note = v; dm.own.note = true; } else return; dmDraw(); });
+    if (t.id === 'dmname') { dm.name = v; dm.own.name = !!v.trim(); } else if (t.id === 'dmtag') { dm.line = v; dm.own.line = !!v.trim(); } else if (t.id === 'dmintent') { dm.intent = v; dm.own.intent = true; } else return; dmDraw(); });
   document.addEventListener('change', async e => { const t = e.target; if (!t.closest || !t.closest('#dmform')) return;
     if (t.name === 'dmkind') { dm.kind = t.value; document.querySelectorAll('.dmkind').forEach(l => l.classList.toggle('on', l.contains(t))); return dmDraw(); }
     if (t.id !== 'dmfile' || !t.files.length) return; const f = t.files[0], say = $('dmpicsay'), lim = SITE.uploads; t.value = '';
@@ -95,10 +95,10 @@
   document.addEventListener('submit', async e => { if (e.target.id !== 'dmform') return; e.preventDefault(); if (dm.busy || $('dmgo').disabled) return;
     const say = $('dmsay'); dm.busy = true; say.hidden = true; dmDraw();
     const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const r = await post('/api/domains/make', { domain: dm.typed, site: dm.site || undefined, name: dmName(), line: dmLine(), kind: dm.kind, cover: dm.cover, note: dmFirst(), day }).catch(() => null);
+    const r = await post('/api/domains/make', { domain: dm.typed, site: dm.site || undefined, name: dmName(), line: dmLine(), kind: dm.kind, cover: dm.cover, intent: dmFirst(), day }).catch(() => null);
     dm.busy = false; const old = !!dm.site;
     if (!r || !r.ok) { say.hidden = false; say.className = 'exsay bad'; say.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return dmDraw(); }
-    Object.assign(dm, { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', note: '', kind: 'community', cover: '', pic: '', own: {} });
+    Object.assign(dm, { on: false, site: '', siteName: '', typed: '', look: null, name: '', line: '', intent: '', kind: 'community', cover: '', pic: '', own: {} });
     toast(old ? Tx('SayNowPointAtYourSite22h0', "Now point {} at your {site}", r.host) : Tx('SayYourSiteIsMadeNowPointAtIt6kjo', "Your {site} is made. Now point {} at it", r.host)); await render(); const at = document.querySelector('[data-dmhost="' + CSS.escape(r.host) + '"]'); if (at) at.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   // each domain on its way, looked at now and again every fifteen seconds while the page is open
   async function dmLook(host) {
@@ -117,7 +117,7 @@
     if (b.dataset.dmcopy !== undefined) { try { await navigator.clipboard.writeText(b.dataset.dmcopy); toast(Tx('SayCopied', "Copied")); } catch (x) { toast(b.dataset.dmcopy); } return; }
     if (b.dataset.dmnew !== undefined || b.dataset.dmadd !== undefined) { dm.on = true; dm.site = b.dataset.dmadd || ''; dm.siteName = b.dataset.dmname || ''; const add = document.querySelector('.dmadd'); if (add) add.hidden = true; $('dmmake').hidden = false; dmDraw(); $('dmmake').scrollIntoView({ block: 'start', behavior: 'smooth' }); return $('dmdom').focus({ preventScroll: true }); }
     if (b.dataset.dmcheck !== undefined) { b.disabled = true; await dmLook(b.dataset.dmcheck); b.disabled = false; return; }
-    const host = b.dataset.dmclose; if (!(await sure(Tx('SayClose2mng', "Close {}?", host), Tx('SayCloseIt', "Close it"), Tx('SayTheSiteNoLongerOpensThereTheSiteItselfItsSpa63pv', "The {site} no longer opens there. The {site} itself, its {space} and its {notes} are kept, and you can connect {a domain} to it again.")))) return;
+    const host = b.dataset.dmclose; if (!(await sure(Tx('SayClose2mng', "Close {}?", host), Tx('SayCloseIt', "Close it"), Tx('SayTheSiteNoLongerOpensThereTheSiteItselfItsSpa08il', "The {site} no longer opens there. The {site} itself, its {space} and its {intents} are kept, and you can connect {a domain} to it again.")))) return;
     const r = await post('/api/domains/close', { host, confirm: true }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     delete dm.at[host]; toast(r.off ? Tx('SayIsClosed55ve', "{} is closed", host) : Tx('SayIsClosedHereAnAdministratorTakesItOffOurHost5932', "{} is closed here. {An administrator} takes it off our host", host)); render(); });

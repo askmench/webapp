@@ -1,12 +1,12 @@
 'use strict';
 // One order for a list on the ledger (ledgerorder.js), held by reading every file: no query orders by a link's number by
-// hand, so no page can again show a list in another order than the followers of the user it is drawn from.
+// hand, so no page can again show a list in another order than the followers of the entity it is drawn from.
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const order = require('./ledgerorder');
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; };
 
-test('the order of what stands under a user is the one its followers are shown in', () => {
+test('the order of what stands under an entity is the one its followers are shown in', () => {
   assert.strictEqual(order.UNDER('l'), 'nullif(l.num, 0) NULLS LAST, l.id DESC');
   assert.strictEqual(order.UNDER(''), 'nullif(num, 0) NULLS LAST, id DESC');
   assert.strictEqual(order.LEADS('n'), 'n.num NULLS LAST, n.id');

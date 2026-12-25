@@ -1,16 +1,16 @@
 // @ts-check
-// The hashtag of a note, made from its own title by fixed rules: no AI, no tokens. What Mench is, in full: https://mench.com/about
+// The hashtag of an intent, made from its own title by fixed rules: no AI, no tokens. What Mench is, in full: https://mench.com/about
 'use strict';
-/* One way of naming for every note (the first press of Publish, a note published with no hashtag, an AI's answer), so the same
+/* One way of naming for every intent (the first press of Publish, an intent published with no hashtag, an AI's answer), so the same
    intent comes out under the same name: the title's own words in its own order, each with a capital, up to 40 characters of
    whole words.
 
    Which words count for nothing is no list of this file: the skill #NameANoteFromItsTitle says them, a line for each kind, and
-   whoever may change that note changes every name made from then on.
+   whoever may change that intent changes every name made from then on.
      leave out     the small words that only hold a sentence together
      pass over     what a title opens with before it says what it wants: "Can you give me a timeline" is Timeline…
      stop before   where a title goes on to a second thought: "…in the world, and which ones do you think" ends at World
-     say little    words too common to tell what a whole note is about (wordsOf)
+     say little    words too common to tell what a whole intent is about (wordsOf)
      any other     an opening said in one word: "find: anyone know" makes "Anyone know a reliable cleaner" FindReliableCleaner
    How a phrase is written is in phrases.js. */
 const { listOf, pattern, plain } = require('./phrases');
@@ -18,7 +18,7 @@ const KEY = 'NameANoteFromItsTitle', OWN = ['leave out', 'pass over', 'stop befo
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(OWN.map(k => [k, ''])) } });
 
 let read = { said: '', small: new Set(), little: new Set(), stop: /** @type {RegExp | null} */ (null), opens: /** @type {[RegExp | null, string][]} */ ([]) };
-// the lists as the ledger has them now, made into patterns once for each change of the note; with no such note every word counts
+// the lists as the ledger has them now, made into patterns once for each change of the intent; with no such intent every word counts
 function lists() {
   const said = skill.has(KEY) ? skill(KEY) : '';
   if (said === read.said) return read;
@@ -55,17 +55,17 @@ function titleTag(title) {
 }
 // One word in its forms (train, trained, training) is one word here
 const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
-/** The words of a text, each once and in one form, without those that say little: what a question and a note are compared by (context.js) @param {string} text */
+/** The words of a text, each once and in one form, without those that say little: what a question and an intent are compared by (context.js) @param {string} text */
 function keysOf(text) {
   const { little } = lists();
   return new Set((plain(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => (w.length > 2 || !/^[a-z0-9]+$/.test(w)) && !little.has(w)).map(stem));
 }
-// The three words a whole note keeps coming back to, in the order it first uses them: what names a note whose title does not
-// (a picture, words in another alphabet), and what finds the sources and notes an AI may refer to
+// The three words a whole intent keeps coming back to, in the order it first uses them: what names an intent whose title does not
+// (a picture, words in another alphabet), and what finds the entities and intents an AI may refer to
 function wordsOf(text, title) {
   const { little } = lists();
   const own = t => (bare(t).match(/[A-Za-z][A-Za-z0-9']{2,}/g) || []).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !little.has(w.toLowerCase()));
-  const score = new Map(), first = new Map(), forms = new Map();      // (a word is written as the note writes it most)
+  const score = new Map(), first = new Map(), forms = new Map();      // (a word is written as the intent writes it most)
   let at = 0;
   const count = (w, weight) => { const k = stem(w); score.set(k, (score.get(k) || 0) + weight); if (!first.has(k)) { first.set(k, at++); forms.set(k, new Map()); } const f = forms.get(k), low = w.toLowerCase(); f.set(low, (f.get(low) || 0) + 1); };
   for (const w of own(title)) count(w, 3);
@@ -73,7 +73,7 @@ function wordsOf(text, title) {
   const top = [...score.keys()].sort((a, b) => score.get(b) - score.get(a) || first.get(a) - first.get(b)).slice(0, 3).sort((a, b) => first.get(a) - first.get(b));
   return top.map(k => [...forms.get(k).entries()].sort((a, b) => b[1] - a[1])[0][0]);
 }
-/** What a note is named by: { words, tag } ('' where neither its title nor its words give one) @param {string} text @param {string} title */
+/** What an intent is named by: { words, tag } ('' where neither its title nor its words give one) @param {string} text @param {string} title */
 function nameOf(text, title) {
   const words = wordsOf(text, title);
   let tag = titleTag(title);

@@ -1,14 +1,14 @@
 // #!/usr/bin/env node
-// An app's files follow its id. An app's own files are named by the id of its user on mench.com (apps/README.md). When that
-// user is merged into another one (merge.js), the app is that other user from then on, with its id, so its files, and every
+// An app's files follow its id. An app's own files are named by the id of its entity on mench.com (apps/README.md). When that
+// entity is merged into another one (merge.js), the app is that other entity from then on, with its id, so its files, and every
 // place the code names the old number, take the new one. The server says at its start which files are still under an old id:
-// "[apps] the files apps/<was>.* are an app that was merged into user <now>: run  node tools/appid.js <was> <now>".
+// "[apps] the files apps/<was>.* are an app that was merged into entity <now>: run  node tools/appid.js <was> <now>".
 //
 //   node tools/appid.js 7704290 42496 --dry    what it would do: the files it renames and the lines it changes
 //   node tools/appid.js 7704290 42496          does it; then npm test, commit and push
 //
 // It renames apps/<was>.* to apps/<now>.* (with git mv where the folder is a git checkout, so each file keeps its history),
-// writes <now> for every whole <was> in the repository's code, notes and lists (page/order.json, apps/README.md, the
+// writes <now> for every whole <was> in the repository's code, intents and lists (page/order.json, apps/README.md, the
 // tests' stand-ins, the comments), and puts the app's line of apps/README.md where its new number belongs. It refuses when
 // a file of apps/ already carries the new id. It reads nothing from the ledger: which id became which is said by the server.
 // What Mench is, in full: https://mench.com/about
@@ -51,7 +51,7 @@ function plan(was, now) {
   if (!/^\d{1,15}$/.test(was) || !/^\d{1,15}$/.test(now) || was === now) throw new Error('give two different ids: node tools/appid.js <the old id> <the new id>');
   const apps = fs.readdirSync(path.join(ROOT, 'apps')), mine = apps.filter(f => f.startsWith(was + '.')), taken = apps.filter(f => f.startsWith(now + '.'));
   if (!mine.length) throw new Error('no file of apps/ carries the id ' + was);
-  if (taken.length) throw new Error('apps/ already has files under ' + now + ' (' + taken.join(', ') + '): two apps in one user are not joined by this script');
+  if (taken.length) throw new Error('apps/ already has files under ' + now + ' (' + taken.join(', ') + '): two apps in one entity are not joined by this script');
   const renames = mine.map(f => ['apps/' + f, 'apps/' + now + f.slice(was.length)]);
   const edits = [];
   for (const f of files()) { const t = fs.readFileSync(path.join(ROOT, f), 'utf8'), s = swap(t, was, now); if (s.count) edits.push({ file: f, count: s.count }); }
@@ -72,7 +72,7 @@ function run(was, now, dry) {
     if (path.relative(ROOT, at) === path.join('apps', 'README.md')) t = sortIndex(t);
     fs.writeFileSync(at, t);
   }
-  console.log('Done. Now: npm test, then commit ("app ' + was + ' is user ' + now + ' since its merge: its files follow"), fetch, rebase and push.');
+  console.log('Done. Now: npm test, then commit ("app ' + was + ' is entity ' + now + ' since its merge: its files follow"), fetch, rebase and push.');
   return p;
 }
 module.exports = { swap, sortIndex, plan, run };

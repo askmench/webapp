@@ -1,5 +1,5 @@
   /* Test Cases: everything that has to hold for the site and its chain to work, checked as the page opens. The groups and
-     the cases are users on the ledger, each shown under its own name and picture: the cases of Pages, The API and Sites
+     the cases are entities on the ledger, each shown under its own name and picture: the cases of Pages, The API and Sites
      are the ledger's own apps, endpoints and sites. Who reads the cases is the ledger's to say (the app sits under a
      superpower); everyone else is told how many pass. */
   // The last fourteen days, each a square: green where nothing failed, amber where something did, red where ten cases or more did. turns: [[when, how

@@ -14,11 +14,11 @@ const R = (last, moved = last, about = null) => ({ last: String(last), moved: mo
 test('it says which chain was the newest, and tells nothing at the first reading', async () => {
   const w = world([R(100, null)]); assert.strictEqual(await w.read(), '100'); assert.deepStrictEqual(w.told, []); assert.deepStrictEqual(w.asked[0][1], ['9223372036854775807', [44176, 3459270, 14067]]);
 });
-test('a note or a reply moves it, a view does not, and neither tells anything', async () => {
+test('an intent or a reply moves it, a view does not, and neither tells anything', async () => {
   const w = world([R(100), R(105, 103), R(109, null), R(110, 110)]); await w.read(); assert.strictEqual(await w.read(), '103'); assert.strictEqual(await w.read(), '103', 'a view moved it'); assert.strictEqual(await w.read(), '110');
   assert.deepStrictEqual(w.told, []); assert.strictEqual(w.asked[2][1][0], '105', 'the new chains are not those written since the reading before'); assert.ok(make.ASK.includes('c.type <> 1309378'), 'View Post is not left out');
 });
-test('a source written, a link between two made, and one taken back are told', async () => {
+test('an entity written, a link between two made, and one taken back are told', async () => {
   const w = world([R(100), R(110, 110, [[5, null, '@tasks', 5, null], [900, 5, null, null, null], [null, null, null, 900, 7]])]); await w.read(); await w.read();
   assert.deepStrictEqual(w.told, [[[5, null, '@tasks'], [5, null, null], [900, 5, null], [900, 7, null]]]);
 });
@@ -32,7 +32,7 @@ test('the database is asked once a second at the most, at once after a write of 
 test('a type that only says something was seen or run is told to the database, and one more can join them', async () => {
   const w = world([R(100)]); await w.read(); assert.strictEqual(w.p.hush(555), 4); w.p.hush(555); w.p.hush(0); w.p.hush('x'); await w.read(); assert.deepStrictEqual(w.asked[1][1][1], [44176, 3459270, 14067, 555]);
   const social = fs.readFileSync(path.join(__dirname, 'social.js'), 'utf8');
-  for (const [key, id] of [['seenUser', 44176], ['listedUser', 3459270], ['seenApp', 14067]]) assert.ok(new RegExp('\\b' + key + ': ' + id + '\\b').test(social), key + ' is no longer written with type ' + id);
+  for (const [key, id] of [['seenEntity', 44176], ['listedEntity', 3459270], ['seenApp', 14067]]) assert.ok(new RegExp('\\b' + key + ': ' + id + '\\b').test(social), key + ' is no longer written with type ' + id);
 });
 test('a database that does not answer leaves it as it was, and is asked again; before there is one it is not asked', async () => {
   const w = world([R(100), new Error('away'), R(101)]); await w.read(); assert.strictEqual(await w.read(), '100'); assert.strictEqual(await w.read(), '101');

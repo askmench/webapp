@@ -5,7 +5,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
 const key = crypto.randomBytes(32), EMAIL = 3288, PHONE = 4783, site = { id: 1, name: 'Mench', handle: 'MENCH' };
 // one server: every one of them has the site key, and a memory of its own. mail: what it would have emailed
 function server(mail = []) {
-  return { mail, ...require('./4269')({ ACTIVE: 1, ADMINS: new Set(), ANIMALS: 2, DEV: false, EMAIL, GUEST: 3, HOME: { id: 1 }, LEDGER: {}, PHONE, UNTIL_BACK: 4, USER_CHAIN: 5, beat: {}, contactOf: async () => 'ana@example.com',
+  return { mail, ...require('./4269')({ ACTIVE: 1, ADMINS: new Set(), ANIMALS: 2, DEV: false, EMAIL, GUEST: 3, HOME: { id: 1 }, LEDGER: {}, PHONE, UNTIL_BACK: 4, ENTITY_CHAIN: 5, beat: {}, contactOf: async () => 'ana@example.com',
     findMember: async t => (String(t).trim().toLowerCase() === 'ana@example.com' ? { id: 7, field: EMAIL, text: 'ana@example.com' } : null), freeHandle: async () => 'x', ledgerAdmins: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: s => s,
     pool: null, q: async () => [], quiet: String, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, sessionCookie: async id => 'mench_session=' + id, sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, log: () => {} }) };
 }

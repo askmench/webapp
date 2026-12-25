@@ -7,24 +7,24 @@
    and only while somebody reads.
 
    The same question says what the chains written since the last reading are about, where a name or a list may have changed:
-   a source written or renamed, a link between two sources made or taken back. That is told (`changed`) to what the server
-   remembers of the ledger's sources (memory.js), which drops what those chains touch and keeps the rest. A note, a reply, a
+   an entity written or renamed, a link between two entities made or taken back. That is told (`changed`) to what the server
+   remembers of the ledger's entities (memory.js), which drops what those chains touch and keeps the rest. An intent, a reply, a
    view, and a link that only says something was seen or run (SEEN_ONLY, and what hush() adds) change nothing there. */
 const FAR = 20000, MOST = 4000, EVERY = 1000;                // how many new chains are looked at, how many of them are told one by one, and how often the database is asked
-const SEEN_ONLY = [44176, 3459270, 14067], SEEN_NOTE = 1309378;      // View User, a user listed, View App (the ids social.js writes them with), and View Post
+const SEEN_ONLY = [44176, 3459270, 14067], SEEN_INTENT = 1309378;      // View Entity, an entity listed, View App (the ids social.js writes them with), and View Intent
 
-// the one question: the newest chain, the newest since $1 that is more than a view, and what the chains since $1 are about: [a source, null, "@its handle"], or [a source, a source]
+// the one question: the newest chain, the newest since $1 that is more than a view, and what the chains since $1 are about: [an entity, null, "@its handle"], or [an entity, an entity]
 const ASK = `SELECT tip.last,
-    (SELECT c.id FROM mench.chains c WHERE c.id > $1::bigint AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_NOTE} ORDER BY c.id DESC LIMIT 1) AS moved,
-    (SELECT json_agg(json_build_array(n.a, n.b, n.h, n.va, n.vb)) FROM (SELECT c.user_in AS a, c.user_out AS b, CASE WHEN c.user_in IS NOT NULL AND c.user_out IS NULL THEN lower(left(split_part(c.value, E'\\n', 1), 130)) END AS h, v.user_in AS va, v.user_out AS vb
-       FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids AND v.post_in IS NULL AND v.post_out IS NULL AND v.type <> ALL($2::bigint[])
-      WHERE c.id > $1::bigint AND c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[]) AND (c.user_in IS NOT NULL OR v.id IS NOT NULL)
+    (SELECT c.id FROM mench.chains c WHERE c.id > $1::bigint AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_INTENT} ORDER BY c.id DESC LIMIT 1) AS moved,
+    (SELECT json_agg(json_build_array(n.a, n.b, n.h, n.va, n.vb)) FROM (SELECT c.entity_in AS a, c.entity_out AS b, CASE WHEN c.entity_in IS NOT NULL AND c.entity_out IS NULL THEN lower(left(split_part(c.value, E'\\n', 1), 130)) END AS h, v.entity_in AS va, v.entity_out AS vb
+       FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids AND v.intent_in IS NULL AND v.intent_out IS NULL AND v.type <> ALL($2::bigint[])
+      WHERE c.id > $1::bigint AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.type <> ALL($2::bigint[]) AND (c.entity_in IS NOT NULL OR v.id IS NOT NULL)
       ORDER BY c.id LIMIT ${MOST + 1}) n) AS about
   FROM (SELECT id AS last FROM mench.chains ORDER BY id DESC LIMIT 1) tip`;
 
 /* q        asks the database
    on       is there a database to ask? (before it is connected the pulse stays as it is)
-   changed  told what new chains are about: [[source, null, "@handle"], [source, source], ...], or null where that is more than can be told
+   changed  told what new chains are about: [[entity, null, "@handle"], [entity, entity], ...], or null where that is more than can be told
    now      the clock, in milliseconds
    Answers { beat, pulse, hush }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask again at once,
    which is what the server does after a write of its own. */
@@ -47,7 +47,7 @@ module.exports = ({ q, on = () => true, changed = () => {}, now = () => Date.now
     })();
     return beat.busy;
   }
-  // a type of link between two sources that changes no name and no list (the turn of a job): it is not told any more
+  // a type of link between two entities that changes no name and no list (the turn of a job): it is not told any more
   const hush = id => { const n = Number(id) || 0; if (n > 0 && !quiet.includes(n)) quiet.push(n); return quiet.length; };
   return { beat, pulse, hush };
 };

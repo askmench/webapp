@@ -1,35 +1,35 @@
 // @ts-check
-// Terms: the words the site's texts take from sources, so that renaming one source changes every text that says it.
+// Terms: the words the site's texts take from entities, so that renaming one entity changes every text that says it.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* A text of the site never types what a source is called. It says so in braces, and the ledger says the word:
+/* A text of the site never types what an entity is called. It says so in braces, and the ledger says the word:
 
      {space}  {spaces}       one or several, as a word among others: "Nobody else is in this {space}"
      {Spaces}  {AI models}   the same with the capitals the text writes: where a sentence begins, in a title
-     {a space}  {an app}     with its article, since a new word may need the other one ("a note", "an idea")
+     {a space}  {an app}     with its article, since a new word may need the other one ("an intent", "an idea")
      {model}                 the last word of a name of several (AI Models), where a text says it short
      {AI Settings}  {Stripe}  what one app, page, service or company is called: said as the ledger writes it, letter for letter
      {[Publish]}             what a button says, which is a text of its own (words.js), where another text speaks of it
-     {@Skill}                the handle a source goes by today, with its @
+     {@Skill}                the handle an entity goes by today, with its @
 
-   What stands in the braces is how the text reads while the ledger says the same, and wherever it cannot be read. One source is
+   What stands in the braces is how the text reads while the ledger says the same, and wherever it cannot be read. One entity is
    behind every form of a term: @Spaces says one, several, small and capital. So whoever renames it there changes them all, and
    nothing is written on the ledger but that one name. `node tools/words.js --write` puts the braces.
 
-     say(key, nameOf, handleOf)   what a key says today. The two give the name and the handle of a source, by the one it was born with
+     say(key, nameOf, handleOf)   what a key says today. The two give the name and the handle of an entity, by the one it was born with
      fill(text, now)              a text with its keys said: `now` holds those that differ from how the text is written
      plain(text)                  a text as it reads where nothing was renamed
      through(thing, now)          a thing with every text in it filled: what tray.js lays
      keysIn(text)                 the keys of a text
-     bornOf(key)                  the handle the source behind a key was born with, or '' where the code knows no such term
+     bornOf(key)                  the handle the entity behind a key was born with, or '' where the code knows no such term
      swaps(was, now)              every form of a name with what takes its place, for the names people wrote (related.js) */
 
-// A term as the texts write it, one of it, and the handle its source was born with. `last`: that source has a longer name, and the
+// A term as the texts write it, one of it, and the handle its entity was born with. `last`: that entity has a longer name, and the
 // texts say its last word. `bare`: they leave out "AI" where its name ends with it (Genie AI)
 const LAST = /** @param {string} born */ born => ({ born, last: true });
 /** @type {Record<string, string | { born: string, last: boolean }>} */
 const TERMS = {
-  note: 'Post', source: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), chain: 'ideachains', ledger: 'Ledger',
+  intent: 'Post', entity: 'users', space: 'Workspaces', subspace: 'SubTeam', link: LAST('links'), chain: 'ideachains', ledger: 'Ledger',
   handle: LAST('userhandle'), hashtag: LAST('posthashtag'), member: 'Members', administrator: 'Administrators', superpower: 'Superpowers',
   app: 'apps', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
@@ -39,9 +39,9 @@ const TERMS = {
   'multi-unit': 'PMSListingTypeMulti', reimbursement: 'PayrollExpense', adjustment: LAST('PayrollAdjustment'), 'MCP server': 'MCPServer', 'test case': 'TestCases', 'background job': 'BackgroundJobs', widget: LAST('LeftMenuWidgets'),
   vendor: 'Vendors', repository: 'PMSRepositories', 'saved reply': 'SavedReplies', 'PMS task': 'PMSTasks', 'agent skill': 'PMSAgentSkills', complex: 'Complexes', service: 'PMSServices', tool: 'PMSTools', 'home owner': 'HomeOwners', 'team user': 'TeamUsers', 'guest review': 'GuestReviews', 'phone number': 'PhoneNumbers', 'WhatsApp chat': 'PMSWhatsApp', notebook: LAST('AgentNotebooks'), batch: 'Batch', mention: 'Mention', follower: 'Followers', point: 'Points'
 };
-// What one source is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
+// What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
-const NAMES = { 'New Note': 'NewIdea', 'Note Editor': 'IdeaEditor', 'AI Settings': 'AIUsage', 'Genie Skills': 'Skill', 'Mench for Chrome': 'ChromeExtension', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
+const NAMES = { New: 'NewIdea', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Genie Skills': 'Skill', 'Mench for Chrome': 'ChromeExtension', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
   Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', Supplies: 'SupplyOrders', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
   Anthropic: 'Claude', Arena: 'ArenaAI', 'Amazon Web Services': 'AWS', Brave: 'BrowsersBrave' };
 
@@ -61,7 +61,7 @@ const APART = ['voice note', 'reservation note', 'note the answer', 'space betwe
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));
 
 /* ---------- one and several, a and an ---------- */
-// English, for the words no rule gives. Whatever a source is called is said by the rules alone, so a name nobody thought of reads well
+// English, for the words no rule gives. Whatever an entity is called is said by the rules alone, so a name nobody thought of reads well
 const list = (/** @type {string} */ s) => s.split(' '), ACRONYM = /^[A-Z][A-Z0-9]+$/;
 const ODD = { people: 'person', children: 'child', men: 'man', women: 'woman', feet: 'foot' }, ODD1 = Object.fromEntries(Object.entries(ODD).map(([a, b]) => [b, a]));
 const SAME = new Set(list('news series species data media staff lens canvas atlas')), ONE_IN_S = list('status bus virus bonus campus focus census chorus'), IES = new Set(list('movies cookies zombies rookies selfies')), CHES = new Set(list('caches niches aches headaches quiches'));
@@ -80,7 +80,7 @@ const many = w => { const low = w.toLowerCase();
   if (isMany(w) || SAME.has(low)) return w;
   if (/[^aeiou]y$/.test(low) && !ACRONYM.test(w)) return w.slice(0, -1) + 'ies';
   return w + (!ACRONYM.test(w) && ends(low, ['s', 'sh', 'ch', 'x', 'z']) ? 'es' : 's'); };
-// ("an hour", "a user", "a one-off"; and capitals are read letter by letter: "an API", "a URL")
+// ("an hour", "an entity", "a one-off"; and capitals are read letter by letter: "an API", "a URL")
 const SILENT = list('hour honest honor honour heir'), HARD = list('uni use usu uti ura uk eu ew one once');
 /** @param {string} w what comes after it */
 const article = w => { const low = w.toLowerCase(), starts = (/** @type {string[]} */ of) => of.some(x => low.startsWith(x));
@@ -90,7 +90,7 @@ const article = w => { const low = w.toLowerCase(), starts = (/** @type {string[
 const lastWord = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1), oneOf = (/** @type {string} */ s) => s.slice(0, s.lastIndexOf(' ') + 1) + one(lastWord(s));
 const LOW = new Map(Object.entries(TERMS).map(([k, v]) => [k.toLowerCase(), typeof v === 'string' ? { born: v, last: false } : v]));
 /**
- * the source behind what stands in the braces, without its article: a term by any of its forms, else a name of its own
+ * the entity behind what stands in the braces, without its article: a term by any of its forms, else a name of its own
  * @param {string} said @returns {{ born: string, last?: boolean, bare?: boolean, own?: boolean, handle?: boolean } | null}
  */
 function find(said) {
@@ -133,7 +133,7 @@ const through = (x, now = {}) => typeof x === 'string' ? fill(x, now) : Array.is
 const bornOf = (/** @type {string} */ key) => (find(parts(key).said) || { born: '' }).born;
 
 /* Every form of a name beside the same form of another, longest first: [["AI Models", "Assistants"], ["AI models", "assistants"], …]
-   with `an` where the word is said with its article. What people wrote (a name, a description, a note) is offered in the new words by these. */
+   with `an` where the word is said with its article. What people wrote (a name, a description, an intent) is offered in the new words by these. */
 /** @param {string} was @param {string} now @returns {[string, string][]} */
 function swaps(was, now) {
   const pair = (/** @type {string} */ a, /** @type {string} */ b) => { const x = lastWord(a), y = lastWord(b), headA = a.slice(0, a.length - x.length), headB = b.slice(0, b.length - y.length); return [[headA + many(x), headB + many(y)], [headA + one(x), headB + one(y)]]; };

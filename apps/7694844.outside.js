@@ -1,7 +1,7 @@
 // App 7694844 on mench.com: Share Results (@ShareResults), a copy outside Mench: by a link, as a Word file, or printed.
 // What Mench is, in full: https://mench.com/about
 //
-// A copy a member shared is a note like any other. Somebody with no account reads it by its link:
+// A copy a member shared is an intent like any other. Somebody with no account reads it by its link:
 //
 //   @SharedLink   a hidden type of link, from the member at the copy. While it stands, /shared/<its number>-<a signature> shows
 //                 the copy, as it stands at that moment, to whoever has that address. The signature is made from the site key,
@@ -13,7 +13,7 @@
 // every language where this server has none: the page is laid out for paper, and the button opens the browser's own window.
 'use strict';
 const crypto = require('crypto');
-const Sx = require('../say');                                  // what the server says in its own words: each text a source on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const lib = require('./7663199.browser.js');
 const { outer } = require('./7663199');
 
@@ -22,7 +22,7 @@ const TOKEN = /^([a-z0-9]{1,13})-([A-Za-z0-9_-]{22})$/;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RTL = /^[^\p{L}]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;      // a text whose first letter is written from right to left
 
-/* ---------- the photos, videos and voice notes a note shows ---------- */
+/* ---------- the photos, videos and voice notes an intent shows ---------- */
 // A line that shows one stands as a mark of its own while a text is worked on, with the words beside it: it is neither cut off an answer's foot nor taken for a reference
 const MARK = /^\ue000(\d+)\ue001(.*)$/, mark = f => '\ue000' + N(f.id) + '\ue001';
 // { text, left }: a text with its files marked where they stand, and the files it names inside a sentence. files: Map(handle, small → { id, … })
@@ -41,7 +41,7 @@ function sizeOf(b) {
   return null;
 }
 
-/* ---------- a note's words, laid out ---------- */
+/* ---------- an intent's words, laid out ---------- */
 // One line as runs: [{ text, bold, italic, code, href }]
 const MARKS = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]*[^\s<>"')\].,;:!?])|(?<![\w*])\*([^*\s][^*\n]*)\*(?![\w*])/g;
 function runsOf(line) {
@@ -150,17 +150,17 @@ module.exports = ({ q, sign, type }) => {
     const m = TOKEN.exec(String(token || '')), id = m ? parseInt(m[1], 36) : 0; if (!m || !Number.isSafeInteger(id) || id.toString(36) !== m[1]) return 0;
     return crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(await seal(id))) ? id : 0;
   }
-  // the copy an address opens, while its link stands and the copy is its member's still: { post, by, since }, or null
+  // the copy an address opens, while its link stands and the copy is its member's still: { intent, by, since }, or null
   async function open(token) {
     const id = await linkOf(token), t = id ? await type() : 0; if (!t) return null;
-    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links l JOIN mench.posts p ON p.id = l.post_out JOIN mench.users u ON u.id = p.creator JOIN mench.chains c ON c.id = l.id
-      WHERE l.id = $1 AND l.type = $2 AND l.user_in = l.creator AND l.creator = p.creator AND p.body IS NOT NULL`, [id, t]);
-    return r ? { post: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
+    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator JOIN mench.chains c ON c.id = l.id
+      WHERE l.id = $1 AND l.type = $2 AND l.entity_in = l.creator AND l.creator = p.creator AND p.body IS NOT NULL`, [id, t]);
+    return r ? { intent: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
   }
   // the links that stand at these copies: Map(copy → its address' last part)
-  async function standing(me, posts) {
-    const t = await type(), out = new Map(); if (!t || !posts.length) return out;
-    for (const r of await q(`SELECT id, post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $2 AND post_out = ANY($3::bigint[]) ORDER BY id`, [t, me.id, posts])) out.set(N(r.post_out), { id: N(r.id), token: await tokenOf(r.id) });
+  async function standing(me, intents) {
+    const t = await type(), out = new Map(); if (!t || !intents.length) return out;
+    for (const r of await q(`SELECT id, intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND intent_out = ANY($3::bigint[]) ORDER BY id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
     return out;
   }
   return { open, tokenOf, standing };

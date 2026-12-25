@@ -16,11 +16,11 @@
      any       a list of { messages: [{ role, content }] }, the shape most tools write
 
    Every conversation comes out the same: { id, title, at, updated, model, messages: [{ r: 'u' | 'a', t, at }] }, times in
-   milliseconds, and no message longer than a post holds. */
+   milliseconds, and no message longer than an intent holds. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.MenchData = make(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const MAX_PIECE = 12000;                                  // the most characters of a message one post holds: a longer one goes on in the next post
-  const MAX_TURNS = 400;                                    // the most posts one conversation leads to: a longer one goes on as a further part
+  const MAX_PIECE = 12000;                                  // the most characters of a message one intent holds: a longer one goes on in the next intent
+  const MAX_TURNS = 400;                                    // the most intents one conversation leads to: a longer one goes on as a further part
   const KEYS = ['conversations', 'chats', 'threads'];       // where a file that is one object keeps its list
 
   /* ---------- a .zip, opened where it lies ---------- */
@@ -139,7 +139,7 @@
     return { items, bad, key: found, list: el >= 0 };
   }
 
-  /* ---------- words: tidied, and never longer than a post holds ---------- */
+  /* ---------- words: tidied, and never longer than an intent holds ---------- */
   const when = v => {                                        // a time, however it was written, as milliseconds; 0 for none
     if (v === null || v === undefined || v === '') return 0;
     if (typeof v === 'number') return !isFinite(v) || v <= 0 ? 0 : v > 1e11 ? Math.round(v) : Math.round(v * 1000);
@@ -281,7 +281,7 @@
     : typeof x.title === 'string' && x.time && (x.header || x.products) ? 'gemini' : Array.isArray(x.messages) ? 'other' : '';
   const READ = { chatgpt: fromChatGPT, claude: fromClaude, grok: fromGrok, other: fromAny };
 
-  // A conversation as it is brought in: every message cut to what a post holds, and a long one as parts of MAX_TURNS posts,
+  // A conversation as it is brought in: every message cut to what an intent holds, and a long one as parts of MAX_TURNS intents,
   // each a conversation of its own with the same name and a number: [{ ...conv, id, part, messages }]. The cut is the same
   // every time, so a conversation that has grown since it was brought in is continued where it stood.
   function parts(conv) {
@@ -319,7 +319,7 @@
   //   on.conv(part, whole)      one part of a conversation (see parts); `whole` says how many parts it has
   //   on.project({ id, name, about, instructions, docs: [{ name, text }] })
   //   on.memory(text, where)    what the service remembered, in its own words
-  // Answers { provider, conversations, messages, first, last, unread, bad, notes: { about, instructions, memory } }.
+  // Answers { provider, conversations, messages, first, last, unread, bad, intents: { about, instructions, memory } }.
   async function scan(opened, on, opt) {
     const out = { provider: '', conversations: 0, messages: 0, first: 0, last: 0, unread: 0, bad: 0, notes: {} }, seen = {}, days = [];
     const note = (k, text, at) => { if (text && (!out.notes[k] || at >= out.notes[k].at)) out.notes[k] = { text, at }; };

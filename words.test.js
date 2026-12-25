@@ -13,14 +13,14 @@ test('a text has one handle, made from the text alone', () => {
   assert.strictEqual(words.handleOf('  Open   the\nchat '), 'SayOpenTheChat', 'spaces and line breaks do not make another text');
   const marked = ['send', 'Open The Chat', 'Open the chat.', 'Open the chat {}', 'Open <b>the</b> chat', 'Step 2'].map(words.handleOf);
   for (const h of marked) assert.ok(/^Say[A-Za-z0-9]*\d[0-9a-z]{3}$/.test(h), h + ' carries a mark that begins with a digit');
-  assert.strictEqual(new Set(marked).size, marked.length, 'texts with the same words in them are different users');
+  assert.strictEqual(new Set(marked).size, marked.length, 'texts with the same words in them are different entities');
   assert.ok(!marked.includes('SayOpenTheChat') && !marked.includes('SaySend'));
   const long = words.handleOf('word '.repeat(80));
   assert.ok(long.length <= 55 && /^[A-Za-z0-9]+$/.test(long), 'a handle is letters and digits, 55 at most: ' + long.length);
   assert.strictEqual(words.handleOf('Saved {} items'), words.handleOf('Saved {} items'));
 });
 
-test('the calls in a source are found, checked and put right', () => {
+test('the calls in an entity are found, checked and put right', () => {
   const src = `a = Hx('SaySend', "Send") + Tx('', "Saved {} items", n) + \`\${Mx('SayWrong', "Press <b>Save</b>, then \\"go\\".")}\` + Hx(x, "not a call of ours")`;
   const found = words.calls(src);
   assert.deepStrictEqual(found.map(c => [c.fn, c.handle, c.text]), [['Hx', 'SaySend', 'Send'], ['Tx', '', 'Saved {} items'], ['Mx', 'SayWrong', 'Press <b>Save</b>, then "go".']]);
@@ -30,7 +30,7 @@ test('the calls in a source are found, checked and put right', () => {
   assert.ok(fixed.includes("Tx('" + words.handleOf('Saved {} items') + "', \"Saved {} items\", n)"));
 });
 
-test('every text of the page names the user its text makes', () => {
+test('every text of the page names the entity its text makes', () => {
   const bad = words.wrong(page);
   assert.strictEqual(bad.length, 0, bad.length + ' texts of the page were edited by hand, or written with no handle yet: run `node tools/words.js --fix`. The first: ' + (bad[0] ? JSON.stringify(bad[0].text.slice(0, 80)) : ''));
   assert.ok(words.calls(page).length > 1000, 'the page writes its texts through Tx, Hx and Mx');
@@ -53,15 +53,15 @@ test('what the ledger is asked to hold: @Words, a list for each part of the site
     assert.strictEqual(w.handle, words.handleOf(w.text));
     assert.ok(!w.bio || (words.oneLine(w.text).length > words.NAME_MAX && w.bio === words.oneLine(w.text) && w.name.endsWith('…')), 'a text too long for a name keeps its whole self in the description');
   }
-  // the same texts in a second source are the same users, not new ones
+  // the same texts in a second entity are the same entities, not new ones
   assert.strictEqual(words.want([{ file: 'web/app.js', src: page }, { file: 'web/other.js', src: page }]).words.length, want.words.length);
 });
 
-test('what a text says today: null until its user is renamed', () => {
+test('what a text says today: null until its entity is renamed', () => {
   const w = { text: 'Open the  chat' };
   assert.strictEqual(words.saidNow(w, { name: 'Open the chat', bio: '' }), null);
-  assert.strictEqual(words.saidNow(w, { name: 'Open this chat', bio: 'a note' }), 'Open this chat');
-  assert.strictEqual(words.saidNow(w, { name: '', bio: '' }), null, 'a user with no name says what the source says');
+  assert.strictEqual(words.saidNow(w, { name: 'Open this chat', bio: 'an intent' }), 'Open this chat');
+  assert.strictEqual(words.saidNow(w, { name: '', bio: '' }), null, 'an entity with no name says what the entity says');
   const long = { text: 'x '.repeat(200) + 'end' }, born = words.oneLine(long.text);
   assert.strictEqual(words.saidNow(long, { name: born.slice(0, 232) + '…', bio: born }), null);
   assert.strictEqual(words.saidNow(long, { name: 'renamed', bio: born }), null, 'a long text lives in the description: its name is only its beginning');
@@ -69,15 +69,15 @@ test('what a text says today: null until its user is renamed', () => {
 });
 
 test('the part of the page a text is written in', () => {
-  const src = '  /* ---------- tasks: the app @tasks ----------\n     more */\nA\n  /* ---------- views ---------- */\n  const views = {\n    async home() {\nB\n    },\n    post(tag) {\nC\n  };\nD\n';
+  const src = '  /* ---------- tasks: the app @tasks ----------\n     more */\nA\n  /* ---------- views ---------- */\n  const views = {\n    async home() {\nB\n    },\n    intent(tag) {\nC\n  };\nD\n';
   const partOf = words.parts(src);
-  assert.deepStrictEqual(['A', 'B', 'C', 'D'].map(x => partOf(src.indexOf('\n' + x + '\n') + 1)), ['tasks', 'the page home', 'the page post', 'views']);
+  assert.deepStrictEqual(['A', 'B', 'C', 'D'].map(x => partOf(src.indexOf('\n' + x + '\n') + 1)), ['tasks', 'the page home', 'the page intent', 'views']);
 });
 
 // the three functions the page shows its texts through, taken from the page itself
 const from = page.indexOf('  const SAID = new Map();'), to = page.indexOf('  const H = handle');
 const make = new Function('LEDGER', 'window', page.slice(from, to) + '\nreturn { Tx, Hx, Mx, SAID };');
-test('the page shows a text as the source has it, until the ledger renames it', () => {
+test('the page shows a text as the code has it, until the ledger renames it', () => {
   assert.ok(from > 0 && to > from, 'the page defines Tx, Hx and Mx');
   let f = make({ said: {} }, {});
   assert.strictEqual(f.Tx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');
@@ -106,14 +106,14 @@ test('no text of the page is written bare', () => {
 
 // ---- what the server says in its own words (say.js)
 const Sx = require('./say'), sources = words.sources(__dirname), server = sources.filter(s => s.server);
-test('the server says a text as the source has it, until the ledger renames it', () => {
+test('the server says a text as the code has it, until the ledger renames it', () => {
   Sx.told({});
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');
   assert.strictEqual(Sx('SayA', 'No value here'), 'No value here');
   assert.strictEqual(Sx('SayA', 'One {} two {} three', 1), 'One 1 two  three', 'a value that is missing leaves its place empty');
   Sx.told({ SayA: 'Kept: {} / {}', SayB: '', SayC: 7 });
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Kept: 3 / 0', 'a renamed text is said, its values where its new name puts them');
-  assert.strictEqual(Sx('SayB', 'Still this'), 'Still this', 'a user with no name says what the source says');
+  assert.strictEqual(Sx('SayB', 'Still this'), 'Still this', 'an entity with no name says what the entity says');
   assert.strictEqual(Sx('SayC', 'And this'), 'And this', 'only words are taken from the ledger');
   assert.strictEqual(Sx.changed(), 1);
   Sx.told({ SayA: 'Fewer places' });
@@ -129,7 +129,7 @@ test('a text that must carry a code is never said without it', () => {
   Sx.told({});
 });
 
-test('every text of the server names the user its text makes, and is read when it is said', () => {
+test('every text of the server names the entity its text makes, and is read when it is said', () => {
   let calls = 0;
   for (const { file, src } of server) {
     const found = words.calls(src), bad = words.wrong(src);
@@ -148,8 +148,8 @@ test('the texts of the server are listed under what the server answers, by subje
   assert.strictEqual(new Set(handles).size, handles.length, 'no handle twice, across the page and the server');
   for (const l of want.lists) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(l.handle), l.handle + ' is a handle the ledger takes');
   assert.ok(lists.has('WordsWhatTheServerAnswers') && lists.has('WordsWhatTheServerAnswersAboutTasks') && lists.has('WordsWhatTheServerAnswersAboutConnectors') && lists.has('WordsWhatTheServerAnswersAboutTestCases'));
-  assert.strictEqual(words.serverPart('apps/3904545.js'), words.serverPart('apps/43017.js'), 'the sources of one app are one list');
-  // a text the page and the server both write is one user, listed where it is written first
+  assert.strictEqual(words.serverPart('apps/3904545.js'), words.serverPart('apps/43017.js'), 'the entities of one app are one list');
+  // a text the page and the server both write is one entity, listed where it is written first
   const both = words.want([{ file: 'web/app.js', src: `Tx('SaySignInFirst', "Sign in first")` }, { file: 'apps/3897375.js', src: `Sx('SaySignInFirst', "Sign in first")` }]);
   assert.strictEqual(both.words.length, 1); assert.ok(!/Server/.test(both.words[0].under[0][0]));
 });
@@ -166,7 +166,7 @@ test('no refusal of the server is written bare, and none is read before it is sa
   }
 });
 
-// What a text says of something else, it says by that thing's own source: a company, an app, and a button, which is a text of the site
+// What a text says of something else, it says by that thing's own entity: a company, an app, and a button, which is a text of the site
 test('a button a text speaks of is there by those words, and the tool puts in braces what a text calls a thing or a company', () => {
   const all = words.want(sources).words, has = new Set(all.map(w => w.handle));
   for (const w of all) for (const k of terms.keysIn(w.text)) if (k[0] === '[') assert.ok(has.has(terms.bornOf(k)), '"' + w.text.slice(0, 80) + '" speaks of a button no text of the site is on: ' + k);
@@ -178,15 +178,17 @@ test('a button a text speaks of is there by those words, and the tool puts in br
   assert.deepStrictEqual([edits.map(x => x.text), report.skipped], [['sent {} changes', 'A report', 'kept {} things'], []]);
 });
 
-// The words Mench uses: a source, a note, a space, an AI model. What is let through is another company's own word (Amazon's IAM
+// The words Mench uses: an entity, an intent, a space, an AI model. What is let through is another company's own word (Amazon's IAM
 // user, a project in Google Cloud, the documents of a project in Claude), a login's user name, a name of the API, in `quotes` like these,
-// and a team that is one: who works for a host, and the AI models that share a note out (AI Team).
-test('no text of the site, and nothing laid for the ledger, says user, post, project, workspace, team, task group or AI app', () => {
-  const OLD = /(?<!`)\b(users?|posts?|posted|posting|projects?|workspaces?|(?:sub)?teams?|task groups?|AI apps?)\b/i, tray = require('./tray');
-  const THEIRS = /user name|fa-user|\bIAM\b|s3:|system user|takes POST|Cleaning Task Group|Google Cloud|as "user"|^Team User$|your team's own|your team, vendors|^The guests, team, owners|^(?:Reading your team|Your team is still being read)|of the team's work on|(?:the|of the) team's \{\} parts|which team this key opens|every team you belong to\. Connecting|Enterprise team cannot|your projects' documents|^project documents$|people and projects I mention/i;
-  const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, terms.plain(c.text)])), ...[...tray.sources.map(s => s.name + '. ' + (s.bio || '')), ...tray.changes.map(c => c.now), ...[...tray.skills, ...tray.notes].map(n => n.title + '. ' + (n.when || '') + ' ' + n.words)].map(t => ['tray.js', terms.plain(t)])];
-  for (const t of [...tray.sources.map(s => s.bio || ''), ...tray.changes.filter(c => terms.bornOf(c.now) !== c.handle).map(c => c.now)]) assert.strictEqual(require('./tools/words.js').mark(t, true), t, 'tray.js: a term stands in braces in what is laid for the ledger');
-  for (const [file, text] of says) assert.ok(!OLD.test(text) || THEIRS.test(text), file + ' says "' + (OLD.exec(text) || [])[0] + '": a user is a source (a member, where it is a person who signs in), a post a note, a project, a workspace or a team a space, an AI app an AI model. The text: ' + text.slice(0, 120));
+// a team that is one: who works for a host, and the AI models that share an intent out (AI Team), and a note that is none of ours: a voice note,
+// the notes a listing, a payroll or a cleaning keeps, and the open source everybody means by it.
+test('no text of the site, and nothing laid for the ledger, says user, post, note, source, project, workspace, team, task group or AI app', () => {
+  const OLD = /(?<!`)\b(users?|posts?|posted|posting|notes?|sources?|projects?|workspaces?|(?:sub)?teams?|task groups?|AI apps?)\b/i, tray = require('./tray');
+  const THEIRS = /user name|fa-user|\bIAM\b|s3:|system user|takes POST|Cleaning Task Group|Google Cloud|^Team User$|your team's own|your team, vendors|^The guests, team, owners|^(?:Reading your team|Your team is still being read)|of the team's work on|(?:the|of the) team's \{\} parts|which team this key opens|every team you belong to\. Connecting|Enterprise team cannot|your projects' documents|^project documents$|people and projects I mention|voice note|open[- ]source|\bsource code\b|\bNote the answer on this/i;
+  const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, terms.plain(c.text)])), ...[...tray.entities.map(s => s.name + '. ' + (s.bio || '')), ...tray.changes.map(c => c.now), ...[...tray.skills, ...tray.intents].map(n => n.title + '. ' + (n.when || '') + ' ' + n.words)].map(t => ['tray.js', terms.plain(t)])];
+  for (const t of [...tray.entities.map(s => s.bio || ''), ...tray.changes.filter(c => terms.bornOf(c.now) !== c.handle).map(c => c.now)]) assert.strictEqual(require('./tools/words.js').mark(t, true), t, 'tray.js: a term stands in braces in what is laid for the ledger');
+  const said = [...new Set(says.filter(([, text]) => OLD.test(text) && !THEIRS.test(text)).map(([file, text]) => file + ' says "' + OLD.exec(text)[0] + '": ' + text.slice(0, 140)))];
+  assert.deepStrictEqual(said, [], 'a user and a source are an entity (a member, where it is a person who signs in), a post and a note an intent, a project, a workspace and a team a space, an AI app an AI model');
 });
 
 console.log(process.exitCode ? 'words: some tests failed' : 'words: ' + passed + ' tests passed');

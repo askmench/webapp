@@ -1,14 +1,14 @@
-  // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before. An intent's author always reads it.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
-    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this {note}, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
-      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEverySourceThisNo57zu', "Locked: only people placed under every {source} this {note} names with :@, {} among them, can read it, with its author.", ref),
-      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisNot61td', "Locked against {}: nobody placed under {} can read this {note}.", who, ref),
-      '.@': Tx('SayLockedNobodyPlacedUnderAllTheSourcesThisNote05nb', "Locked: nobody placed under all the {sources} this {note} names with .@, {} among them, can read it.", ref),
-      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn8l3n', "Locked to readers of {}: only people who have viewed {}, or another {note} named with ;#, can read this {note}, with its author.", ref, ref),
-      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryNoteNamedW2w6n', "Locked: only people who have viewed every {note} named with :#, {} among them, can read this {note}, with its author.", ref),
-      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR8ps3', "Locked against readers of {}: nobody who has viewed {} can read this {note}.", ref, ref),
-      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheNotesNamedWith9zqz', "Locked: nobody who has viewed all the {notes} named with .#, {} among them, can read this {note}.", ref) };
+    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisW3pmm', "Locked to {}: only {}, and anyone placed under {}, can read this, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
+      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn9x2e', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, can read it, with its author.", ref),
+      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
+      '.@': Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
+      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0o0p', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, can read this, with its author.", ref, ref),
+      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName8rss', "Locked: only people who have viewed every {intent} named with :#, {} among them, can read this, with its author.", ref),
+      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
+      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
     return say[mark] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
@@ -24,26 +24,26 @@
     bub.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px'; bub.style.top = (r.bottom + 6) + 'px';
   }, true);
   window.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { passive: true });
-  // Every reference to a user or a post, in a line already escaped, drawn as a link in the colour of references: in a
-  // post's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
+  // Every reference to an entity or an intent, in a line already escaped, drawn as a link in the colour of references: in an
+  // intent's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
-  // at: the post these words are of. A plain reference to an app that opens on a post leads to that app with this post in
-  // it: where each app opens with a post is the ledger's (appsOnPost in server.js). A pointer resting on it still shows the
-  // app's user.
-  const appOnPost = (name, at) => { const to = at && (LEDGER.appsOnPost || {})[String(name).toLowerCase()]; return to ? to.replace('{post}', encodeURIComponent(at)) : ''; };
+  // at: the intent these words are of. A plain reference to an app that opens on an intent leads to that app with this intent in
+  // it: where each app opens with an intent is the ledger's (appsOnIntent in server.js). A pointer resting on it still shows the
+  // app's entity.
+  const appOnIntent = (name, at) => { const to = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; return to ? to.replace('{intent}', encodeURIComponent(at)) : ''; };
   const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
-    const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how
-    const app = sign === '@' && !prefix ? appOnPost(name, at) : '';
+    const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the intent: a lock beside it says how
+    const app = sign === '@' && !prefix ? appOnIntent(name, at) : '';
     if (app) return lead + '<a class="at ref appref" href="' + esc(app) + '" data-glance="@' + name + '">' + sign + name + '</a>' + tail;
     return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
   });
-  // A post's title as it is shown: its references drawn as they are in its words
+  // An intent's title as it is shown: its references drawn as they are in its words
   const titleOf = p => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
     const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
-  // Where a long post is cut for its preview: never inside a reference to a user or a post, nor inside an address. The cut moves
+  // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.
   function shortOf(text, most) {
@@ -60,15 +60,15 @@
     for (const [from, to] of spans) if (at > from && at < to) at = from;          // (never back inside one)
     return { text: t.slice(0, at).trimEnd() + '…', cut: true };
   }
-  /* The words of a note as a page shows them: whole, or a preview cut cleanly with Show more under it, which puts the whole of
-     it in place of the preview without going into the note. The notes inside it stand where its words name them; a line that
+  /* The words of an intent as a page shows them: whole, or a preview cut cleanly with Show more under it, which puts the whole of
+     it in place of the preview without going into the intent. The intents inside it stand where its words name them; a line that
      is one of them alone does not count in the length of its words, and shows under a preview all the same.
-       p       the note                              most    how much of its words, in characters
-       keep    no line is left out to be shown otherwise (a reply above a note shows no quotes and no polls)
-       each    how much of a note inside it that is open is shown before Show more, and of the ones inside those
-       trail   the notes this one stands in, so none is ever shown inside itself
-       said    the lines the note it stands in says of itself (@ToDo, who asked an AI): not said again in each note inside it
-       pick    what a press on Choose does, where the notes inside are what a question offers (apps/5736771.page.js) */
+       p       the intent                              most    how much of its words, in characters
+       keep    no line is left out to be shown otherwise (a reply above an intent shows no quotes and no polls)
+       each    how much of an intent inside it that is open is shown before Show more, and of the ones inside those
+       trail   the intents this one stands in, so none is ever shown inside itself
+       said    the lines the intent it stands in says of itself (@ToDo, who asked an AI): not said again in each intent inside it
+       pick    what a press on Choose does, where the intents inside are what a question offers (apps/5736771.page.js) */
   const EMB_CARD = 280, EMB_PAGE = 1500, bodies = new Map(); let bodyNo = 0;
   const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
@@ -94,14 +94,14 @@
     e.preventDefault(); e.stopPropagation();
     const of = bodyAt(b); if (of) { of.whole = true; bodyAgain(b); }
   }, true);
-  /* The notes inside a note. Which of them show, and how open, comes with the note (inside.js on the server): p.opens is
+  /* The intents inside an intent. Which of them show, and how open, comes with the intent (inside.js on the server): p.opens is
      'open', 'closed' or 'steps'.
        open      under the line that references it, indented: its title, its words, its photos, and what it leads on to
-       closed    one line, its title. A press opens it where it stands, and reads it then; the notes inside it are lines in
+       closed    one line, its title. A press opens it where it stands, and reads it then; the intents inside it are lines in
                  turn, so a reader goes as deep as they like and never leaves the page
        steps     a walk that is not begun says how many steps it has. Its writer can open them
      What a reader opened or closed stays so while the page is open, in that view of it; nothing is written. */
-  const embGot = new Map(), embNow = new Map(), embAll = new Map(), embTouched = new Set();      // the words of the notes read so far; whether each stands open in the view it is in; the notes whose reader asked for the rest of theirs, and those whose reader opened or closed one
+  const embGot = new Map(), embNow = new Map(), embAll = new Map(), embTouched = new Set();      // the words of the intents read so far; whether each stands open in the view it is in; the intents whose reader asked for the rest of theirs, and those whose reader opened or closed one
   const embKeep = (tag, c) => kept(embGot, String(tag).toLowerCase(), { c, at: Date.now() }, 800);
   const embKey = (at, tag) => location.pathname + ' ' + at + '>' + String(tag).toLowerCase();
   const embStands = (key, first) => embNow.has(key) ? embNow.get(key) : kept(embNow, key, first, 6000);
@@ -109,13 +109,13 @@
   const embedsOf = b => { const all = b.p && b.p.more && embAll.get(location.pathname + ' ' + String(b.p.hashtag).toLowerCase()); if (all) { b.p.embeds = all; b.p.more = 0; }
     return b.p && b.p.opens && ((b.p.embeds || []).length || b.p.steps) ? { p: b.p, how: b.p.opens, each: b.each, pick: b.pick, at: String(b.p.hashtag || '').toLowerCase(), by: b.p.author ? b.p.author.id : 0,
     says: new Set(String(b.p.text || '').split('\n').map(l => l.trim().toLowerCase()).filter(l => /^@[a-z0-9]/.test(l))), trail: [...b.trail, String(b.p.hashtag || '').toLowerCase()], map: new Map((b.p.embeds || []).map(e => [String(e.hashtag).toLowerCase(), e])) } : null; };
-  // the lines of a note's words that are one note inside it alone, and the words without them. One that is not among those
+  // the lines of an intent's words that are one intent inside it alone, and the words without them. One that is not among those
   // sent (past the first few of a card) is only counted, under them
   const embName = line => { const m = /^#([A-Za-z0-9][A-Za-z0-9._]{0,130}?)[._]*(?:\s|$)/.exec(line.trim()); return m ? m[1].toLowerCase() : ''; };
   const embAlone = (line, E) => { const k = embName(line); return !!k && (E.map.has(k) || E.p.more > 0); };
   const embLines = (text, E) => { const all = String(text || '').split('\n'); return { words: all.filter(l => !embAlone(l, E)).join('\n').replace(/\n{3,}/g, '\n\n').trimEnd(), lines: all.filter(l => embAlone(l, E)).join('\n') }; };
-  // the notes a line references that are shown inside: each once in a note, where it is first referenced, and only a plain #
-  // (no mark): the reference that leads on to it. One this note itself stands in stays a link
+  // the intents a line references that are shown inside: each once in an intent, where it is first referenced, and only a plain #
+  // (no mark): the reference that leads on to it. One this intent itself stands in stays a link
   const embedsIn = (line, real, E, shown) => { const out = [];
     for (const m of line.matchAll(/(^|[\s(\[{"'])#([A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) {
       const name = m[2].replace(/[._]+$/, ''), k = name.toLowerCase(), e = E.map.get(k);
@@ -147,17 +147,17 @@
     const open = embStands(key, false);
     return '<div class="emb steps' + (open ? '' : ' shut') + '" data-emb="' + esc(key) + '"><div class="embh">' + embTurn(E.p.hashtag, !open, open ? Tx('SayHideItsSteps', "Hide its {steps}") : Tx('SayShowItsSteps', "Show its {steps}")) + '<p class="embl"><span class="embn">' + say + '</span></p></div>' + (open ? '<div class="embb">' + [...E.map.values()].map(e => embedBlock(e, '', { ...E, how: 'closed' })).join('') + '</div>' : '') + '</div>';
   }
-  /* Expand all and Minimize all: one light gray line above the first note inside a note that holds two or more, there once its
+  /* Expand all and Minimize all: one light gray line above the first intent inside an intent that holds two or more, there once its
      reader has opened or closed one of them. The one that would change nothing is dimmed. */
-  const embAllBar = (E, tags) => { if (E.trail.length > 1 || !embTouched.has(location.pathname + ' ' + E.at)) return '';      // (for the note itself: one inside it has none of its own)
+  const embAllBar = (E, tags) => { if (E.trail.length > 1 || !embTouched.has(location.pathname + ' ' + E.at)) return '';      // (for the intent itself: one inside it has none of its own)
     const open = [...tags].filter(t => embStands(embKey(E.at, t), E.how === 'open')).length, all = open === tags.size && !E.p.more;
     return '<div class="emball"><button type="button" data-emball="open"' + (all ? ' disabled' : '') + '>' + icon('chevron-down') + '<span>' + Hx('SayExpandAll', "Expand all") + '</span></button>'
       + '<button type="button" data-emball="shut"' + (open ? '' : ' disabled') + '>' + icon('chevron-up') + '<span>' + Hx('SayMinimizeAll', "Minimize all") + '</span></button></div>'; };
-  // One note read, to be opened where it stands; with `all`, every note inside it with its words
-  const embRead = async (tag, all) => { const r = await get('/api/post/' + encodeURIComponent(tag) + '?inside=' + (all ? 'all' : 'lines')).catch(() => null); return r && r.card ? r.card : null; };
+  // One intent read, to be opened where it stands; with `all`, every intent inside it with its words
+  const embRead = async (tag, all) => { const r = await get('/api/intent/' + encodeURIComponent(tag) + '?inside=' + (all ? 'all' : 'lines')).catch(() => null); return r && r.card ? r.card : null; };
   document.addEventListener('click', async e => {
     const at = e.target.closest('[data-embt], [data-embs], [data-embmore], [data-emball], .emb:not(.bare) > .embh'); if (!at || (at.matches('.embh') && e.target.closest('a, button'))) return;
-    e.preventDefault(); e.stopPropagation();                // a press here is not a press on the note around it
+    e.preventDefault(); e.stopPropagation();                // a press here is not a press on the intent around it
     const of = bodyAt(at); if (!of) return; const p = of.p, tag = String(p.hashtag).toLowerCase(), view = location.pathname;
     const missed = () => toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")), here = () => location.pathname === view && document.contains(at);
     if (at.matches('[data-embmore], [data-emball]')) {
@@ -175,12 +175,12 @@
     const head = document.querySelector('.head'), least = head ? head.offsetHeight + 8 : 8, to = up < least && !shut ? least : up;      // what was pressed stays where it was; closed from far below its top, its line comes into view
     window.scrollBy(0, now.getBoundingClientRect().top - to); if (!e.detail) now.querySelector('[data-embt]').focus({ preventScroll: true });
   }, true);
-  // A post's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
-  // (a pointer resting on it shows that user or post). A line that references a photo or video is that photo or video,
+  // An intent's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
+  // (a pointer resting on it shows that entity or intent). A line that references a photo or video is that photo or video,
   // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
-  // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
+  // minimal (Focus, one intent at a time): only what the reader reads. A line that only wires the intent (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
-  function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the notes inside it (embedsOf); shown: those shown already
+  function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
     let group = [], firstIn = -1, lastIn = -1;
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
@@ -188,10 +188,10 @@
     for (const line of String(text || '').split('\n')) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
       if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on the ledger
-      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
+      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
       if (MEDIA.test(t)) { if (picOurs(t)) group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); else { flush(); out.push(picWaits(t)); } continue; }      // (a picture kept elsewhere waits for a press)
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted post beneath the words, a poll's options as the poll
+      if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll
       // a home page leaves out every line that is only references, with no words of its own around them
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
@@ -200,7 +200,7 @@
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;
       const drawn = refsIn(esc(line), real, minimal ? '' : at).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
       const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
-      if (inside.length) {                                 // the posts it references, each under it; a line that is one of them alone is that post's top line
+      if (inside.length) {                                 // the intents it references, each under it; a line that is one of them alone is that intent's top line
         const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(t);
         if (!alone) out.push('<p>' + drawn + '</p>');
         if (firstIn < 0) firstIn = out.length;
@@ -213,16 +213,16 @@
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
     if (lastIn >= 0 && !E.part) { if (E.p.more) out.splice(lastIn, 0, '<p class="embm"><button type="button" class="linkish" data-embmore>' + Hx('SayMore4ihj', "{} more", n(E.p.more)) + '</button></p>'); if (embedded.size > 1 || E.p.more) out.splice(firstIn, 0, embAllBar(E, embedded)); }
-    return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)), embedded };      // media: the photos and videos it did not place; embedded: the posts shown inside it
+    return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)), embedded };      // media: the photos and videos it did not place; embedded: the intents shown inside it
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
-  // The lines of a post shown otherwise than as text: the posts it quotes, and a poll's options and marks
-  const quoted = p => (p.opens ? [] : p.quoting || []);      // a view that shows the notes inside a note shows a quoted one there, and not beneath
+  // The lines of an intent shown otherwise than as text: the intents it quotes, and a poll's options and marks
+  const quoted = p => (p.opens ? [] : p.quoting || []);      // a view that shows the intents inside an intent shows a quoted one there, and not beneath
   const dropOf = p => { const d = new Set(quoted(p).map(x => '#' + x.hashtag.toLowerCase()));
     if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
     return d.size ? d : null; };
-  // A quoted post, beneath the words that quote it
-  const quotesOf = p => quoted(p).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
+  // A quoted intent, beneath the words that quote it
+  const quotesOf = p => quoted(p).map(x => '<a class="qintent" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
   // A poll: its options, voted on where it is read. How many chose each is shown once the reader has voted, and to its
   // author; a vote can be changed by pressing another option.
   const pollOf = p => { const P = p.poll; if (!P) return '';
@@ -244,8 +244,8 @@
     + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + esc(a.said || '') + '</p>'
     + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
     + '</div>';
-  /* What stands at a note its writer asked an AI with (ai.js, standingAt): the answers on their way, and the AIs that did not
-     answer, each with why and a press that asks it once more. Its writer alone is shown it, on the note's own page. */
+  /* What stands at an intent its writer asked an AI with (ai.js, standingAt): the answers on their way, and the AIs that did not
+     answer, each with why and a press that asks it once more. Its writer alone is shown it, on the intent's own page. */
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
@@ -257,7 +257,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aiagain]'); if (!b) return;
     e.preventDefault(); e.stopPropagation(); b.disabled = true;
-    const r = await post('/api/ai/again', { post: b.dataset.aiagain }).catch(() => null);
+    const r = await post('/api/ai/again', { intent: b.dataset.aiagain }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     if (r.stopped) toast(Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field).replace(/^\. /, ''));
     else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
@@ -271,7 +271,7 @@
     const row = b.closest('.ask'), box = b.closest('.asked'), approve = b.dataset.askdo === '1';
     if (!row || !box || row.classList.contains('busy')) return;
     row.classList.add('busy');
-    const r = await post('/api/pms/act', { post: Number(box.dataset.asked), n: Number(row.dataset.n), approve }).catch(() => null);
+    const r = await post('/api/pms/act', { intent: Number(box.dataset.asked), n: Number(row.dataset.n), approve }).catch(() => null);
     row.classList.remove('busy');
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     row.className = 'ask ' + r.state;
@@ -288,43 +288,43 @@
     el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
-    const body = p.only ? bodyOf(p, { most: EMB_PAGE, each: EMB_PAGE }) : cardBody(p, 420);      // (the only reply to the note being read is what its reader came for)
-    return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
-      + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
+    const body = p.only ? bodyOf(p, { most: EMB_PAGE, each: EMB_PAGE }) : cardBody(p, 420);      // (the only reply to the intent being read is what its reader came for)
+    return '<article class="intent" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
+      + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'intent', { intent: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.link && p.of ? { entity: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
-      + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
+      + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
-  // A post on a site's home page: its title and its words, whole and larger, nothing above them (no author, handle, time
-  // or kind) and no row under them. The whole post is a link to it; a post that starts a walk opens the walk itself, in
+  // An intent on a site's home page: its title and its words, whole and larger, nothing above them (no author, handle, time
+  // or kind) and no row under them. The whole intent is a link to it; an intent that starts a walk opens the walk itself, in
   // Focus.
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
-    return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
+    return '<article class="intent hintent" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
-  // The row under a post. Reply, like and save are the ledger's own types (Public Reply, Vote Up, Save): each button wears
-  // that type's name, shows how many the post has, and is pressed by a member to add theirs or take it back.
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hintent')) { e.preventDefault(); e.target.click(); } });
+  // The row under an intent. Reply, like and save are the ledger's own types (Public Reply, Vote Up, Save): each button wears
+  // that type's name, shows how many the intent has, and is pressed by a member to add theirs or take it back.
   const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
-  // First in the row, where a post leads somewhere: how many posts follow it, and a press opens the tree it starts.
-  // A post that leads nowhere keeps the place empty, so the rest of the row lines up from post to post.
-  // a post not in English says which language it is in, beside its time: the language is a user the post references
-  // A post's translations, each by the AI that made it, and the way to ask for one: only for a member with an AI app of
+  // First in the row, where an intent leads somewhere: how many intents follow it, and a press opens the tree it starts.
+  // An intent that leads nowhere keeps the place empty, so the rest of the row lines up from intent to intent.
+  // an intent not in English says which language it is in, beside its time: the language is an entity the intent references
+  // An intent's translations, each by the AI that made it, and the way to ask for one: only for a member with an AI app of
   // their own connected, since the translation is made with their key.
   let transFor = null;
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
-  // A workflow (ai.js): under its post, how many steps it has, and for its writer what its latest run came to
+  // A workflow (ai.js): under its intent, how many steps it has, and for its writer what its latest run came to
   const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 {step}") : Hx('SaySteps4j5b', "{} {steps}", n(p.flow.steps))) + '</span>'
     + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your {reply}.") + '</span>' : '') + '</div>';
-  // A ranking (rank.js on the server): the things a post asked several AI apps to rank, the place each answer gave each
+  // A ranking (rank.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.
   const rankBar = p => { const R = p.ranking; if (!R || !R.things || !R.things.length) return '';
@@ -335,7 +335,7 @@
       mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>' })
       + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v)) + '</td>'; }).join('') + '</tr>';
     return '<div class="card rkc"><h2>' + pic('AIRanking', 'list') + ' ' + esc(W('AIRanking')) + '</h2>'
-      + (R.of ? '<p class="dim rkn">' + Hx('SayThisNoteIsPartOfTheRankingAskedFor1oua', "This {note} is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
+      + (R.of ? '<p class="dim rkn">' + Hx('SayThisIsPartOfTheRankingAskedFor51ud', "This is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
       + '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
       + '<p class="dim rkn">' + (R.columns.length ? Hx('SayEachNumberIsThePlaceOneAnswerGaveOneThingAnd0420', "Each number is the place one answer gave one thing, and the average of them sets the order.") : Hx('SayTheThingsAreListedEachOrderIsAddedAsItsAnswe3ytk', "The things are listed. Each order is added as its answer arrives."))
       + ' ' + Hx('SayListedByIn45fu', "Listed by {} in {}.", esc(R.list.name), '<a class="tag" href="/' + esc(R.list.hashtag) + '">' + esc(R.list.hashtag) + '</a>')
@@ -360,7 +360,7 @@
       if (btn.disabled) return;
       btn.disabled = true; msg.textContent = Tx('SayTranslating85dr', "Translating…");
       try {
-        const r = await post('/api/ai/translate', { post: p.hashtag, to: f.to.value, app: f.app.value });
+        const r = await post('/api/ai/translate', { intent: p.hashtag, to: f.to.value, app: f.app.value });
         if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); btn.disabled = false; return; }
         end(); go('/' + r.hashtag);
       } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); btn.disabled = false; }
@@ -369,7 +369,7 @@
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-translate]'); if (b && transFor && transFor.hashtag === b.dataset.translate) translateAsk(transFor); });
   const langOf = (p, link) => !p.lang ? '' : ' · ' + (link ? '<a class="lg" href="/@' + esc(p.lang.handle) + '" data-glance="@' + esc(p.lang.handle) + '" lang="en">' + esc(p.lang.name) + '</a>' : '<span class="lg" title="' + Hx('SayWrittenIn5v44', "Written in {}", esc(p.lang.name)) + '">' + esc(p.lang.name) + '</span>');
-  // the first item under a post: how many posts its tree takes to walk, the fewest to the most, which opens the tree's map
+  // the first item under an intent: how many intents its tree takes to walk, the fewest to the most, which opens the tree's map
   const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
   const seqBtn = (tag, next, shape) => {
     if (!next) return '';
@@ -381,12 +381,12 @@
     + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '"' + (p.limited ? ' data-limited="1"' : '') + ' aria-label="' + esc(replyWord(p.limited)) + '" title="' + esc(replyWord(p.limited)) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
     + (W('Reposted') ? '<span class="actg"><button type="button" class="actb repost" data-repost="' + esc(p.hashtag) + '" data-quotes="' + ((p.counts.quotes) || 0) + '" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '" title="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '">' + pic('Reposted', 'retweet') + '</button>'
       + countOf(p, 'reposts', (p.counts.reposts || 0) + (p.counts.quotes || 0), W('Reposted'), '') + '</span>' : '')
-    + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
+    + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '<span class="actg"><span class="acti">' + icon('chart-bar') + '</span>' + countOf(p, 'views', p.counts.views, W('Views'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
-    + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
+    + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '</div>';
-  // a number under a post: a press opens the first eight of what it counts
-  const countOf = (p, what, count, name, tail) => peekBtn({ post: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
+  // a number under an intent: a press opens the first eight of what it counts
+  const countOf = (p, what, count, name, tail) => peekBtn({ intent: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
   const ACT_ICON = { like: 'heart', save: 'bookmark' };
   function setPressed(btn, on, count) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -428,8 +428,8 @@
     });
   }
   const UNDO = { get follow() { return Tx('SayUnfollow', "Unfollow"); }, get subscribe() { return Tx('SayUnsubscribe', "Unsubscribe"); } };      // what stopping each is called
-  // Repost and quote: one button, two choices. Reposting shares the post with the people who follow the member; quoting
-  // opens a new post that references it on a line of its own, beneath the member's words.
+  // Repost and quote: one button, two choices. Reposting shares the intent with the people who follow the member; quoting
+  // opens a new intent that references it on a line of its own, beneath the member's words.
   let rpMenu = null;
   const rpClose = () => { if (rpMenu) { rpMenu.menu.remove(); rpMenu.btn.setAttribute('aria-expanded', 'false'); rpMenu = null; } };
   document.addEventListener('click', async e => {
@@ -441,7 +441,7 @@
       if (does === 'quote') return composer({ text: '\n#' + tag, atStart: true });
       const was = b.getAttribute('aria-pressed') === 'true';
       if (was && !(await sure(Tx('SayUndoYourRepostOf0gty', "Undo your repost of #{}?", tag), Tx('SayUndoRepost', "Undo repost"), Tx('SayItLeavesTheFollowingOfThePeopleWhoFollowYouY6cde', "It leaves the {Following} of the people who follow you. You can repost it again at any time.")))) return;
-      const r = await post('/api/act', { verb: 'repost', post: tag, on: !was }).catch(() => null);
+      const r = await post('/api/act', { verb: 'repost', intent: tag, on: !was }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       b.setAttribute('aria-pressed', String(r.on));
       const n = b.parentElement && b.parentElement.querySelector('[data-n="reposts"]'); if (n) n.textContent = num(r.count + (Number(b.dataset.quotes) || 0));
@@ -476,7 +476,7 @@
     if (!multi && was.length === 1 && was[0] === picks[0]) return;
     if (!picks.length) return toast(Tx('SayPickAtLeastOne', "Pick at least one"));
     el.classList.add('busy');
-    const r = await post('/api/step', { root: el.dataset.poll, post: el.dataset.poll, picks }).catch(() => null);
+    const r = await post('/api/step', { root: el.dataset.poll, intent: el.dataset.poll, picks }).catch(() => null);
     el.classList.remove('busy');
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatVoteDidNotReachTheServerTryAgain8rpr', "That vote did not reach the server. Try again"));
     for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick, v = Number(b.dataset.votes) || 0; b.dataset.votes = v + (picks.includes(t) ? 1 : 0) - (was.includes(t) ? 1 : 0); b.setAttribute('aria-pressed', String(picks.includes(t))); }
@@ -485,22 +485,22 @@
     const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true;
     pollPaint(el);
   }, true);
-  // Following a #hashtag as one follows a person: the posts that reference it come into Following
+  // Following a #hashtag as one follows a person: the intents that reference it come into Following
   document.addEventListener('click', async e => {
     const f = e.target.closest('[data-fewer]'), u = e.target.closest('[data-unfewer]');
     if (!f && !u) return;
     e.preventDefault(); e.stopPropagation();
     if (!ME) return go(loginFor());
     const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
-    if (u && !(await sure(Tx('SayShowNotesLikeAgain2g10', "Show {notes} like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your {For You}, and its author counts as before.")))) return;
-    const r = await post('/api/act', { verb: 'fewer', post: tag, on: !!f }).catch(() => null);
+    if (u && !(await sure(Tx('SayShowMoreLikeAgain0nwr', "Show more like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your {For You}, and its author counts as before.")))) return;
+    const r = await post('/api/act', { verb: 'fewer', intent: tag, on: !!f }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerNotesLikeThisFromNowOn98ep', "Fewer {notes} like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
+    if (f) { const art = f.closest('article.intent'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerLikeThisFromNowOn2yw7', "Fewer like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
     else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>'; }
   }, true);
   const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? Hx('SayDone', "Done") : Hx('SayNotDoneYet', "Not done yet")) + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
-  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayNotesThatReferenceItComeIntoYourFollowing8gvr', "#{}. {Notes} that reference it come into your {Following}", tag)) + '">'
-    + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followIntent" data-intent="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayIntentsThatReferenceItComeIntoYourFollowing2y43', "#{}. {Intents} that reference it come into your {Following}", tag)) + '">'
+    + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followIntent">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -508,21 +508,21 @@
     if (!ME) return go(loginFor());
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
-    if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
-    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayTheNotesThatReferenceItLeaveYourFollowingYou4yq2', "The {notes} that reference it leave your {Following}. You can follow it again at any time.")))) return;
+    if (was && UNDO[verb] && b.dataset.entity && !(await sure(UNDO[verb] + ' @' + b.dataset.entity + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
+    if (was && verb === 'followIntent' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.intent), Tx('SayUnfollow', "Unfollow"), Tx('SayTheIntentsThatReferenceItLeaveYourFollowingY09c3', "The {intents} that reference it leave your {Following}. You can follow it again at any time.")))) return;
     b.disabled = true;
     try {
-      const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
+      const r = await post('/api/act', { verb, intent: b.dataset.intent, entity: b.dataset.entity, on: !was });
       if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-      if (verb === 'followPost') { b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count); firstTick(); }
-      else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
-      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
+      if (verb === 'followIntent') { b.outerHTML = tagFollowBtn(b.dataset.intent, r.on, r.count); firstTick(); }
+      else if (b.dataset.intent) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on an entity redraws the profile: the count, the button, what the menu offers
+      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
-  // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,
-  // which is the entry the ledger's post menu calls @Views; a count of none has no list to open.
+  // The count of views. For an administrator, and for the intent's author, it opens the list of every view with its type,
+  // which is the entry the ledger's intent menu calls @Views; a count of none has no list to open.
   const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
-  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisNote', "See every view of this {note}") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisNote3ce5', "{} views. See every view of this {note}", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
+  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryView', "See every view") + '" aria-label="' + Hx('SayViewsSeeEveryOne5qd3', "{} views. See every one", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
@@ -533,7 +533,7 @@
   const signInFirst = () => { history.replaceState(null, '', loginFor()); render(); return ''; };
   // Leaving goes through an address, /logout: the server removes the session there and sends the reader to the site's home page.
   const leave = () => '<a class="btn line" href="' + urlOf('logout') + '">' + pic('logout') + esc(W('logout')) + '</a>';
-  // A word at the foot of the window. With a way on (a new post, a new user) it is a small card laid over the page: what
+  // A word at the foot of the window. With a way on (a new intent, a new entity) it is a small card laid over the page: what
   // happened, the link to it, and a cross. It leaves by itself after 12 seconds, and waits while the pointer or the keyboard is on it.
   function toast(text, href, label) {
     document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); });

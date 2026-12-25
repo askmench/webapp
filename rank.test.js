@@ -1,11 +1,11 @@
-// A ranking (rank.js): what a post asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
+// A ranking (rank.js): what an intent asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
 'use strict';
 const assert = require('assert');
 const rank = require('./rank'), { MOST, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = rank;
 const harness = require('./harness');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
-test('plain words hold nothing a post would read as a reference, on one line, cut to their most', () => {
+test('plain words hold nothing an intent would read as a reference, on one line, cut to their most', () => {
   assert.strictEqual(plain('  Dyson @R2\n#Nurovi\tWash  ', 80), 'Dyson R2 Nurovi Wash');
   assert.strictEqual(plain('x'.repeat(100), 10), 'x'.repeat(10));
   assert.strictEqual(plain('a​b c', 20), 'a b c');
@@ -53,7 +53,7 @@ test('the order a model gave: only the things on the list, each once, numbered f
   assert.deepStrictEqual(ranksOf('{"ranks": [{"handle": "DysonR2"}, {"thing": "@NarwalFreoZ10", "rank": 9}]}', handles), [{ handle: 'DysonR2', n: 1 }, { handle: 'NarwalFreoZ10', n: 2 }]);
   for (const raw of ['{"ranks": "DysonR2"}', '{"title": "no order"}', 'words', '', null]) assert.deepStrictEqual(ranksOf(raw, handles), [], String(raw));
 });
-test('things chosen before publishing are the set: every one, in their order, no other; a model only says what the post tells of each', () => {
+test('things chosen before publishing are the set: every one, in their order, no other; a model only says what the intent tells of each', () => {
   const given = [{ id: 11, handle: 'DysonR2NuroviWashDry', name: 'Dyson R2 Nurovi Wash Dry Robot Vacuum' }, { id: 12, handle: 'EcovacsX8PROOMNICARE', name: 'Ecovacs X8 PRO OMNI CARE Robot Vacuum and Instant Self-Washing Roller Mop Bundle' },
     { id: 13, handle: 'EcovacsX12PROOMNICARE', name: 'Ecovacs X12 PRO OMNI CARE Robot Vacuum & Mop with FocusJet Stain Spray' }, { id: 14, handle: 'MovaZ60UltraRollerSA', name: 'Mova Z60 Ultra Roller SA Robot Vacuum and Mop' }];
   const raw = JSON.stringify({ title: 'Four vacuums', summary: 'From the photo.', things: [
@@ -75,7 +75,7 @@ test('things chosen before publishing are the set: every one, in their order, no
   assert.strictEqual(factsFor('{"things": [{"name": "MovaZ60UltraRollerSA", "facts": "$749.99"}]}', given)[3].facts, '$749.99');
   assert.deepStrictEqual(factsFor('{"things": [{"name": "x"}]}', []), []);
 });
-test('a user the post references beside its things, the shop that sells them, is left out when the model that goes first says so', () => {
+test('an entity the intent references beside its things, the shop that sells them, is left out when the model that goes first says so', () => {
   const given = [{ id: 1, handle: 'CostcoCanada', name: 'Costco Canada' }, { id: 2, handle: 'DysonR2', name: 'Dyson R2 Nurovi' }, { id: 3, handle: 'NarwalFreo', name: 'Narwal Freo Z10' }, { id: 4, handle: 'MovaZ60', name: 'Mova Z60 Ultra' }];
   const say = things => JSON.stringify({ title: 'Three vacuums', things });
   // by its handle, with no facts kept even where some were written; the rest keep their order and their facts
@@ -87,7 +87,7 @@ test('a user the post references beside its things, the shop that sells them, is
   assert.deepStrictEqual(got.map(t => t.ranked), [false, undefined, undefined, undefined]);
   // anything but a plain no leaves a thing in: nothing said, null, 0, a word of its own
   for (const v of [undefined, null, 0, '', 'maybe', 'not sure', {}]) assert.strictEqual(factsFor(say([{ handle: 'CostcoCanada', ranked: v }]), given)[0].ranked, undefined, String(v));
-  // an entry that is nobody's own leaves nothing out, and neither does one for a user the post does not reference
+  // an entry that is nobody's own leaves nothing out, and neither does one for an entity the intent does not reference
   assert.ok(factsFor(say([{ name: 'A shop', ranked: false }, { handle: 'Walmart', ranked: false }]), given).every(t => t.ranked === undefined));
   // a set is two things at least: where fewer would be left, nothing is left out, and every fact is kept
   got = factsFor(say([{ handle: 'CostcoCanada', ranked: false }, { handle: 'DysonR2', ranked: false, facts: 'a' }, { handle: 'NarwalFreo', ranked: false, facts: 'b' }, { handle: 'MovaZ60', facts: 'c' }]), given);
@@ -142,7 +142,7 @@ test('a ranking referenced with no AI app beside it asks every connected app; a 
   const apps = [{ id: 1, service: {} }, { id: 2, auto: true }, { id: 3, all: true }, { id: 9, rank: true, command: true }, { id: 10, batch: true, command: true },
     { id: 11, command: true, asks: 'deep', beside: true }, { id: 12, command: true, emails: true, beside: true }];
   assert.strictEqual(rank.alone(apps, [9], 9), true, '@AIRanking by itself');
-  assert.strictEqual(rank.alone(apps, [9, 500, 501], 9), true, 'the things it ranks are users too, and are no AI app');
+  assert.strictEqual(rank.alone(apps, [9, 500, 501], 9), true, 'the things it ranks are entities too, and are no AI app');
   assert.strictEqual(rank.alone(apps, [9, 11], 9), true, '@AIRanking @DeepThinking');
   assert.strictEqual(rank.alone(apps, [9, 11, 12], 9), true, 'and with @EmailAnswer in a loop');
   assert.strictEqual(rank.alone(apps, [9, 1], 9), false, 'an AI app is named: it answers');

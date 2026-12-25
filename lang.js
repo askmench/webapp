@@ -1,10 +1,10 @@
 // Which language a text is written in, worked out here, with no service asked: the two-letter code ("fr", "fa"), or
-// null when it cannot be told. It is careful rather than keen: a post is given a language other than English only when
-// there is enough of it to tell and the reading is clear, since a wrong language on a post is worse than none.
+// null when it cannot be told. It is careful rather than keen: an intent is given a language other than English only when
+// there is enough of it to tell and the reading is clear, since a wrong language on an intent is worse than none.
 //
 // A text in another script (Persian, Chinese, Russian) is told by its letters. A text in Latin letters is told by its
 // small words (le, und, que), and needs a few of them, with the detector agreeing. Lines that open with a reference, addresses, code and names after @ or # are not
-// read: they say what a post is wired to, not what language it speaks.
+// read: they say what an intent is wired to, not what language it speaks.
 'use strict';
 
 let tiny = null;
@@ -26,7 +26,7 @@ function prose(text) {
 
 // The small words of each language written in Latin letters that this can tell: the ones a sentence cannot do without.
 // Words that English also uses (die, was, sin, come, men, door) are left out, so an English text never counts as another
-// language by accident. A language not listed here is not told from its words, and its posts are left as they are.
+// language by accident. A language not listed here is not told from its words, and its intents are left as they are.
 const SMALL = {
   en: 'the and is are was were be been being of to in for on with at by from as that this it its an or but not have has had do does did will would can could should you your we our they their he she his her my me so if when what which who how there here about into than then them these those',
   fr: 'le la les des et une un du de que qui pas dans ce il elle nous vous je ne sur avec au aux se sont mais ou où très être avoir cette ces comme fait pour est suis nos votre notre leur leurs chez aussi alors donc quand',

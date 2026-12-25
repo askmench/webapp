@@ -21,7 +21,7 @@ test('a line that is a reference and nothing else, or a date, is no title: the t
 test('a task whose title said it is one stays a task', () => assert.deepStrictEqual(retitle(['@todo Buy milk', 'Two'], 'Buy bread', { todo: 'ToDo' }), ['Buy bread', 'Two', '@ToDo']));
 
 // what the server says of the versions of a cleaning, the newest first
-const cleaning = versions => require('./7691979.checkout')({ idsOf: async () => ({ tasks: 11, ideaeditor: 12 }), q: async sql => (/FROM mench\.posts/.test(sql) ? [{ id: 5 }] : versions.map(([app, title]) => ({ app, title }))), pub: {}, tasks: {}, portfolio: {}, present: async () => [] });
+const cleaning = versions => require('./7691979.checkout')({ idsOf: async () => ({ tasks: 11, ideaeditor: 12 }), q: async sql => (/FROM mench\.intents/.test(sql) ? [{ id: 5 }] : versions.map(([app, title]) => ({ app, title }))), pub: {}, tasks: {}, portfolio: {}, present: async () => [] });
 test('the cleaning loop leaves a title somebody gave by hand, and changes the ones it gave itself', async () => {
   const LOOPS = 40;
   assert.strictEqual(await cleaning([[LOOPS, 'Ana Checkout Clean R201'], [LOOPS, 'Guest Checkout Clean R201']]).byHand('T'), false, 'its own');

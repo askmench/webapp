@@ -1,6 +1,6 @@
   /* ---------- Notifications (@Notifications) ----------
      What others did that concerns the member, as the ledger holds it: tasks that name them, messages, mentions, replies to
-     their posts, new followers. Opening the page marks them seen (a View User of @Notifications); the bell counts the rest. */
+     their intents, new followers. Opening the page marks them seen (a View Entity of @Notifications); the bell counts the rest. */
   /* ---------- the number beside each entry of the left menu (menucount.js) ----------
      The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew, at most
      every twenty seconds, and draws each number at the entry's right edge (on the icon's corner when the menu is folded; in a

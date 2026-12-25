@@ -5,7 +5,7 @@
 // from is written out in it: a list of [key, "Name"] pairs, a table of { key: "Name" }, or two and more <option>, <th>,
 // <dt> or tabs in a row whose names are texts of the code. Such a list is declared in menus.js (or in the app's own
 // apps/<id>.menus.js) and drawn with menuPairs, menuOpts, menuHeads, menuCells or menuSay: see "Adding a menu" in AGENTS.md.
-// A sentence, a button of its own (Save, Cancel) and the label of a field are texts: each is a source too, under @Words.
+// A sentence, a button of its own (Save, Cancel) and the label of a field are texts: each is an entity too, under @Words.
 // Run: node menus.typed.test.js        What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), acorn = require('acorn'), pageparts = require('./pageparts.js');
@@ -46,6 +46,6 @@ test('the check sees a list written out, in each of the shapes one is written in
 });
 test('no list a person chooses or reads from is typed in the page', () => {
   const found = typed(pageparts.code()).map(x => ({ ...x, ...pageparts.where(x.line) }));
-  assert.deepStrictEqual(found.map(x => x.file + ':' + x.line + ' ' + x.what + ': ' + x.names.join(', ')), [], 'declare it as a menu, so it is a list of sources on the ledger ("Adding a menu", AGENTS.md)');
+  assert.deepStrictEqual(found.map(x => x.file + ':' + x.line + ' ' + x.what + ': ' + x.names.join(', ')), [], 'declare it as a menu, so it is a list of entities on the ledger ("Adding a menu", AGENTS.md)');
 });
 console.log('menus.typed: ' + passed + ' tests passed');

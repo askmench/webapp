@@ -49,7 +49,7 @@ const b64 = b => b.toString('base64');
     assert.notStrictEqual(n, sitekey.blind(a, 3288, 'ben@example.com'));
     assert.notStrictEqual(n, sitekey.blind(b, 3288, 'ada@example.com'), 'two sites never share a fingerprint');
   });
-  await test('the file of a limited post has a name that says nothing, and a key of its own', async () => {
+  await test('the file of a limited intent has a name that says nothing, and a key of its own', async () => {
     const k = await sitekey.open({ given: b64(crypto.randomBytes(32)) }), name = sitekey.fileName(k, 'a'.repeat(64));
     assert.ok(/^[0-9a-f]{64}$/.test(name) && name !== 'a'.repeat(64));
     assert.strictEqual(name, sitekey.fileName(k, 'a'.repeat(64)));

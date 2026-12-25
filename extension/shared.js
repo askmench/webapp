@@ -34,7 +34,7 @@ export function newer(a, b) {
 }
 
 // Save to my context: the address on Mench that opens the writing window with what would be kept of a page. What is
-// kept travels after the #, which a browser never sends to a server; the site's own page reads it and writes the post
+// kept travels after the #, which a browser never sends to a server; the site's own page reads it and writes the intent
 // to read (a memory, or a document for a long selection), so which kinds there are and what they are called is the
 // site's to say, not this extension's. Nothing is saved by opening it.
 export function keepAddress(base, { url = '', title = '', text = '', description = '' } = {}) {
@@ -76,7 +76,7 @@ export function strongPassword(length = 20) {
 }
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// A user's picture as Mench keeps it: an address, an emoji or icon classes. Anything but an address is shown as a letter here.
+// An entity's picture as Mench keeps it: an address, an emoji or icon classes. Anything but an address is shown as a letter here.
 export function avatar(u, size = 28) {
   const cover = String((u && u.cover) || ''), name = String((u && (u.name || u.handle)) || '?');
   if (/^https:\/\/[^\s"'<>]+$/.test(cover)) return '<img class="av" src="' + esc(cover) + '" alt="" width="' + size + '" height="' + size + '" referrerpolicy="no-referrer">';

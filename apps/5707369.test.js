@@ -133,7 +133,7 @@ function world({ card = CARD(), token = 'tok-1', keyHeader = '', speaks = '1.0',
 test('the adapter says what it is to the connection layer: what it asks for, what it reads, and that it is asked', async () => {
   const { A } = world();
   assert.deepStrictEqual([A.born, A.keyed, A.asked, A.sends, A.kinds.map(k => k.born), A.asks.map(a => [a.key, a.born, !!a.secret, !!a.optional])], ['A2AAgent', true, 'PMSAgentSkills', { PMSAgentSkills: true }, ['PMSAgentSkills'], [['address', 'PMSDomain', false, false], ['token', 'PMSPersonalToken', true, true]]]);
-  assert.strictEqual(A.actsFor, undefined, 'no AI app acts through an agent: it is asked by its member\'s own post');
+  assert.strictEqual(A.actsFor, undefined, 'no AI app acts through an agent: it is asked by its member\'s own intent');
   assert.ok(/does not look like the address of an agent/.test(A.looksRight({ address: 'http://x.example.org', token: '' })) && /holds something a token cannot/.test(A.looksRight({ address: 'https://x.example.org', token: 'a b' })) && A.looksRight({ address: 'https://x.example.org', token: '' }) === '');
   assert.deepStrictEqual(JSON.parse((await A.issue({ address: 'https://Trips.example.org/', token: 'Bearer tok-1' })).token), { a: 'https://trips.example.org', t: 'tok-1' });
   assert.ok(/connect only an agent you trust/.test(A.where) && A.example === 'Travel agent');

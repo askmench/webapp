@@ -7,15 +7,15 @@
 //   a rating with words      is read by an AI app its member connected, on their own key, eight at a time (ai.converse:
 //                            their budgets, their guardrails and their rests hold). Mench pays for none of it.
 // What a reading comes to, on the ledger:
-//   a reason                 a link of the hidden type @RatingReason from the rating's post to a pattern (a user under
+//   a reason                 a link of the hidden type @RatingReason from the rating's intent to a pattern (an entity under
 //                            @RatingPatterns), written by the member: 1 praised, -1 lacking, and why as a private value.
 //                            A rating is read once it has one, so a run that stops goes on from where it was.
-//   a suggested task         a post written by the Ratings app that answers the rating (+#), references @SuggestedTask and
+//   a suggested task         an intent written by the Ratings app that answers the rating (+#), references @SuggestedTask and
 //                            its pattern, names the rating's property, reservation and guest, and is limited to the
 //                            rating's connection, as the rating is. It is not a task until a member makes it one: that
 //                            adds @todo and gives it to them. One set aside carries a link of the hidden type
 //                            @SuggestionDismissed, voided to bring it back.
-//   what it took             a post of the model that read them, private to the member: how many ratings it read and
+//   what it took             an intent of the model that read them, private to the member: how many ratings it read and
 //                            the tokens and cost, as every AI answer says its own. So a budget counts it.
 // Nothing a guest wrote is logged.
 'use strict';
@@ -62,7 +62,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
         run.tasks++;
       }
       for (const z of out.reasons) { const p = K.byKey.get(z.pattern); if (!p) continue;
-        await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_num => $6, p_value => $7)`, [site.id, me.id, K.reason, p.id, x.post, z.feel > 0 ? 1 : -1, z.why]); run.reasons++; }
+        await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_num => $6, p_value => $7)`, [site.id, me.id, K.reason, p.id, x.intent, z.feel > 0 ? 1 : -1, z.why]); run.reasons++; }
       run.done++;
     };
     for (const x of items.filter(i => !RT.needsAI(i))) { if (run.stop) break; await write(x, RT.silent(x)); }
@@ -72,10 +72,10 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (wordy.length && !run.stop) {
       const set = await ai.harnessOf(me).catch(() => ({})), mine = await ai.mine(me), lead = set && set.lead ? mine.find(a => a.id === set.lead) : null, app = (lead || mine[0] || {}).handle || '';
       let lines = [], read = 0, by = null, misses = 0;
-      // what the readings since the last note took, said by the model that read them, in a post private to the member
+      // what the readings since the last note took, said by the model that read them, in an intent private to the member
       const note = async () => {
         if (!by || !lines.length) return;
-        const [u] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [writer]), [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
+        const [u] = await q(`SELECT handle, name FROM mench.entities WHERE id = $1`, [writer]), [asker] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [me.id]);
         const text = [(of => read === 1 ? Sx('SayRead1RatingOfAGuestFor6d7r', "Read 1 {rating} of {a guest} for {}", of) : Sx('SayReadRatingsOfGuestsFor698t', "Read {} {ratings} of {guests} for {}", read, of))(u ? u.name || u.handle : Sx('SayReviews', "{Reviews}")), Sx('SayWhatLiesBehindEachWasMappedToAPatternAndWhat2dxv', "What lies behind each was mapped to a pattern, and what to do about it was suggested as {tasks}."), '', ...(u ? ['@' + u.handle] : []), ...RT.addLines(lines), ...(asker ? [';@' + asker.handle] : [])].join('\n');
         lines = []; read = 0;
         try { if (pub.isLimited(await pub.parse(q, text))) await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }); }
@@ -123,66 +123,66 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const got = await portfolio.ratingTask(me, body.tag), what = String(body.do || '');
     if (!got) throw new Say(Sx('SayThatSuggestionWasNotFoundAmongYourRatings', "That suggestion was not found among your {ratings}"));
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
-    const undo = async () => { for (const l of await q(`SELECT id FROM mench.links WHERE type = $1 AND post_out = $2`, [K.dismissed, t.post])) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); };
+    const undo = async () => { for (const l of await q(`SELECT id FROM mench.links WHERE type = $1 AND intent_out = $2`, [K.dismissed, t.intent])) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); };
     if (what === 'make') {
       if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "{Tasks} are not set up on this {ledger} yet"));
       if (!isTask) {
-        const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [t.post]); if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
+        const [p] = await q(`SELECT body FROM mench.intents WHERE id = $1`, [t.intent]); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();
-        // it becomes a task as any post does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
-        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.post, trusted: true });
+        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
+        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.intent, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
       }
     } else if (what === 'dismiss') {
       if (isTask) throw new Say(Sx('SayItIsATaskNowSetItToCancelledInTasks6ceh', "It is {a task} now: set it to {Cancelled} in {Tasks}"));
-      if (t.state !== 'dismissed') await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, K.dismissed, t.post]);
+      if (t.state !== 'dismissed') await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_out => $4)`, [site.id, me.id, K.dismissed, t.intent]);
     } else if (what === 'restore') await undo();
     else throw new Say(Sx('SaySayWhatToDoWithItMakeDismissOrRestore6p0o', "Say what to do with it: make, dismiss or restore"));
     await portfolio.ratingsFresh(me); moved();
     return { ok: true, tag: t.tag };
   }
-  // Carried over. When Guest Reviews was first given to read, the import wrote every review that was still one post as a thread,
-  // and took the old post back with every link to it (apps/3900164.pmsimport.js, thread): the reasons a reading had mapped it to,
+  // Carried over. When Guest Reviews was first given to read, the import wrote every review that was still one intent as a thread,
+  // and took the old intent back with every link to it (apps/3900164.pmsimport.js, thread): the reasons a reading had mapped it to,
   // and the replies of the tasks suggested from it. Nothing of it was lost from the chain, but nothing pointed at the reviews any
-  // more. For each review written anew, found by the fingerprint of its record (the same on the old post and the new one), the
-  // reasons are written again on the new post, by whoever wrote them, with their pattern, feeling and why; and each suggested
-  // task that answered the old post is edited to answer the new one, as making it a task edits it.
+  // more. For each review written anew, found by the fingerprint of its record (the same on the old intent and the new one), the
+  // reasons are written again on the new intent, by whoever wrote them, with their pattern, feeling and why; and each suggested
+  // task that answered the old intent is edited to answer the new one, as making it a task edits it.
   // A review that has reasons already is left as it is, so this runs at every start and does nothing once it has run.
   async function carry({ kind, reason, marker }) {
     const MENTION = 31835, REPLY = 31834, out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };
     if (!kind || !reason) return out;
-    // the review posts taken back, by the fingerprint they carried, and the live one that carries it now
-    const pairs = await q(`SELECT DISTINCT ON (o.post_in) o.post_in AS old, n.post_in AS new
-      FROM mench.chains o JOIN mench.links n ON n.user_in = o.user_in AND n.type = o.type AND n.value = o.value AND n.post_in IS NOT NULL AND n.user_out IS NULL AND n.post_out IS NULL
-      JOIN mench.posts np ON np.id = n.post_in AND np.body IS NOT NULL
-      WHERE o.user_in = $1 AND o.type = $2 AND o.post_in IS NOT NULL AND o.user_out IS NULL AND o.post_out IS NULL AND o.value IS NOT NULL AND o.post_in <> n.post_in
+    // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
+    const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new
+      FROM mench.chains o JOIN mench.links n ON n.entity_in = o.entity_in AND n.type = o.type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
+      JOIN mench.intents np ON np.id = n.intent_in AND np.body IS NOT NULL
+      WHERE o.entity_in = $1 AND o.type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
         AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = o.id)
-        AND NOT EXISTS (SELECT 1 FROM mench.posts op WHERE op.id = o.post_in AND op.body IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = n.post_in AND r.type = $3)
-      ORDER BY o.post_in, n.id DESC`, [kind, MENTION, reason]);
+        AND NOT EXISTS (SELECT 1 FROM mench.intents op WHERE op.id = o.intent_in AND op.body IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = n.intent_in AND r.type = $3)
+      ORDER BY o.intent_in, n.id DESC`, [kind, MENTION, reason]);
     if (!pairs.length) return out;
     const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
-    // the reasons written on the old posts and taken back with them
-    const reasons = await q(`SELECT c.id, c.domain, c.creator, c.user_in, c.post_in, c.num, c.value FROM mench.chains c
-      WHERE c.type = $1 AND c.post_in = ANY($2::bigint[]) AND c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
+    // the reasons written on the old intents and taken back with them
+    const reasons = await q(`SELECT c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value FROM mench.chains c
+      WHERE c.type = $1 AND c.intent_in = ANY($2::bigint[]) AND c.entity_in IS NOT NULL AND c.entity_out IS NULL AND c.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
         AND EXISTS (SELECT 1 FROM mench.chains v WHERE v.type = $3 AND v.voids = c.id) ORDER BY c.id`, [reason, olds, VOID]);
     // the suggested tasks that answered them: still there, and answering nothing live
-    const tasks = marker ? await q(`SELECT DISTINCT ON (c.post_in) c.post_in AS task, c.post_out AS old, c.domain, p.creator, p.body FROM mench.chains c JOIN mench.posts p ON p.id = c.post_in AND p.body IS NOT NULL
-      WHERE c.type = $1 AND c.post_out = ANY($2::bigint[]) AND c.post_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
-        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = c.post_in AND m.user_in = $3 AND m.user_out IS NULL AND m.post_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = c.post_in AND a.type = $1 AND a.post_out IS NOT NULL)
-      ORDER BY c.post_in, c.id DESC`, [REPLY, olds, marker]) : [];
+    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.domain, p.creator, p.body FROM mench.chains c JOIN mench.intents p ON p.id = c.intent_in AND p.body IS NOT NULL
+      WHERE c.type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
+        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = c.intent_in AND a.type = $1 AND a.intent_out IS NOT NULL)
+      ORDER BY c.intent_in, c.id DESC`, [REPLY, olds, marker]) : [];
     const done = new Set();
     for (const r of reasons) {
-      const post = to.get(N(r.post_in)); if (!post) continue;
-      try { await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_num => $6, p_value => $7)`, [N(r.domain), N(r.creator), reason, N(r.user_in), post, r.num === null ? null : N(r.num), r.value]); out.reasons++; done.add(post); }
+      const intent = to.get(N(r.intent_in)); if (!intent) continue;
+      try { await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_num => $6, p_value => $7)`, [N(r.domain), N(r.creator), reason, N(r.entity_in), intent, r.num === null ? null : N(r.num), r.value]); out.reasons++; done.add(intent); }
       catch (e) { out.failed++; }
     }
     for (const t of tasks) {
-      const post = to.get(N(t.old)); if (!post) continue;
-      const text = String(t.body).replace(new RegExp('(^|\\s)\\+#' + N(t.old) + '(?![0-9])', 'g'), '$1+#' + post);
+      const intent = to.get(N(t.old)); if (!intent) continue;
+      const text = String(t.body).replace(new RegExp('(^|\\s)\\+#' + N(t.old) + '(?![0-9])', 'g'), '$1+#' + intent);
       if (text === String(t.body)) { out.failed++; continue; }
-      try { await pub.publish(pool, q, { site: { id: N(t.domain) }, me: { id: N(t.creator), admin: false }, text: text.replace(/\s+$/, ''), edit: N(t.task), trusted: true }); out.tasks++; done.add(post); }
+      try { await pub.publish(pool, q, { site: { id: N(t.domain) }, me: { id: N(t.creator), admin: false }, text: text.replace(/\s+$/, ''), edit: N(t.task), trusted: true }); out.tasks++; done.add(intent); }
       catch (e) { out.failed++; if (out.failed < 4) log('[ratings] a suggested task was not carried over: ' + e.message); }
     }
     out.reviews = done.size;

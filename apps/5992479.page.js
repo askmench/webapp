@@ -6,7 +6,7 @@
   const acNew = () => composer({ text: '@' + H('AllAIAgents') + ' ' });
   const acAgents = x => (x.agents || []).map(a => '<span class="acav" title="' + esc(a.name) + '">' + avatar(a, 's') + '</span>').join('') + (x.more ? '<small class="dim">+' + n(x.more) + '</small>' : '');
   const acRow = x => '<li><a href="' + esc(acHref(x)) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span>' + (x.answers ? '<b class="dim">' + n(x.answers) + '</b>' : '') + '</a></li>';
-  const acHref = x => x.brought ? urlOf('mydata') + '?chat=' + encodeURIComponent(x.hashtag) : '/' + x.hashtag;      // one that was brought in opens as a conversation to read (My Data), since its own post only wires it together
+  const acHref = x => x.brought ? urlOf('mydata') + '?chat=' + encodeURIComponent(x.hashtag) : '/' + x.hashtag;      // one that was brought in opens as a conversation to read (My Data), since its own intent only wires it together
   const acLine = x => '<li><a href="' + esc(acHref(x)) + '"><span class="acl">' + esc(x.line) + (x.brought ? ' <i class="acin" title="' + Hx('SayBroughtInWithMyData7xv1', "Brought in with {My Data}") + '">' + icon('box-archive') + '</i>' : '') + '</span><span class="acw">' + acAgents(x) + '</span><b class="dim" title="' + Hx('SayAnswers', "Answers") + '">' + n(x.answers) + '</b><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
   function aiChatsDraw() {
     let box = $('aichats'); const on = wdgOn('aichats') ? chromeMenu.aichats : null;
@@ -21,9 +21,9 @@
       + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '';
     box.hidden = !box.innerHTML;
   }
-  const aiChatsSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('AIChats'), on: !show }).catch(() => null);
+  const aiChatsSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('AIChats'), on: !show }).catch(() => null);
     if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
+    const me = await ask('/api/me'); if (me && me.entity) ME = me.entity; render(); };
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-ainew]')) { e.preventDefault(); return acNew(); }
     if (e.target.closest('[data-aion]')) { e.preventDefault(); return aiChatsSet(true); }
@@ -43,7 +43,7 @@
       + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '</span></button></p>'
       + '<h2 class="sec"><span>' + Hx('SayChats', "Chats") + '</span><b>' + n(r.total) + '</b></h2>'
       + (r.rows.length ? '<ul class="rclist aclist" id="aclist">' + r.rows.map(acLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-aimore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInANoteOrPressTheButtonAbo7azj', "Reference {an AI agent} in {a note}, or press the button above, and the {conversation} shows here.")))
+        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInAnIntentOrPressTheButton36kp', "Reference {an AI agent} in {an intent}, or press the button above, and the {conversation} shows here.")))
       + (threads.length ? '<h2 class="sec"><span>' + Hx('SayByAgent', "By {agent}") + '</span><b>' + n(threads.length) + '</b></h2><ul class="rclist aclist">' + threads.map(t => '<li><a href="' + chatHref('ai:' + t.app.handle) + '">' + avatar(t.app, 's') + '<span class="acl">' + esc(t.app.name) + '</span><b class="dim">' + n(t.count) + '</b><time class="dim">' + (t.last && t.last.time ? ago(t.last.time) : '') + '</time></a></li>').join('') + '</ul>' : '');
   };
  views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)

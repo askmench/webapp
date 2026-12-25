@@ -4,7 +4,7 @@
      and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
      the names the ledger gives them; the examples use this site and a sequence on it. */
   // The guide is drawn at once and never waits for the server (Search has nothing to load, so it opens instantly). The names
-  // beside its marks and the post its examples use are kept in this browser from the last visit, read again in the
+  // beside its marks and the intent its examples use are kept in this browser from the last visit, read again in the
   // background once a visit (a light answer: nothing is counted for it), and the guide on screen is drawn again only if they
   // changed.
   const guideNames = (() => { try { const v = JSON.parse(localStorage.getItem('mench.guide') || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
@@ -15,7 +15,7 @@
       let g = null; try { g = await get('/api/searchguide'); } catch (e) { g = null; }
       if (!g || !g.ok) { guideRead = null; return; }           // not read this time: asked again the next time the guide is drawn
       for (const k of Object.keys(guideNames)) delete guideNames[k];
-      Object.assign(guideNames, g.marks || {}, { post: g.post || '' });
+      Object.assign(guideNames, g.marks || {}, { intent: g.intent || '' });
       const now = JSON.stringify(guideNames);
       if (now === was) return;
       store('mench.guide', now);
@@ -24,17 +24,17 @@
   }
   function searchGuide() {
     guideFresh();
-    const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
+    const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, intent = guideNames.intent, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
     const say = Tx('SaySocialNetwork8y3i', "social network");
     return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
-      + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome1n39', "Type what you are looking for. People and {sources} come first, then {notes}. Press an example to try it.") + '</p>'
+      + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndEntitiesCom2hb9', "Type what you are looking for. People and {entities} come first, then {intents}. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
           + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
-        every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (post || Tx('SayLedger0rpq', "{ledger}")).toLowerCase()],
+        every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (intent || Tx('SayLedger0rpq', "{ledger}")).toLowerCase()],
         all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayLedger0rpq', "{ledger}") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
-        ...(post ? { post: [':#' + post, ':#'], posts: [Tx('SayHow9g0q', "how") + ' ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
-      + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1md1', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows {a note} you may not open.", esc(site)) + '</p></section>';
+        ...(intent ? { intent: [':#' + intent, ':#'], intents: [Tx('SayHow9g0q', "how") + ' ;#' + intent, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
+      + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe5pt3', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows {an intent} you may not open.", esc(site)) + '</p></section>';
   }
   // The address of a search keeps its words after a # (page/start.js, question, says why). One that still carries them
   // after a ? (a bookmark, a link made before) is read as ever, and changed.
@@ -70,16 +70,16 @@
   }, true);
   let xkept = { text: null, html: '' };                     // the last search drawn, so the same one opened again shows at once
   // What a search finds comes in pages, each read when the end of the last one comes near. xPage draws one page's people and
-  // posts; xTail is what follows them: the next page, pressed by itself (AUTO_MORE), or, at the end, how many were found in
+  // intents; xTail is what follows them: the next page, pressed by itself (AUTO_MORE), or, at the end, how many were found in
   // all.
-  const xFound = r => (r.apps || []).length + r.users.length + r.posts.length;
+  const xFound = r => (r.apps || []).length + r.entities.length + r.intents.length;
   const xTail = (t, r, shown) => r.more && (r.more.u || r.more.p)
     ? '<button type="button" class="pmsmorebtn xmore" data-xmore data-q="' + esc(t) + '" data-uf="' + esc(String(r.next.u)) + '" data-pf="' + esc(String(r.next.p)) + '" data-sid="' + esc(String(r.next.sid || '')) + '" data-n="' + shown + '">' + Hx('SayLoadingMore4lxg', "Loading more…") + '</button>'
     : shown ? '<p class="xend" role="status">' + (r.deepest ? Hx('SayTheFirstResultsAreShownAddWordsOrAMarkToNarr6z9q', "The first {} results are shown. Add words or a mark to narrow the search and see the rest.", n(shown))
       : shown === 1 ? Hx('Say1ResultThatIsTheOnlyMatch2aqq', "1 result. That is the only match.") : Hx('SayResultsThatIsEveryMatch88cy', "{} results. That is every match.", n(shown))) + '</p>' : '';
-  const xPage = (r, words) => r.users.map(u => beside('<a class="post" data-xu="' + esc(u.handle) + '" href="/@' + esc(u.handle) + '"' + (u.opens ? ' data-sopen="' + esc(u.opens) + '" data-h="' + esc(u.handle) + '"' : '') + '>' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayNote7r1b', "{note}") : ' ' + Hx('SayNotes6upm', "{notes}")) : '') + '</span></div>'
-        + (u.matched ? sMatched(u.matched, words) : u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
-      + r.posts.map(p => '<div class="xp" data-xp="' + esc(p.hashtag) + '">' + card(p, false, 'post') + (p.matched ? sMatched(p.matched, words, true) : '') + '</div>').join('');
+  const xPage = (r, words) => r.entities.map(u => beside('<a class="intent" data-xu="' + esc(u.handle) + '" href="/@' + esc(u.handle) + '"' + (u.opens ? ' data-sopen="' + esc(u.opens) + '" data-h="' + esc(u.handle) + '"' : '') + '>' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.intents && !u.counts ? ' · ' + n(u.intents) + (u.intents === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}")) : '') + '</span></div>'
+        + (u.matched ? sMatched(u.matched, words) : u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + entityStats(u) + '</div></a>', dd('entity', { entity: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
+      + r.intents.map(p => '<div class="xp" data-xp="' + esc(p.hashtag) + '">' + card(p, false, 'intent') + (p.matched ? sMatched(p.matched, words, true) : '') + '</div>').join('');
   // The next page, as the end of the list comes near: put in where the button is, without what is shown already (a result
   // whose rank moved as more was read), and the button says where the page after it starts, or gives way to the count.
   document.addEventListener('click', async e => {
@@ -89,9 +89,9 @@
     const t = b.dataset.q, mine = xs, res = b.closest('#xres');
     let r = null; try { r = await get('/api/search?full=1&q=' + encodeURIComponent(t) + '&uf=' + encodeURIComponent(b.dataset.uf) + '&pf=' + encodeURIComponent(b.dataset.pf) + '&sid=' + encodeURIComponent(b.dataset.sid || '')); } catch (err) { r = null; }
     if (!b.isConnected || mine !== xs || !res) return;
-    if (!r || !r.users) { b.disabled = false; b.textContent = Tx('SayTheNextResultsDidNotComePressToTryAgain0b6q', "The next results did not come. Press to try again."); return; }
+    if (!r || !r.entities) { b.disabled = false; b.textContent = Tx('SayTheNextResultsDidNotComePressToTryAgain0b6q', "The next results did not come. Press to try again."); return; }
     const had = { u: new Set([...res.querySelectorAll('[data-xu]')].map(x => x.dataset.xu.toLowerCase())), p: new Set([...res.querySelectorAll('[data-xp]')].map(x => x.dataset.xp.toLowerCase())) };
-    r.users = r.users.filter(u => !had.u.has(u.handle.toLowerCase())); r.posts = r.posts.filter(p => !had.p.has(String(p.hashtag).toLowerCase())); r.apps = [];
+    r.entities = r.entities.filter(u => !had.u.has(u.handle.toLowerCase())); r.intents = r.intents.filter(p => !had.p.has(String(p.hashtag).toLowerCase())); r.apps = [];
     const shown = Number(b.dataset.n || 0) + xFound(r);
     b.insertAdjacentHTML('beforebegin', xPage(r, wordsOf(t)));
     if (!xFound(r) && r.more && (r.more.u || r.more.p) && Number(b.dataset.empty || 0) >= 2) r.more = { u: false, p: false };      // pages that bring nothing new: the end
@@ -107,11 +107,11 @@
     const lost = tm.marks.find(x => !x.found || !x.type);
     return (chips ? '<div class="sread" aria-label="' + Hx('SayHowThisSearchWasRead', "How this search was read") + '">' + chips + '</div>' : '')
       + (r.fuzzy ? '<div class="sample">' + Hx('SayNothingByThatExactNameTheseAreClose95h0', "Nothing by that exact name. These are close.") + '</div>' : '')
-      // apps first, each at its address with a slash; the same user follows among the users, with its @
-      + (r.apps || []).map(x => '<a class="post sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
+      // apps first, each at its address with a slash; the same entity follows among the entities, with its @
+      + (r.apps || []).map(x => '<a class="intent sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
       + xPage(r, words)
-      + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the {ledger}, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
+      + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the {ledger}, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
   }
   views.explore = async () => {
     const text = searchWords();

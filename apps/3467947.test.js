@@ -1,4 +1,4 @@
-// apps/3467947.js: which of the ledger's AI users is an agent a member connects (the Agents page, Connectors' AI group).
+// apps/3467947.js: which of the ledger's AI entities is an agent a member connects (the Agents page, Connectors' AI group).
 'use strict';
 const assert = require('assert');
 const { isAgent } = require('./3467947');
@@ -17,7 +17,7 @@ test('an agent is an AI app: no collection of them and no AI command is listed a
   assert.deepStrictEqual(apps.filter(isAgent).map(a => a.handle), ['ChatGPT', 'Claude', 'OpenAICompatible', 'NewMaker']);
 });
 test('a command the ledger places among the AI apps again is still no agent: what it does says so, wherever it is listed', () => {
-  // (ai.apps() says such a user once, as the list of apps has it: without `command`)
+  // (ai.apps() says such an entity once, as the list of apps has it: without `command`)
   const again = [{ handle: 'AIRanking', rank: true }, { handle: 'Batch', batch: true }, { handle: 'DeepThinking', asks: 'deep', beside: true }, { handle: 'EmailAnswer', emails: true, beside: true }];
   assert.deepStrictEqual(again.filter(isAgent), []);
 });

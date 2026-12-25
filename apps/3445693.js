@@ -32,11 +32,11 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
   // The History app: the ledger itself, chain by chain, for the members in ADMINS. On the ledger @history sits under the
   // Administration superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
   // The address says what is asked for, with a name for each field of a chain (the ledger lists the fields under @ideachains):
-  //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the user up or down, the post left or right
+  //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the entity up or down, the intent left or right
   //   app=                                     the app it was written through (its handle; 0 or none: the chains that name no app)
-  //   user= post=                              this user up or down, this post left or right: everything that names one of them
-  //   kind=                                    user, post, link, or one of the four kinds of link (follows, views, mentions, ideas)
-  //   not=                                     types to leave out, by id or handle, with commas between; a user the ledger lists types
+  //   entity= intent=                              this entity up or down, this intent left or right: everything that names one of them
+  //   kind=                                    entity, intent, link, or one of the four kinds of link (follows, views, mentions, ideas)
+  //   not=                                     types to leave out, by id or handle, with commas between; an entity the ledger lists types
   //                                            under (@HiddenTransaction) stands for all of them, read from the ledger when asked
   //   from= to=  state=live|voided  q=  id=    its time, whether a later chain voided it, words in its value, one chain alone
   //   order=new|old|late|early|long            by id or by time, either way, or the longest values first
@@ -50,24 +50,24 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     const typeTree = await typesNow();
     const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
-    const SLOTS = `num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
-    // values no list shows (see hiddenValue), and the words of a limited post and of its links: never matched, never shown here
-    const HIDDEN = () => `(c.type = ${Number(social.TYPE.follow)} OR (c.user_in = ANY(${put(privates)}::bigint[]) AND c.user_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.post_in = coalesce(c.post_in, c.post_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
+    const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
+    // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
+    const HIDDEN = () => `(c.type = ${Number(social.TYPE.follow)} OR (c.entity_in = ANY(${put(privates)}::bigint[]) AND c.entity_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
 
     // 1. what was asked for
     const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');
-    const SHAPE = { user: `(c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_in IS NULL AND c.post_out IS NULL)`,
-      post: `(c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL)`, link: `${SLOTS} >= 2` };
+    const SHAPE = { entity: `(c.entity_in IS NOT NULL AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.intent_out IS NULL)`,
+      intent: `(c.intent_in IS NOT NULL AND c.entity_in IS NULL AND c.entity_out IS NULL AND c.intent_out IS NULL)`, link: `${SLOTS} >= 2` };
     if (Object.hasOwn(SHAPE, kind)) { where.push(SHAPE[kind]); on.kind = kind; }
     else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
     if (one.test(asked('type'))) { where.push(`c.type = ${put(asked('type'))}`); on.type = N(asked('type')); }
-    // types left out. Each name is a type of chain, or a user the ledger lists types under, which then stands for every one of them
+    // types left out. Each name is a type of chain, or an entity the ledger lists types under, which then stands for every one of them
     const outs = [...new Set(asked('not').split(',').map(s => s.trim().replace(/^@/, '').slice(0, 120)).filter(Boolean))].slice(0, 12);
     if (outs.length) {
-      const gone = new Set(), plain = new Set([LEDGER.users, LEDGER.posts, LEDGER.voided]);
+      const gone = new Set(), plain = new Set([LEDGER.entities, LEDGER.intents, LEDGER.voided]);
       on.not = [];
       for (const ref of outs) {
-        const [u] = one.test(ref) ? await q(`SELECT id, handle, name FROM mench.users WHERE id = $1`, [ref]) : await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [ref]);
+        const [u] = one.test(ref) ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = $1`, [ref]) : await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = lower($1)`, [ref]);
         if (!u && !one.test(ref)) { missing.push('@' + ref); continue; }
         const id = u ? N(u.id) : N(ref), held = u && !typeTree.byId.has(id) && !plain.has(id) ? (await under(id)).map(x => x.id) : [];
         for (const t of [id, ...held]) gone.add(String(t));
@@ -75,18 +75,18 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       }
       if (gone.size) where.push(`c.type <> ALL(${put([...gone])}::bigint[])`);
     }
-    // a user is named by handle and a post by hashtag; a number names one that was removed since, or the site 0 of the oldest chains
+    // an entity is named by handle and an intent by hashtag; a number names one that was removed since, or the site 0 of the oldest chains
     const find = async (v, sign) => {
       const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
       if (!s) return undefined;
-      const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.posts WHERE lower(hashtag) = lower($1)`, [s]);
+      const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.entities WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.intents WHERE lower(hashtag) = lower($1)`, [s]);
       return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
     };
     // the app a chain was written through: by its handle, or 0 for the chains that name none (every chain before then)
     const appField = await born.idOf(q, 'ChainApp').catch(() => 0);
     if (/^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
-    for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.user_in = ${x}`], ['down', '@', x => `c.user_out = ${x}`],
-      ['left', '#', x => `c.post_in = ${x}`], ['right', '#', x => `c.post_out = ${x}`], ['user', '@', x => `(c.user_in = ${x} OR c.user_out = ${x})`], ['post', '#', x => `(c.post_in = ${x} OR c.post_out = ${x})`]]) {
+    for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.entity_in = ${x}`], ['down', '@', x => `c.entity_out = ${x}`],
+      ['left', '#', x => `c.intent_in = ${x}`], ['right', '#', x => `c.intent_out = ${x}`], ['entity', '@', x => `(c.entity_in = ${x} OR c.entity_out = ${x})`], ['intent', '#', x => `(c.intent_in = ${x} OR c.intent_out = ${x})`]]) {
       const x = await find(asked(key), sign);
       if (x) { where.push(sql(put(x.id))); on[key] = x.name; }
     }
@@ -117,7 +117,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     if (one.test(asked('at')) && (order === 'new' || order === 'old')) { where.push(`c.id ${order === 'new' ? '<=' : '>='} ${put(asked('at'))}`); on.at = N(asked('at')); }
     // The first batch also carries what the page is drawn with, all of it the ledger's own. The fields of a chain, in the
     // order @ideachains lists them and under their own names (a ledger that lists none gets every column under its plain
-    // key). And for a list, what it can be narrowed to: the types that are not links (users and posts in the order @nodes
+    // key). And for a list, what it can be narrowed to: the types that are not links (entities and intents in the order @nodes
     // lists them, then the chains that only void another), the four kinds of link with their types, and the sites.
     const offer = async res => {
       if (asked('before') || asked('after')) return res;
@@ -126,7 +126,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       if (on.id !== undefined) return res;
       const nodes = (await under(LEDGER.nodes)).map(x => x.id), place = id => { const i = nodes.indexOf(id); return i < 0 ? nodes.length : i; };
       const word = (key, id, w) => ({ key, id, name: words[w] ? words[w].name : w, cover: words[w] ? words[w].cover : '', about: words[w] ? words[w].about : '' });
-      res.nodes = [...[word('user', LEDGER.users, 'users'), word('post', LEDGER.posts, 'posts')].sort((a, b) => place(a.id) - place(b.id)), word('void', LEDGER.voided, 'chainvoid')];
+      res.nodes = [...[word('entity', LEDGER.entities, 'entities'), word('intent', LEDGER.intents, 'intents')].sort((a, b) => place(a.id) - place(b.id)), word('void', LEDGER.voided, 'chainvoid')];
       res.kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, cover: k.cover, about: k.about, types: k.types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign })) }));
       res.sites = (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle })).sort((a, b) => a.name.localeCompare(b.name));
       // and the lists of types the ledger keeps, each of which can be left out as one: today the types it hides (@HiddenTransaction)
@@ -149,27 +149,27 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       FROM mench.chains c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
     const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.user_in, c.user_out, c.post_in, c.post_out, c.num, c.voids, c.app,
+    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.voids, c.app,
         left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
         b.id AS before, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS voided_by${whole ? `,
         (SELECT min(n.id) FROM mench.chains n WHERE n.id > c.id) AS next` : ''}
       FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.chains c ON c.id = x.id
       LEFT JOIN LATERAL (SELECT p.id FROM mench.chains p WHERE p.id < c.id ORDER BY p.id DESC LIMIT 1) b ON true
       ORDER BY x.place`, [picked.slice(0, PER).map(r => r.id)]) : [];
-    // names for every id the batch shows, and for the references inside the posts among them
-    const shape = r => r.user_in === null && r.user_out === null && r.post_in === null && r.post_out === null ? 'void'
-      : r.user_out === null && r.post_out === null && (r.user_in === null) !== (r.post_in === null) ? (r.user_in !== null ? 'user' : 'post') : 'link';
+    // names for every id the batch shows, and for the references inside the intents among them
+    const shape = r => r.entity_in === null && r.entity_out === null && r.intent_in === null && r.intent_out === null ? 'void'
+      : r.entity_out === null && r.intent_out === null && (r.entity_in === null) !== (r.intent_in === null) ? (r.entity_in !== null ? 'entity' : 'intent') : 'link';
     const uids = new Set(), pids = new Set();
     for (const r of rows) {
-      for (const k of ['domain', 'creator', 'type', 'user_in', 'user_out']) if (r[k] !== null) uids.add(String(r[k]));
+      for (const k of ['domain', 'creator', 'type', 'entity_in', 'entity_out']) if (r[k] !== null) uids.add(String(r[k]));
       if (N(r.app)) uids.add(String(r.app));
-      for (const k of ['post_in', 'post_out']) if (r[k] !== null) pids.add(String(r[k]));
+      for (const k of ['intent_in', 'intent_out']) if (r[k] !== null) pids.add(String(r[k]));
     }
-    const limited = await limitedOf(rows.map(r => r.post_in ?? r.post_out)), shut = r => hiddenValue(r) || limited.has(String(r.post_in ?? r.post_out));
-    const bodies = rows.filter(r => shape(r) === 'post' && r.value && !shut(r)).map(r => r.value);
-    const names = await lookup([...bodies, ...[...pids].map(id => '#' + id)], [...uids]), users = {}, posts = {}, types = {}, gone = Object.fromEntries(names.was);      // gone: the last name of what was removed since, by its sign and its id
-    for (const id of uids) { const u = names.un.get(N(id)); if (u) users[id] = [u.handle, u.name || '', u.cover || '']; }
-    for (const id of pids) { const tag = names.pn.get(N(id)); if (tag) posts[id] = tag; }
+    const limited = await limitedOf(rows.map(r => r.intent_in ?? r.intent_out)), shut = r => hiddenValue(r) || limited.has(String(r.intent_in ?? r.intent_out));
+    const bodies = rows.filter(r => shape(r) === 'intent' && r.value && !shut(r)).map(r => r.value);
+    const names = await lookup([...bodies, ...[...pids].map(id => '#' + id)], [...uids]), entities = {}, intents = {}, types = {}, gone = Object.fromEntries(names.was);      // gone: the last name of what was removed since, by its sign and its id
+    for (const id of uids) { const u = names.un.get(N(id)); if (u) entities[id] = [u.handle, u.name || '', u.cover || '']; }
+    for (const id of pids) { const tag = names.pn.get(N(id)); if (tag) intents[id] = tag; }
     for (const r of rows) {
       if (types[r.type]) continue;
       const t = typeTree.byId.get(N(r.type)), u = names.un.get(N(r.type));
@@ -178,13 +178,13 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const n = v => v === null ? null : N(v);
     const out = rows.map(r => {
       const is = shape(r), hid = shut(r), value = hid || r.value === null ? undefined : r.value.slice(0, CUT);
-      const body = is === 'post' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : null;
-      return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.user_in), uo: n(r.user_out), pi: n(r.post_in), po: n(r.post_out),
+      const body = is === 'intent' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : null;
+      return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.entity_in), uo: n(r.entity_out), pi: n(r.intent_in), po: n(r.intent_out),
         num: r.num === null ? null : String(r.num), voids: n(r.voids), voidedBy: n(r.voided_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
         value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,
         title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
     });
-    return offer({ rows: out, more, on, order, users, posts, types, gone, tip: Math.max(N(beat.last) || 0, ...out.map(r => r.id)) });
+    return offer({ rows: out, more, on, order, entities, intents, types, gone, tip: Math.max(N(beat.last) || 0, ...out.map(r => r.id)) });
   }
   return { chains };
 };

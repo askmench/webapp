@@ -41,7 +41,7 @@ test('emails and phone numbers are found; dates, times, amounts and ids are not 
   assert.deepStrictEqual(kindsIn('ask @Shervin or #Post by @Claude', new Set(['emails'])), [], 'a reference is not an address');
   for (const p of ['+1 604 555 0199', '(604) 555-0199', '604-555-0199', '604.555.0199', '6045550199', '+442079460958', '+44 20 7946 0958', '06 12 34 56 78'])
     assert.deepStrictEqual(kindsIn('call ' + p + ' now', new Set(['phones'])), ['phones:' + p], p);
-  for (const t of ['on 2026-12-10 18:07 it ran', 'due 10/12/2026', 'it cost 1234567.89 in all', 'post 3467924 and 4920736', '270,500 tokens and 40,950 more', 'US$2.35 of US$2.50', 'version 5.2.1 build 20261210', 'room 12 34', '12:30 to 14:45', 'id 123456789012345678', 'server 192.168.100.200 is up', 'from 2019 to 2026', '1088 Richards Street, unit 1204'])
+  for (const t of ['on 2026-12-10 18:07 it ran', 'due 10/12/2026', 'it cost 1234567.89 in all', 'intent 3467924 and 4920736', '270,500 tokens and 40,950 more', 'US$2.35 of US$2.50', 'version 5.2.1 build 20261210', 'room 12 34', '12:30 to 14:45', 'id 123456789012345678', 'server 192.168.100.200 is up', 'from 2019 to 2026', '1088 Richards Street, unit 1204'])
     assert.deepStrictEqual(kindsIn(t, new Set(['phones'])), [], t);
 });
 test('a mask sends a stand-in, the same for the same thing, and puts addresses, numbers and words back', () => {

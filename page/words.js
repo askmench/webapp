@@ -1,4 +1,4 @@
-  /* ---------- the words of the page: Alt and a click on any of them opens its user on the ledger ---------- */
+  /* ---------- the words of the page: Alt and a click on any of them opens its entity on the ledger ---------- */
   document.addEventListener('click', e => {
     if (!e.altKey || e.button || !e.target || !e.target.closest) return;
     const el = e.target, flat = s => String(s || '').replace(/\s+/g, ' ').trim(), near = el.closest('button, a, label, p, li, h1, h2, h3, th, td, summary, small, b, span, div');

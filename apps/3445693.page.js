@@ -1,17 +1,17 @@
   /* ---------- the ledger: its numbers for everyone, and for administrators every chain (the History app) ----------
      The app @history shows what the ledger holds and its latest hash. An administrator also gets the ledger itself there, chain by
      chain, newest first. The list goes on by itself as the reader scrolls. It is narrowed and ordered from the bar above
-     it, and what was asked for is in the address (?kind= type= not= site= by= up= down= left= right= user= post= from= to=
+     it, and what was asked for is in the address (?kind= type= not= site= by= up= down= left= right= entity= intent= from= to=
      state= q= order=), so a narrowed list can be bookmarked and sent. A chain opens in place to show every field it has,
      and its hash is checked there, in the browser. Its address followed by a number is one chain on its own. Every five seconds an open page
      asks for what was written since, and shows it.
-     The app (@history), the fields of a chain (the users under @ideachains), the kinds, and the words Sort By and Filter By
-     are users on the ledger: each is shown under its own name and icon, in the ledger's order. So are the words for leaving
+     The app (@history), the fields of a chain (the entities under @ideachains), the kinds, and the words Sort By and Filter By
+     are entities on the ledger: each is shown under its own name and icon, in the ledger's order. So are the words for leaving
      types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenTransaction). */
-  const LG_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
-  const LG_AT = ['app', 'by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
+  const LG_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'entity', 'intent', 'from', 'to', 'state', 'q', 'order', 'at'];
+  const LG_AT = ['app', 'by', 'up', 'down', 'entity'], LG_TAG = ['left', 'right', 'intent'];     // the filters that name an entity, and the ones that name an intent
   const LG_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are the ledger's (@LedgerOrders, menus.js)
-  const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
+  const lg = { open: false, rows: new Map(), entities: {}, intents: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = ((k === 'q' && typedAt()) || sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
   const lgHref = ({ q, ...p }) => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : '') + typedTo(q); };      // (the words looked for stand after the #: page/start.js, question)
   // The types left out (?not=, with commas between), and the same address with one more left out or one let back in.
@@ -31,8 +31,8 @@
   }
   // What came with a batch is kept, so a chain can be drawn again when it is opened.
   function lgKeep(r, start) {
-    if (start) { lg.rows.clear(); lg.users = {}; lg.posts = {}; lg.types = {}; lg.gone = {}; lg.tip = 0; lg.out = (r.on || {}).not || []; }
-    Object.assign(lg.users, r.users); Object.assign(lg.posts, r.posts); Object.assign(lg.types, r.types); Object.assign(lg.gone, r.gone || {});
+    if (start) { lg.rows.clear(); lg.entities = {}; lg.intents = {}; lg.types = {}; lg.gone = {}; lg.tip = 0; lg.out = (r.on || {}).not || []; }
+    Object.assign(lg.entities, r.entities); Object.assign(lg.intents, r.intents); Object.assign(lg.types, r.types); Object.assign(lg.gone, r.gone || {});
     for (const k of ['fields', 'nodes', 'kinds', 'sites', 'lists']) if (r[k]) lg[k] = r[k];
     for (const row of r.rows) lg.rows.set(row.id, row);
     if (r.tip > lg.tip) lg.tip = r.tip;
@@ -40,26 +40,26 @@
   // A field of a chain as the ledger has it: its name, and its icon. A field the ledger does not list is not shown.
   const lgField = key => lg.fields.find(f => f.key === key), lgName = key => (lgField(key) || {}).name || key;
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
-  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisSourceIsNoLongerOnTheLedger', "This {source} is no longer on the {ledger}") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
-  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisNoteWasRemoved', "This {note} was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
+  const lgEntity = id => { const u = lg.entities[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisEntityIsNoLongerOnTheLedger', "This {entity} is no longer on the {ledger}") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
+  const lgIntent = id => { const h = lg.intents[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisWasRemoved', "This was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
   const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
-  // A user chain holds a handle, a picture, a name and a bio, one to a line.
-  const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.users[r.ui] || [];
+  // An entity chain holds a handle, a picture, a name and a bio, one to a line.
+  const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.entities[r.ui] || [];
     return r.value === undefined ? { handle: u[0] || String(r.ui), name: u[1] || '', cover: u[2] || '', bio: '' } : { handle: l[0].replace(/^@/, ''), cover: l[1] || '', name: l[2] || '', bio: l.slice(3).join('\n').trim() }; };
   // The filled places of a link, in the direction its kind reads.
   const LG_SLOTS = { follows: ['ui', 'uo', 'pi', 'po'], views: ['ui', 'pi', 'po', 'uo'], mentions: ['pi', 'ui', 'po', 'uo'], ideas: ['pi', 'po', 'ui', 'uo'] };
-  const lgSlots = (r, t) => (LG_SLOTS[t.kind] || LG_SLOTS.views).filter(k => r[k] !== null).map(k => k[0] === 'u' ? lgUser(r[k]) : lgPost(r[k])).join('<i class="to">→</i>');
+  const lgSlots = (r, t) => (LG_SLOTS[t.kind] || LG_SLOTS.views).filter(k => r[k] !== null).map(k => k[0] === 'u' ? lgEntity(r[k]) : lgIntent(r[k])).join('<i class="to">→</i>');
   // One chain as a line: what it is, between what, its type, who wrote it and where, and when. Its type is named as the ledger names it.
   function chainRow(r, opened, alone) {
     const t = lg.types[r.type] || { name: '', mark: '', icon: '', kind: '' }, when = lgTime(r.us);
     let badge, title, sub = '';
-    if (r.is === 'user') {
-      const v = lgProfile(r), u = lg.users[r.ui];
+    if (r.is === 'entity') {
+      const v = lgProfile(r), u = lg.entities[r.ui];
       badge = avatar(v); sub = v.bio;
       title = (u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(v.handle) + '</a>' : '<span class="gone">@' + esc(v.handle) + '</span>') + (v.name ? '<span class="nm">' + esc(v.name) + '</span>' : '');
-    } else if (r.is === 'post') {
+    } else if (r.is === 'intent') {
       badge = '<span class="av sq">#</span>'; sub = r.text || '';
-      title = '<span class="tt">' + esc(r.title || String(r.value || '').split('\n')[0]) + '</span>' + lgPost(r.pi);
+      title = '<span class="tt">' + esc(r.title || String(r.value || '').split('\n')[0]) + '</span>' + lgIntent(r.pi);
     } else if (r.is === 'void') {
       badge = '<span class="av sq dark">×</span>';
       title = '<span class="tt">' + Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + '</span>';
@@ -67,9 +67,9 @@
       badge = '<span class="av sq soft">' + (t.mark ? esc(t.mark) : typeIcon({ icon: t.icon }) || esc((t.name || '?').slice(0, 1))) + '</span>';
       sub = r.value || ''; title = lgSlots(r, t);
     }
-    const site = (lg.users[r.site] || [])[1] || (lg.users[r.site] || [])[0] || '';
-    const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.users[r.app] || [])[1] || (lg.users[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
-    const facts = [lgUser(r.by), esc(site), app, '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
+    const site = (lg.entities[r.site] || [])[1] || (lg.entities[r.site] || [])[0] || '';
+    const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.entities[r.app] || [])[1] || (lg.entities[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
+    const facts = [lgEntity(r.by), esc(site), app, '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
     const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayChainReplacedOrRemovedIt45p6', "{Chain} {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayVoided0cqr', "voided") + '</em>' : '')
       + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of {chain} {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
@@ -82,15 +82,15 @@
   function chainBody(r, alone) {
     const t = lg.types[r.type] || { name: '' }, when = lgTime(r.us), utc = when.toISOString().replace(/\.\d+Z$/, '.' + String(r.us).padStart(6, '0').slice(-6) + 'Z');
     const stored = (sign, x) => ' <code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + sign + esc(x) + '</code>';
-    const user = x => lgUser(x) + ((lg.users[x] || [])[1] ? ' <span class="dim">' + esc(lg.users[x][1]) + '</span>' : '') + stored('@', x), post = x => lgPost(x) + stored('#', x);
+    const entity = x => lgEntity(x) + ((lg.entities[x] || [])[1] ? ' <span class="dim">' + esc(lg.entities[x][1]) + '</span>' : '') + stored('@', x), intent = x => lgIntent(x) + stored('#', x);
     const show = {
       id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
       voids: () => [r.voids === null ? '' : Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + ' <span class="dim">' + (r.is === 'void' ? Hx('SayWhichItRemoves2eia', "which it removes") : Hx('SayWhichItReplaces4a8o', "which it replaces")) + '</span>', r.voidedBy === null ? '' : Hx('SayVoidedBy1a00', "Voided by {}", lgChain(r.voidedBy))].filter(Boolean).join('<br>'),
       time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the {chain}, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
-      site: () => user(r.site), by: () => user(r.by),
-      app: () => r.app ? user(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before {chains} named their {app}, or by the server itself") + '</span> <code class="dim">0</code>',
-      ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
+      site: () => entity(r.site), by: () => entity(r.by),
+      app: () => r.app ? entity(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before {chains} named their {app}, or by the server itself") + '</span> <code class="dim">0</code>',
+      ui: () => r.ui === null ? '' : entity(r.ui), uo: () => r.uo === null ? '' : entity(r.uo), pi: () => r.pi === null ? '' : intent(r.pi), po: () => r.po === null ? '' : intent(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
       value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "{A private value}. It is kept on the {ledger} and is not shown here.") + '</span>'
         : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
@@ -98,15 +98,15 @@
     };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
-    const u = x => (lg.users[x] || [])[0], p = x => lg.posts[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref({ ...q, ...stay })) + '">' + esc(label) + '</a>');
+    const u = x => (lg.entities[x] || [])[0], p = x => lg.intents[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref({ ...q, ...stay })) + '">' + esc(label) + '</a>');
     if (lgField('type')) add(lgName('type') + ': ' + (t.name || r.type), { type: r.type });
-    if (lgField('site') && u(r.site)) add(lgName('site') + ': ' + (lg.users[r.site][1] || u(r.site)), { site: u(r.site) });
-    if (lgField('app')) { if (r.app && u(r.app)) add(lgName('app') + ': ' + (lg.users[r.app][1] || u(r.app)), { app: u(r.app) }); else if (!r.app) add(lgName('app') + ': ' + Tx('SayNone9j2t', "none"), { app: '0' }); }
+    if (lgField('site') && u(r.site)) add(lgName('site') + ': ' + (lg.entities[r.site][1] || u(r.site)), { site: u(r.site) });
+    if (lgField('app')) { if (r.app && u(r.app)) add(lgName('app') + ': ' + (lg.entities[r.app][1] || u(r.app)), { app: u(r.app) }); else if (!r.app) add(lgName('app') + ': ' + Tx('SayNone9j2t', "none"), { app: '0' }); }
     if (lgField('by') && u(r.by)) add(lgName('by') + ': @' + u(r.by), { by: u(r.by) });
     for (const [key, name] of [['ui', 'up'], ['uo', 'down']]) if (lgField(key) && r[key] !== null && u(r[key])) add(lgName(key) + ': @' + u(r[key]), { [name]: u(r[key]) });
     for (const [key, name] of [['pi', 'left'], ['po', 'right']]) if (lgField(key) && r[key] !== null && p(r[key])) add(lgName(key) + ': #' + p(r[key]), { [name]: p(r[key]) });
-    for (const x of new Set([r.ui, r.uo].filter(x => x !== null && u(x)))) add(W('users') + ': @' + u(x), { user: u(x) });
-    for (const x of new Set([r.pi, r.po].filter(x => x !== null && p(x)))) add(W('posts') + ': #' + p(x), { post: p(x) });
+    for (const x of new Set([r.ui, r.uo].filter(x => x !== null && u(x)))) add(W('entities') + ': @' + u(x), { entity: u(x) });
+    for (const x of new Set([r.pi, r.po].filter(x => x !== null && p(x)))) add(W('intents') + ': #' + p(x), { intent: p(x) });
     // and the other way: one press leaves this chain's type out of the list being read, or every type of a list the ledger keeps it in
     const base = alone ? {} : lgParams(), off = new Set(alone ? [] : lg.out.map(x => String(x.id))), out = [];
     if (lgField('type') && !off.has(String(r.type))) out.push('<a href="' + esc(lgHref(lgWithout(base, r.type))) + '">' + esc(lgName('type') + ': ' + (t.name || r.type)) + '</a>');
@@ -126,11 +126,11 @@
   const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No {chain} has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is {chain} {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
-    return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('users', 'users') + tile('posts', 'posts') + tile('links', 'links') + '</div>'
+    return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('entities', 'entities') + tile('intents', 'intents') + tile('links', 'links') + '</div>'
       + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachWrittenAfterTheOneBefor97rs', "One {chain} of records, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
       + '</p></div>';
   }
-  // The bar over the list. First what a chain is: users, posts and the kinds of link, as chips. Then, behind one button, a
+  // The bar over the list. First what a chain is: entities, intents and the kinds of link, as chips. Then, behind one button, a
   // filter for each field the ledger lists, in its order. What is on shows as chips that can be taken off one by one.
   function lgFilters(p, r) {
     const drop = (...keys) => { const q = { ...p }; for (const k of [...keys, 'at']) delete q[k]; return q; };
@@ -141,7 +141,7 @@
     const on = [p.type ? ['type', lgName('type') + ': ' + typeName(p.type)] : null, p.site ? ['site', lgName('site') + ': ' + ((siteOf(p.site) || {}).name || p.site)] : null,
       p.app ? ['app', lgName('app') + ': ' + (/^(0|none)$/i.test(p.app) ? Tx('SayNone9j2t', "none") : at('app'))] : null, p.by ? ['by', lgName('by') + ': ' + at('by')] : null, p.up ? ['up', lgName('ui') + ': ' + at('up')] : null, p.down ? ['down', lgName('uo') + ': ' + at('down')] : null,
       p.left ? ['left', lgName('pi') + ': ' + tag('left')] : null, p.right ? ['right', lgName('po') + ': ' + tag('right')] : null,
-      p.user ? ['user', W('users') + ': ' + at('user')] : null, p.post ? ['post', W('posts') + ': ' + tag('post')] : null,
+      p.entity ? ['entity', W('entities') + ': ' + at('entity')] : null, p.intent ? ['intent', W('intents') + ': ' + tag('intent')] : null,
       p.q ? ['q', lgName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', Tx('SayFrom9g2s', "{} from {}", lgName('time'), p.from)] : null, p.to ? ['to', Tx('SayTo22du', "{} to {}", lgName('time'), p.to)] : null,
       p.state === 'live' || p.state === 'voided' ? ['state', lgName('voids') + ': ' + (p.state === 'live' ? Tx('SayNo8o11', "no") : Tx('SayYes472m', "yes"))] : null, p.at ? ['at', Tx('SayFrom9g2s', "{} from {}", lgName('id'), p.at)] : null,
       // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
@@ -160,9 +160,9 @@
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
         [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
       site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
-      app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@{handle} of {an app}, or 0 for none"), 'lgusers')]],
-      by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
-      pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
+      app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@{handle} of {an app}, or 0 for none"), 'lgentities')]],
+      by: f => [[f.name, text('by', '@handle', 'lgentities')]], ui: f => [[f.name, text('up', '@handle', 'lgentities')]], uo: f => [[f.name, text('down', '@handle', 'lgentities')]],
+      pi: f => [[f.name, text('left', '#hashtag', 'lgintents')]], po: f => [[f.name, text('right', '#hashtag', 'lgintents')]],
       value: f => [[f.name, text('q', Tx('SayWordsInItThreeLettersOrMore12x0', "words in it, three letters or more"))]] };
     const panel = lg.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html]) => '<label' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '><span>' + coverIcon(f.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="lgf" data-lgf>'
@@ -170,7 +170,7 @@
       + '<div class="lgbar"><button type="button" class="btn line small" data-lgopen aria-expanded="' + lg.open + '" aria-controls="lgpanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
       + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', menuChoices('LedgerOrders').map(e => opt(e.key, lgName(LG_BY[e.key]) + ', ' + e.name, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="lgpanel" id="lgpanel"' + (lg.open ? '' : ' hidden') + '>' + panel
-      + '<datalist id="lgusers"></datalist><datalist id="lgposts"></datalist>'
+      + '<datalist id="lgentities"></datalist><datalist id="lgintents"></datalist>'
       + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">' + Hx('SayClearAll', "Clear all") + '</a>' : '') + '</div></div>'
       + (on.length ? '<div class="chips on">' + on.map(([k, label, without]) => '<a data-keep href="' + esc(lgHref(without || drop(k))) + '" title="' + Hx('SayTakeThisFilterOff', "Take this filter off") + '" aria-label="' + Hx('SayTakeThisFilterOff1n6v', "{}. Take this filter off", esc(label)) + '">' + esc(label) + ' <i>×</i></a>').join('') + '</div>' : '')
       + '</form>';
@@ -181,7 +181,7 @@
     if (mine !== lg.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('ideachains');
   }
-  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoNoteIsCalled', "No {note} is called") + ' ' + x).join('. ') + '.')
+  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoIntentIsCalled', "No {intent} is called") + ' ' + x).join('. ') + '.')
     : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No {chain} on the {ledger} matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The {ledger} holds no {chain} yet."));
   const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for {administrators}", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the {ledger} {chain} by {chain}.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
   async function ledgerPage() {
@@ -257,7 +257,7 @@
     const d = new FormData(f), chain = String(d.get('chain') || '').replace(/\D/g, ''), p = {}, now = lgParams();
     if (chain) return go(urlOf('ledger') + '/' + chain);
     for (const k of LG_KEYS) { const v = String(d.get(k) || '').trim().replace(LG_TAG.includes(k) ? /^#/ : LG_AT.includes(k) ? /^@/ : /^$/, ''); if (v && !(k === 'order' && v === 'new')) p[k] = v; }
-    for (const k of ['user', 'post']) if (now[k]) p[k] = now[k];      // these two come with the address (the History of a user, of a post) and stay until taken off
+    for (const k of ['entity', 'intent']) if (now[k]) p[k] = now[k];      // these two come with the address (the History of an entity, of an intent) and stay until taken off
     const outs = [...new Set([...lgNot(now), String(d.get('out') || '').trim()].filter(Boolean))];      // what is left out stays too, with the one just chosen
     if (outs.length) p.not = outs.join(','); else delete p.not;
     if (now.kind && !p.type) p.kind = now.kind;             // the kind is chosen with the chips; choosing a type takes its place
@@ -277,7 +277,7 @@
     if (!sign || !el.closest('[data-lgf]')) return;
     clearTimeout(lgt);
     lgt = setTimeout(async () => {
-      const typed = el.value.trim().replace(/^[@#]/, ''), list = $(sign === '@' ? 'lgusers' : 'lgposts');
+      const typed = el.value.trim().replace(/^[@#]/, ''), list = $(sign === '@' ? 'lgentities' : 'lgintents');
       if (!list || typed.length < 2) return;
       const items = await ask('/api/suggest?sign=' + encodeURIComponent(sign) + '&q=' + encodeURIComponent(typed)) || [];
       if ($(list.id) === list) list.innerHTML = items.map(i => '<option value="' + esc(sign + i.name) + '">' + esc(i.title || '') + '</option>').join('');

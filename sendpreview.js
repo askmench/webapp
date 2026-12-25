@@ -1,5 +1,5 @@
-// What a note would be answered with (page/sendpreview.js): before a note that asks an AI model is published, its writer sees in one row what each
-// model will be told of the sources it references, and on the button what that is taken to cost. What Mench is, in full: https://mench.com/about
+// What an intent would be answered with (page/sendpreview.js): before an intent that asks an AI model is published, its writer sees in one row what each
+// model will be told of the entities it references, and on the button what that is taken to cost. What Mench is, in full: https://mench.com/about
 //
 // Previewing asks no model, spends no token and writes nothing: the draft's references are read from its words, as publishing reads them, and the
 // ledger is read as an answer would read it (ai.js, previewDraft; context.js). A size in tokens is the characters divided by four; a cost is that
@@ -9,19 +9,19 @@ const N = Number, CHARS_A_TOKEN = 4;                         // a size in tokens
 const tokensOf = chars => Math.ceil(N(chars || 0) / CHARS_A_TOKEN);
 
 /* What a draft references, from what the parser made of its words (publish.js, parse). Pure.
-     mention   the types of link that name a user (the kinds an AI app is asked by)
-     replies   the types that say the post answers another; asking: those of them that ask its writer again; next: the type that says it leads on to another
-     limits    the types that limit who reads a post
-   → { mentions (users named, as an AI app is), users (every user referenced), links (the same, each with the type of its link: [[type, id]]), posts (every post referenced), replies, asking,
-       leads, limits (as readers.js compares them: 'type:user:post', sorted, joined by spaces) } */
-function refsOf(parsed, { mention = [], replies = [], asking = replies, next = 0, limits = [], work = [] } = {}) {      // work: the links that give a note's work to somebody, who reads it
-  const out = { mentions: [], users: [], links: [], posts: [], replies: [], asking: [], leads: [], limits: '', work: [] }, lim = new Set(), put = (list, id) => { if (id && !list.includes(id)) list.push(id); };
+     mention   the types of link that name an entity (the kinds an AI app is asked by)
+     replies   the types that say the intent answers another; asking: those of them that ask its writer again; next: the type that says it leads on to another
+     limits    the types that limit who reads an intent
+   → { mentions (entities named, as an AI app is), entities (every entity referenced), links (the same, each with the type of its link: [[type, id]]), intents (every intent referenced), replies, asking,
+       leads, limits (as readers.js compares them: 'type:entity:intent', sorted, joined by spaces) } */
+function refsOf(parsed, { mention = [], replies = [], asking = replies, next = 0, limits = [], work = [] } = {}) {      // work: the links that give an intent's work to somebody, who reads it
+  const out = { mentions: [], entities: [], links: [], intents: [], replies: [], asking: [], leads: [], limits: '', work: [] }, lim = new Set(), put = (list, id) => { if (id && !list.includes(id)) list.push(id); };
   for (const r of (parsed && parsed.refs) || []) {
     if (!r || r.creates || !r.as || !r.node) continue;
     const id = N(r.node.id), type = N(r.as.id); if (!id) continue;
     if (limits.map(N).includes(type)) lim.add(type + ':' + (r.sign === '@' ? id : '') + ':' + (r.sign === '#' ? id : ''));
-    if (r.sign === '@') { put(out.users, id); out.links.push([type, id]); if (mention.map(N).includes(type)) put(out.mentions, id); if (work.map(N).includes(type)) put(out.work, id); }
-    else if (r.sign === '#') { put(out.posts, id); if (asking.map(N).includes(type)) put(out.asking, id); if (replies.map(N).includes(type)) put(out.replies, id); else if (type === N(next)) put(out.leads, id); }
+    if (r.sign === '@') { put(out.entities, id); out.links.push([type, id]); if (mention.map(N).includes(type)) put(out.mentions, id); if (work.map(N).includes(type)) put(out.work, id); }
+    else if (r.sign === '#') { put(out.intents, id); if (asking.map(N).includes(type)) put(out.asking, id); if (replies.map(N).includes(type)) put(out.replies, id); else if (type === N(next)) put(out.leads, id); }
   }
   out.limits = [...lim].sort().join(' ');
   return out;

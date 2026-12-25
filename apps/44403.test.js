@@ -10,7 +10,7 @@ function ledger(links = [], { spaces = {}, admin = false, ids = { newnotewho: KE
   rule.stub(Object.entries(spaces).map(([handle, id]) => ({ id, handle, people: { [me.id]: 'member' } })).concat({ id: 99, handle: 'NotMine', people: { 2: 'admin' } }));
   const q = async (sql, args) => {
     if (/mench\.append/.test(sql)) { const [domain, creator, type, from, to, voids] = args; wrote.push({ domain, creator, type, from, to, voids });
-      if (voids) links.splice(links.findIndex(l => l.id === voids), 1); else links.push({ id: ++next, type, user_out: to, handle: to === ONLY ? 'OnlyThisTeam' : (Object.entries(spaces).find(([, id]) => id === to) || ['Shervin'])[0] }); return [{ id: next }]; }
+      if (voids) links.splice(links.findIndex(l => l.id === voids), 1); else links.push({ id: ++next, type, entity_out: to, handle: to === ONLY ? 'OnlyThisTeam' : (Object.entries(spaces).find(([, id]) => id === to) || ['Shervin'])[0] }); return [{ id: next }]; }
     if (/FROM mench\.links l/.test(sql)) { const l = links.filter(x => args[1].includes(x.type)); return l; }
     return [];
   };
@@ -18,7 +18,7 @@ function ledger(links = [], { spaces = {}, admin = false, ids = { newnotewho: KE
   return { wrote, links, ...make({ q, pool, idsOf: async () => ids, isAdmin: () => admin, VOID, Say, Refuse }) };
 }
 
-test('who read the last new note is one link of the member\'s, whose kind is where it was chosen', async () => {
+test('who read the last new intent is one link of the member\'s, whose kind is where it was chosen', async () => {
   const at = ledger([], { spaces: { superhost: 12 } });
   assert.strictEqual(await at.who(me), '');
   await at.choose(site, me, '@Superhost');
@@ -34,7 +34,7 @@ test('who read the last new note is one link of the member\'s, whose kind is whe
   assert.strictEqual(at.links.length, 0);
 });
 
-test('several spaces are a link each, and a note that goes no further than them is said by one more', async () => {
+test('several spaces are a link each, and an intent that goes no further than them is said by one more', async () => {
   const at = ledger([], { spaces: { canada: 12, usa: 13 } }), said = [];
   for (const to of ['@Canada @USA', '@Canada @USA !', '@USA !', '@USA', '+@Canada', '@Canada @canada', 'me']) { await at.choose(site, me, to); said.push([await at.who(me), at.links.length]); }
   assert.deepStrictEqual(said, [['@canada @usa', 2], ['@canada @usa !', 3], ['@usa !', 2], ['@usa', 1], ['+@canada', 1], ['@canada', 1], ['me', 1]]);
@@ -44,7 +44,7 @@ test('several spaces are a link each, and a note that goes no further than them 
 });
 
 test('the same choice again writes nothing', async () => {
-  const at = ledger([{ id: 7, type: KEPT, user_out: 1, handle: 'Shervin' }]);
+  const at = ledger([{ id: 7, type: KEPT, entity_out: 1, handle: 'Shervin' }]);
   assert.deepStrictEqual(await at.choose(site, me, 'me'), { ok: true, chains: 0 });
   assert.strictEqual(at.wrote.length, 0);
 });

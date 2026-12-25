@@ -1,8 +1,8 @@
-// What the site says in its own words, as users on the ledger.
+// What the site says in its own words, as entities on the ledger.
 //
 // The rule: the site invents no names. A text the page writes itself (a label, a heading, a sentence, a message) is
-// therefore also a user on the ledger, born with that text as its name, written by the site and listed under @Words. The
-// page shows the name the ledger gives that user today: rename it there and the page follows.
+// therefore also an entity on the ledger, born with that text as its name, written by the site and listed under @Words. The
+// page shows the name the ledger gives that entity today: rename it there and the page follows.
 //
 // In the source such a text is written through one of a few small functions, always in the same shape:
 //
@@ -14,11 +14,11 @@
 // What Mench calls a thing is no word of the text but a source of its own, so a text says it in braces, and the name that
 // source has today stands there (terms.js): "Nobody else is in this {space}". Rename @Spaces, and every text that says it follows.
 //
-// The first argument is the handle the text's user is born with, made from the text by handleOf() below, so the same
-// text is the same user wherever it is written. Nobody writes these calls by hand: write the text plainly and run
+// The first argument is the handle the text's entity is born with, made from the text by handleOf() below, so the same
+// text is the same entity wherever it is written. Nobody writes these calls by hand: write the text plainly and run
 // `node tools/words.js --write`, which wraps every text it finds and puts the braces. This file is the part that needs no
-// parser: it finds the calls, says which users they ask for, and checks that each handle matches its text. The server reads it
-// at its start (registry.js writes the users that are missing) and whenever the ledger moves (the names that were changed).
+// parser: it finds the calls, says which entities they ask for, and checks that each handle matches its text. The server reads it
+// at its start (registry.js writes the entities that are missing) and whenever the ledger moves (the names that were changed).
 'use strict';
 const terms = require('./terms');
 
@@ -28,7 +28,7 @@ const oneLine = t => String(t).replace(/[ \t\r\n\f]+/g, ' ').trim();
 // marked handle is never the plain handle of another text, which holds letters alone
 const mark = text => { let h = 0x811c9dc5; for (const b of Buffer.from(text, 'utf8')) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return (h % 10) + Math.floor(h / 10).toString(36).padStart(6, '0').slice(-3); };
 
-// The handle a text's user is born with: "Say" and the text's words run together. A text in plain sentence case
+// The handle a text's entity is born with: "Say" and the text's words run together. A text in plain sentence case
 // ("Open the chat") is that alone; any other (punctuation, capitals inside, a value, a long one) also carries its mark,
 // so no two texts share a handle and a text's handle never depends on what else the page says. It is made from the text as it
 // reads, its braces left out, so that it stays the same when a word of it becomes a term.
@@ -80,7 +80,7 @@ const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
 // (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
-// by the id of the app's user). Each is { file, src, server }, and a part of the page says the heading it goes on under
+// by the id of the app's entity). Each is { file, src, server }, and a part of the page says the heading it goes on under
 // (head). Tests, the script an app sends to a browser by itself (.browser.js) and this file's own kind (the two that
 // define the calls) are not among them.
 // Mench for Chrome's own windows (extension/): programs of their own in a member's browser, each read by itself (alone)
@@ -97,7 +97,7 @@ function sources(root) {
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
 // of a file with a subject of its own under that subject. A file of apps/ is named here as it is there: the id of its
 // app, and the part of the app it is when it is not the app's own module.
-const SERVER_ABOUT = { '7722704': 'Mench for Chrome', publish: 'writing a post', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
+const SERVER_ABOUT = { '7722704': 'Mench for Chrome', publish: 'writing an intent', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
   '3900164': 'connectors', '3900164.pmsimport': 'connectors', '43017': 'connectors', '3904545': 'connectors', '3900164.pmsmodel': 'connectors', '3900164.connectors': 'connectors', '3901682': 'the API', mcp: 'AI agents', oauth: 'AI agents', '3467947': 'AI agents',
   '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
@@ -119,15 +119,15 @@ function want(sources) {
   return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()], split };
 }
 
-// What a text's user says today, when that is no longer what the source says: null while it is unchanged. `user` is its
+// What a text's entity says today, when that is no longer what the source says: null while it is unchanged. `entity` is its
 // row on the ledger ({ name, bio }); a long text lives in the description, its name being only its beginning.
-const kept = (born, user) => oneLine((born.length > NAME_MAX && user.bio) || user.name || '');
-function saidNow(word, user) {
-  const born = oneLine(word.text), now = kept(born, user);
+const kept = (born, entity) => oneLine((born.length > NAME_MAX && entity.bio) || entity.name || '');
+function saidNow(word, entity) {
+  const born = oneLine(word.text), now = kept(born, entity);
   return now && terms.plain(now) !== terms.plain(born) ? now : null;
 }
 // ...and whether the ledger holds the same words with their terms said another way: with no braces, as before a term had a source, or with
 // others than the code has now. Such a text is written there anew (server.js), so that what a reader of the ledger sees is what the site goes by.
-const bare = (word, user) => { const born = oneLine(word.text), now = kept(born, user); return now !== born && terms.plain(now) === terms.plain(born); };
+const bare = (word, entity) => { const born = oneLine(word.text), now = kept(born, entity); return now !== born && terms.plain(now) === terms.plain(born); };
 
 module.exports = { EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, bare, ROOT };

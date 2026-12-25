@@ -4,23 +4,23 @@
 // member, and gets a task back. Nothing of that is kept anywhere but on the ledger:
 //
 //   the card       is made from the ledger each time it is asked for: the site's own name, and a skill for each AI app
-//                  the ledger lists under @AIApps, called what its user is called and described by what its user says
-//   a message      is a post, written as the member the key belongs to, through the site's own way of publishing
-//                  (the same door as the API). The AI apps the post names answer it with that member's own keys, as
-//                  they answer any post. A message that names no AI app is answered by @Auto: an agent that is sent
+//                  the ledger lists under @AIApps, called what its entity is called and described by what its entity says
+//   a message      is an intent, written as the member the key belongs to, through the site's own way of publishing
+//                  (the same door as the API). The AI apps the intent names answer it with that member's own keys, as
+//                  they answer any intent. A message that names no AI app is answered by @Auto: an agent that is sent
 //                  a message is asked a question, and @Auto is the one model the member's own rules choose
-//   a task         is that post. Its id is the post's id. Its record is a link of the hidden type @A2ATask: the member
-//                  at the post, its number the context, its value the id the sender gave its message, who was asked,
+//   a task         is that intent. Its id is the intent's id. Its record is a link of the hidden type @A2ATask: the member
+//                  at the intent, its number the context, its value the id the sender gave its message, who was asked,
 //                  and how. A message with the same id from the same member is the same task: nothing is posted twice
-//   a context      is a thread. Its id is the id of the post that began it. A message sent with a contextId is a
+//   a context      is a thread. Its id is the id of the intent that began it. A message sent with a contextId is a
 //                  reply to the newest answer of that thread, so the AI that answers reads what came before
-//   its state      is read from the ledger when it is asked for: the answers to the post that this member asked for
+//   its state      is read from the ledger when it is asked for: the answers to the intent that this member asked for
 //                  (each an artifact, in the words of the answer and of the ideas it leads to), the answers that
 //                  failed (@FailedAnswer), and for a workflow its run (@WorkflowRun). Nothing is remembered in between
 //   who reads it   the member whose key made it, and nobody else: another member's task is not found
 //
 // Not offered, and said so in the card and by the protocol's own errors: streaming, push notifications, an extended
-// card, cancelling (a post that was asked cannot be unasked), files and structured data in a message, and a further
+// card, cancelling (an intent that was asked cannot be unasked), files and structured data in a message, and a further
 // message to a task (a task takes one message; the next one starts a new task in the same context).
 //
 // Read from the protocol's own repository (github.com/a2aproject/A2A: docs/specification.md and specification/a2a.proto,
@@ -34,12 +34,12 @@
 //   ListTasks       { contextId?, status?, pageSize?, pageToken?, historyLength?, statusTimestampAfter?, includeArtifacts? }
 //                   → { tasks, nextPageToken, pageSize, totalSize }
 //   a task          { id, contextId, status: { state, message?, timestamp }, artifacts?, history?, metadata? }
-//   its states      TASK_STATE_WORKING, _COMPLETED, _FAILED, _REJECTED, _CANCELED (its post was removed)
+//   its states      TASK_STATE_WORKING, _COMPLETED, _FAILED, _REJECTED, _CANCELED (its intent was removed)
 //   errors          -32001 TaskNotFound, -32002 TaskNotCancelable, -32003 PushNotificationNotSupported, -32004
 //                   UnsupportedOperation, -32005 ContentTypeNotSupported, -32009 VersionNotSupported; each with
 //                   data: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason, domain: "a2a-protocol.org" }]
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
 const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun' };
@@ -92,9 +92,9 @@ function configOf(c) {
   return { now: c.returnImmediately === true, history: historyOf(c.historyLength) };
 }
 const historyOf = h => { if (h === undefined || h === null) return undefined; if (!Number.isInteger(h) || h < 0) throw new Fail(CODE.params, Sx('SayHistoryLengthIsAWholeNumber0OrMore8djc', "historyLength is a whole number, 0 or more")); return h; };
-// Whether a text names one of these users by its handle.
+// Whether a text names one of these entities by its handle.
 const names = (text, handles) => handles.some(h => new RegExp('(^|[^A-Za-z0-9_])@' + String(h).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'i').test(text));
-// The words of a post, without the lines that only reference something: what a reader would read out.
+// The words of an intent, without the lines that only reference something: what a reader would read out.
 const spoken = text => String(text || '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 // Where a task stands, from what the ledger holds of it. `asked`: how many were asked; `answers` and `failures`: how
@@ -119,7 +119,7 @@ function card({ name, where, page, version, apps = [] }) {
   // one that is for loops alone (@EmailAnswer) does nothing for a message, and is no skill
   const auto = apps.find(a => a.auto), askOf = a => a.beside && auto ? auto.handle + ' @' + a.handle : a.handle;
   return {
-    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfSourcesA801r', "{} is a social network kept as an open {ledger} of {sources} and {notes}. As an agent, it publishes each message it is sent as {a note} written by the {member} whose API key came with it, and the {AI models} that {note} names answer it with that {member}'s own AI keys. Name one with @ and its {handle}, as each skill says. A message that names none is answered by {@Auto}, the one {model} that {member}'s own rules choose. The answers are the task's artifacts.", String(name)),
+    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfEntities7j1o', "{} is a social network kept as an open {ledger} of {entities} and {intents}. As an agent, it publishes each message it is sent as {an intent} written by the {member} whose API key came with it, and the {AI models} that {intent} names answer it with that {member}'s own AI keys. Name one with @ and its {handle}, as each skill says. A message that names none is answered by {@Auto}, the one {model} that {member}'s own rules choose. The answers are the task's artifacts.", String(name)),
     supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
     provider: { organization: String(name), url: where },
     version: String(version || '1.0.0'), documentationUrl: where + page,
@@ -134,59 +134,59 @@ function card({ name, where, page, version, apps = [] }) {
 
 module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   const types = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, flowRun: at[BORN.flowRun] || 0 }; };
-  // The record of one task, as its link keeps it: { link, post, context, at, messageId, asked: [handles], flags }.
-  const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), post: N(r.post_out), context: N(r.num) || N(r.post_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
-  const ROWS = `SELECT l.id, l.post_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL`;
-  async function recordBy(me, postId) { const t = await types(); if (!t.task || !/^\d{1,18}$/.test(String(postId))) return null; const [r] = await q(ROWS + ` AND l.post_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(postId)]); return r ? recordOf(r) : null; }
+  // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
+  const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
+  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL`;
+  async function recordBy(me, intentId) { const t = await types(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
   async function recordSent(me, messageId) { const t = await types(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
-  // A post's words as a reader reads them: the users and posts it names by what they are called now.
+  // An intent's words as a reader reads them: the entities and intents it names by what they are called now.
   const said = async body => pub.named(String(body || ''), await pub.lookup(q, [body], []));
 
   // One task, read whole from the ledger. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
-    const t = await types(), [post] = await q(`SELECT p.id, p.hashtag, p.body FROM mench.posts p WHERE p.id = $1 AND p.creator = $2`, [rec.post, me.id]);
+    const t = await types(), [intent] = await q(`SELECT p.id, p.hashtag, p.body FROM mench.intents p WHERE p.id = $1 AND p.creator = $2`, [rec.intent, me.id]);
     // the answers this member asked for, oldest first; and the answers that failed
-    const answers = post ? await q(`SELECT a.id, a.hashtag, a.body, u.handle, u.name, c.time FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
-      WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id LIMIT 40`, [rec.post, REPLY, me.id]) : [];
-    const failures = post && t.failed ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.post_out = $2 AND l.user_in = $3 ORDER BY l.id LIMIT 40`, [t.failed, rec.post, me.id]) : [];
+    const answers = intent ? await q(`SELECT a.id, a.hashtag, a.body, u.handle, u.name, c.time FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+      WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id LIMIT 40`, [rec.intent, REPLY, me.id]) : [];
+    const failures = intent && t.failed ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in = $3 ORDER BY l.id LIMIT 40`, [t.failed, rec.intent, me.id]) : [];
     const flow = rec.flags.includes('w');
-    // a run is noted at its workflow when it ends: on this post when the message was the workflow itself, otherwise naming this post as what set it off
-    const ran = flow && post && t.flowRun ? (await q(`SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND c.time >= $3 AND (l.post_out = $5 OR position($4 in l.value) > 0) LIMIT 1`, [t.flowRun, me.id, new Date(rec.at - 5000), post.hashtag, rec.post])).length > 0 : false;
+    // a run is noted at its workflow when it ends: on this intent when the message was the workflow itself, otherwise naming this intent as what set it off
+    const ran = flow && intent && t.flowRun ? (await q(`SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND c.time >= $3 AND (l.intent_out = $5 OR position($4 in l.value) > 0) LIMIT 1`, [t.flowRun, me.id, new Date(rec.at - 5000), intent.hashtag, rec.intent])).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
-    const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !post, age: now() - rec.at, quiet: now() - last });
+    const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
-    const says = state === STATE.canceled ? Sx('SayTheNoteThisTaskWasIsNoLongerThere4yq2', "The {note} this task was is no longer there.")
+    const says = state === STATE.canceled ? Sx('SayTheIntentThisTaskWasIsNoLongerThere6svu', "The {intent} this task was is no longer there.")
       : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIModelARul2ent', "The message was published, and sent to no {AI model}: a rule its {member} set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its {member} has no {AI model} connected with a key that could answer it."))
       : state === STATE.failed ? (failures.length ? Sx('SayNobodyAnsweredDidNot1wpf', "Nobody answered: {} did not.", failures.length === 1 ? Sx('SayTheOneThatWasAsked6yrf', "the one that was asked") : Sx('SayTheThatWereAsked4kjj', "the {} that were asked", failures.length)) : Sx('SayNoAnswerCame0ags', "No answer came."))
       : state === STATE.completed ? (answers.length === 1 ? Sx('SayAnsweredBy1ex2', "Answered by {}.", by) : Sx('SayAnswersBy70sr', "{} answers, by {}.", answers.length, by))
       : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", rec.asked.map(h => '@' + h).join(', '));
-    const id = String(rec.post), contextId = String(rec.context);
+    const id = String(rec.intent), contextId = String(rec.context);
     const out = { id, contextId, status: { state, message: { messageId: 'status-' + id + '-' + answers.length + '-' + failures.length, role: 'ROLE_AGENT', parts: [{ text: says }], contextId, taskId: id }, timestamp: iso(last) } };
     if (artifacts && answers.length) {
       out.artifacts = [];
       for (const a of answers) {
-        // an answer is its lead and the ideas the lead leads to, each a post of the same writer
-        const ideas = await q(`SELECT b.body FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.posts lead ON lead.id = l.post_in WHERE l.post_in = $1 AND l.type = $2 AND b.creator = lead.creator ORDER BY l.id LIMIT $3`, [a.id, NEXT, MOST.ideas]);
+        // an answer is its lead and the ideas the lead leads to, each an intent of the same writer
+        const ideas = await q(`SELECT b.body FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out JOIN mench.intents lead ON lead.id = l.intent_in WHERE l.intent_in = $1 AND l.type = $2 AND b.creator = lead.creator ORDER BY l.id LIMIT $3`, [a.id, NEXT, MOST.ideas]);
         const lead = spoken(await said(a.body)), rest = []; for (const i of ideas) rest.push(spoken(await said(i.body)));
         const words = [lead, ...rest].filter(Boolean).join('\n\n').slice(0, MOST.words);
         out.artifacts.push({ artifactId: String(a.id), name: (lead.split('\n')[0] || '#' + a.hashtag).slice(0, 200), description: Sx('SayAnsweredBy4uj7', "Answered by {} (@{})", a.name || a.handle, a.handle), parts: [{ text: words || '#' + a.hashtag, mediaType: 'text/plain' }],
           metadata: { hashtag: a.hashtag, url: where + '/' + a.hashtag, by: '@' + a.handle, at: iso(a.time) } });
       }
     }
-    if (history !== 0 && post) out.history = [{ messageId: rec.messageId, role: 'ROLE_USER', parts: [{ text: spoken(await said(post.body)) || '#' + post.hashtag }], contextId, taskId: id }];
-    if (post) out.metadata = { hashtag: post.hashtag, url: where + '/' + post.hashtag, asked: rec.asked.map(h => '@' + h) };
+    if (history !== 0 && intent) out.history = [{ messageId: rec.messageId, role: 'ROLE_USER', parts: [{ text: spoken(await said(intent.body)) || '#' + intent.hashtag }], contextId, taskId: id }];
+    if (intent) out.metadata = { hashtag: intent.hashtag, url: where + '/' + intent.hashtag, asked: rec.asked.map(h => '@' + h) };
     return out;
   }
 
-  // The post a new message in a context answers: the newest answer of the context's newest task, or that task's own post.
+  // The intent a new message in a context answers: the newest answer of the context's newest task, or that task's own intent.
   async function tipOf(me, context) {
     const t = await types(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
-    const [a] = await q(`SELECT a.hashtag FROM mench.links l JOIN mench.posts a ON a.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id + 0 DESC LIMIT 1`, [N(r.post_out), REPLY, me.id]);
+    const [a] = await q(`SELECT a.hashtag FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id + 0 DESC LIMIT 1`, [N(r.intent_out), REPLY, me.id]);
     if (a) return a.hashtag;
-    const [p] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1 AND creator = $2`, [N(r.post_out), me.id]);
+    const [p] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1 AND creator = $2`, [N(r.intent_out), me.id]);
     return p ? p.hashtag : null;
   }
 
@@ -211,7 +211,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     let reply = '';
     if (m.contextId !== undefined) { reply = /^\d{1,18}$/.test(m.contextId) ? await tipOf(me, m.contextId) : null; if (!reply) throw new Fail(CODE.params, Sx('SayThatContextIsNotOneThisKeyBeganLeaveContextI4zgx', "That context is not one this key began: leave contextId out to begin a new one")); }
     // an agent that is sent a message is asked a question: one that names no AI app is answered by @Auto
-    // (one that answers a post with a line of its own, as a reply to a workflow of its member does, is published as it is)
+    // (one that answers an intent with a line of its own, as a reply to a workflow of its member does, is published as it is)
     // (an AI command that only says something beside an AI app, as @DeepThinking does, names nobody to answer)
     const apps = ctx.apps || [], auto = apps.find(a => a.auto), asksSomeone = names(text, apps.filter(a => !a.beside).map(a => a.handle)) || /^[ \t]*\+#[A-Za-z0-9_]/m.test(text);
     const body = text + (asksSomeone || !auto ? '' : '\n@' + auto.handle) + (reply ? '\n' + (await ctx.replyMark()) + reply : '');
@@ -222,8 +222,8 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const flow = apps.find(a => a.flow), ranFlow = (flow && names(body, [flow.handle])) || asked.some(h => of(h).flow);
     const flags = (ranFlow ? 'w' : '') + (apps.some(a => (a.all || a.every) && names(body, [a.handle])) ? 'e' : '') + (Array.isArray(d.batched) && d.batched.length ? 'b' : '') + (d.stopped ? 's' : '');
     const context = m.contextId !== undefined ? N(m.contextId) : N(d.id);
-    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [ctx.site.id, me.id, t.task, me.id, N(d.id), context, [m.messageId, asked.join(','), flags].join('\n')]);
-    log('[a2a] member ' + me.id + ' sent a message: post ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
+    await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [ctx.site.id, me.id, t.task, me.id, N(d.id), context, [m.messageId, asked.join(','), flags].join('\n')]);
+    log('[a2a] member ' + me.id + ' sent a message: intent ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
     return { task: await settled(me, await recordBy(me, d.id), ctx.where, conf) };
   }
   // A task as a send answers with it: at once when asked to, otherwise once it has ended, or as it stands when the wait is up.
@@ -242,7 +242,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     if (!plainObject(params) || typeof params.id !== 'string' || !params.id.trim()) throw new Fail(CODE.params, Sx('SayCancelTaskTakesTheIdOfATask5hvm', "CancelTask takes the id of a task"));
     const rec = await recordBy(ctx.me, params.id);
     if (!rec) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: params.id.slice(0, 80) });
-    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsANoteThatWasPublishedAndAskedItCa2zoz', "A task here is {a note} that was published and asked: it cannot be cancelled. Its {member} removes the {note} on the {site}"), { taskId: params.id.slice(0, 80) });
+    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsAnIntentThatWasPublishedAndAskedI4ot3', "A task here is {an intent} that was published and asked: it cannot be cancelled. Its {member} removes the {intent} on the {site}"), { taskId: params.id.slice(0, 80) });
   }
   async function list(params, ctx) {
     const p = plainObject(params) ? params : {}, t = await types(), me = ctx.me;
@@ -255,7 +255,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const size = p.pageSize || 50, history = historyOf(p.historyLength), filtered = p.status !== undefined || after > 0;
     if (!t.task) return { tasks: [], nextPageToken: '', pageSize: size, totalSize: 0 };
     const where = (p.contextId !== undefined ? ` AND l.num = ${N(p.contextId)}` : '');
-    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL` + where, [t.task, me.id]);
+    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL` + where, [t.task, me.id]);
     // newest first. Filtered by state or by time, the newest MOST.list are all read: what fits is counted, and a page of it is given
     const rows = await q(ROWS + where + (from && !filtered ? ` AND l.id < ${from}` : '') + ` ORDER BY l.id DESC LIMIT $3`, [t.task, me.id, filtered ? MOST.list : size + 1]);
     const tasks = []; let next = '', fits = 0, lastId = 0;

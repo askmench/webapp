@@ -14,14 +14,14 @@
 'use strict';
 
 const KINDS = {
-  search: 'total',          // every user and post active on the chain: what a search can find
+  search: 'total',          // every entity and intent active on the chain: what a search can find
   notifications: 'new',     // unread notifications (the bell's own count, read on the page)
   messages: 'new',          // what waits for the member: every pending conversation a connection brought in, and each chat with a message from others since they last wrote or looked (looked: kept in their browser)
-  saved: 'total',           // the posts they saved
+  saved: 'total',           // the intents they saved
   tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
   apps: 'total',            // the apps live on the Apps page
   allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
-  myprofile: 'total',       // their own posts: what their profile opens on
+  myprofile: 'total',       // their own intents: what their profile opens on
   pmsimporter: 'total',     // Connectors: every connection the member has, of every kind (AI ones and agents that bring Mench in included)
   listings: 'total',        // the listings Genie is on for, of those their connections brought in
   people: 'total',          // the people their connections brought in
@@ -29,12 +29,12 @@ const KINDS = {
   credentials: 'total',      // Credentials: the credentials in the member's vault
   chromeextension: 'total',      // Mench for Chrome: the browsers the member connected
   loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as
-  agreements: 'total',      // Agreements: the posts that ask for a signature which the member wrote or administers
+  agreements: 'total',      // Agreements: the intents that ask for a signature which the member wrote or administers
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on
   mydata: 'total',       // My Data: the conversations the member brought in from other AI services
   aichats: 'total',      // AI Chats: the conversations the member started with AI agents
-  recentlycreated: 'total',      // Recently Created: every user and post the member made
+  recentlycreated: 'total',      // Recently Created: every entity and intent the member made
   workspaces: 'total',      // Spaces: the spaces they belong to, their own included
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid
   listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100
@@ -43,11 +43,11 @@ const KINDS = {
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent
   contextserver: 'total', // Context Server: the lines apps outside Mench sent, which wait for the member
   shareresults: 'total', // Share Results: the copies the member shared
-  modelarena: 'total', // Model Arena: the posts several models answered for the member
+  modelarena: 'total', // Model Arena: the intents several models answered for the member
   distill: 'total', // Distill: the distillations on the member's list
-  knowledgesources: 'total', // Knowledge Sources: the documents the member added
+  knowledgesources: 'total', // Knowledge: the documents the member added
   customagents: 'total', // Custom Agents: the agents the member made
-  duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over
+  duplicatecontacts: 'total', // Duplicate Contacts: the groups of entities that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
@@ -62,7 +62,7 @@ const KINDS = {
   backgroundview: 'total',  // the background jobs the server runs. One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, feed: null, aiusage: null,
   firststeps: null, fork: null,
-  context: null,          // Context: any user's context, so no one number of the member's own
+  context: null,          // Context: any entity's context, so no one number of the member's own
   sourceduplicates: null, login: null, logout: null,
 };
 
@@ -70,14 +70,14 @@ const KINDS = {
 // they are said.
 const Sx = require('./say');
 const MEANS = {
-  search: () => Sx('SayActiveSourcesAndNotesOnMench1awg', "Active {sources} and {notes} on {Mench}"),
+  search: () => Sx('SayActiveEntitiesAndIntentsOnMench2izg', "Active {entities} and {intents} on {Mench}"),
   notifications: () => Sx('SayUnreadNotifications', "Unread {notifications}"),
   messages: () => Sx('SayPendingConversationsAndChatsWithUnreadMessag37po', "Pending {conversations}, and chats with unread {messages}"),
-  saved: () => Sx('SayNotesYouSaved', "{Notes} you saved"),
+  saved: () => Sx('SayIntentsYouSaved', "{Intents} you saved"),
   tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"),
   apps: () => Sx('SayAppsYouCanOpen', "{Apps} you can open"),
   allaiagents: () => Sx('SayAIAgentsYouHaveConnected92kq', "{AI agents} you have connected"),
-  myprofile: () => Sx('SayNotesYouHaveWritten', "{Notes} you have written"),
+  myprofile: () => Sx('SayIntentsYouHaveWritten', "{Intents} you have written"),
   pmsimporter: () => Sx('SayYourConnectionsOfEveryKind7q77', "Your {connections}, of every kind"),
   listings: () => Sx('SayListingsWithGenieOn3k17', "{Listings} with {Genie} on"),
   people: () => Sx('SayGuestsAndOwnersOfYourGenieListingsAndYourTea0l89', "{Guests} and owners of your {Genie} {listings}, and your team, {vendors} and contacts"),
@@ -85,12 +85,12 @@ const MEANS = {
   credentials: () => Sx('SayCredentialsInYourVault', "{Credentials} in your {vault}"),
   chromeextension: () => Sx('SayBrowsersConnected', "Browsers connected"),
   loginas: () => Sx('SayMembersYouMaySignInAs', "{Members} you may sign in as"),
-  agreements: () => Sx('SayNotesOfYoursThatAskForASignature', "{Notes} of yours that ask for a signature"),
+  agreements: () => Sx('SayIntentsOfYoursThatAskForASignature', "{Intents} of yours that ask for a signature"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, {sheets}, {documents} and {presentations} in your {Drive}"),
   calendar: () => Sx('SayYourUpcomingEventsThoseStillRunningIncluded5phy', "Your upcoming events, those still running included"),
   mydata: () => Sx('SayConversationsYouBroughtInFromOtherAIServices8psq', "{Conversations} you brought in from other AI services"),
   aichats: () => Sx('SayConversationsYouStartedWithAIAgents5vpb', "{Conversations} you started with {AI agents}"),
-  recentlycreated: () => Sx('SaySourcesAndNotesYouCreated', "{Sources} and {notes} you created"),
+  recentlycreated: () => Sx('SayEntitiesAndIntentsYouCreated', "{Entities} and {intents} you created"),
   workspaces: () => Sx('SaySpacesYouBelongToYourOwnIncluded6ylg', "{Spaces} you belong to, your own included"),
   geniebilling: () => Sx('SayGenieInvoicesOfYourSpacesStillToBePaid', "{Genie} {invoices} of your {spaces} still to be paid"),
   listingchannels: () => Sx('SayOfTheChannelsOfYourGenieListingsThatAreActiv2fik', "Of the {channels} of your {Genie} {listings} that are active and listed in the {PMS}, the share that is live, in percent"),
@@ -99,11 +99,11 @@ const MEANS = {
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your {Genie} {listings} that are active and listed in the {PMS}, the share with {a license}, in percent"),
   contextserver: () => Sx('SayLinesYourAppsOutsideMenchSentWhichWaitForYou4fna', "Lines your apps outside {Mench} sent, which wait for your yes"),
   shareresults: () => Sx('SayCopiesYouShared', "Copies you shared"),
-  modelarena: () => Sx('SayNotesSeveralModelsAnsweredForYou', "{Notes} several {models} answered for you"),
+  modelarena: () => Sx('SayIntentsSeveralModelsAnsweredForYou', "{Intents} several {models} answered for you"),
   distill: () => Sx('SayDistillationsOnYourList', "Distillations on your list"),
   knowledgesources: () => Sx('SayDocumentsYouAdded', "Documents you added"),
   customagents: () => Sx('SayAgentsYouMade', "{Agents} you made"),
-  duplicatecontacts: () => Sx('SayGroupsOfSourcesThatShareAnEmailAddressOrAPho4tfd', "Groups of {sources} that share an email address or a phone number, still to look over"),
+  duplicatecontacts: () => Sx('SayGroupsOfEntitiesThatShareAnEmailAddressOrAPh7voa', "Groups of {entities} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of {Genie AI}'s that wait for you"),
@@ -112,7 +112,7 @@ const MEANS = {
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your {payroll}"),
   multicalendar: () => Sx('SayGuestsStayingNowInTheListingsGenieIsOnFor0u7y', "{Guests} staying now in the {listings} {Genie} is on for"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 {ratings} of your {Genie} {listings}, out of 10"),
-  loops: () => Sx('SayYourLoopsNotesThatRunOnASchedule5l8h', "Your {loops}: {notes} that run on a schedule"),
+  loops: () => Sx('SayYourLoopsIntentsThatRunOnASchedule7p3h', "Your {loops}: {intents} that run on a schedule"),
   allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "{AI models} listed and ranked"),
   testcases: () => Sx('SayTestCasesThatFailedAtTheLastRun', "{Test cases} that failed at the last run"),
   backgroundview: () => Sx('SayBackgroundJobsTheServerRunsByItself', "{Background jobs} the server runs by itself"),

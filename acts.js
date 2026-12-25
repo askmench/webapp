@@ -1,9 +1,9 @@
-// AI actions: an AI app a member asks in a post acts through the apps that member connected. apps/5700030.js and apps/3303.js
+// AI actions: an AI app a member asks in an intent acts through the apps that member connected. apps/5700030.js and apps/3303.js
 // know how each service is asked and what may be done there; apps/3900164.js keeps the connection; ai.js asks the model; this
 // file is everything in between, and has no table of its own.
 //
-//   who            the member who made the connection, and nobody else: a post acts through a connection only when
-//                  its writer is that member. The post names the connection (or something it keeps) and an AI app the
+//   who            the member who made the connection, and nobody else: an intent acts through a connection only when
+//                  its writer is that member. The intent names the connection (or something it keeps) and an AI app the
 //                  member has given their own key. Mench pays for no AI: every question of every round is the member's
 //   what it may    what the member said the connection may do with that kind of thing, as for every connection (apps/3900164.js):
 //                  at none nothing is offered, at read the model reads, at read and write it may also propose a change
@@ -11,23 +11,24 @@
 //                  carried out, what it found is put before the model, and it is asked again: a few rounds at most,
 //                  then it has to answer. What it read is passed to the model and kept nowhere
 //   a change       is never carried out because a model asked for it. It is looked up, said in one line with the
-//                  lines that would go and come, and kept as a proposal: a note on the connection, a private value, under
-//                  @PMSActions, written by the model that proposed it, found again by the post that carries it. The
+//                  lines that would go and come, and kept as a proposal: an intent on the connection, a private value, under
+//                  @PMSActions, written by the model that proposed it, found again by the intent that carries it. The
 //                  answer's lead references @PMSActions on a line for each proposal, which is how a page knows to ask
 //   approving      the member who asked reads the proposal on the answer and approves or declines it, signed in on the
 //                  site: never through an API key, an agent or a schedule. Approved, it is carried out with the
-//                  connection's credentials, and the note is replaced by what came of it: carried out, or not
+//                  connection's credentials, and the intent is replaced by what came of it: carried out, or not
 //                  taken by the service, with what it said. A proposal is carried out once, and only while the service
 //                  still holds what it was shown against (apps/3303.js)
 //   secrets        nothing here opens a credential: apps/3900164.js hands this file a way to ask. A service's secret values (an
 //                  environment variable's) never reach this file at all (apps/5700030.js)
 //   an app's own   actions are written in its file (apps/5700030.js, apps/3303.js). An MCP server's are its tools, which differ
-//                  from one connection to the next: its app reads them from the server when a post asks (`actsFor`,
-//                  apps/5707023.js). A post that names tools a connection keeps is offered those tools and no others
+//                  from one connection to the next: its app reads them from the server when an intent asks (`actsFor`,
+//                  apps/5707023.js). An intent that names tools a connection keeps is offered those tools and no others
 //   what a model is told   is on the ledger, each instruction a skill (skills.js): the rules for acting, what a connection
 //                  holds and offers, what an action came to, and for each app what every action does and needs
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const older = require('./older');                              // what was kept in the older words
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { PmsError } = require('./apps/43017');
 const skill = require('./skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
@@ -57,12 +58,12 @@ function wantsOf(raw) {
 }
 // What an action found, as it is put before a model: no longer than a model should be handed at once.
 const cut = found => { const s = JSON.stringify(found); return s.length <= MOST.found ? s : JSON.stringify({ cut_short: came('cut short', { most: MOST.found }), found: s.slice(0, MOST.found) }); };
-// A line of a post that says what was proposed: plain words, nothing a post would read as a reference.
+// A line of an intent that says what was proposed: plain words, nothing an intent would read as a reference.
 const plain = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
 
 // What an AI is told of its member's connections before it is asked to do anything through one: a line for each, then what to
-// do when what is asked cannot be done. `reads`: the note is its writer's alone to read, so a connection it does not name may
-// be opened. `keys`: the AI keys shared with a space the note names. Pure.
+// do when what is asked cannot be done. `reads`: the intent is its writer's alone to read, so a connection it does not name may
+// be opened. `keys`: the AI keys shared with a space the intent names. Pure.
 function lineText(member, list, { more = 0, outside = false, reads = false, keys = [] } = {}) {
   const said = l => l.join(', '), named = c => c.name && c.name.toLowerCase() !== String(c.handle).toLowerCase() ? c.name : '';
   return skill('TellAnAIYourConnections', { member, outside, alone: reads, more: more > 0 ? more : 0, keys: keys.join('; '), connections: list.map(c => {
@@ -76,19 +77,19 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
   const actsOf = adapter => (adapter && Array.isArray(adapter.acts) ? adapter.acts : []);
-  const user = async id => (await q(`SELECT id, handle, name FROM mench.users WHERE id = $1`, [N(id)]))[0] || null;
-  const listUser = async at => at[LIST] ? user(at[LIST]) : null;
+  const entity = async id => (await q(`SELECT id, handle, name FROM mench.entities WHERE id = $1`, [N(id)]))[0] || null;
+  const listEntity = async at => at[LIST] ? entity(at[LIST]) : null;
 
-  // The connections of its writer that a post names: by the connection itself, or by something a connection keeps.
+  // The connections of its writer that an intent names: by the connection itself, or by something a connection keeps.
   // Each with its app's adapter and what its member said it may do with each kind. Only a connection that member made.
-  async function named(me, postId, among = null) {            // among: only these of them, by id (an agent's: apps/7694826.js)
+  async function named(me, intentId, among = null) {            // among: only these of them, by id (an agent's: apps/7694826.js)
     if (!me || !me.id || (among && !among.size)) return [];
-    const refs = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND ${LIVE('l')} LIMIT 60`, [N(postId)]);
+    const refs = await q(`SELECT DISTINCT l.entity_in AS id FROM mench.links l WHERE l.intent_in = $1 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${LIVE('l')} LIMIT 60`, [N(intentId)]);
     const out = new Map();
     for (const { id } of refs) {
       let r = await pms.reach(N(id)).catch(() => null), thing = 0;
       if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (apps/3900164.pmsimport.js); a member may place something under a connection of theirs too
-        const over = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND (l.creator = l.user_in OR l.creator = $3) AND l.user_in <> l.user_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
+        const over = await q(`SELECT DISTINCT l.entity_in AS id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND (l.creator = l.entity_in OR l.creator = $3) AND l.entity_in <> l.entity_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
         for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }
       if (!r || N(r.conn.creator) !== N(me.id) || (among && !among.has(N(r.conn.id)))) continue;
@@ -110,7 +111,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     if (![...may.values()].some(p => p === 'read' || p === 'write')) return null;
     return { conn: r.conn, own: r.own, at: r.at, adapter, may, things: [], acts: own ? null : actsOf(adapter) };
   }
-  // The connections of a member's own that an AI could act through and that this post does not name: what it may open
+  // The connections of a member's own that an AI could act through and that this intent does not name: what it may open
   // itself where its member's AI Settings tell every answer their connections (@AIConnectionsLine). At most twelve.
   async function openable(me, not = new Set()) {
     if (!me || !me.id || typeof pms.overview !== 'function') return [];
@@ -124,17 +125,17 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
   }
   /* The connections line. One line for each connection: the name its member gave it, the service, and what an AI may do
      through it, read from the permission on each kind its actions are of. Never a credential, an account or an address.
-       spaces      the spaces the post names: a connection that imports for one is marked as that space's and stands first,
+       spaces      the spaces the intent names: a connection that imports for one is marked as that space's and stands first,
                   and one somebody else made is listed only then (nobody acts through a connection that is not theirs)
        readOnly   its member's AI Settings say an AI proposes no change (@AIActions)
        outside    said to an app outside Mench (Context Server): what is connected, with nothing it could do from there
      { text, n, chars, list: [{ handle, name, service, reads, proposes, held, space, own }] } or null where there is none */
-  async function lineFor(me, { spaces = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a space the note names, each in a few words
+  async function lineFor(me, { spaces = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a space the intent names, each in a few words
     if (!me || !me.id || typeof pms.overview !== 'function') return null;
     const named = new Map((spaces || []).map(t => [N(t.id), t])), list = [];
     for (const o of await pms.overview(me).catch(() => [])) {
       const space = o.spaces.map(id => named.get(N(id))).find(Boolean) || null;
-      if ((!o.own && !space) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a space this post does not name; or not one the agent that answers may use
+      if ((!o.own && !space) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a space this intent does not name; or not one the agent that answers may use
       const adapter = o.adapter, own = !!(adapter && typeof adapter.actsFor === 'function'), acts = own ? [] : actsOf(adapter);
       const kinds = [...new Set(own ? adapter.actKinds || [] : acts.map(a => a.kind))], nameOf = k => String(o.names.get(k) || k).replace(/[@#]/g, '').slice(0, 40);
       const reads = [], proposes = [], held = [];
@@ -156,8 +157,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     return s && { action: a.key, changes: !!a.changes, does: s.words, takes: (Array.isArray(a.takes) ? a.takes : Object.keys(a.takes || {})).map(k => { const what = k.replace(/\?$/, ''); return { what, optional: k.endsWith('?'), means: s.takes.get(what) || what }; }) };
   }
   const offered = c => (c.acts || []).filter(a => { const p = c.may.get(a.kind); return (a.changes ? p === 'write' : p === 'read' || p === 'write') && told1(c, a); });
-  // The actions of a connection whose app reads them from its service: asked for now. Where the post names things the
-  // connection keeps that are such actions (the users an import made for an MCP server's tools), only those are offered.
+  // The actions of a connection whose app reads them from its service: asked for now. Where the intent names things the
+  // connection keeps that are such actions (the entities an import made for an MCP server's tools), only those are offered.
   async function actsNow(c) {
     try {
       const client = await pms.clientFor(c.conn.id), only = [];
@@ -171,13 +172,13 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     }
   }
 
-  // One answer's dealings with the connections its post names: what the model is told, what it asked for and found, and
+  // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, post, { model = '', signs = '', readOnly = false, open = null, among = null } = {}) {      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
-    // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the post does not
-    // name: { reads } says whether this post is its writer's alone to read. Only then: an answer others read is never built on
+  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null } = {}) {      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+    // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the intent does not
+    // name: { reads } says whether this intent is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
-    const conns = await named(me, post.id, among);
+    const conns = await named(me, intent.id, among);
     const others = (open && open.reads ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : []).filter(c => !among || among.has(N(c.conn.id)));
     if (!conns.length && !others.length) return null;
     const offer = c => offered(c).filter(a => !readOnly || !a.changes);      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
@@ -198,8 +199,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const byHandle = h => conns.length === 1 && !h ? conns[0] : conns.find(c => c.conn.handle.toLowerCase() === h) || null;
     let round = 0, over = false, opened = 0, shut = false;      // shut: it read the web, so nothing is opened or done through a connection any more in this answer (ai.js)
     return {
-      holds: () => conns.length > 0, shut() { shut = true; },      // holds: whether it is told what a connection holds, one the note names or one it opened
-      rules, conns: conns.length, opens: others.length,      // conns: the connections the post names; opens: those it may open besides
+      holds: () => conns.length > 0, shut() { shut = true; },      // holds: whether it is told what a connection holds, one the intent names or one it opened
+      rules, conns: conns.length, opens: others.length,      // conns: the connections the intent names; opens: those it may open besides
       // what has been found so far, as the next question says it
       said() {
         if (!found.length) return '';
@@ -214,7 +215,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         for (const w of wants) {
           const c = byHandle(w.on), act = c ? offer(c).find(a => a.key === w.do) : null, note = { round, do: w.do, on: c ? c.conn.handle : w.on || '?', with: w.with };
           if (shut) { found.push({ ...note, found: JSON.stringify({ problem: skill.line('KeepTheWebAndAppsApart', 'web first', { member: me.handle }) }) }); continue; }
-          if (w.do === 'open') {                               // a connection the post does not name, opened by the model: told as a named one is, and acted through from the next round
+          if (w.do === 'open') {                               // a connection the intent does not name, opened by the model: told as a named one is, and acted through from the next round
             const o = others.find(x => x.conn.handle.toLowerCase() === w.on);
             if (c) { found.push({ ...note, found: problem('open already') }); continue; }
             if (!o) { found.push({ ...note, found: problem('none to open', { member: me.handle, name: w.on || '', others: listed(others) }) }); continue; }
@@ -239,54 +240,54 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
           }
         }
         if (round >= MOST.rounds) over = true;
-        log('[acts] ' + (model || 'a model') + ' acted for member ' + me.id + ' on post ' + post.id + ', round ' + round + ': ' + wants.map(w => w.do).join(', '));      // which actions, never what they were given or found
+        log('[acts] ' + (model || 'a model') + ' acted for member ' + me.id + ' on intent ' + intent.id + ', round ' + round + ': ' + wants.map(w => w.do).join(', '));      // which actions, never what they were given or found
       },
       proposed: () => proposed.length,
       // The lines its lead carries: one for each proposal, a reference to @PMSActions and what was proposed in plain words.
-      async lines() { if (!proposed.length) return []; const u = await listUser(conns[0].at); return u ? proposed.map(p => '@' + u.handle + ' ' + plain(p.says)) : []; },
-      // The proposals kept, once the answer that carries them is published: each a note on its connection (a private value), written by the model.
+      async lines() { if (!proposed.length) return []; const u = await listEntity(conns[0].at); return u ? proposed.map(p => '@' + u.handle + ' ' + plain(p.says)) : []; },
+      // The proposals kept, once the answer that carries them is published: each an intent on its connection (a private value), written by the model.
       async keep(by, answer) {
         let n = 0;
         for (const p of proposed) {
           n++;
-          try { await pms.note(p.own, N(by.id), p.conn, LIST, 'post:' + answer.id, JSON.stringify({ v: 1, i: n, s: STATE.waiting, post: N(answer.id), member: N(me.id), model: N(by.id), app: p.app, who: p.who, act: p.act, on: p.on, says: p.says, shows: p.shows, with: p.with, at: now() })); }
-          catch (e) { log('[acts] a proposal of post ' + answer.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); }
+          try { await pms.note(p.own, N(by.id), p.conn, LIST, 'intent:' + answer.id, JSON.stringify({ v: 1, i: n, s: STATE.waiting, intent: N(answer.id), member: N(me.id), model: N(by.id), app: p.app, who: p.who, act: p.act, on: p.on, says: p.says, shows: p.shows, with: p.with, at: now() })); }
+          catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); }
         }
-        if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on post ' + answer.id + ', by user ' + by.id);
+        if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on intent ' + answer.id + ', by entity ' + by.id);
         return n;
       }
     };
   }
 
-  // The proposals a reader may see on these posts: Map(post id → [{ n, state, app, on, says, shows, by, can, said, at }]).
+  // The proposals a reader may see on these intents: Map(intent id → [{ n, state, app, on, says, shows, by, can, said, at }]).
   // A proposal shows to the member who made its connection, and to nobody else: what it would change is theirs.
-  async function asked(reader, postIds) {
-    const out = new Map(), ids = [...new Set((postIds || []).map(N).filter(Boolean))];
+  async function asked(reader, intentIds) {
+    const out = new Map(), ids = [...new Set((intentIds || []).map(N).filter(Boolean))];
     if (!reader || !reader.id || !ids.length) return out;
     let notes = [];
-    try { notes = await pms.notesOf(LIST, ids.map(id => 'post:' + id)); } catch (e) { return out; }
+    try { notes = await pms.notesOf(LIST, ids.flatMap(id => older.marks('intent', id))); } catch (e) { return out; }
     const mineOnly = new Map(), names = new Map();
     for (const nt of notes) {
       if (!mineOnly.has(nt.conn)) { const r = await pms.reach(nt.conn).catch(() => null); mineOnly.set(nt.conn, r && N(r.conn.creator) === N(reader.id) ? r : null); }
       const r = mineOnly.get(nt.conn); if (!r) continue;
-      let j = null; try { j = JSON.parse(nt.text); } catch (e) { j = null; }
-      if (!j || !j.post || !j.says) continue;
-      if (!names.has(N(j.model))) names.set(N(j.model), await user(j.model));
-      const m = names.get(N(j.model)), list = out.get(N(j.post)) || [];
+      let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { j = null; }
+      if (!j || !j.intent || !j.says) continue;
+      if (!names.has(N(j.model))) names.set(N(j.model), await entity(j.model));
+      const m = names.get(N(j.model)), list = out.get(N(j.intent)) || [];
       list.push({ n: N(j.i) || list.length + 1, state: j.s === STATE.done ? 'done' : j.s === STATE.refused ? 'refused' : j.s === STATE.declined ? 'declined' : 'waiting', app: String(j.who || j.app || ''), connection: r.conn.handle, on: String(j.on || ''), act: String(j.act || ''),
         says: String(j.says), shows: Array.isArray(j.shows) ? j.shows : [], by: m ? { handle: m.handle, name: m.name || m.handle } : null, can: j.s === STATE.waiting, said: j.did ? String(j.did.said || '') : '', at: N(j.at) || nt.at });
-      out.set(N(j.post), list);
+      out.set(N(j.intent), list);
     }
     for (const list of out.values()) list.sort((a, b) => a.n - b.n);
     return out;
   }
 
   // The member who asked approves or declines one proposal of an answer. Approved, it is carried out now.
-  async function decide(me, { post, n, approve }) {
+  async function decide(me, { intent, n, approve }) {
     if (!me || !me.id) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    const notes = await pms.notesOf(LIST, ['post:' + N(post)]);
+    const notes = await pms.notesOf(LIST, older.marks('intent', intent));
     let hit = null;
-    for (const nt of notes) { let j = null; try { j = JSON.parse(nt.text); } catch (e) { j = null; } if (j && N(j.post) === N(post) && N(j.i) === N(n)) { hit = { nt, j }; break; } }
+    for (const nt of notes) { let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { j = null; } if (j && N(j.intent) === N(intent) && N(j.i) === N(n)) { hit = { nt, j }; break; } }
     const r = hit ? await pms.reach(hit.nt.conn).catch(() => null) : null;
     if (!hit || !r || N(r.conn.creator) !== N(me.id)) throw new Say(Sx('SayThatProposalIsNotThere', "That proposal is not there"));
     const { nt, j } = hit;
@@ -294,8 +295,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     if (deciding.has(nt.link)) throw new Say(Sx('SayThisProposalIsBeingCarriedOutRightNow', "This proposal is being carried out right now"));
     deciding.add(nt.link);
     try {
-      const closed = (s, said) => JSON.stringify({ v: 1, i: j.i, s, post: j.post, member: j.member, model: j.model, app: j.app, who: j.who, act: j.act, on: j.on, says: j.says, shows: j.shows, at: j.at, did: { at: now(), by: N(me.id), said: String(said || '').slice(0, 600) } });
-      if (!approve) { await pms.note(r.own, N(me.id), r.conn.id, LIST, 'post:' + j.post, closed(STATE.declined, ''), nt.link); log('[acts] member ' + me.id + ' declined proposal ' + j.i + ' of post ' + j.post); return { ok: true, state: 'declined' }; }
+      const closed = (s, said) => JSON.stringify({ v: 1, i: j.i, s, intent: j.intent, member: j.member, model: j.model, app: j.app, who: j.who, act: j.act, on: j.on, says: j.says, shows: j.shows, at: j.at, did: { at: now(), by: N(me.id), said: String(said || '').slice(0, 600) } });
+      if (!approve) { await pms.note(r.own, N(me.id), r.conn.id, LIST, 'intent:' + j.intent, closed(STATE.declined, ''), nt.link); log('[acts] member ' + me.id + ' declined proposal ' + j.i + ' of intent ' + j.intent); return { ok: true, state: 'declined' }; }
       const adapter = pms.adapterOf(r.conn);
       let all = actsOf(adapter);
       if (adapter && typeof adapter.actsFor === 'function') { try { all = await adapter.actsFor(await pms.clientFor(r.conn.id), { key: String(j.act || '') }); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; } }
@@ -309,8 +310,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         // one that got no answer may have been taken all the same: it is not sent again, and the member is told to look
         state = STATE.refused; said = e.kind === 'network' ? Sx('SayDidNotAnswerSoItIsNotKnownWhetherThisWasDone1oxm', "{} did not answer, so it is not known whether this was done. Look there before asking again", adapter.who) : e.message + (e.said ? ' (' + String(e.said).slice(0, 200) + ')' : '');
       }
-      await pms.note(r.own, N(me.id), r.conn.id, LIST, 'post:' + j.post, closed(state, said), nt.link);
-      log('[acts] member ' + me.id + ' approved proposal ' + j.i + ' of post ' + j.post + ' (' + j.act + ' through connection ' + r.conn.id + '): ' + (state === STATE.done ? 'carried out' : 'not taken'));
+      await pms.note(r.own, N(me.id), r.conn.id, LIST, 'intent:' + j.intent, closed(state, said), nt.link);
+      log('[acts] member ' + me.id + ' approved proposal ' + j.i + ' of intent ' + j.intent + ' (' + j.act + ' through connection ' + r.conn.id + '): ' + (state === STATE.done ? 'carried out' : 'not taken'));
       return { ok: true, state: state === STATE.done ? 'done' : 'refused', said };
     } finally { deciding.delete(nt.link); }
   }

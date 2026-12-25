@@ -1,4 +1,4 @@
-  /* Presentation (the ledger's own app @presentation): a post's whole tree as slides, one post a slide, in the order the
+  /* Presentation (the ledger's own app @presentation): an intent's whole tree as slides, one intent a slide, in the order the
      tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
   const pres = { tag: '', i: 0, n: 0, x: null };
   const presShow = i => { const box = $('pres'); if (!box) return; pres.i = Math.max(0, Math.min(pres.n - 1, i));
@@ -16,9 +16,9 @@
   const presView = async tag => {
     const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
     if (!t) return head(W('presentation'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
-    if (t.posts[0] && t.posts[0].closed) return head(W('presentation'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
-    document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
-    const slides = t.posts.filter(p => !p.closed);
+    if (t.intents[0] && t.intents[0].closed) return head(W('presentation'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
+    document.title = ((t.intents[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
+    const slides = t.intents.filter(p => !p.closed);
     if (pres.tag !== t.root) { pres.tag = t.root; pres.i = 0; }
     pres.n = slides.length; pres.i = Math.min(pres.i, Math.max(0, pres.n - 1));
     return head(W('presentation'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>')

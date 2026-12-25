@@ -1,5 +1,5 @@
-// Who can read a new note, as the writing window has it (page/composer.js, page/writing.js): what a choice writes in the note,
-// what the note's words say was chosen, the number on the button, and the line that says who that is. Run: node
+// Who can read a new intent, as the writing window has it (page/composer.js, page/writing.js): what a choice writes in the intent,
+// what the intent's words say was chosen, the number on the button, and the line that says who that is. Run: node
 // page/whoreads.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -22,7 +22,7 @@ function open(text = '', { draft = {}, spaces = SPACES, asked = () => null, says
 }
 let passed = 0; const list = [], test = (what, fn) => list.push([what, fn]);
 
-test('a space, several spaces, and a space without the ones under it are lines of the note, and are read back from them', async () => {
+test('a space, several spaces, and a space without the ones under it are lines of the intent, and are read back from them', async () => {
   const w = open('Hello'), is = (words, button, line, much) => { w.lockSync(w.ta.value); assert.strictEqual(w.ta.value, words); assert.deepStrictEqual(w.sees(), { button, line, much }); };
   await w.whoPick('@Canada'); is('Hello\n;@Canada', 'Canada · 5', '5 people can read it: 2 in Canada, 1 in a space under and 2 in spaces above Only this space', true);
   w.press('data-whoonly', {}); await 0; is('Hello\n;@Canada\n@OnlyThisSpace', 'Canada · 4', '4 people can read it: 2 in Canada and 2 in spaces above <check>'.replace(' <check>', '') + ' Only this space', false);
@@ -30,24 +30,24 @@ test('a space, several spaces, and a space without the ones under it are lines o
   await w.whoPick('me'); is('Hello\n;@me', 'Just me', '', false); await w.whoPick('public'); is('Hello', 'Public', '', false);
   await w.whoPick('+@Canada'); is('Hello\n@Canada', 'Public · Canada', '', false); await w.whoPick('@Ops'); is('Hello\n;@Ops', 'Operations · 6', '6 people can read it: 3 in Operations, 2 in spaces under and 1 who administers the site Only this space', false);
 });
-test('a box adds a space or takes it out, and the last one taken out leaves the note its writer\'s: never open to everyone', async () => {
+test('a box adds a space or takes it out, and the last one taken out leaves the intent its writer\'s: never open to everyone', async () => {
   const w = open('Hello', { asked: u => (/to=Ops%2CCamp$/.test(u) ? { ok: true, n: 850, in: 4, under: 2, above: 0, signed: 844, site: 0 } : null) });
   w.press('data-whoadd', { whoadd: 'Camp' }); await 0; assert.strictEqual(w.ta.value, 'Hello\n;@Camp'); w.press('data-whoadd', { whoadd: 'Ops' }); await new Promise(r => setTimeout(r, 5));
   assert.strictEqual(w.ta.value, 'Hello\n;@Camp\n;@Ops'); assert.deepStrictEqual(w.sees(), { button: 'Operations, Camp · 850', line: '850 people can read it: 4 in these spaces, 2 in spaces under and 844 who signed up there Only these spaces', much: true }); assert.strictEqual(w.ta.focused, 0, 'the menu stays open: the caret is not taken to the words');
-  for (const h of ['Camp', 'Ops']) { w.press('data-whoadd', { whoadd: h }); await 0; } assert.strictEqual(w.ta.value, 'Hello\n;@me'); assert.deepStrictEqual(w.kept, ['@Camp', '@Camp @Ops', '@Ops', 'me'], 'and each is where the next new note starts');
+  for (const h of ['Camp', 'Ops']) { w.press('data-whoadd', { whoadd: h }); await 0; } assert.strictEqual(w.ta.value, 'Hello\n;@me'); assert.deepStrictEqual(w.kept, ['@Camp', '@Camp @Ops', '@Ops', 'me'], 'and each is where the next new intent starts');
 });
-test('the number says who can open the note, one person or many, and the line stands out where most are in none of the spaces chosen', () => {
+test('the number says who can open the intent, one person or many, and the line stands out where most are in none of the spaces chosen', () => {
   const w = open(), of = h => { const x = SPACES.find(t => t.handle === h); return w.reachSay([x], x.reach); };
-  assert.deepStrictEqual([of('Alone'), of('Camp'), of('Cleaning')], ['Only you can read this note', '845 people can read it: 1 in Camp and 844 who signed up there', '4 people can read it: 1 in Cleaning and 3 in spaces above']);
+  assert.deepStrictEqual([of('Alone'), of('Camp'), of('Cleaning')], ['Only you can read this', '845 people can read it: 1 in Camp and 844 who signed up there', '4 people can read it: 1 in Cleaning and 3 in spaces above']);
   assert.strictEqual(w.reachSay([SPACES[0]], { n: 7, in: 7, under: 0, above: 0, signed: 0, site: 0 }), '7 people can read it, all in Operations');
   for (const [text, much] of [[';@Camp', true], [';@Ops', false], [';@Alone', false], [';@Cleaning', true]]) { const x = open('A\n' + text); x.lockSync(x.ta.value); assert.strictEqual(x.sees().much, much, text); }
 });
-test('a new note starts as the last one did, on every device, with the spaces its writer is still in', () => {
+test('a new intent starts as the last one did, on every device, with the spaces its writer is still in', () => {
   const w = open('', { says: ['@Canada @Gone !'], draft: { who: '@Canada @Gone !' } }); assert.strictEqual(w.whoKept(), '@Canada @Gone !'); w.lockSync(''); assert.strictEqual(w.sees().button, 'Canada · 4', 'said before a word is written');
   w.ta.value = 'H'; w.whoDue(); assert.strictEqual(w.ta.value, 'H\n;@Canada\n@OnlyThisSpace'); assert.deepStrictEqual(w.kept, ['@Canada !'], 'the space they left is forgotten');
   const gone = open('H', { draft: { who: '@Gone !' }, says: ['@Gone !'] }); gone.whoDue(); assert.strictEqual(gone.ta.value, 'H'); assert.deepStrictEqual(gone.kept, ['']);
 });
-test('a reply counts by the note it answers: one that goes no further than its space is read by no more', () => {
+test('a reply counts by the intent it answers: one that goes no further than its space is read by no more', () => {
   const keep = { lines: [';@Canada'], names: ['Canada'] }, a = open('', { draft: { reply: 'X', keep } }), b = open('', { draft: { reply: 'X', keep: { ...keep, stop: '@OnlyThisSpace' } } }), c = open('', { draft: { reply: 'X', keep: { ...keep, stop: '@OnlyWhoRunsTheSpace' } } });
   for (const x of [a, b, c]) x.lockSync(''); assert.deepStrictEqual([a.sees().button, b.sees().button, c.sees().button], ['Canada · 5', 'Canada · 4', 'Canada'], 'who runs a space is another number: none is said');
   assert.ok(!/Only this space/.test(b.sees().line), 'it is so already, and is not the reply\'s to change');
@@ -61,4 +61,4 @@ test('the menu: a space\'s number, the spaces under it one level down, and in ma
   const now = open(';@T3\n;@Cleaning', { spaces: many }).whoMenu(many), first = now.slice(0, now.indexOf('The ones you use most')), then = now.slice(now.indexOf('The ones you use most'), now.indexOf('All your spaces'));
   assert.deepStrictEqual([first, then].map(x => [...x.matchAll(/data-whoof="(\w+)"/g)].map(m => m[1])), [['Cleaning', 'T3'], ['Canada', 'Ops']], 'the ones chosen stand first, to be taken out without a search');
 });
-(async () => { for (const [what, fn] of list) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what); console.error(e); process.exitCode = 1; } } console.log('who reads a note: ' + passed + ' tests passed'); })();
+(async () => { for (const [what, fn] of list) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what); console.error(e); process.exitCode = 1; } } console.log('who reads an intent: ' + passed + ' tests passed'); })();

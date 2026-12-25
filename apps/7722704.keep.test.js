@@ -1,13 +1,13 @@
-// Save from the browser (apps/7722704.keep.js): the note a page or a selection becomes. Run: node apps/7722704.keep.test.js
+// Save from the browser (apps/7722704.keep.js): the intent a page or a selection becomes. Run: node apps/7722704.keep.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), { keepText, addressOf, MOST } = require('./7722704.keep'), WJ = '\u2060', me = 'Shervin';
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-test('a page or a selection becomes a note about its writer, kept to them, with where it is from', () => {
+test('a page or a selection becomes an intent about its writer, kept to them, with where it is from', () => {
   const short = keepText({ me, url: 'https://user:pw@example.com/a b?x=@1#frag', title: 'About #herons', text: 'Call @sam about #tide\r\n  second   line  ', description: 'unused' });
   assert.deepStrictEqual(short, { text: 'Call @' + WJ + 'sam about #' + WJ + 'tide\nsecond line\nhttps://example.com/a%20b?x=%401\n@Shervin\n;@Shervin', cut: false });
-  assert.ok(!/pw|frag|user:/.test(short.text), 'a name, a password and what follows the # are no part of where it is from');
+  assert.ok(!/pw|frag|entity:/.test(short.text), 'a name, a password and what follows the # are no part of where it is from');
   assert.strictEqual(keepText({ me, url: 'https://example.com/p', title: '  A page   title ', description: 'What it says of itself' }).text, 'A page title\nWhat it says of itself\nhttps://example.com/p\n@Shervin\n;@Shervin');
   const lines = short.text.split('\n'); assert.ok(lines.slice(0, -2).every(l => !/(^|[^\u2060])[@#][A-Za-z0-9]/.test(l.replace(/[@#]\u2060/g, ''))), 'the only lines that reference are the two it ends with');
 });

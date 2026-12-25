@@ -3,11 +3,11 @@ const M = require('./mench.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : (fail++, console.log('FAIL', name, extra)); };
 
-// a ledger of a few names: each user and post by its number and by its name
-const users = new Map(), posts = new Map(), low = s => String(s).toLowerCase(), find = (all, key, name) => [...all.values()].find(x => low(x[key]) === low(name));
-['ada', 'you', 'CampCrew', 'MinSelection', 'start', 'LongText', 'Instagram.dusty_lantern'].forEach((handle, i) => users.set(i + 1, { id: i + 1, handle }));
-['JoinCamp', 'YourName', 'RoleSound'].forEach((hashtag, i) => posts.set(i + 51, { id: i + 51, hashtag })); posts.set(60, { id: 60, hashtag: 'Gone', voided_by: 61 });
-const L = { users, posts, user: n => find(users, 'handle', n), post: n => find(posts, 'hashtag', n) };
+// a ledger of a few names: each entity and intent by its number and by its name
+const entities = new Map(), intents = new Map(), low = s => String(s).toLowerCase(), find = (all, key, name) => [...all.values()].find(x => low(x[key]) === low(name));
+['ada', 'you', 'CampCrew', 'MinSelection', 'start', 'LongText', 'Instagram.dusty_lantern'].forEach((handle, i) => entities.set(i + 1, { id: i + 1, handle }));
+['JoinCamp', 'YourName', 'RoleSound'].forEach((hashtag, i) => intents.set(i + 51, { id: i + 51, hashtag })); intents.set(60, { id: 60, hashtag: 'Gone', voided_by: 61 });
+const L = { entities, intents, entity: n => find(entities, 'handle', n), intent: n => find(intents, 'hashtag', n) };
 const read = t => M.read(L, t), g = t => read(t).refs.map(r => r.prefix + r.sign + r.name).join(' ');
 
 ok('an email is not a mention', g('write to sam@ada.com today') === '');
@@ -18,10 +18,10 @@ ok('a prefix needs a boundary before it', g('fine.#JoinCamp') === '' && g('ok .#
 ok('a handle nobody has stays text, and is said', g('hi @nobody') === '' && read('hi @nobody').lost.join() === 'nobody' && read('hi @nobody').lines[0].segs.map(s => s.text).join('') === 'hi @nobody');
 ok('what stands in code is as it is', g('```\n#JoinCamp\n```') === '' && g('Mention `@start` to begin') === '');
 ok('a scoped handle is found, and a hashtag has no scope', g('follow @Instagram.dusty_lantern!') === '@Instagram.dusty_lantern' && g('see #JoinCamp.Extra') === '#JoinCamp');
-ok('a hashtag nobody has begins a post, one taken back too', read('#LeaveNoTrace').refs[0].creates === true && read('#JoinCamp').refs[0].creates === false && read('#Gone').refs[0].creates === true);
+ok('a hashtag nobody has begins an intent, one taken back too', read('#LeaveNoTrace').refs[0].creates === true && read('#JoinCamp').refs[0].creates === false && read('#Gone').refs[0].creates === true);
 ok('a number is one that is there, or text', read('#51 @2').refs.map(r => r.node.id).join() === '51,2' && g('#999 @999') === '');
-ok('a line that opens with a reference wires the post, and one after a word does not', read('@start\n#YourName\nSee #YourName').lines.map(l => l.structural).join() === 'true,true,false');
-ok('the value is the rest of such a line, after a source alone', read('@MinSelection 2').refs[0].value === '2' && read('#JoinCamp now').refs[0].value === null && read('see @MinSelection 2').refs[0].value === null);
+ok('a line that opens with a reference wires the intent, and one after a word does not', read('@start\n#YourName\nSee #YourName').lines.map(l => l.structural).join() === 'true,true,false');
+ok('the value is the rest of such a line, after an entity alone', read('@MinSelection 2').refs[0].value === '2' && read('#JoinCamp now').refs[0].value === null && read('see @MinSelection 2').refs[0].value === null);
 ok('the stored form has a number for every name', M.canonical(read('Join\n+@CampCrew\n#JoinCamp, with @ada and @nobody'), s => s.node.id) === 'Join\n+@3\n#51, with @1 and @nobody');
 
 console.log(`${pass} passed, ${fail} failed`);

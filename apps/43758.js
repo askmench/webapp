@@ -2,30 +2,30 @@
 //
 // "For PayPal, that's also a connection that any project that's assigned to that connection can use in order to generate
 // PayPal invoices, for example, which used to be an app before that. I need that rebuilt based on a decision tree ...
-// this invoice app would send them an invoice via the PayPal API, so the user receives that custom-made invoice."
+// this invoice app would send them an invoice via the PayPal API, so the entity receives that custom-made invoice."
 // "Whenever they complete that subset of the tree that's about invoice generation, that part of it, then the invoice
 // needs to be auto-generated."
 //
 // The old platform kept all of this on the ledger already, and it is read as it stands:
 //
-//   @PayPalInvoice (43758)        a post that references it starts the part of a tree an invoice is made from: that post
-//                                 and everything it leads to. It may reference a currency (a user under @PaymentCurrency,
+//   @PayPalInvoice (43758)        an intent that references it starts the part of a tree an invoice is made from: that intent
+//                                 and everything it leads to. It may reference a currency (an entity under @PaymentCurrency,
 //                                 such as @CanadianDollars), @InvoiceFullPaymentDueBy with a day after it, @InvoiceMinPaymentDueNow with
 //                                 an amount after it, and @NoRefunds
-//   @Price (26562)                "Price": a post that references it with a number after it has a price. Picked as an
-//                                 answer, or gone through, it is a line of the invoice. A post that asks for a number and
+//   @Price (26562)                "Price": an intent that references it with a number after it has a price. Picked as an
+//                                 answer, or gone through, it is a line of the invoice. An intent that asks for a number and
 //                                 has a price is that many of it. A price below zero is a discount
-//   @Invoice (44245)              the type of the link that says an invoice was sent: from the member, at the post that
+//   @Invoice (44245)              the type of the link that says an invoice was sent: from the member, at the intent that
 //                                 starts the part, in the tree they started; its value is what PayPal called it
 //   @Paid (26595)                 the type of the link that says it was paid, as the old platform wrote 2,590 times
 //
 // A member who walks the tree leaves the links apps/44328.js writes. After each step this file asks whether a part that
-// makes an invoice is complete: every post of it that the member's own answers lead to is gone through. When it is, the
-// invoice is made from the priced posts on that way, sent through the PayPal connection of the site (apps/3900164.js keeps its
+// makes an invoice is complete: every intent of it that the member's own answers lead to is gone through. When it is, the
+// invoice is made from the priced intents on that way, sent through the PayPal connection of the site (apps/3900164.js keeps its
 // client ID and secret; apps/6290.js asks PayPal), and PayPal emails it to the member at the address they sign in with.
 //
-// Who may make one: the post that starts the part is written by an administrator, or by whoever made the PayPal
-// connection the site uses, and a price counts only on a post one of them wrote. Anyone else's tree walks as any tree
+// Who may make one: the intent that starts the part is written by an administrator, or by whoever made the PayPal
+// connection the site uses, and a price counts only on an intent one of them wrote. Anyone else's tree walks as any tree
 // does and sends nothing: an invoice goes out under the account's own name.
 //
 // Nothing is sent twice: an invoice for the same lines stands. Answers changed before it is paid cancel it at PayPal and
@@ -45,69 +45,69 @@ const QUIET = /^⁣[0-9a-f]{32}$/;                          // the random value 
 const money = v => (Math.round(N(v) * 100) / 100).toFixed(2);
 const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(String(v ?? '').replace(/[$€£]/g, '')); return m ? N(m[1].replace(',', '.')) : null; };
 const dayIn = v => { const m = /^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')); return m && !isNaN(Date.parse(m[1])) ? m[1] : ''; };
-// the words of a post that are its own: its first line that is not only a reference, without the marks of emphasis
+// the words of an intent that are its own: its first line that is not only a reference, without the marks of emphasis
 const titleOf = body => { const l = String(body || '').replace(/​/g, '').split('\n').map(x => x.trim()).find(x => x && !/^[^\sA-Za-z0-9]{0,2}[@#][A-Za-z0-9_]+(\s|$)/.test(x)) || ''; return l.replace(/\s+/g, ' ').slice(0, 190); };
 const PAID = new Set(['PAID', 'MARKED_AS_PAID', 'PARTIALLY_PAID', 'PAYMENT_PENDING', 'REFUNDED', 'PARTIALLY_REFUNDED', 'MARKED_AS_REFUNDED']);
 
 module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
   const maySend = often(6);                                   // invoices an hour for one member: answers changed a few times, and no more
 
-  // The tree that starts at `root`, as far as invoices need it: its posts, what each leads to in its author's order, and
-  // the marks each carries. Null when it holds no post that starts an invoice (the usual tree: one short question).
+  // The tree that starts at `root`, as far as invoices need it: its intents, what each leads to in its author's order, and
+  // the marks each carries. Null when it holds no intent that starts an invoice (the usual tree: one short question).
   async function treeOf(root) {
-    const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.post_out, t.depth + 1 FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL WHERE t.depth < 60)
+    const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.intent_out, t.depth + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.depth < 60)
       SELECT DISTINCT id FROM t LIMIT ${MOST + 1}`, [root, TYPE.next])).map(r => String(r.id));
     if (ids.length > MOST) return null;
-    const starts = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = ANY($3::bigint[]) AND post_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.post_in));
+    const starts = (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = ANY($3::bigint[]) AND intent_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.intent_in));
     if (!starts.length) return null;
-    const rows = await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids]);
-    const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names users and posts by id: the names they go by now
-    const posts = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
-    for (const e of await q(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [TYPE.next, ids])) {
-      const a = posts.get(String(e.post_in)), b = String(e.post_out);
-      if (a && posts.has(b) && !a.next.includes(b)) a.next.push(b);
+    const rows = await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]);
+    const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names entities and intents by id: the names they go by now
+    const intents = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
+    for (const e of await q(`SELECT intent_in, intent_out FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [TYPE.next, ids])) {
+      const a = intents.get(String(e.intent_in)), b = String(e.intent_out);
+      if (a && intents.has(b) && !a.next.includes(b)) a.next.push(b);
     }
-    for (const m of await q(`SELECT post_in, user_in, value FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER]])) {
-      const p = posts.get(String(m.post_in)); if (p) p.marks.set(N(m.user_in), String(m.value ?? '').trim());
+    for (const m of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_out IS NULL ORDER BY id`, [TYPE.mention, ids, [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER]])) {
+      const p = intents.get(String(m.intent_in)); if (p) p.marks.set(N(m.entity_in), String(m.value ?? '').trim());
     }
-    // the currency a post names: a user the ledger lists under @PaymentCurrency, whose place there says its code (CAD)
-    for (const c of await q(`SELECT m.post_in, upper(btrim(c.value)) AS code FROM mench.links m JOIN mench.links c ON c.user_in = $3 AND c.user_out = m.user_in AND c.type = $4 AND c.post_in IS NULL AND c.post_out IS NULL
-        WHERE m.type = $1 AND m.post_in = ANY($2::bigint[]) AND m.post_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
-      const p = posts.get(String(c.post_in)); if (p && !p.currency) p.currency = c.code;
+    // the currency an intent names: an entity the ledger lists under @PaymentCurrency, whose place there says its code (CAD)
+    for (const c of await q(`SELECT m.intent_in, upper(btrim(c.value)) AS code FROM mench.links m JOIN mench.links c ON c.entity_in = $3 AND c.entity_out = m.entity_in AND c.type = $4 AND c.intent_in IS NULL AND c.intent_out IS NULL
+        WHERE m.type = $1 AND m.intent_in = ANY($2::bigint[]) AND m.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
+      const p = intents.get(String(c.intent_in)); if (p && !p.currency) p.currency = c.code;
     }
-    return { root: String(root), posts, starts };
+    return { root: String(root), intents, starts };
   }
-  // What this member left in the tree from this start: the posts gone through (with what was answered), passed, and picked
+  // What this member left in the tree from this start: the intents gone through (with what was answered), passed, and picked
   async function walkOf(me, tree) {
-    const ids = [...tree.posts.keys()], went = new Map(), skipped = new Set(), picks = new Map();
-    const rows = await q(`SELECT type, post_in, post_out, value FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND post_in = ANY($3::bigint[])
-      AND ((type = $4 AND post_out = ANY($3::bigint[])) OR (type <> $4 AND post_out = $5)) ORDER BY id`, [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, tree.root]);
+    const ids = [...tree.intents.keys()], went = new Map(), skipped = new Set(), picks = new Map();
+    const rows = await q(`SELECT type, intent_in, intent_out, value FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND intent_in = ANY($3::bigint[])
+      AND ((type = $4 AND intent_out = ANY($3::bigint[])) OR (type <> $4 AND intent_out = $5)) ORDER BY id`, [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, tree.root]);
     let started = false;
     for (const r of rows) {
-      const t = N(r.type), at = String(r.post_in);
+      const t = N(r.type), at = String(r.intent_in);
       if (t === TYPE.start) started = true;
-      else if (t === TYPE.choose) { if (!picks.has(at)) picks.set(at, []); if (!picks.get(at).includes(String(r.post_out))) picks.get(at).push(String(r.post_out)); }
+      else if (t === TYPE.choose) { if (!picks.has(at)) picks.set(at, []); if (!picks.get(at).includes(String(r.intent_out))) picks.get(at).push(String(r.intent_out)); }
       else if (t === TYPE.skip) { skipped.add(at); went.delete(at); }
       else { const v = String(r.value || ''); went.set(at, QUIET.test(v) ? '' : v); skipped.delete(at); }
     }
     return { started, went, skipped, picks };
   }
   const isChoice = p => (p.marks.has(SINGLE) || p.marks.has(MULTI)) && p.next.length > 0;
-  // The part of the tree an invoice is made from, as this member's answers lead through it: the posts on their way, in
-  // order, and whether every one of them is gone through. A choice leads to what was picked; any other post to all it
+  // The part of the tree an invoice is made from, as this member's answers lead through it: the intents on their way, in
+  // order, and whether every one of them is gone through. A choice leads to what was picked; any other intent to all it
   // leads to. An answer picked that asks nothing and leads nowhere is done by being picked.
   function wayOf(tree, walk, start) {
     const way = [], seen = new Set();
     let complete = true;
     const visit = (id, pickedOf) => {
       if (seen.has(id) || way.length > MOST) return; seen.add(id);
-      const p = tree.posts.get(id); if (!p) return;
+      const p = tree.intents.get(id); if (!p) return;
       const choice = isChoice(p), chosen = choice ? (walk.picks.get(id) || []).filter(k => p.next.includes(k)) : [];
       const plain = !choice && !p.marks.has(NUMBER) && !p.next.length;
       const done = id === tree.root ? walk.started : walk.went.has(id) || walk.skipped.has(id) || (!!pickedOf && plain);
       if (!done) complete = false;
       if (choice && !chosen.length && !walk.skipped.has(id)) complete = false;      // a question not answered yet
-      way.push({ post: p, pickedOf: pickedOf || null, value: walk.went.get(id) || '', passed: walk.skipped.has(id) });
+      way.push({ intent: p, pickedOf: pickedOf || null, value: walk.went.get(id) || '', passed: walk.skipped.has(id) });
       for (const k of choice ? p.next.filter(x => chosen.includes(x)) : p.next) visit(k, choice ? p : null);
     };
     visit(start, null);
@@ -115,27 +115,27 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
   // The invoice a way through the part comes to: its lines, its discount, its total and its terms; or why there is none
   function invoiceOf(tree, start, way, may) {
-    const head = tree.posts.get(start), lines = [];
+    const head = tree.intents.get(start), lines = [];
     let discount = 0, left = 0;
     for (const w of way) {
-      const p = w.post; if (!p.marks.has(PRICE) || w.passed) continue;
+      const p = w.intent; if (!p.marks.has(PRICE) || w.passed) continue;
       const unit = amountIn(p.marks.get(PRICE)); if (unit === null) continue;
-      if (!may(p.creator)) { left++; continue; }                 // a price on a post somebody else wrote is not the account's price
+      if (!may(p.creator)) { left++; continue; }                 // a price on an intent somebody else wrote is not the account's price
       let qty = 1;
       if (p.marks.has(NUMBER)) { const n = amountIn(w.value); if (n === null || n <= 0) continue; qty = Math.min(Math.floor(n), 999); if (qty < 1) continue; }
       if (unit < 0) { discount += -unit * qty; continue; }
       if (unit === 0) continue;
-      lines.push({ name: (p.title || '#' + p.hashtag).slice(0, 190), about: w.pickedOf ? (w.pickedOf.title || '').slice(0, 190) : '', qty, unit, post: p.hashtag });
+      lines.push({ name: (p.title || '#' + p.hashtag).slice(0, 190), about: w.pickedOf ? (w.pickedOf.title || '').slice(0, 190) : '', qty, unit, intent: p.hashtag });
     }
     const gross = lines.reduce((s, l) => s + l.qty * l.unit, 0), total = Math.max(0, gross - discount);
-    const currency = head.currency || (way.map(w => w.post.currency).find(Boolean) || '');
+    const currency = head.currency || (way.map(w => w.intent.currency).find(Boolean) || '');
     const min = amountIn(head.marks.get(MIN));
     return { lines, discount: Math.min(discount, gross), total, currency, due: dayIn(head.marks.get(DUE)), min: min !== null && min > 0 && min < total ? min : null, noRefunds: head.marks.has(NO_REFUNDS), left,
-      print: crypto.createHash('sha256').update(JSON.stringify([currency, lines.map(l => [l.post, l.qty, money(l.unit)]), money(discount)])).digest('hex').slice(0, 16) };
+      print: crypto.createHash('sha256').update(JSON.stringify([currency, lines.map(l => [l.intent, l.qty, money(l.unit)]), money(discount)])).digest('hex').slice(0, 16) };
   }
   // the invoice this member was last sent for a part, in this tree: { link, id, number, status, total, currency, url, print } or null
   async function sentFor(me, tree, start) {
-    const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = $4 ORDER BY id + 0 DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]);
+    const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = $4 ORDER BY id + 0 DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]);
     if (!l) return null;
     const [id, number, status, amount, print, url] = String(l.value || '').split('\n');
     return id ? { link: N(l.id), id, number: number || '', status: status || '', total: (amount || '').split(' ')[1] || '', currency: (amount || '').split(' ')[0] || '', print: print || '', url: url || '' } : null;
@@ -144,8 +144,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   async function keep(site, by, me, tree, start, v, voids, paid) {
     await together(pool, async run => {
       if (voids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, by, VOID, voids]);
-      if (v) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_value => $7)`, [site.id, by, TYPE.invoice, me.id, start, tree.root, valueOf(v)]);
-      if (paid) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_value => $7)`, [site.id, by, TYPE.paid, me.id, start, tree.root, paid]);
+      if (v) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7)`, [site.id, by, TYPE.invoice, me.id, start, tree.root, valueOf(v)]);
+      if (paid) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7)`, [site.id, by, TYPE.paid, me.id, start, tree.root, paid]);
     });
   }
   // what a member is shown of an invoice
@@ -156,22 +156,22 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   async function after(site, me, body) {
     if (!me) return null;
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
-    const [root] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = $1`, [tag(body.root)]);
+    const [root] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = $1`, [tag(body.root)]);
     if (!root) return null;
     const tree = await treeOf(String(root.id));
     if (!tree) return null;
-    const at = [...tree.posts.values()].find(p => p.hashtag.toLowerCase() === tag(body.post));
+    const at = [...tree.intents.values()].find(p => p.hashtag.toLowerCase() === tag(body.intent));
     if (!at) return null;
     const walk = await walkOf(me, tree), out = [];
     for (const start of tree.starts) {
       const { way, complete } = wayOf(tree, walk, start);
-      if (!way.some(w => w.post.id === at.id) || !complete) continue;      // the step was elsewhere, or the part is not finished
+      if (!way.some(w => w.intent.id === at.id) || !complete) continue;      // the step was elsewhere, or the part is not finished
       out.push(await send(site, me, tree, start, way));
     }
     return out.filter(Boolean)[0] || null;
   }
   async function send(site, me, tree, start, way) {
-    const head = tree.posts.get(start);
+    const head = tree.intents.get(start);
     const conn = await connFor(site);
     if (!conn) return { held: Sx('SayThisPartMakesAnInvoiceAndNoPayPalAccountIsCo02op', "This part makes {an invoice}, and no {PayPal} account is connected for this {site} yet. Your answers are kept") };
     const may = creator => admins.has(N(creator)) || N(creator) === N(conn.creator);
@@ -210,10 +210,10 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     return { sent: shown(v, inv), to: email.replace(/^(.).*(@.*)$/, '$1…$2') };
   }
   // What a member's invoices in a tree are now: read again from PayPal where one is not settled, so that one paid there
-  // says so here. A payment is written once, as the old platform wrote it: a Pay link from the member at the post.
+  // says so here. A payment is written once, as the old platform wrote it: a Pay link from the member at the intent.
   async function mine(site, me, rootTag) {
     if (!me) return [];
-    const [root] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(rootTag || '').replace(/^#/, '')]);
+    const [root] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(rootTag || '').replace(/^#/, '')]);
     const tree = root ? await treeOf(String(root.id)) : null;
     if (!tree) return [];
     const out = [];
@@ -229,7 +229,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
           had = v;
         }
       }
-      out.push({ post: tree.posts.get(start).hashtag, ...shown(had, null) });
+      out.push({ intent: tree.intents.get(start).hashtag, ...shown(had, null) });
     }
     return out;
   }

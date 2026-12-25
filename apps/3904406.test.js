@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), test = require('node:test');
 const loops = require('./3904406');
-const told = more => ({ state: 'done', made: 0, changed: 0, gone: 0, posts: 0, chains: 0, failed: 0, bad: [], ...more });
+const told = more => ({ state: 'done', made: 0, changed: 0, gone: 0, intents: 0, chains: 0, failed: 0, bad: [], ...more });
 
 test('a run that looked and found nothing is a blank view', () => {
   const sync = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told() }, { handle: 'GuestyUSA', started: true, told: told() }] });
@@ -14,7 +14,7 @@ test('a run that looked and found nothing is a blank view', () => {
 });
 
 test('a run that added or changed something says what, and reads back as found', () => {
-  const o = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told({ made: 3, changed: 1, posts: 2 }) }, { handle: 'GuestyUSA', started: true, told: told() }] });
+  const o = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told({ made: 3, changed: 1, intents: 2 }) }, { handle: 'GuestyUSA', started: true, told: told() }] });
   assert.strictEqual(o.state, 'found');
   assert.strictEqual(o.value, '@GuestyCanada: 3 new, 1 changed, 2 messages');
   assert.strictEqual(loops.read(o.value).state, 'found');
@@ -27,7 +27,7 @@ test('a run that added or changed something says what, and reads back as found',
   assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ chains: 14 }) }] }).value, '@GuestyUSA: 14 chains written');
 });
 
-test('what a source no longer lists is counted on every run and written by none: it is not a change', () => {
+test('what an entity no longer lists is counted on every run and written by none: it is not a change', () => {
   const o = loops.outcome({ synced: [{ handle: 'StubAll', started: true, told: told({ gone: 8481 }) }] });
   assert.deepStrictEqual([o.state, o.value], ['none', null]);
 });
@@ -77,7 +77,7 @@ test('runs written before 11 December are read by their words', () => {
   assert.strictEqual(r('no new model at @ChatGPT; index: 6 facts written (Artificial Analysis 40 met, Arena 31 met)').state, 'found');
   assert.strictEqual(r('no new model at @ChatGPT; index: 0 facts written (Artificial Analysis 40 met, Arena 31 met)').state, 'none');
   assert.deepStrictEqual([r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').state, r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').hand, r('run by hand: added @GPT63Astra').said], ['found', true, 'added @GPT63Astra']);
-  assert.strictEqual(r('nobody was asked: no AI app this post references is connected').state, 'trouble');
+  assert.strictEqual(r('nobody was asked: no AI app this intent references is connected').state, 'trouble');
   assert.strictEqual(r('updating @GuestyCanada; updating @GuestyUSA').state, 'none');
   assert.strictEqual(r('@GuestyCanada updated: 0 new, 0 changed, 4 chains, 61 requests').state, 'none');
   assert.strictEqual(r('@GuestyCanada updated: 2 new, 0 changed, 9 chains, 61 requests').state, 'found');
@@ -86,7 +86,7 @@ test('runs written before 11 December are read by their words', () => {
   assert.strictEqual(r('asked @Claude').state, 'found');
 });
 
-test('how a run stands is the source its view names, whatever the words beside it say (22 December: no word decides anything)', () => {
+test('how a run stands is the entity its view names, whatever the words beside it say (22 December: no word decides anything)', () => {
   assert.deepStrictEqual(loops.read('Not done: this is what somebody wrote', 'found'), { state: 'found', said: 'Not done: this is what somebody wrote', hand: false });
   assert.deepStrictEqual([loops.read('pas fait', 'trouble').state, loops.read('en cours', 'open').state, loops.read(null, 'open').state, loops.read('coupé', 'cut').state, loops.read('coupé', 'cut').cut], ['trouble', 'open', 'open', 'trouble', true]);
   // a ledger that does not hold one of the states yet has it said in the words that were read until then, and they are read still
@@ -118,28 +118,28 @@ test('a run cut off after its first view is closed with what it had done, and wh
   assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted({ value: null })], [true, false, false]);
 });
 
-test('a loop\'s answer is emailed where its post references @EmailAnswer; no word of a loop written since asks for it', () => {
+test('a loop\'s answer is emailed where its intent references @EmailAnswer; no word of a loop written since asks for it', () => {
   const mailer = 5000;                                       // the number of @EmailAnswer on the ledger
-  assert.strictEqual(loops.emails({ referenced: true, post: 6000, mailer, words: '' }), true, 'the reference asks');
-  assert.strictEqual(loops.emails({ referenced: true, post: 4000, mailer, words: 'tell me the numbers' }), true, 'in an older loop too');
-  assert.strictEqual(loops.emails({ referenced: false, post: 6000, mailer, words: 'Email me a report every Monday' }), false, 'a loop written after the command: its words ask for nothing');
-  assert.strictEqual(loops.emails({ referenced: false, post: 5001, mailer, words: 'email' }), false);
+  assert.strictEqual(loops.emails({ referenced: true, intent: 6000, mailer, words: '' }), true, 'the reference asks');
+  assert.strictEqual(loops.emails({ referenced: true, intent: 4000, mailer, words: 'tell me the numbers' }), true, 'in an older loop too');
+  assert.strictEqual(loops.emails({ referenced: false, intent: 6000, mailer, words: 'Email me a report every Monday' }), false, 'a loop written after the command: its words ask for nothing');
+  assert.strictEqual(loops.emails({ referenced: false, intent: 5001, mailer, words: 'email' }), false);
 });
 test('a loop written before @EmailAnswer was is read as it was written: by the word email among its writer\'s own words', () => {
   const mailer = 5000;
   for (const words of ['Email me a report', 'send an e-mail to the team', 'what was emailed last week', 'Emails for everyone'])
-    assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer, words }), true, words);
+    assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer, words }), true, words);
   for (const words of ['Tell me the numbers', 'the mailbox is full', 'emailer', ''])
-    assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer, words }), false, words);
-  assert.strictEqual(loops.emails({ referenced: false, post: '4000', mailer: '5000', words: 'email me' }), true, 'numbers as the ledger hands them');
+    assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer, words }), false, words);
+  assert.strictEqual(loops.emails({ referenced: false, intent: '4000', mailer: '5000', words: 'email me' }), true, 'numbers as the ledger hands them');
   // a ledger with no @EmailAnswer yet, or a loop with no number: nothing is read, nothing is sent
-  assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer: 0, words: 'email me' }), false);
-  assert.strictEqual(loops.emails({ referenced: false, post: 0, mailer, words: 'email me' }), false);
+  assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer: 0, words: 'email me' }), false);
+  assert.strictEqual(loops.emails({ referenced: false, intent: 0, mailer, words: 'email me' }), false);
   assert.strictEqual(loops.emails(), false);
   assert.deepStrictEqual([loops.olderThan(4999, 5000), loops.olderThan(5000, 5000), loops.olderThan(5001, 5000)], [true, false, false]);
 });
 
-test('a loop is a loop of an app by the app\'s own user, or by a user that does the app\'s work in a loop', () => {
+test('a loop is a loop of an app by the app\'s own entity, or by an entity that does the app\'s work in a loop', () => {
   assert.deepStrictEqual(loops.about('tasks'), ['tasks']);
   assert.deepStrictEqual(loops.about('AllModels'), ['AllModels', 'NewModels'], 'All Models names the loop that imports new models by @NewModels');
   assert.deepStrictEqual(loops.about('allmodels'), ['allmodels', 'NewModels'], 'whatever the capitals of the handle asked with');

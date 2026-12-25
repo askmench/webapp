@@ -1,23 +1,23 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The one shape every PMS is brought into. An adapter
 // (apps/43017.js) turns what its PMS answers into records of this shape; apps/3900164.pmsimport.js writes them.
-// Nothing here is a table: every kind, profile, field and choice below is a source on the ledger, found by the handle it was
+// Nothing here is a table: every kind, profile, field and choice below is an entity on the ledger, found by the handle it was
 // born with. What each is called, how it looks and what it says of itself are the ledger's; here is how the code reads them.
 //
-//   a kind       what a record is (@Listings, @Guests, @Reservations): a dynamic user, so whatever is placed under it
+//   a kind       what a record is (@Listings, @Guests, @Reservations): a dynamic entity, so whatever is placed under it
 //                takes on its profiles (profiles.js)
-//   a profile    the fields a kind is asked: a user under @DynamicProfiles that lists them in order
-//   a field      a user under @FormSettings with a data type. Its value on one object is the value of the link that
-//                places the object under the field, a private value. A field is one user whatever kind uses it: a listing's
+//   a profile    the fields a kind is asked: an entity under @DynamicProfiles that lists them in order
+//   a field      an entity under @FormSettings with a data type. Its value on one object is the value of the link that
+//                places the object under the field, a private value. A field is one entity whatever kind uses it: a listing's
 //                city and a guest's city are the same @PMSCity
-//   a choice     a field whose answers are users (a status, a channel, a tag, an amenity): the object is placed under
+//   a choice     a field whose answers are entities (a status, a channel, a tag, an amenity): the object is placed under
 //                the option. Options a PMS brings that the ledger does not hold yet are written as they are met
-//   an object    a user with a random handle and its kind's name, cover and description: what it is called, who it is
+//   an object    an entity with a random handle and its kind's name, cover and description: what it is called, who it is
 //                and every detail are private values, so a list of the ledger says that a guest exists and nothing about them
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a source on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, one: 33331, many: 33332 };
-// The fields, by the type of data each takes. A key is what the code calls the field; its source was born @PMS and that word, or with the
+// The fields, by the type of data each takes. A key is what the code calls the field; its entity was born @PMS and that word, or with the
 // handle after the '='. What a field is called, how it looks and what it says of itself are the ledger's
 const FIELDS = {
   text: 'AccountName AccountCurrency AccountTimezone AccountCountry Nickname Address Street City State PostalCode Country Timezone Language Currency Tags Notes Active ' +
@@ -39,7 +39,7 @@ const FIELDS = {
     'Subtotal TotalTaxes TotalFees HostServiceFee HostPayout TotalPaid TotalRefunded BalanceDue Commission OwnerRevenue NetIncome RecordPrint MessageCount PartNumber ' +
     'MessageAt ReviewRating RatingOutOf RatingCleanliness RatingAccuracy RatingCheckIn RatingCommunication RatingLocation RatingValue RatingComfort RatingFacilities ' +
     'RatingStaff' };
-// The choices, whose answers are sources: [key, the handle its source was born with, one or many, the word a new option's handle begins with,
+// The choices, whose answers are entities: [key, the handle its entity was born with, one or many, the word a new option's handle begins with,
 // what a new option says of itself]. An option an account brings that the ledger does not hold yet is written as it is met
 const CHOICES = [
   ['ListingType', 'PMSListingType', 'one', 'ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way {a listing} is built.")],
@@ -82,8 +82,8 @@ const PROFILES = [
   ['PMSToolProfile', 'Title About ToolName ToolDoes'.split(' ')],
   ['PMSAgentSkillProfile', 'Title About Tags'.split(' ')]];
 
-// What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
-// (a named user that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
+// What each kind is on the ledger. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
+// (a named entity that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
 // the kind of the other one; `over` turns it around (a complex holds its listings). `title` and `sub`: the fields an
 // object is called by where its owner reads it.
 //
@@ -93,7 +93,7 @@ const PROFILES = [
 //   a booking        under its guest, its status and its channel, and under every listing it names: the unit it was
 //                    given and the multi-unit that unit belongs to, both
 //   a task, a conversation, a review
-//                    name (reference) the listings, bookings, guests and team users they are about. One that names a
+//                    name (reference) the listings, bookings, guests and team entities they are about. One that names a
 //                    booking names that booking's listings and guest too, and one that names a unit names its
 //                    multi-unit, whether the PMS repeated them or not: so a conversation is found from its booking,
 //                    from the listing itself and from the guest
@@ -129,22 +129,22 @@ const KINDS = {
   Reservations: { as: 'object', one: () => Sx('SayReservation', "{Reservation}"), group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
     rel: { Listings: {}, Guests: {} },
     about: () => Sx('SayAReservationInAPMSItsGuestItsDatesAndItsMone6rt8', "{A reservation} in {a PMS}. Its {guest}, its dates and its money are shown to the {members} of the {connection} that brought it in.") },
-  // a task kept in a PMS is a task here: a post that references @todo, in a space of its connection's own, with the state the
+  // a task kept in a PMS is a task here: an intent that references @todo, in a space of its connection's own, with the state the
   // PMS gives it and when it is due. The task engine (apps/3897375.js) reads it as any other
-  PMSTasks: { as: 'post', one: () => Sx('SayPMSTask25px', "{PMS Task}"), group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
-  // a post: limited to the connection, open to the members of the connection's company and the member
+  PMSTasks: { as: 'intent', one: () => Sx('SayPMSTask25px', "{PMS Task}"), group: 'intents', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
+  // an intent: limited to the connection, open to the members of the connection's company and the member
   // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own.
-  // `thread`: each message is a post of its own, written in the name of whoever sent it, and each answers the one before it. The
+  // `thread`: each message is an intent of its own, written in the name of whoever sent it, and each answers the one before it. The
   // first message starts the thread and stands for the whole: it names what the thread is about, and it is what a person tags
-  // @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer. (`known`: the field its first post
+  // @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer. (`known`: the field its first intent
   // says the app's own id of it in)
-  Conversations: { as: 'post', one: () => Sx('SayConversation', "{Conversation}"), group: 'posts', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
-  GuestReviews: { as: 'post', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'posts', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
-  // an email thread of a connected mailbox: each email a post of its own, in the name of whoever sent it, found on the ledger
+  Conversations: { as: 'intent', one: () => Sx('SayConversation', "{Conversation}"), group: 'intents', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
+  GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
+  // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on the ledger
   // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
-  PMSEmails: { as: 'post', one: () => Sx('SayEmail', "Email"), group: 'posts', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
+  PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
   // messaging apps. A number of the account is an object like any other: what it is and where it answers are private values on
-  // it. What is said through it is a thread for each person it talks with, every text, call or chat message a post in the name
+  // it. What is said through it is a thread for each person it talks with, every text, call or chat message an intent in the name
   // of whoever sent it: someone one of the member's connections already holds under that number (a guest a PMS brought in), or
   // a contact of the connection; and, for what was sent from Mench, the member or the AI model that sent it. A thread names
   // the number it runs through
@@ -163,20 +163,20 @@ const KINDS = {
   PMSTools: { as: 'object', one: () => Sx('SayTool', "{Tool}"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
     about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected {MCP server}. What it is called and what it does are shown to the {members} of the {connection} that brought it in.") },
   // A skill of an A2A agent is an object too: what its card says of it. What the agent answers is never an object: it is
-  // a post, published under the post that asked (apps/5707369.a2aout.js)
+  // an intent, published under the intent that asked (apps/5707369.a2aout.js)
   PMSAgentSkills: { as: 'object', one: () => Sx('SayAgentSkill1wwl', "{Agent Skill}"), profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
     about: () => Sx('SayASkillOfAConnectedA2AAgentWhatItIsCalledAndW27ot', "{A skill} of a connected A2A {agent}. What it is called and what it is for are shown to the {members} of the {connection} that brought it in.") },
-  PMSTexts: { as: 'post', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
-  PMSWhatsApp: { as: 'post', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
-  // a saved reply is a skill: it references the ledger's own skill user, so Genie knows it for one and it names the listings it
+  PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  // a saved reply is a skill: it references the ledger's own skill entity, so Genie knows it for one and it names the listings it
   // is kept for, where the PMS says which
-  SavedReplies: { as: 'post', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
+  SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
-// what a task is on the ledger, by the handles the task engine's users were born with
+// what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // what the import itself keeps on a connection, by the handles they were born with
 const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompanyOf PMSChangePrices PMSPriceChanges PMSChanges PMSConversationDone PMSHowFarBack PMSWebhook PMSOccupancy ' +

@@ -190,9 +190,9 @@
     // the calendar has its own days and no filters: it is read by Multi Calendar's own code, into the place the list had
     if (pf.r.view === 'multi') { const out = $('pfrout'); if (out) { out.innerHTML = mcBox('<div class="empty pfload" role="status">' + Hx('SayOpeningTheCalendar', "Opening the {calendar}") + '</div>'); mcLoad(); } return; }
     pfResLoad(false); };
-  // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
-  const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.pfedit }); });
+  // A listing's window: its key details, its units or its multi-unit, and the way on to its entity, where everything is
+  const pfEditBtn = h => { const e = entryOf('entity', 'editEntity'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.pfedit }); });
   // the AI connection window: share the connection with a space, or stop. Stopping is asked once more first.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
@@ -210,13 +210,13 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;
     e.preventDefault(); b.disabled = true;
-    const r = await post('/api/ai/best', { post: b.dataset.aibest }).catch(() => null);
+    const r = await post('/api/ai/best', { intent: b.dataset.aibest }).catch(() => null);
     b.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     render();
   });
   // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
-  document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editUser', { k: 'user', user: ME.handle, own: true, open: b.dataset.uharness }); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: ME.handle, own: true, open: b.dataset.uharness }); });
   pfBookOpen = windowOnce(pfBookOpen);                      // read before its window opens (page/onewindow.js)
   async function pfBookOpen(h) {
     const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));

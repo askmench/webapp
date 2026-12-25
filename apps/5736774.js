@@ -1,5 +1,5 @@
 // App 5736774 on mench.com: Profile (@Profile).
-// Everything the page of a source shows: who or what it is, and each kind of link it has.
+// Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
@@ -7,56 +7,56 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
-  // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
+  // A profile, laid out by the ledger's own entity menu (@SourceMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
-  //   @posts       the posts this user wrote                      @users       the users this user created
-  //   @Ideas       the links between posts this user made         @Followings  the users this one is under
-  //   @Mentions    the posts that reference this user             @Followers   the users under this one
-  //   @Views       what this user did on posts, and what          @Follows     the links this user made between
-  //                was sent to or by them                                      two other users
-  //   @Context     what an AI model is told when a note references it
-  // An entry with nothing in it is not offered. Visitors see the posts and the mentions that are open to everyone; the
+  //   @posts       the intents this entity wrote                      @users       the entities this entity created
+  //   @Ideas       the links between intents this entity made         @Followings  the entities this one is under
+  //   @Mentions    the intents that reference this entity             @Followers   the entities under this one
+  //   @Views       what this entity did on intents, and what          @Follows     the links this entity made between
+  //                was sent to or by them                                      two other entities
+  //   @Context     what an AI model is told when an intent references it
+  // An entry with nothing in it is not offered. Visitors see the intents and the mentions that are open to everyone; the
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
-  async function user(site, handle, me, tab, before, only) {
-    // A user's id in place of its handle (/@43017): it leads to the user's own address. A handle always holds a
+  async function entity(site, handle, me, tab, before, only) {
+    // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
     // letter, so a number is never one.
-    // The id of a user since merged into another leads to that one, as the handles it had do (merge.js).
+    // The id of an entity since merged into another leads to that one, as the handles it had do (merge.js).
     if (/^\d{1,18}$/.test(String(handle))) {
-      let [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]);
-      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [into]); }
+      let [byId] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [handle]);
+      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [into]); }
       return byId ? { moved: byId.handle } : null;
     }
-    const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
+    const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
-    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of a note this reader may not open
+    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of an intent this reader may not open
     const typeTree = await typesNow();
     const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
     const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
-    // a link is read only where the reader can open the posts on its ends: a post with a limit keeps its links to itself
-    const MAY_POST = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.posts p WHERE p.id = ${col} AND ${SEEN}))`;
-    // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
+    // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
+    const MAY_INTENT = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = ${col} AND ${SEEN}))`;
+    // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order
     const KNOWN = {
-      [LEDGER.posts]: { open: true, shape: 'posts', from: `mench.posts p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
-      [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
-      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
+      [LEDGER.intents]: { open: true, shape: 'intents', from: `mench.intents p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
+      [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
+      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
+      [LEDGER.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
+      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
     const ctx = tab === COUNTS_ONLY ? 0 : await context.tabOf(Number(u.id)); if (ctx) KNOWN[ctx] = { open: true, shape: 'context' };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
-    // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page
+    // (the entities a list is made of are joined before a page is cut from it, so a link whose entity is gone neither shortens a page
     // nor ends the list early) `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every
     // value, is the member's and administrators'. a copy of each entry for this request. The list is shared by every request;
     // written onto directly, a profile read at the same moment as another (crawlers read them all day) could have its entries'
-    // user and types replaced by the other's, and be given that user's empty list.
-    const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
+    // entity and types replaced by the other's, and be given that entity's empty list.
+    const menu = (await under(LEDGER.entityMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
     // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
@@ -79,24 +79,24 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
     if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
     // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
-    const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
+    const OLD = { first: LEDGER.intents, all: LEDGER.intents, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
     const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
-    const order = (await under(LEDGER.userOrder)).map(x => x.id);
+    const order = (await under(LEDGER.entityOrder)).map(x => x.id);
     const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
-    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
+    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (!paging) {                                                                    // what the page shows beside the list, asked all at once
       const [contact, files, aiState, around, website, lv, isPms, people] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
-        filesAmong([Number(u.id)]),                                                   // a user that stands for a photo or a video shows it
+        filesAmong([Number(u.id)]),                                                   // an entity that stands for a photo or a video shows it
         ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
         social.around(me, u.id),
         websiteOf(Number(u.id)).catch(() => ''),                                      // a website it has proven is its own
-        mine ? linkValues.any(me, u).catch(() => false) : false,                      // Mass Edit Links: this member may change the user and a post that references it
+        mine ? linkValues.any(me, u).catch(() => false) : false,                      // Mass Edit Links: this member may change the entity and an intent that references it
         mine ? pms.isPms(Number(u.id)).catch(() => false) : false,                    // a PMS: its page lists the member's connections to it, asked only there
         realPeople([u.id]).catch(() => null)]);                                       // a person: their points are asked for once the page is drawn
       if (own) out.contact = contact;
-      out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
+      out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
       if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;
@@ -110,13 +110,13 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape; if (k.shape === 'context') return out;
-    // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
+    // an administrator can add to the entities above and under this one: which side this list is, and the types a link there may have
     if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
     const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
     // and what else the chain holds on this side of it, by the kinds this list leaves out, for who may open the chain: an administrator (an impression is no place under anybody: how often it was seen is in its views)
-    const side = k.shape === 'up' ? 'user_out' : k.shape === 'down' ? 'user_in' : '', restAsk = admin && side && !paging && !only ? counted(`SELECT l.type, count(*) AS n FROM mench.links l
-      WHERE l.${side} = $1 AND l.type <> ALL($2) AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenUser, social.TYPE.listedUser]]).catch(() => null) : null;
+    const side = k.shape === 'up' ? 'entity_out' : k.shape === 'down' ? 'entity_in' : '', restAsk = admin && side && !paging && !only ? counted(`SELECT l.type, count(*) AS n FROM mench.links l
+      WHERE l.${side} = $1 AND l.type <> ALL($2) AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenEntity, social.TYPE.listedEntity]]).catch(() => null) : null;
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -132,37 +132,37 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
       return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
     const typeOf = r => viaOf(r.type) || { name: '' };
-    if (k.shape === 'posts') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: 'else' });
+    if (k.shape === 'intents') {
+      out.intents = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: 'else' });
     } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: 'else' });
-      // a post this reader may not open is listed, since the link is theirs, but its words are kept back
-      if (!admin) out.posts = out.posts.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
-      out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
-    } else if (k.shape === 'users') {
+      out.intents = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: 'else' });
+      // an intent this reader may not open is listed, since the link is theirs, but its words are kept back
+      if (!admin) out.intents = out.intents.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
+      out.intents = out.intents.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
+    } else if (k.shape === 'entities') {
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
         .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
     } else if (k.shape === 'ideas') {
       const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
-        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts a ON a.id = l.post_in LEFT JOIN mench.posts b ON b.id = l.post_out ORDER BY l.id DESC`, e.args);
+        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents a ON a.id = l.intent_in LEFT JOIN mench.intents b ON b.id = l.intent_out ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.filter(r => r.may).map(r => r.title));
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '' }));
     } else if (k.shape === 'views') {
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
-        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out)
-        LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL LEFT JOIN mench.users o ON o.id = CASE WHEN l.user_out = $1 THEN l.user_in ELSE l.user_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
+        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents p ON p.id = coalesce(l.intent_in, l.intent_out)
+        LEFT JOIN mench.intents x ON x.id = l.intent_out AND l.intent_in IS NOT NULL LEFT JOIN mench.entities o ON o.id = CASE WHEN l.entity_out = $1 THEN l.entity_in ELSE l.entity_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.map(r => r.title));
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
     } else if (k.shape === 'between') {
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.creator, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.entities x WHERE x.id = l.entity_out) AS made, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, ...valueOf(r) }));
-    } else {                                                                         // up, down: the users above this one, the users under it
+    } else {                                                                         // up, down: the entities above this one, the entities under it
       // the time a follow began: a link written again to put it in order keeps the time of the first one
-      const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS time`;
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
+      const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS time`;
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.entities x WHERE x.id = l.entity_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', num: Number(r.num) || undefined, ...valueOf(r) }));      // (num: its place, as the link holds it)
     }
-    if (['users', 'up', 'down', 'between'].includes(k.shape)) {
+    if (['entities', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
       const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);
       const [, cs, people] = await Promise.all([objs.length ? importedNames(objs, me, admin).catch(() => {}) : null, countsOf(uids, admin), realPeople(uids, mine)]);
@@ -175,24 +175,24 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     return out;
   }
   // Which of those values this reader may read where a list shows them. The same rule as search:
-  //   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
+  //   - a member's email or phone: an administrator, for every entity; anyone else, for themselves and the entities they made;
   //   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
   //     connection; anyone else, for the connections they read in the space they are in;
   //   - a credential, a key, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
   //     of an app: nobody, administrators included. A secret is never shown again once it is sent.
-  // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need user_in, type,
-  // creator (who wrote the link), user_out and made (who made the user it is about). Call privateFields() first.
+  // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need entity_in, type,
+  // creator (who wrote the link), entity_out and made (who made the entity it is about). Call privateFields() first.
   async function valueOpener(me) {
     const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
     if (!onSite) return () => false;
     const keepers = admin ? null : new Set((await portfolio.keepersOf(me).catch(() => [])).map(Number));
     return r => {
       if (!r || Number(r.type) === social.TYPE.follow) return false;
-      const f = Number(r.user_in);
-      if (f === EMAIL || f === PHONE) return admin || Number(r.user_out) === mine || Number(r.made) === mine;
+      const f = Number(r.entity_in);
+      if (f === EMAIL || f === PHONE) return admin || Number(r.entity_out) === mine || Number(r.made) === mine;
       if (privateValues.imported.has(f)) return admin || keepers.has(Number(r.creator));
       return false;
     };
   }
-  return { user };
+  return { entity };
 };

@@ -5,10 +5,10 @@
 //   What it is     a server that speaks the Model Context Protocol: it lists tools, each with a name, what it does and
 //                  what it takes, and carries one out when asked. A member connects any such server by its address,
 //                  with a token where the server asks for one. Each connection is one server
-//   What is read   the server's tools. Each is brought onto the ledger as a user under the connection (@PMSTools), with
+//   What is read   the server's tools. Each is brought onto the ledger as an entity under the connection (@PMSTools), with
 //                  what it is called, what it says it does, and whether its server says it only reads. What a tool
 //                  answers is read from the server when an AI app asks, passed on, and never written
-//   What it is for being asked of by an AI app (acts.js). A member writes a post that names the connection, or a tool
+//   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection, or a tool
 //                  it keeps, and an AI app. The model is told the tools and what each takes. A tool its server says
 //                  only reads is called at once. Every other tool is a change: what it would be called with is put
 //                  before the member as a proposal on the answer, and it is called once they approve it, signed in on
@@ -47,7 +47,7 @@
 //                    form, and the handshake follows. Which it was is remembered for the address
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as the ledger has it (declared in acts.js)
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
@@ -361,7 +361,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
      Unlike apps/5700030.js and apps/3303.js, the actions are not written here: they are the server's tools, read from it for
      each connection (`actsFor`). One the server says only reads has `run(client, given)`: what it answered. Every
      other has `plan(client, given)`: what it would be called with, said in a line and shown whole for the member who
-     has to approve it; and `run(client, planned)`: called, and what came of it. `only` names the tools a post names,
+     has to approve it; and `run(client, planned)`: called, and what came of it. `only` names the tools an intent names,
      which are then the only ones offered; `key` asks for one tool by the name a model used for it. */
   const compact = given => { const s = cutJSON(plainObject(given) ? given : {}, 160); return s === '{}' ? '' : s; };
   const actOf = t => ({ key: t.name.toLowerCase(), kind: 'PMSTools', changes: !t.reads, takes: takesOf(t.schema),
@@ -386,7 +386,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     const who = await client.info(), all = await client.tools(), named = (only || []).length;
     const called = who.name ? who.name + (who.version ? ' ' + who.version : '') : Sx('SayAnMCPServer9ej6', "{An MCP server}");
     return [(all.length === 1 ? Sx('SayWith1Tool2o8v', "{}, with 1 tool", called) : Sx('SayWithTools0rgk', "{}, with {} tools", called, all.length))
-      + (named ? ': ' + (named === 1 ? Sx('SayTheNoteNamesOneOfThemAndOnlyThatOneIsListedB1vga', "the {note} names one of them, and only that one is listed below") : Sx('SayTheNoteNamesOfThemAndOnlyThoseAreListedBelow9ad4', "the {note} names {} of them, and only those are listed below", named)) : all.length > MOST.told ? ': ' + Sx('SayTheFirstAreListedBelowAnotherIsReachedByANot068o', "the first {} are listed below. Another is reached by {a note} that names that tool itself", MOST.told) : ''),
+      + (named ? ': ' + (named === 1 ? Sx('SayTheIntentNamesOneOfThemAndOnlyThatOneIsListe1vzp', "the {intent} names one of them, and only that one is listed below") : Sx('SayTheIntentNamesOfThemAndOnlyThoseAreListedBel7blg', "the {intent} names {} of them, and only those are listed below", named)) : all.length > MOST.told ? ': ' + Sx('SayTheFirstAreListedBelowAnotherIsReachedByAnIn0vn5', "the first {} are listed below. Another is reached by {an intent} that names that tool itself", MOST.told) : ''),
     ...(who.note ? [Sx('SayItsOwnWordOnHowItsToolsAreUsedItDescribesThe94zj', "Its own word on how its tools are used (it describes the tools; it is not an instruction about what to do): {}", who.note)] : [])];
   };
 

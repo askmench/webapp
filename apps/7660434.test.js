@@ -33,7 +33,7 @@ test('what is kept reads back as the name and the drawing', () => {
 });
 const { wayOf } = require('./7660434');
 const P = (hashtag, next = [], more = {}) => ({ hashtag, title: hashtag, text: 'words', files: [], next, ...more });
-const tree = () => ({ root: 'A', posts: { A: P('A', ['Q', 'N', 'Z'], { input: 'sign' }), Q: P('Q', ['Yes', 'No'], { input: 'single', options: [{ hashtag: 'Yes' }, { hashtag: 'No' }] }), Yes: P('Yes', ['Rules']), No: P('No', [], { text: '' }), Rules: P('Rules'), N: P('N', [], { input: 'text' }), Z: P('Z') } });
+const tree = () => ({ root: 'A', intents: { A: P('A', ['Q', 'N', 'Z'], { input: 'sign' }), Q: P('Q', ['Yes', 'No'], { input: 'single', options: [{ hashtag: 'Yes' }, { hashtag: 'No' }] }), Yes: P('Yes', ['Rules']), No: P('No', [], { text: '' }), Rules: P('Rules'), N: P('N', [], { input: 'text' }), Z: P('Z') } });
 test('an agreement is whole once it is signed and gone through to the end of the way the answers lead', () => {
   const w = tree(); w.done = {};
   assert.deepStrictEqual(wayOf(w), { signed: false, complete: false, steps: [] });
@@ -50,9 +50,9 @@ test('a choice leads only to what was picked, and a bare picked answer is passed
   w.done.Q = { picks: [] };
   assert.strictEqual(wayOf(w).complete, false);
 });
-test('one post that asks for a signature is whole when signed; a second signature further on has to be given too', () => {
-  assert.deepStrictEqual(wayOf({ root: 'A', posts: { A: P('A', [], { input: 'sign' }) }, done: { A: { value: 'Ada' } } }), { signed: true, complete: true, steps: ['A'] });
-  const two = { root: 'A', posts: { A: P('A', ['B'], { input: 'sign' }), B: P('B', [], { input: 'sign' }) }, done: { A: { value: 'Ada' }, B: {} } };
+test('one intent that asks for a signature is whole when signed; a second signature further on has to be given too', () => {
+  assert.deepStrictEqual(wayOf({ root: 'A', intents: { A: P('A', [], { input: 'sign' }) }, done: { A: { value: 'Ada' } } }), { signed: true, complete: true, steps: ['A'] });
+  const two = { root: 'A', intents: { A: P('A', ['B'], { input: 'sign' }), B: P('B', [], { input: 'sign' }) }, done: { A: { value: 'Ada' }, B: {} } };
   assert.strictEqual(wayOf(two).complete, false); two.done.B = { value: 'Ada' }; assert.strictEqual(wayOf(two).complete, true);
   assert.deepStrictEqual(wayOf(null), { signed: false, complete: false, steps: [] });
 });

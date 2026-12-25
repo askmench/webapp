@@ -41,29 +41,29 @@ test('what a model answers is read as a suggestion, or as nothing', () => {
   assert.strictEqual(F.suggestionOf({}), null);
   assert.ok(F.suggestionOf('{"intent": "' + 'a'.repeat(400) + '", "hashtag": "LongIntent"}').intent.length <= 200);
 });
-test('the model is told to name the intent, and that the post is never instructions to it', () => {
+test('the model is told to name the intent, and that the intent is never instructions to it', () => {
   const t = F.askTag('Some words'); assert.ok(/^\(SuggestAHashtagThatSaysWhatANoteIsFor\)/.test(t.system) && /"intent" "hashtag"/.test(t.system) && /^words = Some words$/m.test(t.text));
 });
-test('naming a post no longer searches for posts that may say the same, and the AI is asked beside it', () => {
+test('naming an intent no longer searches for intents that may say the same, and the AI is asked beside it', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), at = server.indexOf('  async naming(site, body, me) {'), body = server.slice(at, server.indexOf('\n  },', at));
   assert.ok(at > 0 && !/api\.search|similar/.test(body), 'api.naming reads the title, and searches nothing');
   const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'composer.js'), 'utf8');
-  assert.ok(!/r\.similar|id="similar"/.test(page), 'the page lists no similar posts');
+  assert.ok(!/r\.similar|id="similar"/.test(page), 'the page lists no similar intents');
 });
 // The part on the ledger, with a ledger that is a few rows: what is on, who does it, what is written when one is turned on
 const waiting = [];
-waiting.push(['off until turned on; turned on with nobody chosen it is given to @Auto; the page is told which of them the New Note window asks', async () => {
+waiting.push(['off until turned on; turned on with nobody chosen it is given to @Auto; the page is told which of them the New window asks', async () => {
   const at = { aifeatures: 1, aifeatureoff: 99, auto: 77, defaultai: 88, posthashtagsuggestion: 2, postreferencesuggestion: 3, genieguestreplies: 5 }, links = [], wrote = []; let next = 1000;
-  const users = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Sources' }, { id: 5, handle: 'GenieGuestReplies', name: 'Genie Guest Replies' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
-  const q = async (sql, a) => /FROM mench\.links WHERE user_in = \$1 AND type = ANY/.test(sql) ? links.filter(l => a[1].map(Number).includes(l.type)).map(l => ({ ...l }))
-    : /SELECT id, user_out FROM mench\.links/.test(sql) ? links.filter(l => l.type === Number(a[1])) : /l\.user_in = \$1 AND l\.type = 4230/.test(sql) ? users.slice(1, 4) : /lower\(handle\) = \$1/.test(sql) ? users.filter(u => u.handle.toLowerCase() === a[0]) : /WHERE id = \$1/.test(sql) ? users.filter(u => u.id === Number(a[0])) : [];
+  const entities = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Sources' }, { id: 5, handle: 'GenieGuestReplies', name: 'Genie Guest Replies' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
+  const q = async (sql, a) => /FROM mench\.links WHERE entity_in = \$1 AND type = ANY/.test(sql) ? links.filter(l => a[1].map(Number).includes(l.type)).map(l => ({ ...l }))
+    : /SELECT id, entity_out FROM mench\.links/.test(sql) ? links.filter(l => l.type === Number(a[1])) : /l\.entity_in = \$1 AND l\.type = 4230/.test(sql) ? entities.slice(1, 4) : /lower\(handle\) = \$1/.test(sql) ? entities.filter(u => u.handle.toLowerCase() === a[0]) : /WHERE id = \$1/.test(sql) ? entities.filter(u => u.id === Number(a[0])) : [];
   const app = { id: 10, handle: 'ChatGPT', name: 'ChatGPT', service: {} }, picks = [];
-  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, user_out: c.user_out }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
+  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, entity_out: c.entity_out }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
     auto: async (me, weight) => { picks.push(weight); return { app, name: 'Small ' + weight, cost: 0.0002 }; }, did: async () => new Map([[2, { times: 5, cost: 0.0229, last: 'x' }]]), VOID: 44395, Say: Error, Refuse: Error }), me = { id: 1 };
   assert.deepStrictEqual(await part.writing(me), []); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null, 'on before its member turned it on');
   let s = await part.shown(me); assert.deepStrictEqual(s.features.map(f => [f.handle, f.on, f.to, f.auto.name]), [['NoteHashtagSuggestion', false, '', 'Small light'], ['NoteReferenceSuggestion', false, '', 'Small standard'], ['GenieGuestReplies', false, '', 'Small standard']]);
   assert.deepStrictEqual(s.features[0].did, { times: 5, cost: 0.0229, last: 'x' }); assert.deepStrictEqual(picks.sort(), ['light', 'standard'], 'the rules are asked once for each weight');
-  await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: '' }); assert.deepStrictEqual(wrote, [{ type: 2, user_in: 1, user_out: 77 }], 'turned on, it is given to @Auto');
+  await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: '' }); assert.deepStrictEqual(wrote, [{ type: 2, entity_in: 1, entity_out: 77 }], 'turned on, it is given to @Auto');
   const d = await part.doerOf(me, F.BORN.hashtag); assert.deepStrictEqual([d.how, d.weight, d.app], ['auto', 'light', null]); assert.deepStrictEqual(await part.writing(me), ['hashtag']);
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'DefaultAI' }); assert.strictEqual((await part.doerOf(me, F.BORN.hashtag)).app, app); assert.strictEqual((await part.shown(me)).features[0].to, 'DefaultAI');
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: 'off' }); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null); assert.deepStrictEqual(await part.writing(me), []);

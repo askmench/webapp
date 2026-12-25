@@ -270,7 +270,7 @@ function stub(c, routes) {
   });
 
   await test('a conversation is answered the way the guest last wrote, sent once, and kept as the member\'s own message', async () => {
-    const c = clock(), s = stub(c, call => call.path === '/v1/communication/conversations/cv1/send-message' && call.method === 'POST' ? answer(200, { status: 200, data: { _id: 'p9', conversationId: 'cv1', createdAt: '2026-12-11T20:00:00.000Z', module: { type: JSON.parse(call.body).module.type }, from: { type: 'user', fullName: 'Open API' }, body: JSON.parse(call.body).body } }) : null);
+    const c = clock(), s = stub(c, call => call.path === '/v1/communication/conversations/cv1/send-message' && call.method === 'POST' ? answer(200, { status: 200, data: { _id: 'p9', conversationId: 'cv1', createdAt: '2026-12-11T20:00:00.000Z', module: { type: JSON.parse(call.body).module.type }, from: { type: 'entity', fullName: 'Open API' }, body: JSON.parse(call.body).body } }) : null);
     const g = guesty({ fetch: s.fetch, ...c }), client = g.open({ lane: 'a', token: 'T' }), A = g.answers;
     assert.strictEqual(g.sends.Conversations, true);
     // the way to offer first: how the guest last wrote; the booking channel only where a message went through one
@@ -291,9 +291,9 @@ function stub(c, routes) {
     await assert.rejects(dead.answers.send(dead.open({ lane: 'c', token: 'T' }), 'cv1', { text: 'x', way: { key: 'email' } }), e => e.kind === 'network');
     assert.strictEqual(asked, 1);
     // the record of the one message: the member's, to the guest, said to have gone the way it went
-    const rec = A.said('cv1', { id: 'p9', at: '2026-12-11T20:00:00.000Z', way: { key: 'channel', name: 'Booking.com', channel: 'Booking.com' } }, { text: 'Stall 14', who: 'Shervin', user: 1, to: 77 });
+    const rec = A.said('cv1', { id: 'p9', at: '2026-12-11T20:00:00.000Z', way: { key: 'channel', name: 'Booking.com', channel: 'Booking.com' } }, { text: 'Stall 14', who: 'Shervin', entity: 1, to: 77 });
     assert.deepStrictEqual([rec.id, rec.fields.ConversationID, rec.stamp, rec.msgs.length], ['cv1', 'cv1', undefined, 1]);
-    assert.deepStrictEqual([rec.msgs[0].id, rec.msgs[0].side, rec.msgs[0].from, rec.msgs[0].to], ['p9', 'out', { user: 1 }, [{ user: 77 }]]);
+    assert.deepStrictEqual([rec.msgs[0].id, rec.msgs[0].side, rec.msgs[0].from, rec.msgs[0].to], ['p9', 'out', { entity: 1 }, [{ entity: 77 }]]);
     assert.strictEqual(rec.msgs[0].text, '[2026-12-11 20:00 UTC · Host, Shervin · Booking.com]\nStall 14');
   });
 

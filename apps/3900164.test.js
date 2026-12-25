@@ -43,11 +43,11 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
     if (/mench\.append\(/.test(sql)) { wrote.push(args[7] ? 'taken back ' + args[7] : 'placed under ' + args[3] + (args[5] ? ', for ' + args[5] : '')); return [{ id: 9000 + wrote.length }]; }
     if (Array.isArray(args[0]) && String(args[0][0]).startsWith('@')) return args[0].map(h => ({ born: h.slice(1), id: born.get(h) || (born.set(h, 1000 + born.size), born.get(h)), live: true }));
     if (/ARRAY\(SELECT k\.num/.test(sql)) return args[3] === P[by] && !/<>/.test(sql.split('c.creator')[3] || '') ? [{ id: 800, handle: 'GuestyNorth', name: 'Guesty North', cover: '', creator: P[by], pms: 700, site: 90, company: T[of[0]] || P[by], companies: of.length ? of.map(h => T[h]) : [P[by]] }] : [];
-    if (/^SELECT l\.user_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'Hostaway', born: 'hostaway', name: 'Hostaway', cover: '' }];
-    if (/FROM mench\.users u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
-    if (/FROM mench\.users WHERE id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
+    if (/^SELECT l\.entity_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'Hostaway', born: 'hostaway', name: 'Hostaway', cover: '' }];
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
+    if (/FROM mench\.entities WHERE id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
     if (/^SELECT id, num FROM mench\.links/.test(sql)) return (of.length ? of.map(h => T[h]) : [P[by]]).map(num => ({ id: 8000 + num, num }));
-    if (/^SELECT id FROM mench\.links WHERE user_in = \$1 AND user_out = \$2 AND type/.test(sql)) return [{ id: 8100 + args[0] }];
+    if (/^SELECT id FROM mench\.links WHERE entity_in = \$1 AND entity_out = \$2 AND type/.test(sql)) return [{ id: 8100 + args[0] }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, VOID: 44395 }, admins: new Set([99]), home: 1 });

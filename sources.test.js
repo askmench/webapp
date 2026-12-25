@@ -14,7 +14,7 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('
 
 // Every source: the server's files, each app's own (apps/), the engine's, the page's and the tools', tests among them.
 const inDir = dir => fs.existsSync(path.join(__dirname, dir)) ? fs.readdirSync(path.join(__dirname, dir)).filter(f => /\.js$/.test(f)).sort().map(f => (dir === '.' ? '' : dir + '/') + f) : [];
-const SOURCES = ['.', 'apps', 'engine', 'web', 'page', 'tools'].flatMap(inDir);
+const ENTITIES = ['.', 'apps', 'engine', 'web', 'page', 'tools'].flatMap(inDir);
 
 // The names given to two functions in one scope of a source: [[name, line of the first, line of the second]].
 // A scope is the body of the file, of a function or of a block; a function inside another has a scope of its own.
@@ -30,7 +30,7 @@ function twice(acorn, src) {
 }
 
 const acorn = require('./tools/words.js').findAcorn();
-if (!acorn) console.log('sources: not read (no parser here: npm install brings acorn)');
+if (!acorn) console.log('entities: not read (no parser here: npm install brings acorn)');
 else {
   test('a name given to two functions in one scope is found, and the same name in two scopes is not', () => {
     assert.deepStrictEqual(twice(acorn, 'function a() {}\nfunction b() {}\nfunction a() {}'), [['a', 1, 3]]);
@@ -39,13 +39,13 @@ else {
     assert.deepStrictEqual(twice(acorn, 'function a() {}\nfunction a() {}\nfunction a() {}').length, 2);
   });
 
-  test('every source is among those read', () => {
-    for (const file of ['server.js', 'apps/3900164.js', 'engine/mench.js', 'page/start.js', 'apps/3897375.page.js', 'tools/words.js']) assert.ok(SOURCES.includes(file), file + ' is not read');
+  test('every entity is among those read', () => {
+    for (const file of ['server.js', 'apps/3900164.js', 'engine/mench.js', 'page/start.js', 'apps/3897375.page.js', 'tools/words.js']) assert.ok(ENTITIES.includes(file), file + ' is not read');
   });
 
-  test('no source gives one name to two functions in one scope', () => {
+  test('no entity gives one name to two functions in one scope', () => {
     const found = [];
-    for (const file of SOURCES) for (const [name, first, second] of twice(acorn, fs.readFileSync(path.join(__dirname, file), 'utf8'))) found.push(file + ': ' + name + ' at lines ' + first + ' and ' + second);
+    for (const file of ENTITIES) for (const [name, first, second] of twice(acorn, fs.readFileSync(path.join(__dirname, file), 'utf8'))) found.push(file + ': ' + name + ' at lines ' + first + ' and ' + second);
     // the page's parts are one scope once joined (pageparts.js): a name given in two of them is given twice
     const page = require('./pageparts'), at = line => { const w = page.where(line); return w ? w.file + ':' + w.line : 'line ' + line; };
     for (const [name, first, second] of twice(acorn, page.code())) found.push('the page: ' + name + ' at ' + at(first) + ' and ' + at(second));
@@ -53,4 +53,4 @@ else {
   });
 }
 
-console.log(process.exitCode ? 'sources: some tests failed' : 'sources: ' + (acorn ? passed + ' tests passed' : 'skipped'));
+console.log(process.exitCode ? 'entities: some tests failed' : 'entities: ' + (acorn ? passed + ' tests passed' : 'skipped'));

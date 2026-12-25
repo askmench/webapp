@@ -1,5 +1,5 @@
 /* The grammar of the Mench protocol: how a reference is written in a text, and how a text is read, with no DOM. Runs in a browser
-   and in Node. What each mark means, and which there are, is the ledger's: the types of link are sources on it. */
+   and in Node. What each mark means, and which there are, is the ledger's: the types of link are entities on it. */
 const Mench = (() => {
   'use strict';
 
@@ -28,8 +28,8 @@ const Mench = (() => {
     });
   }
 
-  /* Read a post's text against a ledger: `ledger` finds a user and a post, by number (users, posts) and by name (user, post). Nothing
-     is written. What a prefix means is the ledger's to say: whoever reads a post asks its types (publish.js). */
+  /* Read an intent's text against a ledger: `ledger` finds an entity and an intent, by number (entities, intents) and by name (entity, intent). Nothing
+     is written. What a prefix means is the ledger's to say: whoever reads an intent asks its types (publish.js). */
   function read(ledger, text) {
     const lines = tokenize(text), refs = [], lost = [];      // lost: the handles nobody has
     lines.forEach((ln, i) => {
@@ -37,13 +37,13 @@ const Mench = (() => {
       ln.segs.forEach(s => {
         if (!s.ref) return;
         const byId = /^[0-9]+$/.test(s.name);                                          // the stored form: an id
-        const node = s.sign === '@' ? (byId ? ledger.users.get(+s.name) : ledger.user(s.name)) : (byId ? ledger.posts.get(+s.name) : ledger.post(s.name));
+        const node = s.sign === '@' ? (byId ? ledger.entities.get(+s.name) : ledger.entity(s.name)) : (byId ? ledger.intents.get(+s.name) : ledger.intent(s.name));
         s.node = node && !node.voided_by ? node : null;
         if (!s.node && s.sign === '@' && !byId) lost.push(s.name);
-        if (!s.node && (s.sign === '@' || byId)) return plain(s);                      // no such source, or no such number: it stays plain text
-        s.creates = !s.node;                                                           // an unknown #hashtag becomes a new post
+        if (!s.node && (s.sign === '@' || byId)) return plain(s);                      // no such entity, or no such number: it stays plain text
+        s.creates = !s.node;                                                           // an unknown #hashtag becomes a new intent
       });
-      // a line whose first word is a reference is structural: it wires the post and is not shown in its body
+      // a line whose first word is a reference is structural: it wires the intent and is not shown in its body
       const first = ln.segs.findIndex(s => s.ref);
       ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
       ln.segs.forEach((s, at) => {

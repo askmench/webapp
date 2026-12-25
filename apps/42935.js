@@ -38,7 +38,7 @@
 //   followed by every posted name and value, sorted by name; in base64
 'use strict';
 const lanes = require('../lanes');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -138,8 +138,8 @@ function callOf(c, their) {
   return { id: String(c.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
     text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), Sx('SayCall', "Call")].filter(Boolean).join(' · ') + ']\n' + callWords(c) };
 }
-// A thread as gathered, in the one shape a thread is written from. Its id is the pair; its first post keeps the two
-// addresses (private, as every value of a limited post is), which is what an answer from Mench is sent by.
+// A thread as gathered, in the one shape a thread is written from. Its id is the pair; its first intent keeps the two
+// addresses (private, as every value of a limited intent is), which is what an answer from Mench is sent by.
 function thread(raw) {
   if (!raw || !raw.id || !raw.our || !raw.their) return null;
   const msgs = [...(raw.texts || []).flatMap(m => textOf(m, raw.their, !!raw.all)), ...(raw.calls || []).map(c => callOf(c, raw.their))];

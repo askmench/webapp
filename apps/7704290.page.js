@@ -1,7 +1,7 @@
-  /* Skills (apps/7704290.js): the skills of a space, each a post that references @Skill, as Genie AI answers by them.
+  /* Skills (apps/7704290.js): the skills of a space, each an intent that references @Skill, as Genie AI answers by them.
      One line a skill: its name, what it applies to (every property Genie is on for, or the ones it names), where it came
      from (written by one of the space's people, or brought in by a connection as a saved reply), and when it applies;
-     pressed, it opens to what it says in full, with its post. Found by typing, and narrowed to the skills in force for
+     pressed, it opens to what it says in full, with its intent. Found by typing, and narrowed to the skills in force for
      one property. A skill another skill leads to is drawn under it. Whoever runs the space adds one here: its name,
      when it applies, what Genie says or does, and the properties it is for. */
   /* Tags. A row of the tags the space's skills carry, most used first: one press narrows the list to that tag, another
@@ -34,7 +34,7 @@
       + (r.listings.length ? '<select class="field skprop" data-skprop aria-label="' + Hx('SayListing', "{Listing}") + '"><option value="">' + Hx('SayEveryListing', "Every {listing}") + '</option>' + r.listings.map(l => '<option value="' + esc(l.h) + '"' + (l.h === sk.prop ? ' selected' : '') + '>' + esc((l.parent && !l.multi ? l.parent + ' · ' : '') + l.t) + '</option>').join('') + '</select>' : '')
       + '</div>';
   }
-  // a tag as it is shown: a user by its own name and picture, a folder by its name
+  // a tag as it is shown: an entity by its own name and picture, a folder by its name
   const skTagName = (r, key) => { const t = (r.tags || []).find(x => x.key === key); return t ? t.name : key.replace(/^(@|f:)/, ''); };
   const skTagIcon = t => t.folder ? icon('folder') : coverIcon(t.cover, 'tag');
   function skTags(r) {
@@ -55,7 +55,7 @@
       + (written ? '<span>' + Hx('SayWrittenHere2baz', "{} written here", n(written)) + '</span>' : '') + (brought ? '<span>' + Hx('SayBroughtInByAConnection775v', "{} brought in by {a connection}", n(brought)) + '</span>' : '')
       + (r.core ? '<span>' + Hx('SayWhatMenchItselfWorksByAnyoneMayReadItAndAdmi87s3', "What {Mench} itself works by: anyone may read it, and {administrators} change it") + '</span>' : r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1ListingInThisSpace1a1o', "{Genie} is on for 1 {listing} in this {space}") + '</span>' : '<span>' + Hx('SayGenieIsOnForListingsInThisSpace9r8d', "{Genie} is on for {} {listings} in this {space}", n(r.listings.length)) + '</span>')
       + (shown.length !== r.skills.length ? '<span>' + Hx('SayShown68e3', "{} shown", n(shown.length)) + '</span>' : '') + '</p>';
-    if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No {skill} yet") + '</b><span>' + Hx('SayASkillIsANoteThatReferencesItsFirstLineTheNa2orb', "{A skill} is {a note} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New {skill}.") + '</span>' : '') + '</div>';
+    if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No {skill} yet") + '</b><span>' + Hx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New {skill}.") + '</span>' : '') + '</div>';
     if (!shown.length) return sum + '<p class="pad dim">' + Hx('SayNoSkillFits5dii', "No {skill} fits.") + '</p>';
     // a skill another skill leads to is drawn under it, when both are shown
     const tags = new Set(shown.map(s => s.tag)), kids = new Map(), tops = [];
@@ -87,7 +87,7 @@
       + (s.when ? '<small class="skwhen">' + esc(s.when) + '</small>' : '') + (!open && first ? '<small class="skprev">' + esc(first) + '</small>' : '') + '</button>'
       + (open ? '<div class="skfull">' + (s.how ? '<p class="skhow">' + skText(s.how) + '</p>' : s.when ? '<p class="skhow dim">' + Hx('SayItSaysNothingBeyondItsNameAndWhenItApplies5o4c', "It says nothing beyond its name and when it applies.") + '</p>' : '<p class="skhow dim">' + Hx('SayItSaysNothingBeyondItsName1dn2', "It says nothing beyond its name.") + '</p>')
         + '<p class="skmeta">' + (s.by.connection ? '<span>' + Hx('SayBroughtInBy6df4', "Brought in by {}", esc(s.by.connection)) + '</span>' : '<span>' + Hx('SayWrittenBy9f3p', "Written by {}", (esc(s.by.name || s.by.handle || ''))) + '</span>') + '<span>' + esc(tmStamp(s.time)) + '</span>'
-        + (s.by.language ? '<span>' + esc(s.by.language) + '</span>' : '') + '<a href="/' + esc(s.tag) + '">' + Hx('SayOpenItsNote', "Open its {note}") + '</a></p></div>' : '') + '</li>';
+        + (s.by.language ? '<span>' + esc(s.by.language) + '</span>' : '') + '<a href="/' + esc(s.tag) + '">' + Hx('SayOpenIt', "Open it") + '</a></p></div>' : '') + '</li>';
   }
   function skForm(r) {
     const p = r.spaces.find(x => x.handle === r.space) || {}, d = sk.draft;

@@ -1,13 +1,13 @@
-  /* ---------- related: what takes its name from a source, in the window that renames it ----------
-     New Note comes from Note, so whoever is about to rename Note sees New Note there, and once a new name is typed, New Note in its
-     new words, with every description, setting and note that says it. Each is ticked, and may be unticked. All of them are saved with
-     the source, or none is (related.js, on the server). The texts of the site need no line here: they say a term by its source. */
+  /* ---------- related: what takes its name from an entity, in the window that renames it ----------
+     New comes from Intent, so whoever is about to rename Intent sees New there, and once a new name is typed, New in its
+     new words, with every description, setting and intent that says it. Each is ticked, and may be unticked. All of them are saved with
+     the entity, or none is (related.js, on the server). The texts of the site need no line here: they say a term by its entity. */
   const rel = { id: 0, had: null, plan: null, at: '', off: new Set(), on: new Set(), turn: 0, wait: 0, auto: '' };
-  const relWin = () => { const f = document.querySelector('#dlg form[data-save="user"]'); return f && Number(f.dataset.id) === rel.id ? f : null; };
+  const relWin = () => { const f = document.querySelector('#dlg form[data-save="entity"]'); return f && Number(f.dataset.id) === rel.id ? f : null; };
   const relBox = r => '<fieldset class="relbox" data-rel>' + relBody(r) + '</fieldset>';
   // the parts of the list, each with how many lines it holds: what it is called, and whether it is open from the start
   const REL_SAY = { names: k => k === 1 ? Hx('Say1NameComesFromThisOne43vp', "1 name comes from this one") : Hx('SayNamesComeFromThisOne5nr7', "{} names come from this one", n(k)), about: k => k === 1 ? Hx('Say1DescriptionSaysIt5emf', "1 description says it") : Hx('SayDescriptionsSayIt87de', "{} descriptions say it", n(k)),
-    links: k => k === 1 ? Hx('Say1SettingOrHintSaysIt5mtv', "1 setting or hint says it") : Hx('SaySettingsAndHintsSayIt5vpt', "{} settings and hints say it", n(k)), notes: k => k === 1 ? Hx('Say1NoteSaysIt9t5m', "1 {note} says it") : Hx('SayNotesSayIt0zu8', "{} {notes} say it", n(k)),
+    links: k => k === 1 ? Hx('Say1SettingOrHintSaysIt5mtv', "1 setting or hint says it") : Hx('SaySettingsAndHintsSayIt5vpt', "{} settings and hints say it", n(k)), intents: k => k === 1 ? Hx('Say1IntentSaysIt5lg5', "1 {intent} says it") : Hx('SayIntentsSayIt447p', "{} {intents} say it", n(k)),
     maybe: k => k === 1 ? Hx('Say1MoreHasTheWordAndMayMeanSomethingElseByIt6zns', "1 more has the word, and may mean something else by it") : Hx('SayMoreHaveTheWordAndMayMeanSomethingElseByIt366i', "{} more have the word, and may mean something else by it", n(k)) };
   const relTexts = k => !k ? '' : '<p class="hint">' + (k === 1 ? Hx('Say1TextOfTheSiteSaysItByReferenceAndFollowsByI0ahr', "1 text of the {site} says it by reference, and follows by itself.") : Hx('SayTextsOfTheSiteSayItByReferenceAndFollowByThe3gmp', "{} texts of the {site} say it by reference, and follow by themselves.", n(k))) + '</p>';
   const relNames = l => '<p class="relnames">' + l.map(x => '<a href="/@' + esc(x.handle) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a>').join('') + '</p>';
@@ -29,19 +29,19 @@
     for (const d of box.querySelectorAll('details[data-relgroup]')) { if (open.has(d.dataset.relgroup)) d.open = open.get(d.dataset.relgroup); relAll(d); } };
   const relAll = d => { const all = d.querySelector('[data-relall]'), of = [...d.querySelectorAll('[data-relkey]')], on = of.filter(x => x.checked).length; all.checked = on === of.length; all.indeterminate = on > 0 && on < of.length; };
   const relTyped = f => ({ name: f.elements.name.value.trim(), handle: f.elements.handle.value.trim().replace(/^@/, '') });
-  // the window was opened on a source: what it holds of this is drawn under its name
+  // the window was opened on an entity: what it holds of this is drawn under its name
   function relStart(win, u, had) { clearTimeout(rel.wait); Object.assign(rel, { id: had ? Number(u.id) : 0, had, plan: null, at: '', was: { name: u.name, handle: u.handle }, auto: '', turn: rel.turn + 1 }); rel.off.clear(); rel.on.clear();
     if (had) win.querySelectorAll('details[data-relgroup]').forEach(relAll); }
   async function relRead(f) {
     const to = relTyped(f), key = to.name + '\n' + to.handle, turn = ++rel.turn;
     if (!to.name || to.name === rel.was.name) { rel.plan = null; rel.at = key; return relDraw(rel.had); }
     relDraw({ reading: true });
-    const got = await get('/api/manage/user/' + rel.id + '/related?name=' + encodeURIComponent(to.name) + '&handle=' + encodeURIComponent(to.handle)).catch(() => null);
+    const got = await get('/api/manage/entity/' + rel.id + '/related?name=' + encodeURIComponent(to.name) + '&handle=' + encodeURIComponent(to.handle)).catch(() => null);
     if (turn !== rel.turn || !relWin()) return;
     rel.plan = got; rel.at = key; relDraw(got || rel.had);
   }
   document.addEventListener('input', e => {
-    const f = rel.id && e.target.closest && e.target.closest('#dlg form[data-save="user"]'); if (!f || f !== relWin() || (e.target !== f.elements.name && e.target !== f.elements.handle)) return;
+    const f = rel.id && e.target.closest && e.target.closest('#dlg form[data-save="entity"]'); if (!f || f !== relWin() || (e.target !== f.elements.name && e.target !== f.elements.handle)) return;
     // a handle that was made of the name goes on being so, until somebody types one
     const made = s => s.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 55), h = f.elements.handle;
     if (e.target === h) rel.auto = null;

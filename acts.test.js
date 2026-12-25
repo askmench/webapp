@@ -12,14 +12,14 @@ class Say extends Error {}
 const refused = async (work, like) => { try { await work(); } catch (e) { assert.ok(e instanceof Say, 'said to the member, not a fault: ' + e.message); assert.ok(like.test(e.message), e.message); return e; } assert.fail('it was not refused'); };
 
 // A pretend ledger and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
-// member 2 made connection 60. Post 900 names all three, and thing 70, which connection 50 keeps.
+// member 2 made connection 60. Intent 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
-// MCP server's tools are (apps/5707023.js): post 902 names it, and post 903 names thing 71, a tool it keeps.
+// MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps.
 function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], notes = [], logs = [], asked = []; let link = 1000;
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
-  const tools = { who: 'The MCP server', whoIn: 'an MCP server', born: 'MCPServer', actKinds: ['PMSTools'], holds: async (client, { only = [] } = {}) => ['ToolBox, with 2 tools' + (only.length ? ': the post names ' + only.join(', ') : '')],
+  const tools = { who: 'The MCP server', whoIn: 'an MCP server', born: 'MCPServer', actKinds: ['PMSTools'], holds: async (client, { only = [] } = {}) => ['ToolBox, with 2 tools' + (only.length ? ': the intent names ' + only.join(', ') : '')],
     actsFor: async (client, { only = [], key = '' } = {}) => { asked.push({ only, key }); if (down) throw new PmsError('The MCP server did not answer', { kind: 'network' }); return key ? TOOLS.filter(t => t.key === key) : only.length ? TOOLS.filter(t => only.includes(t.name)) : TOOLS; } };
   const adapter = (who, born) => ({ who, born, holds: async () => [who + ' thing (id-1)'],
     acts: [{ key: 'look', kind: 'Things', takes: { 'what?': 'what to look at' }, tells: 'Look at a thing.', run: async (client, given) => { ran.push(['look', who, given]); if (given.what === 'boom') throw new PmsError('It is not there', { said: 'no such thing' }); if (given.what === 'fault') throw new Error('a fault with secret-detail'); return { saw: given.what || 'everything', big: given.what === 'big' ? 'x'.repeat(50000) : undefined }; } },
@@ -29,24 +29,24 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
   const conns = { 50: { id: 50, handle: 'Host', creator: 1, site: 2738, adapter: adapter('Render', 'Render') }, 51: { id: 51, handle: 'Code', creator: 1, site: 2738, adapter: adapter('GitHub', 'GitHub') }, 60: { id: 60, handle: 'Theirs', creator: 2, site: 2738, adapter: adapter('Render', 'Render') },
     52: { id: 52, handle: 'Tools', creator: 1, site: 2738, adapter: tools } };
   const q = async (sql, args) => {
-    if (/FROM mench\.links l WHERE l\.post_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
+    if (/FROM mench\.links l WHERE l\.intent_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
     // a thing is under the connection that brought it in, by a link that connection wrote itself (apps/3900164.pmsimport.js); or under one its member placed it under
-    if (/l\.user_out = \$1 AND l\.type = \$2 AND \(l\.creator = l\.user_in OR l\.creator = \$3\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
-    if (/FROM mench\.users WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
+    if (/l\.entity_out = \$1 AND l\.type = \$2 AND \(l\.creator = l\.entity_in OR l\.creator = \$3\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
+    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
   const pms = {
     reach: async id => (conns[id] ? { conn: conns[id], own: { id: conns[id].site }, at: { pmsactions: 4000 }, me: { id: conns[id].creator } } : null),
     adapterOf: c => c.adapter, permOf: async id => may[id] || 'none', clientFor: async id => ({ of: id }),
     ...(overview ? { overview: async () => overview(conns) } : {}),
-    note: async (own, by, conn, list, mark, text, swap = 0) => { if (swap) { const i = notes.findIndex(n => n.link === swap); assert.ok(i >= 0, 'the note it takes the place of is there'); notes.splice(i, 1); } notes.push({ link: ++link, conn, by, at: 1, mark, text, list, own }); return link; },
+    note: async (own, by, conn, list, mark, text, swap = 0) => { if (swap) { const i = notes.findIndex(n => n.link === swap); assert.ok(i >= 0, 'the intent it takes the place of is there'); notes.splice(i, 1); } notes.push({ link: ++link, conn, by, at: 1, mark, text, list, own }); return link; },
     notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
   };
   const A = acts({ q, pms, pub: { Say }, log: l => logs.push(l), now: () => 1765000000000 });
   return { A, ran, notes, logs, conns, asked };
 }
-const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
+const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
 
 (async () => {
   await test('a reply is read as actions only when it is nothing but actions', () => {
@@ -58,17 +58,17 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.deepStrictEqual(acts.objectIn('before {"a":1} after'), { a: 1 }); assert.strictEqual(acts.objectIn('[1,2]'), null);
   });
 
-  await test('a post acts only through the connections its own writer made, by name or by what one keeps', async () => {
+  await test('an intent acts only through the connections its own writer made, by name or by what one keeps', async () => {
     const { A } = world();
     assert.deepStrictEqual((await A.named(me, 900)).map(c => c.conn.handle), ['Host', 'Code'], 'not the one another member made, and each once');
-    assert.deepStrictEqual((await A.named(me, 901)).map(c => c.conn.handle), ['Host'], 'the connection that keeps the thing the post names');
+    assert.deepStrictEqual((await A.named(me, 901)).map(c => c.conn.handle), ['Host'], 'the connection that keeps the thing the intent names');
     assert.deepStrictEqual(await A.named({ id: 3, handle: 'Other' }, 900), []); assert.deepStrictEqual(await A.named(null, 900), []);
-    assert.strictEqual(await A.acting({ id: 3, handle: 'Other' }, post), null, 'nothing is told to a model about a connection that is not its asker\'s');
+    assert.strictEqual(await A.acting({ id: 3, handle: 'Other' }, intent), null, 'nothing is told to a model about a connection that is not its asker\'s');
     assert.deepStrictEqual((await world({ may: { 50: 'none', 51: 'none' } }).A.named(me, 900)), [], 'a connection at none is not offered');
   });
 
   await test('the model is told what each connection holds and may do: at read, no change', async () => {
-    const { A } = world(), t = await A.acting(me, post, { model: 'ModelX' });
+    const { A } = world(), t = await A.acting(me, intent, { model: 'ModelX' });
     assert.strictEqual(t.conns, 2);
     assert.ok(/connection = Host\n *holds = {3}Render thing \(id-1\)/.test(t.rules), t.rules);
     const host = t.rules.split('connection = Code')[0], code = t.rules.split('connection = Code')[1];
@@ -78,7 +78,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
   });
 
   await test('a reading is carried out at once and put before the model; a change is planned and kept, never run', async () => {
-    const { A, ran, logs } = world(), t = await A.acting(me, post, { model: 'ModelX', signs: 'Proposed by @ModelX.' });
+    const { A, ran, logs } = world(), t = await A.acting(me, intent, { model: 'ModelX', signs: 'Proposed by @ModelX.' });
     await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'code', with: { to: 'red' } }, { do: 'dance', on: 'host', with: {} }, { do: 'look', on: 'nobody', with: {} }, { do: 'look', on: '', with: {} }]);
     assert.deepStrictEqual(ran, [['look', 'Render', { what: 'a' }], ['plan', 'Render', { to: 'blue' }]], 'the change at Render was planned; the one through the connection that only reads was not even looked up');
     assert.ok(!ran.some(r => r[0] === 'run'), 'nothing that changes anything was run');
@@ -88,11 +88,11 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.ok(/"proposed":"Change the thing to blue","mind":"\(proposed\) member = Shervin;"/.test(said));
     assert.ok(/\(read only\)/.test(said) && /\(no such action\) others = look, change;/.test(said) && /\(not named\) member = Shervin; name = nobody; others = @Host, @Code;/.test(said));
     assert.ok(/\(act again\)$/.test(said));
-    assert.ok(logs.some(l => /ModelX acted for member 1 on post 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
+    assert.ok(logs.some(l => /ModelX acted for member 1 on intent 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
   });
 
   await test('what went wrong is said to the model in words, and a fault says nothing of itself', async () => {
-    const { A } = world(), t = await A.acting(me, post);
+    const { A } = world(), t = await A.acting(me, intent);
     await t.round([{ do: 'look', on: 'host', with: { what: 'boom' } }, { do: 'look', on: 'host', with: { what: 'fault' } }, { do: 'change', on: 'host', with: {} }]);
     const said = t.said();
     assert.ok(/"problem":"It is not there \(Render said: no such thing\)"/.test(said) && /"problem":"\(not done\)"/.test(said) && /"problem":"Say what it becomes"/.test(said));
@@ -100,29 +100,29 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
   });
 
   await test('what is found is cut to what a model should be handed, the oldest first, and the rounds end', async () => {
-    const { A } = world(), t = await A.acting(me, post);
+    const { A } = world(), t = await A.acting(me, intent);
     for (let r = 0; r < acts.MOST.rounds; r++) { assert.ok(t.wants('{"actions":[{"do":"look"}]}'), 'round ' + (r + 1)); await t.round(Array.from({ length: 2 }, () => ({ do: 'look', on: 'host', with: { what: 'big' } }))); }
     const said = t.said();
     assert.ok(said.length < acts.MOST.kept + 4000, 'no more than is kept: ' + said.length); assert.ok(/\(found so far\) dropped = \d+;/.test(said) && /"cut_short":"\(cut short\) most = /.test(said));
     assert.ok(/\(last round\)$/.test(said)); assert.strictEqual(t.wants('{"actions":[{"do":"look"}]}'), null, 'after the last round a reply is an answer, whatever it asks for');
-    const many = await world().A.acting(me, post);
+    const many = await world().A.acting(me, intent);
     await many.round(Array.from({ length: 6 }, (_, i) => ({ do: 'change', on: 'host', with: { to: 'c' + i } }))); await many.round([{ do: 'change', on: 'host', with: { to: 'c7' } }]);
     assert.strictEqual(many.proposed(), acts.MOST.proposals); assert.ok(/\(proposed enough\) most = 6;/.test(many.said()));
   });
 
-  await test('a proposal is a line of the lead and a note written by the model, found by the answer', async () => {
-    const { A, notes } = world(), t = await A.acting(me, post, { signs: 'Proposed by @ModelX.' });
+  await test('a proposal is a line of the lead and an intent written by the model, found by the answer', async () => {
+    const { A, notes } = world(), t = await A.acting(me, intent, { signs: 'Proposed by @ModelX.' });
     await t.round([{ do: 'change', on: 'host', with: { to: '#7 @all' } }]);
-    assert.deepStrictEqual(await t.lines(), ['@AIActions Change the thing to 7 all'], 'a reference to the list, and words a post reads as words');
+    assert.deepStrictEqual(await t.lines(), ['@AIActions Change the thing to 7 all'], 'a reference to the list, and words an intent reads as words');
     assert.strictEqual(await t.keep(by, { id: 950 }), 1);
     assert.strictEqual(notes.length, 1);
     const n = notes[0], j = JSON.parse(n.text);
-    assert.deepStrictEqual([n.by, n.conn, n.mark, n.list], [3000, 50, 'post:950', 'pmsactions'], 'written by the model, on the connection, under the list');
-    assert.deepStrictEqual(j, { v: 1, i: 1, s: acts.STATE.waiting, post: 950, member: 1, model: 3000, app: 'Render', who: 'Render', act: 'change', on: 'thing', says: 'Change the thing to #7 @all', shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ #7 @all'] }], with: { to: '#7 @all', signs: 'Proposed by @ModelX.' }, at: 1765000000000 });
+    assert.deepStrictEqual([n.by, n.conn, n.mark, n.list], [3000, 50, 'intent:950', 'pmsactions'], 'written by the model, on the connection, under the list');
+    assert.deepStrictEqual(j, { v: 1, i: 1, s: acts.STATE.waiting, intent: 950, member: 1, model: 3000, app: 'Render', who: 'Render', act: 'change', on: 'thing', says: 'Change the thing to #7 @all', shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ #7 @all'] }], with: { to: '#7 @all', signs: 'Proposed by @ModelX.' }, at: 1765000000000 });
   });
 
   await test('a proposal shows to the member who made its connection, and to nobody else', async () => {
-    const { A } = world(), t = await A.acting(me, post);
+    const { A } = world(), t = await A.acting(me, intent);
     await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
     const mine = await A.asked(me, [950, 951]);
     assert.deepStrictEqual([...mine.keys()], [950]);
@@ -131,46 +131,46 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.strictEqual((await A.asked({ id: 2, handle: 'Other' }, [950])).size, 0); assert.strictEqual((await A.asked(null, [950])).size, 0);
   });
 
-  await test('approved by its member, it is carried out once, and the note says what came of it', async () => {
-    const { A, ran, notes } = world(), t = await A.acting(me, post);
+  await test('approved by its member, it is carried out once, and the intent says what came of it', async () => {
+    const { A, ran, notes } = world(), t = await A.acting(me, intent);
     await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
-    await refused(() => A.decide({ id: 2 }, { post: 950, n: 1, approve: true }), /That proposal is not there/);
-    await refused(() => A.decide(null, { post: 950, n: 1, approve: true }), /Sign in first/);
-    await refused(() => A.decide(me, { post: 950, n: 2, approve: true }), /That proposal is not there/);
+    await refused(() => A.decide({ id: 2 }, { intent: 950, n: 1, approve: true }), /That proposal is not there/);
+    await refused(() => A.decide(null, { intent: 950, n: 1, approve: true }), /Sign in first/);
+    await refused(() => A.decide(me, { intent: 950, n: 2, approve: true }), /That proposal is not there/);
     assert.ok(!ran.some(r => r[0] === 'run'));
-    assert.deepStrictEqual(await A.decide(me, { post: 950, n: 1, approve: true }), { ok: true, state: 'done', said: 'It is blue now https://example.test/1' });
+    assert.deepStrictEqual(await A.decide(me, { intent: 950, n: 1, approve: true }), { ok: true, state: 'done', said: 'It is blue now https://example.test/1' });
     assert.deepStrictEqual(ran.filter(r => r[0] === 'run'), [['run', 'Render', { to: 'blue', signs: '' }]]);
-    assert.strictEqual(notes.length, 1, 'the note is replaced, not added to');
+    assert.strictEqual(notes.length, 1, 'the intent is replaced, not added to');
     const j = JSON.parse(notes[0].text);
     assert.deepStrictEqual([notes[0].by, j.s, j.did, j.with], [1, acts.STATE.done, { at: 1765000000000, by: 1, said: 'It is blue now https://example.test/1' }, undefined], 'written by the member, and what it was run with is not kept again');
-    await refused(() => A.decide(me, { post: 950, n: 1, approve: true }), /dealt with already/);
+    await refused(() => A.decide(me, { intent: 950, n: 1, approve: true }), /dealt with already/);
     assert.strictEqual(ran.filter(r => r[0] === 'run').length, 1);
     assert.deepStrictEqual((await A.asked(me, [950])).get(950).map(a => [a.state, a.can, a.said]), [['done', false, 'It is blue now https://example.test/1']]);
   });
 
   await test('declined, it is never carried out; and two approvals at once carry it out once', async () => {
-    const a = world(), t = await a.A.acting(me, post);
+    const a = world(), t = await a.A.acting(me, intent);
     await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'host', with: { to: 'slow' } }]); await t.keep(by, { id: 950 });
-    assert.deepStrictEqual(await a.A.decide(me, { post: 950, n: 1, approve: false }), { ok: true, state: 'declined' });
-    await refused(() => a.A.decide(me, { post: 950, n: 1, approve: true }), /was declined/);
-    const both = await Promise.allSettled([a.A.decide(me, { post: 950, n: 2, approve: true }), a.A.decide(me, { post: 950, n: 2, approve: true })]);
+    assert.deepStrictEqual(await a.A.decide(me, { intent: 950, n: 1, approve: false }), { ok: true, state: 'declined' });
+    await refused(() => a.A.decide(me, { intent: 950, n: 1, approve: true }), /was declined/);
+    const both = await Promise.allSettled([a.A.decide(me, { intent: 950, n: 2, approve: true }), a.A.decide(me, { intent: 950, n: 2, approve: true })]);
     assert.deepStrictEqual(both.map(b => b.status).sort(), ['fulfilled', 'rejected']); assert.ok(/being carried out right now/.test(both.find(b => b.status === 'rejected').reason.message));
     assert.deepStrictEqual(a.ran.filter(r => r[0] === 'run').map(r => r[2].to), ['slow']);
   });
 
   await test('a service that says no, or does not answer, leaves it not taken, in words; a connection that only reads carries out nothing', async () => {
-    const a = world(), t = await a.A.acting(me, post);
+    const a = world(), t = await a.A.acting(me, intent);
     await t.round([{ do: 'change', on: 'host', with: { to: 'refuse' } }, { do: 'change', on: 'host', with: { to: 'silent' } }, { do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
-    assert.deepStrictEqual(await a.A.decide(me, { post: 950, n: 1, approve: true }), { ok: true, state: 'refused', said: 'The service said no (not allowed)' });
-    const silent = await a.A.decide(me, { post: 950, n: 2, approve: true });
+    assert.deepStrictEqual(await a.A.decide(me, { intent: 950, n: 1, approve: true }), { ok: true, state: 'refused', said: 'The service said no (not allowed)' });
+    const silent = await a.A.decide(me, { intent: 950, n: 2, approve: true });
     assert.strictEqual(silent.state, 'refused'); assert.ok(/Render did not answer, so it is not known whether this was done\. Look there before asking again/.test(silent.said));
-    await refused(() => a.A.decide(me, { post: 950, n: 2, approve: true }), /dealt with already/);
+    await refused(() => a.A.decide(me, { intent: 950, n: 2, approve: true }), /dealt with already/);
     const c = world({ may: { 50: 'write' } });
-    const v = await c.A.acting(me, post); await v.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await v.keep(by, { id: 950 });
+    const v = await c.A.acting(me, intent); await v.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await v.keep(by, { id: 950 });
     // its member gives the connection Read after the proposal was made
     const pmsRead = world({ may: { 50: 'read' } });
     pmsRead.notes.push(...c.notes.map(n => ({ ...n })));
-    await refused(() => pmsRead.A.decide(me, { post: 950, n: 1, approve: true }), /reads and does not change anything/);
+    await refused(() => pmsRead.A.decide(me, { intent: 950, n: 1, approve: true }), /reads and does not change anything/);
     assert.ok(!pmsRead.ran.some(r => r[0] === 'run'));
   });
 
@@ -185,7 +185,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.deepStrictEqual(ran, [['peek', { at: 'the door' }]], 'the one that only reads was run; the other was planned and not run');
     assert.ok(/\{"answered":"saw the door"\}/.test(t.said()) && /"proposed":"Call Poke with \{\\"at\\":\\"the bell\\"\}"/.test(t.said()), t.said());
     await t.keep(by, { id: 960 });
-    assert.deepStrictEqual(await A.decide(me, { post: 960, n: 1, approve: true }), { ok: true, state: 'done', said: 'Poked' });
+    assert.deepStrictEqual(await A.decide(me, { intent: 960, n: 1, approve: true }), { ok: true, state: 'done', said: 'Poked' });
     assert.deepStrictEqual(asked[1], { only: [], key: 'poke' }, 'approving asks its service for that one action again');
     assert.deepStrictEqual(ran[1], ['poke', { args: { at: 'the bell' } }]);
     // at read, the one that changes is not offered, and approving is refused
@@ -193,10 +193,10 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.ok(/action = peek;/.test(tr.rules) && !/action = poke;/.test(tr.rules) && /read only = true/.test(tr.rules));
     assert.deepStrictEqual(await world({ may: { 52: 'none' } }).A.named(me, 902), [], 'at none it is not offered at all');
   });
-  await test('a post that names things such a connection keeps is offered those alone; one whose service cannot be read says so', async () => {
+  await test('an intent that names things such a connection keeps is offered those alone; one whose service cannot be read says so', async () => {
     const { A, asked } = world(), t = await A.acting(me, { id: 903 });
-    assert.deepStrictEqual(asked, [{ only: ['peek'], key: '' }], 'the thing the post names is looked up as the action it is');
-    assert.ok(/ToolBox, with 2 tools: the post names peek/.test(t.rules) && /action = peek;/.test(t.rules) && !/action = poke;/.test(t.rules), t.rules.slice(-300));
+    assert.deepStrictEqual(asked, [{ only: ['peek'], key: '' }], 'the thing the intent names is looked up as the action it is');
+    assert.ok(/ToolBox, with 2 tools: the intent names peek/.test(t.rules) && /action = peek;/.test(t.rules) && !/action = poke;/.test(t.rules), t.rules.slice(-300));
     const both = world(), tb = await both.A.acting(me, { id: 904 });
     assert.deepStrictEqual([tb.conns, both.asked], [1, [{ only: ['peek'], key: '' }]], 'named with its connection, it is still that one alone, and the connection is told once');
     const off = world({ down: true }), td = await off.A.acting(me, { id: 902 });
@@ -205,7 +205,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.ok(/\(no such action\)/.test(td.said()));
     const kept = world(), tk = await kept.A.acting(me, { id: 902 }); await tk.round([{ do: 'poke', on: 'tools', with: { at: 'x' } }]); await tk.keep(by, { id: 961 });
     const gone = acts({ q: async () => [], pms: { ...kept.pmsOf, reach: async () => null, notesOf: async () => [] }, pub: { Say } });
-    await refused(() => gone.decide(me, { post: 961, n: 1, approve: true }), /That proposal is not there/);
+    await refused(() => gone.decide(me, { intent: 961, n: 1, approve: true }), /That proposal is not there/);
   });
 
   // The connections line
@@ -220,17 +220,17 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.strictEqual(line({ ...c, reads: [], proposes: [], held: [] }), 'connection = Code; name = My code; service = GitHub; nothing to change = true; nothing = true');
     for (const [more, as] of [[{ own: false }, 'of another'], [{ acts: false }, 'only brings in'], [{ ready: false }, 'waiting']]) assert.strictEqual(line({ ...c, ...more, space: 'Ops' }), 'connection = Code; name = My code; service = GitHub; space = Ops; ' + as + ' = true', 'nothing is said of what it may do');
   });
-  await test('the whole line says who reads the note, how many more there are, and the keys shared with a space', () => {
+  await test('the whole line says who reads the intent, how many more there are, and the keys shared with a space', () => {
     const list = [{ handle: 'Code', name: 'Code', service: 'GitHub', reads: ['Repositories'], proposes: [], held: [], space: '', own: true, ready: true, acts: true }], is = (t, n) => new RegExp('^' + n + ' = ', 'm').test(t);
     const open = acts.lineText('Shervin', list, { reads: true }), shut = acts.lineText('Shervin', list, { more: 3, keys: ['Claude (shared by @Ann with the space @Ops)'] }), out = acts.lineText('Shervin', list, { outside: true });
     assert.ok(is(open, 'alone') && !is(shut, 'alone') && !is(open, 'outside') && is(out, 'outside'));
     assert.ok(/^more = 3$/m.test(shut) && /^keys = Claude \(shared by @Ann with the space @Ops\)$/m.test(shut) && !is(open, 'more'));
   });
-  await test('the line is read from what each connection is given: his own, a space\'s only where the post names the space, and no proposal where he chose read only', async () => {
+  await test('the line is read from what each connection is given: his own, a space\'s only where the intent names the space, and no proposal where he chose read only', async () => {
     const over = cs => [seen(cs[50], { spaces: [77] }), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60], { spaces: [77] }), seen(cs[52]), seen({ id: 53, handle: 'Guests', creator: 1, adapter: { who: 'Guesty', born: 'Guesty' } }, { bare: true })];
     const { A } = world({ overview: over });
     const plain = await A.lineFor(me), handles = l => l.list.map(x => x.handle);
-    assert.deepStrictEqual(handles(plain), ['Host', 'Code', 'Tools', 'Guests'], 'somebody else\'s connection is not listed for a post that names no space of it');
+    assert.deepStrictEqual(handles(plain), ['Host', 'Code', 'Tools', 'Guests'], 'somebody else\'s connection is not listed for an intent that names no space of it');
     assert.strictEqual(plain.n, 4); assert.strictEqual(plain.chars, plain.text.length);
     const has = (t, h, ...what) => { const l = t.split('\n').find(x => x.startsWith('connections: connection = ' + h + ';')); assert.ok(l && what.every(w => l.includes(w)), h + ': ' + l); return true; };
     has(plain.text, 'Host', 'service = Render', 'reads = Things', 'proposes = Things'); has(plain.text, 'Code', 'service = GitHub', 'reads = Things', 'nothing to change = true'); has(plain.text, 'Guests', 'service = Guesty', 'only brings in = true'); has(plain.text, 'Tools', 'reads = Tools', 'proposes = Tools');
@@ -243,10 +243,10 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.strictEqual(await world().A.lineFor(me), null, 'a ledger whose connections cannot be listed tells no line');
     assert.strictEqual(await A.lineFor(null), null);
   });
-  await test('a connection the post does not name is opened only in a post its writer alone reads, then told and acted through', async () => {
+  await test('a connection the intent does not name is opened only in an intent its writer alone reads, then told and acted through', async () => {
     const over = cs => [seen(cs[50]), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60]), seen(cs[52])];
-    const w = world({ overview: over }), bare = { id: 905 };            // post 905 names nothing
-    assert.strictEqual(await w.A.acting(me, bare), null, 'with no line told, a post that names nothing is not acted for');
+    const w = world({ overview: over }), bare = { id: 905 };            // intent 905 names nothing
+    assert.strictEqual(await w.A.acting(me, bare), null, 'with no line told, an intent that names nothing is not acted for');
     assert.strictEqual(await w.A.acting(me, bare, { open: { reads: false } }), null, 'nor one others read, whatever the line says');
     const t = await w.A.acting(me, bare, { open: { reads: true } });
     assert.ok(t && t.conns === 0 && t.opens === 3, 'his own three that an AI can act through');
@@ -272,7 +272,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     await t.round([{ do: 'open', on: 'host', with: {} }, { do: 'look', on: 'host', with: { what: 'a' } }]);
     assert.ok(t.said().split('(web first) member = Shervin').length === 3 && !t.holds() && !w.ran.length && !/holds = /.test(t.said()), t.said());
     const o = await w.A.acting(me, { id: 905 }, { open: { reads: true } }); await o.round([{ do: 'open', on: 'host', with: {} }]); assert.strictEqual(o.holds(), true, 'and one it opened counts from then on');
-    assert.strictEqual((await w.A.acting(me, post)).holds(), true, 'as one the note names does from the start');
+    assert.strictEqual((await w.A.acting(me, intent)).holds(), true, 'as one the intent names does from the start');
   });
 
   console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');

@@ -63,7 +63,7 @@
     return '<li class="prh' + (h.current ? ' prnow' : '') + '"><button type="button" class="prhrow" aria-expanded="false">' + icon('chevron-right')
       + '<span class="prhwhen"><b>' + esc(prSpan(h)) + '</b><small class="dim">' + esc([when, brief].filter(Boolean).join(' · ')) + '</small></span><b class="prhnet">' + prMoney(h.net) + '</b></button>'
       + '<div class="prhmore" hidden>' + prParts(r, h) + prLinesOf(r, { tasks: h.lines.tasks, expenses: h.lines.reimbursements, adjustments: h.lines.adjustments, rent: h.lines.rent }, true)
-      + (h.hashtag ? '<p class="prhpost"><a href="/' + esc(h.hashtag) + '">#' + esc(h.hashtag) + '</a></p>' : '') + '</div></li>';
+      + (h.hashtag ? '<p class="prhintent"><a href="/' + esc(h.hashtag) + '">#' + esc(h.hashtag) + '</a></p>' : '') + '</div></li>';
   }
   // what a payroll paid, in parts: the hours and what they paid, the tasks with a fixed payout, the reimbursements, the adjustments, the rent, and the total
   function prParts(r, h) {
@@ -130,7 +130,7 @@
       + '<label data-prfor="monthly"' + (set.freq === 'monthly' ? '' : ' hidden') + '><span>' + Hx('SayAMonthIsPaidOnTheNextMonths5tgv', "A month is paid on the next month's") + '</span><input name="paym" type="number" min="1" max="28" value="' + esc(set.freq === 'monthly' ? set.pay[0] : 7) + '"></label>'
       + '<label data-prfor="weeks"' + (weeks ? '' : ' hidden') + '><span>' + Hx('SayPaidThisManyDaysAfterAPeriodEnds', "Paid this many days after a period ends") + '</span><input name="payw" type="number" min="0" max="30" value="' + esc(weeks ? set.pay[0] : 7) + '"></label>'
       + '<label data-prfor="weeks"' + (weeks ? '' : ' hidden') + '><span>' + Hx('SayAPeriodStartsOn', "A period starts on") + '</span><input name="anchor" type="date" value="' + esc(set.anchor || '') + '"></label>'
-      + '<label class="wide"><span>' + Hx('SayNotes', "{Notes}") + '</span><textarea name="notes" rows="2" maxlength="2000" placeholder="' + Hx('SayAnythingYourPayrollNeedsSaidOfIt', "Anything your {payroll} needs said of it") + '">' + esc(set.notes) + '</textarea></label>'
+      + '<label class="wide"><span>' + Hx('SayIntents', "{Intents}") + '</span><textarea name="notes" rows="2" maxlength="2000" placeholder="' + Hx('SayAnythingYourPayrollNeedsSaidOfIt', "Anything your {payroll} needs said of it") + '">' + esc(set.notes) + '</textarea></label>'
       + '<div class="wide"><button class="btn small">' + Hx('SaySave', "Save") + '</button></div></form>'
       + '<p class="hint">' + Hx('SayAPeriodIsAddedByHandOrByALoopThatReferencesI1q4n', "A period is added by hand, or by {a loop} that references {}: it adds each period once it has begun.", '<a class="at" href="/@PayrollNextPeriod">@PayrollNextPeriod</a>') + '</p></details>';
     return prPeriodBar(r, 'payroll') + state + totals + rows + item + settings;

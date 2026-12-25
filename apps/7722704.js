@@ -1,11 +1,11 @@
 'use strict';
-// Mench for Chrome: "a Chrome plugin app that gives an extension to Mench ... When a new user gets to install that, they
+// Mench for Chrome: "a Chrome plugin app that gives an extension to Mench ... When a new entity gets to install that, they
 // would go and log in to mench.com with their account. Once they do that, all their credentials that are stored on Mench
 // would become visible ... If they ... try to update the password or change it, it would give them a notification to update
 // that. If they enter a new password, that would allow them to save that and add it to the credentials ... very similar to
 // the Apple Passwords app", and "URL snapping or URL indexing based on the Mench protocol: when they click on that button,
-// it would open up a page that would start searching on all the references and try to cross-reference with the Mench users
-// and posts".
+// it would open up a page that would start searching on all the references and try to cross-reference with the Mench entities
+// and intents".
 //
 // The extension itself is in extension/ at the root of the repository; this is the server's half of it (apps/7722704.js,
 // @MenchForChrome).
@@ -20,7 +20,7 @@
 //                          who connected the browser: the list without a password, one password opened when it is filled
 //                          in, a credential added or changed, and whether what was just typed into a site is new, changed
 //                          or kept already (asked here, so no password is sent to the browser to compare).
-//   a page                 The search the site has, for the words a page is about, and the page itself as a source: a user
+//   a page                 The search the site has, for the words a page is about, and the page itself as an entity: an entity
 //                          under @WebPages whose description opens with the page's address, written once per address.
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -28,8 +28,8 @@ const Sx = require('../say');
 const words = require('../words'), terms = require('../terms');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
-const SOURCES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
-const USER = 12274;                                                    // the type of a user chain
+const ENTITIES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
+const ENTITY = 12274;                                                    // the type of an entity chain
 
 // What site an address is: its host without www., and the name a person signs in to (example.co.uk, not shop.example.co.uk).
 const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id']);
@@ -62,7 +62,7 @@ function handleWords(title, host) {
   const fromTitle = words.join('').slice(0, 40);
   return fromTitle.length >= 3 ? fromTitle : String(host || 'WebPage').split('.').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'WebPage';
 }
-// A picture a page names for itself, kept as the cover of its user only when it is a plain https address
+// A picture a page names for itself, kept as the cover of its entity only when it is a plain https address
 const pictureOf = s => { const v = String(s || '').trim(); return /^https:\/\/[^\s"'<>]{4,990}$/.test(v) ? v : ''; };
 
 // A zip of the extension's folder, written by hand (stored files, deflated): what the app's page hands out to install.
@@ -121,7 +121,7 @@ module.exports = function browserExt(d) {
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
-    const rows = await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [f, me.id, pub.INCLUDE]);
+    const rows = await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 50`, [f, me.id, pub.INCLUDE]);
     const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
     return { ok: true, total: out.length, most: MOST, rows: out, ready: true, version: version() };
   }
@@ -130,7 +130,7 @@ module.exports = function browserExt(d) {
     const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
     if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MOST));
     const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
-    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_value => $6) AS id`,
+    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_num => $5, p_value => $6) AS id`,
       [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4) })]);
     memo.delete(dd); moved();
     log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')');
@@ -138,7 +138,7 @@ module.exports = function browserExt(d) {
   }
   async function drop(site, me, id) {
     const f = await field();
-    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND user_in = $2 AND user_out = $3 AND type = $4 AND post_in IS NULL AND post_out IS NULL`, [String(id), f, me.id, pub.INCLUDE]) : [];
+    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND entity_in = $2 AND entity_out = $3 AND type = $4 AND intent_in IS NULL AND intent_out IS NULL`, [String(id), f, me.id, pub.INCLUDE]) : [];
     if (!l) throw new Say(Sx('SayThatBrowserIsAlreadyDisconnected', "That browser is already disconnected"));
     await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]);
     for (const [k, v] of memo) if (v.link === String(l.id)) memo.delete(k);
@@ -152,11 +152,11 @@ module.exports = function browserExt(d) {
     if (hit && Date.now() - hit.at < 20000) return hit.member ? hit : null;
     if (memo.size > 5000) memo.clear();
     const f = await field(), k = f ? await keys() : null;
-    const rows = f ? await q(`SELECT l.id, l.user_out AS member, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 8`, [f, siteKey.blind(k, f, dd), pub.INCLUDE]) : [];
+    const rows = f ? await q(`SELECT l.id, l.entity_out AS member, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 8`, [f, siteKey.blind(k, f, dd), pub.INCLUDE]) : [];
     for (const r of rows) {
       const v = readValue(r.value);
       if (v && v.d.length === dd.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(dd))) {
-        const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [r.member]);
+        const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [r.member]);
         if (!u) break;
         const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(r.id) }, link: String(r.id), at: Date.now() };
         memo.set(dd, out); return out;
@@ -181,55 +181,55 @@ module.exports = function browserExt(d) {
     return { ok: true, found: 'new', host: at.host, title: at.base };
   }
 
-  // ---- a page: what Mench holds that it speaks of, and the page as a source ----
-  const short = r => ({ users: (r.users || []).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').slice(0, 160), posts: u.posts })),
-    posts: (r.posts || []).map(p => ({ hashtag: p.hashtag, title: String(p.title || '').slice(0, 200), snippet: String(p.snippet || '').slice(0, 240), limited: !!p.limited, author: p.author ? { handle: p.author.handle, name: p.author.name || '' } : null })),
+  // ---- a page: what Mench holds that it speaks of, and the page as an entity ----
+  const short = r => ({ entities: (r.entities || []).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').slice(0, 160), intents: u.intents })),
+    intents: (r.intents || []).map(p => ({ hashtag: p.hashtag, title: String(p.title || '').slice(0, 200), snippet: String(p.snippet || '').slice(0, 240), limited: !!p.limited, author: p.author ? { handle: p.author.handle, name: p.author.name || '' } : null })),
     apps: (r.apps || []).slice(0, 4).map(a => ({ handle: a.handle, name: a.name || '', cover: a.cover || '' })) });
   // the reader of a search through a browser reads as a key that reads: never an administrator's private values
   const asReader = me => ({ id: me.id, handle: me.handle, name: me.name, cover: me.cover, viaKey: true, scope: 'read', admin: false });
   async function search(site, me, text) {
-    const t = oneLine(text, 200); if (!t) return { ok: true, q: '', users: [], posts: [] };
+    const t = oneLine(text, 200); if (!t) return { ok: true, q: '', entities: [], intents: [] };
     return { ok: true, q: t, ...short(await api.search(site, t, asReader(me), false)) };
   }
   async function pageOf(url) {
     const at = canonical(url), g = await pagesList(); if (!at || !g) return null;
-    const [u] = await q(`SELECT u.id, u.handle, u.name, u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
+    const [u] = await q(`SELECT u.id, u.handle, u.name, u.cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
     return u ? { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '' } : null;
   }
-  // What Mench holds of this very page: its source, and the users and posts that hold its address
+  // What Mench holds of this very page: its entity, and the entities and intents that hold its address
   async function page(site, me, body = {}) {
-    const at = canonical(body.url); if (!at) return { ok: true, source: null, users: [], posts: [] };
+    const at = canonical(body.url); if (!at) return { ok: true, entity: null, entities: [], intents: [] };
     const bare = at.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const [source, found] = await Promise.all([pageOf(at), api.search(site, '"' + bare.slice(0, 78) + '"', asReader(me), false).catch(() => ({ users: [], posts: [] }))]);
-    return { ok: true, url: at, source, ...short(found) };
+    const [entity, found] = await Promise.all([pageOf(at), api.search(site, '"' + bare.slice(0, 78) + '"', asReader(me), false).catch(() => ({ entities: [], intents: [] }))]);
+    return { ok: true, url: at, entity, ...short(found) };
   }
-  // The page, and the pages it cites that the member ticked, each a user under @WebPages: found by its address, or written
-  async function sources(site, me, body = {}) {
+  // The page, and the pages it cites that the member ticked, each an entity under @WebPages: found by its address, or written
+  async function entities(site, me, body = {}) {
     const g = await pagesList(); if (!g) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, REFS_AT_ONCE) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
     const out = [];
-    await together(pool, async run => {      // the ledger's writer lock: one page, one user, whoever snaps it at once
+    await together(pool, async run => {      // the ledger's writer lock: one page, one entity, whoever snaps it at once
       for (const w of want) {
         const at = canonical(w.url), where = siteOf(at);
-        const [had] = await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
+        const [had] = await run(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND split_part(u.bio, E'\\n', 1) = $3 ORDER BY u.id LIMIT 1`, [g, pub.INCLUDE, at]);
         if (had) { out.push({ url: at, handle: had.handle, name: had.name || '', created: false }); continue; }
-        if (!within('source ' + me.id, SOURCES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
+        if (!within('entity ' + me.id, ENTITIES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later"));
         const name = oneLine(w.title, 120) || where.host, cover = pictureOf(w.image) || pictureOf(w.icon) || 'far fa-globe', about = oneLine(w.description, 400);
         const handle = await freeHandle(run, handleWords(w.title, where.host));
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + at + (about ? '\n' + about : '')]);
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, g, id]);
+        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + cover + '\n' + name + '\n' + at + (about ? '\n' + about : '')]);
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, pub.INCLUDE, g, id]);
         out.push({ url: at, handle, name, created: true });
       }
     });
-    const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as sources'); }
+    const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as entities'); }
     return { ok: true, page: out[0], refs: out.slice(1) };
   }
   // What a browser is told of its member when it starts: who they are, whether their vault opens, the handle of @Auto
   async function about(me) {
     let vaultOpen = true, why = '';
     try { await vault.list(me); } catch (e) { if (!(e instanceof Say)) throw e; vaultOpen = false; why = e.message; }
-    const auto = Number(await born.idOf(q, 'Auto').catch(() => 0)) || 0, [a] = auto ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [auto]) : [];
+    const auto = Number(await born.idOf(q, 'Auto').catch(() => 0)) || 0, [a] = auto ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [auto]) : [];
     return { ok: true, member: { handle: me.handle, name: me.name || '', cover: me.cover || '' }, vault: vaultOpen, why: why || undefined, auto: a ? a.handle : '', version: version() };
   }
 
@@ -242,7 +242,7 @@ module.exports = function browserExt(d) {
     const fail = e => { if (e instanceof Say) return json(res, 400, { ok: false, error: e.message }); if (e && e.status) return json(res, e.status, { ok: false, error: e.say }); throw e; };
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
-      const body = post ? await readJson(req, sub === 'sources' ? 60000 : 20000) : {};
+      const body = post ? await readJson(req, sub === 'entities' ? 60000 : 20000) : {};
       if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says() });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
@@ -258,7 +258,7 @@ module.exports = function browserExt(d) {
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
       const wait = apiMay('ext:' + who.link, SEARCHES_A_MINUTE);
       if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
-      reader.enterWith({ me: asReader(x) });                                          // a limited post opens for its member alone, as on the site
+      reader.enterWith({ me: asReader(x) });                                          // a limited intent opens for its member alone, as on the site
       if (enterApp) await enterApp();                                                 // what a browser writes is the doing of Mench for Chrome
       if (sub === 'me' && !post) return json(res, 200, await about(x));
       if (sub === 'vault' && !post) return json(res, 200, await vault.list(x));
@@ -274,7 +274,7 @@ module.exports = function browserExt(d) {
       }
       if (sub === 'search' && !post) return json(res, 200, await search(site, x, u.searchParams.get('q')));
       if (sub === 'page' && post) return json(res, 200, await page(site, x, body));
-      if (sub === 'sources' && post) return json(res, 200, await sources(site, x, body));
+      if (sub === 'entities' && post) return json(res, 200, await entities(site, x, body));
       if (sub === 'signout' && post) { await drop(site, x, who.link); return json(res, 200, { ok: true }); }
       return json(res, 404, { ok: false, error: Sx('SayNoSuchAddress', "No such address") });
     } catch (e) { return fail(e); }
@@ -284,7 +284,7 @@ module.exports = function browserExt(d) {
   // it says of itself and every text of its windows go in as the ledger has them that day
   const zips = new Map();
   async function download(origin) {
-    const own = await says(), [app] = await q(`SELECT name FROM mench.users WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
+    const own = await says(), [app] = await q(`SELECT name FROM mench.entities WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
     manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your {Mench} passwords where you sign in, any page snapped to see what {Mench} holds of it, any page or selection saved to your {context}").slice(0, 132);      // (as long as Chrome takes)
@@ -300,6 +300,6 @@ module.exports = function browserExt(d) {
     return { name: file, data: zips.get(key) };
   }
 
-  return { handle, list, make, drop, owner, check, sources, page, search, about, download, version };
+  return { handle, list, make, drop, owner, check, entities, page, search, about, download, version };
 };
 Object.assign(module.exports, { siteOf, sameSite, canonical, handleWords, pictureOf, zip, crc32, extensionFiles, TOKEN });

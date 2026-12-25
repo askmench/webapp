@@ -24,9 +24,9 @@
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
 const Sx = require('../say');
-const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
+const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
-const MENTION = 31835, INCLUDE = 4230, POST = 12273, ADMIN_MARK = '_@';
+const MENTION = 31835, INCLUDE = 4230, INTENT = 12273, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
@@ -45,7 +45,7 @@ const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // A cleaning task's title. The loop that runs the sync references @CheckoutTaskTitle followed by the title; without it, this.
 // Each {name} is filled in; one it does not know is left as written. A loop written before that source was says it as it did
-// then, on a line of its words, Task title: "…" (no word of a note written since decides anything).
+// then, on a line of its words, Task title: "…" (no word of an intent written since decides anything).
 const standing = () => Sx('SayCheckoutClean22uq', "{} Checkout Clean {}", '{guest_name}', '{property_nickname}');
 const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || standing() : standing(); };
 const nameFor = (k, x) => ({ guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname, listing_title: x.title,
@@ -84,15 +84,15 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   // a member of the site: placed under @Members (the list `members()` names)
   async function membersAmong(ids) {
     if (!ids.length) return new Set();
-    return new Set((await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), ids])).map(r => N(r.user_out)));
+    return new Set((await q(`SELECT DISTINCT entity_out FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, await members(), ids])).map(r => N(r.entity_out)));
   }
   // a space by the value of the field (@CleanAtousa, or CleanAtousa), its maker, and the members placed under it
   async function groupOf(value) {
     const h = String(value || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0];
     if (!/^[A-Za-z0-9_]{1,60}$/.test(h)) return null;
-    const [u] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
+    const [u] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [h]);
     if (!u) return null;
-    const placed = (await q(`SELECT m.user_out AS id, u.handle FROM mench.links m JOIN mench.users u ON u.id = m.user_out WHERE m.type = $1 AND m.user_in = $2 AND m.post_in IS NULL AND m.post_out IS NULL ORDER BY m.id`, [INCLUDE, N(u.id)]))
+    const placed = (await q(`SELECT m.entity_out AS id, u.handle FROM mench.links m JOIN mench.entities u ON u.id = m.entity_out WHERE m.type = $1 AND m.entity_in = $2 AND m.intent_in IS NULL AND m.intent_out IS NULL ORDER BY m.id`, [INCLUDE, N(u.id)]))
       .map(r => ({ id: N(r.id), handle: r.handle }));
     const real = await membersAmong(placed.map(p => p.id));
     return { id: N(u.id), handle: u.handle, name: u.name, creator: N(u.creator), people: placed.filter(p => real.has(p.id)) };
@@ -101,7 +101,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   async function templateOf(me, value) {
     const h = String(value || '').trim().replace(/^#/, '').split(/\s/)[0];
     if (!/^[A-Za-z0-9]{1,55}$/.test(h)) return null;
-    const rows = await q(`SELECT ${CARD} FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [h]);
+    const rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [h]);
     if (!rows.length) return null;
     const [c] = await present(rows);
     return c && !c.closed ? { hashtag: c.hashtag || h, title: c.title || '', text: String(c.text || '') } : null;
@@ -122,21 +122,21 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   const namesOf = (x, l) => ({ guest: x.b.guestName || Sx('SayGuest', "{Guest}"), nickname: l.nickname || l.title, title: l.title, day: x.b.out, code: x.b.code });      // what a {name} stands for in this cleaning
   const instructionsOf = (l, names) => [...(l.checkin ? ['', Sx('SayCheckInInstructions2u1d', "Check-in instructions:"), plain(fillNames(l.checkin, names))] : []), ...(l.cleaner ? ['', Sx('SayCleanerInstructions27sl', "Cleaner instructions:"), plain(fillNames(l.cleaner, names))] : [])];
   const handleIn = ln => { const m = /^\s*[-+!?:;.,|=_~^*]?([@#])([A-Za-z0-9_]+)/.exec(ln); return m ? m[1] + m[2].toLowerCase() : ''; };
-  // a post's own source, and a new one written over it as the member the sync runs for (who wrote it): the post stays the same
-  // post, so its states, steps checked, comments and people stay with it
+  // an intent's own source, and a new one written over it as the member the sync runs for (who wrote it): the intent stays the same
+  // intent, so its states, steps checked, comments and people stay with it
   const sourceOf = async (site, me, tag) => { const src = await read(site, tag, me).catch(() => null); return src && typeof src.text === 'string' ? src.text : null; };
   async function rewrite(site, me, tag, text) {
-    const [p] = await q(`SELECT id, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
+    const [p] = await q(`SELECT id, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]);
     if (!p || N(p.creator) !== N(me.id)) return false;
     await pub.publish(pool, q, { site, me, text, edit: N(p.id), trusted: true });
     return true;
   }
 
   // Whether somebody gave a task the title it has: the version that brought it was written where a person writes, in Tasks or in the
-  // window a note is changed in. A title this sync wrote, now or long ago, is its own to change
+  // window an intent is changed in. A title this sync wrote, now or long ago, is its own to change
   async function byHand(tag) {
-    const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]), hands = Object.values(await idsOf(q, ['tasks', 'IdeaEditor'])).map(N).filter(Boolean);
-    const had = p ? await q(`SELECT c.app, split_part(c.value, E'\n', 2) AS title FROM mench.chains c WHERE (c.id = $1 OR c.post_in = $1) AND c.type = $2 AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT 100`, [p.id, POST]) : [];
+    const [p] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]), hands = Object.values(await idsOf(q, ['tasks', 'IdeaEditor'])).map(N).filter(Boolean);
+    const had = p ? await q(`SELECT c.app, split_part(c.value, E'\n', 2) AS title FROM mench.chains c WHERE (c.id = $1 OR c.intent_in = $1) AND c.type = $2 AND c.entity_in IS NULL AND c.entity_out IS NULL AND c.intent_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT 100`, [p.id, INTENT]) : [];
     const first = had.findIndex((c, i) => !had[i + 1] || had[i + 1].title !== c.title);      // the oldest of the versions that carry it
     return first >= 0 && hands.includes(N(had[first].app));
   }
@@ -149,7 +149,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     if (!data) throw new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute"));
     const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], retitled: [], stepped: [], filled: [], adopted: [], cancelled: [], kept: 0, closed: 0, already: [], past: 0, skipped: [], notes: [] };
     if (!data.listings.length) { report.notes.push(Sx('SayNoListingHasACleaningTaskTemplate1228', "no {listing} has a Cleaning Task Template")); return report; }
-    const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
+    const handles = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
     const dueH = handles.get('duedate') || 'DueDate', startH = handles.get('startafter') || 'StartAfter';
     // the groups, each read once, and their cleaners: the managers left out (see the top of this file)
     const groups = new Map();
@@ -165,8 +165,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const byBooking = new Map();
     if (data.bookings.length) {
       const k = await idsOf(q, ['todo']).catch(() => ({}));
-      for (const r of await q(`SELECT DISTINCT ON (r.user_in) r.user_in AS booking, p.hashtag FROM mench.posts p JOIN mench.links r ON r.post_in = p.id AND r.type = $3 AND r.user_in = ANY($1::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
-          WHERE p.creator = $2 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $4 AND t.user_out IS NULL AND t.post_out IS NULL) ORDER BY r.user_in, p.id DESC`,
+      for (const r of await q(`SELECT DISTINCT ON (r.entity_in) r.entity_in AS booking, p.hashtag FROM mench.intents p JOIN mench.links r ON r.intent_in = p.id AND r.type = $3 AND r.entity_in = ANY($1::bigint[]) AND r.entity_out IS NULL AND r.intent_out IS NULL
+          WHERE p.creator = $2 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND t.entity_out IS NULL AND t.intent_out IS NULL) ORDER BY r.entity_in, p.id DESC`,
         [data.bookings.map(b => b.id), me.id, MENTION, N(k.todo) || 0])) byBooking.set(N(r.booking), r.hashtag);
     }
     const listingOf = new Map(data.listings.map(l => [l.id, l]));
@@ -174,8 +174,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const chosen = plan(data.bookings).filter(x => x.b.out >= today && (x.b.out <= end || byBooking.has(x.b.id))).sort((a, b) => a.b.out.localeCompare(b.b.out));
     report.checkouts = chosen.filter(x => x.need && x.b.out <= end).length;
     const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
-    const [lp] = loop ? await q(`SELECT p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title
-      FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL ORDER BY p.id DESC LIMIT 1`, [String(loop).replace(/^#/, ''), title]).catch(() => []) : [];
+    const [lp] = loop ? await q(`SELECT p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title
+      FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL ORDER BY p.id DESC LIMIT 1`, [String(loop).replace(/^#/, ''), title]).catch(() => []) : [];
     const format = !lp ? standing() : String(lp.title || '').trim() || (!title || N(lp.id) < title ? titleIn(lp.body) : standing());
     report.title = format;
     const titleOf = (x, l) => plain(fillTitle(format, namesOf(x, l)));
@@ -228,7 +228,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         const took = t ? await adopt(site, me, there, l, x, t, titleOf(x, l), { dueH, startH, loop, dry, tell }) : null;
         if (took) { report.adopted.push(took); dayTask.set(x.b.listing + ' ' + x.b.out, there); continue; }
         report.already.push({ hashtag: there, listing: l.title, day: x.b.out }); continue; } }
-      if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotANoteYouCanRead2sq7', "its template {} is not {a note} you can read", l.template) }); continue; }
+      if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotAnIntentYouCanRead0z5f', "its template {} is not {an intent} you can read", l.template) }); continue; }
       if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsSpaceIsNotOnMench8ui6', "its {space} {} is not on {Mench}", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning {Task} Group") }); continue; }
       const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
       for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
@@ -253,11 +253,11 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     if (!l.title) return '';
     const k = await idsOf(q, ['todo', 'DueDate']).catch(() => ({}));
     if (!N(k.todo) || !N(k.duedate)) return '';
-    const [r] = await q(`SELECT p.hashtag FROM mench.posts p
+    const [r] = await q(`SELECT p.hashtag FROM mench.intents p
       WHERE p.body IS NOT NULL AND strpos(lower(p.body), lower($4)) > 0
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $1 AND t.user_out IS NULL AND t.post_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $2 AND w.user_out IS NULL AND w.post_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $3 AND d.user_out IS NULL AND d.post_out IS NULL AND left(trim(d.value), 10) = $5)
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $1 AND t.entity_out IS NULL AND t.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $2 AND w.entity_out IS NULL AND w.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $3 AND d.entity_out IS NULL AND d.intent_out IS NULL AND left(trim(d.value), 10) = $5)
       ORDER BY p.id DESC LIMIT 1`, [N(k.todo), g.id, N(k.duedate), l.title, day]);
     return r ? r.hashtag : '';
   }
@@ -270,7 +270,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   async function adopt(site, me, tag, l, x, t, title, { dueH, startH, loop, dry, tell }) {
     const one = await tasks.one(site, me, tag).catch(() => null);
     if (!one || one.locked || !one.hashtag || ['Finished', 'Cancelled'].includes(one.state || 'Pending')) return null;
-    const [p] = await q(`SELECT creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
+    const [p] = await q(`SELECT creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]);
     if (!p || N(p.creator) !== N(me.id)) return null;
     const src = await sourceOf(site, me, tag); if (src === null) return null;
     const lines = src.split('\n'), was = lines[0].trim(), rest = lines.slice(1), dateH = new Set([dueH, startH].map(h => '@' + String(h).toLowerCase()));
@@ -291,7 +291,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return [r.dry ? Sx('SayWouldHaveOfFromToAtWithATemplate4eql', "would have, of {} from {} to {}, at {} with a template: {}", out, r.from, r.to, at, all) : Sx('SayOfFromToAtWithATemplate9675', "of {} from {} to {}, at {} with a template: {}", out, r.from, r.to, at, all), n('already') ? Sx('SayAlreadyHadATaskInTheirGroup6uul', "{} already had {a task} in their group", n('already')) : '', r.past ? Sx('SayAlreadyPast3hu2', "{} already past", r.past) : '',
       n('skipped') ? Sx('SaySkipped0sj2', "{} skipped ({})", n('skipped'), [...new Set(r.skipped.map(s => s.why))].slice(0, 2).join('; ')) : ''].filter(Boolean).join('; '); };
   // what an agent the loop also asks is told of the run, before it is asked: what Mench did, task by task, with no guest's name
-  const toldOf = r => { const of = x => ({ note: x.hashtag, listing: x.listing, day: x.day, start: x.start, why: x.why });
+  const toldOf = r => { const of = x => ({ intent: x.hashtag, listing: x.listing, day: x.day, start: x.start, why: x.why });
     return skill('ReportTheCheckoutCleanings', { said: said(r), title: r.title, renamed: (r.retitled || []).map(x => '#' + x.hashtag).join(', '), created: r.created.map(x => ({ ...of(x), to: x.to.map(h => '@' + h).join(', ') })), retimed: r.retimed.map(of),
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, toldOf, byHand };

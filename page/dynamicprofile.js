@@ -1,9 +1,9 @@
-  /* ---------- a user's dynamic profile, in the editor ----------
-     What the ledger asks of a user beyond its handle, name, picture and description (profiles.js on the server). The
-     users it is placed under that the ledger lists as dynamic users (@AtlasCamp, @ActiveUsers...) give it their profiles;
+  /* ---------- an entity's dynamic profile, in the editor ----------
+     What the ledger asks of an entity beyond its handle, name, picture and description (profiles.js on the server). The
+     entities it is placed under that the ledger lists as dynamic entities (@AtlasCamp, @ActiveUsers...) give it their profiles;
      each profile is a part that opens, under its own name and picture, holding its fields under theirs. A field is
-     answered as its data type says: typed in, or chosen among the users the ledger places under it. Every name and
-     picture here is a user's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */
+     answered as its data type says: typed in, or chosen among the entities the ledger places under it. Every name and
+     picture here is an entity's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */
   const dpDate = (f, v) => f.input === 'date' ? (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'date' : 'text') : f.input === 'datetime-local' ? (!v || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? 'datetime-local' : 'text')
     : f.input === 'time' ? (!v || /^\d{2}:\d{2}/.test(v) ? 'time' : 'text') : f.input === 'month' ? (!v || /^\d{4}-\d{2}$/.test(v) ? 'month' : 'text') : f.input;      // a value kept in another shape is shown as it is, not as an empty date
   const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.fixed ? ' disabled' : '');
@@ -62,7 +62,7 @@
     }
     return Object.keys(fields).length ? { fields } : null;
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
   // a choice of one that is not required can be given up: pressing the chosen one again lets it go
   document.addEventListener('click', e => {
     const r = e.target.closest && e.target.closest('.dpf:not([data-required]) .dpo input[type=radio]');

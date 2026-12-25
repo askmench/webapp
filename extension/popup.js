@@ -1,6 +1,6 @@
 // Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
 // in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, Snap, and Save
-// (the page in front, or what is selected on it, opened on Mench as a post to keep in the member's context).
+// (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
 import { siteOf, fit, esc, avatar, strongPassword } from './shared.js';
 import { Tx, Hx, ready } from './words.js';
 

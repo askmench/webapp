@@ -10,8 +10,8 @@ function world(fields = FIELD) {
   const run = async (sql, args) => {
     if (/^BEGIN|^COMMIT|^ROLLBACK|advisory/.test(sql)) return { rows: [] };
     if (/p_voids/.test(sql)) { links.find(l => l.id === args[3]).gone = true; return { rows: [] }; }
-    if (/mench\.append/.test(sql)) { links.push({ id: ++id, by: args[1], user_in: args[3], user_out: args[4], value: args[5] }); return { rows: [] }; }
-    return { rows: links.filter(l => !l.gone && args[0].includes(l.user_in) && l.user_out === args[1]).map(l => ({ ...l })) };
+    if (/mench\.append/.test(sql)) { links.push({ id: ++id, by: args[1], entity_in: args[3], entity_out: args[4], value: args[5] }); return { rows: [] }; }
+    return { rows: links.filter(l => !l.gone && args[0].includes(l.entity_in) && l.entity_out === args[1]).map(l => ({ ...l })) };
   };
   const at = require('./keeps')({ q: async (sql, args) => (await run(sql, args)).rows, pool: { connect: async () => ({ query: run, release() {} }) }, idsOf: async (q, handles) => Object.fromEntries(handles.map(h => [h.toLowerCase(), fields[h.toLowerCase()]]).filter(x => x[1])),
     tidy: v => /^\+\d{8,15}$/.test(String(v || '').replace(/[\s()-]/g, '')) ? String(v).replace(/[\s()-]/g, '') : '', own: async () => '+16045550100', Say, Refuse });
@@ -44,7 +44,7 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     assert.ok(!('phone' in await w.at.of(ME)));
     for (const who of [null, { id: 5, viaKey: 1 }, { id: 5, viaLoop: 1 }]) await assert.rejects(w.at.phone(who), Refuse);
   });
-  await test('a ledger without their sources keeps nothing and breaks nothing, and nothing else can be kept', async () => {
+  await test('a ledger without their entities keeps nothing and breaks nothing, and nothing else can be kept', async () => {
     const w = world({}); assert.strictEqual((await w.at.keep(SITE, ME, 'emoji', ['🎉'])).chains, 0); assert.deepStrictEqual(await w.at.of(ME), {});
     await assert.rejects(world().at.keep(SITE, ME, 'constructor', 1), Say);
   });

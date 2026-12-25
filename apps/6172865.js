@@ -6,7 +6,7 @@
 // looked at every twenty seconds, AI batches and agents' tasks every minute, Genie's invoices every hour. Each said
 // something in the log or nothing, and nothing said whether one had stopped. They are kept here now, in one place:
 //
-//   a job        one thing the server does again and again. It is a user on the ledger, placed under @BackgroundJobs in
+//   a job        one thing the server does again and again. It is an entity on the ledger, placed under @BackgroundJobs in
 //                the order they are shown: its name, picture and description are read from there, so each can be renamed
 //                or reworded on the ledger. What it does is a function of the server's
 //   a turn       each time a job's time comes. It did something (and says what), had nothing to do, failed (and says
@@ -41,7 +41,7 @@ const every = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : ms < 3600000 ? M
 module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, work) => work(), paused = async () => new Set(), record = async () => {}, keep = 40, beat = 600000 } = {}) => {
   const jobs = new Map();
   let begun = 0, heart = null;                               // when the timers were started
-  // key: the handle its user was born with. every: milliseconds between turns (none: it has no timer of its own). first:
+  // key: the handle its entity was born with. every: milliseconds between turns (none: it has no timer of its own). first:
   // milliseconds after the start for its first turn (default: one interval). app: the app its work is the doing of.
   // single: one server at a time. fixed: it is not paused from here. most: how long a turn may take before it is called
   // stuck. run({ by }): its work → what it did, as words ('' or nothing: it had nothing to do), or { said, keep: true } to

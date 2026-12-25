@@ -5,7 +5,7 @@
 // other. It is written as many files, so that a file is one subject and can be read whole:
 //
 //   page/<name>.js              what the whole page shares: the shell, routing, the writing window, lists, small renderers
-//   apps/<id>.page.js           one app's own part of the page, named by the id of the app's user (apps/README.md)
+//   apps/<id>.page.js           one app's own part of the page, named by the id of the app's entity (apps/README.md)
 //   apps/<id>.page.<part>.js    a further part of the same app
 //
 // page/order.json lists them all, in the order they are joined. The order matters: a `const` is there for the lines under

@@ -32,7 +32,7 @@ test('the score filter: and up, below, between, and one rating itself', () => {
 const PATTERNS = ['NoReason', 'Overall', 'Cleanliness', 'Noise'].map(k => ({ key: R.keyOf('Pattern' + k), name: k, about: 'What ' + k + ' is about.' }));
 test('a pattern goes by what it was born as, and the two that need no cause are among them', () => {
   assert.deepStrictEqual(PATTERNS.map(p => p.key), [R.NO_REASON, R.OVERALL, 'cleanliness', 'noise']);
-  assert.strictEqual(R.keyOf('Pattern'), 'pattern', 'a user born @Pattern keeps its name');
+  assert.strictEqual(R.keyOf('Pattern'), 'pattern', 'an entity born @Pattern keeps its name');
 });
 
 test('a rating with no words is not sent to an AI: a 10 has nothing to do, one below 10 has the one task there is', () => {
@@ -72,7 +72,7 @@ test('an answer is checked: patterns that exist, plain words, and never a rating
   assert.deepStrictEqual([f.reasons[0].pattern, f.reasons[0].feel, f.tasks[0].pattern, f.tasks[0].title], ['noreason', -1, 'noreason', R.ASK_TITLE]);
 });
 
-test('a suggested task as a post, and read back', () => {
+test('a suggested task as an intent, and read back', () => {
   const text = R.taskText({ title: 'Replace the kettle', what: 'The guest said it leaks.\nBuy one and test it.', rating: 'Sab12', marker: 'RatingTask', pattern: 'PatternMaintenance', about: ['Loft1', '', 'Res9', 'Loft1'], limit: 'GuestyCanada' });
   assert.strictEqual(text, 'Replace the kettle\nThe guest said it leaks. Buy one and test it.\n\n+#Sab12\n@RatingTask\n@PatternMaintenance\n@Loft1\n@Res9\n;@GuestyCanada');
   assert.deepStrictEqual(R.taskWords(text), { title: 'Replace the kettle', what: 'The guest said it leaks. Buy one and test it.' });

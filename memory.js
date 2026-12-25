@@ -1,8 +1,8 @@
 // @ts-check
-// Memory: what the server has read of the ledger's sources and of the lists they stand in, kept, so that a page asks the
+// Memory: what the server has read of the ledger's entities and of the lists they stand in, kept, so that a page asks the
 // database nothing for them. What Mench is, in full: https://mench.com/about
 'use strict';
-/* kept(sql, args)     answers a question about sources and the links between two sources (what one is called, what stands
+/* kept(sql, args)     answers a question about entities and the links between two entities (what one is called, what stands
                          under it) from memory: the first who asks waits for the database, everybody after is answered at once
      kept.made(key, f)   the same for something made of such answers (the menus, the words of the site): f is run once, and
                          again only when one of the answers it read has changed
@@ -11,9 +11,9 @@
 
    An answer more than five minutes old is given as it is, and read again behind whoever asked. A new chain that is about
    what an answer was made of (told by pulse.js) drops that answer alone, so what is renamed, placed or put in another
-   order on the site shows at once, and an import that writes a thousand sources drops nothing it has no part in.
+   order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in.
 
-   Never for a note, a link with a note in it, or a count of either: those change all day, and are asked of the database. */
+   Never for an intent, a link with an intent in it, or a count of either: those change all day, and are asked of the database. */
 const { AsyncLocalStorage } = require('async_hooks');
 const EVERY = 300000, IDLE = 3600000, MOST = 8000;
 
@@ -58,7 +58,7 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
   };
   // a question that only reads, and is answered the same however often it is asked
   const reads = /** @param {string} sql */ sql => /^\s*(SELECT|WITH)\b/.test(sql) && !/mench\.append|advisory|nextval|setval|random\(|FOR UPDATE/.test(sql);
-  /** is this asked while something is being made of the ledger's sources, and a reading? then it is kept @param {string} sql */
+  /** is this asked while something is being made of the ledger's entities, and a reading? then it is kept @param {string} sql */
   kept.here = sql => !!reading.getStore() && reads(sql);
   // One page: its questions, each with when it was asked. Two seconds long, so that what waits for the ledger to change (an
   // open page's own line to the server) goes on seeing it change; and anything the page writes ends it (kept.wrote).
@@ -96,8 +96,8 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     return pass(await run(false));
   };
   /**
-   * What new chains are about, as pulse.js tells it: [a source, null, the handle it now has] for a source written or
-   * renamed, [a source, a source] for a link between two that was made or taken back. null: more than can be told.
+   * What new chains are about, as pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
+   * renamed, [an entity, an entity] for a link between two that was made or taken back. null: more than can be told.
    * @param {[number, number | null, (string | null)?][] | null} changes
    */
   kept.changed = changes => {

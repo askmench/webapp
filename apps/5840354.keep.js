@@ -19,7 +19,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
     const type = Number(await born.idOf(q, 'VaultEntry').catch(() => 0)) || 0; if (!type) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
     return { type, root: (await keys()).root };
   }
-  const vaultRows = (run, type, me, id) => run(`SELECT l.id, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [type, me.id, id] : [type, me.id]);
+  const vaultRows = (run, type, me, id) => run(`SELECT l.id, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [type, me.id, id] : [type, me.id]);
   async function vaultList(me) {
     const { type, root } = await vaultFor(me), rows = [];
     for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); rows.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: !!e.password, notes: !!e.notes, at: r.at }); }
@@ -51,7 +51,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
     }
     const { logged, ...out } = await together(pool, async run => {
       let chains = 0;
-      const put = async e => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4)`, [site.id, me.id, type, vault.lock(root, me.id, e)]); chains++; };
+      const put = async e => { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $2, p_value => $4)`, [site.id, me.id, type, vault.lock(root, me.id, e)]); chains++; };
       if (Array.isArray(body.add)) {
         if (!body.many && body.add.length > VAULT_AT_ONCE) throw new pub.Say(Sx('SayCredentialsAreAddedAtOnceAtTheMost6xxz', "{} {credentials} are added at once at the most", VAULT_AT_ONCE));
         const list = body.add.map(vault.clean).filter(Boolean); if (!list.length) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give {a credential} a name or a site, and something to sign in with"));
@@ -66,7 +66,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
       if (body.edit) {                                                                   // a field left out keeps what it held
         const was = vault.open(root, me.id, r.value), now = vault.clean({ ...was, ...Object.fromEntries(vault.FIELDS.filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) });
         if (!now) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give {a credential} a name or a site, and something to sign in with"));
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, type, vault.lock(root, me.id, now), r.id]); chains++;
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, type, vault.lock(root, me.id, now), r.id]); chains++;
       } else { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, r.id]); chains++; }
       return { logged: (body.edit ? ' changed' : ' removed') + ' credential ' + r.id };
     });

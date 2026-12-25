@@ -1,22 +1,22 @@
 // App 7703601 on mench.com: Supply Orders (@SupplyOrders).
-/* Supply Orders: "a new @SupplyOrders app where it also maps to a post tree for Supply Orders that starts off by collecting
+/* Supply Orders: "a new @SupplyOrders app where it also maps to an intent tree for Supply Orders that starts off by collecting
    the property from the list of Genie active properties. Then it gives two options for the order delivery: either today or
-   upon the next checkout." With the form he gave: its Important Notes, Property Nickname/Address, Target Delivery Date, the
+   upon the next checkout." With the form he gave: its Important Intents, Property Nickname/Address, Target Delivery Date, the
    items to order a number of, and Custom Order.
 
-   The form is a tree of notes on the ledger, #SupplyOrderForm, in his words, and read
-   each time the app is opened: what a step asks is said by the users it references, so editing a step's post, adding an
+   The form is a tree of intents on the ledger, #SupplyOrderForm, in his words, and read
+   each time the app is opened: what a step asks is said by the entities it references, so editing a step's intent, adding an
    item or taking one out changes the form with no change to the code.
        @start           the tree is a form (Forms opens it too)
        @GenieActivated  the step that picks the property, among the listings placed under it (Genie is on for them)
-       @SingleChoice    the delivery: one of the posts it leads to. One that references @PMSCheckOutDate (a stay's
+       @SingleChoice    the delivery: one of the intents it leads to. One that references @PMSCheckOutDate (a stay's
                         check-out date) is delivered on the day the property's next guest checks out; any other, today
        @InputNumber     an item: how many to order
        @InputText       written in: the custom order
-       anything else    words to read on the way (the notes)
+       anything else    words to read on the way (the intents)
    Full Name is not asked: the order is written as the member who places it.
 
-   An order is one post, written as the member, limited to the space it is for, that leads to the posts of the tree it
+   An order is one intent, written as the member, limited to the space it is for, that leads to the intents of the tree it
    answers, each with what was given there:
        Supply order for <the property>
        <the custom order, if any, a line each>
@@ -25,7 +25,7 @@
        #<an item> <how many>                    (each item asked for, in the form's order)
        #<the custom order's step>               (when one was written)
        ;@<the space>, and @OnlyThisSpace: it is about one of the space's own properties, and goes no further (spaces.js)
-   So each item's post holds every order that asked for it, with how many. */
+   So each item's intent holds every order that asked for it, with how many. */
 'use strict';
 const Sx = require('../say');
 const spaces = require('../spaces');
@@ -33,22 +33,22 @@ const spaces = require('../spaces');
 const N = Number;
 const ROOT = 'SupplyOrderForm';
 const MOST = { qty: 999, custom: 2000 };
-// users known by the handle they were born with
+// entities known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];
-const MENTION = 31835, NEXT = 4228;        // a reference to a user; a post leading to another (a #hashtag on a line of its own)
+const MENTION = 31835, NEXT = 4228;        // a reference to an entity; an intent leading to another (a #hashtag on a line of its own)
 // a member's words in an order, made inert: a sign before a name keeps a zero-width space after it, so no word of theirs
 // becomes a reference (Expenses does the same)
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
 
 
-// A post's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
+// An intent's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).toLowerCase()));
   return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].toLowerCase())).join('\n').trim(); };
 
-// The tree as the app shows it, from what the ledger holds: the steps in the order a member meets them, each post once.
+// The tree as the app shows it, from what the ledger holds: the steps in the order a member meets them, each intent once.
 // `kids`: id → [ids it leads to, in order]; `cards`: id → { hashtag, title, text }; `asks`: id → [what it asks];
-// `refs`: id → Set of the users it references among `marks` ({ genie, checkout }).
+// `refs`: id → Set of the entities it references among `marks` ({ genie, checkout }).
 function shapeOf(root, kids, cards, asks, refs, marks) {
   const steps = [], seen = new Set();
   const has = (id, u) => !!u && (refs.get(id) || new Set()).has(N(u));
@@ -65,7 +65,7 @@ function shapeOf(root, kids, cards, asks, refs, marks) {
       return;
     } else if (a.includes('number')) steps.push({ kind: 'number', ...card(id) });
     else if (a.includes('text')) steps.push({ kind: 'text', ...card(id) });
-    else steps.push({ kind: 'note', ...card(id) });
+    else steps.push({ kind: 'intent', ...card(id) });
     for (const k of next) walk(k, depth + 1);
   };
   walk(String(root), 0);
@@ -74,11 +74,11 @@ function shapeOf(root, kids, cards, asks, refs, marks) {
 
 module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, CARD, log = () => {}, readForm = null }) => {
   const Say = pub.Say;
-  // the tree's first post: the post #SupplyOrderForm was born as, whatever it is named today
+  // the tree's first intent: the intent #SupplyOrderForm was born as, whatever it is named today
   async function rootId() {
-    const id = (await born.notesOf(q, [ROOT])).get(ROOT.toLowerCase());
+    const id = (await born.intentsOf(q, [ROOT])).get(ROOT.toLowerCase());
     if (!id) return 0;
-    const [p] = await q(`SELECT id FROM mench.posts WHERE id = $1 AND body IS NOT NULL`, [id]);
+    const [p] = await q(`SELECT id FROM mench.intents WHERE id = $1 AND body IS NOT NULL`, [id]);
     return p ? N(p.id) : 0;
   }
   // the form, read from the ledger (kept for half a minute)
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     const kids = new Map(), met = new Set([String(root)]);
     let front = [String(root)];
     for (let level = 0; front.length && level < 20 && met.size < 400; level++) {
-      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, NEXT]);
+      const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, NEXT]);
       front = [];
       for (const r of rows) {
         const k = String(r.parent), id = String(r.id);
@@ -100,13 +100,13 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
         if (!met.has(id) && met.size < 400) { met.add(id); front.push(id); }
       }
     }
-    const ids = [...met], rows = await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1) AND p.body IS NOT NULL`, [ids]);
+    const ids = [...met], rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1) AND p.body IS NOT NULL`, [ids]);
     const cards = new Map((await present(rows)).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: wordsOf(c) }]));
     const marks = await marksOf(ids), asks = new Map([...marks].map(([id, m]) => [String(id), m.inputs || []]));
     const k = await born.idsOf(q, BORN), want = { genie: N(k.genieactivated) || 0, checkout: N(k.pmscheckoutdate) || 0 }, refs = new Map();
-    const users = Object.values(want).filter(Boolean);
-    if (users.length) for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL AND user_out IS NULL`, [MENTION, ids, users])) {
-      const id = String(r.post_in); if (!refs.has(id)) refs.set(id, new Set()); refs.get(id).add(N(r.user_in));
+    const entities = Object.values(want).filter(Boolean);
+    if (entities.length) for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL AND entity_out IS NULL`, [MENTION, ids, entities])) {
+      const id = String(r.intent_in); if (!refs.has(id)) refs.set(id, new Set()); refs.get(id).add(N(r.entity_in));
     }
     const steps = shapeOf(root, kids, cards, asks, refs, want), byTag = new Map();
     for (const s of steps) { if (s.hashtag) byTag.set(s.hashtag.toLowerCase(), s); for (const o of s.options || []) if (o.hashtag) byTag.set(o.hashtag.toLowerCase(), { kind: 'option', ...o }); }
@@ -127,33 +127,33 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     return out;
   }
 
-  // orders: posts that lead to one of the delivery's answers. `who`: the member's own; `space`: every one limited to it
+  // orders: intents that lead to one of the delivery's answers. `who`: the member's own; `space`: every one limited to it
   async function orders(f, { who = 0, space = 0, listings = [] } = {}) {
     const choice = f.steps.find(s => s.kind === 'choice');
     const opts = new Map(), stepOf = new Map();
     for (const s of f.steps) if (s.hashtag) stepOf.set(s.hashtag.toLowerCase(), s);
     if (choice) for (const o of choice.options) opts.set(o.hashtag.toLowerCase(), o);
-    const optIds = (await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [[...opts.keys()]])).map(r => N(r.id));
+    const optIds = (await q(`SELECT id, hashtag FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [[...opts.keys()]])).map(r => N(r.id));
     if (!optIds.length) return [];
     const rows = await q(`SELECT ${CARD},
-        (SELECT json_agg(json_build_object('u', l.user_in, 'p', l.post_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($5::bigint[]) AND l.user_out IS NULL) AS refs
-      FROM mench.posts p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1) AND p.id <> ALL($6::bigint[])
-        AND EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = p.id AND o.type = $3 AND o.post_out = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)
-        AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $4 AND j.user_out IS NULL AND j.post_out IS NULL))
+        (SELECT json_agg(json_build_object('u', l.entity_in, 'p', l.intent_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($5::bigint[]) AND l.entity_out IS NULL) AS refs
+      FROM mench.intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1) AND p.id <> ALL($6::bigint[])
+        AND EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = $3 AND o.intent_out = ANY($2) AND o.entity_in IS NULL AND o.entity_out IS NULL)
+        AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = $4 AND j.entity_out IS NULL AND j.intent_out IS NULL))
       ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, space, [MENTION, NEXT], f.ids || []]);
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
-    const posts = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
-    const users = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.u))).filter(Boolean))]])).map(r => [N(r.id), r]));
+    const intents = new Map((await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
+    const entities = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.u))).filter(Boolean))]])).map(r => [N(r.id), r]));
     const named = new Map(listings.map(l => [l.h.toLowerCase(), l.t]));
     return rows.filter(r => cards.has(N(r.id))).map(r => {
       const c = cards.get(N(r.id)), refs = r.refs || [];
       let delivery = null, items = 0, lines = 0, place = '';
       for (const x of refs) {
-        if (x.p) { const tag = String(posts.get(N(x.p)) || '').toLowerCase(), o = opts.get(tag), s = stepOf.get(tag);
+        if (x.p) { const tag = String(intents.get(N(x.p)) || '').toLowerCase(), o = opts.get(tag), s = stepOf.get(tag);
           if (o) delivery = { title: o.title, checkout: o.checkout, day: String(x.v || '') };
           else if (s && s.kind === 'number') { const v = N(x.v); if (v > 0) { items += v; lines++; } } }
-        else if (x.u && !place) { const u = users.get(N(x.u)); if (u && named.has(u.handle.toLowerCase())) place = named.get(u.handle.toLowerCase()); }
+        else if (x.u && !place) { const u = entities.get(N(x.u)); if (u && named.has(u.handle.toLowerCase())) place = named.get(u.handle.toLowerCase()); }
       }
       return { hashtag: c.hashtag, title: c.title || '', time: c.time, author: c.author ? { handle: c.author.handle, name: c.author.name } : null, place, delivery, items, lines };
     });
@@ -223,8 +223,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     if (!f) return 0;
     const choice = f.steps.find(s => s.kind === 'choice');
     if (!choice) return 0;
-    const [r] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = $1 AND p.id <> ALL($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.posts t ON t.id = o.post_out
-        WHERE o.post_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT, f.ids || []]);
+    const [r] = await q(`SELECT count(*) AS n FROM mench.intents p WHERE p.body IS NOT NULL AND p.creator = $1 AND p.id <> ALL($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.intents t ON t.id = o.intent_out
+        WHERE o.intent_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.entity_in IS NULL AND o.entity_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT, f.ids || []]);
     return N(r.n);
   }
 

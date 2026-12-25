@@ -31,12 +31,12 @@ module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendE
     const lines = [one ? Sx('SayOneNewAIModelWasAddedToToday7ewr', "One new {AI model} was added to {} today.", site.name) : Sx('SayNewAIModelsWereAddedToToday2z46', "{} new {AI models} were added to {} today.", added.length, site.name),
       [one ? Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY65m1', "The {loop} that checks every day asked each AI company you connected, with your own key, which {models} it offers, and found this one that {} did not list yet.", site.name)
         : Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY3k7z', "The {loop} that checks every day asked each AI company you connected, with your own key, which {models} it offers, and found these that {} did not list yet.", site.name),
-      added.some(a => a.kind === 'chat') ? Sx('SayAModelThatAnswersNotesWasFirstAskedOneShortQ5hij', "{A model} that answers {notes} was first asked one short question with your key, to be sure it writes.") : '',
-      one ? Sx('SayItIsASourceOfItsOwnNowReadyToReferenceInANot6e45', "It is {a source} of its own now, ready to reference in {a note}.") : Sx('SayEachIsASourceOfItsOwnNowReadyToReferenceInAN4fee', "Each is {a source} of its own now, ready to reference in {a note}.")].filter(Boolean).join(' '), ''];
+      added.some(a => a.kind === 'chat') ? Sx('SayAModelThatAnswersIntentsWasFirstAskedOneShor91ae', "{A model} that answers {intents} was first asked one short question with your key, to be sure it writes.") : '',
+      one ? Sx('SayItIsAnEntityOfItsOwnNowReadyToReferenceInAnI6xg8', "It is {an entity} of its own now, ready to reference in {an intent}.") : Sx('SayEachIsAnEntityOfItsOwnNowReadyToReferenceInA8ul3', "Each is {an entity} of its own now, ready to reference in {an intent}.")].filter(Boolean).join(' '), ''];
     for (const r of found.filter(x => x.added.length)) {
       lines.push(r.name + (r.who ? ' (' + r.who + ')' : ''));
       for (const a of r.added) lines.push('- ' + (kinds[a.kind] || kinds.chat)(a.name) + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. ' + Sx('SayItIsFirstOnTheListSoAnswersWithItNow0kvg', "It is first on the list, so @{} answers with it now", r.app)
-        : a.kind === 'chat' ? '. ' + Sx('SayNumberOnTheListOfVersionsStillAnswersWithAnd5ddq', "Number {} on the list of {versions}: @{} still answers with {}, and {a note} that references @{} is answered by it", a.place, r.app, a.lead ? a.lead.name : Sx('SayTheFirst4m3b', "the first"), a.handle) : ''));
+        : a.kind === 'chat' ? '. ' + Sx('SayNumberOnTheListOfVersionsStillAnswersWithAnd9der', "Number {} on the list of {versions}: @{} still answers with {}, and {an intent} that references @{} is answered by it", a.place, r.app, a.lead ? a.lead.name : Sx('SayTheFirst4m3b', "the first"), a.handle) : ''));
       if (r.failed.length) lines.push('- ' + Sx('SayOfferedButNotAddedSinceItDidNotAnswerInWriti065w', "Offered but not added, since it did not answer in writing: {}", r.failed.join(', ')));
       lines.push('');
     }

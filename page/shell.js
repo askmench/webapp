@@ -5,24 +5,24 @@
     const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
     if (was) { asks.delete('team'); asks.delete('project'); asks.set('space', was); history.replaceState(null, '', location.pathname + '?' + asks + location.hash); }
     if (!path) return ['home'];
-    if (path.startsWith('@')) return ['user', path.slice(1)];
+    if (path.startsWith('@')) return ['entity', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
-    if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of a note: with none named, the Apps page asks which
+    if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
     for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
     if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents' old address still leads to it
-    // A post's page and a user's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
-    // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
-    // has nothing to open, so it is the Apps page asking which post.
+    // An intent's page and an entity's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
+    // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
+    // has nothing to open, so it is the Apps page asking which intent.
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', urlOf('spaces') + (second ? '/' + second : '') + location.search + location.hash); return ['spaces', second || '']; }      // the addresses Spaces had before still lead to it
-    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { history.replaceState(null, '', urlOf('context') + (ME ? '/' + encodeURIComponent('@' + ME.handle) : '')); return ['context', ME ? '@' + ME.handle : '']; }      // what those showed is on each source's own Context
+    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { history.replaceState(null, '', urlOf('context') + (ME ? '/' + encodeURIComponent('@' + ME.handle) : '')); return ['context', ME ? '@' + ME.handle : '']; }      // what those showed is on each entity's own Context
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
-    if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['post', second]; appsOpen = 'Post'; return ['apps', '']; }
-    if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['user', second.replace(/^@/, '')] : ME ? ['user', ME.handle] : ['login', ''];
-    return ['post', first];
+    if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['intent', second]; appsOpen = 'Post'; return ['apps', '']; }
+    if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['entity', second.replace(/^@/, '')] : ME ? ['entity', ME.handle] : ['login', ''];
+    return ['intent', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
-  // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
-  // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
+  // Every entry stands for an entity on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
+  // is @stats, leaving is @logout. [the page in this code, the entity on the ledger, an icon of the small free set]
   const NAV = [['explore', 'Search', 'search'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others      // Feed is in Apps only, for now; a member who follows it has it in their menu
   const OUT = ['logout', 'logout', 'arrow-left'];
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
@@ -34,7 +34,7 @@
   const FOLD_KEY = 'mench.fold';
   const folded = () => { const v = stored(FOLD_KEY), was = v === null ? stored('mench.fold.pages') : v; return was === '1'; };      // what was kept for ordinary pages before there was one choice for all is the choice
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
-     choice; choosing in the User Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
+     choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
      The choice is also kept in this browser, so the next visit opens in it before anything loads. */
   const LOOKS = { appearancedevice: '', appearancelight: 'light', appearancedark: 'dark' };
   let lookTry = null;                                                      // a look being tried in the editor, not saved yet
@@ -48,7 +48,7 @@
     lookSet(t); store('mench.theme', t || null);
   }
   document.addEventListener('change', e => { const r = e.target; if (!r.matches || !r.matches('[data-dph="Appearance"] input[data-look]') || !r.checked) return; lookTry = r.dataset.look; lookSet(lookTry); });
-  document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.user; lookOwn(); }, 300); }, true);
+  document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.entity; lookOwn(); }, 300); }, true);
   /* The header font, the body font and the size of the text: a member's choices in their profile, and where they made
      none the site's own, each an option the ledger says how to draw (fonts.js). The server puts the reader's design in
      the page as it sends it; this keeps the page in step when the member signs in or out, when a choice is saved here
@@ -83,11 +83,11 @@
     if (!o || !r.checked) return;
     designTry = { ...(designTry || {}), [o.kind]: o }; designOwn(); });
   document.addEventListener('close', e => { if (!designTry || e.target.id !== 'dlg') return; designTry = null;      // the editor itself, not a question asked over it
-    setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.user; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
+    setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.entity; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
   function tools() {
     let box = document.querySelector('.railtools');
-    if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
-    // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that user's. A list without it has no fold, and the menu stays open
+    if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('memberbtn') || $('intentbtn')).after(box); }
+    // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that entity's. A list without it has no fold, and the menu stays open
     const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
     if (none) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
@@ -148,7 +148,7 @@
   function fold2Fit() { const kind = document.querySelector('.tasks') ? 'tasks' : document.querySelector('.mcols') ? 'messages' : ''; if (kind) fold2Set(kind, fold2(kind), false); }
   let railWas = null; addEventListener('resize', () => { const o = railOpen(); if (o !== railWas) { railWas = o; fold2Fit(); } });
   function chrome(name) {
-    /* The left menu is the ledger's: every entry and every button of it is a user placed under @LeftMenu, in its order,
+    /* The left menu is the ledger's: every entry and every button of it is an entity placed under @LeftMenu, in its order,
        and what the link that places one says decides whose menu it is in (leftmenu.js). So the menu is changed on the
        ledger: its entries, their order, their names and their covers. The page holds no list of its own; NAV is what it
        falls back on only where a ledger has no such list. */
@@ -179,9 +179,9 @@
        the apps they chose, in their order, then their profile. The big button, the fold and the list at the foot stay as
        the ledger has them. An entry keeps what the ledger's own list calls it here. */
     const own = ME && ME.menu && Array.isArray(ME.menu.own) && ME.menu.own.length ? ME.menu.own : null;
-    // a pinned user is its picture and name, a pinned post its hashtag (the picture of the AI app it references, where it
+    // a pinned entity is its picture and name, a pinned intent its hashtag (the picture of the AI app it references, where it
     // references one), and one that an app opens the picture of that app; each stands in the menu where it was put, among the apps
-    const pinned = o => [o.href, '', o.pin === 'user' ? 'user' : 'hashtag', o.pin === 'post' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'user' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
+    const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     if (own) {
       menu = own.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
       all = [...menu, ...(mine ? [mine] : [])];
@@ -190,7 +190,7 @@
       // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
       const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
       // An app the site follows is in its menu whether or not the ledger's list names it (Talk To Genie's own menu is made
-      // by links from its user to the apps): after the list's entries, before the profile
+      // by links from its entity to the apps): after the list's entries, before the profile
       const extra = sites.filter(a => !hide.has(a.born) && !listed.some(e => e.born === a.born)).map(a => entry({ ...a, key: '', says: {} }));
       menu = [...listed.filter(e => plain(e) && shown(e)).map(entry), ...extra];
       // the member's own profile stands where the ledger places it among the entries
@@ -239,7 +239,7 @@
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
     const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
-    /* The bar at the foot of a phone is the left menu. First, and always there, the button that writes a post, "in a
+    /* The bar at the foot of a phone is the left menu. First, and always there, the button that writes an intent, "in a
        very clear plus way that's different from the menu"; then the member's own profile, always there too; then every
        entry of the menu in its order, in a strip that moves sideways: "the top 5 are shown. The 6th one needs to be kind
        of half shown to indicate that there is more". A visitor has the button that signs in where the plus is. Last in
@@ -263,18 +263,18 @@
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
-    $('postbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
-    $('postbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
-    $('postbtn').setAttribute('aria-label', bigName);
-    $('postbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
-    $('postbtn').hidden = (!ME && name === 'login') || (ledgers && !big);      // a ledger that lists the menu and no button has none
+    $('intentbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
+    $('intentbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('intentbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
+    $('intentbtn').setAttribute('aria-label', bigName);
+    $('intentbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
+    $('intentbtn').hidden = (!ME && name === 'login') || (ledgers && !big);      // a ledger that lists the menu and no button has none
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
-    let ub = $('userbtn');                                   // the second button: a new user, in a window
-    // The New User button is every signed-in member's. An app the ledger places under a superpower is its holders' alone.
-    const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewSource');
+    let ub = $('memberbtn');                                   // the second button: a new entity, in a window
+    // The New Entity button is every signed-in member's. An app the ledger places under a superpower is its holders' alone.
+    const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewEntity');
     const makes = !!ME && (!second || !second.gated || !!ME.ideation);
-    if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
-    if (ub) { ub.hidden = !makes || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
+    if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'memberbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newentity', ''); $('intentbtn').after(ub); }
+    if (ub) { ub.hidden = !makes || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewEntity', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)

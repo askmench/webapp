@@ -1,5 +1,5 @@
-  /* Loops: the posts that run again and again. A member's own loops (every loop, for an administrator), each with when
-     it runs, when next, who it asks, and the log of its last runs. A new loop is a post like any other, begun here
+  /* Loops: the intents that run again and again. A member's own loops (every loop, for an administrator), each with when
+     it runs, when next, who it asks, and the log of its last runs. A new loop is an intent like any other, begun here
      with its @Loops line in place. */
   // The views of a loop: every run leaves one. A blank one found nothing to add or change; one with words says what was
   // added or changed, or why the run was not done. They are filtered by which of those they are.
@@ -38,7 +38,7 @@
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); if (route()[0] === 'loops') render();
   });
-  // a loop is edited as any post of its writer's: in the composer, and the list is drawn again when it is saved
+  // a loop is edited as any intent of its writer's: in the composer, and the list is drawn again when it is saved
   document.addEventListener('click', e => { const b = e.target.closest('[data-loopedit]'); if (!b) return; e.preventDefault(); if (!b.closest('.lpm')) loopWide.add(b.dataset.loopedit.toLowerCase()); composer({ edit: b.dataset.loopedit }); });
   // How often a loop runs, said shortly and in the reader's own clock: "Daily 5:00 pm", "Hourly :34", "Mondays 5:01 pm",
   // "Every 15 min". The ledger keeps the schedule in UTC; the day and the hour here are moved to where the reader is, so a
@@ -59,10 +59,10 @@
     return l.cron;
   };
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  // the filters of a loop's views: the users under @LoopViewKinds, in their followers' order, by their own names
+  // the filters of a loop's views: the entities under @LoopViewKinds, in their followers' order, by their own names
   const LOOP_KIND_LIST = [['', () => W('LoopViewsAll') || Tx('SayAll', "All"), 'LoopViewsAll'], ['said', () => W('LoopViewsSaid') || Tx('SaySaidSomething', "Said something"), 'LoopViewsSaid'], ['found', () => W('LoopViewsFound') || Tx('SayAddedOrChanged', "Added or changed"), 'LoopViewsFound'], ['trouble', () => W('LoopViewsTrouble') || Tx('SayNotDone', "Not done"), 'LoopViewsTrouble'], ['none', () => W('LoopViewsNone') || Tx('SayNothingNew', "Nothing new"), 'LoopViewsNone']];
   const LOOP_KINDS = { find: f => LOOP_KIND_LIST.find(f), map: f => inOrder('LoopViewKinds', LOOP_KIND_LIST, x => x[2]).map(f) };
-  // how a run stands, by the name of the source its view names (apps/3904406.js); what was found is said by its own words
+  // how a run stands, by the name of the entity its view names (apps/3904406.js); what was found is said by its own words
   const loopStands = v => v.state === 'open' ? W('LoopViewsUnderWay') : v.cut ? W('LoopViewsCutOff') : v.state === 'trouble' ? W('LoopViewsTrouble') : '';
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(loopStands(v) || (LOOP_KINDS.find(k => k[0] === v.state) || LOOP_KIND_LIST[0])[1]()) + '"></span>'
@@ -114,7 +114,7 @@
   });
   document.addEventListener('click', async e => {
     const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
-    if (fresh) {                                             // a new loop: a new post with its line in place, the caret above it
+    if (fresh) {                                             // a new loop: a new intent with its line in place, the caret above it
       e.preventDefault();
       draft = BLANK(); await composer();
       const ta = $('ta'); if (!ta) return;
@@ -150,8 +150,8 @@
       // Two lines: the whole title across the row; under it, in gray, the agent the loop references, when it last ran (an arrow
       // back) and when it runs next (an arrow on). How often it runs is in the opened loop.
       const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
-      // its writer edits it, as any post of theirs; an administrator may too. On the gray line too, after when it runs next:
-      // Edit opens the post in the writing window
+      // its writer edits it, as any intent of theirs; an administrator may too. On the gray line too, after when it runs next:
+      // Edit opens the intent in the writing window
       const edit = !l.limited && (l.mine || ME.admin);
       const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
           + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
@@ -175,7 +175,7 @@
         + (l.ok ? '<button type="button" class="btn small line" data-looprun="' + tag + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' : '')
         + (l.ok ? l.paused ? '<button type="button" class="btn small line" data-loopgo="' + tag + '">' + pic('ResumeLoop', 'play') + '<span>' + esc(W('ResumeLoop')) + '</span></button>'
             : '<button type="button" class="btn small line" data-looppause="' + tag + '">' + pic('PauseLoop', 'pause') + '<span>' + esc(W('PauseLoop')) + '</span></button>' : '')
-        + '<a class="btn small line" href="/' + tag + '">' + Hx('SayOpenTheNoteAndItsAnswers', "Open the {note} and its answers") + '</a></div></div>';
+        + '<a class="btn small line" href="/' + tag + '">' + Hx('SayOpenItAndItsAnswers', "Open it and its answers") + '</a></div></div>';
       return '<article class="loop' + (open ? ' open' : '') + (l.ok ? '' : ' bad') + (l.paused ? ' paused' : '') + '" data-loop="' + tag + '">' + line + details + '</article>';
     };
     return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
@@ -184,5 +184,5 @@
       + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 {loop}") : Hx('SayLoops0o5x', "{} {loops}", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
           + '</div>'
           + '<div class="lps0">' + r.loops.map(one).join('') + '</div>'
-        : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneANoteWithALineSuchAsAndTheAIModelsTo45or', "Start one: {a note} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
+        : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
   };

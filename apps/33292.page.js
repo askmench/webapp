@@ -1,6 +1,6 @@
   /* ---------- the ledger in numbers ----------
      Laid out as the ledger lays it out. @stats lists its parts, each part lists what it holds, and every name, icon and
-     description on the page is that user's own on the ledger. Nothing here is named by this code. */
+     description on the page is that entity's own on the ledger. Nothing here is named by this code. */
   const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
@@ -43,7 +43,7 @@
     if (to) { e.preventDefault(); const el = $(to.dataset.stjump); if (!el) return; for (let d = el; d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
       el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.classList.remove('lit'); void el.offsetWidth; el.classList.add('lit'); }
   });
-  // Opening one of the kinds (users, posts, follows, views, mentions, ideas) opens everything under it, down to the last
+  // Opening one of the kinds (entities, intents, follows, views, mentions, ideas) opens everything under it, down to the last
   // type, each level set in from the one above with its own count and share. Closing it closes only that one.
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('.stats details.kind') && d.open) d.querySelectorAll('details').forEach(x => { x.open = true; }); }, true);
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),

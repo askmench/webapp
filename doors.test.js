@@ -40,19 +40,19 @@ const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt('
   assert.deepStrictEqual([await says('a/b', null), await says('a/b', who.key), await says('a/b', who.member)], ['200 sign in', '200 sign in', '404 Not found'], 'read on the site alone');
   assert.deepStrictEqual([await says('m', null), await says('m', who.key), await says('k', null), await says('k', who.key)], ['200 sign in', '404 No such address', '401 Sign in first', '200 1']);
 
-  // a text asked for by a name its source or note had before is at the name it has now
+  // a text asked for by a name its entity or intent had before is at the name it has now
   const were = { '@teams': 'Spaces', '#putpeopleinteams': 'PutPeopleInSpaces' }, textNow = new Function('formerly', at('const textNow = ', '\n') + '\nreturn textNow;')(async (sign, name) => were[sign + name.toLowerCase()] || null);
   assert.deepStrictEqual(await Promise.all(['/@Teams.md', '/PutPeopleInTeams.md', '/about.md', '/@Teams', '/api/teams.md'].map(textNow)), ['/@Spaces.md', '/PutPeopleInSpaces.md', '', '', '']);
 
   // every address the page asks for, or writes to, is there to answer
   const page = require('./pageparts').code(), lost = new Set(), elsewhere = /^(pulse$|media|mydata\/file|export\.(json|md)|ext\/|site$|v1\b)/, known = (table, path) => table.has(path) || table.has(path.split('/')[0]);
-  for (const [, verb, path] of page.matchAll(/\b(get|peekAt|fetch|post|ask)\(\s*'\/api\/([a-z0-9/.]+)/g)) if (!elsewhere.test(path)) { const p = path.replace(/\/$/, ''); if (!(verb === 'post' ? known(all, p) : known(reads, p) || known(all, p))) lost.add(verb + ' ' + p); }
+  for (const [, verb, path] of page.matchAll(/\b(get|peekAt|fetch|intent|ask)\(\s*'\/api\/([a-z0-9/.]+)/g)) if (!elsewhere.test(path)) { const p = path.replace(/\/$/, ''); if (!(verb === 'intent' ? known(all, p) : known(reads, p) || known(all, p))) lost.add(verb + ' ' + p); }
   assert.deepStrictEqual([...lost], [], 'the page asks for an address that nothing answers');
 
-  // every source the page names, by the handle it was born with, is sent to it: among WORDS, or as a menu. One that is not shows that
+  // every entity the page names, by the handle it was born with, is sent to it: among WORDS, or as a menu. One that is not shows that
   // handle for a name, and an app of it is not found at the handle it wears today
   const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function(at('const WORDS = {', '\n// The fields of a chain') + '\nreturn WORDS;')()), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
   const named = [...page.matchAll(/\b(?:H|W|pic|word)\('([A-Za-z][A-Za-z0-9]*)'/g), ...['APP_VIEWS', 'PAGE_APPS', 'RULE'].flatMap(t => [...new RegExp('const ' + t + ' = \\{([^}]*)\\}').exec(page)[1].matchAll(/: '([A-Za-z0-9]+)'/g)])].map(m => m[1]);
-  assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names a source the server does not send: add it to WORDS, server.js');
+  assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names an entity the server does not send: add it to WORDS, server.js');
   console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

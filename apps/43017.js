@@ -15,7 +15,7 @@
 'use strict';
 const lanes = require('../lanes');
 const crypto = require('crypto');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -102,7 +102,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         if (rows.length < size || (answer && answer.pagination && answer.pagination.hasMore === false)) return;
       }
     }
-    // Every page of a list that pages by cursor (conversations, and the posts of one).
+    // Every page of a list that pages by cursor (conversations, and the intents of one).
     async function* cursor(path, query = {}, { size = 100, list, most = Infinity } = {}) {
       for (let after = '', n = 0; n < most; n++) {
         const answer = await get(path, { ...query, limit: size || undefined, cursorAfter: after || undefined }), data = (answer && answer.data) || {}, rows = list(data) || [];      // size 0: a list that names no page size is asked without one
@@ -333,7 +333,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       links: { Listings: ids(r.listingId, st.listingId, pick(r, 'listing', '_id'), r.unitId, r.unitTypeId, r.lastStayListingId, ...list(r.stay).flatMap(x => x && typeof x === 'object' ? [x.listingId, x.unitId, x.unitTypeId] : []), pick(r, 'listing', 'mtl', 'p')),
         Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
   }
-  /* ---------- what is brought in as a post: a saved reply, a guest's review, a conversation ---------- */
+  /* ---------- what is brought in as an intent: a saved reply, a guest's review, a conversation ---------- */
   const text = v => typeof v === 'string' && v.trim() ? v : undefined;
   // Words that came as a web page (an email's body): its line breaks kept, its tags dropped.
   const plain = v => { let t = typeof v === 'string' ? v : ''; if (/<[a-z!\/][^>]*>/i.test(t)) t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '')
@@ -373,7 +373,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const outOf = sc || [overall, ...marks.map(k => fields[k])].some(n => n > 5) ? 10 : 5, ten = n => n === undefined ? undefined : Math.round(Math.min(10, Math.max(0, n * 10 / outOf)) * 10) / 10;
     for (const k of marks) fields[k] = ten(fields[k]);
     const rating = ten(overall), at = when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), guest = first(v.guestId, idOf(v.guest));
-    // A review is a thread: what the guest wrote, in the guest's name, and then the host's answer, each a post of its own.
+    // A review is a thread: what the guest wrote, in the guest's name, and then the host's answer, each an intent of its own.
     const said$ = who => '[' + [String(at || '').slice(0, 16).replace('T', ' ') + (at ? ' UTC' : ''), who, ch ? Sx('SayReview3h3e', "{} {review}", ch) : Sx('SayReview', "{Review}")].filter(Boolean).join(' · ') + ']', scored = rating === undefined ? '' : Sx('SayOutOf101kvl', "{} out of 10", rating);
     const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$(Sx('SayGuest', "{Guest}")) + '\n' + (lines.join('\n\n') || scored || Sx('SayNoWords4xjg', "(no words)")) },
       ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$(Sx('SayHost', "Host")) + '\n' + plain(answer) }] : [])];
@@ -387,7 +387,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
   const VIA = { airbnb2: () => Sx('SayAirbnb', "{Airbnb}"), airbnb: () => Sx('SayAirbnb', "{Airbnb}"), bookingcom: () => Sx('SayBookingCom9yax', "{Booking.com}"), homeaway2: () => Sx('SayVrbo', "{Vrbo}"), homeaway: () => Sx('SayVrbo', "{Vrbo}"), email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}"), note: () => '', log: () => '' };
-  // A conversation is a thread: each message a post of its own, in the name of whoever sent it. A message from the
+  // A conversation is a thread: each message an intent of its own, in the name of whoever sent it. A message from the
   // guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by itself (a
   // scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
   function conversation(cv) {
@@ -396,7 +396,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const msgs = list(cv.posts).filter(m => m && typeof m === 'object').sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const one = m => {
       const via = String(pick(m, 'module', 'type') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), by = String(m.sentBy || pick(m, 'from', 'type') || '').toLowerCase(), who = text(pick(m, 'from', 'fullName'));
-      const guests = first(who, text(g.fullName)), said = via === 'note' ? (who ? Sx('SayNoteBy6zj0', "{Note} by {}", who) : Sx('SayNote', "{Note}")) : via === 'log' || by === 'log' ? Sx('SayLog', "Log") : by === 'guest' ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
+      const guests = first(who, text(g.fullName)), said = via === 'note' ? (who ? Sx('SayIntentBy6fib', "{Intent} by {}", who) : Sx('SayIntent', "{Intent}")) : via === 'log' || by === 'log' ? Sx('SayLog', "Log") : by === 'guest' ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
         : by === 'host' || by === 'user' ? (who ? Sx('SayHost390a', "Host, {}", who) : Sx('SayHost', "Host")) : who || title(by) || Sx('SayMessage', "{Message}");
       const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
       const own = m.isAutomatic === true || via === 'log' || by === 'log', side = via === 'note' || via === 'log' || by === 'log' ? 'note' : by === 'guest' ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
@@ -438,12 +438,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       return { id: first(d._id, d.id), at: d.createdAt || '', way };
     },
     // The record of that one message, as the import reads a conversation: it is added to the thread the ledger holds, in
-    // the name of the member who sent it. `to`: whom it went to, as a user on the ledger.
-    said(id, sent, { text: words, who, user, to }) {
+    // the name of the member who sent it. `to`: whom it went to, as an entity on the ledger.
+    said(id, sent, { text: words, who, entity, to }) {
       const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[wayOf(sent.way.channel)] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
       rec.title = ''; delete rec.stamp;                         // (no word of Guesty's list: the next look reads the conversation whole again)
       rec.options = {}; rec.links = {};
-      for (const m of rec.msgs) { m.from = user ? { user } : null; m.to = to ? [{ user: to }] : []; }
+      for (const m of rec.msgs) { m.from = entity ? { entity } : null; m.to = to ? [{ entity: to }] : []; }
       return rec;
     },
   };
@@ -748,7 +748,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
   };
 
-  // [the kind, as the user that stands for it was born on the ledger; how it is counted, read whole, and shaped]. In the order a preview reads them.
+  // [the kind, as the entity that stands for it was born on the ledger; how it is counted, read whole, and shaped]. In the order a preview reads them.
   const kinds = [
     { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf },
     { born: 'Listings', read: async c => {
@@ -795,7 +795,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = Sx('SayWithoutWhatEachReservationIsWorthThisAccount8slb', "Without what each {reservation} is worth: this account is not given that list"); }
       return n;
     }, pull: allReservations, shape: reservation },
-    // a preview reads the messages of a few conversations too, so it can say about how many posts their words come to
+    // a preview reads the messages of a few conversations too, so it can say about how many intents their words come to
     { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [], weigh = [];
       for (const cv of rows.slice(0, 6)) { try { weigh.push({ ...cv, posts: await messagesOf(c, cv._id) }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; } }
       return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: [...weigh, ...rows.slice(weigh.length)], weigh: weigh.length ? weigh : undefined,

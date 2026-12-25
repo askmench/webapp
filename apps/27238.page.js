@@ -5,7 +5,7 @@
   async function loginAsAsk(handle) {
     if (!handle) return;
     if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "{Login As}"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI1p6b', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me in the bar at the top of the page.", handle)))) return;
-    const r = await post('/api/loginas', { user: handle, confirmed: true }).catch(() => null);
+    const r = await post('/api/loginas', { entity: handle, confirmed: true }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     location.href = '/';                                     // the whole page again, as them
   }

@@ -1,8 +1,8 @@
-  /* Supply Orders (apps/7703601.js): the form #SupplyOrderForm, as the ledger holds it, drawn as one page. Its first post's
+  /* Supply Orders (apps/7703601.js): the form #SupplyOrderForm, as the ledger holds it, drawn as one page. Its first intent's
      words at the top; then each step in the tree's order, drawn by what it asks: the property (found by typing its nickname,
      title or address among the listings Genie is on for), the delivery (one of its answers; the one that waits for the next
      checkout says the day, read from the property's reservations), a number for each item, the custom order written in, and
-     the words of any other post as a heading on the way. Sent, it is one post as the member. Under it, the member's own
+     the words of any other intent as a heading on the way. Sent, it is one intent as the member. Under it, the member's own
      orders and, for whoever runs the space, every order placed in it. */
   const spo = { space: '', listing: null, delivery: '', qty: {}, custom: '', busy: false, data: null, hot: -1 };
   views.supplyorders = async () => {
@@ -33,7 +33,7 @@
         + '<p class="exchosen" id="spochosen"' + (spo.listing ? '' : ' hidden') + '>' + (spo.listing ? spoChosen(spo.listing) : '') + '</p></div>');
       else if (s.kind === 'choice') out.push('<fieldset class="spof spowhen"><legend>' + esc(s.title) + '</legend>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '')
         + '<div class="spoopts" id="spoopts">' + spoOptions(s, r) + '</div></fieldset>');
-      else if (s.kind === 'note') out.push('<div class="spohead"><h3>' + esc(s.title) + '</h3>' + (s.text ? '<small>' + spoText(s.text) + '</small>' : '') + '</div>');
+      else if (s.kind === 'intent') out.push('<div class="spohead"><h3>' + esc(s.title) + '</h3>' + (s.text ? '<small>' + spoText(s.text) + '</small>' : '') + '</div>');
       else if (s.kind === 'number') {
         const v = spo.qty[s.hashtag] || '';
         out.push('\u0001<div class="spoitem' + (Number(v) > 0 ? ' on' : '') + '"><span class="sponame"><b>' + esc(s.title) + '</b>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '') + '</span>'

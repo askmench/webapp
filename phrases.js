@@ -1,12 +1,12 @@
 // @ts-check
-// Phrases as a note on the ledger says them, made into a pattern: what a title opens with (naming.js), what another service
+// Phrases as an intent on the ledger says them, made into a pattern: what a title opens with (naming.js), what another service
 // calls a thing (theirwords.js). What Mench is, in full: https://mench.com/about
 'use strict';
-/* A line of such a note is phrases with a comma between them. In a phrase
+/* A line of such an intent is phrases with a comma between them. In a phrase
      a/b     is either word          [a]   is a word that may be missing
      ab*     begins a word           ...   is a few words of any kind
    Between two words stands a space or any mark, an underscore too; capitals, accents and the seam of a joined word (notListed)
-   make no difference. So whoever changes the note thinks of words, and never of a pattern. */
+   make no difference. So whoever changes the intent thinks of words, and never of a pattern. */
 const GAP = "[^\\p{L}\\p{N}'*]+", END = "[\\p{L}\\p{N}']*";
 /** @param {string} t */ const plain = t => String(t ?? '').normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[‘’]/g, "'");
 /** a text as the patterns read it @param {string} t */

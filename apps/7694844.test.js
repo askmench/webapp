@@ -5,13 +5,13 @@ const S = require('./7694844'), O = require('./7694844.outside');
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
-test('a post\'s words as they are copied: no accounting, and no line that only references', () => {
+test('an intent\'s words as they are copied: no accounting, and no line that only references', () => {
   const answer = 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.\n+#FerryPlan\n@Shervin asked, with their own key\n@AIInput 2000\n#Idea1';
   assert.strictEqual(S.shownWords(answer), 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.', 'a sentence that begins with a name is words; the lines at the foot are not');
-  assert.strictEqual(S.shownWords('My note\n;@Shervin\n\n\n\nAsk about the cabin.\n+#FerryPlan'), 'My note\n\nAsk about the cabin.', 'whom a post is limited to and what it replies to are not its words');
+  assert.strictEqual(S.shownWords('My intent\n;@Shervin\n\n\n\nAsk about the cabin.\n+#FerryPlan'), 'My intent\n\nAsk about the cabin.', 'whom an intent is limited to and what it replies to are not its words');
   assert.strictEqual(S.shownWords(''), '');
 });
-test('the copy as a post: limits right under its name, the app, the open context it leads to, each part under who wrote it', () => {
+test('the copy as an intent: limits right under its name, the app, the open context it leads to, each part under who wrote it', () => {
   const t = S.copyText({ title: 'Ferry @plan', limits: [7, 9], app: 12, leads: [101], parts: [{ name: 'Shervin', words: 'Ask @Sam about #Rules.' }, { name: 'GPT 6.2', words: 'Book it.' }], said: 'Shared with Share Results.' }).split('\n');
   assert.deepStrictEqual(t.slice(1, 6), [';@7', ';@9', '@12', '#101', '']);
   assert.ok(!/[@#](?=[A-Za-z0-9])/.test([t[0], ...t.slice(6)].join('\n')), 'no sign in the copied words references anything');
@@ -20,11 +20,11 @@ test('the copy as a post: limits right under its name, the app, the open context
 });
 test('what fits one copy, and a share\'s value read back', () => {
   const parts = Array.from({ length: 10 }, (v, i) => ({ name: 'N' + i, words: 'x'.repeat(4000) })), fit = S.fitting(parts);
-  assert.strictEqual(fit.kept.length, 4); assert.strictEqual(fit.over, 6); assert.deepStrictEqual(fit.kept.map(p => p.name), ['N0', 'N1', 'N2', 'N3'], 'the first posts, in their order');
+  assert.strictEqual(fit.kept.length, 4); assert.strictEqual(fit.over, 6); assert.deepStrictEqual(fit.kept.map(p => p.name), ['N0', 'N1', 'N2', 'N3'], 'the first intents, in their order');
   for (const to of S.AUDIENCES) for (const c of [true, false]) assert.deepStrictEqual(S.valueRead(S.valueOf(to, c)), { to, context: c });
   assert.strictEqual(S.valueRead('k:12:3'), null); assert.strictEqual(S.valueRead('anyone'), null);
 });
-test('the photos a note shows go with its words: one alone on its line, one with words beside it, one named in a sentence', () => {
+test('the photos an intent shows go with its words: one alone on its line, one with words beside it, one named in a sentence', () => {
   const files = new Map([['dock1', { id: 41 }], ['lot2', { id: 42 }], ['sign3', { id: 43 }]]);
   const w = S.shownWith('The dock\n@Dock1\nPark here.\n@Lot2 The lot at the back\nSee @Sign3 there.\n+#FerryPlan\n@AIInput 2000', files).split('\n');
   assert.deepStrictEqual(w.map(l => (O.MARK.exec(l) || [])[1] || l), ['The dock', '41', 'Park here.', '42', 'See @Sign3 there.', '43'], 'the lines at the foot are gone, the photos stay');
@@ -35,7 +35,7 @@ test('the photos a note shows go with its words: one alone on its line, one with
   assert.ok(!/@(?=[A-Za-z])/.test(t.slice(4).join('\n')));
 });
 test('a text laid out: who wrote what, headings, lists in lists, a table, code, and the marks of a line', () => {
-  const b = O.blocksOf('Ann:\n# Plan\nTake the *early* one,\nsee https://a.example/x.\n\n1. Book\n2. Pay\n   - card\n   - cash\n\n| A | B |\n|---|---|\n| 1 | **2** |\n\n```\na < b\n```\nNote:\nnot a name', new Set(['Ann:']));
+  const b = O.blocksOf('Ann:\n# Plan\nTake the *early* one,\nsee https://a.example/x.\n\n1. Book\n2. Pay\n   - card\n   - cash\n\n| A | B |\n|---|---|\n| 1 | **2** |\n\n```\na < b\n```\nIntent:\nnot a name', new Set(['Ann:']));
   assert.deepStrictEqual(b.map(x => x.kind), ['who', 'heading', 'text', 'list', 'table', 'code', 'text']);
   assert.deepStrictEqual(b[3].items.map(x => [x.deep, x.by, x.lines[0]]), [[0, true, 'Book'], [0, true, 'Pay'], [1, false, 'card'], [1, false, 'cash']]);
   assert.deepStrictEqual(O.runsOf('see https://a.example/x. or [this](https://b.example/?a=1&b=2), **now**'), [{ text: 'see ' }, { text: 'https://a.example/x', href: 'https://a.example/x' }, { text: '. or ' }, { text: 'this', href: 'https://b.example/?a=1&b=2' }, { text: ', ' }, { text: 'now', bold: true }]);
@@ -60,24 +60,24 @@ test('as a Word file: a whole .zip of whole XML, a photo in its place and a vide
 });
 test('a link: its address cannot be guessed, opens one copy while it stands, and is written nowhere', async () => {
   const sign = async t => require('crypto').createHmac('sha256', 'k').update(t).digest('base64url'), links = new Map([[7001, { id: 99, hashtag: 'Copy', body: 'b', creator: 5, version: 99, name: 'Ann', time: new Date() }]]), asked = [];
-  const o = O({ sign, type: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && a[1] === 15 ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, post_out: 99 })); } });
-  const t = await o.tokenOf(7001); assert.ok(O.TOKEN.test(t) && t.startsWith((7001).toString(36) + '-')); assert.strictEqual((await o.open(t)).post.hashtag, 'Copy'); assert.strictEqual((await o.standing({ id: 5 }, [99])).get(99).token, t);
+  const o = O({ sign, type: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && a[1] === 15 ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
+  const t = await o.tokenOf(7001); assert.ok(O.TOKEN.test(t) && t.startsWith((7001).toString(36) + '-')); assert.strictEqual((await o.open(t)).intent.hashtag, 'Copy'); assert.strictEqual((await o.standing({ id: 5 }, [99])).get(99).token, t);
   asked.length = 0; for (const bad of [t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'), (7002).toString(36) + t.slice(t.indexOf('-')), '0' + t, t.slice(0, -2), '', null, '7001']) assert.strictEqual(await o.open(bad), null, String(bad));
   assert.strictEqual(asked.length, 0, 'a wrong address never reaches the ledger'); links.clear(); assert.strictEqual(await o.open(t), null, 'taken back, it opens nothing');
 });
-test('what is copied: the member\'s own posts, the answers written for them and what is open; never what somebody else wrote for a few, and never context with a limit on it', async () => {
+test('what is copied: the member\'s own intents, the answers written for them and what is open; never what somebody else wrote for a few, and never context with a limit on it', async () => {
   class Say extends Error {}
-  // 1 his open question, 2 an AI's answer for him (limited to him), 3 her open reply, 4 her message for him alone, 5 his own note for himself; 20 open context, 21 context of his with a limit
-  const posts = [[1, 'Q', 'Ferry plan\nWhich sailing?', 5, 'Ann'], [2, 'A', 'Answer\nThe 9 am.\n@AIInput 9', 50, 'GPT'], [3, 'R', 'It has room', 6, 'Bea'], [4, 'M', 'Between us', 6, 'Bea'], [5, 'N', 'My note', 5, 'Ann']].map(([id, hashtag, body, creator, name]) => ({ id, hashtag, body, creator, name }));
+  // 1 his open question, 2 an AI's answer for him (limited to him), 3 her open reply, 4 her message for him alone, 5 his own intent for himself; 20 open context, 21 context of his with a limit
+  const intents = [[1, 'Q', 'Ferry plan\nWhich sailing?', 5, 'Ann'], [2, 'A', 'Answer\nThe 9 am.\n@AIInput 9', 50, 'GPT'], [3, 'R', 'It has room', 6, 'Bea'], [4, 'M', 'Between us', 6, 'Bea'], [5, 'N', 'My intent', 5, 'Ann']].map(([id, hashtag, body, creator, name]) => ({ id, hashtag, body, creator, name }));
   const limits = { 2: [5], 4: [5], 5: [5], 21: [5] }, written = [];
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'shareresults', id: 12 }, { born: 'sharedcopy', id: 13 }, { born: 'aitold', id: 14 }].filter(u => args[0].includes(u.born));
-    if (/SELECT id FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return posts.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT id FROM mench\.intents WHERE lower\(hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }, { x: 3 }, { x: 4 }, { x: 5 }] : [];
-    if (/FROM mench\.posts b JOIN mench\.users u/.test(sql)) return posts.filter(p => args[0].includes(p.id));
-    if (/SELECT post_in, user_in FROM mench\.links/.test(sql)) return args[0].flatMap(id => (limits[id] || []).map(u => ({ post_in: id, user_in: u })));
-    if (/SELECT DISTINCT l\.post_out FROM mench\.links l WHERE l\.type = \$1/.test(sql)) return args[2].includes(2) ? [{ post_out: 20 }, { post_out: 21 }] : [];
-    if (/FROM mench\.users WHERE lower\(handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
+    if (/FROM mench\.intents b JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
+    if (/SELECT intent_in, entity_in FROM mench\.links/.test(sql)) return args[0].flatMap(id => (limits[id] || []).map(u => ({ intent_in: id, entity_in: u })));
+    if (/SELECT DISTINCT l\.intent_out FROM mench\.links l WHERE l\.type = \$1/.test(sql)) return args[2].includes(2) ? [{ intent_out: 20 }, { intent_out: 21 }] : [];
+    if (/FROM mench\.entities WHERE lower\(handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
     return [];
   };
   const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };
@@ -85,20 +85,20 @@ test('what is copied: the member\'s own posts, the answers written for them and 
   const pool = { connect: async () => ({ query: async (sql, args) => { if (/mench\.append/.test(sql)) written.push(args); return { rows: [] }; }, release() {} }) };
   const k = S({ pool, q, pub, manage: null, ai, spaces: async () => [{ id: 30, handle: 'Lodge', name: 'The Lodge' }], LIMITS: [27984] }), me = { id: 5 }, site = { id: 1 };
   const seen = await k.act(site, me, { do: 'read', from: '#A', scope: 'chat', context: true, to: { kind: 'people', people: '@bea' } });
-  assert.deepStrictEqual([seen.posts, seen.closed, seen.open, seen.held, seen.wider, seen.to.said], [4, 1, 1, 1, true, 'Bea']);
+  assert.deepStrictEqual([seen.intents, seen.closed, seen.open, seen.held, seen.wider, seen.to.said], [4, 1, 1, 1, true, 'Bea']);
   assert.ok(!/Between us/.test(seen.sample) && !/AIInput/.test(seen.sample) && written.length === 0, 'looking writes nothing');
   const asked = await k.act(site, me, { do: 'share', from: '#A', scope: 'chat', context: true, to: { kind: 'people', people: '@bea' } });
   assert.ok(!asked.ok && asked.ask && written.length === 0, 'making what only he could read readable by somebody else is asked once more');
   const done = await k.act(site, me, { do: 'share', from: '#A', scope: 'chat', context: true, to: { kind: 'people', people: '@bea' }, confirmed: true });
-  assert.ok(done.ok && done.post === 'Copy'); const text = written[0].split('\n');
-  assert.deepStrictEqual(text.slice(0, 5), ['Ferry plan', ';@6', '@12', '#20', ''], 'limited to her, leading to the open context post and not to the one with a limit');
-  assert.ok(written[0].includes('Which sailing?') && written[0].includes('The 9 am.') && written[0].includes('It has room') && written[0].includes('My note') && !written[0].includes('Between us') && !written[0].includes('#21'));
+  assert.ok(done.ok && done.intent === 'Copy'); const text = written[0].split('\n');
+  assert.deepStrictEqual(text.slice(0, 5), ['Ferry plan', ';@6', '@12', '#20', ''], 'limited to her, leading to the open context intent and not to the one with a limit');
+  assert.ok(written[0].includes('Which sailing?') && written[0].includes('The 9 am.') && written[0].includes('It has room') && written[0].includes('My intent') && !written[0].includes('Between us') && !written[0].includes('#21'));
   assert.deepStrictEqual(written[1].slice(1), [5, 13, 5, 99, 1, 'people:c'], 'the member is linked to the copy, with what it was made from and whom it was shared with');
-  await assert.rejects(k.act(site, me, { do: 'read', from: '#M', scope: 'post', to: { kind: 'everyone' } }), Say, 'a message written for him alone is not his to share');
-  const open = await k.act(site, me, { do: 'read', from: '#R', scope: 'post', to: { kind: 'everyone' } }); assert.ok(open.ok && !open.wider, 'what is open already widens nothing');
-  const own = await k.act(site, me, { do: 'read', from: '#N', scope: 'post', to: { kind: 'me' } }); assert.ok(own.ok && !own.wider, 'a copy only he reads widens nothing');
-  const byLink = await k.act(site, me, { do: 'read', from: '#N', scope: 'post', to: { kind: 'link' } }); assert.ok(byLink.ok && byLink.wider, 'a link opens what only he could read: asked once more');
-  await assert.rejects(k.act(site, me, { do: 'link', post: '#Q', on: true }), Say, 'a link is made to a copy he shared, and to nothing else'); await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'link', post: '#Q', on: true }), Say, 'never through a key');
+  await assert.rejects(k.act(site, me, { do: 'read', from: '#M', scope: 'intent', to: { kind: 'everyone' } }), Say, 'a message written for him alone is not his to share');
+  const open = await k.act(site, me, { do: 'read', from: '#R', scope: 'intent', to: { kind: 'everyone' } }); assert.ok(open.ok && !open.wider, 'what is open already widens nothing');
+  const own = await k.act(site, me, { do: 'read', from: '#N', scope: 'intent', to: { kind: 'me' } }); assert.ok(own.ok && !own.wider, 'a copy only he reads widens nothing');
+  const byLink = await k.act(site, me, { do: 'read', from: '#N', scope: 'intent', to: { kind: 'link' } }); assert.ok(byLink.ok && byLink.wider, 'a link opens what only he could read: asked once more');
+  await assert.rejects(k.act(site, me, { do: 'link', intent: '#Q', on: true }), Say, 'a link is made to a copy he shared, and to nothing else'); await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'link', intent: '#Q', on: true }), Say, 'never through a key');
   await assert.rejects(k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'space', space: 'Other' } }), Say, 'only a space of his own');
   assert.strictEqual((await k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'space', space: '@lodge' } })).to.said, 'the members of The Lodge');
   await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'share', from: '#Q' }), Say, 'never through a key'); await assert.rejects(k.act(site, { id: 5, viaLoop: true }, { do: 'share', from: '#Q' }), Say, 'never by a loop');

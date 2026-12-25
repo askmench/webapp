@@ -1,24 +1,24 @@
-  /* Model Arena (apps/7694832.js): the posts several models answered for a member, each opened side by side: the answer,
+  /* Model Arena (apps/7694832.js): the intents several models answered for a member, each opened side by side: the answer,
      its tokens, its cost and its seconds, and the star that picks the best (@BestAnswer, as on AI Usage). The names can be
      hidden until the best is picked: that is the member's own choice, kept for them on the ledger (keeps.js). A review or
-     a consensus is asked by a post the member publishes: the buttons only open the writing window with the reference in
+     a consensus is asked by an intent the member publishes: the buttons only open the writing window with the reference in
      place. */
   const ma = { data: null, one: null, get blind() { return !!(ME && ME.kept && ME.kept.blind); } };
   const maCost = c => Object.values(c || {}).map(v => cash(v)).join(', ');      // what it cost, as AI Usage writes an amount
   const maLetter = i => String.fromCharCode(65 + (i % 26));
   function maOne(o, d) {
     const hide = ma.blind && !o.picked, dflt = (word('DefaultAI') || {}).handle || 'DefaultAI';
-    return '<div class="maone"><p class="maback"><button type="button" class="btn small line" data-maclose>' + icon('arrow-left') + ' ' + Hx('SayAllNotes', "All {notes}") + '</button></p>'
+    return '<div class="maone"><p class="maback"><button type="button" class="btn small line" data-maclose>' + icon('arrow-left') + ' ' + Hx('SayAllIntents', "All {intents}") + '</button></p>'
       + '<h2 class="sec"><span><a class="u" href="/' + esc(o.question) + '">' + esc(o.title || '#' + o.question) + '</a></span></h2>'
       + (o.text && o.text.includes('\n') ? '<blockquote class="kssample maq">' + esc(o.text) + '</blockquote>' : '')
       + '<div class="mabar"><label class="maswitch"><button type="button" class="lmesw" role="switch" aria-checked="' + !!ma.blind + '" data-mablind aria-label="' + Hx('SayHideTheNamesUntilIPickTheBest98ry', "Hide the names until I pick the best") + '"><i></i></button><span>' + Hx('SayHideTheNamesUntilIPickTheBest98ry', "Hide the names until I pick the best") + '</span></label>'
         + (d.commands.consensus ? '<button type="button" class="btn small line" data-maconsensus="' + esc(o.question) + '">' + icon('scale-balanced') + ' ' + esc(d.commands.consensus.name) + '</button>' : '') + '</div>'
       + '<div class="macols" style="--n:' + Math.min(o.answers.length, 3) + '">' + o.answers.map((a, i) => '<article class="macol' + (a.best ? ' best' : '') + '"><header><b>' + (hide ? Hx('SayAnswer1jfi', "Answer {}", maLetter(i)) : '<a class="u" href="/@' + esc(a.version.handle) + '">' + esc(a.version.name) + '</a>') + '</b>'
-          + '<button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-mabest="' + esc(a.post) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + icon('star') + '</button></header>'
+          + '<button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-mabest="' + esc(a.intent) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + icon('star') + '</button></header>'
           + '<dl class="mast">' + menuPairs('AnswerFacts', { in: n(a.input), out: n(a.output), cost: esc(maCost(a.cost)) || '–', seconds: a.seconds ? n(Math.round(a.seconds * 10) / 10) : '–' }).map(([, name, v]) => '<div><dt>' + name + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>'
           + '<div class="matext">' + esc(a.text) + (a.more ? ' …' : '') + '</div>'
-          + '<footer>' + (hide ? '' : '<a class="u" href="/' + esc(a.post) + '">' + Hx('SayOpenTheAnswer', "Open the answer") + '</a>') + (d.commands.review && !hide ? '<button type="button" class="btn small line" data-mareview="' + esc(a.post) + '">' + icon('magnifying-glass-chart') + ' ' + esc(d.commands.review.name) + '</button>' : '') + '</footer></article>').join('') + '</div>'
-      + '<p class="hint">' + (hide ? Hx('SayTheAnswersAreInAnOrderOfTheirOwnTheSameEachT56sj', "The answers are in an order of their own, the same each time you open this {note}. Pick the best and the names show.") + ' ' : '')
+          + '<footer>' + (hide ? '' : '<a class="u" href="/' + esc(a.intent) + '">' + Hx('SayOpenTheAnswer', "Open the answer") + '</a>') + (d.commands.review && !hide ? '<button type="button" class="btn small line" data-mareview="' + esc(a.intent) + '">' + icon('magnifying-glass-chart') + ' ' + esc(d.commands.review.name) + '</button>' : '') + '</footer></article>').join('') + '</div>'
+      + '<p class="hint">' + (hide ? Hx('SayTheAnswersAreInAnOrderOfTheirOwnTheSameEachT30n3', "The answers are in an order of their own, the same each time you open this {intent}. Pick the best and the names show.") + ' ' : '')
         + Hx('SayAndOpenTheWritingWindowWithTheReferenceInPla5d5d', "{} and {} open the writing window with the reference in place: the review or the consensus is asked when you publish, of your default {AI model} ({}) unless you reference another {AI model}, and paid with your own key.", '<b>' + esc(d.commands.review ? d.commands.review.name : W('AIReview')) + '</b>', '<b>' + esc(d.commands.consensus ? d.commands.consensus.name : W('AIConsensus')) + '</b>', '@' + esc(dflt)) + '</p></div>';
   }
   function maHtml(d) {
@@ -26,7 +26,7 @@
       + (ma.one ? maOne(ma.one, d) : (d.list.length ? d.list.map(x => '<article class="agc ksd"><div class="agh"><span class="agi">' + icon(x.picked ? 'star' : 'table-columns') + '</span><div class="agn"><b>' + esc(x.title || '#' + x.question) + '</b>'
             + '<p class="dim ksfrom"><span>' + esc(x.models.join(', ')) + '</span></p></div></div>'
             + '<div class="agr aga"><span class="dim">' + Hx('SayAnswers0bff', "{} answers", n(x.answers)) + (maCost(x.cost) ? ' · ' + esc(maCost(x.cost)) : '') + ' · ' + (x.picked ? Hx('SayBestPicked9rt4', "best picked") : Hx('SayNoBestPickedYet8g5z', "no best picked yet")) + '</span><span><button type="button" class="btn small line" data-maopen="' + esc(x.question) + '">' + icon('table-columns') + ' ' + Hx('SaySideBySide', "Side by side") + '</button></span></div></article>').join('')
-          : empty(Tx('SayNoNoteOfYoursWasAnsweredBySeveralModelsYet', "No {note} of yours was answered by several {models} yet"), Tx('SayReferenceTwoAIModelsOrMoreInOneNoteOrAndItOp1vay', "Reference two {AI models} or more in one {note}, or {}, and it opens here once they have answered.", W('AllAIAgents'))))
+          : empty(Tx('SayNoIntentOfYoursWasAnsweredBySeveralModelsYet', "No {intent} of yours was answered by several {models} yet"), Tx('SayReferenceTwoAIModelsOrMoreInOneIntentOrAndIt1vd1', "Reference two {AI models} or more in one {intent}, or {}, and it opens here once they have answered.", W('AllAIAgents'))))
         + '<p class="hint">' + Hx('SayNothingIsAskedOfAModelHereTheArenaReadsTheAn13pp', "Nothing is asked of {a model} here: the arena reads the answers you already have. Not built yet: asking more {models} from this page, and scoring a set of saved prompts.") + '</p>') + '</div>';
   }
   views.modelarena = async () => {
@@ -35,7 +35,7 @@
     const r = await get('/api/modelarena').catch(e => ({ ok: false, error: e.message }));
     if (!r || !r.ok) return appHead('ModelArena') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     ma.data = r;
-    if (ma.one) { const again = await get('/api/modelarena?post=' + encodeURIComponent(ma.one.question)).catch(() => null); ma.one = again && again.ok && again.one ? again.one : null; }      // (drawn again when the ledger moves: a pick or a new answer shows)
+    if (ma.one) { const again = await get('/api/modelarena?intent=' + encodeURIComponent(ma.one.question)).catch(() => null); ma.one = again && again.ok && again.one ? again.one : null; }      // (drawn again when the ledger moves: a pick or a new answer shows)
     return maHtml(r);
   };
   const maAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
@@ -45,10 +45,10 @@
     e.preventDefault();
     if (close) { ma.one = null; return maAgain(); }
     if (blind) { if (!ME) return; const on = !ma.blind; ME.kept = { ...(ME.kept || {}), blind: on }; post('/api/keep', { what: 'blind', value: on }).catch(() => {}); return maAgain(); }
-    if (open) { if (open.disabled) return; open.disabled = true; const r = await get('/api/modelarena?post=' + encodeURIComponent(open.dataset.maopen)).catch(() => null);
+    if (open) { if (open.disabled) return; open.disabled = true; const r = await get('/api/modelarena?intent=' + encodeURIComponent(open.dataset.maopen)).catch(() => null);
       if (!r || !r.ok || !r.one) { open.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       ma.one = r.one; await maAgain(); return window.scrollTo(0, 0); }
-    if (best) { if (best.disabled) return; best.disabled = true; const r = await post('/api/ai/best', { post: best.dataset.mabest }).catch(() => null);
+    if (best) { if (best.disabled) return; best.disabled = true; const r = await post('/api/ai/best', { intent: best.dataset.mabest }).catch(() => null);
       if (!r || !r.ok) { best.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
       return maAgain(); }
     // a review of one answer, or a consensus of them all: a reply its member writes and publishes, with the command referenced. Nothing is asked until then

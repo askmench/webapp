@@ -1,4 +1,4 @@
-  /* Genie AI (apps/7704294.js): "a portal, similar to how you see a user interface for ChatGPT or Claude, where you have this
+  /* Genie AI (apps/7704294.js): "a portal, similar to how you see an entity interface for ChatGPT or Claude, where you have this
      chat interface". Three parts, a tab each:
        the chat          the member asks as a guest would, about a property of the space and, where they choose one, a
                          stay of it. Each answer says the skill it went by and how sure it is, or that no skill fits, with

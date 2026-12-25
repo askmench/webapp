@@ -4,9 +4,9 @@
 // A member's own website on Mench, under their own domain.
 //
 //   asked       the domain, and nothing else that has no default: the site's name (made from the domain), its line, its
-//               picture, what it is for, and its first note, which its owner reads before it is published as theirs
-//   made        a source of the member's own, that is also a space of theirs, with the left menu its kind starts with and the
-//               first note pinned on its home. The administrators get a task with the answers, the same day
+//               picture, what it is for, and its first intent, which its owner reads before it is published as theirs
+//   made        an entity of the member's own, that is also a space of theirs, with the left menu its kind starts with and the
+//               first intent pinned on its home. The administrators get a task with the answers, the same day
 //   waiting     the site under @ConnectingDomains, with the domain as the value of that link, until it is live
 //   proved      by its DNS: only whoever controls a domain can point it here. A subdomain by its CNAME, a root domain by the
 //               CNAME of its www. Where that proves nothing (the domain led here already when it was typed, or two members
@@ -14,9 +14,9 @@
 //   hosted      added to the service on Render through the connection an administrator made (apps/5700030.js), only once it is
 //               proved: until then nothing is claimed anywhere, and nobody can be shut out of a domain by somebody typing it
 //   live        the site under @chaindomain with its host, as every site is, written by the home site, which is who checked.
-//               Its certificate is waited for, and its owner is told, by email and by a note, the moment it answers
+//               Its certificate is waited for, and its owner is told, by email and by an intent, the moment it answers
 //   closed      by its owner or an administrator, asked twice: the domain leaves Render and the ledger's list of sites. The
-//               source, the space and every note stay. Moved: a second domain is connected to the same site, and the first closed
+//               entity, the space and every intent stay. Moved: a second domain is connected to the same site, and the first closed
 //
 // Nothing is kept but on the ledger. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
@@ -24,7 +24,7 @@ const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
-const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406;
+const N = Number, INCLUDE = 4230, VOID = 44395, ENTITY = 12274, SITES = 14870, PIN = 34513, FOLLOW = 3453406;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
 /* ---------- a domain as it is typed ---------- */
@@ -114,7 +114,7 @@ const HOUR = 3600000, DAY = 24 * HOUR, WAITS = 14 * DAY;      // how long a doma
 
 const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
-const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
   target = TARGET, now = Date.now, log = () => {} }) => {
@@ -122,29 +122,29 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   const read = dnsReader({ Resolver, target });
   // (the list of spaces was born @workspace; @Spaces is Spaces, the app)
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
-  const setting = async (id, otherwise) => { const [r] = id ? await q(`SELECT value FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${BARE('l')} AND l.value ~ '^[0-9]{1,5}$' ORDER BY l.id + 0 DESC LIMIT 1`, [id, INCLUDE]) : []; return r ? N(r.value) : otherwise; };
+  const setting = async (id, otherwise) => { const [r] = id ? await q(`SELECT value FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND ${BARE('l')} AND l.value ~ '^[0-9]{1,5}$' ORDER BY l.id + 0 DESC LIMIT 1`, [id, INCLUDE]) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
-  const add = async (run, domain, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
-    [N(domain), N(by), type, c.user_in ?? null, c.user_out ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-  const linksAt = (run, list, site, host) => run(`SELECT l.id, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${BARE('l')} AND lower(l.value) = $4 ORDER BY l.id`, [list, site, INCLUDE, host]);
+  const add = async (run, domain, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
+    [N(domain), N(by), type, c.entity_in ?? null, c.entity_out ?? null, c.intent_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  const linksAt = (run, list, site, host) => run(`SELECT l.id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${BARE('l')} AND lower(l.value) = $4 ORDER BY l.id`, [list, site, INCLUDE, host]);
 
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
-    return (await q(`SELECT l.id, l.user_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
-        EXISTS (SELECT 1 FROM mench.links p WHERE p.user_in = $3 AND p.user_out = l.user_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
-      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
+    return (await q(`SELECT l.id, l.entity_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
+        EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
+      FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
       .map(r => ({ id: N(r.id), site: N(r.site), creator: N(r.creator), owner: N(r.owner), host: r.host, since: r.since, handle: r.handle, name: r.name, cover: r.cover, proof: r.proof }));
   }
   // The sites the ledger gives a domain, each with whose it is: a list of their hosts, one by one
   async function listed() {
-    const all = await sites(), who = all.length ? new Map((await q(`SELECT id, creator FROM mench.users WHERE id = ANY($1::bigint[])`, [all.map(s => N(s.id))])).map(r => [N(r.id), N(r.creator)])) : new Map();
+    const all = await sites(), who = all.length ? new Map((await q(`SELECT id, creator FROM mench.entities WHERE id = ANY($1::bigint[])`, [all.map(s => N(s.id))])).map(r => [N(r.id), N(r.creator)])) : new Map();
     return all.map(s => ({ site: N(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', owner: who.get(N(s.id)) || 0, hosts: hostsIn(s.hosts) }));
   }
   const theirs = (me, x) => !!me && (isAdmin(me) || x.owner === me.id || x.creator === me.id);
   // The domains of members, live or on their way: what the host may bill for. The administrators' own sites are not counted
   const used = (on, all) => new Set([...on.filter(c => !isAdmin({ id: c.creator })).map(c => c.host), ...all.filter(s => s.site !== HOME.id && !isAdmin({ id: s.owner })).flatMap(s => s.hosts)]).size;
-  const handleOf = async id => ((await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]))[0] || {}).handle || '';
+  const handleOf = async id => ((await q(`SELECT handle FROM mench.entities WHERE id = $1`, [id]))[0] || {}).handle || '';
 
   // What was typed, while it is typed: is it a domain, is it registered, who keeps its DNS, is it a site here already, and
   // what the site would be called. Nothing is written and nothing is promised.
@@ -156,7 +156,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const [d, all, on] = await Promise.all([dnsOf(t.host), listed(), claims(t.host)]), site = all.find(s => s.hosts.includes(t.host)), name = nameFrom(t.host), mine = on.find(c => theirs(me, c));
     return { ok: true, host: t.host, root: d.root, gone: !!d.gone, unknown: !!d.failed && !d.gone, provider: providerOf(d.ns), here: ledHere(d, target), others: on.filter(c => !me || (c.creator !== me.id && c.owner !== me.id)).length,
       taken: site ? { handle: site.handle, name: site.name, mine: theirs(me, site) } : undefined, waiting: mine ? mine.handle : undefined, name, handle: await freeHandle(q, name),
-      own: site || !me ? undefined : await owned(me, name.replace(/[^A-Za-z0-9]/g, '')).then(o => (o ? { handle: o.handle, name: o.name } : undefined)) };      // a source of theirs that goes by this name already: it can be the site
+      own: site || !me ? undefined : await owned(me, name.replace(/[^A-Za-z0-9]/g, '')).then(o => (o ? { handle: o.handle, name: o.name } : undefined)) };      // an entity of theirs that goes by this name already: it can be the site
   }
 
   // The connection on Render this service is reached through, and the service. `why`: there is none ('none'), or it may only read ('read')
@@ -189,7 +189,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const n = needs(d, { target, txt }); out.lines = n.lines;
     if (!n.ok) return { ...out, stage: 'records' };
     if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
-    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge3mpb', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {notes} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
+    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge9ou7', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {intents} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
     if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('the administrators were not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
     troubled.delete(c.host);
@@ -201,7 +201,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   }
   // The site among the sites, with its host: written by the home site, which is who checked whose the domain is
   async function list(c) {
-    const made = await write(async run => { if ((await run(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${BARE('l')}`, [SITES, c.site, INCLUDE])).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { user_in: SITES, user_out: c.site, value: c.host }); return true; });
+    const made = await write(async run => { if ((await run(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${BARE('l')}`, [SITES, c.site, INCLUDE])).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { entity_in: SITES, entity_out: c.site, value: c.host }); return true; });
     if (made) { forget(); log(c.host + ' is a site of the ledger now: @' + c.handle); }
   }
   // It answers: no longer on its way. Its owner is told at once, and the administrators' task is done
@@ -214,15 +214,15 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (t) await tasks.settle({ id: HOME.id, handle: HOME.handle }, { task: t, state: 'Finished', text: Sx('SayIsLiveNothingIsLeftToDo16ki', "{} is live. Nothing is left to do.", c.host) }).catch(e => log('the task of ' + c.host + ' was not finished: ' + e.message));
   }
 
-  // A note from the home site to one member, and the same by email
+  // An intent from the home site to one member, and the same by email
   async function tell(id, subject, lines, c) {
     const handle = await handleOf(id); if (!handle) return;
     await pub.publish(pool, q, { site: HOME, me: { id: HOME.id, handle: HOME.handle, admin: true }, text: [subject, '', ...lines, '', ...(lines.some(l => l.includes('@' + c.handle)) ? [] : ['@' + c.handle]), ';@' + handle].join('\n') }).catch(e => log('member ' + id + ' was not written to: ' + e.message));
     await email(id, subject, lines.join('\n\n')).catch(e => log('member ' + id + ' was not emailed: ' + e.message));
   }
   // The task the administrators were given for a site (the newest one that names both the list and the site)
-  const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.post_in = a.post_in JOIN mench.posts p ON p.id = a.post_in
-      WHERE a.user_in = $1 AND b.user_in = $2 AND a.user_out IS NULL AND a.post_out IS NULL AND b.user_out IS NULL AND b.post_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
+  const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.intent_in = a.intent_in JOIN mench.intents p ON p.id = a.intent_in
+      WHERE a.entity_in = $1 AND b.entity_in = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
     const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no {Render} {connection} of {an administrator} serves {Mench}. Connect one in {Connectors}, and it goes on by itself.", c.host)
       : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the {Render} {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)
@@ -231,7 +231,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   }
 
   /* ---------- what a member presses ---------- */
-  // Make my site: a source of theirs that is a space of theirs too, its menu, its first note, and its domain on its way. With
+  // Make my site: an entity of theirs that is a space of theirs too, its menu, its first intent, and its domain on its way. With
   // `site`, a second domain (or the first again) for a site that is there already, and nothing else is written.
   const words = v => pub.clean(String(v ?? '')).trim().slice(0, 4000);
   async function make(site, me, body = {}) {
@@ -252,53 +252,53 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
-      await write(async run => { if (there.space === false) { await add(run, site.id, me.id, INCLUDE, { user_in: k.spaces, user_out: there.site }); await add(run, site.id, me.id, INCLUDE, { user_in: there.site, user_out: me.id }); }
-        await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: there.site, value: t.host }); if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: there.site, value: t.host }); });
+      await write(async run => { if (there.space === false) { await add(run, site.id, me.id, INCLUDE, { entity_in: k.spaces, entity_out: there.site }); await add(run, site.id, me.id, INCLUDE, { entity_in: there.site, entity_out: me.id }); }
+        await add(run, site.id, me.id, INCLUDE, { entity_in: k.waiting, entity_out: there.site, value: t.host }); if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { entity_in: k.proof, entity_out: there.site, value: t.host }); });
       log(t.host + ' is on its way for @' + there.handle + ', asked by member ' + me.id);
       return { ok: true, host: t.host, site: there.handle };
     }
-    const kind = KINDS.includes(body.kind) ? body.kind : 'community', name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), note = words(body.note);
+    const kind = KINDS.includes(body.kind) ? body.kind : 'community', name = oneLine(body.name, 60) || nameFrom(t.host), line = oneLine(body.line, 160), intent = words(body.intent);
     if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your {site} a name of two letters or more"));
     let cover = '';
     const pic = /^@?([A-Za-z0-9]{1,60})$/.exec(String(body.cover || '').trim());
-    if (pic) { const [f] = await q(`SELECT cover, creator FROM mench.users WHERE lower(handle) = lower($1)`, [pic[1]]); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
+    if (pic) { const [f] = await q(`SELECT cover, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [pic[1]]); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
     else if (/^\p{Extended_Pictographic}/u.test(String(body.cover || '')) && String(body.cover).length <= 16) cover = String(body.cover);
-    await guard(me, [name, line, note].join('\n'));
+    await guard(me, [name, line, intent].join('\n'));
     const born$ = await born.idsOf(q, MENU[kind]), apps = MENU[kind].map(h => N(born$[h.toLowerCase()])).filter(Boolean);
     const made = await write(async run => {
-      const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
-      await add(run, site.id, me.id, INCLUDE, { user_in: k.spaces, user_out: id });                 // a space, whose first member is its maker
-      await add(run, site.id, me.id, INCLUDE, { user_in: id, user_out: me.id });
-      for (const a of apps) await add(run, site.id, me.id, FOLLOW, { user_in: a, user_out: id });     // its left menu: what the site itself follows (leftmenu.js)
-      await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: id, value: t.host });
-      if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: id, value: t.host });
+      const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
+      await add(run, site.id, me.id, INCLUDE, { entity_in: k.spaces, entity_out: id });                 // a space, whose first member is its maker
+      await add(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id });
+      for (const a of apps) await add(run, site.id, me.id, FOLLOW, { entity_in: a, entity_out: id });     // its left menu: what the site itself follows (leftmenu.js)
+      await add(run, site.id, me.id, INCLUDE, { entity_in: k.waiting, entity_out: id, value: t.host });
+      if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { entity_in: k.proof, entity_out: id, value: t.host });
       return { id, handle };
     });
     forget();
-    // the first note, read and written over by its owner before they pressed: published as theirs, on their site, and pinned there
+    // the first intent, read and written over by its owner before they pressed: published as theirs, on their site, and pinned there
     let first = '';
-    if (note) try { const p = await pub.publish(pool, q, { site: { id: made.id, handle: made.handle }, me, text: note }); first = p.hashtag; await write(run => add(run, made.id, me.id, PIN, { user_in: made.id, post_out: p.id })); }
-      catch (e) { if (!(e instanceof Say)) throw e; log('the first note of @' + made.handle + ' was not published: ' + e.message); }
+    if (intent) try { const p = await pub.publish(pool, q, { site: { id: made.id, handle: made.handle }, me, text: intent }); first = p.hashtag; await write(run => add(run, made.id, me.id, PIN, { entity_in: made.id, intent_out: p.id })); }
+      catch (e) { if (!(e instanceof Say)) throw e; log('the first intent of @' + made.handle + ' was not published: ' + e.message); }
     const c = { site: made.id, handle: made.handle, name, host: t.host, creator: me.id, owner: me.id };
-    await askAdmins(site, me, c, { kind, line, note, provider: providerOf(d.ns), gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
+    await askAdmins(site, me, c, { kind, line, intent, provider: providerOf(d.ns), gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
     log('member ' + me.id + ' made @' + made.handle + ' (' + kind + ') for ' + t.host + (proof ? ', to be proved with a line of their own' : ''));
     return { ok: true, host: t.host, site: made.handle, first };
   }
-  // A source of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
+  // An entity of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
   // person. `space`: it is a space already, as every site is; one that is not yet becomes one when its domain is connected
   async function owned(me, handle) {
-    const k = await ids(), [u] = handle ? await q(`SELECT u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $2 AND l.user_out = u.id AND l.type = $3 AND ${BARE('l')}) AS space FROM mench.users u
+    const k = await ids(), [u] = handle ? await q(`SELECT u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $2 AND l.entity_out = u.id AND l.type = $3 AND ${BARE('l')}) AS space FROM mench.entities u
       WHERE lower(u.handle) = lower($1) AND u.creator <> u.id AND (u.creator = $4 OR $5)`, [handle, k.spaces, INCLUDE, me.id, isAdmin(me)]) : [];
     return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], space: u.space } : null;
   }
-  // The task for the administrators, the same day, with the answers. It is the member's own note, private to them and the
+  // The task for the administrators, the same day, with the answers. It is the member's own intent, private to them and the
   // administrators, as the first request for a connector is; the page says so before they press.
   async function askAdmins(site, me, c, a, day) {
-    const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
+    const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');
     const said = await choices('SiteKinds', a.kind).catch(() => a.kind), text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
       Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
-      Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.note ? [Sx('SayFirstNote9i54', "First {note}: {}", quiet(a.note.split('\n')[0]).slice(0, 200))] : []),
+      Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.intent ? [Sx('SayFirstIntent7ke4', "First {intent}: {}", quiet(a.intent.split('\n')[0]).slice(0, 200))] : []),
       a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
       '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });
@@ -315,7 +315,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const [d, up] = await Promise.all([dnsOf(t.host, true), answers(t.host, s.handle).catch(() => false)]), n = d.gone || !d.zone ? { lines: [] } : needs(d, { target });
     return { ok: true, site: s.handle, host: t.host, provider: providerOf(d.ns), gone: !!d.gone || undefined, lines: up ? n.lines.filter(l => l.state === 'ok') : n.lines, stage: up ? 'live' : 'off', at: new Date(now()).toISOString() };
   }
-  // Close a domain, asked twice: off our host and off the list of sites. The site's source, its space and its notes stay.
+  // Close a domain, asked twice: off our host and off the list of sites. The site's entity, its space and its intents stay.
   async function close(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const t = tidy(body.host); if (t.bad) throw new Say(BAD(t.bad));
@@ -326,9 +326,9 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(), who = s || on[0];
     await write(async run => {
       for (const c of on) for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
-      if (s) for (const l of await run(`SELECT l.id, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${BARE('l')}`, [SITES, s.site, INCLUDE])) {
+      if (s) for (const l of await run(`SELECT l.id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${BARE('l')}`, [SITES, s.site, INCLUDE])) {
         const all = hostsIn(l.value); if (!all.includes(t.host)) continue; const left = all.filter(h => h !== t.host);
-        await add(run, site.id, me.id, left.length ? INCLUDE : VOID, left.length ? { user_in: SITES, user_out: s.site, value: left.join(' '), voids: N(l.id) } : { voids: N(l.id) });
+        await add(run, site.id, me.id, left.length ? INCLUDE : VOID, left.length ? { entity_in: SITES, entity_out: s.site, value: left.join(' '), voids: N(l.id) } : { voids: N(l.id) });
       }
     });
     forget(); seen.delete(t.host);
@@ -345,9 +345,9 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     for (const c of on) if (theirs(me, c)) at(c, { host: c.host, on: 'way', since: c.since, mine: c.creator === me.id });
     for (const s of mine) for (const h of s.hosts) if (!on.some(c => c.host === h && c.site === s.site)) at(s, { host: h, on: 'site' });
     // and a site of theirs that has no domain now (closed, or proved by somebody else): it is all there still, and takes another
-    if (k.waiting) for (const u of await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.creator = $2 AND u.id IN (SELECT c.user_out FROM mench.chains c WHERE c.user_in = $1 AND c.type = $3 AND c.creator = $2) ORDER BY u.id`, [k.waiting, me.id, INCLUDE]))
+    if (k.waiting) for (const u of await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator FROM mench.entities u WHERE u.creator = $2 AND u.id IN (SELECT c.entity_out FROM mench.chains c WHERE c.entity_in = $1 AND c.type = $3 AND c.creator = $2) ORDER BY u.id`, [k.waiting, me.id, INCLUDE]))
       if (!out.has(N(u.id))) out.set(N(u.id), { handle: u.handle, name: u.name, cover: u.cover, owner: N(u.creator), hosts: [] });
-    const people = new Map((out.size ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...out.values()].map(o => o.owner))]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
+    const people = new Map((out.size ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...out.values()].map(o => o.owner))]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     const own = on.filter(c => c.creator === me.id).length + all.filter(s => s.owner === me.id && s.site !== HOME.id).flatMap(s => s.hosts).length, per = await setting(k.per, 3);
     let host; if (admin) { const h = await hosting().catch(e => ({ why: String(e.message || e).slice(0, 200) })); host = { ...(h.why ? { why: h.why } : { ok: true }), used: used(on, all), most: await setting(k.most, 25) }; }
     return { ok: true, ready: !!k.waiting, admin: admin || undefined, sites: [...out.values()].map(o => ({ ...o, owner: undefined, by: o.owner === me.id ? undefined : people.get(o.owner) })), may: admin || own < per, per, host };

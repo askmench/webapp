@@ -86,7 +86,7 @@ const OUR = '+16045550100', THEM = '+16475550111';
     assert.strictEqual(twilio.thread({ id: 'a|b', our: 'a', their: 'b', texts: [sms('SM9', 'outbound-api', 'a', 'b', '4821 is the door code', 1)], calls: [] }).msgs.length, 1, 'only a text that says it is a code is left out');
   });
 
-  await test('a text that did not arrive says so in a note of its own, and one not yet sent is not written', async () => {
+  await test('a text that did not arrive says so in an intent of its own, and one not yet sent is not written', async () => {
     const rec = twilio.thread({ id: OUR + '|' + THEM, our: OUR, their: THEM, calls: [], texts: [sms('SM1', 'outbound-api', OUR, THEM, 'One spot, at the back.', 2, { status: 'undelivered', error_code: 30003 }), sms('SM2', 'outbound-api', OUR, THEM, 'Later', 1, { status: 'scheduled' }),
       sms('SM3', 'inbound', THEM, OUR, '', 1, { num_media: '2' })] });
     assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side]), [['SM1', 'out'], ['SM1:x', 'note'], ['SM3', 'in']]);

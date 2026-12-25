@@ -6,14 +6,14 @@
   // a large number said short, as the reader's own language does: 1.2K, 3.4M. `shortNum` leaves out the tenths where there is little room: 12K
   const COMPACT = [0, 1].map(d => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: d }));
   const num = x => COMPACT[1].format(x || 0), shortNum = x => COMPACT[x >= 1e4 && x < 1e6 ? 0 : 1].format(x || 0);
-  // Is this user an organisation? The ledger says (LEDGER.orgs: the users placed under a kind of @OrganizationTypes), by handle.
+  // Is this entity an organisation? The ledger says (LEDGER.orgs: the entities placed under a kind of @OrganizationTypes), by handle.
   let orgsOf = null, orgSet = new Set();
-  const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.user || '').toLowerCase(); return !!h && orgSet.has(h); };
-  // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter. An
+  const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.entity || '').toLowerCase(); return !!h && orgSet.has(h); };
+  // The picture of a person, an entity or a site: an image, an icon, an emoji, or failing those a first letter. An
   // organisation's is square, everyone else's round: the one view serves both, and the shape says which it is.
   const avatar = (u, size = '') => {
     const c = String(u.cover || '').trim(), letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
-    const inner = /^https:\/\/\S+$/.test(c) && isVideo(c) ? icon('play')      // a user that stands for a video
+    const inner = /^https:\/\/\S+$/.test(c) && isVideo(c) ? icon('play')      // an entity that stands for a video
       : /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
       : ICON_CLASS.test(c) && kit ? iconBy(c)
       : c && c.length <= 16 && !/[\w<>&\s]/.test(c) ? esc(c) : letter;
@@ -21,7 +21,7 @@
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
-  /* Whoever keeps a picture learns from its address that the note was opened, by whom it was asked for, and whatever words were put
+  /* Whoever keeps a picture learns from its address that the intent was opened, by whom it was asked for, and whatever words were put
      in the address: an AI model that a web page took over could send out what it was told that way. So a line that is the address
      of a picture or a video loads by itself only where Mench keeps the file, or a connector made for pictures lends it
      (LEDGER.pics, from the server). Any other waits for a press, and says whose it is. */
@@ -34,7 +34,7 @@
     e.preventDefault(); e.stopPropagation();
     const u = b.dataset.picwait; b.closest('.picwait').outerHTML = mediaBlock([{ url: u, kind: isVideo(u) ? 'video' : 'photo', handle: '', says: '', out: true }]);
   }, true);
-  // The photos and videos of a post, where the post references them: each is a user on the ledger (older posts hold a
+  // The photos and videos of an intent, where the intent references them: each is an entity on the ledger (older intents hold a
   // file's address on a line instead). Referenced one after another, they stand together like this; with words between
   // them, each stands where it is referenced. One is shown whole. Two, three or four stand beside each other, cropped to
   // fit: two side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the
@@ -57,9 +57,9 @@
     const shown = items.slice(0, 4);
     return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
   }
-  // the ones a post's text did not place (cut short on a card, or never referenced in its words): together, under it
+  // the ones an intent's text did not place (cut short on a card, or never referenced in its words): together, under it
   const mediaOf = (p, rest) => mediaBlock(rest || p.files || []);
-  // one of them, large: the others a press or an arrow key away, with what its post says about it and the user it is
+  // one of them, large: the others a press or an arrow key away, with what its intent says about it and the entity it is
   const zoom = { items: [], at: 0, box: null };
   function zoomShow() {
     const f = zoom.items[zoom.at], many = zoom.items.length > 1, box = zoom.box;
@@ -76,7 +76,7 @@
       d.addEventListener('click', e => {
         const step = e.target.closest('[data-zstep]');
         if (step) { zoom.at = (zoom.at + Number(step.dataset.zstep) + zoom.items.length) % zoom.items.length; return zoomShow(); }
-        if (e.target.closest('a')) return d.close();                                   // on to the user that stands for the file
+        if (e.target.closest('a')) return d.close();                                   // on to the entity that stands for the file
         if (e.target.closest('[data-zclose]') || e.target === d || e.target.classList.contains('zstage')) d.close();      // the cross, or anywhere beside the picture
       });
       d.addEventListener('keydown', e => { if (zoom.items.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); zoom.at = (zoom.at + (e.key === 'ArrowLeft' ? -1 : 1) + zoom.items.length) % zoom.items.length; zoomShow(); } });

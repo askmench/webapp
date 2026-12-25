@@ -62,20 +62,20 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .tabs a[aria-current="page"] span { border-color: var(--yellow); }
 .tabs a:hover { background: var(--hover); }
 
-/* ---------- people and posts ---------- */
-/* A user's picture: its frame is white, in the light and the dark alike, with no colour of its own. It was blue until
+/* ---------- people and intents ---------- */
+/* An entity's picture: its frame is white, in the light and the dark alike, with no colour of its own. It was blue until
    then. An icon, a letter or an emoji is drawn dark on it; an icon whose cover names a colour (appender_ and a kind's
    id) and an emoji keep theirs. A thin line inside says where the frame is on a white page. */
 .av { width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #14171a; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; font-weight: 700; font-size: 15px; flex: none; overflow: hidden; }
 .av img { width: 100%; height: 100%; object-fit: cover; }
-.av.org { border-radius: 22%; }                                 /* an organisation: square, with soft corners (.sq is a post's badge) */
+.av.org { border-radius: 22%; }                                 /* an organisation: square, with soft corners (.sq is an intent's badge) */
 .av.s { width: 28px; height: 28px; font-size: 11px; }
 .av.l { width: 84px; height: 84px; font-size: 30px; border: 4px solid var(--bg); }
 .who { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
 .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who span, .dim { color: var(--muted); }
-.post { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
-.post:hover { background: var(--soft); }
+.intent { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.intent:hover { background: var(--soft); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text p { margin: 0 0 2px; }
 .text .t { font-weight: 500; }
@@ -160,7 +160,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
   .mhead .brand { padding: 4px 0; font-size: 22px; }
   .head { top: 50px; }                                       /* a page's own title bar stays under the logo */
   body.at-home .mhead { display: none; } body.at-home .head { top: 0; }
-  /* The bar at the foot is the left menu. First the plus that writes a post, a filled circle so it is not taken for an
+  /* The bar at the foot is the left menu. First the plus that writes an intent, a filled circle so it is not taken for an
      entry, then the member's own profile: both always there. Then the menu's entries in a strip that moves sideways:
      five show whole and the sixth is cut in half by the screen's edge, which says there is more; a wider window shows
      seven and a half, or nine and a half. With few entries they share the strip. */
@@ -203,8 +203,8 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .hero .hfact:hover, .hero .hfact:focus-visible { background: rgba(255, 255, 255, .24); }
 .opts a.opt { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-weight: 500; }
 .opts a.opt:hover { background: var(--hover); border-color: var(--ink); }
-.post > a, a.post { display: contents; }
-a.post { display: grid; }
+.intent > a, a.intent { display: contents; }
+a.intent { display: grid; }
 .acts span, .acts a.stat { display: inline-flex; align-items: center; gap: 6px; }
 .acts a.stat { padding: 5px 9px; margin: -5px -9px; border-radius: 999px; }           /* the views count, where it opens the list of views */
 .acts a.stat:hover { background: var(--hover); color: var(--blue); }
@@ -246,27 +246,27 @@ body.lit .more .btn { color: #fff; border-color: rgba(255, 255, 255, .5); backgr
 #backdrop { position: fixed; inset: 0; z-index: -1; display: none; background: #000; }
 #backdrop img, #backdrop video { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Nothing is laid over the picture or video: no shade, no gradient. The menu and the site's name are kept readable by the
-   shadow of their own letters, and only the posts have a pane behind them. */
+   shadow of their own letters, and only the intents have a pane behind them. */
 body.lit #backdrop { display: block; }
-/* On a home page with a picture the column runs on for one more window below the last post, so a reader can scroll every
-   post out of sight and see the whole picture or video. */
+/* On a home page with a picture the column runs on for one more window below the last intent, so a reader can scroll every
+   intent out of sight and see the whole picture or video. */
 body.lit .main { border-color: transparent; padding-bottom: 100vh; padding-bottom: 100dvh; }
-/* The site's name stands straight on the picture, and the posts follow after a small margin. */
+/* The site's name stands straight on the picture, and the intents follow after a small margin. */
 body.lit .hero { background: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55), 0 2px 26px rgba(0, 0, 0, .5); }
 body.lit .hero > div { padding-bottom: 28px; }
 /* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
    behind the page still shows while the words stay readable. The tint and the frosting sit on a layer of their own, behind
-   the posts. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
+   the intents. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
    frosted element see only as far back as the nearest frosted element around it. */
 body.lit .sheet { --ink: #fff; --muted: rgba(255, 255, 255, .76); --line: rgba(255, 255, 255, .16); --soft: rgba(255, 255, 255, .07); --hover: rgba(255, 255, 255, .12); --blue: #8fb8ff;
   color: var(--ink); position: relative; z-index: 0; border-radius: 18px; overflow: clip; }
-/* the pane is exactly as tall as its posts: where they end it ends, and below it there is only the picture */
+/* the pane is exactly as tall as its intents: where they end it ends, and below it there is only the picture */
 body.lit .sheet > :last-child { border-bottom: 0; }
 body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .54) 320px, rgba(0, 0, 0, .62) 900px);
   backdrop-filter: blur(8px) saturate(1.15); -webkit-backdrop-filter: blur(8px) saturate(1.15); }
 body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-body.lit .sheet .post, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+body.lit .sheet .intent, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 @media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
 /* One ink and one edge for the whole menu over a picture: icons, names and numbers are all white with the same thin dark edge, or
    all black with the same thin light edge, and nothing wider. The icons used to carry the rail's wide glow as well as a shadow of
@@ -283,7 +283,7 @@ body.ink-dark .hero .av.l { color: #000; }
 body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
 body.ink-dark .nav a:hover { background: rgba(0, 0, 0, .1); }
 body.ink-dark .rail .btn.big { background: #000; color: #fff; }
-/* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes a post is white */
+/* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes an intent is white */
 body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .tabbar a, body.lit .tabbar .tabcog { color: rgba(255, 255, 255, .88); }
 body.lit .tabbar .tabnew, body.lit .tabbar a.tabsignin { background: #fff; color: #000; }
@@ -291,7 +291,7 @@ body.lit .tabstrip { border-left-color: rgba(255, 255, 255, .16); }
 /* on a phone there is no menu beside the content, so the logo starts just under the top edge */
 @media (max-width: 690px) { .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 
-/* ---------- writing a post ---------- */
+/* ---------- writing an intent ---------- */
 .head h1 > .btn, .head h1 > .btns { margin-left: auto; }
 .head .btns { display: inline-flex; gap: 8px; }
 .btn.small { min-height: 32px; padding: 0 14px; font-size: 14px; }
@@ -323,7 +323,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .warn { margin: 8px 0 0; color: var(--red); font-weight: 500; }
 .plan .hint { margin: 8px 0 0; }
 
-/* ---------- a post's references, a profile's lists ---------- */
+/* ---------- an intent's references, a profile's lists ---------- */
 .refs { margin: 14px 16px; }
 .refs summary { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 8px; cursor: pointer; list-style: none; }
 .refs summary::-webkit-details-marker { display: none; }
@@ -396,8 +396,8 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .who b { flex: 0 1 auto; max-width: 72%; }
 .who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- Documents: a note and all it leads to (apps/44348.page.js); the apps list ----------
-   Two columns inside the page's one width: the tree of its notes, which stays in view and scrolls by itself, and the document. */
+/* ---------- Documents: an intent and all it leads to (apps/44348.page.js); the apps list ----------
+   Two columns inside the page's one width: the tree of its intents, which stays in view and scrolls by itself, and the document. */
 .docs { display: grid; grid-template-columns: 218px minmax(0, 1fr); align-items: start; }
 .docs.one { grid-template-columns: minmax(0, 1fr); }
 .dtree { position: sticky; top: 61px; max-height: calc(100vh - 61px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 8px 30px 10px; font-size: 13.5px; line-height: 1.32; }
@@ -427,7 +427,7 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .doc a:hover { text-decoration: underline; }
 .doc > .hint, .doc section > .hint { margin: 14px 0 0; }
 .dup { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 0; font-size: 14px; color: var(--muted); }
-/* what a note references: alone on its line, with its picture beside the others; and the lists, a line for each source */
+/* what an intent references: alone on its line, with its picture beside the others; and the lists, a line for each entity */
 .dico { display: inline-grid; place-items: center; flex: none; width: 22px; min-height: 20px; color: var(--muted); }
 .dico img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
 .dico code { font: 500 13px var(--mono); color: var(--ink); }
@@ -440,7 +440,7 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .dlist .dico { padding-top: 1px; }
 .dlist p { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; } .dlist .dim { overflow-wrap: anywhere; }
 .dlist li.dmore { display: block; padding: 0; } .dlist .dmore button { width: 100%; padding: 10px 12px; text-align: center; }
-/* the ways on from the top of a document: each note it leads to, by its title and its first words */
+/* the ways on from the top of a document: each intent it leads to, by its title and its first words */
 .dways { list-style: none; margin: 20px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .dways li + li { border-top: 1px solid var(--line); }
 .dways a { display: grid; gap: 2px; padding: 12px 14px; } .doc .dways a:hover { background: var(--hover); text-decoration: none; }
@@ -465,7 +465,7 @@ div.rel:hover { background: none; }
 /* ---------- the logo at the top of the menu leads home; on the home page it steps aside for the page's own ---------- */
 body.at-home .rail .brand { visibility: hidden; }
 
-/* ---------- the sheet of a post ---------- */
+/* ---------- the sheet of an intent ---------- */
 /* a sheet takes all the room beside the menu; the table scrolls inside its own box, so its first row and first column stay in sight */
 body.wide .shell { grid-template-columns: var(--menu) minmax(0, 1fr); justify-content: stretch; }
 @media (max-width: 960px) { body.wide .shell { grid-template-columns: 76px minmax(0, 1fr); } }
@@ -500,13 +500,13 @@ body.wide .shell { grid-template-columns: var(--menu) minmax(0, 1fr); justify-co
 .dots { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--muted); font-size: 16px; }
 .dots:hover, .dots[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .dots .ic { width: 18px; height: 18px; }
-.post { position: relative; }
-.post .dd { position: absolute; top: 6px; right: 8px; }
-.post:has(.dd) .who { padding-right: 34px; }
+.intent { position: relative; }
+.intent .dd { position: absolute; top: 6px; right: 8px; }
+.intent:has(.dd) .who { padding-right: 34px; }
 .row { position: relative; }
 .row > .dd { position: absolute; top: 8px; right: 8px; }
-.row > .rel, .row > .post { padding-right: 52px; }
-/* Follow, beside a real person in a list of users: just left of the row's menu */
+.row > .rel, .row > .intent { padding-right: 52px; }
+/* Follow, beside a real person in a list of entities: just left of the row's menu */
 .row > .rfol { position: absolute; top: 12px; right: 52px; z-index: 1; }
 .row > .rfol:last-child { right: 14px; }
 .row.hasfol > .rel { padding-right: 152px; }
@@ -536,7 +536,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
 .lkhead span { color: var(--muted); }
 .lkhead b { overflow-wrap: anywhere; }
-/* what takes its name from the source being edited, and what would change with it: a part for each, its lines ticked */
+/* what takes its name from the entity being edited, and what would change with it: a part for each, its lines ticked */
 .relbox { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; min-width: 0; }
 .relbox:empty { display: none; }
 .relbox p { margin: 0; }
@@ -569,7 +569,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .adder .err { grid-column: 1 / -1; }
 @media (max-width: 520px) { .adder { grid-template-columns: minmax(0, 1fr); } .adder .btn { justify-self: end; } }
 
-/* Merge: one user into another */
+/* Merge: one entity into another */
 .mgcard { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mgwho { display: flex; flex-direction: column; min-width: 0; }
 .mgwho b, .mgwho span { overflow-wrap: anywhere; }
@@ -594,8 +594,8 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
   .mgrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
-/* Duplicate Contacts: the users that share an email address or a phone number, ten groups a page. A group is a card:
-   what its users share at its top, then a line a user with who is kept, the user, its activity and its own addresses
+/* Duplicate Contacts: the entities that share an email address or a phone number, ten groups a page. A group is a card:
+   what its entities share at its top, then a line an entity with who is kept, the entity, its activity and its own addresses
    and numbers, and what happens to it. The button that writes it stays at the foot */
 .dc .dcintro { margin: 0; padding: 14px 16px 4px; max-width: 780px; color: var(--muted); font-size: 14px; }
 .dc .dcleft { margin: 0; padding: 4px 16px 12px; font-size: 14px; }
@@ -625,7 +625,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .dc .dcm { grid-area: 2 / 2 / auto / -1; }
 .dc .dcu:first-child { border-top: 0; }
 .dc .dcu.kept { background: color-mix(in srgb, var(--green) 8%, transparent); }
-.dc .dcu.does-apart .dcw, .dc .dcu.does-later .dcw, .dc .dcu.does-apart .dcm > :not(.dcwhy), .dc .dcu.does-later .dcm > :not(.dcwhy) { opacity: .6; }      /* a user nothing happens to for now reads quieter */
+.dc .dcu.does-apart .dcw, .dc .dcu.does-later .dcw, .dc .dcu.does-apart .dcm > :not(.dcwhy), .dc .dcu.does-later .dcm > :not(.dcwhy) { opacity: .6; }      /* an entity nothing happens to for now reads quieter */
 .dc .dck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .dc .dck input { width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
 .dc .dck input[disabled] + span { color: var(--muted); font-weight: 400; }
@@ -664,7 +664,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 }
 @media (max-width: 690px) { .dc .dcgo { bottom: calc(56px + env(safe-area-inset-bottom)); justify-content: space-between; } }      /* above the bar at the foot */
 
-/* Mass Edit Links: a user's value on each line of the posts that reference it */
+/* Mass Edit Links: an entity's value on each line of the intents that reference it */
 .lvhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lvhead b { overflow-wrap: anywhere; }
 .lvall { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
@@ -686,7 +686,7 @@ label.lvl { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
 .lvn:empty { display: none; }
 @media (max-width: 560px) { label.lvl, .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }
 
-/* the tree map: a post's whole tree, nested */
+/* the tree map: an intent's whole tree, nested */
 dialog.dlg.wide { width: min(860px, calc(100vw - 24px)); }
 .treebtns { display: flex; gap: 8px; margin: 0; }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
@@ -770,7 +770,7 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 @media (max-width: 690px) { .cbody { padding-left: 16px; } }
 @media (max-width: 520px) { .lsum .tiles { grid-template-columns: 1fr 1fr; gap: 12px 10px; } .lgpanel { grid-template-columns: 1fr; } .lgnote { display: block; } .lgnote b { display: block; margin-top: 2px; } }
 
-/* ---------- what a member presses: reply, like, save under a post; follow on a profile ---------- */
+/* ---------- what a member presses: reply, like, save under an intent; follow on a profile ---------- */
 .acts .actb { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; margin: -5px -9px; border-radius: 999px; color: inherit; }
 .acts .actb b { font-weight: 400; font-variant-numeric: tabular-nums; }
 .acts .actb:hover { background: var(--hover); color: var(--ink); }
@@ -781,7 +781,7 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .reply textarea { resize: none; min-height: 40px; line-height: 1.4; }
 .reply .btn { margin-top: 4px; }
 .reply .err { grid-column: 2 / -1; margin: 0; color: var(--red); font-weight: 500; }
-.reply .replyto { grid-column: 2 / -1; margin: -2px 0 0; font-size: 13px; }      /* who a reply to a limited note is for */
+.reply .replyto { grid-column: 2 / -1; margin: -2px 0 0; font-size: 13px; }      /* who a reply to a limited intent is for */
 .reply .replyto .ic, .reply .replyto i { width: 12px; height: 12px; font-size: 12px; vertical-align: -1px; }
 .replyin { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .prof .nums a:hover { text-decoration: underline; }
@@ -789,7 +789,7 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .ddmenu [aria-checked="true"] > i, .ddmenu [aria-checked="true"] > .ic { color: var(--green); }
 @media (max-width: 520px) { .reply { grid-template-columns: minmax(0, 1fr) auto; } .reply > .av { display: none; } .reply .replyto, .reply .err { grid-column: 1 / -1; } }
 
-/* ---------- a user's counts under its name, and picking many rows at once ---------- */
+/* ---------- an entity's counts under its name, and picking many rows at once ---------- */
 .acts.u { justify-content: flex-start; gap: 22px; margin-top: 6px; }
 .acts.u span { display: inline-flex; align-items: center; gap: 6px; }
 .acts.u .ic, .acts.u i { opacity: .8; }
@@ -797,9 +797,9 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .selbar b { padding: 0 6px 0 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .selbar .field { width: auto; min-width: 0; max-width: 240px; min-height: 32px; padding: 4px 10px; border-radius: 999px; }
 .selbar .btn { white-space: nowrap; }
-body.selecting #main .row, body.selecting #main article.post { cursor: copy; }
-body.selecting #main .row .dd, body.selecting #main article.post .dd { visibility: hidden; }
-#main .picked, #main .picked > .rel, #main .picked > a.post { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+body.selecting #main .row, body.selecting #main article.intent { cursor: copy; }
+body.selecting #main .row .dd, body.selecting #main article.intent .dd { visibility: hidden; }
+#main .picked, #main .picked > .rel, #main .picked > a.intent { background: color-mix(in srgb, var(--blue) 12%, transparent); }
 #main .picked { box-shadow: inset 4px 0 0 var(--blue); }
 .dlg .left { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; max-height: 40vh; overflow: auto; font-size: 14px; }
 @media (max-width: 690px) {
@@ -813,7 +813,7 @@ body.selecting #main .row .dd, body.selecting #main article.post .dd { visibilit
 /* ---------- a home page that is a tree to walk (a site the ledger lists under @HomeTree) ---------- */
 .grove { --y: var(--yellow); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(300px, 1fr); min-height: 100vh; min-height: 100svh;
   margin-right: calc(-1 * var(--bleed, 0px)); color: #fff; background: radial-gradient(120% 80% at 20% 0%, #1c2466 0%, #0b0f2e 55%, #05061a 100%); }
-.grove.brief { min-height: 60vh; min-height: 60svh; grid-template-rows: auto auto minmax(230px, 1fr); }      /* a member: shorter, their posts come sooner */
+.grove.brief { min-height: 60vh; min-height: 60svh; grid-template-rows: auto auto minmax(230px, 1fr); }      /* a member: shorter, their intents come sooner */
 .grove.brief .hero h2 { font-size: 46px; } .grove.brief .hero p { font-size: 17px; } .grove.brief .go { margin-top: 14px; } .grove.brief .canopy { min-height: 230px; }
 .grove.brief .trail .said { -webkit-line-clamp: 2; min-height: 0; }
 body.lit .grove { background: none; }
@@ -828,7 +828,7 @@ body.lit .grove { background: none; }
 .grove .go .btn svg, .grove .go .btn i { font-size: 14px; width: 14px; height: 14px; transition: transform .2s ease; }
 .grove .go .btn:hover svg, .grove .go .btn:hover i { transform: translateX(3px); }
 .grove .go .btn.line { background: rgba(0, 0, 0, .28); color: #fff; border-color: rgba(255, 255, 255, .55); box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-/* the way walked, and what the post that is "here" says */
+/* the way walked, and what the intent that is "here" says */
 .trail { padding: 0 16px 10px; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55); min-width: 0; }
 .crumbs { display: flex; gap: 0; margin: 0 0 8px; padding: 2px 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .crumbs::-webkit-scrollbar { display: none; }
@@ -877,7 +877,7 @@ body.lit .grove { background: none; }
 .nd.past .g { width: 14px; height: 14px; border-radius: 3px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5); }
 .nd.here { padding: 6px; }
 .nd.here .g { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5), 0 0 0 9px rgba(255, 194, 26, .18), 0 0 46px rgba(255, 194, 26, .7); }
-.nd.here.npost .g::before { content: "#"; font: 700 23px/1 var(--mono); color: #000; }
+.nd.here.nintent .g::before { content: "#"; font: 700 23px/1 var(--mono); color: #000; }
 .nd.nsite .g { border-radius: 50%; background: #fff; }
 .nd.nsite.now .g { width: 52px; height: 52px; background: none; box-shadow: 0 0 0 9px rgba(255, 255, 255, .12), 0 0 46px rgba(255, 255, 255, .45); }
 .nd.nsite .av { width: 100%; height: 100%; font-size: 16px; border: 0; }
@@ -918,7 +918,7 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 .uppre button svg, .uppre button i { width: 11px; height: 11px; font-size: 11px; }
 .uppre button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 
-/* a photo or a video is a user on the ledger: what a post says about it is its caption, and its own profile shows it large */
+/* a photo or a video is an entity on the ledger: what an intent says about it is its caption, and its own profile shows it large */
 figure.media { margin-left: 0; margin-right: 0; }
 figure.media > a { display: block; }
 figure.media figcaption { padding: 8px 12px; font-size: 14px; background: var(--bg); }
@@ -962,12 +962,12 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 .wr .wrx { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
 .wr .wrx:hover { background: var(--hover); } .wr .wrx svg, .wr .wrx i { width: 14px; height: 14px; font-size: 14px; }
 .wr .write { padding: 14px 16px 16px; }
-.wr .compose { border-bottom: 0; }      /* in the new-post window nothing follows the row of buttons: no line under it */
+.wr .compose { border-bottom: 0; }      /* in the new-intent window nothing follows the row of buttons: no line under it */
 .wr #ta { min-height: 120px; }
 .write .reto { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
 .write .reto svg, .write .reto i { width: 13px; height: 13px; font-size: 13px; }
 .toast a { margin-left: 6px; color: inherit; text-decoration: underline; font-weight: 700; }
-#userbtn { margin-top: 10px; width: 100%; }
+#memberbtn { margin-top: 10px; width: 100%; }
 @media (max-width: 690px) { dialog.wr { width: 100vw; max-width: none; max-height: none; height: 100dvh; margin: 0; border-radius: 0; } }
 /* ---------- emoji ---------- */
 .emo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
@@ -995,12 +995,12 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 .peek li small { color: var(--muted); font-size: 13px; }
 .peek .all { display: block; margin-top: 6px; padding: 8px 6px 2px; border-top: 1px solid var(--line); font-weight: 600; font-size: 14px; color: var(--blue); }
 
-/* on its own profile a user's picture is three times the size it has in a hero */
+/* on its own profile an entity's picture is three times the size it has in a hero */
 .prof .top .av.l { width: min(252px, 58vw); height: min(252px, 58vw); font-size: min(90px, 20vw); }
 .prof .top .av.l i { font-size: min(102px, 23vw); }
 .prof .top .av.l svg { width: 45%; height: 45%; }
 
-/* ---------- focus: one post fills the screen ---------- */
+/* ---------- focus: one intent fills the screen ---------- */
 dialog.fx { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overflow: hidden; }
 dialog.fx[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 dialog.fx::backdrop { background: var(--bg); }
@@ -1064,7 +1064,7 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 @keyframes toastin { from { opacity: 0; transform: translate(-50%, 12px); } }
 @media (prefers-reduced-motion: reduce) { .toast.way { animation: none; } }
 
-/* the row under a post opens with its sequence, or with that place left empty */
+/* the row under an intent opens with its sequence, or with that place left empty */
 .acts { max-width: 500px; }
 /* One row, always: every group has a place of one width, however many groups there are (a sixth, the repost, used to fall
    onto a second line of the five places this was written for), so every row lines up with the next and none ever wraps. */
@@ -1115,7 +1115,7 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 @keyframes sheetup { from { transform: translateY(30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }
 
-/* a user's cover: tools under the field, and the handle's verdict */
+/* an entity's cover: tools under the field, and the handle's verdict */
 .cvset { margin: -6px 0 14px; }
 .cvtools { display: flex; flex-wrap: wrap; gap: 8px; }
 .cvtools .btn { gap: 6px; }
@@ -1128,12 +1128,12 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .hsay { display: block; font-size: 13px; font-weight: 600; min-height: 0; }
 .hsay.yes { color: #1a9f53; } .hsay.no { color: var(--red); }
 
-/* naming a post at the first press of Publish */
+/* naming an intent at the first press of Publish */
 .naming { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .naming .tagin { margin-top: 0; }
 .tagsay { margin: 6px 2px 0; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 18px; overflow-wrap: anywhere; }
 .tagsay.yes { color: #1a9f53; } .tagsay.no { color: var(--red); }
-/* under the hashtag of a post being named: what its writer's AI suggests for it, and the other hashtag one press away */
+/* under the hashtag of an intent being named: what its writer's AI suggests for it, and the other hashtag one press away */
 .tagai .hint { margin: 6px 0 4px; }
 .tagby { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .tagby > i, .tagby > .ic { color: var(--muted); font-size: 12px; }
@@ -1174,7 +1174,7 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 @media (max-width: 960px) { .rail .sugg { display: none; } }
 body.lit .rail .sugg { display: none; }
 
-/* The notes inside a note (posts.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
+/* The intents inside an intent (intents.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
    closed: a toggle, its title, its reference. Open, its words, its photos and what it leads on to stand under it, indented
    along a line. */
 .emb { margin: 0 -8px; padding: 1px 8px; border-radius: 10px; }      /* the frame a pointer shades: its words stay where they were */
@@ -1198,7 +1198,7 @@ button.embt:hover, button.embt:focus-visible { background: var(--hover); color: 
 .embby .av.s { width: 18px; height: 18px; font-size: 9px; }
 .embpick { flex: none; margin-left: 8px; }
 .embb { position: relative; margin: 0 0 0 5px; padding: 0 0 2px 15px; border-left: 2px solid var(--line); font-size: 15px; line-height: 1.4; }
-.embs { position: absolute; top: 0; bottom: 0; left: -9px; width: 16px; padding: 0; border: 0; background: none; cursor: pointer; }      /* the line along an open note closes it, wherever in it the reader is */
+.embs { position: absolute; top: 0; bottom: 0; left: -9px; width: 16px; padding: 0; border: 0; background: none; cursor: pointer; }      /* the line along an open intent closes it, wherever in it the reader is */
 .embs:hover::after { content: ""; position: absolute; top: 0; bottom: 0; left: 7px; width: 2px; background: var(--ink); }
 .emb:hover > .embb { border-left-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }
 .emb .embb .text { margin: 0; font-size: inherit; line-height: inherit; }
@@ -1213,13 +1213,13 @@ p.embl.lock svg, p.embl.lock i, .embst svg, .embst i { width: 12px; height: 12px
 .now .emb.shut > .embh .embl { max-height: 24px; }
 .now .embb .embb { font-size: 15px; }
 .now .embb .embl { font-size: 15px; line-height: 20px; }
-@media (max-width: 690px) {      /* a narrow screen gives a title a second line, and the reference shows once the note is open */
+@media (max-width: 690px) {      /* a narrow screen gives a title a second line, and the reference shows once the intent is open */
   .embh { min-height: 32px; padding: 4px 0; }
   .emb.shut > .embh .embr { display: none; }
   .emb.shut > .embh .embl, .now .emb.shut > .embh .embl { max-height: none; }
   .emb.shut > .embh .embn { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
-/* Expand all and Minimize all: one light gray line above the first note inside, once its reader has opened or closed one */
+/* Expand all and Minimize all: one light gray line above the first intent inside, once its reader has opened or closed one */
 .emball { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 2px; font-size: 13px; line-height: 1.3; }
 .emball button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; margin-left: -6px; border-radius: 6px; color: var(--muted); opacity: .8; }
 .emball button .ic { width: 10px; height: 10px; }
@@ -1377,7 +1377,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .stats .kids { margin-left: 12px; } .stats .kind > .kids { margin-left: 14px; } .stats .grp > .kids { margin-left: 8px; } .stmap .stall { margin-left: 0; } .stats .kind .hint.pad, .stats .part > .hint.pad { padding-left: 44px; } }
 @media (prefers-reduced-motion: reduce) { .stats .lit > summary, .stats div.part.lit { animation: none; } }
 
-/* the conversation above a reply, as on X: each post above, its picture joined to the next by a line down the side */
+/* the conversation above a reply, as on X: each intent above, its picture joined to the next by a line down the side */
 .thread { border-bottom: 0; }
 .upc { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px 0; cursor: pointer; }
 .upc:hover { background: var(--soft); }
@@ -1394,7 +1394,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .now.replied { position: relative; }
 .now.replied::before { content: ""; position: absolute; top: 0; height: 14px; left: 35px; width: 2px; background: var(--line); }
 
-/* a post's translations, and the way to ask for one */
+/* an intent's translations, and the way to ask for one */
 .trn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 16px 0; color: var(--muted); font-size: .92em; }
 .trn a { color: var(--blue); }
 .trnd .trf { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
@@ -1412,7 +1412,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .rtab td, .rtab th { white-space: normal; text-align: left; }
 .rtab td:nth-child(2):last-child { text-align: right; }
 
-/* a glance: the link groups a user or a post has */
+/* a glance: the link groups an entity or an intent has */
 .glgroups { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 2px; font-size: 13.5px; }
 .glgroups a { color: var(--muted); }
 .glgroups a b { color: var(--ink); font-weight: 700; }
@@ -1491,7 +1491,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .twstabs a:hover { background: var(--hover); }
 .twstabs a[aria-current] { background: var(--soft); color: var(--ink); font-weight: 700; }
 
-/* adding: a box written like a post, that grows with its lines; under it what is still to be said (space, people, due) */
+/* adding: a box written like an intent, that grows with its lines; under it what is still to be said (space, people, due) */
 .tadd { display: grid; gap: 6px; padding: 10px 16px 10px; border-bottom: 1px solid var(--line); }
 .taddbox { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; }
 .taddbox > .tnewst { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 4px; color: var(--muted); }
@@ -1906,11 +1906,11 @@ body.folded .railtools button { padding: 12px; }
 .tsmenu button.bad .ic { color: var(--red); }
 @media (hover: none) { .trdots { opacity: 1; } }
 
-/* a site's home page: each post its title and its words, whole and larger, the whole post a link */
-.hpost { display: block; padding: 18px 20px; cursor: pointer; }
-.hpost .text .t { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 0 0 6px; }
-.hpost .text { font-size: 17.5px; line-height: 1.55; }
-.hpost:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 12px; }
+/* a site's home page: each intent its title and its words, whole and larger, the whole intent a link */
+.hintent { display: block; padding: 18px 20px; cursor: pointer; }
+.hintent .text .t { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 0 0 6px; }
+.hintent .text { font-size: 17.5px; line-height: 1.55; }
+.hintent:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 12px; }
 .hgo { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--ink); color: var(--bg); }
 .hgo .ic { width: 12px; height: 12px; }
 
@@ -1941,7 +1941,7 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .cvi { width: 1.15em; height: 1.15em; border-radius: 4px; object-fit: cover; vertical-align: -0.2em; }
 .cve { font-style: normal; }
 
-/* a user's dynamic profile, in the editor: each profile a part that opens, its fields under it */
+/* an entity's dynamic profile, in the editor: each profile a part that opens, its fields under it */
 .dps { display: grid; gap: 10px; min-width: 0; }
 .dp { border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
 .dp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 11px 14px; font-size: 15px; }
@@ -2071,7 +2071,7 @@ body.full .main { border: 0; max-width: none; }
 .tmain .trow > .tinfo > span.show:has(> .tcell) { display: inline-flex; }
 
 /* The writing bar: every button in it gray; the smiley and the three dots are icons like the rest; the lock is open and
-   gray until the post carries a limit, then shut and dark. */
+   gray until the intent carries a limit, then shut and dark. */
 .compose .row .ins, .tadd .ins.priv { color: var(--muted); }
 .compose .row .ins:hover, .tadd .ins.priv:hover { background: var(--hover); color: var(--ink); }
 .write .ins.more { display: inline-grid; place-items: center; font-size: 17px; }
@@ -2159,11 +2159,11 @@ body.full .main { border: 0; max-width: none; }
 .pmsf span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .pmsks summary, .pmsrow { grid-template-columns: minmax(0, 1fr) 64px; } .pmsw { grid-column: 1 / -1; } .pmsf { padding-left: 8px; } }
 
-/* Why a post is in the feed, and Show fewer like this */
-.post .ctx.why { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 0 0 4px; }
-.post .ctx.why .ic, .post .ctx.why i { width: 13px; height: 13px; font-size: 13px; }
-.post .ctx.why .linkish { margin-left: auto; font-size: 12.5px; color: var(--muted); }
-.post .ctx.why .linkish:hover { color: var(--ink); text-decoration: underline; }
+/* Why an intent is in the feed, and Show fewer like this */
+.intent .ctx.why { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 0 0 4px; }
+.intent .ctx.why .ic, .intent .ctx.why i { width: 13px; height: 13px; font-size: 13px; }
+.intent .ctx.why .linkish { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.intent .ctx.why .linkish:hover { color: var(--ink); text-decoration: underline; }
 .fewer { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .fewer .linkish { margin-left: auto; }
 /* Trending: the hashtags referenced most today */
@@ -2286,12 +2286,12 @@ details.tcg[open] { margin-bottom: 18px; }
 /* Repost and quote */
 .actb.repost[aria-pressed="true"] { color: var(--green, #17a34a); }
 .rpmenu { position: fixed; z-index: 60; }
-.qpost { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
-.qpost:hover { background: var(--hover); }
-.qpost .qwho { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; }
-.qpost .qwho b { color: var(--ink); font-weight: 600; }
-.qpost .qwho img, .qpost .qwho .av { width: 18px; height: 18px; font-size: 10px; }
-.qpost .qt { font-size: 15px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.qintent { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+.qintent:hover { background: var(--hover); }
+.qintent .qwho { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; }
+.qintent .qwho b { color: var(--ink); font-weight: 600; }
+.qintent .qwho img, .qintent .qwho .av { width: 18px; height: 18px; font-size: 10px; }
+.qintent .qt { font-size: 15px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 
 /* A poll */
 .poll { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
@@ -2331,7 +2331,7 @@ details.tcg[open] { margin-bottom: 18px; }
 
 @media (prefers-reduced-motion: reduce) { .poll .pch .pbar { transition: none; } }
 
-/* The composer: a poll's options and the posts of a thread */
+/* The composer: a poll's options and the intents of a thread */
 .pollset { min-width: 0; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .pollset legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; color: var(--muted); }
 .pollset .popt { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
@@ -2455,7 +2455,7 @@ details.tcg[open] { margin-bottom: 18px; }
 .pmsnsw small { font-weight: 400; font-size: 12.5px; flex: 1 1 100%; padding-left: 25px; }
 @media (max-width: 560px) { .pmsnl, .pmsnum .hint, .pmsnum .pmsrun { margin-left: 14px; padding-left: 0; } .pmsnl { padding: 0; } }
 
-/* A lock beside each reference that limits who reads a post */
+/* A lock beside each reference that limits who reads an intent */
 .rlock { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 1px 0 2px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); vertical-align: -3px; cursor: help; }
 .rlock:hover, .rlock:focus-visible { background: var(--hover); color: var(--ink); outline: 0; }
 .rlock .ic, .rlock i { width: 11px; height: 11px; font-size: 11px; }
@@ -2479,16 +2479,16 @@ details.tcg[open] { margin-bottom: 18px; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 
 /* An app among the search results: at its address, with a slash */
-.post.sapp .sappic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft); font-size: 19px; }
-.post.sapp .sappic img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
-.post.sapp .sappsl { font-family: var(--mono); font-size: 13px; }
+.intent.sapp .sappic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft); font-size: 19px; }
+.intent.sapp .sappic img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+.intent.sapp .sappsl { font-family: var(--mono); font-size: 13px; }
 
 /* Download my data: its two files */
 .dlrow { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
 .invby { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; }
 
 /* Messages: requests apart, an answer to one message, reactions */
-/* the inbox in Messages: which source, pending or done, and a row that says it is done */
+/* the inbox in Messages: which entity, pending or done, and a row that says it is done */
 .inbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px 6px; }
 .inbar select.field { flex: 1 1 140px; min-width: 0; width: auto; padding: 6px 10px; font-size: 14px; }
 .inst { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
@@ -2609,7 +2609,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .later .err:empty { display: none; }
 .later .lnone { margin: 10px 0 0; font-size: 13px; }
 
-/* Voice notes: the bar while recording, and the player where a post or a message shows one */
+/* Voice notes: the bar while recording, and the player where an intent or a message shows one */
 @keyframes vpulse { 50% { opacity: .25; } }
 .media.voice { margin: 8px 0; }
 .media.voice audio, .uppre figure.voice audio { display: block; width: 100%; max-width: 420px; height: 40px; }
@@ -2645,7 +2645,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .ape summary code { font: 500 13px var(--mono); overflow-wrap: anywhere; }
 .ape .apt { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
 .apm { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; color: #fff; background: var(--muted); }
-.apm.GET { background: var(--green); } .apm.POST { background: var(--blue); } .apm.PATCH, .apm.PUT { background: #b07d0c; } .apm.DELETE { background: var(--red); }
+.apm.GET { background: var(--green); } .apm.INTENT { background: var(--blue); } .apm.PATCH, .apm.PUT { background: #b07d0c; } .apm.DELETE { background: var(--red); }
 .apb { padding: 0 12px 12px; } .apb p { margin: 0 0 6px; } .apb .apneed { color: var(--muted); } .apb h4 { margin: 12px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
 .aparg { margin: 6px 0 0; display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 14px; } .aparg dt { display: flex; flex-direction: column; align-items: flex-start; } .aparg dt small { color: var(--muted); font-size: 12px; } .aparg dd { margin: 0; }
 .apcs { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -2811,7 +2811,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pmself .pmselr { cursor: default; }
 .pmsls .ok { color: var(--green, #1a7f37); font-weight: 600; }
 @media (max-width: 560px) { .pmsps { min-width: 118px; } .pmseln small { white-space: normal; } }
-/* Occupancy: a pricing tool's listings from the least booked over the next 30 days, each beside its user on the ledger */
+/* Occupancy: a pricing tool's listings from the least booked over the next 30 days, each beside its entity on the ledger */
 .pmsoccq { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pmsoccq .field { flex: 1 1 200px; min-width: 0; }
 .pmsoccs { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; }
@@ -3053,7 +3053,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
    (notifications, messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
    icon (below). In a phone's bar only what is new is shown. The bell's own badge on the icon is the folded menu's and the bar's. */
 #nav a { width: 100%; }
-#nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned user's picture is the size of the icons around it, so its row is as tall as the others */
+#nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned entity's picture is the size of the icons around it, so its row is as tall as the others */
 .mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Every number in the menu is the same quiet gray, a count of what is new included */
 .mnum[hidden] { display: none; }
@@ -3374,7 +3374,7 @@ body.folded .railtools .mcog { display: none; }
 .utab.rkt td.one { font-weight: 700; }
 .utab.rkt .here { background: color-mix(in srgb, var(--blue) 9%, transparent); }
 
-/* ---------- a post read before it is published: the things it names, each a user to reference ---------- */
+/* ---------- an intent read before it is published: the things it names, each an entity to reference ---------- */
 .refs:empty { display: none; }
 .refs h3 { margin: 12px 0 2px; font-size: 14.5px; }
 .refs .hint { margin: 0 0 8px; }
@@ -3390,7 +3390,7 @@ body.folded .railtools .mcog { display: none; }
 .refrow i { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .refrow i.refon { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); }
 .refrow i.refnew { color: var(--muted); border: 1px dashed var(--line); }
-.refposts label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+.refintents label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
 
 /* Live Connections, its number and the clock over the times on one line; each time as short as it is said */
 .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
@@ -3670,7 +3670,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* search: a result found by a value on one of its links shows the field and the value */
 .smatch span { font-weight: 600; }
 .smatch.below { margin: -6px 16px 10px 64px; font-size: 13px; }
-/* A long post's preview: Show more opens the whole of it in place, without going into the post */
+/* A long intent's preview: Show more opens the whole of it in place, without going into the intent */
 .pmedia { display: contents; }
 .pbody > p:last-child { margin-bottom: 0; }
 .text .pmore { display: inline-block; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
@@ -3694,7 +3694,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wtip code { font: 500 12px/1 var(--mono); color: var(--muted); }
 .wtip p { margin: 5px 0 0; overflow-wrap: anywhere; }
 
-/* Recently Created: at the foot of the menu, one line a user or a post; and its own page */
+/* Recently Created: at the foot of the menu, one line an entity or an intent; and its own page */
 .recent h2 { display: flex; align-items: center; gap: 4px; }
 .recent h2 a { flex: 1; min-width: 0; }
 .recent h2 > b { flex: none; min-width: 2ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }      /* the widget's number, at the far right */
@@ -3711,7 +3711,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rclist time { flex: none; font-size: 13px; }
 .head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* Pins in the left menu: one line a user or a post, its number at the right; and their part of the menu's window */
+/* Pins in the left menu: one line an entity or an intent, its number at the right; and their part of the menu's window */
 .pins li a b { margin-left: auto; padding-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pins li a > svg, .pins li a > i { width: 14px; height: 14px; font-size: 13px; flex: none; color: var(--muted); margin: 0 3px; }
 
@@ -3744,7 +3744,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wdrop .wai > .gcount { order: 1; }
 .wdrop .wai > .wline > .winfo { order: 2; }
 
-/* Drive: the shortcuts under a post, the app's page, and a presentation's slides */
+/* Drive: the shortcuts under an intent, the app's page, and a presentation's slides */
 .drvbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .drvchip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px dashed var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .drvchip svg, .drvchip i { width: 15px; height: 15px; font-size: 14px; }
@@ -3825,7 +3825,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .drvfi > img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
 .drvpath { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 15px; }
 .drvpath a { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); text-decoration: none; } .drvpath a svg, .drvpath a i { width: 14px; height: 14px; font-size: 13px; }
-.drvlist li.duser .drvth { border-radius: 50%; overflow: hidden; } .drvlist li.duser .drvth img { width: 40px; height: 40px; }
+.drvlist li.dentity .drvth { border-radius: 50%; overflow: hidden; } .drvlist li.dentity .drvth img { width: 40px; height: 40px; }
 
 /* AI Chats: its box in the left menu and its page */
 .aichats h2 .acplus { opacity: 1; }
@@ -3879,7 +3879,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
   .bgv .bgsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Agreements: the signature box of the walk, the line a post that asks for a signature shows, and the page that lists the
+/* Agreements: the signature box of the walk, the line an intent that asks for a signature shows, and the page that lists the
    signatures collected. A written signature is the name in a hand; a drawn one is the pen's strokes. */
 .agrsig.hand { font-family: 'Dancing Script', 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive; font-weight: 600; font-size: 28px; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 .agrsig.drawn { display: block; width: 180px; max-width: 100%; height: auto; aspect-ratio: 3 / 1; color: var(--ink); }
@@ -3909,7 +3909,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .agrhow { margin: 0; padding: 0 16px 12px; font-size: 14px; line-height: 1.5; }
 .agrlist, .agrsigs { list-style: none; margin: 0; padding: 0; }
 .agrlist { border-top: 1px solid var(--line); }
-.agrpost { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.agrintent { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .agrhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .agrhead a b { font-size: 16px; } .agrhead small { flex: 1; min-width: 120px; font-size: 13px; }
 .agrhead .btn { flex: none; align-self: center; }
@@ -3922,7 +3922,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .agrold { color: var(--red, #c0392b); font-size: 12px; } .agrold svg, .agrold i { width: 12px; height: 12px; font-size: 11px; }
 .agrline .btn { flex: none; display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .agrline { flex-wrap: wrap; } .agrwho { flex-basis: 100%; } .agrat { align-items: flex-start; text-align: left; flex: 1; } }
-/* One agreement, whole: the post that asks for the signature and the tree after it, as its signer went through it */
+/* One agreement, whole: the intent that asks for the signature and the tree after it, as its signer went through it */
 .agrchip.done { background: var(--blue); border-color: var(--blue); color: #fff; } .agrchip.on:hover { filter: brightness(1.05); }
 .agrstate { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); text-decoration: underline; } .agrstate.done { color: var(--green, #1a7f37); font-weight: 600; text-decoration: none; }
 .agrstate svg, .agrstate i { width: 12px; height: 12px; font-size: 11px; }
@@ -3944,14 +3944,14 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 @media print { .agrback, .drvtabs, [data-agrprint], .agrstand .btn { display: none !important; } .agrstep { break-inside: avoid; } }
 .agrstand > span { display: block; text-align: left; } .agrstand b { display: inline; font: inherit; font-weight: 700; }
 
-/* New Post, the models of an AI app: how long each has been out, on the left of its information icon */
+/* New Intent, the models of an AI app: how long each has been out, on the left of its information icon */
 .wdrop .wline > .wage { flex: none; min-width: 34px; padding: 2px 6px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: .02em; cursor: default; }
 .wdrop .wline > .wage:hover, .wdrop .wline > .wage:focus-visible { color: var(--ink); outline: none; box-shadow: 0 0 0 1.5px var(--line); }
 
 /* All Models: a model more than one service offers says who */
 .amtable small.amby { display: block; color: var(--muted); } .amtable small.amby a { color: var(--blue); text-decoration: none; } .amtable small.amby a:hover { text-decoration: underline; }
 
-/* New Post, the AI menu: what the post references is ticked in green, and unticked when it leaves the words */
+/* New Intent, the AI menu: what the intent references is ticked in green, and unticked when it leaves the words */
 .wdrop [role^="menuitem"] > span.wsel { flex: none; display: inline-flex; align-items: center; overflow: visible; margin-left: -2px; margin-right: auto; color: var(--green); }
 .wdrop [data-insline].on > span:not(.wic):not(.wsel) { flex: 0 1 auto; }      /* the name takes its own width, so the tick sits right beside it */
 .wdrop [data-insline] .wsel[hidden] { display: none; }
@@ -3962,7 +3962,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .wdrop .wnote[hidden] { display: none; }
 dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.sheet.choose .col .btn { width: 100%; white-space: normal; text-align: center; }
 
-/* New Post, a form's settings: ticked while the post references them, with the value where one was given; a value is asked for in
+/* New Intent, a form's settings: ticked while the intent references them, with the value where one was given; a value is asked for in
 the panel before the setting is added */
 .wsets [data-wset] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; color: var(--green); } .wsets [data-wset] .wsel[hidden] { display: none; }
 .wsets [data-wset] .wsel svg, .wsets [data-wset] .wsel i { width: 14px; height: 14px; font-size: 13px; }
@@ -4048,7 +4048,7 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .lme .lmer:hover .winfo { opacity: .85; }
 .lme .lmer .winfo:hover, .lme .lmer .winfo:focus-visible, .lme .lmer .winfo[aria-expanded="true"] { opacity: 1; }
 .lme .mmfound .lmer { cursor: pointer; }      /* a press anywhere on the row adds it, as its plus does */
-/* a pinned source or note says which app opens it, chosen there; and an app that opens one asks for it above what is found */
+/* a pinned entity or intent says which app opens it, chosen there; and an app that opens one asks for it above what is found */
 .lme .lmer:has(.lmeopen) { grid-template-columns: 18px minmax(0, 1fr) auto 20px auto; }
 .lme .lmeopen { max-width: 116px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; text-overflow: ellipsis; cursor: pointer; }
 .lme .lmer:hover .lmeopen, .lme .lmeopen:focus-visible { color: var(--ink); }
@@ -4069,7 +4069,7 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .lmesw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
 .lmesw[aria-checked="true"] { background: var(--green, #16a34a); }
 .lmesw[aria-checked="true"] i { transform: translateX(14px); }
-.lme .mmsay { flex: none; margin: 6px 0 0; padding: 0 6px; font-size: 12.5px; overflow-wrap: anywhere; }      /* under the menu's own list: what it holds, and the user that keeps it */
+.lme .mmsay { flex: none; margin: 6px 0 0; padding: 0 6px; font-size: 12.5px; overflow-wrap: anywhere; }      /* under the menu's own list: what it holds, and the entity that keeps it */
 .lme .err:empty { display: none; }
 .lme .err { margin: 0; padding: 6px 16px 0; }
 /* what was just added blinks a few times in the first column */
@@ -4432,7 +4432,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .loops .loop .lp2 .lpnext.paused { color: var(--ink); }
 .loops .loop .lp2 .lps { flex: none; min-width: 0; }
 /* Edit on the gray line, after when it runs next: as gray as the times beside it, darker when pointed at; it opens the loop's
-   post in the writing window. */
+   intent in the writing window. */
 .loops .loop .lp2 .lpedit { display: inline-flex; align-items: center; gap: 5px; margin: -3px -7px; padding: 3px 7px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: inherit; cursor: pointer; }
 .loops .loop .lp2 .lpedit > svg, .loops .loop .lp2 .lpedit > i, .loops .loop .lp2 .lpedit > img { width: 11px; height: 11px; font-size: 11px; flex: none; object-fit: cover; }
 .loops .loop .lp2 .lpedit:hover { background: var(--hover); color: var(--ink); }
@@ -4657,16 +4657,16 @@ button.automore, .automore { display: block; margin: 8px auto 16px; padding: 6px
 button.automore:hover { background: none; }
 .more { padding: 6px 16px 20px; }
 
-/* What a press opens, shown before the press (and "The same effect should happen for users"): with a mouse, the whole frame
-   of a post or of a user in a list turns a shade darker under the pointer (a shade lighter in the dark), and the pointer is a
-   hand. A post shown inside a post is a frame of its own: under the pointer it alone is shaded, not the post around it. */
+/* What a press opens, shown before the press (and "The same effect should happen for entities"): with a mouse, the whole frame
+   of an intent or of an entity in a list turns a shade darker under the pointer (a shade lighter in the dark), and the pointer is a
+   hand. An intent shown inside an intent is a frame of its own: under the pointer it alone is shaded, not the intent around it. */
 @media (hover: hover) and (pointer: fine) {
-  article.post[data-go], a.post, a.rel, .pfp, .pfr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
-  article.post[data-go]:hover, a.post:hover, a.rel:hover, .pfp:hover, .pfr:hover { background: var(--hover); }
+  article.intent[data-go], a.intent, a.rel, .pfp, .pfr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
+  article.intent[data-go]:hover, a.intent:hover, a.rel:hover, .pfp:hover, .pfr:hover { background: var(--hover); }
   .emb[data-go]:hover, .emb.shut:hover { background: var(--hover); }
-  article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
+  article.intent[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
 }
-@media (hover: none) { .post:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */
+@media (hover: none) { .intent:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */
 
 /* Messages: a conversation's menu, its marks, its summary and translation */
 .inhead { flex-wrap: wrap; row-gap: 6px; }
@@ -5078,7 +5078,7 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .prparts > div:last-child { background: var(--soft); border-color: transparent; }
 .prhmore .prlines li { border-top: 1px solid var(--line); padding: 6px 0; }
 .prhmore .prlines li span.dim { font-size: 12.5px; }
-.prhpost { margin: 8px 0 0; font-size: 12.5px; }
+.prhintent { margin: 8px 0 0; font-size: 12.5px; }
 .prpager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 4px; }
 .prpager > span.dim { font-size: 13px; }
 .prme .prrbbox { border-top: 1px solid var(--line); background: var(--soft); }
@@ -5173,7 +5173,7 @@ dialog.cxtdlg .fl small { display: block; }
 .macol footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 @media (max-width: 760px) { .macols { grid-template-columns: minmax(0, 1fr); } .mast { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* The bar of the writing window: a plus that holds what is added to a post, then Reply and Space, each saying what is
+/* The bar of the writing window: a plus that holds what is added to an intent, then Reply and Space, each saying what is
    chosen beside a downwards arrow. */
 .compose .row .ins.wplus { display: inline-grid; place-items: center; width: 36px; min-width: 36px; padding: 0; border: 1px solid var(--line); color: var(--ink); }
 .compose .row .ins.wplus svg, .compose .row .ins.wplus i { width: 15px; height: 15px; font-size: 15px; transition: transform .15s; }
@@ -5187,7 +5187,7 @@ dialog.cxtdlg .fl small { display: block; }
 .compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a space's name is one name */
 .compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: 10px; opacity: .75; transition: transform .15s; }
 .compose .row .wpick[aria-expanded="true"] > svg, .compose .row .wpick[aria-expanded="true"] > i { transform: rotate(180deg); }
-/* the plus menu: its lines, and the second level of To a user and To a post, beside them where there is room (.side) and under their own line where there is not */
+/* the plus menu: its lines, and the second level of To an entity and To an intent, beside them where there is room (.side) and under their own line where there is not */
 .wdrop.fit { width: max-content; max-width: 100%; }
 .wdrop .wadd { display: grid; grid-template-columns: minmax(0, 1fr); min-width: min(204px, 100%); }
 .wdrop .wadd.side > .wsub { position: fixed; z-index: 6; width: 236px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
@@ -5338,13 +5338,13 @@ dialog.cxtdlg .fl small { display: block; }
 #rehow > .wsets.wsin { display: block; margin-top: 6px; padding: 6px 10px 8px; }
 #rehow .wslist, #rehow .wsval { width: 100%; box-sizing: border-box; }
 @media (max-width: 690px) { .rew { min-height: 34px; padding: 4px 12px 4px 10px; } }
-/* what stands at a note its writer asked an AI with (posts.js, aisOf): the answers on their way, and the ones that did not come */
+/* what stands at an intent its writer asked an AI with (intents.js, aisOf): the answers on their way, and the ones that did not come */
 .aist { display: grid; gap: 4px; margin: 10px 0 2px; }
 .aist p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
 .aist .pagespin { flex: none; width: 13px; height: 13px; border-width: 2px; }
 .aist .ailost > svg, .aist .ailost > i { flex: none; width: 13px; height: 13px; font-size: 13px; color: var(--red); }
 .aist b { color: var(--ink); font-weight: 600; }
-/* how the AI a note asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
+/* how the AI an intent asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
 .wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .wsaib .wsgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .wsaib .wsg { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
@@ -5370,7 +5370,7 @@ dialog.cxtdlg .fl small { display: block; }
 .cvspaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .cvx { border: 0; background: none; color: var(--muted, #777); cursor: pointer; min-width: 24px; min-height: 24px; } .cvown { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 14px; }
 .cvyn { flex: none; display: inline-flex; gap: 6px; }
 
-/* AI Edit: the window from a post's dropdown. What can be asked, one press each; words of the member's own; then the
+/* AI Edit: the window from an intent's dropdown. What can be asked, one press each; words of the member's own; then the
    new version, theirs to read and change before it is published as a reply. */
 .aedlg .aeopts { display: flex; flex-wrap: wrap; gap: 6px; }
 .aeopt { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
@@ -5392,10 +5392,10 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .aeto .hint, .aesays { margin: 0; }
 .aerounds { display: flex; flex-wrap: wrap; gap: 6px; }
 .aerounds .aeopt span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* a note beside its versions: a row for each part, a column for each version, and the chosen words framed */
-.aenote { display: grid; gap: 6px; min-width: 0; }
-.aenote + .aenote { border-top: 1px solid var(--line); padding-top: 14px; }
-.aenote h3 { margin: 0; font-size: 15px; }
+/* an intent beside its versions: a row for each part, a column for each version, and the chosen words framed */
+.aeintent { display: grid; gap: 6px; min-width: 0; }
+.aeintent + .aeintent { border-top: 1px solid var(--line); padding-top: 14px; }
+.aeintent h3 { margin: 0; font-size: 15px; }
 .aerow { display: grid; grid-template-columns: repeat(var(--aecols), minmax(0, 1fr)); gap: 6px; }
 .aehead { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 6px 0 4px; }
 .aeall { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 2px 10px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
@@ -5422,7 +5422,7 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
   .aehead { position: static; grid-template-columns: repeat(var(--aecols), minmax(0, 1fr)); }
   .aeall { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 13px; }
 }
-/* the versions of a note, the newest first */
+/* the versions of an intent, the newest first */
 .nvlist { display: grid; gap: 8px; }
 .nvrow { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; min-width: 0; }
 .nvrow summary { padding: 11px 0; cursor: pointer; line-height: 1.5; }
@@ -5432,7 +5432,7 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .aeoffer { flex-wrap: wrap; }
 .aedlg .say .err { display: block; margin-top: 4px; }
 
-/* Who can read the post, the fourth of the bar: Public until the post is limited. It keeps its word whole where the row
+/* Who can read the intent, the fourth of the bar: Public until the intent is limited. It keeps its word whole where the row
    is narrow: Reply and then Space give way first. */
 .compose .row .wpick[data-wdrop="who"] { flex-shrink: 1; min-width: 64px; }
 .compose .row .wpick[data-wdrop="space"] { flex-shrink: 2; }
@@ -5445,10 +5445,10 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
   .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="space"] { min-width: 62px; }
   .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long space's name gives way before Reply and Space lose their word */
 }
-/* Context (apps/7723776.page.js), as a page and as a tab of a source or a note: the find line, the line to add, what an AI model is told in
-   the very words, the notes of it as rows, what else can be added, and Optimize Context with each version beside the one before */
+/* Context (apps/7723776.page.js), as a page and as a tab of an entity or an intent: the find line, the line to add, what an AI model is told in
+   the very words, the intents of it as rows, what else can be added, and Optimize Context with each version beside the one before */
 .ctxpage { padding: 0 16px 40px; }
-.ctxp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }      /* (not .ctx, which is the line that says what a link is, on every page of a source) */
+.ctxp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }      /* (not .ctx, which is the line that says what a link is, on every page of an entity) */
 .ctxp[data-ctxof] { padding: 14px 16px 40px; } .ctxp .hint, .ctxp .sec { margin: 0; } .ctxp .sec { display: flex; align-items: baseline; gap: 8px; padding: 0; } .ctxevery .sec { justify-content: space-between; }
 .ctxfind, .ctxtry { display: flex; gap: 8px; margin: 6px 0 2px; }
 .ctxfind .field, .ctxtry .field { flex: 1; min-width: 0; }
@@ -5658,8 +5658,8 @@ body.wscarry .toast { visibility: hidden; }
   .tstree .tsrow { min-height: 42px; padding-right: 32px; border-radius: 0; } .tstree .wsgrip { position: relative; left: auto; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
 }
 @media (hover: none) and (min-width: 861px) { .tstree .wsgrip { left: calc(var(--d, 0) * var(--step) - 13px); width: 14px; margin: 0; } .tstree .wsgrip::before { left: 3px !important; } .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
-/* who can read a note: a space's box adds it to the ones chosen, the rest of its line keeps the note to it alone; its number is of
-   everyone who can open the note. Under the bar, a line says who they are, and stands out where most are in none of the spaces chosen */
+/* who can read an intent: a space's box adds it to the ones chosen, the rest of its line keeps the intent to it alone; its number is of
+   everyone who can open the intent. Under the bar, a line says who they are, and stands out where most are in none of the spaces chosen */
 .wdrop .wai > .wtick { flex: none; width: 26px; padding: 0; justify-content: center; } .wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 4px; }
 .wdrop .wtick { position: relative; } .wdrop .wtick:hover::before { border-color: var(--ink); } .wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: 10px; color: var(--bg); opacity: 0; } .wdrop .wspace.on > .wtick::before { border-color: var(--blue); background: var(--blue); } .wdrop .wspace.on > .wtick .ic, .wdrop .wspace.on > .wtick i { color: #fff; opacity: 1; }
 .wdrop .wspace > .wtick + [role^="menuitem"] { padding-left: 4px; } .wdrop .wspace.on > [data-who] > span:not(.wic) { font-weight: 600; } .wdrop .wspace [data-who] small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
@@ -5670,7 +5670,7 @@ body.wscarry .toast { visibility: hidden; }
 @media (hover: none) { .wdrop .wspace > [role^="menuitem"], .wdrop .wspace > .gcount { min-height: 36px; } .wdrop .wai > .wtick { width: 32px; } .wdrop .wspace > .gcount { height: 36px; padding: 0 10px; } }
 .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wcnt svg, .wcnt i { width: 9px; height: 9px; font-size: 9px; }
-.wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the note a reply answers, beside Same as the note */
+.wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the intent a reply answers, beside Same as the intent */
 .wdrop .wopen > .ic, .wdrop .wopen > i { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s; }      /* Public, for a space: opens the spaces under it */
 .wdrop .wopen[aria-expanded="true"] > .ic, .wdrop .wopen[aria-expanded="true"] > i { transform: rotate(180deg); }
 

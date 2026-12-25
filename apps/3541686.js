@@ -1,34 +1,34 @@
 // App 3541686 on mench.com: Messages (@Messages). The inbox: every conversation a connection brought in, read in Messages.
 //
-// A conversation with a guest, an email thread and a guest's review are each a thread of posts on the ledger
-// (apps/3900164.pmsimport.js): the first post starts it and stands for the whole, every later one answers the one before, and each is
+// A conversation with a guest, an email thread and a guest's review are each a thread of intents on the ledger
+// (apps/3900164.pmsimport.js): the first intent starts it and stands for the whole, every later one answers the one before, and each is
 // written in the name of whoever sent it. This file reads them back for a member, and is where a person says one is done.
 // Nothing here has a table of its own.
 //
 //   whose             a thread is read by the member who made its connection, and by the members of the company that
 //                     connection imports for (apps/3900164.js, readable): the same rule as everything else a connection brings in
-//   its source        the connection its posts are limited to. Messages filters by it: two Guesty accounts and a mailbox
+//   its source        the connection its intents are limited to. Messages filters by it: two Guesty accounts and a mailbox
 //                     are three sources
 //   newest first      by the link that keeps a thread's latest (@PMSLastMessageAt, written by its connection): the second
 //                     its newest message was sent. A thread that gets a new message goes to the top
-//   pending or done   a thread is pending until its first post references @PMSConversationDone, and pending again when that
+//   pending or done   a thread is pending until its first intent references @PMSConversationDone, and pending again when that
 //                     reference is taken away. Only a person signed in on the site sets it or takes it away: this file
 //                     refuses an API key, nothing that runs by itself calls it, and no AI is given a way to
-//   read, priority, links on a thread's first post, of hidden types, each written by a
+//   read, priority, links on a thread's first intent, of hidden types, each written by a
 //   star, snooze,     person who reads its connection, the newest of each kind standing: @ConversationRead (the second it was
 //   assigned          read, or 0: unread; a newer message, or a snooze that ran out, makes it unread again), @ConversationPriority
 //                     (1 or 0), @ConversationSnoozed (the moment it comes back, or nothing: a snoozed thread counts as done until
-//                     then, and is pending again after), @ConversationAssigned (from a team user Genie is on for, or from whoever
+//                     then, and is pending again after), @ConversationAssigned (from a team entity Genie is on for, or from whoever
 //                     took the assignment away), and @ConversationStarred, each member's own (from them, 1 or 0)
-//   summaries and     what a member's own AI app made of a thread, kept as a post limited as the thread is, tied to it by a link
-//   translations      @ConversationAside from that post to the thread (its value: summary:<the newest message it read>, or
+//   summaries and     what a member's own AI app made of a thread, kept as an intent limited as the thread is, tied to it by a link
+//   translations      @ConversationAside from that intent to the thread (its value: summary:<the newest message it read>, or
 //                     translation:<language code>:<the messages it holds, in order>)
-//   what is trusted   a post counts as a connection's own only where that connection wrote the line that names its kind
-//                     (for a first post) or its message (for a later one). A post somebody else wrote to look like one,
+//   what is trusted   an intent counts as a connection's own only where that connection wrote the line that names its kind
+//                     (for a first intent) or its message (for a later one). An intent somebody else wrote to look like one,
 //                     or an answer a stranger tacked on, is not read
 'use strict';
 const together = require('../together');
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const spaces = require('../spaces');                  // who opens a space, those above it among them
@@ -38,8 +38,8 @@ const N = Number;
 const MENTION = 31835, ONLY = 27984;
 const WAYS = { '←': 'in', '→': 'out', '•': 'note' };
 
-// A post of a thread as it was written, taken apart: the line in brackets that opens its words says which way it went and
-// what its service said of it (when, who, how); the rest is what was said. `title` is the first line of the post.
+// An intent of a thread as it was written, taken apart: the line in brackets that opens its words says which way it went and
+// what its service said of it (when, who, how); the rest is what was said. `title` is the first line of the intent.
 function read(text) {
   const t = String(text || '').replace(/⁠/g, ''), cut = t.indexOf('\n\n'), head = cut < 0 ? t : t.slice(0, cut);
   let body = cut < 0 ? '' : t.slice(cut + 2).replace(/\n@\d+\s*$/, '').trim();      // the last line may name the language the site read it in
@@ -55,7 +55,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
   // about a property Genie is on for are listed, and the rest are left out altogether
   const aboutListing = new Set(threadKinds.filter(k => M.KINDS[k].rel && M.KINDS[k].rel.Listings));
-  // the words of a post
+  // the words of an intent
   const open = async p => String(p.body || '');
 
   // The kinds of link that mark a thread, by the handles they were born with (registry.js)
@@ -71,29 +71,29 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const ws = [...new Set(sources.flatMap(s => (s.spaces || []).map(N)))], placed = [...(await spaces.readers(ws, { only: true })).keys()];
     return [...new Set([me.id, ...[...admins].map(N), ...sources.map(s => N(s.creator)).filter(Boolean), ...ws, ...placed])];
   }
-  // each thread's marks, read from the links on its first post: read, priority, starred, snoozed until, assigned to
+  // each thread's marks, read from the links on its first intent: read, priority, starred, snoozed until, assigned to
   async function marksOf(me, sources, rows) {
     const k = await markIds();
     for (const r of rows) Object.assign(r, { readAt: 0, priority: false, starred: false, snoozeUntil: 0, assigned: 0 });
     if (!k.ready || !rows.length) { for (const r of rows) { r.read = false; r.snoozed = false; } return; }
-    const posts = rows.map(r => r.post), by = new Map(rows.map(r => [r.post, r])), who = await writersOf(me, sources);
-    for (const l of await q(`SELECT DISTINCT ON (l.post_in, l.type) l.post_in, l.type, l.user_in, l.value FROM mench.links l
-        WHERE l.post_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.post_in, l.type, l.id DESC`,
-      [posts, [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned], who])) {
-      const r = by.get(N(l.post_in)), t = N(l.type), v = String(l.value || '');
+    const intents = rows.map(r => r.intent), by = new Map(rows.map(r => [r.intent, r])), who = await writersOf(me, sources);
+    for (const l of await q(`SELECT DISTINCT ON (l.intent_in, l.type) l.intent_in, l.type, l.entity_in, l.value FROM mench.links l
+        WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.intent_in, l.type, l.id DESC`,
+      [intents, [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned], who])) {
+      const r = by.get(N(l.intent_in)), t = N(l.type), v = String(l.value || '');
       if (!r) continue;
       if (t === k.ConversationRead) r.readAt = N(v) || 0;
       else if (t === k.ConversationPriority) r.priority = v === '1';
       else if (t === k.ConversationSnoozed) r.snoozeUntil = Date.parse(v) || 0;
-      else if (t === k.ConversationAssigned) r.assigned = v === 'assigned' ? N(l.user_in) : 0;
+      else if (t === k.ConversationAssigned) r.assigned = v === 'assigned' ? N(l.entity_in) : 0;
     }
-    for (const l of await q(`SELECT DISTINCT ON (l.post_in) l.post_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.creator = $3 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.post_in, l.id DESC`, [posts, k.ConversationStarred, me.id])) {
-      const r = by.get(N(l.post_in)); if (r) r.starred = String(l.value) === '1';
+    for (const l of await q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.creator = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in, l.id DESC`, [intents, k.ConversationStarred, me.id])) {
+      const r = by.get(N(l.intent_in)); if (r) r.starred = String(l.value) === '1';
     }
     const t = now();
     // a conversation its app no longer has (apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
     const goneType = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
-    if (goneType) for (const l of await q(`SELECT l.post_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out = l.post_in AND l.user_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.id`, [posts, goneType, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))]])) { const r = by.get(N(l.post_in)); if (r) r.gone = String(l.value || '').slice(0, 10) || '-'; }
+    if (goneType) for (const l of await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_out = l.intent_in AND l.entity_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.id`, [intents, goneType, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))]])) { const r = by.get(N(l.intent_in)); if (r) r.gone = String(l.value || '').slice(0, 10) || '-'; }
     for (const r of rows) {
       r.snoozed = !r.done && r.snoozeUntil > t;
       const back = !r.snoozed && r.snoozeUntil && r.snoozeUntil <= t ? Math.floor(r.snoozeUntil / 1000) : 0;      // a snooze that ran out brings it back unread
@@ -101,15 +101,15 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     }
   }
   const stateOf = r => r.done || r.gone ? 'done' : r.snoozed ? 'snoozed' : 'pending', waits = r => stateOf(r) === 'pending';      // (one its app no longer has can be answered by nobody: it stands with the done ones)
-  // the team users a thread can be given to: those Genie is on for that its connection brought in
+  // the team entities a thread can be given to: those Genie is on for that its connection brought in
   async function staffOf(me, source, wait) {
     if (!staff) return null;
     const all = await staff(me, wait).catch(() => null);
     return all ? all.filter(t => t.genie && (!source || t.via.includes(source.handle))) : null;
   }
 
-  // Every thread a member reads, newest first: [{ post, source, kind, last, tail, done }], and how many each source still
-  // holds in the one-post form of before threads (`old`). Read from the links alone, nothing opened; kept five seconds for
+  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }], and how many each source still
+  // holds in the one-intent form of before threads (`old`). Read from the links alone, nothing opened; kept five seconds for
   // a member, since a page of the inbox, its counts and a thread opened from it each ask for it.
   const kept = new Map(), building = new Map();
   async function index(me) {
@@ -124,28 +124,28 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], old: new Map(), ready: !!(at.ready && at.done) };
     if (!out.ready || !sources.length) { kept.set(me.id, out); return out; }
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
-    const rows = await q(`SELECT l.post_in AS post, l.user_in AS kind,
-        (SELECT o.user_in FROM mench.links o WHERE o.post_in = l.post_in AND o.type = $3 AND o.user_in = ANY($4::bigint[]) AND o.user_out IS NULL AND o.post_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
-        (SELECT a.num || ':' || coalesce(a.post_in, 0) FROM mench.links a WHERE a.post_out = l.post_in AND a.type = $6 AND a.user_in = ANY($5::bigint[]) AND a.user_out IS NULL ORDER BY a.id DESC LIMIT 1) AS act,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = l.post_in AND d.user_in = $7 AND d.type = $2 AND d.user_out IS NULL AND d.post_out IS NULL) AS done
+    const rows = await q(`SELECT l.intent_in AS intent, l.entity_in AS kind,
+        (SELECT o.entity_in FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
+        (SELECT a.num || ':' || coalesce(a.intent_in, 0) FROM mench.links a WHERE a.intent_out = l.intent_in AND a.type = $6 AND a.entity_in = ANY($5::bigint[]) AND a.entity_out IS NULL ORDER BY a.id DESC LIMIT 1) AS act,
+        EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
       FROM mench.links l
-      WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
-        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $8 AND x.type = $2 AND x.user_out IS NULL AND x.post_out IS NULL)`,
+      WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
+        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $8 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)`,
       [kinds, MENTION, ONLY, conns, trusted, at.field.get('LastMessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
     const old = [];
     for (const r of rows) {
       const source = N(r.source); if (!source) continue;                              // limited to a connection this member does not read
-      if (!r.act) { old.push({ post: N(r.post), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one post for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
+      if (!r.act) { old.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one intent for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
       const [last, tail] = String(r.act).split(':').map(N);
-      out.rows.push({ post: N(r.post), source, kind: kindOf.get(N(r.kind)) || '', last, tail: tail || N(r.post), done: !!r.done });
+      out.rows.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '', last, tail: tail || N(r.intent), done: !!r.done });
     }
-    out.rows.sort((a, b) => b.last - a.last || b.post - a.post);
+    out.rows.sort((a, b) => b.last - a.last || b.intent - a.intent);
     // the property each thread is about, then only what Genie is on for (see aboutListing)
     if (out.rows.length || old.length) {
-      const all = [...out.rows, ...old], byPost = new Map(all.map(r => [r.post, r]));
-      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.links k ON k.user_in = $3 AND k.user_out = l.user_in AND k.type = 4230 AND k.post_in IS NULL AND k.post_out IS NULL
-          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL ORDER BY l.id`, [all.map(r => r.post), MENTION, N(at.kind.get('Listings')) || 0])) {
-        const r = byPost.get(N(l.post)); if (r && !r.listing) r.listing = N(l.u);
+      const all = [...out.rows, ...old], byIntent = new Map(all.map(r => [r.intent, r]));
+      for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = 4230 AND k.intent_in IS NULL AND k.intent_out IS NULL
+          WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [all.map(r => r.intent), MENTION, N(at.kind.get('Listings')) || 0])) {
+        const r = byIntent.get(N(l.intent)); if (r && !r.listing) r.listing = N(l.u);
       }
     }
     if (genie) {
@@ -156,16 +156,16 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     }
     for (const r of old) out.old.set(r.source, (out.old.get(r.source) || 0) + 1);
     await marksOf(me, sources, out.rows);
-    // the property each thread is about: the listing its first post names, read from the links alone, with its title as the
+    // the property each thread is about: the listing its first intent names, read from the links alone, with its title as the
     // connection that holds it wrote it
     out.listings = new Map(); out.kinds = new Map();
     if (out.rows.length) {
       const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
       if (ids.length) {
         const titles = await named(at, ids, trusted);
-        for (const u of await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() });
+        for (const u of await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() });
       }
-      for (const u of await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [kinds])) out.kinds.set(kindOf.get(N(u.id)), u.name);
+      for (const u of await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [kinds])) out.kinds.set(kindOf.get(N(u.id)), u.name);
     }
     if (kept.size > 500) kept.clear();
     kept.set(me.id, out);
@@ -175,7 +175,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own, lines: (s.app && s.app.lines) || undefined });      // (lines: a messaging connection, whose threads are answered from here)
 
   // A page of the inbox. `source`: a connection's handle, or nothing for all of them; `state`: 'done', 'all' or pending;
-  // `before`: where the page above ended ("last.post", or "@n", the n-th of a grouped list). Fifty at a time, each with its
+  // `before`: where the page above ended ("last.intent", or "@n", the n-th of a grouped list). Fifty at a time, each with its
   // title, its newest message as it reads, and the property it is about.
   // Filters and groups:
   //   from, to   days in the reader's own clock (YYYY-MM-DD; `tz`, their getTimezoneOffset in minutes), by a thread's newest message
@@ -197,7 +197,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const d = new Date(t - tz * 60000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   }
   //   mark       'unread', 'priority', 'starred' or 'assigned': only those; `marks` counts each
-  //   assignee   the handle of the team user they are given to
+  //   assignee   the handle of the team entity they are given to
   // A snoozed thread is listed with the done ones, and under Snoozed (state 'snoozed'), until its time comes.
   const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']);
   async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '' } = {}) {
@@ -208,7 +208,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const byId = new Map(ix.sources.map(s => [s.id, s]));
     const counts = new Map(ix.sources.map(s => [s.id, { pending: 0, done: 0 }]));
     for (const r of ix.rows) counts.get(r.source)[waits(r) ? 'pending' : 'done']++;
-    // who each thread is given to: the team users its connections brought in, by name
+    // who each thread is given to: the team entities its connections brought in, by name
     const given = ix.rows.some(r => r.assigned) || assignee ? await staffOf(me, null, 3000) : null, staffName = new Map((given || []).map(t => [N(t.id), t]));
     const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? staffName.get(r.assigned) || null : null;
     const sources = ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id), old: ix.old.get(s.id) || 0 }));
@@ -251,23 +251,23 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       for (const r of rows) { const k = keyOf(r), x = at.get(k); if (x) { x.count++; if (r.last > x.newest) x.newest = r.last; } else at.set(k, { key: k, count: 1, newest: r.last }); }
       groups = [...at.values()].sort((a, b) => b.newest - a.newest || String(a.key).localeCompare(String(b.key)));
       const rank = new Map(groups.map((x, i) => [x.key, i]));
-      rows = rows.map(r => [rank.get(keyOf(r)), r]).sort((a, b) => a[0] - b[0] || b[1].last - a[1].last || b[1].post - a[1].post).map(x => x[1]);
+      rows = rows.map(r => [rank.get(keyOf(r)), r]).sort((a, b) => a[0] - b[0] || b[1].last - a[1].last || b[1].intent - a[1].intent).map(x => x[1]);
       const name = k => g === 'source' ? (ix.sources.find(s => s.handle === k) || {}).name || k : g === 'listing' ? (k === 'none' ? '' : (listings.find(x => x.handle === k) || {}).name || '') : g === 'kind' ? kindNames.get(k) || k : '';
       groups = groups.map(x => ({ key: x.key, name: name(x.key), count: x.count, newest: new Date(x.newest * 1000).toISOString() }));
     }
     if (ids) {
-      const some = rows.slice(0, 5000), tags = some.length ? await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [some.map(r => r.post)]) : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag]));
-      return { ok: true, matching, tags: some.map(r => tagOf.get(r.post)).filter(Boolean), cut: rows.length > some.length };
+      const some = rows.slice(0, 5000), tags = some.length ? await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [some.map(r => r.intent)]) : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag]));
+      return { ok: true, matching, tags: some.map(r => tagOf.get(r.intent)).filter(Boolean), cut: rows.length > some.length };
     }
     let start = 0;
     const at = /^@(\d{1,7})$/.exec(String(before || '')), m = /^(\d{1,12})\.(\d{1,18})$/.exec(String(before || ''));
     if (g && at) start = Math.min(rows.length, N(at[1]));
-    else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.post < p)); }
-    const page = rows.slice(start, start + PER), postIds = [...new Set(page.flatMap(r => [r.post, r.tail]))];
-    const posts = new Map((postIds.length ? await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [postIds]) : []).map(p => [N(p.id), p]));
+    else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.intent < p)); }
+    const page = rows.slice(start, start + PER), intentIds = [...new Set(page.flatMap(r => [r.intent, r.tail]))];
+    const intents = new Map((intentIds.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [intentIds]) : []).map(p => [N(p.id), p]));
     const threads = [];
     for (const r of page) {
-      const head = posts.get(r.post), tail = posts.get(r.tail) || head; if (!head) continue;
+      const head = intents.get(r.intent), tail = intents.get(r.tail) || head; if (!head) continue;
       const h = read(await open(head)), t = tail === head ? h : read(await open(tail)), src = byId.get(r.source), l = listOf(r);
       const w = whoOf(r);
       threads.push({ tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, time: r.last ? new Date(r.last * 1000).toISOString() : null, done: r.done, gone: r.gone,
@@ -275,7 +275,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         listing: l ? { handle: l.handle, name: l.name } : undefined, group: g ? keyOf(r) : undefined,
         last: { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
     }
-    const end = page[page.length - 1], more = g ? (start + PER < rows.length ? '@' + (start + PER) : '') : rows.length > PER && end ? end.last + '.' + end.post : '';
+    const end = page[page.length - 1], more = g ? (start + PER < rows.length ? '@' + (start + PER) : '') : rows.length > PER && end ? end.last + '.' + end.intent : '';
     const assignees = [...ac.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (wantWho && !assignees.some(a => a.handle.toLowerCase() === wantWho)) { const t = (given || []).find(x => String(x.handle).toLowerCase() === wantWho); if (t) assignees.push({ handle: t.handle, name: t.name, count: 0 }); }
     return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, marks, assignees, waiting: ix.waiting || undefined };
@@ -283,52 +283,52 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // how many threads wait for this member: every pending one, of every source (the left menu's number for Messages)
   async function pending(me) { if (!me) return null; const ix = await index(me); return ix.ready && !ix.waiting ? ix.rows.filter(waits).length : null; }      // no number while it is not known which properties Genie is on for
 
-  // The first post of a thread this member reads, by its hashtag: its row of the index, or null.
+  // The first intent of a thread this member reads, by its hashtag: its row of the index, or null.
   async function found(me, tag) {
-    const [p] = await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
+    const [p] = await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
     if (!p) return null;
-    const ix = await index(me), row = ix.rows.find(r => r.post === N(p.id));
-    return row ? { ix, row, post: p, source: ix.sources.find(s => s.id === row.source) } : null;
+    const ix = await index(me), row = ix.rows.find(r => r.intent === N(p.id));
+    return row ? { ix, row, intent: p, source: ix.sources.find(s => s.id === row.source) } : null;
   }
-  // What the users a first post names are called: their own title fields, opened with the key of the connection that holds each.
+  // What the entities a first intent names are called: their own title fields, opened with the key of the connection that holds each.
   async function named(at, ids, trusted) {
     const out = new Map(), fields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'].map(k => at.field.get(k)).filter(Boolean);
     if (!ids.length) return out;
-    for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
-      const rank = fields.indexOf(N(l.user_in)), had = out.get(N(l.user_out));
+    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = 4230 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
+      const rank = fields.indexOf(N(l.entity_in)), had = out.get(N(l.entity_out));
       if (had && had.rank <= rank) continue;
-      if (l.value) out.set(N(l.user_out), { rank, text: String(l.value) });
+      if (l.value) out.set(N(l.entity_out), { rank, text: String(l.value) });
     }
     return out;
   }
   // One thread, opened: what it is about, and its messages, oldest first, each with which way it went, who its service
-  // says sent it, and whose post it is on the ledger. The newest two hundred; `before` goes further back.
+  // says sent it, and whose intent it is on the ledger. The newest two hundred; `before` goes further back.
   async function thread(site, me, tag, before) {
     if (!me) return null;
     const f = await found(me, tag);
     if (!f) return { missing: true };
     const at = await engine.ids(), trusted = [f.source.id, ...f.source.kin], PER = 200;
-    const all = (await engine.threadRows(q, trusted, f.row.post, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id);
+    const all = (await engine.threadRows(q, trusted, f.row.intent, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id);
     const cut = /^\d{1,6}$/.test(String(before || '')) ? Math.min(all.length, N(before)) : all.length, page = all.slice(Math.max(0, cut - PER), cut);
-    const posts = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [page.map(r => r.id)]) : []).map(p => [N(p.id), p]));
-    const users = new Map(), who = [...new Set([...posts.values()].map(p => N(p.creator)))];
-    // what the first post names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
-    const refs = (await q(`SELECT l.post_in, l.user_in FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [[f.row.post, ...page.map(r => r.id)], MENTION]));
-    const about = [...new Set(refs.filter(l => N(l.post_in) === f.row.post).map(l => N(l.user_in)))].filter(id => id !== at.done);
-    for (const u of await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...who, ...about, ...refs.map(l => N(l.user_in))])]])) users.set(N(u.id), u);
-    const opaque = id => { const u = users.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };
-    const titles = await named(at, [...users.keys()].filter(opaque), trusted);
-    const said = id => { const u = users.get(id); return u ? { handle: u.handle, name: (titles.get(id) || {}).text || u.name || u.handle, cover: u.cover, kind: opaque(id) ? u.name || '' : '' } : null; };
-    const head = read(await open(f.post)), messages = [];
+    const intents = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [page.map(r => r.id)]) : []).map(p => [N(p.id), p]));
+    const entities = new Map(), who = [...new Set([...intents.values()].map(p => N(p.creator)))];
+    // what the first intent names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
+    const refs = (await q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [[f.row.intent, ...page.map(r => r.id)], MENTION]));
+    const about = [...new Set(refs.filter(l => N(l.intent_in) === f.row.intent).map(l => N(l.entity_in)))].filter(id => id !== at.done);
+    for (const u of await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...who, ...about, ...refs.map(l => N(l.entity_in))])]])) entities.set(N(u.id), u);
+    const opaque = id => { const u = entities.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };
+    const titles = await named(at, [...entities.keys()].filter(opaque), trusted);
+    const said = id => { const u = entities.get(id); return u ? { handle: u.handle, name: (titles.get(id) || {}).text || u.name || u.handle, cover: u.cover, kind: opaque(id) ? u.name || '' : '' } : null; };
+    const head = read(await open(f.intent)), messages = [];
     for (const r of page) {
-      const p = posts.get(r.id); if (!p) continue;
+      const p = intents.get(r.id); if (!p) continue;
       const x = read(await open(p)), by = N(p.creator) === f.source.id ? null : said(N(p.creator));
-      messages.push({ tag: p.hashtag, time: r.at ? new Date(r.at * 1000).toISOString() : null, way: x.way, who: x.who, via: x.via, text: x.words, by, to: refs.filter(l => N(l.post_in) === r.id && r.id !== f.row.post).map(l => said(N(l.user_in))).filter(Boolean).slice(0, 8) });
+      messages.push({ tag: p.hashtag, time: r.at ? new Date(r.at * 1000).toISOString() : null, way: x.way, who: x.who, via: x.via, text: x.words, by, to: refs.filter(l => N(l.intent_in) === r.id && r.id !== f.row.intent).map(l => said(N(l.entity_in))).filter(Boolean).slice(0, 8) });
     }
     // its marks, who it can be given to, what was made of it, and the language its other side writes in
     const r = f.row, tm = await staffOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null;
     const theirs = messages.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? lang.detect(theirs) : null;
-    return { ok: true, tag: f.post.hashtag, title: head.title, kind: f.row.kind, source: sourceSaid(f.source), done: f.row.done, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null,
+    return { ok: true, tag: f.intent.hashtag, title: head.title, kind: f.row.kind, source: sourceSaid(f.source), done: f.row.done, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), messages, older: cut - PER > 0 ? String(cut - PER) : '',
       read: !!r.read, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
@@ -339,17 +339,17 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function asidesOf(me, f, newest) {
     const k = await markIds();
     if (!k.ConversationAside) return {};
-    const links = await q(`SELECT l.post_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (l.value LIKE 'summary:%' OR l.value LIKE 'translation:%') ORDER BY l.id DESC LIMIT 60`, [k.ConversationAside, f.row.post]);      // (where Genie AI's readings stand is said by links of this type too, apps/7704294.js: they are not asked for here)
+    const links = await q(`SELECT l.intent_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND (l.value LIKE 'summary:%' OR l.value LIKE 'translation:%') ORDER BY l.id DESC LIMIT 60`, [k.ConversationAside, f.row.intent]);      // (where Genie AI's readings stand is said by links of this type too, apps/7704294.js: they are not asked for here)
     const sum = links.find(l => /^summary:/.test(String(l.value || ''))), langs = [...new Set(links.map(l => (/^translation:([a-z-]{2,8}):/.exec(String(l.value || '')) || [])[1]).filter(Boolean))];
     let summary;
     if (sum) {
-      const [p] = await q(`SELECT p.hashtag, p.body, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1 AND p.body IS NOT NULL`, [N(sum.post_in)]);
-      const [nt] = newest ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [newest]) : [];
+      const [p] = await q(`SELECT p.hashtag, p.body, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE p.id = $1 AND p.body IS NOT NULL`, [N(sum.intent_in)]);
+      const [nt] = newest ? await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [newest]) : [];
       if (p) summary = { text: asideText(p.body), hashtag: p.hashtag, by: { handle: p.handle, name: p.name }, time: sum.time ? new Date(sum.time).toISOString() : null, stale: !!nt && String(sum.value).slice(8) !== nt.hashtag };
     }
     return { summary, translated: langs };
   }
-  // the words of a post an AI app made of a thread: what follows its title, up to the lines that only say what it references
+  // the words of an intent an AI app made of a thread: what follows its title, up to the lines that only say what it references
   const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?@[A-Za-z0-9]+(\s.*)?$/;
   function asideText(body) {
     const lines = String(body || '').replace(/\r/g, '').split('\n').slice(1);
@@ -360,8 +360,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function primaryOf(me) {
     const L = await pub.languages(q);
     if (!me || !L.ids.size) return null;
-    const [l] = await q(`SELECT user_in FROM mench.links WHERE user_out = $1 AND type = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [4230, 41011], [...L.ids]]);
-    const x = l ? L.byId.get(N(l.user_in)) : null;
+    const [l] = await q(`SELECT entity_in FROM mench.links WHERE entity_out = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [4230, 41011], [...L.ids]]);
+    const x = l ? L.byId.get(N(l.entity_in)) : null;
     return x ? { handle: x.handle, name: x.name, code: x.code || 'en' } : null;
   }
   // every language, and the member's own
@@ -376,10 +376,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguage', "Choose a language"));
     await together(pool, async run => {
-      const had = await run(`SELECT id, user_in FROM mench.links WHERE user_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, [4230, 41011], [...L.ids]]);
-      if (!(had.length === 1 && N(had[0].user_in) === to.id)) {
+      const had = await run(`SELECT id, entity_in FROM mench.links WHERE entity_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, [4230, 41011], [...L.ids]]);
+      if (!(had.length === 1 && N(had[0].entity_in) === to.id)) {
         for (const l of had) await run(`SELECT mench.append($1, $2, 44395, p_voids => $3)`, [site.id, me.id, N(l.id)]);
-        await run(`SELECT mench.append($1, $2, 4230, p_user_in => $3, p_user_out => $4)`, [site.id, me.id, to.id, me.id]);
+        await run(`SELECT mench.append($1, $2, 4230, p_entity_in => $3, p_entity_out => $4)`, [site.id, me.id, to.id, me.id]);
       }
     });
     log('[inbox] member ' + me.id + ' made ' + to.name + ' their primary language');
@@ -388,20 +388,20 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
 
   // A thread's messages as an AI app is given them, oldest first: who wrote each, which way it went, when, and what it said
   async function wordsOf(f, most) {
-    const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.post, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id).slice(-most);
-    const posts = new Map((all.length ? await q(`SELECT id, hashtag, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [all.map(r => r.id)]) : []).map(p => [N(p.id), p]));
+    const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id).slice(-most);
+    const intents = new Map((all.length ? await q(`SELECT id, hashtag, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [all.map(r => r.id)]) : []).map(p => [N(p.id), p]));
     const out = [];
-    for (const r of all) { const p = posts.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
+    for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
     return out;
   }
-  // the lines that limit a thread to its readers: what limits its first post
+  // the lines that limit a thread to its readers: what limits its first intent
   async function limitsOf(f) {
-    return (await q(`SELECT u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [f.row.post, ONLY])).map(r => ';@' + r.handle);
+    return (await q(`SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [f.row.intent, ONLY])).map(r => ';@' + r.handle);
   }
-  const handlesOf = async ids => new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids.filter(Boolean)])).map(u => [N(u.id), u.handle]));
+  const handlesOf = async ids => new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids.filter(Boolean)])).map(u => [N(u.id), u.handle]));
   const asideLink = async (site, me, from, to, value) => {
     const k = await markIds();
-    await q(`SELECT mench.append($1, $2, $3, p_post_in => $4, p_post_out => $5, p_value => $6)`, [site.id, me.id, k.ConversationAside, from, to, value]);
+    await q(`SELECT mench.append($1, $2, $3, p_intent_in => $4, p_intent_out => $5, p_value => $6)`, [site.id, me.id, k.ConversationAside, from, to, value]);
   };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
@@ -414,11 +414,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!aside || !k.ConversationAside || !k.ConversationSummary) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const words = await wordsOf(f, 200);
     if (!words.length) throw new Say(Sx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet."));
-    const tongue = (await primaryOf(me)) || { name: Sx('SayEnglish', "{English}"), code: 'en' }, head = read(await open(f.post));
+    const tongue = (await primaryOf(me)) || { name: Sx('SayEnglish', "{English}"), code: 'en' }, head = read(await open(f.intent));
     const messages = words.map(m => skill('ShowAMessageOfAConversation', { time: m.time.slice(0, 16).replace('T', ' '), 'from them': m.way === 'in', 'a note': m.way === 'note', 'to them': m.way !== 'in' && m.way !== 'note', who: m.who, words: m.text.slice(0, 3000) })).join('\n\n').slice(-50000);
     const h = await handlesOf([k.ConversationSummary]);
     const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en', words: true });
-    await asideLink(site, me, made.id, f.row.post, 'summary:' + words[words.length - 1].tag);
+    await asideLink(site, me, made.id, f.row.intent, 'summary:' + words[words.length - 1].tag);
     log('[inbox] member ' + me.id + ' had a conversation summarized as #' + made.hashtag);
     return { ok: true, summary: { text: made.text, hashtag: made.hashtag, by: made.by, time: new Date(now()).toISOString(), stale: false } };
   }
@@ -434,11 +434,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function translated(f, code) {
     const k = await markIds(), out = new Map();
     if (!k.ConversationAside) return out;
-    const links = await q(`SELECT l.post_in, l.value FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND l.value LIKE $3 ORDER BY l.id`, [k.ConversationAside, f.row.post, 'translation:' + code + ':%']);
+    const links = await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.value LIKE $3 ORDER BY l.id`, [k.ConversationAside, f.row.intent, 'translation:' + code + ':%']);
     if (!links.length) return out;
-    const posts = new Map((await q(`SELECT id, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [links.map(l => N(l.post_in))])).map(p => [N(p.id), p.body]));
+    const intents = new Map((await q(`SELECT id, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [links.map(l => N(l.intent_in))])).map(p => [N(p.id), p.body]));
     for (const l of links) {
-      const tags = String(l.value).split(':').slice(2).join(':').split(',').filter(Boolean), blocks = asideText(posts.get(N(l.post_in)) || '').split(/\n———\n/);
+      const tags = String(l.value).split(':').slice(2).join(':').split(',').filter(Boolean), blocks = asideText(intents.get(N(l.intent_in)) || '').split(/\n———\n/);
       tags.forEach((t, i) => { if (blocks[i] !== undefined && blocks[i].trim()) out.set(t, blocks[i].trim()); });
     }
     return out;
@@ -464,9 +464,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         for (const a of asked) if (got.get(a.n)) kept.push([left[a.n - 1].tag, got.get(a.n)]);
         return kept.map(x => x[1]).join('\n———\n');
       };
-      const h = await handlesOf([k.translation, to.id]), head = read(await open(f.post));
+      const h = await handlesOf([k.translation, to.id]), head = read(await open(f.intent));
       const made = await aside(site, me, { title: Sx('SayTranslationOf1tq8', "{} translation of {}", to.name, head.title), system, text: JSON.stringify({ messages: asked }), refs: [h.get(k.translation)], limits: await limitsOf(f), language: to.code || 'en', reshape });
-      await asideLink(site, me, made.id, f.row.post, 'translation:' + code + ':' + kept.map(x => x[0]).join(','));
+      await asideLink(site, me, made.id, f.row.intent, 'translation:' + code + ':' + kept.map(x => x[0]).join(','));
       for (const [t, w] of kept) had.set(t, w);
       log('[inbox] member ' + me.id + ' had ' + kept.length + ' messages of a conversation translated into ' + to.name + ' as #' + made.hashtag);
     }
@@ -474,7 +474,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
 
   // A person marks threads: read or unread, priority or not, starred or not (their own), snoozed until a time (it counts
-  // as done until then: a done thread is made pending first, so that it comes back), or given to a team user Genie is on
+  // as done until then: a done thread is made pending first, so that it comes back), or given to a team entity Genie is on
   // for of its connection, or to no one. Refused through an API key, as done is. { threads, do, hours | until, to }
   const DOES = new Set(['read', 'unread', 'priority', 'unpriority', 'star', 'unstar', 'snooze', 'unsnooze', 'assign', 'unassign']);
   async function act(site, me, body = {}) {
@@ -512,8 +512,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const type = { read: k.ConversationRead, unread: k.ConversationRead, priority: k.ConversationPriority, unpriority: k.ConversationPriority, star: k.ConversationStarred, unstar: k.ConversationStarred, snooze: k.ConversationSnoozed, unsnooze: k.ConversationSnoozed, assign: k.ConversationAssigned, unassign: k.ConversationAssigned }[what];
       const value = { read: String(Math.floor(now() / 1000)), unread: '0', priority: '1', unpriority: '0', star: '1', unstar: '0', snooze: new Date(until).toISOString(), unsnooze: '', assign: 'assigned', unassign: 'unassigned' }[what];
       await together(pool, async run => {
-        if (what === 'snooze' && r.done) await engine.retag(run, site.id, me.id, r.post, false);      // snoozed: done until its time, then back
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_value => $6)`, [site.id, me.id, type, to ? N(to.id) : me.id, r.post, value || null]);
+        if (what === 'snooze' && r.done) await engine.retag(run, site.id, me.id, r.intent, false);      // snoozed: done until its time, then back
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => $6)`, [site.id, me.id, type, to ? N(to.id) : me.id, r.intent, value || null]);
       });
       out.changed++;
     }
@@ -522,7 +522,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return out;
   }
 
-  // A person says a thread is done, or pending again: its first post gains or loses its reference to @PMSConversationDone,
+  // A person says a thread is done, or pending again: its first intent gains or loses its reference to @PMSConversationDone,
   // written by that person. Refused through an API key: an agent holds a key, a person signs in.
   async function mark(site, me, body) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
@@ -535,10 +535,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const f = await found(me, tag);
       if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); continue; }
       const n = await together(pool, async run => {
-        const n = await engine.retag(run, site.id, me.id, f.row.post, on);
+        const n = await engine.retag(run, site.id, me.id, f.row.intent, on);
         // done or pending again, said by a person, ends a snooze
         const k = await markIds();
-        if (k.ConversationSnoozed && f.row.snoozeUntil) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_value => NULL)`, [site.id, me.id, k.ConversationSnoozed, me.id, f.row.post]);
+        if (k.ConversationSnoozed && f.row.snoozeUntil) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => NULL)`, [site.id, me.id, k.ConversationSnoozed, me.id, f.row.intent]);
         return n;
       });
       if (n) { out.changed++; out.chains += n; }
@@ -549,18 +549,18 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
 
   // (`found` and `opened`: for apps/3541686.messaging.js, which answers a thread through the number it runs through)
-  // The conversations this member reads that name any of these users (a reservation, its guest): newest first, each with the
-  // hashtag that opens it in Messages and which of the users it names. A thread names what it is about in its first post
-  // (apps/3900164.pmsimport.js threadText), so only first posts are looked at, and only the ones the member reads.
-  async function about(me, userIds) {
-    const ids = [...new Set((userIds || []).map(N).filter(Boolean))];
+  // The conversations this member reads that name any of these entities (a reservation, its guest): newest first, each with the
+  // hashtag that opens it in Messages and which of the entities it names. A thread names what it is about in its first intent
+  // (apps/3900164.pmsimport.js threadText), so only first intents are looked at, and only the ones the member reads.
+  async function about(me, entityIds) {
+    const ids = [...new Set((entityIds || []).map(N).filter(Boolean))];
     if (!me || !ids.length) return [];
-    const ix = await index(me), mine = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [r.post, r]));
+    const ix = await index(me), mine = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [r.intent, r]));
     if (!mine.size) return [];
-    const named = await q(`SELECT DISTINCT l.post_in AS post, l.user_in AS user FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [ids, MENTION]);
-    const hit = new Map(); for (const x of named) { const p = N(x.post); if (!mine.has(p)) continue; (hit.get(p) || hit.set(p, new Set()).get(p)).add(N(x.user)); }
+    const named = await q(`SELECT DISTINCT l.intent_in AS intent, l.entity_in AS entity FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [ids, MENTION]);
+    const hit = new Map(); for (const x of named) { const p = N(x.intent); if (!mine.has(p)) continue; (hit.get(p) || hit.set(p, new Set()).get(p)).add(N(x.entity)); }
     if (!hit.size) return [];
-    const tags = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...hit.keys()]])).map(p => [N(p.id), p.hashtag]));
+    const tags = new Map((await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...hit.keys()]])).map(p => [N(p.id), p.hashtag]));
     return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: mine.get(p).done, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
       .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
   }

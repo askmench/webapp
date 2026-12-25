@@ -156,15 +156,15 @@ const modern = (method, p = {}, id = 1) => [{ jsonrpc: '2.0', id, method, params
 test('the tools are the endpoints of the API, named by the ledger, and only the ones the key may use', () => {
   const read = mcp.toolsFor(named, { scope: 'read' }), write = mcp.toolsFor(named, { scope: 'write' }), admin = mcp.toolsFor(named, { scope: 'admin', admin: true });
   assert.ok(read.length >= 10 && read.every(t => t.annotations.readOnlyHint), 'a key that reads is offered reading alone');
-  assert.ok(write.length > read.length && write.some(t => t.name === 'publish_post') && !write.some(t => t.name === 'create_user'));
-  assert.ok(admin.some(t => t.name === 'create_user') && admin.some(t => t.name === 'unlink_users'));
+  assert.ok(write.length > read.length && write.some(t => t.name === 'publish_intent') && !write.some(t => t.name === 'create_entity'));
+  assert.ok(admin.some(t => t.name === 'create_entity') && admin.some(t => t.name === 'unlink_entities'));
   assert.strictEqual(new Set(admin.map(t => t.name)).size, admin.length, 'no two tools share a name');
   for (const t of admin) { assert.ok(/^[A-Za-z0-9_.-]{1,64}$/.test(t.name), t.name); assert.strictEqual(t.inputSchema.type, 'object'); assert.ok(t.description.startsWith('About API'), 'described by the ledger: ' + t.description); assert.ok(t.title.startsWith('Name of API')); }
   assert.strictEqual(Object.keys(mcp.TOOLS).length, api.ENDPOINTS.length - 1, 'every endpoint but the index is a tool: a new endpoint needs a name here');
-  const like = write.find(t => t.name === 'like_post'), remove = write.find(t => t.name === 'remove_post'), save = write.find(t => t.name === 'save_post'), post = write.find(t => t.name === 'publish_post');
+  const like = write.find(t => t.name === 'like_intent'), remove = write.find(t => t.name === 'remove_intent'), save = write.find(t => t.name === 'save_intent'), intent = write.find(t => t.name === 'publish_intent');
   assert.strictEqual(like.inputSchema.properties.on.type, 'boolean');
-  assert.deepStrictEqual([remove.annotations.destructiveHint, post.annotations.destructiveHint, post.annotations.openWorldHint, save.annotations.openWorldHint], [true, false, true, false]);
-  assert.deepStrictEqual(post.inputSchema.required, ['text']);
+  assert.deepStrictEqual([remove.annotations.destructiveHint, intent.annotations.destructiveHint, intent.annotations.openWorldHint, save.annotations.openWorldHint], [true, false, true, false]);
+  assert.deepStrictEqual(intent.inputSchema.required, ['text']);
 });
 
 test('the protocol of today: every request stands alone, and its headers must say what its body says', async () => {
@@ -174,14 +174,14 @@ test('the protocol of today: every request stands alone, and its headers must sa
   assert.deepStrictEqual([d.body.result.resultType, d.body.result.supportedVersions[0], Object.keys(d.body.result.capabilities), d.body.result._meta['io.modelcontextprotocol/serverInfo'].name], ['complete', '2026-07-28', ['tools'], 'mench']);
   assert.ok(/UseMenchFromAnotherApp/.test(d.body.result.instructions) && /Cora/.test(d.body.result.instructions));
   const l = await mcp.handle(...modern('tools/list'), c);
-  assert.deepStrictEqual([l.body.result.resultType, l.body.result.cacheScope, typeof l.body.result.ttlMs, l.body.result.tools.some(t => t.name === 'publish_post')], ['complete', 'private', 'number', true]);
-  const r = await mcp.handle(...modern('tools/call', { name: 'read_post', arguments: { hashtag: 'Tag' } }), c);
+  assert.deepStrictEqual([l.body.result.resultType, l.body.result.cacheScope, typeof l.body.result.ttlMs, l.body.result.tools.some(t => t.name === 'publish_intent')], ['complete', 'private', 'number', true]);
+  const r = await mcp.handle(...modern('tools/call', { name: 'read_intent', arguments: { hashtag: 'Tag' } }), c);
   assert.deepStrictEqual([r.status, r.body.result.isError, r.body.result.structuredContent, JSON.parse(r.body.result.content[0].text)], [200, false, { did: 'APIReadPost' }, { did: 'APIReadPost' }]);
   assert.deepStrictEqual(c.ran.pop(), ['APIReadPost', 'GET', { hashtag: 'Tag' }, '', {}]);
-  const [msg, head] = modern('tools/call', { name: 'read_post', arguments: { hashtag: 'Tag' } });
+  const [msg, head] = modern('tools/call', { name: 'read_intent', arguments: { hashtag: 'Tag' } });
   const wrong = async (h, m = msg) => { const x = await mcp.handle(m, h, c); assert.deepStrictEqual([x.status, x.body.error.code], [400, -32020], JSON.stringify(h)); };
-  await wrong({ ...head, 'mcp-name': 'search' }); await wrong({ ...head, 'mcp-name': undefined }); await wrong({ ...head, 'mcp-method': 'tools/list' }); await wrong({ ...head, 'mcp-protocol-version': '2025-11-25' }); await wrong({ 'mcp-method': 'tools/call', 'mcp-name': 'read_post' });
-  assert.strictEqual((await mcp.handle(msg, { ...head, 'mcp-name': '=?base64?' + Buffer.from('read_post').toString('base64') + '?=' }, c)).status, 200, 'a name sent encoded is read');
+  await wrong({ ...head, 'mcp-name': 'search' }); await wrong({ ...head, 'mcp-name': undefined }); await wrong({ ...head, 'mcp-method': 'tools/list' }); await wrong({ ...head, 'mcp-protocol-version': '2025-11-25' }); await wrong({ 'mcp-method': 'tools/call', 'mcp-name': 'read_intent' });
+  assert.strictEqual((await mcp.handle(msg, { ...head, 'mcp-name': '=?base64?' + Buffer.from('read_intent').toString('base64') + '?=' }, c)).status, 200, 'a name sent encoded is read');
   const old = await mcp.handle({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: { _meta: META('2031-01-01') } }, { 'mcp-protocol-version': '2031-01-01', 'mcp-method': 'tools/list' }, c);
   assert.deepStrictEqual([old.status, old.body.error.code, old.body.error.data.requested, old.body.error.data.supported.includes('2026-07-28')], [400, -32022, '2031-01-01', true]);
   const bare = await mcp.handle({ jsonrpc: '2.0', id: 5, method: 'tools/list' }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' }, c);
@@ -207,21 +207,21 @@ test('the earlier protocol: a handshake first, then the same tools', async () =>
 
 test('a call is the endpoint it names: what it takes is sorted into the request, and a refusal comes back as words', async () => {
   const c = ctx('write'), call = async (name, args, cx = c) => (await mcp.handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, {}, cx)).body.result;
-  await call('publish_post', { text: 'A title\nIts words', hashtag: 'Tag' });
+  await call('publish_intent', { text: 'A title\nIts words', hashtag: 'Tag' });
   assert.deepStrictEqual(c.ran.pop(), ['APIWritePost', 'POST', {}, '', { text: 'A title\nIts words', hashtag: 'Tag' }]);
   await call('read_user_list', { handle: 'Cora', list: 'Followers', next: '44' });
   assert.deepStrictEqual(c.ran.pop(), ['APIUserList', 'GET', { handle: 'Cora', list: 'Followers' }, 'next=44', {}]);
-  await call('like_post', { hashtag: 'Tag' }); assert.strictEqual(c.ran.pop()[1], 'PUT');
-  await call('like_post', { hashtag: 'Tag', on: false }); assert.strictEqual(c.ran.pop()[1], 'DELETE');
-  const ask = await call('remove_post', { hashtag: 'Tag' });
+  await call('like_intent', { hashtag: 'Tag' }); assert.strictEqual(c.ran.pop()[1], 'PUT');
+  await call('like_intent', { hashtag: 'Tag', on: false }); assert.strictEqual(c.ran.pop()[1], 'DELETE');
+  const ask = await call('remove_intent', { hashtag: 'Tag' });
   assert.deepStrictEqual([ask.isError, ask.structuredContent], [true, { error: 'Removing #Tag voids 2 links', confirm: 'Tag' }], 'taking something back is asked twice, here as on the site');
-  assert.strictEqual((await call('remove_post', { hashtag: 'Tag', confirm: 'Tag' })).isError, false);
-  const missing = await call('publish_post', {});
+  assert.strictEqual((await call('remove_intent', { hashtag: 'Tag', confirm: 'Tag' })).isError, false);
+  const missing = await call('publish_intent', {});
   assert.ok(missing.isError && /"text" is needed/.test(missing.content[0].text));
   assert.ok((await call('search', { q: { a: 1 } })).isError);
-  const before = c.ran.length, r = ctx('read'), no = await call('publish_post', { text: 'x' }, r);
+  const before = c.ran.length, r = ctx('read'), no = await call('publish_intent', { text: 'x' }, r);
   assert.ok(no.isError && /may read and nothing else/.test(no.content[0].text) && /insufficient_scope/.test(no._meta['mcp/www_authenticate'][0]) && r.ran.length === 0 && c.ran.length === before, 'a key that reads writes nothing');
-  assert.ok((await call('create_user', { name: 'x' }, ctx('write'))).isError, 'a connection is never an administrator');
+  assert.ok((await call('create_entity', { name: 'x' }, ctx('write'))).isError, 'a connection is never an administrator');
 });
 
 waiting.then(() => { if (!process.exitCode) console.log(passed + ' tests passed'); });

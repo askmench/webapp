@@ -1,7 +1,7 @@
 'use strict';
 /* The menus of the site, read from the ledger. What Mench is, in full: https://mench.com/about
 
-   A menu (a bar, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in) is a source,
+   A menu (a bar, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in) is an entity,
    and what stands under it are its entries: the name of each is what it says, its cover the icon it wears, the first line of
    its description what it says when it is pointed at, and its place among the followers where it stands. Rename one, sort
    them, take one out or place another, and the menu follows. All of them stand under @Menus, in a group for each app.
@@ -24,12 +24,12 @@ const MENUS = Object.assign({
   CoverKinds: { emoji: 'CoverKindsEmoji', icon: 'CoverKindsIcon', upload: 'FileUpload' },
   MergeKeeps: { name: 'MergeKeepsName', handle: 'MergeKeepsHandle', cover: 'MergeKeepsPicture', bio: 'MergeKeepsDescription' },
   SortFollowersBy: { recent: 'SortFollowersByMostRecent', name: 'SortFollowersByName', handle: 'SortFollowersByHandle' },
-  MassEditorAsks: { _: 'names tips', user: 'MassEditorAsksHandle', text: 'MassEditorAsksText', find: 'MassEditorAsksFind', with: 'MassEditorAsksReplaceWith', cover: 'usercover' },
+  MassEditorAsks: { _: 'names tips', entity: 'MassEditorAsksHandle', text: 'MassEditorAsksText', find: 'MassEditorAsksFind', with: 'MassEditorAsksReplaceWith', cover: 'usercover' },
   SearchGuide: { _: 'tips', words: ['SearchGuideWords', { every: 'SearchGuideEveryWord', quotes: 'SearchGuideExactWords', minus: 'SearchGuideLeftOut' }],
     kinds: ['SearchGuideOneKindOnly', { at: 'SearchGuidePeopleAndSources', hash: 'SearchGuideNotes' }], inside: ['SearchGuideInsideAPartOf', { all: 'SearchGuideAllOfThem',
-    any: 'SearchGuideAnyOfThem', none: 'SearchGuideNoneOfThem', notall: 'SearchGuideNotAllOfThem', post: 'SearchGuideOneNote', posts: 'SearchGuideSeveralNotes' }] },
+    any: 'SearchGuideAnyOfThem', none: 'SearchGuideNoneOfThem', notall: 'SearchGuideNotAllOfThem', intent: 'SearchGuideOneNote', intents: 'SearchGuideSeveralNotes' }] },
   FirstStepsList: { _: 'tips', people: 'FirstStepsListFollowThreePeople', tags: 'FirstStepsListFollowAHashtag', ai: 'FirstStepsListConnectAnAIModel',
-    photo: 'FirstStepsListAddYourPhoto', posts: 'FirstStepsListWriteYourFirstNote' },
+    photo: 'FirstStepsListAddYourPhoto', intents: 'FirstStepsListWriteYourFirstNote' },
   AppStoreGroups: { _: 'tips', live: 'AppStoreGroupsLive', ready: 'AppStoreGroupsReadyToBuild', waiting: 'AppStoreGroupsWaiting', retire: 'AppStoreGroupsToRetire' },
   SiteMenuParts: { _: 'names', apps: 'SiteMenuPartsInTheMenu', appsadd: 'SiteMenuPartsAppsToAdd', widgets: 'SiteMenuPartsWidgetsShown', widgetsadd: 'SiteMenuPartsWidgetsToAdd' },
   Months: { _: 'names', '1': 'MonthsJan', '2': 'MonthsFeb', '3': 'MonthsMar', '4': 'MonthsApr', '5': 'MonthsMay', '6': 'MonthsJun', '7': 'MonthsJul', '8': 'MonthsAug',
@@ -39,10 +39,10 @@ const MENUS = Object.assign({
   DaysInShort: { _: 'names', '0': 'DaysInShortSun', '1': 'DaysInShortMon', '2': 'DaysInShortTue', '3': 'DaysInShortWed', '4': 'DaysInShortThu', '5': 'DaysInShortFri',
     '6': 'DaysInShortSat' }
 }, ...fs.readdirSync(path.join(__dirname, 'apps')).filter(f => /^\d+\.menus\.js$/.test(f)).map(f => require('./apps/' + f)));
-// The bar of the New Note window (page/writing.js) has several levels, and its entries do things by themselves: the code
+// The bar of the New window (page/writing.js) has several levels, and its entries do things by themselves: the code
 // knows these by the handles they were born with, and whatever else somebody places in it is referenced when it is pressed.
 const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', 'NewNoteToNote', 'NewNoteEmoji', 'NewNoteGIF', 'NewNoteReply', 'NewNoteAIReplies', 'NewNoteWho', 'NewNoteAsAnswered', 'NewNotePublic', 'NewNoteForTeam', 'NewNoteJustMe'],
-  // how the AI a note asks is to answer it, in groups small enough to choose from on a phone. A command is one because it stands under @AICommands: here is only where the window shows it
+  // how the AI an intent asks is to answer it, in groups small enough to choose from on a phone. A command is one because it stands under @AICommands: here is only where the window shows it
   AICommandGroups: ['CommandsOfLength', 'CommandsOfStyle', 'CommandsOfThinking', 'CommandsOfCost', 'CommandsOfTools', 'CommandsOfSeveral', 'CommandsOfMore'] };
 // lists the page reads its own way, so the reading stops at them: long ones, or ones that differ from one member to the next
 const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch', 'CodeSandbox', 'AIBudgetAnswer', 'AIMaxModels'];
@@ -60,37 +60,37 @@ const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => Str
 /* The menus as the ledger holds them now: { the menu's handle as it was born, in lower case: node }.
      node = { k, key, id, handle, name, cover, about, kids }, and `off` where the menu is one of names: its choices that are
      not in it now
-   `k` is the handle the source was born with where the code knows it, whatever it is called today, and '' for one somebody
+   `k` is the handle the entity was born with where the code knows it, whatever it is called today, and '' for one somebody
    placed there on the ledger. One question for all of them, and one more for the choices taken out.
      q         asks the database (or the memory)
-     idsOf     born.idsOf: the id of a source by the handle it was born with
-     include   the type that places a source under another */
+     idsOf     born.idsOf: the id of an entity by the handle it was born with
+     include   the type that places an entity under another */
 async function tree(q, { idsOf, include }) {
   const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean);
   const roots = some(ROOTS), stops = [...new Set([...some(STOPS), ...some([...NAMED].filter(h => !OWN.has(h)))])], at = new Map(), out = {};
-  // what stands under a menu or an entry of its own is read level by level. A source the ledger held already and a menu holds
+  // what stands under a menu or an entry of its own is read level by level. An entity the ledger held already and a menu holds
   // is a choice, and what stands under it is no part of the menu; what stands under one placed since is read one level further
   const rows = roots.length ? await q(`WITH RECURSIVE t(id, depth, pos, path, above, own, upown) AS (
       SELECT r.id, 0, 0::bigint, r.id::text, ''::text, true, true FROM unnest($1::bigint[]) AS r(id)
       UNION ALL
       SELECT k.id, t.depth + 1, k.pos, t.path || '.' || k.pos::text, t.path, k.id = ANY($4::bigint[]), t.own FROM t CROSS JOIN LATERAL (
-        SELECT l.user_out AS id, row_number() OVER (ORDER BY ${UNDER('l')}) AS pos FROM mench.links l
-         WHERE l.user_in = t.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY pos LIMIT ${WIDE}) k
+        SELECT l.entity_out AS id, row_number() OVER (ORDER BY ${UNDER('l')}) AS pos FROM mench.links l
+         WHERE l.entity_in = t.id AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY pos LIMIT ${WIDE}) k
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
-      FROM t JOIN mench.users u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
+      FROM t JOIN mench.entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
   const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', key = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined; return { k, ...(key === undefined ? {} : { key }), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }
-  if (gone.length) { const is = new Map((await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [gone.map(x => x[1])])).map(r => [N(r.id), r])); for (const [n, id] of gone) if (is.has(id)) n.off.push(node(is.get(id), n)); }
+  if (gone.length) { const is = new Map((await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE id = ANY($1::bigint[])`, [gone.map(x => x[1])])).map(r => [N(r.id), r])); for (const [n, id] of gone) if (is.has(id)) n.off.push(node(is.get(id), n)); }
   return out;
 }
 
 /* What the page is sent of them. A bar goes as it is. A menu goes in as few words as say it, since every page carries every
    menu: { h: its handle, n: its name, c: its icon, s: [entries], o: [the ones not in it now] }, an entry being [key, name] or
-   [key, name, { c: an icon that is not the menu's, a: what it says of itself, where the page says it, h: the handle of a
-   source the menu holds but was not made for it, s: what stands under it }]. A source somebody placed there has no key and is
+   [key, name, { c: an icon that is not the menu's, a: what it says of itself, where the page says it, h: the handle of an
+   entity the menu holds but was not made for it, s: what stands under it }]. An entity somebody placed there has no key and is
    not sent: a press on it could mean nothing. `menuNode` (page/start.js) opens it again. */
 function wire(trees) {
   const out = {}, plainly = /, a menu of the site\.$/;       // (a description that only says which menu the choice is of is not said)

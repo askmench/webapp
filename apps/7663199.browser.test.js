@@ -121,7 +121,7 @@ test('any other tool: a list of messages with a role and words', () => {
   assert.strictEqual(D.kindOf({ nothing: 1 }), ''); assert.strictEqual(D.kindOf(null), '');
 });
 
-/* ---------- what a post holds ---------- */
+/* ---------- what an intent holds ---------- */
 test('a long message is cut where a paragraph ends, and a block of code stays whole on both sides of a cut', () => {
   const para = 'One paragraph of words that goes on for a while. '.repeat(8).trim(), text = Array.from({ length: 60 }, () => para).join('\n\n');
   const cut = D.pieces(text, 3000);

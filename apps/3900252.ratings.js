@@ -16,7 +16,7 @@
 // asked about a batch of ratings, and how its answer is checked. portfolio.js reads the ratings; apps/3900252.ratingsread.js writes
 // what was found.
 'use strict';
-const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patterns, the stay as a whole, no reason given', may: 'most reasons, why length, most tasks, title length, what length', lists: { ratings: 'n, score, site?, place?, categories?, words' }, holds: ['"ratings"', '"n"', '"reasons"', '"pattern"', '"feel"', '"why"', '"tasks"', '"title"', '"what"'], both: true } });      // what a model is told, as the ledger has it
 
 const N = v => Number(v) || 0;
@@ -47,7 +47,7 @@ function scoreFits(value, s) {
 }
 
 /* ---------- the patterns ----------
-   What a rating is mapped to: the users the ledger places under @RatingPatterns, each offered to the AI by its name and what it says
+   What a rating is mapped to: the entities the ledger places under @RatingPatterns, each offered to the AI by its name and what it says
    of itself. Two of them need no cause: no reason given, and the stay as a whole. */
 const NO_REASON = 'noreason', OVERALL = 'overall';
 // the key a pattern goes by when an AI is asked: what it was born as, without "Pattern"
@@ -101,12 +101,12 @@ function answer(text, batch, patterns) {
 // what a rating with words comes to when an AI was asked twice and said nothing usable of it: it is not left unread for ever
 const fallback = row => answer('{"ratings":[{"n":1,"reasons":[],"tasks":[]}]}', [row], [{ key: OVERALL }, { key: NO_REASON }])[0];
 
-// A suggested task as a post: its title, what to do, the rating it answers, the marker that makes it a suggestion, its
+// A suggested task as an intent: its title, what to do, the rating it answers, the marker that makes it a suggestion, its
 // pattern, what it is about (the property, the reservation, the guest), and the connection it is limited to, as the rating is.
 function taskText({ title, what, rating, marker, pattern, about = [], limit }) {
   return [one(title, MOST.title), one(what, MOST.what), '', '+#' + rating, '@' + marker, ...(pattern ? ['@' + pattern] : []), ...[...new Set(about.filter(Boolean))].map(h => '@' + h), ';@' + limit].join('\n');
 }
-// what a suggestion says, read back from its post: its first line, and the words under it up to its references
+// what a suggestion says, read back from its intent: its first line, and the words under it up to its references
 function taskWords(body) {
   const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^[+\-!;:.,_]?[@#]\S/.test(l.trim()));
   return { title: (lines[0] || '').trim(), what: (at < 0 ? lines.slice(1) : lines.slice(1, at)).join(' ').replace(/\s+/g, ' ').trim() };

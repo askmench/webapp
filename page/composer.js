@@ -1,24 +1,24 @@
   /* ---------- writing in a window over the page ----------
-     A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
+     A new intent, a reply and a change to an intent are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
-  const replyMark = (as = draft.as) => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };      // as: 'CommunityNotes', a note that says another is not right
-  // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited note is kept to
-  // that note's readers (readers.js), so it is not called public
+  const replyMark = (as = draft.as) => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };      // as: 'CommunityNotes', an intent that says another is not right
+  // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited intent is kept to
+  // that intent's readers (readers.js), so it is not called public
   const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
   const replyIs = () => draft.as ? W(draft.as) : replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
-  /* Who can read a note is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the note
+  /* Who can read an intent is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the intent
      it answers, and the last choice follows its member to every device).
-       Public               no limit on the note: everyone reads it. What a new note is
+       Public               no limit on the intent: everyone reads it. What a new intent is
        Public, for a space   @Space on a line of its own: everyone reads it, and it is the space's
-       Just me              ;@ and the writer's own handle, which limits the note to its author
-       spaces, one or more   ;@ and the space's handle, a line each: the note is theirs, and is read by whoever opens one of
+       Just me              ;@ and the writer's own handle, which limits the intent to its author
+       spaces, one or more   ;@ and the space's handle, a line each: the intent is theirs, and is read by whoever opens one of
                             them, by the people of the spaces under them, and on a site's space by everyone who signed up there
        only those spaces     @OnlyThisSpace beside them: it goes no further than who opens them (spaces.js)
-       the note's readers   in a reply to a limited note alone: the limits of that note (readers.js), which the reply starts with
+       the intent's readers   in a reply to a limited intent alone: the limits of that intent (readers.js), which the reply starts with
      Choosing one takes out the others; a space's box adds it to the ones chosen. How many people that is stands on the button,
-     and who they are in a line under the bar (whoReach). A limit the writer typed themselves (another person named with ;@, a
-     note that limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
-     What limits a note is found by the preview of its words, as the server reads them (lockSeen). */
+     and who they are in a line under the bar (whoReach). A limit the writer typed themselves (another person named with ;@, an
+     intent that limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
+     What limits an intent is found by the preview of its words, as the server reads them (lockSeen). */
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
   let lockSeen = [];                                        // the limits the last preview found: { mark, type, name }
@@ -26,11 +26,11 @@
   const lineIs = (text, line) => String(text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase());
   const markOfLine = line => (/^\S+/.exec(line) || [''])[0];      // (a limit may carry a value after its name)
   const onlyLine = () => '@' + H('OnlyThisTeam');
-  // what a choice of the menu writes in the note, a line each: 'me'; '+@Space', public, for it; '@Space', or several with a blank between, and ' !' where it goes no further than them
+  // what a choice of the menu writes in the intent, a line each: 'me'; '+@Space', public, for it; '@Space', or several with a blank between, and ' !' where it goes no further than them
   const whoLinesOf = to => to === 'me' ? [privLine()] : to[0] === '+' ? [to.slice(1)] : to[0] === '@' ? to.split(' ').map(x => x === '!' ? onlyLine() : ';' + x) : [];
-  // the lines the first words will carry (whoDue): for a new note what its writer chose last, for a reply the readers of the note it answers
+  // the lines the first words will carry (whoDue): for a new intent what its writer chose last, for a reply the readers of the intent it answers
   const whoLines = () => draft.edit ? [] : draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : []) : draft.who ? whoLinesOf(draft.who) : [];
-  // who reads the note as its words now stand: { mine, ps: [the member's spaces it is kept to], only: no further than those, pub: [their spaces it is public for], others: [limits typed by hand, or the ones of the note a reply answers] }
+  // who reads the intent as its words now stand: { mine, ps: [the member's spaces it is kept to], only: no further than those, pub: [their spaces it is public for], others: [limits typed by hand, or the ones of the intent a reply answers] }
   function whoOf(text) {
     let seen = lockSeen, t = String(text || '');
     if (!t.trim() && whoLines().length) { t = whoLines().join('\n'); seen = draft.keep ? draft.keep.lines.map((l, i) => ({ mark: markOfLine(l), type: '', name: draft.keep.names[i] })) : []; }      // nothing written yet: the first words carry these
@@ -42,13 +42,13 @@
   const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
   const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
     : W('NewNotePublic') + (w.pub.length ? ' · ' + w.pub.map(x => x.name || x.handle).join(', ') : '');
-  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisNoteYouAndWhoeverNames34hk', "Who can read this {note}: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
-    : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this {note}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this {note}: only you")
-    : w.pub.length ? Tx('SayWhoCanReadThisNoteEveryoneItBelongsTo2p59', "Who can read this {note}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this {note}: everyone");
-  /* Who can open a note kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
+  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisIntentYouAndWhoeverNames14l8', "Who can read this {intent}: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
+    : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisIntentTheMembersOf4h13', "Who can read this {intent}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisIntentOnlyYou4m3j', "Who can read this {intent}: only you")
+    : w.pub.length ? Tx('SayWhoCanReadThisIntentEveryoneItBelongsTo4849', "Who can read this {intent}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisIntentEveryone2u48', "Who can read this {intent}: everyone");
+  /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
      placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
-     open the note, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
-     are in none of the spaces that were chosen: that is when a note reaches further than its writer may think. */
+     open the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
+     are in none of the spaces that were chosen: that is when an intent reaches further than its writer may think. */
   const reachHeld = new Map();
   // known of one space; asked of the server for several, once, and `then` is called when it is there
   function reachFor(ps, only, then) {
@@ -62,20 +62,20 @@
     r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
-    if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this {note}");
+    if (r.n < 2) return Tx('SayOnlyYouCanReadThis', "Only you can read this");
     if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseSpaces91su', "{} people can read it, all in these {spaces}", n(r.n));
     return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), reachParts(r, name)); }
-  // the number on the button, and the line under the bar with what keeps the note to the spaces themselves
+  // the number on the button, and the line under the bar with what keeps the intent to the spaces themselves
   function whoReach(w) {
     const num = $('wwhon'), el = $('wreach'); if (!num || !el) return; const r = reachOf(w);
     num.textContent = r ? '· ' + n(r.n) : '';
     const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseSpaces', "Only these {spaces}") : esc(W('OnlyThisTeam'))) + '</button>' : '');
     if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);
   }
-  /* What was chosen for the last new note is where the next one starts. It is a link of the member's on the ledger, so it
+  /* What was chosen for the last new intent is where the next one starts. It is a link of the member's on the ledger, so it
      is there on every device (apps/44403.js), and comes with who they are.
-       applied    to a new note only. The button says it as the window opens, and the line is written under the first words
-                  they type (whoDue): an empty note holds no line of its own, so closing it asks nothing
+       applied    to a new intent only. The button says it as the window opens, and the line is written under the first words
+                  they type (whoDue): an empty intent holds no line of its own, so closing it asks nothing
        a space they have left is not applied, and is forgotten */
   const whoKept = () => { if (!ME) return '';
     try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
@@ -96,7 +96,7 @@
     ta.value = ta.value + '\n' + add.join('\n'); ta.setSelectionRange(a, b);      // under the words, the caret where it was
     draft.text = ta.value; grow(ta); planSoon();
   }
-  // the button as the words now stand; true while the note carries any limit
+  // the button as the words now stand; true while the intent carries any limit
   function lockSync(text) {
     const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button'), wait = !!draft.reply && draft.keep === undefined;
     if (l) { const word = wait ? '…' : whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on || w.pub.length > 0); b.title = whoSays(w); }
@@ -109,23 +109,23 @@
     }
     return on;
   }
-  // A reply to a limited note is made public only once its writer has said so: true when they have
-  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheNoteItAnswersCanBeReadByOnlyEveryoneWillB8nsc', "The {note} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names))));
-  // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), a space the note is public for ('+@Handle'), or 'keep', the
-  // readers of the note a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
+  // A reply to a limited intent is made public only once its writer has said so: true when they have
+  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheIntentItAnswersCanBeReadByOnlyEveryoneWil6rtu', "The {intent} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names))));
+  // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), a space the intent is public for ('+@Handle'), or 'keep', the
+  // readers of the intent a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
   async function whoPick(to, stay) {
     const ta = $('ta'); if (!ta) return;
     const w = whoOf(ta.value), fresh = whoFresh(), keep = to === 'keep' ? (draft.keep ? draft.keep.lines : []) : whoLinesOf(to), open = to === 'public' || to[0] === '+';
     if (open && draft.reply && draft.keep) { if (!(await replyOpen()) || !$('ta')) return; }
     else if (open && w.others.length) {                       // limits the writer typed: asked first, each named
-      const ok = await sure(Tx('SayMakeThisNotePublic5v42', "Make this {note} public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisNoteHaveToBeRe9ibk', "To be public, the other limits on this {note} have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
+      const ok = await sure(Tx('SayMakeThisPublic95ol', "Make this public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisIntentHaveToBe9tj7', "To be public, the other limits on this {intent} have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
       if (!ok || !$('ta')) return;
     }
     if (!open) draft.pub = false;
-    if (fresh) whoKeep(to);                                   // where their next new note starts
+    if (fresh) whoKeep(to);                                   // where their next new intent starts
     if (!ta.value.trim() && (fresh || to === 'keep' || to === 'public')) { draft.who = fresh && to !== 'public' ? to : ''; draft.kept = false; lockSync(''); if (!stay) ta.focus(); return; }      // nothing written yet: the first words carry it
     draft.who = ''; draft.kept = true;
-    // what leaves the words: the writer's own limit, their spaces', and where everyone or the note's readers are chosen every other limit too; and a space the note was public for
+    // what leaves the words: the writer's own limit, their spaces', and where everyone or the intent's readers are chosen every other limit too; and a space the intent was public for
     const out = [privLine(), ...(mySpaces.list || []).map(x => ';@' + x.handle), ...(open || to === 'keep' || draft.keep ? w.others.map(x => x.mark) : [])].filter(m => !keep.some(k => markOfLine(k).toLowerCase() === m.toLowerCase()));
     const low = new Set(out.map(m => m.toLowerCase())), spaces = new Set([onlyLine().toLowerCase(), ...(mySpaces.list || []).map(x => '@' + x.handle.toLowerCase())]), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
     let text = ta.value.split('\n').filter(l => { const ws = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !ws.length || !(ws.every(x => low.has(x)) || (ws.length === 1 && spaces.has(ws[0]) && !keep.some(k => k.toLowerCase() === ws[0]))); })      // a line that is only such limits, or only a space of theirs, goes whole
@@ -138,40 +138,40 @@
   }
   document.addEventListener('input', e => { if (e.target.id === 'ta') { whoDue(); lockSync(e.target.value); } });
   // the spaces chosen, as a word whoPick takes: with one more or one less, and kept to those spaces alone or not
-  const whoSaid = (hs, only) => hs.length ? hs.map(h => '@' + h).join(' ') + (only ? ' !' : '') : 'me';      // (the last one taken out leaves the note its writer's, never open to everyone)
+  const whoSaid = (hs, only) => hs.length ? hs.map(h => '@' + h).join(' ') + (only ? ' !' : '') : 'me';      // (the last one taken out leaves the intent its writer's, never open to everyone)
   document.addEventListener('click', e => {
     const add = e.target.closest && e.target.closest('#wdrop [data-whoadd]'), only = e.target.closest && e.target.closest('[data-whoonly]'), ta = $('ta'); if ((!add && !only) || !ta) return;
     e.preventDefault(); const w = whoOf(ta.value), hs = w.ps.map(x => x.handle), h = add && add.dataset.whoadd;
     if (only) return whoPick(whoSaid(hs, !w.only), true);
     whoPick(whoSaid(hs.some(x => x.toLowerCase() === h.toLowerCase()) ? hs.filter(x => x.toLowerCase() !== h.toLowerCase()) : [...hs, h], w.only), true); });
-  const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
+  const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is an intent that names the intent it answers
   function composeForm() {
-    // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Note
+    // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "{Note} text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       // (#wsets: where a form's settings, and how an AI answers, wait until the list of references names it; then they stand inside its line, writing.js setsSync)
       + '<div class="plan" id="plan" aria-live="polite"></div><div class="wshold" id="wsets" hidden></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
-      // The bar: a plus that holds what is added to a post (an upload, the lock, a link to a user, a link to a post, an emoji),
-      // then the replies the post asks for, then its space (writing.js, barBtns).
+      // The bar: a plus that holds what is added to an intent (an upload, the lock, a link to an entity, a link to an intent, an emoji),
+      // then the replies the intent asks for, then its space (writing.js, barBtns).
       // The file chooser of an upload stays here, unseen: the Upload line of the plus menu opens it.
       + (SITE.uploads ? '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + barBtns()
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply && !draft.as ? esc(replyIs()) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div>'      // under the bar: the menu that is open
-      + '<p class="wreach" id="wreach" aria-live="polite" hidden></p>'      // and who can read the note, where it is kept to spaces (whoReach)
-      // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
-      + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the users it names too (readEdit)
+      + '<p class="wreach" id="wreach" aria-live="polite" hidden></p>'      // and who can read the intent, where it is kept to spaces (whoReach)
+      // a new intent is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
+      + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the entities it names too (readEdit)
       + '<div class="emo" id="emo" hidden></div><div class="emo" id="gif" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
-    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW5c3z', "The answers to pick among. Type words for a new answer, which becomes {a note} of its own, or the #{hashtag} of {a note} that exists.") + '</p>'
+    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW3mpw', "The answers to pick among. Type words for a new answer, which becomes {an intent} of its own, or the #{hashtag} of {an intent} that exists.") + '</p>'
     + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
       + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
     + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
@@ -198,20 +198,20 @@
     const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
     clearTimeout(tagWait); out.className = 'tagsay';
     if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
-    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromTheNote2lhs', "Left empty, the {hashtag} is made from the {note}.") : ''; if (btn) btn.disabled = false; return; }
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromYourWords5mb9', "Left empty, the {hashtag} is made from your words.") : ''; if (btn) btn.disabled = false; return; }
     tagWait = setTimeout(async () => {
-      let r = null; try { r = await get('/api/names?kind=posts&q=' + encodeURIComponent(v)); } catch (e) { return; }
+      let r = null; try { r = await get('/api/names?kind=intents&q=' + encodeURIComponent(v)); } catch (e) { return; }
       if (mine !== tagTurn || !r || !$('tagsay')) return;
-      const bad = !r.valid || !!r.posts.taken;
+      const bad = !r.valid || !!r.intents.taken;
       out.className = 'tagsay ' + (bad ? 'no' : 'yes');
-      out.textContent = !r.valid ? r.why : r.posts.taken ? Tx('SayIsTakenChooseAnother7tuj', "#{} is taken{}. Choose another.", r.posts.taken.hashtag, (r.posts.taken.title ? ': ' + r.posts.taken.title : '')) : Tx('SayIsAvailable5ey0', "#{} is available", r.name);
+      out.textContent = !r.valid ? r.why : r.intents.taken ? Tx('SayIsTakenChooseAnother7tuj', "#{} is taken{}. Choose another.", r.intents.taken.hashtag, (r.intents.taken.title ? ': ' + r.intents.taken.title : '')) : Tx('SayIsAvailable5ey0', "#{} is available", r.name);
       if (btn) btn.disabled = bad;
     }, now ? 0 : 140);
   }
   /* What the writer's own AI does as they write, where they turned it on in AI Settings (ME.autos; apps/3895805.js): a hashtag
-     that says what the note is for ('hashtag'), and the things it names ('refs'). It is asked as they leave the words, to choose
+     that says what the intent is for ('hashtag'), and the things it names ('refs'). It is asked as they leave the words, to choose
      who reads and who answers, or to publish: so what it says is there when Publish is pressed. The same words are asked about
-     once, whoever they reference: who is asked changes nothing of what a note is for. */
+     once, whoever they reference: who is asked changes nothing of what an intent is for. */
   const aiSaid = {}, wait = ms => new Promise(go => setTimeout(go, ms));      // aiSaid: 'hashtag' and 'refs' → { said: the words it was asked about, got: its answer, on the way or here }
   function aiReads(kind, f) {
     if (!ME || !(ME.autos || []).includes(kind) || (kind === 'refs' ? draft.reply : draft.edit)) return null;
@@ -222,29 +222,29 @@
     aiSaid[kind] = { said, got }; return got;
   }
   document.addEventListener('focusout', e => { const f = e.target.id === 'ta' && e.target.form; if (!f || (draft.edit && f.text.value.trim() === String(draft.was || '').trim())) return; aiReads('hashtag', f); aiReads('refs', f); });
-  // Step one of publishing a new post: it is named. From its title at once, by fixed rules and no AI; and, where its writer's AI
+  // Step one of publishing a new intent: it is named. From its title at once, by fixed rules and no AI; and, where its writer's AI
   // names it for what it is for, by that name: waited for up to a second and a half, and otherwise put there when it comes.
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]'), naming = aiReads('hashtag', f);
-    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your {note}…");
+    btn.disabled = true; btn.textContent = Tx('SayReading92hy', "Reading…");
     let r = null; try { [r] = await Promise.all([post('/api/naming', { text: fullText(f.text.value) }), naming && Promise.race([naming, wait(1500)])]); } catch (e) { /* said below */ }
     btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
     f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
-    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisNoteHasALimitOnItOnlyItsAuthorAndThePeop78b3', "This {note} has a limit on it: only its author and the people its limits name can read what it says, and its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisHasALimitOnItOnlyItsAuthorAndThePeopleIt9qyl', "This has a limit on it: only its author and the people its limits name can read what it says, and its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     if (naming && !r.limited) tagIt(f, naming);
-    readIt(f);      // and what the note names, by the writer's AI too
+    readIt(f);      // and what the intent names, by the writer's AI too
   }
   // The hashtag the writer's own AI suggests takes the place of the title's, unless they typed one themselves: then it is
-  // offered beside it. Either is taken with one press, and the post can be published while it is on its way.
+  // offered beside it. Either is taken with one press, and the intent can be published while it is on its way.
   let tagAsk = 0;
   async function tagIt(f, naming) {
     const out = $('tagai'), mine = ++tagAsk; if (!out) return;
-    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIModelIsReadingYourNoteToSuggestAHashta9ivr', "Your {AI model} is reading your {note}, to suggest {a hashtag} that says what it is for…") + '</span></p>';
+    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIModelIsReadingYourIntentToSuggestAHash9o2w', "Your {AI model} is reading your {intent}, to suggest {a hashtag} that says what it is for…") + '</span></p>';
     const r = await naming, box = $('tag');
     if (mine !== tagAsk || !$('tagai') || !box || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
     draft.tagged = r && r.ok && r.hashtag ? r : null;
@@ -253,7 +253,7 @@
     tagSaid(f, r);
   }
   const tagUse = (f, tag) => { const box = $('tag'); box.value = tag; draft.hashtag = tag; f.dataset.auto = tag; tagCheck(true); };
-  // the line under the hashtag: who suggested it and what the post is for, with the other hashtag one press away
+  // the line under the hashtag: who suggested it and what the intent is for, with the other hashtag one press away
   function tagSaid(f, r) {
     const out = $('tagai'), box = $('tag'); if (!out || !box) return;
     const using = box.value.trim().toLowerCase() === r.hashtag.toLowerCase(), titled = f.dataset.titled || '', by = '<b>' + esc(r.by.name) + '</b>', why = r.intent ? ' <span class="tagwhy">' + esc(r.intent) + '</span>' : '';
@@ -269,76 +269,76 @@
     if (draft.tagged) tagSaid(f, draft.tagged);
   });
   document.addEventListener('input', e => { if (e.target.id === 'tag' && draft.tagged && e.target.form && e.target.form.dataset.named === '1') tagSaid(e.target.form, draft.tagged); });      // a hashtag typed by hand: the suggestion is offered beside it
-  /* The post read before it is published, where its writer turned that on: their AI reads the draft and its photos, on their
-     own key, and names the particular things in it. Each is shown with whether Mench holds it already: one that is there is a
-     user to reference, one that is not can be made. What is ticked is referenced in the post as it is published, each on a
-     line of its own, so the AIs the post is sent to are handed the same users from the start. Where the post references the
-     ranking (@AIRanking), all are ticked. Nothing waits on it: the post can be published while it is still reading. */
+  /* The intent read before it is published, where its writer turned that on: their AI reads the draft and its photos, on their
+     own key, and names the particular things in it. Each is shown with whether Mench holds it already: one that is there is an
+     entity to reference, one that is not can be made. What is ticked is referenced in the intent as it is published, each on a
+     line of its own, so the AIs the intent is sent to are handed the same entities from the start. Where the intent references the
+     ranking (@AIRanking), all are ticked. Nothing waits on it: the intent can be published while it is still reading. */
   let readTurn = 0;
   async function readIt(f) {
     const box = $('refs'), reading = aiReads('refs', f), mine = ++readTurn; if (!box) return;
     if (!reading) { box.innerHTML = ''; draft.read = null; return; }
-    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourNoteForTheSourcesItNames7yu4', "Reading your {note} for the {sources} it names…") + '</p>';
+    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourWordsForTheEntitiesTheyName72dn', "Reading your words for the {entities} they name…") + '</p>';
     const r = await reading;
     if (mine !== readTurn || !$('refs')) return;
     draft.read = r && r.ok ? r : null; readDraw(r);
   }
-  // An edit read before it is saved, as a new post is (readIt): the reading is waited for, and only where it found users or
-  // posts to reference is it shown, to be ticked and saved with the next press. Otherwise the edit is saved at once.
+  // An edit read before it is saved, as a new intent is (readIt): the reading is waited for, and only where it found entities or
+  // intents to reference is it shown, to be ticked and saved with the next press. Otherwise the edit is saved at once.
   async function readEdit(f) {
     const box = $('refs'), btn = $('pub'), reading = box ? aiReads('refs', f) : null; if (!reading) return false;
-    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your {note}…");
+    btn.disabled = true; btn.textContent = Tx('SayReading92hy', "Reading…");
     const r = await reading; draft.read = r && r.ok ? r : null;
     btn.disabled = false; btn.textContent = pubWord();
-    if (!r || !r.ok || r.none || (!r.things.length && !r.posts.length)) return false;
+    if (!r || !r.ok || r.none || (!r.things.length && !r.intents.length)) return false;
     readDraw(r); f.dataset.named = '1'; $('naming').hidden = false; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     return true;
   }
   function readDraw(r) {
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
-    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourNoteAndFoundNothingMoreToReference59v2', "{} read your {note} and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
+    if (!r.things.length && !r.intents.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourIntentAndFoundNothingMoreToReference55tr', "{} read your {intent} and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
     // what the words reference by now, since they were read a moment ago: a thing among it is not offered again; and with the ranking (@AIRanking) among it, every thing named is ticked
     const now = new Set([...($('ta') ? $('ta').value : '').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
     const on = t => set || !!(t.found && t.found.thing);      // a thing Mench holds is referenced
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
-      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On {Mench}") : Hx('SayNewSource', "New {source}")) + '</i></label>';
+      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On {Mench}") : Hx('SayNewEntity', "New {entity}")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;
-    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this {note} names") : Hx('SayThingsThisNoteNames2476', "{} things this {note} names", r.things.length)) + '</h3>'
-        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your {note} when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made {a source} first, so everyone who answers names the same one.") : '.') + '</p>'
+    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNames', "One thing this names") : Hx('SayThingsThisNames0ik3', "{} things this names", r.things.length)) + '</h3>'
+        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou7ok4', "Read by {}, on your key. What is ticked is referenced in your {intent} when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeAnEntityFirstSoEveryoneWho467w', "; one marked new is made {an entity} first, so everyone who answers names the same one.") : '.') + '</p>'
         + '<div class="reflist">' + r.things.map((t, i) => now.has(t.handle.toLowerCase()) ? '' : row(t, i)).join('') + '</div>' : '')
-      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayNotesOfTheseNames6mus', "{Notes} of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
+      + (r.intents.length ? '<p class="hint refintents">' + Hx('SayIntentsOfTheseNames2nnl', "{Intents} of these names:") + ' ' + r.intents.map((x, i) => '<label><input type="checkbox" data-refintent="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
   }
-  // what the writer ticked of the reading, as the lines to add to the post: users are made first where they are new
+  // what the writer ticked of the reading, as the lines to add to the intent: entities are made first where they are new
   async function readLines() {
     const box = $('refs'), r = draft.read; if (!box || !r || r.none) return { lines: [] };
     const names = [...box.querySelectorAll('[data-refthing]:checked')].map(c => r.things[Number(c.dataset.refthing)]).filter(Boolean).map(t => t.name);
-    const tags = [...box.querySelectorAll('[data-refpost]:checked')].map(c => r.posts[Number(c.dataset.refpost)]).filter(Boolean).map(x => '#' + x.hashtag);
+    const tags = [...box.querySelectorAll('[data-refintent]:checked')].map(c => r.intents[Number(c.dataset.refintent)]).filter(Boolean).map(x => '#' + x.hashtag);
     if (!names.length) return { lines: tags };
     const t = await post('/api/ai/things', { names });
     if (!t || !t.ok) return { error: (t && t.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment.") };
     return { lines: [...t.handles.map(h => '@' + h), ...tags] };
   }
-  /* Drafts and scheduling. A new post can be kept for later or given a time to be published. Both are kept on the
+  /* Drafts and scheduling. A new intent can be kept for later or given a time to be published. Both are kept on the
      ledger, read by their writer alone; the list opens under the writing bar. */
-  composer = windowOnce(composer, o => !!(o && o.edit));    // a post to change is read before the window opens (page/onewindow.js)
+  composer = windowOnce(composer, o => !!(o && o.edit));    // an intent to change is read before the window opens (page/onewindow.js)
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
-        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeANo0fgx', "#{} cannot be changed here: only its author can change {a note}", o.edit));
+        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeAnI8pk9', "#{} cannot be changed here: only its author can change {an intent}", o.edit));
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
       }
-      // opened to add one line to a note: the line is put at
-      // its end unless the post has it already, and nothing is written until its writer presses Publish
+      // opened to add one line to an intent: the line is put at
+      // its end unless the intent has it already, and nothing is written until its writer presses Publish
       if (o.addLine) { const line = String(o.addLine).trim(); if (line && !String(draft.text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase())) draft.text = String(draft.text || '').replace(/\s+$/, '') + '\n' + line; }
     } else if (o.reply) { if (draft.reply !== o.reply || (draft.as || '') !== (o.as || '')) draft = { ...BLANK(), reply: o.reply, as: o.as || '', lim: !!o.limited }; }
     else if (draft.edit || draft.reply) draft = BLANK();
-    if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
-    if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the post opens at once it is published (/sheet/), else none
-    draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new note starts with who read the last one: Just me or a space (whoDue)
-    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) { draft.keep = r && r.lines && r.lines.length ? r : null; draft.hears = (!draft.as && r && r.ai) || null; } }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); aiSync(); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
+    if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about an intent)
+    if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the intent opens at once it is published (/sheet/), else none
+    draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new intent starts with who read the last one: Just me or a space (whoDue)
+    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) { draft.keep = r && r.lines && r.lines.length ? r : null; draft.hears = (!draft.as && r && r.ai) || null; } }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); aiSync(); } }); }      // a reply starts with the readers of the intent it answers (whoLines). Not read: the server gives them as it is published
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
@@ -354,24 +354,24 @@
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) leave(); });
     }
     d.dataset.was = draft.text || '';
-    // this window is an app: New Post for a post or a reply, Post Editor for a post being changed. Opening it is a view of that app
+    // this window is an app: New Intent for an intent or a reply, Intent Editor for an intent being changed. Opening it is a view of that app
     { const app = draft.edit ? 'IdeaEditor' : 'NewIdea', arrives = !(d.open && d.dataset.app === app); d.dataset.app = app; if (arrives) setTimeout(() => appLoaded(app), 0); }
     const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? replyIs() : W('NewIdea');
     d.setAttribute('aria-label', title);
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
-    pickSync(aiRefs(ta.value)); hearsSync(aiRefs(ta.value));      // what Reply and Space say, where the words reference some already (a post being changed); and who answers a reply
+    pickSync(aiRefs(ta.value)); hearsSync(aiRefs(ta.value));      // what Reply and Space say, where the words reference some already (an intent being changed); and who answers a reply
     wwatch();                        // the bar is kept where it is while one of its menus is open, and in view while its writer works from it (writing.js)
     { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }
-    if (ME && (LEDGER.lists || {}).spaces) spaceData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's spaces: the button that says who reads the note names one of them
+    if (ME && (LEDGER.lists || {}).spaces) spaceData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's spaces: the button that says who reads the intent names one of them
     refData();      // the kinds of link the plus menu lists, read while the member starts to write, so they open at once
 
   }
   document.addEventListener('click', e => {
-    const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');
+    const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newentity]');
     if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo, limited: r.dataset.limited === '1' }); }
-    if (nu) { e.preventDefault(); e.stopPropagation(); return newUser(nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
+    if (nu) { e.preventDefault(); e.stopPropagation(); return newEntity(nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);
 
