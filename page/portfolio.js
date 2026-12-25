@@ -3,6 +3,7 @@
      are filtered here, so a filter answers at once and a mass change takes exactly what it shows; people and bookings
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */
+  const pfUnits = c => c === 1 ? Tx('Say1Unit69w2', "1 unit") : Tx('SayUnits0xo1', "{} units", n(c));      // how many units a multi-unit has
   const pf = {
     l: { data: null, q: '', tag: '', genie: '', src: '', pms: '', listed: '' },
     p: { q: '', kind: '', genie: '', source: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },

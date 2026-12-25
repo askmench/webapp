@@ -6,7 +6,7 @@ module.exports = {
     src: 'ListingsFiltersSource' },
   ListingsGenieStatus: { '': 'ListingsGenieStatusOnOrOff', on: 'ListingsGenieStatusOn', off: 'ListingsGenieStatusOff' },
   // (the two switches a PMS keeps on a listing: Multi Calendar is narrowed by them too)
-  ListingsPMSStatus: { '': 'ListingsPMSStatusActiveOrInactive', active: 'ListingsPMSStatusActive', inactive: 'ListingsPMSStatusInactive', deleted: 'ListingsInThePMSDeletedThere' },
+  ListingsPMSStatus: { _: 'names', '': 'ListingsPMSStatusActiveOrInactive', active: 'ListingsPMSStatusActive', inactive: 'ListingsPMSStatusInactive', deleted: 'ListingsInThePMSDeletedThere' },
   ListingsListed: { '': 'ListingsListedOrNot', listed: 'ListingsListedListed', unlisted: 'ListingsListedUnlisted' },
   ListingFacts: { where: 'ListingFactsWhere', kind: 'ListingFactsKind', active: 'ListingFactsActiveInThePMS', listed: 'ListingFactsListedOnChannels',
     genie: 'ListingFactsGenie', sleeps: 'ListingFactsSleeps', price: 'ListingFactsBasePrice', channels: 'ListingFactsChannels', tags: 'ListingFactsTags',

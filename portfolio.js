@@ -1875,7 +1875,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (!st) return { none: true, listings: [], links: [], stays: [] };
     if (!(await ensure(st, from ? ['listings', 'bookings'] : ['listings'], wait))) return null;
     const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && live(o.id) && may(o)).map(o => [o.id, o]));
-    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, up: up ? up.id : 0, multi: kindOfListing(o) === 'multi' || undefined, cur: o.f.Currency || '', group: titleOf(up || o) }; })
+    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, up: up ? up.id : 0, multi: kindOfListing(o) === 'multi' || undefined, inactive: yes(o.f.Active) === false || undefined, cur: o.f.Currency || '', group: titleOf(up || o) }; })
       .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
     const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value })), stays = [];
     if (from) for (const o of st.objs.values()) {

@@ -59,7 +59,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
       return { h: l.h, t: l.t, up: l.up ? title.get(l.up) : '', units: of.size - 1 || undefined, cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v.rent ?? null, hydro: v.hydro ?? null, deposit: v.deposit ?? null, landlord: v.landlord || '',
         months: earned(months, stays, { rent: v.rent || 0, hydro: v.hydro || 0, cur: l.cur }) }; });
     const h = new Map(got.listings.map(l => [l.id, l.h]));
-    return { ok: true, ready: true, may: true, months, rows, choices: got.listings.map(l => ({ h: l.h, t: l.t, up: l.up ? h.get(l.up) : '', on: marked.has(l.id) || undefined })) };
+    return { ok: true, ready: true, may: true, months, rows, choices: got.listings.map(l => ({ h: l.h, t: l.t, up: l.up ? h.get(l.up) : '', on: marked.has(l.id) || undefined, inactive: l.inactive })) };
   }
   // The number beside the app in the left menu: the direct rentals this member looks after. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const got = await portfolio.payouts(me, [at.mark], { wait: 3000 }); return got ? new Set(got.links.map(l => l.listing)).size : null; }

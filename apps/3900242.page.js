@@ -38,13 +38,16 @@
     if (s.tag && !tags.has(s.tag)) tags.set(s.tag, { name: s.tag, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    const pill = (k, options) => pfPill('data-pflsel="' + k + '"', esc(menuSay('ListingsFilters', k)), options, s[k]);
+    // what each filter offers, in the order the ledger lists them (@ListingsFilters); one with nothing to choose from is not shown
+    const offers = {
+      tag: () => list.length ? [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])] : null,
+      genie: () => menuPairs('ListingsGenieStatus', { on: of('genie', x => !!x.genie), off: of('genie', x => !x.genie) }),
+      pms: () => menuPairs('ListingsPMSStatus', { active: of('pms', x => pfActive(x) === 'active'), inactive: of('pms', x => pfActive(x) === 'inactive'), deleted: of('pms', x => pfActive(x) === 'deleted') }),
+      listed: () => menuPairs('ListingsListed', { listed: of('listed', x => pfListed(x) === 'listed'), unlisted: of('listed', x => pfListed(x) === 'unlisted') }),
+      src: () => srcs.length ? [['', Hx('SayAllEntities', "All {entities}")], ...srcs.map(c => [c, esc(c), of('src', x => x.src.includes(c))])] : null
+    };
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
-      + (list.length ? pill('tag', [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])]) : '')
-      + pill('genie', menuPairs('ListingsGenieStatus', { on: of('genie', x => !!x.genie), off: of('genie', x => !x.genie) }))
-      + pill('pms', menuPairs('ListingsPMSStatus', { active: of('pms', x => pfActive(x) === 'active'), inactive: of('pms', x => pfActive(x) === 'inactive'), deleted: of('pms', x => pfActive(x) === 'deleted') }))
-      + pill('listed', menuPairs('ListingsListed', { listed: of('listed', x => pfListed(x) === 'listed'), unlisted: of('listed', x => pfListed(x) === 'unlisted') }))
-      + (srcs.length ? pill('src', [['', Hx('SayAllEntities', "All {entities}")], ...srcs.map(c => [c, esc(c), of('src', x => x.src.includes(c))])]) : '')
+      + menuChoices('ListingsFilters').map(e => { const options = offers[e.key] && offers[e.key](); return options ? pfPill('data-pflsel="' + e.key + '"', esc(e.name), options, s[e.key]) : ''; }).join('')
       + (s.tag || s.genie || s.src || s.pms || s.listed ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function pfListRow(x) {

@@ -4903,7 +4903,11 @@ button.automore:hover { background: none; }
 .drc[hidden] { display: none; }
 .drc:hover { background: var(--hover); }
 .drc span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.drc small { color: var(--muted); font-size: 12px; }
 .drc.unit { padding-left: 38px; }
+.drof { display: none; }
+.drlist.found .drc.unit { padding-left: 12px; }
+.drlist.found .drof { display: block; }
 @media (max-width: 720px) { .drr { grid-template-columns: minmax(0, 1fr); } .drf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .drf .dr-landlord { grid-column: 1 / -1; } }
 .cftip .cftv { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
 .cftab tbody tr:hover > th, .cftab tbody tr:hover > td.none { background: var(--soft); }

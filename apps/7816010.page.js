@@ -42,7 +42,7 @@
   function drRow(x) {
     const field = (k, name) => { const at = ' class="field' + (k === 'landlord' && x.landlord ? ' filled' : '') + '" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
       return k === 'landlord' ? '<textarea rows="2" maxlength="4000"' + at + '>' + esc(x.landlord) + '</textarea>' : '<input type="text" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="14"' + at + ' value="' + esc(drTyped(x[k])) + '">'; };
-    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.units ? Tx('SayUnits0xo1', "{} units", n(x.units)) : x.up].filter(Boolean).join(' · ')) + '</small></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
+    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.units ? pfUnits(x.units) : x.up].filter(Boolean).join(' · ')) + '</small></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
   }
   const drSumsHTML = r => drSums(r).map(s => '<li class="drr"><div class="drt"><b>' + Hx('SayAllTogether24jw', "All {} together", n(s.count)) + '</b><small>' + esc(s.cur) + '</small></div>' + drChart(s, ':' + s.cur) + drTerms(k => k === 'landlord' ? null : '<b>' + esc(drMoney(s[k], s.cur)) + '</b>') + '</li>').join('');
   // What was typed is saved as its field is left. The charts that count it are drawn again; the fields stay as they are, so the next one can be written meanwhile
@@ -76,14 +76,14 @@
   // which of the listings Genie is on for are direct rentals: a multi-unit as a whole, or its units one by one, never both
   function drPick() {
     const r = dr.data; if (!r) return;
-    const kids = new Map(); for (const c of r.choices) if (c.up) kids.set(c.up, [...(kids.get(c.up) || []), c]);
-    const line = (c, unit) => '<label class="drc' + (unit ? ' unit' : '') + '" data-find="' + esc(low(c.t)) + '"' + (unit ? ' data-up="' + esc(c.up) + '"' : '') + (unit && !kids.get(c.up).some(k => k.on) ? ' hidden' : '') + '><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + '</span>'
-      + (kids.has(c.h) ? '<button type="button" class="pflink" data-drunits="' + esc(c.h) + '">' + Hx('SayUnits0xo1', "{} units", n(kids.get(c.h).length)) + '</button>' : '') + '</label>';
+    const title = new Map(r.choices.map(c => [c.h, c.t])), kids = new Map(); for (const c of r.choices) if (c.up) kids.set(c.up, [...(kids.get(c.up) || []), c]);
+    const line = (c, unit) => '<label class="drc' + (unit ? ' unit' : '') + '" data-find="' + esc(low(c.t)) + '"' + (unit ? ' data-up="' + esc(c.up) + '"' : '') + (unit && !kids.get(c.up).some(k => k.on) ? ' hidden' : '') + '><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + (unit ? '<small class="drof">' + esc(title.get(c.up) || '') + '</small>' : '') + '</span>'
+      + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + (kids.has(c.h) ? '<button type="button" class="pflink" data-drunits="' + esc(c.h) + '">' + esc(pfUnits(kids.get(c.h).length)) + '</button>' : '') + '</label>';
     const d = dialog(Tx('SayWhichListingsDoYouRentFromALandlord2w48', "Which {listings} do you rent from a landlord?"), pic('DirectRentals'), '<div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-drfind autofocus aria-label="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '"></div>'
       + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => line(c) + (kids.get(c.h) || []).map(k => line(k, true)).join('')).join('') + '</div><p class="hint">' + Hx('SayAMultiUnitIsChosenAsAWholeOrItsUnitsOneByOne53hz', "{A multi-unit} is chosen as a whole, or its units one by one: {a reservation} is counted once.") + '</p>' + dlgEnd(Tx('SaySave', "Save")));
     dlgApp('DirectRentals');
     const boxes = () => [...d.querySelectorAll('.drc input')], of = h => d.querySelector('.drc input[value="' + CSS.escape(h) + '"]');
-    d.querySelector('[data-drfind]').addEventListener('input', e => { const want = low(e.target.value).split(/\s+/).filter(Boolean);
+    d.querySelector('[data-drfind]').addEventListener('input', e => { const want = low(e.target.value).split(/\s+/).filter(Boolean); d.querySelector('.drlist').classList.toggle('found', want.length > 0);      // (a unit that is found says which multi-unit it is of)
       for (const l of d.querySelectorAll('.drc')) l.hidden = want.length ? !want.every(w => l.dataset.find.includes(w)) : !!l.dataset.up && !(kids.get(l.dataset.up) || []).some(k => of(k.h).checked); });
     d.querySelector('.drlist').addEventListener('click', e => { const b = e.target.closest('[data-drunits]'); if (!b) return; e.preventDefault(); const units = [...d.querySelectorAll('.drc[data-up="' + CSS.escape(b.dataset.drunits) + '"]')], shut = units.some(u => u.hidden); for (const u of units) u.hidden = !shut; });
     d.querySelector('.drlist').addEventListener('change', e => { const c = r.choices.find(x => x.h === e.target.value); if (!c || !e.target.checked) return; if (c.up) { const head = of(c.up); if (head) head.checked = false; } else for (const k of kids.get(c.h) || []) of(k.h).checked = false; });
