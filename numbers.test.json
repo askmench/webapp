@@ -474,5 +474,10 @@
  "ModelsAskedWithoutAYes": 10,
  "DaysBeforeAStayItsKeyIsTold": 3,
  "TimesACutAnswerGoesOn": 2,
- "CharactersOfACutAnswerWorthKeeping": 400
+ "CharactersOfACutAnswerWorthKeeping": 400,
+ "DaysWhatFailedIsShown": 7,
+ "HoursWhatIsDoneIsShown": 24,
+ "LinesOfWorkAtOnce": 60,
+ "DevicesToTell": 8,
+ "HoursADeviceIsWaitedFor": 12
 }

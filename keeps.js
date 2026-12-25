@@ -13,14 +13,15 @@
      calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
                                   their entities. None is its first view, the listings their PMS keeps active
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
+     phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3898351.phone.js)
 
-   Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone is told to its member
-   alone, when they are about to call; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
+   Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
+   the devices to tell, are told to their member alone, where they are asked for; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
    member has looked at needs no such link: a message is seen when a View Intent of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('./ids');
+const { INCLUDE, VOID } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3898351.phone'));
 const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim'])];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);
@@ -45,9 +46,10 @@ const KEEPS = {
   calendar: { born: 'MultiCalendarKept', read: narrowed, write: given => {
     const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
     return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },
-  phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null }
+  phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null },
+  phones: { born: 'PhonesToTell', read: v => v, write: (given, had) => { const now = phone$.written(given, had); if (now === undefined) throw new RangeError(Sx('SayThisBrowserGaveNoAddressItCanBeToldAt', "This browser gave no address it can be told at")); return now || null; } }
 };
-const SHUT = ['phone'];                                       // told when it is asked for, and never with the page
+const SHUT = ['phone', 'phones'];                                       // told when it is asked for, and never with the page
 
 /**
  * tidy: a phone number as the site writes one, or ''. own: the phone in a member's profile
@@ -70,6 +72,8 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
     const id = (await fields()).get('phone'), rows = id ? await q(`SELECT value ${HAD}`, [[id], N(me.id)]) : [];
     return { ok: true, phone: String((rows[rows.length - 1] || {}).value || '') || await own(N(me.id)).catch(() => '') || '' };
   }
+  /** What stands of one of them, as it was written, for what the server does with it itself */
+  async function value(member, what) { const id = (await fields()).get(what), rows = id ? await q(`SELECT value ${HAD}`, [[id], N(member)]) : []; return String((rows[rows.length - 1] || {}).value || ''); }
   /** One of them kept anew. The same again writes nothing */
   async function keep(site, me, what, given) {
     const k = Object.hasOwn(KEEPS, what) ? KEEPS[what] : null, id = k ? (await fields()).get(what) : 0;
@@ -83,5 +87,5 @@ module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
       return { ok: true, chains: stands ? 0 : had.length + (value === null ? 0 : 1) };
     }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }
-  return { of, phone, keep };
+  return { of, phone, value, keep };
 };

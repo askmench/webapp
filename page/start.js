@@ -105,7 +105,7 @@
      page/shell.js). Over it stand that app's name and the row of its tabs: the menu of the ledger named here, each choice of it a view (appHead).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
      its handle after it (/people?tab=guests), and `partAt` says which is open. */
-  const TAB_OF = { mapping: 'listings', licenses: 'listings', listingchannels: 'listings', directrentals: 'listings' }, TABS = { listings: 'ListingsTabs', people: 'PeopleTabs' };
+  const TAB_OF = { mapping: 'listings', licenses: 'listings', listingchannels: 'listings', directrentals: 'listings' }, TABS = { listings: 'ListingsTabs', people: 'PeopleTabs', notifications: 'NotificationTabs' };
   const urlOf = view => TAB_OF[view] ? appPath(TAB_OF[view]) + '?tab=' + appPath(view).slice(1) : appPath(view);
   const partUrl = (view, e) => urlOf(view) + (e.key === menuChoices(TABS[view])[0].key ? '' : '?tab=' + e.handle.toLowerCase());
   const partAt = view => { const all = menuChoices(TABS[view]), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };

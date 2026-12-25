@@ -1,0 +1,23 @@
+'use strict';
+// At Work: every line stands under what it is, what is newest first, and one part that cannot be read leaves the others standing
+const test = require('node:test'), assert = require('node:assert');
+const hour = 3600000, now = Date.now(), CARDS = { 1: 'How long is a turnover?', 2: 'Two hours', 3: 'Every morning', 4: 'Every Monday', 5: 'Lease' };
+const make = (more = {}) => require('./3898351.work')({ CARD: 'p.id', q: async (sql, [ids]) => ids.map(id => ({ id })), present: async rows => rows.filter(r => CARDS[r.id]).map(r => ({ id: r.id, hashtag: 'T' + r.id, title: CARDS[r.id], closed: r.id === 5 })), names: async ids => new Map(ids.map(id => [id, { handle: 'sam', name: 'Sam' }])),
+  ai: { workOf: async (me, o) => { assert.deepStrictEqual(o, { failed: 7 * 24 * hour, done: 24 * hour }); return { now: [{ kind: 'answer', intent: 1, name: 'Luna', at: now }], waits: [{ kind: 'half', intent: 1, answer: 2, name: 'Luna' }], failed: [{ kind: 'answer', intent: 1, name: 'Opus', at: now - hour, why: 'busy', again: true }, { kind: 'answer', intent: 99, name: 'Gone', at: now }], done: [] }; } },
+  acts: { waiting: async () => new Map([[2, [{ n: 1, says: 'Text Mina', at: now - 5000, can: true }]]]) }, agreements: { waiting: async () => [{ intent: 5, at: now - 9000 }] }, underWay: () => [{ handle: 'GuestyCanada', at: now - 100 }],
+  spaces: { now: async () => ({ byId: new Map([[7, { handle: 'Ops', name: 'Ops', asking: [40] }], [8, { handle: 'HR', name: 'HR', asking: [] }]]) }), stand: () => ({ runs: new Set([7, 8]) }) },
+  loops: async () => [{ intent: 3, at: now - hour, state: 'found', said: '3 cleanings' }, { intent: 4, at: now - 90 * hour, state: 'trouble', said: 'not reached' }, { intent: 4, at: now - 90 * hour, state: 'found', said: 'long ago' }, { intent: 3, at: now, state: 'none', said: '' }],
+  counts: async () => ({ counts: { genieai: 3, contextserver: 0, duplicatecontacts: null }, means: { genieai: 'Answers that wait for you' } }), log: line => logged.push(line), ...more });
+let logged = [];
+
+test('what waits, what is under way, what did not work and what is done', async () => {
+  const r = await make().of({}, { id: 1 });
+  assert.deepStrictEqual(r.waits.map(x => x.kind).sort(), ['act', 'app', 'half', 'join', 'sign']); assert.deepStrictEqual(r.waits.find(x => x.kind === 'join').who, { handle: 'sam', name: 'Sam', cover: '' }); assert.deepStrictEqual(r.waits.find(x => x.kind === 'act').answer, { id: 2, hashtag: 'T2', title: 'Two hours' });
+  assert.strictEqual(r.waits.find(x => x.kind === 'sign').intent.title, '', 'an agreement they may not open yet is named by its hashtag'); assert.strictEqual(r.waits.find(x => x.kind === 'app').n, 3);
+  assert.deepStrictEqual(r.now.map(x => x.kind), ['answer', 'sync']); assert.deepStrictEqual(r.failed.map(x => [x.kind, x.intent.id]), [['answer', 1], ['loop', 4]], 'an intent that is gone is left out'); assert.deepStrictEqual(r.done.map(x => x.said), ['3 cleanings'], 'a run of last week is done and gone');
+});
+test('one that cannot be read leaves the others standing, and nobody else is told', async () => {
+  logged = []; const r = await make({ acts: { waiting: async () => { throw new Error('the connection is gone'); } } }).of({}, { id: 1 });
+  assert.ok(r.waits.length === 4 && r.now.length === 2 && /could not be read: the connection is gone/.test(logged[0]));
+  assert.strictEqual(await make().of({}, null), null); assert.strictEqual(await make().of({}, { id: 1, viaKey: true }), null);
+});

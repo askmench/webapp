@@ -783,7 +783,7 @@ const cutGroups = (rows, now = Date.now()) => {
 };
 const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour', keys: 'AIKeysTriedAnHour', picks: 'AnswersPickedAnHour', talks: 'AssistantAnswersAnHour', drafts: 'DraftsReadAnHour',
   named: 'DraftsNamedAnHour' });
-module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }) }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures and a
   // hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
@@ -3121,41 +3121,77 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       + (not ? '; ' + not + (not === 1 ? ' is' : ' are') + ' left as not answered' + (leave ? ' (' + leave + ')' : now.length < run.asks.length ? ' (noted more than half an hour ago)' : '') : '') + ', for member ' + me.id);
     return { asked: went, left: not };
   }
+  const keyOf = a => a.app.id + ':' + a.model + ':' + a.at;      // one answer under way
+  // Whoever asked is told what came of it on the phone or computer they chose (apps/3898351.phone.js): not where they read along at that moment, nor of each part of a run they set off. What waits for
+  // their yes is told of a loop's answer too
+  const hears = (me, p, via, air, { waits = false, ...what }) => { if (!tell || me.viaKey || (!waits && (me.viaLoop || via.flow || via.team || via.teamSaid || (via.rank && via.rank.step !== 'sum'))) || Date.now() - (air.looked || 0) < 5000) return;
+    Promise.resolve().then(() => tell(me, { tag: (waits ? 'w' : 'i') + p.id, ...what })).catch(e => log('[ai] member ' + me.id + ' was not told of an answer on their phone: ' + String(e && e.message).slice(0, 160))); };
+  // The answers to an intent that are being written at this moment, as far as each has come, for whoever asked for them and nobody else: [{ key, secs, title, text, ideas } or { key, secs, held }].
+  // Read from memory alone: an open page asks every second
+  function writingOf(me, id) {
+    const now = []; if (me && me.id && !me.viaKey) for (const a of underWay) { if (a.me.id !== me.id || N(a.intent.id) !== N(id) || (a.air && a.air.written)) continue;
+      if (a.air) a.air.looked = Date.now();      // they read along
+      now.push({ key: keyOf(a), secs: Math.round((Date.now() - a.at) / 1000), ...((a.air && a.air.said && a.air.shows && a.air.shows()) || {}) }); }
+    return { now };
+  }
   /* What stands at an intent for whoever wrote it, said under it on its page:
        coming   the answers on their way: { handle, name, cover, model, since, fell: does it answer in the place of one that could not }
        lost     the AIs asked in the last week that did not answer, and why: a kind of trouble, or the rule of their member's
                 own that stopped it, as failedAt intents it. Not said any more once that app has answered, or another in its place.
                 `again`: can it be asked again by hand? One a restart cut off is asked again by itself (askAgain), and not while
-                another answers in its place */
-  const keyOf = a => a.app.id + ':' + a.model + ':' + a.at;      // one answer under way
-  // The answers to an intent that are being written at this moment, as far as each has come, for whoever asked for them and nobody else: [{ key, secs, title, text, ideas } or { key, secs, held }].
-  // Read from memory alone: an open page asks every second
-  const writingOf = (me, id) => ({ now: !me || !me.id || me.viaKey ? [] : [...underWay].filter(a => a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)).map(a => ({ key: keyOf(a), secs: Math.round((Date.now() - a.at) / 1000), ...((a.air && a.air.said && a.air.shows && a.air.shows()) || {}) })) });
-  async function standingAt(me, id, site = home()) {
-    if (!me || !me.id || me.viaKey) return undefined;
+                another answers in its place
+       waits    it asks so many models that its writer says yes to the price first: { models, cost, at }
+       halves   the answers that broke off and wait for its reader's word: [{ id, hashtag, name, here: this is its own page }] */
+  const standingAt = async (me, id, site = home()) => (await standingOn(me, [id], site)).get(N(id));
+  // the same for several intents at once: Map(intent → what stands there), each that has something
+  async function standingOn(me, ids, site = home()) {
+    const out = new Map(), want = [...new Set((ids || []).map(N))].filter(Boolean); if (!me || !me.id || me.viaKey || !want.length) return out;
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
-    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, key: keyOf(a), since: a.at, fell: !!a.fell, check: a.check || undefined }); }
-    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_out = $3 AND l.intent_in IS NULL AND l.entity_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 60`, [type, me.id, N(id), new Date(Date.now() - ALLOWS.lost)]) : [], lost = [], coming = stillComing(asked, rows);
-    if (rows.length) {
-      const f = await fields(), after = await q(`SELECT a.id, a.creator, EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = a.id AND s.entity_in = $5 AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in
-        WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND a.id > $6 AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4))`, [N(id), REPLY, me.id, ASKS, f.fell ? N(f.fell.id) : 0, N(rows[rows.length - 1].id)]);
-      const by = new Map((await writersOf([...new Set(after.map(a => N(a.creator)))], all)).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
-      const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
+    const asks = new Map(want.map(id => [id, []])); for (const a of underWay) if (a.me.id === me.id && asks.has(N(a.intent.id)) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asks.get(N(a.intent.id)).push({ ...f, key: keyOf(a), since: a.at, fell: !!a.fell, check: a.check || undefined }); }
+    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], missed = type ? await q(`SELECT l.id, l.intent_out AS intent, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_out = ANY($3::bigint[]) AND l.intent_in IS NULL AND l.entity_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 600`, [type, me.id, want, new Date(Date.now() - ALLOWS.lost)]) : [];
+    const f = missed.length ? await fields() : null, came$ = missed.length ? await q(`SELECT a.id, a.creator, r.intent_out AS intent, EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = a.id AND s.entity_in = $5 AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in
+        WHERE r.intent_out = ANY($1::bigint[]) AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND a.id > $6 AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4))`, [[...new Set(missed.map(r => N(r.intent)))], REPLY, me.id, ASKS, f.fell ? N(f.fell.id) : 0, N(missed[missed.length - 1].id)]) : [];
+    const by = new Map((came$.length ? await writersOf([...new Set(came$.map(a => N(a.creator)))], all) : []).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
+    const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
+    // the answers that broke off and wait for its reader's word, at the intent they answer and on their own page
+    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, x.at, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT c.time FROM mench.chains c WHERE c.id = a.id) AS time FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
+      JOIN mench.intents a ON a.id = x.id JOIN mench.entities u ON u.id = a.creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)) ORDER BY a.id LIMIT 60`, [want, REPLY, half.id, me.id, ASKS]) : [];
+    for (const id of want) {
+      const rows = missed.filter(r => N(r.intent) === id).slice(0, 60), after = came$.filter(a => N(a.intent) === id), lost = [], coming = stillComing(asks.get(id), rows);
       for (const r of rows) { const { model, why } = harness.stopRead(r.value); if (why === WAITS) continue;
         const kind = await kindOf(r.app, model);
         if (lost.some(x => x.app === N(r.app) && x.model === model) || coming.some(x => x.app === N(r.app)) || after.some(a => N(a.id) > N(r.id) && came(a, N(r.app), kind))) continue;
         const a = await face(r.app, model); if (a) lost.push({ ...a, why, at: r.time, again: why !== CUT.again && why !== CUT.loop && !coming.some(x => x.fell) }); }
+      // what waits for its writer's yes: how many it asks, and what that is taken to cost, reckoned as it was before it was published
+      const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await q(`SELECT body FROM mench.intents WHERE id = $1 AND creator = $2`, [id, me.id]) : [];
+      const read = p ? await openBody({ id, body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
+      const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0, at: wait.time } : undefined, list = broke.filter(x => N(x.at) === id);
+      const halves = list.length ? list.map(x => ({ id: N(x.id), hashtag: x.hashtag, name: x.name, at: new Date(x.time).getTime(), here: N(x.id) === id || undefined })) : undefined;
+      if (coming.length || lost.length || waits || halves) out.set(id, { coming, lost, waits, halves });
     }
-    // what waits for its writer's yes: how many it asks, and what that is taken to cost, reckoned as it was before it was published
-    const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await q(`SELECT body FROM mench.intents WHERE id = $1 AND creator = $2`, [N(id), me.id]) : [];
-    const read = p ? await openBody({ id: N(id), body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
-    const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0 } : undefined;
-    // the answers that broke off and wait for its reader's word, at the intent they answer and on their own page
-    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, coalesce(nullif(u.name, ''), u.handle) AS name FROM (SELECT $1::bigint AS id UNION SELECT r.intent_in FROM mench.links r WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
-      JOIN mench.intents a ON a.id = x.id JOIN mench.entities u ON u.id = a.creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)) ORDER BY a.id LIMIT 20`, [N(id), REPLY, half.id, me.id, ASKS]) : [];
-    const halves = broke.length ? broke.map(x => ({ hashtag: x.hashtag, name: x.name, here: N(x.id) === N(id) || undefined })) : undefined;
-    return coming.length || lost.length || waits || halves ? { coming, lost, waits, halves } : undefined;
+    return out;
+  }
+  /* What AI models do for a member, for At Work (apps/3898351.work.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
+     kind needs: the answers on their way or at a maker's batch service, those that wait for the member's word, those that did not come and those that came lately */
+  async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
+    const out = { now: [], waits: [], failed: [], done: [] }, type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();
+    const since = async ms => N(((await q(`SELECT id FROM mench.chains WHERE time > $1 ORDER BY time LIMIT 1`, [new Date(Date.now() - ms)]))[0] || {}).id || 0), [week, day] = await Promise.all([since(failed), since(done)]);
+    const missed = type && week ? await q(`SELECT l.intent_out AS intent, max(l.id) AS id FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NULL AND l.entity_out IS NULL AND l.intent_out IS NOT NULL AND l.id >= $3 GROUP BY 1 ORDER BY 2 DESC LIMIT 40`, [type, me.id, week]) : [];
+    const broke = half ? await q(`SELECT DISTINCT r.intent_out AS intent FROM mench.links h JOIN mench.links r ON r.intent_in = h.intent_in AND r.type = $2 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
+      WHERE h.entity_in = $1 AND h.entity_out IS NULL AND h.intent_out IS NULL AND h.intent_in IS NOT NULL LIMIT 200`, [half.id, REPLY]) : [];      // (of whoever they are for: `standingOn` asks whose each is)
+    for (const [intent, s] of await standingOn(me, [...[...underWay].filter(a => a.me.id === me.id).map(a => N(a.intent.id)), ...missed.map(r => N(r.intent)), ...broke.map(r => N(r.intent))])) {
+      for (const x of s.coming) out.now.push({ kind: x.check ? 'check' : 'answer', intent, name: x.name, at: x.since });
+      for (const x of s.lost) out.failed.push({ kind: 'answer', intent, name: x.name, at: new Date(x.at).getTime(), why: x.why, again: x.again || undefined });
+      if (s.waits) out.waits.push({ kind: 'price', intent, models: s.waits.models, cost: s.waits.cost, at: new Date(s.waits.at).getTime() });
+      for (const x of s.halves || []) out.waits.push({ kind: 'half', intent, answer: x.id, name: x.name, at: x.at });
+    }
+    for (const r of await batchRuns()) if (r.member === me.id) { const a = all.find(x => x.id === r.app); out.now.push({ kind: 'batch', intent: r.intent, name: a ? await titleOf(a, r.model).catch(() => a.name) : '', at: r.since }); }
+    if (day) for (const r of await q(`SELECT DISTINCT ON (a.id) a.id, a.hashtag, r.intent_out AS intent, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+        JOIN mench.links r ON r.intent_in = a.id AND r.type = $4 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
+      WHERE k.id >= $3 AND k.entity_in = $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL AND a.id >= $3 AND ($5::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links h WHERE h.intent_in = a.id AND h.entity_in = $5 AND h.entity_out IS NULL AND h.intent_out IS NULL)) ORDER BY a.id DESC, r.id LIMIT 60`, [me.id, ASKS, day, REPLY, half ? half.id : null]))
+      out.done.push({ kind: 'answer', intent: N(r.intent), answer: N(r.id), name: r.name, at: new Date(r.time).getTime() });
+    return out;
   }
   /* An answer that broke off and did not go on is written for whoever asked alone (@HalfAnswer), and they say what becomes of it. Published, it is read by whoever reads the intent
      it answers, and says that it is not whole. Dropped, it is taken back with every idea written with it, and stands at that intent as one that did not come, with what it took. */
@@ -3418,6 +3454,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
         }
       }
+      hears(me, p, via, air, { title: Sx('SayDidNotAnswer50me', "{} did not answer", await called()), body: String(say(p.body) || '').split('\n')[0].slice(0, 200), to: '/' + p.hashtag });
       return;
     }
     let plan = planOf(got.text, kinds.ideas);
@@ -3631,6 +3668,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     if (chose.email && answered && !me.viaLoop && !via.check && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
       Promise.resolve(titleOf(app, h.model)).then(who => answered(site, me, { answer: done.hashtag, title: String(plan.title || '').slice(0, 200), by: who })).catch(e => log('[ai] member ' + me.id + ' was not emailed of an answer: ' + String(e && e.message).slice(0, 160)));
     if (proposes.length) await through.keep(by, done);
+    { const who = await called(), waits = !!half || proposes.length > 0; hears(me, p, via, air, { waits, title: half ? Sx('SayBrokeOffPublishWhatCameOfItOrDropIt1xs9', "{} broke off: publish what came of it, or drop it", who) : proposes.length ? Sx('SayProposesAChangeWhichWaitsForYourYes1d78', "{} proposes a change, which waits for your yes", who) : Sx('SayAnswered6ay1', "{} answered", who), body: String(plan.title || '').slice(0, 200), to: '/' + done.hashtag }); }
     if (rankList) done.things = rankList.things;            // the list of a ranking hands its things to the run (rankRun)
     stopMemo.delete(me.id); last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), intent: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
       pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
@@ -4249,7 +4287,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
     stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
-    whoHears, standingAt, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, workOf, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SAYS = SAYS;

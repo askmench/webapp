@@ -13,6 +13,7 @@
 //     vault        the key of the credentials a member keeps (apps/5840354.js): each is locked before it is
 //                  written, so a copy of the database without this key opens none of them
 //     copies       the key of the copies of the ledger that are kept in the file store every night (copies.js)
+//     phones       what the messages to members' phones and computers are signed with (apps/3898351.phone.js)
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the
 // database (a backup, a fork) carries it. Another key would sign every member out, stop every API key, lock the files of
@@ -48,7 +49,7 @@ function decode(given) {
   if (b.length !== 32) throw new Error('MENCH_SITE_KEY is not a site key: it has to be 32 bytes, in base64 (44 characters, as openssl rand -base64 32 makes them) or in hex (64 characters).');
   return b;
 }
-const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files'), copies: derive(root, 'copies') });
+const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files'), copies: derive(root, 'copies'), phones: derive(root, 'phones') });
 async function open({ given, mayMake = async () => true, temporary = false, log = () => {} } = {}) {
   if (given) return keysOf(decode(given));
   if (!(await mayMake())) throw new Error(LOST);

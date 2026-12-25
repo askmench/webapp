@@ -293,19 +293,24 @@
   // what to do about it, as the ledger has it: the description of that kind of trouble
   const aiTodo = why => (menuChoices('AIAnswerTroubles').find(e => e.key === why) || menuChoices('AIAnswerTroubles').find(e => e.key === 'error') || { about: '' }).about;
   const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (ai.js, state)
+  // a missed answer in words: which model, why, and what to do. A rule of the member's own that stopped it is said by the rule's name
+  const AI_RULES = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
+  const aiMissed = x => { const rule = AI_RULES[x.why], kind = x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(x.why) ? x.why : 'error', who = '<b>' + esc(x.name) + '</b>', why = esc(rule ? W(rule) : menuSay('AIAnswerTroubles', kind)), todo = rule ? '' : aiTodo(kind);
+    return (rule || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who, why) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who, why)) + (todo ? ' <span class="dim">' + esc(todo) + '</span>' : ''); };
+  // what a member can say to an answer that broke off, and to a question that waits for a yes to its price
+  const halfBtns = tag => '<button type="button" class="btn small" data-aihalf="' + esc(tag) + '" data-publish="1">' + Hx('SayPublishItAsItIs', "Publish it as it is") + '</button> <button type="button" class="btn small line" data-aihalf="' + esc(tag) + '">' + Hx('SayDropIt', "Drop it") + '</button>';
+  const sureBtns = tag => '<button type="button" class="btn small" data-aiagain="' + esc(tag) + '" data-sure="1">' + Hx('SayAskThemAll', "Ask them all") + '</button> <button type="button" class="btn small line" data-aiagain="' + esc(tag) + '" data-sure="0">' + Hx('SayDoNotAsk', "Do not ask") + '</button>';
   const aiMany = (models, cost) => cost ? Hx('SayThisAsksAIModelsAboutInAllWithYourOwnKeys3ard', "This asks {} {AI models}, about {} in all with your own keys.", n(models), esc(cxCost(cost))) : Hx('SayThisAsksAIModelsWithYourOwnKeys86rr', "This asks {} {AI models} with your own keys.", n(models));
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
-    const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
-    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(x.why) ? x.why : 'error')),
-      todo = x => (t => (t ? ' <span class="dim">' + esc(t) + '</span>' : ''))(RULE[x.why] ? '' : aiTodo(x.why === 'againloop' ? 'again' : x.why));
+    const who = x => '<b>' + esc(x.name) + '</b>';
     if (a.coming.length) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
     return '<div class="aist" aria-live="polite"' + (a.coming.length ? ' data-aiof="' + p.id + '"' : '') + '>' + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
       + (a.halves || []).map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + Hx('SayBrokeOffBeforeItsEndOnlyYouReadWhatCameOfIt0goa', "{} broke off before its end. Only you read what came of it.", x.here ? '<b>' + esc(x.name) + '</b>' : '<a href="/' + esc(x.hashtag) + '"><b>' + esc(x.name) + '</b></a>') + '</span></p>'
-        + '<p><button type="button" class="btn small" data-aihalf="' + esc(x.hashtag) + '" data-publish="1">' + Hx('SayPublishItAsItIs', "Publish it as it is") + '</button> <button type="button" class="btn small line" data-aihalf="' + esc(x.hashtag) + '">' + Hx('SayDropIt', "Drop it") + '</button></p>').join('')
-      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + todo(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
+        + '<p>' + halfBtns(x.hashtag) + '</p>').join('')
+      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + aiMissed(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
       // so many that its writer sees the price first, and says yes
-      + (a.waits ? '<p class="aion"><span>' + aiMany(a.waits.models, a.waits.cost) + '</span></p><p><button type="button" class="btn small" data-aiagain="' + esc(p.hashtag) + '" data-sure="1">' + Hx('SayAskThemAll', "Ask them all") + '</button> <button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '" data-sure="0">' + Hx('SayDoNotAsk', "Do not ask") + '</button></p>' : '')
+      + (a.waits ? '<p class="aion"><span>' + aiMany(a.waits.models, a.waits.cost) + '</span></p><p>' + sureBtns(p.hashtag) + '</p>' : '')
       + (a.lost.some(x => x.again) && ME && ME.id === p.author.id ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
   }
   document.addEventListener('click', async e => {

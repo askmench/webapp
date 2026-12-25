@@ -32,8 +32,27 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'HalfAnswer', name: 'Half Answer', cover: 'far fa-hand', under: [['AIUsage', null, '']], bio: 'An answer that broke off before its end and did not go on. Whoever it was written for reads it alone, and either publishes it as it is or drops it.' },
-    { handle: 'AIAnswerTroublesShort', name: 'its answer broke off', cover: 'far fa-stopwatch', under: [['AIAnswerTroubles', 12]], bio: 'It stopped before its end, and what had come was dropped. Ask again, or ask another {AI model}.' }
+    { handle: 'NotificationTabs', name: 'Tabs of Notifications', cover: 'far fa-table-columns', under: [['NotificationsMenus', 2]], bio: 'The tabs of {Notifications}: what others did that concerns a {member}, and what is at work for them.' },
+    { handle: 'WhatsNew', name: "What's New", cover: 'far fa-bell', under: [['NotificationTabs', 1]], bio: 'What others did that concerns you.' },
+    { handle: 'AtWork', name: 'At Work', cover: 'far fa-list-check', under: [['NotificationTabs', 2]], bio: 'What waits for your word, what is being done for you, what did not work and what is done: questions to {AI models}, {loops}, {connections}, and people who wait for you.' },
+    { handle: 'AtWorkStates', name: 'What At Work tells', cover: 'far fa-list-ul', under: [['NotificationsMenus', 3]], bio: 'The parts of At Work, in the order they are shown.' },
+    { handle: 'AtWorkStatesWaitsForYou', name: 'Waits for You', cover: 'far fa-hand', under: [['AtWorkStates', 1]], bio: 'Nothing waits for you.' },
+    { handle: 'AtWorkStatesUnderWay', name: 'Under Way', cover: 'far fa-spinner', under: [['AtWorkStates', 2]], bio: 'What is being done at this moment.' },
+    { handle: 'AtWorkStatesDidNotWork', name: 'Did Not Work', cover: 'far fa-triangle-exclamation', under: [['AtWorkStates', 3]], bio: 'What did not come in the last days, and why.' },
+    { handle: 'AtWorkStatesDone', name: 'Done', cover: 'far fa-circle-check', under: [['AtWorkStates', 4]], bio: 'What came of it in the last day.' },
+    { handle: 'DaysWhatFailedIsShown', name: 'Days What Did Not Work Is Shown', cover: 'far fa-calendar', under: [['PageLimits', 90, '7']], bio: 'For how many days At Work shows an answer that did not come.' },
+    { handle: 'HoursWhatIsDoneIsShown', name: 'Hours What Is Done Is Shown', cover: 'far fa-stopwatch', under: [['PageLimits', 91, '24']], bio: 'For how many hours At Work shows what is done.' },
+    { handle: 'LinesOfWorkAtOnce', name: 'Lines of Work at Once', cover: 'far fa-list-ul', under: [['PageLimits', 92, '60']], bio: 'How many lines each part of At Work shows.' },
+    { handle: 'DeviceKinds', name: 'Kinds of devices', cover: 'far fa-mobile', under: [['NotificationsMenus', 4]], bio: 'What a phone or a computer a {member} is told on is called.' },
+    { handle: 'DeviceKindsIPhone', name: 'iPhone', cover: 'fab fa-apple', under: [['DeviceKinds', 1]], bio: 'A phone of Apple.' },
+    { handle: 'DeviceKindsIPad', name: 'iPad', cover: 'fab fa-apple', under: [['DeviceKinds', 2]], bio: 'A tablet of Apple.' },
+    { handle: 'DeviceKindsAndroid', name: 'Android', cover: 'fab fa-android', under: [['DeviceKinds', 3]], bio: 'A phone or a tablet that runs Android.' },
+    { handle: 'DeviceKindsMac', name: 'Mac', cover: 'fab fa-apple', under: [['DeviceKinds', 4]], bio: 'A computer of Apple.' },
+    { handle: 'DeviceKindsWindows', name: 'Windows', cover: 'fab fa-windows', under: [['DeviceKinds', 5]], bio: 'A computer that runs Windows.' },
+    { handle: 'DeviceKindsOther', name: 'Another device', cover: 'far fa-mobile', under: [['DeviceKinds', 6]], bio: 'Any other phone or computer.' },
+    { handle: 'PhonesToTell', name: 'Devices That Are Told', cover: 'far fa-mobile', under: [['PrivateValues', null, '']], bio: 'The phones and computers a {member} chose to be told on while {Mench} is not open there. The value of each link holds the address its browser gave for it, which nobody is shown.' },
+    { handle: 'DevicesToTell', name: 'Devices to Tell', cover: 'far fa-mobile', under: [['MemberLimits', 90, '8']], bio: 'How many phones and computers one {member} can be told on.' },
+    { handle: 'HoursADeviceIsWaitedFor', name: 'Hours a Device Is Waited For', cover: 'far fa-stopwatch', under: [['MemberLimits', 91, '12']], bio: 'How long a message waits for a phone or a computer that is off.' },
   ],
   /** @type {any[][]} */ links: [
     ['AIUsage', 'AnswerCutShort']

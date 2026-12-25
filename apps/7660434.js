@@ -129,6 +129,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (N(p.creator) === me.id || isAdmin(me) || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
   }
+  // The agreements that name this member, written by somebody else, which they have not signed: [{ intent, at }]
+  async function waiting(me) {
+    const k = await known(); if (!k.form || !me || !me.id) return [];
+    return (await q(`SELECT p.id AS intent, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.body IS NOT NULL AND p.creator <> $1
+      AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $1 AND w.entity_out IS NULL AND w.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED}) ORDER BY p.id DESC LIMIT 20`, [me.id, k.form])).map(r => ({ intent: N(r.intent), at: new Date(r.at).getTime() }));
+  }
 
   // A member's Agreements. `tab` is collected (the intents they wrote or administer, with their signatures) or signed (what
   // they signed themselves); an administrator of the site may ask for every intent of the site with `all`.
@@ -257,6 +263,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     });
   }
 
-  return { BORN, known, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one };
+  return { BORN, known, formId, compose, parse, at, mine, waiting, total, folder, remove, signaturesOf, standing, settle, one };
 };
 require('../numbers').live(module.exports, { BORN, compose, parse, isSigned, wayOf, SHEET, get NAME_MOST() { return SIGNS.name; }, get DRAWN_MOST() { return SIGNS.drawn; } });

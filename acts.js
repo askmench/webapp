@@ -285,6 +285,11 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     return out;
   }
 
+  // Every proposal that waits for this member, whichever answer carries it: Map(intent → its rows, as above), the newest answer first
+  async function waiting(reader) {
+    const ids = []; if (reader && reader.id && pms.notesFor) for (const nt of await pms.notesFor(LIST, reader.id)) { let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { continue; } if (j && j.intent && j.s === STATE.waiting && !ids.includes(N(j.intent))) ids.push(N(j.intent)); }
+    const all = await asked(reader, ids.slice(0, 60)); return new Map(ids.map(id => [id, (all.get(id) || []).filter(x => x.can)]).filter(([, list]) => list.length));
+  }
   // The member who asked approves or declines one proposal of an answer. Approved, it is carried out now.
   async function decide(me, { intent, n, approve }) {
     if (!me || !me.id) throw new Say(Sx('SaySignInFirst', "Sign in first"));
@@ -319,7 +324,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     } finally { deciding.delete(nt.link); }
   }
 
-  return { acting, asked, decide, named, lineFor, openable, Say, LIST };
+  return { acting, asked, waiting, decide, named, lineFor, openable, Say, LIST };
 };
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;

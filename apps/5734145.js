@@ -46,7 +46,7 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    changed     told when who reads which connections changed    home         the home site's own space, which stands for the whole platform */
-module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), openers = async () => [...admins], isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), openers = async () => [...admins], isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -275,7 +275,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     if (what === 'join') {
       if (how.in.has(t.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so. It opens nothing (spaces.js)
-      if (!t.asking.includes(me.id)) await write(run => add(run, site, me, IN, { entity_in: t.id, entity_out: me.id, value: 'join' }));
+      if (!t.asking.includes(me.id)) { await write(run => add(run, site, me, IN, { entity_in: t.id, entity_out: me.id, value: 'join' }));
+        for (const id of spaces.runners(p, t.id)) if (id !== me.id) Promise.resolve(tell(id, { title: Sx('SayAsksToJoin0g81', "{} asks to join {}", me.name || '@' + me.handle, t.name), to: '/@' + me.handle, tag: 'j' + t.id + '-' + me.id })).catch(() => {}); }      // whoever runs it, on their phone (apps/3898351.phone.js)
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
     if (what === 'close' || what === 'open') {
