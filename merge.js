@@ -13,19 +13,20 @@
 // link between the two (it would be an entity linked to itself). Views are events and are never taken back. After it, the
 // kept entity takes the details chosen in the window: each of name, handle, picture and description from either entity.
 //
-// Who: a member who holds the superpower of Ideation, signed in on the site. An app, and an entity the site's code knows by
+// Who: whoever may take the key action @MayMergeEntities (rights.js), signed in on the site. An app, and an entity the site's code knows by
 // the handle it was born with, are merged like any other: born.js leads that handle to the entity it was merged into, and an
 // app merged into an entity that is no app makes that entity the app (born.settle). Its files are named by its id;
 // tools/appid.js renames them to the id it has now, and the server says so at its start until it is done. Never merged
 // away: the member doing it, a member who holds the superpower of Ideation, a type of link (every link of that type names
 // it as its type, which a merge does not change), or a site (every chain written on it names it as its domain). Nothing is
-// merged into another member who holds the superpower.
+// merged into another member who holds the superpower. Whoever was given the action and is no administrator merges neither a
+// superpower or a key action, nor whoever was given one: what they were given would become somebody else's.
 'use strict';
 const together = require('./together');
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
 const N = Number;
-const { KEY } = require('./unique');
+const { KEY } = require('./unique'), { refused, theirs } = require('./rights');
 
 const MOST = 50000;                                          // the most links of the entity merged away moved at once
 const EMAIL = 3288, PHONE = 4783;                            // the fields a member signs in with (unique.js)
@@ -97,10 +98,10 @@ function codeNames(dir = __dirname) {
 }
 
 module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async () => false, extraNames = async () => [],
-  uniqueFields = async () => new Set(), superAdmin = async _me => false, after = async _done => {}, log = () => {} }) => {
+  uniqueFields = async () => new Set(), superAdmin = async _me => false, powered = async _id => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
-  // who may merge: a member who holds the superpower of Ideation, signed in on the site
-  const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(Sx('SayOnlyAMemberWhoHoldsTheSuperpowerOfIdeationMe7kd0', "Only {a member} who holds the {superpower} of {Ideation} merges {entities}")); };
+  // who may merge: whoever may take that key action, signed in on the site
+  const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(refused()); };
   const typeId = async () => N(await born.idOf(q, 'MergedInto').catch(() => 0)) || 0;
   const valueOf = u => '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (u.bio ? '\n' + u.bio : '');
   const findEntity = async (run, ref) => {
@@ -139,6 +140,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   async function refusal(run, me, a, b, aCount) {
     if (!a || !b) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (N(a.id) === N(b.id)) return Sx('SayAnEntityIsNotMergedIntoItself', "{An entity} is not merged into itself");
+    if (!me.admin && (await powered(N(a.id)) || await powered(N(b.id)))) return theirs();
     return await keeps(run, me, a, aCount) || await takes(me, b);
   }
   // For each of these entities (rows with id and handle): how many links name it or were written by it (`links`), why it is

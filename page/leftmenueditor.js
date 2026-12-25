@@ -158,7 +158,7 @@
       say(''); li.dataset.k = keyOf(x); li.querySelector('.mmic').outerHTML = pic(x); li.querySelector('.sname b').textContent = x.app && x.kind === 'intent' ? itself(x) : x.name; });
     d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone
+  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (given('MayChangeMenus')) menuEdit(); } });      // the cog is drawn for whoever may customize the menu
   // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
   // placed under @Space with its maker as its first member.
   function newSpace() {

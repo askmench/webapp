@@ -26,7 +26,7 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const tasks = { one: async (site, me, tag) => ({ hashtag: tag, state: states[tag] || 'Pending' }), create: async (site, me, body) => { made.push(body); return { hashtag: 'Task' + made.length }; },
     comment: async (site, me, body) => { said.push(body); }, setState: async (site, me, body) => { set.push(body); } };
   const born = { idsOf: async () => ({ unassigned: LIST, todo: TODO, duedate: DUE, loops: 903 }), idOf: async () => 0 };
-  const a = make({ q, pool, pub: { Say }, pms, spacesApp, portfolio, tasks, born, admins: new Set([1]), holds: async () => holds });
+  const a = make({ q, pool, pub: { Say }, pms, spacesApp, portfolio, tasks, born, admins: new Set([1]), can: async () => holds });
   return { a, appended, made, said, set };
 }
 const SITE = { id: 1 };
@@ -102,9 +102,9 @@ t('a guest\'s name from the PMS names nobody in the task', async () => {
   await w.a.check(SITE, ME);
   assert.match(w.made[0].text.split('\n')[0], /^Assign Ana @​Dana #​vip to a unit of/);
 });
-t('the check is for holders of Ideation', async () => {
+t('the check is for whoever was given it', async () => {
   const r = await world({ parked: [B(101, 'parked')], holds: false }).a.check(SITE, ME);
-  assert.match(r.trouble[0], /Ideation/);
+  assert.match(r.trouble[0], /given that/);
 });
 t('a loop\'s run says what was placed, taken off, made and closed', async () => {
   const w = world({ parked: [B(101, 'parked')], also: [B(102, 'assigned')], listed: [[102, 7002]], tasksHad: { 102: 'Task2' } });

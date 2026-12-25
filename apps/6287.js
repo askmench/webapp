@@ -3,6 +3,7 @@
 'use strict';
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
 const Sx = require('../say');
+const { opens } = require('../rights');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
   // The apps of the 2017-2026 platform are entities under @apps. This says where each one stands here: live (with its address),
@@ -38,12 +39,12 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
         EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
       FROM mench.entities u WHERE u.id = ANY($1::bigint[]) ORDER BY lower(u.name)`, [[...of.keys()].filter(Boolean)]);
     return new Map(rows.filter(r => !r.hidden).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], intent = o.intent || APP_OPEN[b], at = to => (to ? spelled(to, b, r.handle) : undefined);
-      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: APP_STATE[b][1] !== 'self', members: !!r.members, gated: !!r.gated }]; }));
+      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: APP_STATE[b][1] !== 'self', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
   // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
   // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
   // reference (page/intents.js): the reference itself leads to the entity, as every other does. Left out: the walk and an intent's own page,
-  // which are where the reader is, and the pages that sign in and out. `gated`: it needs a superpower.
+  // which are where the reader is, and the pages that sign in and out. `gated`: it needs a superpower, said by the handle it was born with (rights.js opens).
   const NO_LOAD = new Set(['login', 'logout']);
   async function appsOnIntent() {
     const at = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && !NO_LOAD.has(b)).map(([b, st]) => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : hasPage(b) ? '/' + b : '']).filter(([, to]) => to);
@@ -54,7 +55,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
       const r = rows.find(x => Number(x.id) === idOf(b)); if (!r) continue;
-      const one = { to: to.includes('{') ? spelled(to, b, r.handle) : '/' + String(r.handle).toLowerCase(), app: r.name, gated: r.gated || undefined };
+      const one = { to: to.includes('{') ? spelled(to, b, r.handle) : '/' + String(r.handle).toLowerCase(), app: r.name, gated: r.gated ? b : undefined };
       out[String(r.handle).toLowerCase()] = one;
       if (to.includes('{')) opens.set(Number(r.id), one);
     }
@@ -91,6 +92,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     modelarena: ['live', 'self', () => Sx('SayTheIntentsSeveralModelsAnsweredForYouSideByS30n9', "The {intents} several {models} answered for you, side by side: each answer with its tokens, cost and seconds, and the one you pick as best")],
     distill: ['live', 'self', () => Sx('SayOneOfYourAIModelsReadsAConversationADocument9rho', "One of your {AI models} reads {a conversation}, a document or a web page and breaks it into facts, decisions, {tasks} and open questions for you to keep, with the people, places and things they are about as {entities}")],
     knowledgesources: ['live', 'self', () => Sx('SayAFileAWebPageOrARepositoryAddedToTheContextO3p8g', "A file, a web page or {a repository} added to the {context} of any {entity}: its words, split into parts, told where they bear on what is asked")],
+    superpowers: ['live', 'self', () => Sx('SayWhoHoldsEachSuperpowerAndEveryKeyActionOfThe975d', "Who holds each {superpower}, and every key action of the {site} with who may take it")],
     customagents: ['live', 'self', () => Sx('SayAgentsYouMakeANameWhatEachIsForAndTheModelTh2gku', "{Agents} you make: a name, what each is for and the {model} that answers as it, with {skills} and {a notebook} of its own")],
     context: ['live', 'self', () => Sx('SayWhatAnAIModelIsToldOfAnyEntityAndAnyIntentIn14jx', "What {an AI model} is told of any {entity} and any {intent}, in the very words it is told: each {intent} of it, who reads it and how often it was told, with a line to add your own")],
     duplicatecontacts: ['live', 'self', () => Sx('SayEntitiesThatShareAnEmailAddressOrAPhoneNumbe6u6t', "{Entities} that share an email address or a phone number, ten groups at a time: keep the busiest, merge the others into it")],
@@ -152,7 +154,7 @@ address but their entity's */
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = hasPage(r.born, true),
         st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheInte2v1d', "Follow it and connect your own key: it answers the {intents} where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
+      return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
         hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
@@ -162,7 +164,7 @@ address but their entity's */
     // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
     // makes entities, so New Entity is in the App Store of a member who holds it
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
-    return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
+    return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held) || opens(me, a.born)))).map(({ held, born: _, ...a }) => a) };
   }
   return { appsOnIntent, opensOn, APP_STATE, hasPage, apps };
 };

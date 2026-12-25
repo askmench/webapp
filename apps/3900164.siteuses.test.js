@@ -93,7 +93,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
   await test('only an administrator says which connection a site uses, and only a follow an administrator wrote counts', async () => {
     const w = world({ conns: { twilio: [TW] } });
     await fails(() => w.uses.set({ id: HOME }, null, { connection: 'SuperhostTwilio' }), pub.Refuse, /Sign in first/);
-    await fails(() => w.uses.set({ id: HOME }, { id: GUEST }, { connection: 'SuperhostTwilio' }), pub.Refuse, /administrator/);
+    await fails(() => w.uses.set({ id: HOME }, { id: GUEST }, { connection: 'SuperhostTwilio' }), pub.Refuse, /given that/);
     assert.strictEqual(w.chains.length, 0);
     // a link written some other way, by a member who is no administrator, with the site as the follower: not read
     w.follow(TW.id, HOME, GUEST, '+19995550100');

@@ -127,7 +127,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/background').catch(() => null);
     if (!r || !r.ok) return appHead('BackgroundView') + empty(Tx('SayTheBackgroundJobsCouldNotBeRead', "The {background jobs} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv"><p class="say">' + esc((r.app && r.app.about) || (word('BackgroundView') || {}).about || '') + '</p><p class="hint">' + icon('lock') + ' ' + Hx('SayBackgroundJobsAreReadAndManagedByAdministrat4ll0', "{Background jobs} are read and managed by {administrators}.") + '</p></div>';
+    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv"><p class="say">' + esc((r.app && r.app.about) || (word('BackgroundView') || {}).about || '') + '</p>' + notGiven() + '</div>';
     const asked = new URLSearchParams(location.search).get('job'); if (asked) bgWide.add(asked.replace(/^@/, '').toLowerCase());      // /backgroundview?job=… opens that one
     ready = () => { live = setInterval(bgTick, 15000); };
     return appHead('BackgroundView') + '<div class="loops bgv" id="bgv">' + bgHTML(r) + '</div>';

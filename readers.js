@@ -64,7 +64,7 @@ function linesOf(rows, { limits, mark, me, writer = null }) {
 }
 
 const markOf = t => id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };      // the mark a type of link is written with
-module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, admins = [], isAdmin = me => !!(me && me.admin) }) => {
+module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async () => [], isAdmin = me => !!(me && me.admin) }) => {
   /** The lines a reply of this member's to this intent starts with. @param intent { id, creator } an intent they may read */
   async function of(intent, me, run = q) {
     const mark = markOf(await pub.types(run));
@@ -118,12 +118,12 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, admins = [], isAd
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), n: await count(all, me) || undefined, stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
   }
   /** How many people can open a reply of this member's that starts with these lines (`of`): everybody they let in, its writer, and whoever
-      administers the whole site, who reads any intent they open (as New counts them: apps/5734145.js, reached). 0 where no number is said: the
+      may open any intent (`openers`: an administrator of the whole site, or who was given that action) (as New counts them: apps/5734145.js, reached). 0 where no number is said: the
       lines name people alone, each by name already, or let in whoever did something, who are no list. */
   async function count(lines, me, run = q) {
     const kept = lines.filter(x => !x.stop), end = lines.find(x => x.stop); if (!kept.length || kept.some(x => !x.id || x.type !== NAMED)) return 0;
     const { human } = await realPeople(kept.map(x => x.id)); if (kept.every(x => human.has(x.id))) return 0;
-    return (await everyone({ by: me.id, limits: kept.map(x => WHOLE + x.id + ':').join(' '), stop: !end ? 0 : end.line === spaces.held().marks.own ? 2 : 1, also: [...admins] }, run)).who.length;
+    return (await everyone({ by: me.id, limits: kept.map(x => WHOLE + x.id + ':').join(' '), stop: !end ? 0 : end.line === spaces.held().marks.own ? 2 : 1, also: await openers() }, run)).who.length;
   }
   /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the intent it answers.
      So an intent is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what

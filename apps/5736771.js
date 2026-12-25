@@ -8,14 +8,14 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
   opens, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async function intent(site, tag, me, tab, before, only) {
-    const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
+    const mine = me ? me.id : 0, admin = !!me && isAdmin(me), all = admin || opens();      // `all`: any intent is open to this reader, whoever it is limited to
     // An intent's id in place of its hashtag (/7687579): it leads to the intent's own address. A hashtag always holds a
     // letter, so a number is never one. An intent the reader may not open is not named: its hashtag could say what it is
     // about, and ids are easy to count through.
     if (/^\d{1,18}$/.test(String(tag))) {
       const [byId] = await q(`SELECT p.hashtag, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.intents p WHERE p.id = $1`, [tag, LIMITS]);
       if (!byId) return null;
-      return byId.open || byId.granted || Number(byId.creator) === mine || admin ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
+      return byId.open || byId.granted || Number(byId.creator) === mine || all ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
     }
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) {                                                                       // a hashtag it had before; or the old address of an app, whose entity was renamed
@@ -23,15 +23,15 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
       const was = await formerly('@', tag), [app] = was ? await q(`SELECT u.handle FROM mench.entities u JOIN mench.links l ON l.entity_out = u.id AND l.entity_in = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [was, APPS_HOME, pub.INCLUDE]) : [];
       return app ? { movedApp: app.handle } : null;
     }
-    if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
+    if (!p.open && !p.granted && Number(p.creator) !== mine && !all) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
     const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
-    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
+    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, all]);
     const marks = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE]])).map(x => Number(x.entity_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
-    const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
+    const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || all), shown = await present(open);
     // The intent's own menu, as the ledger lays it out (@IntentMenu): its entries, in its order, under their own names.
     //   @Replies "Replies"      the intents that link to this one (its author and administrators: the ledger asks a superpower for it)
     //   @References "References"   the intents this one links to, in the order its author gave them
@@ -43,7 +43,7 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
     const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
     const shut = !p.open && !p.granted && Number(p.creator) !== mine && !opens();      // a limited intent whose words this request does not open (an administrator's key): what its links say is kept back
     const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
-    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
+    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = all ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
     // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)
     const away = [...await social.hidden(me)], QUIET = away.length ? ` AND p.creator <> ALL(ARRAY[${away.join(',')}]::bigint[])` : '';
     // a link can name a third end, the intent it was made in (a step checked off in a task, a step of a walk): it is read only
@@ -96,7 +96,7 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
         list.intents = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));
       } else if (k.shape === 'references') {
         // an intent this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
-        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
+        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${all ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
         const names = await lookup(rows.filter(r => r.may).map(r => r.title));
         list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how the ledger keeps the reference
       } else if (k.shape === 'mentions') {
@@ -114,7 +114,7 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
     // under that answer). An intent above this reader may not open is shown as closed, by its hashtag alone.
     const over = await conversation.up(q, p.id, 40), near = over.slice(0, 12).map(r => r.id).reverse(), more = over.length > near.length;
     const thread = near.length ? await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.intents p WHERE p.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], p.id)`, [near, LIMITS]) : [];
-    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: 'else' }), byId = new Map(shownUp.map(c => [c.id, c]));
+    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || all), { embeds: 'else' }), byId = new Map(shownUp.map(c => [c.id, c]));
     const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];

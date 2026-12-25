@@ -7,9 +7,10 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
+const { may, refused } = require('../rights');
 
 module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  acts, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
+  acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
@@ -161,7 +162,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
       // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
       // itself (7691979.checkout.js), before any agent it names is asked, and tells that agent what it did
       try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
-        if (cs && (await loopRefs(loop.intent)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
+        if (cs && (await loopRefs(loop.intent)).includes(cs)) { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) throw new pub.Say(refused()); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
@@ -213,7 +214,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   ];
   // Unicode's list of today, and what is new in it (emoji.js)
   async function newEmojiRun(site, me) {
-    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayNewEmojisAreAddedByMembersWhoHoldTheSuperpow85lp', "new emojis are added by {members} who hold the {superpower} of {Ideation}"));
+    if (!(await can(me.id, 'MayImportFacts').catch(() => false))) throw new pub.Say(refused());
     const added = await emoji.look({ site, creator: me.id }), names = added.slice(0, 12).map(e => e.emoji + ' ' + e.name).join(', ') + (added.length > 12 ? ' …' : '');
     return { trouble: [], found: !added.length ? [] : [added.length === 1 ? Sx('Say1NewEmojiAdded0pum', "1 new emoji added: {}", names) : Sx('SayNewEmojisAdded630k', "{} new emojis added: {}", added.length, names)] };
   }
@@ -252,7 +253,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
     if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
     const ids = new Set(Object.values(found).map(Number));
-    const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.intent)), out = [];
+    const list = await loopLinks(may(me, 'MayManageLoops') ? null : me.id), paused = await loopPaused(list.map(l => l.intent)), out = [];
     const events = await happens().catch(() => []);
     for (const loop of list) {
       const refs = await loopRefs(loop.intent); if (!refs.some(r => ids.has(r))) continue;
@@ -319,7 +320,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
      there was nothing to do. Which of these works what happened starts is the ledger's to say: those that stand under its entity */
   const HAPPENS = { whenareservationchanges: 'Reservations' };
   const AT_ONCE = {
-    checkoutcleaningsync: async (site, me, loop, ids) => { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return null;
+    checkoutcleaningsync: async (site, me, loop, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null;
       const r = await checkout.sync(site, me, { loop: loop.hashtag, only: ids && new Set(ids) }), did = checkout.did(r); return did ? { found: [did], trouble: r.notes.slice(0, 3) } : null; }
   };
   const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
@@ -388,7 +389,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   }
   // the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
   async function loopsOf(me) {
-    const every = await loopNamed(me.admin ? null : me.id), list = every.filter(l => !l.why), bots = await ai.apps(), events = await happens().catch(() => []), out = [], paused = await loopPaused(list.map(l => l.intent));
+    const every = await loopNamed(may(me, 'MayManageLoops') ? null : me.id), list = every.filter(l => !l.why), bots = await ai.apps(), events = await happens().catch(() => []), out = [], paused = await loopPaused(list.map(l => l.intent));
     const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
     const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
     for (const loop of list.slice(0, 200)) {
@@ -420,7 +421,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     const loop = await loopMine(me, body.hashtag); if (!loop || loop.creator !== me.id) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
     return ai.notebooks.loopAct(site, me, { id: loop.intent, hashtag: loop.hashtag }, body, (await ai.apps()).filter(a => a.service));
   }
-  const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
+  const loopMine = async (me, hashtag) => (await loopLinks(may(me, 'MayManageLoops') ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
   // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
   async function loopViewsOf(me, hashtag, only, before) {
     const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours") };

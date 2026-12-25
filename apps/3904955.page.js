@@ -21,7 +21,7 @@
     const fresh = tcFresh; tcFresh = false;
     const r = await get('/api/testcases' + (fresh ? '?fresh=1' : '')).catch(() => null);
     if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The {test cases} could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when {an administrator} opens this page.") + '</p></div>';
+    if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9wko', "Not checked since the server started. The cases are checked when somebody who may run them opens this page.") + '</p></div>';
     tcKept = r;
     const whole = !r.failed, folk = (r.groups.find(g => (g.cases || []).some(c => c.figure)) || {}).cases || [];
     // Ten seconds: one line that says it, what people do here with one figure each, and the last two weeks. Everything else is
@@ -34,7 +34,7 @@
       + (folk.length ? '<ul class="tcf">' + folk.map(c => '<li class="' + (c.ok ? 'fine' : 'fails') + '" title="' + esc(c.says) + '">' + coverIcon(c.cover, '') + '<b>' + (esc(c.figure || '') || icon(c.ok ? 'check' : 'circle-xmark')) + '</b><small>' + esc(c.name) + '</small></li>').join('') + '</ul>' : '')
       + tcDays(r.turns) + '</section>';
     if (r.locked) return appHead('TestCases') + '<div class="tcs">' + sum + '<div class="tcgs">' + r.groups.map(g => '<div class="tcg"><h2><span>' + coverIcon(g.cover, 'list-check') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b class="' + (g.failed ? 'bad' : 'ok') + '">' + n(g.passed) + ' / ' + n(g.passed + g.failed) + '</b></h2></div>').join('') + '</div>'
-      + '<p class="hint">' + icon('lock') + ' ' + Hx('SayTheCasesAndWhatEachOneFoundAreReadByAdminist8xuk', "The cases, and what each one found, are read by {administrators}.") + '</p></div>';
+      + notGiven() + '</div>';
     const row = c => '<li class="tcc' + (c.ok ? '' : ' bad') + '"><span class="tck">' + icon(c.ok ? 'circle-check' : 'circle-xmark') + '</span><span class="tcn">' + coverIcon(c.cover, '') + '<a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '" title="' + esc(c.about || '') + '">' + esc(c.name) + '</a></span>'
       + '<span class="tcw">' + esc(c.says) + '</span></li>';
     // a part that passes is one line, and opens on a press; one where something fails is open, with what fails first

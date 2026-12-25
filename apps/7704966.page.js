@@ -14,7 +14,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/duplicatecontacts' + (dc.later.size ? '?later=' + [...dc.later].slice(-DC_LATER).join(',') : ''));
     if (!r || r.signin) return signInFirst();
-    if (r.locked) return appHead('DuplicateContacts') + empty(Tx('SayForAdministrators', "For {administrators}"), Tx('SayMergingEntitiesIsForMembersWhoHoldTheSuperpo5yw6', "Merging {entities} is for {members} who hold the {superpower} of {Ideation}."));
+    if (r.locked) return appHead('DuplicateContacts') + notGiven();
     // What was chosen stays chosen while a group holds the same entities: the page may be read again under the reader (a
     // name on the ledger changed, a press was refused), and what he set must be what is sent.
     const sig = g => g.entities.map(u => u.id).sort((a, b) => a - b).join(','), had = new Map(((dc.data && dc.data.groups) || []).map((g, gi) => [sig(g), { keep: dc.keep[gi], does: dc.does }]));

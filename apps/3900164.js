@@ -68,7 +68,7 @@
 'use strict';
 const often = require('../often');
 const together = require('../together');
-const { made } = require('../memory');
+const { made } = require('../memory'), rights = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('../born');
@@ -130,11 +130,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
 
   // The entities this file reads by the handles they were born with: { handle in lower case: id }. Empty until registry.js has written them.
   const ids = () => idsOf(q, LISTS);
-  // While the app sits under a superpower it is for administrators; the ledger says so, not this code.
+  // While the app sits under a superpower it is for whoever may take the key action @MayConnectApps (rights.js); the ledger says so, not this code.
   async function gated(app) {
     return !!app && (await q(`SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = $1 AND x.type = $2 AND ${LIVE('x')} AND ${BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, INCLUDE])).length > 0;
   }
-  const allowed = async (me, at) => !!me && (admins.has(me.id) || !(await gated(at.pmsimporter)));
+  const allowed = async (me, at) => !!me && (admins.has(me.id) || rights.may(me, 'MayConnectApps') || !(await gated(at.pmsimporter)));
 
   // The groups of apps (PMS apps, email apps, hospitality finance apps, and more to come, each behind a dropdown of its own): the
   // lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js). Before that list is written, and
@@ -615,13 +615,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     } catch (e) { log('[pms] the task that reviews the first request for @' + pms.handle + ' was not written: ' + String(e && e.message).slice(0, 200)); return {}; }
     finally { reviewing.delete(pms.id); }
   }
-  // What an administrator chose in such a task: asked after every choice an administrator makes anywhere (the server's
-  // /api/step), so it answers null at once for an intent that reviews no request. Yes places the app under
+  // What whoever may approve connectors (@MayApproveConnectors) chose in such a task: asked after every choice they make anywhere
+  // (the server's /api/step), so it answers null at once for an intent that reviews no request. Yes places the app under
   // @ApprovedConnectors; No places it under @DeclinedConnectors and takes its request back, so the next request for it is
   // reviewed anew. A choice changed is followed: the other placement is voided. Written as the administrator who chose.
   async function decide(site, me, intent) {
     const at = await ids(), tagOf = String(intent || '').replace(/^#/, '');
-    if (!me || !admins.has(N(me.id)) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
+    if (!me || !(admins.has(N(me.id)) || rights.may(me, 'MayApproveConnectors')) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
     const find = async list => (await q(`SELECT l.id, l.entity_out AS app, l.creator FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND lower(l.value) = lower($3) ORDER BY l.id DESC LIMIT 1`, [list, INCLUDE, '#' + tagOf]))[0];
     const req = await find(at.connectorrequests), was = req ? null : (await find(at.connectordeclined)) || null;
     if (!req && !was) return null;

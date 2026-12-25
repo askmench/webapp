@@ -104,9 +104,9 @@
     const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
     if (none) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
-    // beside it, in the open menu alone, the cog: a member's own menu for this site, for holders of the superpower of
-    // Ideation alone for now: everyone else has the site's own menu
-    const cog = ME && !ME.viaKey && ME.ideation ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
+    // beside it, in the open menu alone, the cog: a member's own menu for this site, for whoever may customize it for now:
+    // everyone else has the site's own menu
+    const cog = given('MayChangeMenus') && !ME.viaKey ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
     box.innerHTML = (none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
       + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>') + cog;
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
@@ -178,7 +178,7 @@
     const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...((ME && ME.menu && ME.menu.hide) || [])]), bornOf = e => String(e[1]).toLowerCase();
     // an app the site follows is in the menu of everyone there who can open it: not a visitor's when it asks for a sign-in,
     // and an administrator's alone while it sits under a superpower
-    const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && (!a.gated || (ME && ME.admin)));
+    const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && opensTo(a));
     const follows = new Set([...sites, ...((ME && ME.menu && ME.menu.add) || [])].map(a => a.born));
     // an entry as it is drawn: where it leads, no name of this code's (the ledger's own is shown), an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
     const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
@@ -216,7 +216,7 @@
         all = [...menu, ...(mine ? [mine] : [])];
       }
       // the apps the site put in it with what they open on (Documents with #about): each at its place, and one with none after the entries
-      const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && (!o.gated || (ME && ME.admin)));
+      const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && opensTo(o));
       for (const o of stand) menu.splice(o.num ? Math.min(o.num - 1, menu.length) : menu.length, 0, pinned(o));
       if (stand.length) all = [...menu, ...(mine ? [mine] : [])];
     } else {
@@ -263,7 +263,7 @@
     $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
       : '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
       + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
-      + (!ME.viaKey && ME.ideation ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+      + (!ME.viaKey && given('MayChangeMenus') ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;

@@ -1,27 +1,28 @@
   /* ---------- managing: the ledger's dropdowns, the editor, removals ----------
      An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns and their entries are the
      ledger's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries
-     it can carry out for this reader. An administrator may use them all, a member edits their own profile, an author
-     edits and removes their own intent. The server decides again when it is asked.
+     it can carry out for this reader. An administrator may use them all, a member those they were given (Superpowers), and what is
+     their own: their profile, and what they made or wrote. The server decides again when it is asked.
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const LACKS = { leaveEverywhere: 'arrow-left', loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeEntities: 'user', reportIntent: 'eye', reportEntity: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editEntity: 'feather', editIntent: 'feather', unlink: 'link', removeEntity: 'times', removeIntent: 'times', history: 'redo' };      // the picture to fall back on
+  const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
 
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
-    : does === 'massEditor' ? !!ME.admin && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
+    : does === 'massEditor' ? MANY.some(given) && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
-    does === 'editEntity' ? !!c.entity && (!!ME.admin || !!c.own || !!c.runs || !!c.made) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run; `made`: they made it, which the server checks again
+    does === 'editEntity' ? !!c.entity && (given('MayChangeEntities') || !!c.own || !!c.runs || !!c.made) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run; `made`: they made it, which the server checks again
     : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may make one
-    : does === 'removeEntity' ? !!c.entity && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
-    : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (!!ME.admin || !!c.mine)
-    : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
-    : does === 'history' ? !!ME.admin && (!!c.link || !!c.intent || !!c.entity)
-    : does === 'loginAs' ? !!c.entity && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another entity (the server asks again)
+    : does === 'removeEntity' ? !!c.entity && !c.own && (given('MayRemoveEntities') || !!c.made)      // whoever was given it; or whoever made it (a photo they sent), which the server checks again
+    : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine)
+    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : !!ME.admin && !!c.view)
+    : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
+    : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
     : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
-    : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another entity's page (the server asks again)
+    : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && given('MayMergeEntities') && !ME.viaKey  // Merge: on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
     : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // What It Was Told: on an answer an AI wrote for this reader (the server says which, and asks again)
     : does === 'toList' ? !!c.intent && !!c.mine && !ME.viaKey                          // Send to a List: whoever wrote the intent (the server asks again)

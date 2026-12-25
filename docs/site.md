@@ -22,6 +22,8 @@ Who is an administrator is said on the ledger, not in a setting. An administrato
 
 - The server reads the list from the ledger before sign-in opens and again every minute, and checks a member afresh as they sign in or join, so their session carries what the chain says. Taking someone out from under the superpower ends their administrator rights within a minute.
 - An API key made as Administrator carries those rights only while its member is one.
+
+**Key actions.** What only some members may do is an entity of its own under `@KeyActions` (`rights.js`). An administrator may do them all, and gives one of them to a member by placing them under it. The app Superpowers shows every one with who may take it: `apps/10957.md`.
 - On a new Mench (a fork), the first member to join a ledger with no other member and no administrator is given the superpower by the site.
 
 ## A deploy
@@ -191,7 +193,7 @@ Who is offered an entry is the ledger's to say too. An entry of everyone's menu 
 
 **Reset to default, always in the Left Menu Editor**. The button at the foot of the editor (until now *Restore Default Menu*, shown only once a member had saved something) is always there. With a menu or widget choices of their own on the site, it asks once more and then voids them: their apps and widgets are the site's again, in its order; their pinned entities and intents stay. With nothing of their own saved, it puts the site's menu back in the window and writes nothing.
 
-**For now, only holders of Ideation customize a menu**. The cog that opens the Left Menu Editor is drawn only for a member who holds `@SuperpowerOfIdeation` (`ME.ideation`), on a wide screen and in a phone's bar. The server says the same (`customizes()` in `server.js`): for anyone else `/api/me` gives no menu of their own and no pins, the widgets are the site's, and saving a menu, a pin or a widget is refused with the reason. What a member saved before stays on the ledger, unread until the role is widened; until then they see their site's Default Left Menu.
+**For now, only whoever was given it customizes a menu**. The cog that opens the Left Menu Editor is drawn only for a member who may take the key action `@MayChangeMenus` (an administrator among them), on a wide screen and in a phone's bar. The server says the same (`customizes()` in `server.js`): for anyone else `/api/me` gives no menu of their own and no pins, the widgets are the site's, and saving a menu, a pin or a widget is refused with the reason. What a member saved before stays on the ledger, unread until the role is widened; until then they see their site's Default Left Menu.
 
 **One height, open or minimized**. Minimized, the menu loses its words and nothing else: each entry keeps its row, its size of text and its icon's size, and its name stays in the line with no width (so a screen reader still hears it). A row is 25px either way, 29px under a finger, so twenty entries and the buttons under them fit a window 700px high; a pinned entity's picture is the size of the icons around it, and the logo's row, the buttons and the row of Minimize Menu and the cog keep their heights too: everything ends at the same pixel open or minimized, whatever the font, the size of text or the length of the site's name. A window of 691 to 960px, which shows the menu as its icons whatever the member keeps, has the same rows.
 

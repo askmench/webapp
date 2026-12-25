@@ -1,0 +1,71 @@
+// @ts-check
+// Rights: who may take a key action of the site, as the ledger says it. What Mench is, in full: https://mench.com/about
+'use strict';
+/* What only some members may do is a key action: an entity under @KeyActions, such as @MayMergeEntities. Whoever an administrator placed under one may
+   take it, and whoever holds the superpower of Ideation (an administrator) may take every one of them. A link that anybody else wrote gives nothing, so
+   nobody gives a right to themselves, and only an administrator changes who stands under an action or a superpower (kept). An app that only
+   some may open (one under a superpower) is opened by the action it stands under as well.
+
+     may(me, action)    may they? `me` as their session says them: `powers` are the actions they were given. Never through a key, an agent or a loop,
+                        which do what their own member's rights say, one by one. The action is named by the handle it was born with
+     needs(me, action)  the same, or a refusal: refused(), which every such gate says. theirs() is what is said of who was given what
+     opens(me, app)     may they open this app, one that is under a superpower? By the handle it was born with
+     given(id)          what a member was given: { powers, opens }, for their session
+     can(id, action)    may(...) of a member by their number, where there is no session: a loop's writer
+     who(action)        the numbers of everybody who may take it
+     held(run, id)      is this entity a superpower or a key action?
+     kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else: who stands there is an administrator's to say
+     actions()          the key actions, in their order, each with what stands under it
+     list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
+const Sx = require('./say');
+const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
+const N = Number, INCLUDE = 4230, FOLLOW = 3453406, IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
+const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
+
+/** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */
+/** @param {Me} me @param {string} action */
+const may = (me, action) => !!me && (me.admin === true || (!me.viaKey && !me.viaLoop && !!me.powers && me.powers.includes(low(action))));
+/** @param {Me} me @param {string} app */
+const opens = (me, app) => !!me && (me.admin === true || (!me.viaKey && !me.viaLoop && !!me.opens && me.opens.includes(low(app))));
+const refused = () => Sx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are"), theirs = () => Sx('SayWhoHoldsASuperpowerOrMayTakeAKeyActionIsAnAd7zhd', "Who holds {a superpower} or may take a key action is {an administrator}'s to say");
+/** @param {Me} me @param {string} action */
+const needs = (me, action) => { if (!may(me, action)) throw new (require('./publish').Refuse)(refused()); };
+
+/** @param {{ q: Mench.Query, admins: Set<number>, realPeople?: (ids: number[]) => Promise<{ human: Set<number> }> }} at */
+const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) }) }) => {
+  const FIELDS = `u.id, lower(${born.BORN('u')}) AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`;
+  /** the entities placed under a list, in its order @param {number} list */
+  const under = async list => (list ? await q(`SELECT ${FIELDS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BETWEEN} ORDER BY ${UNDER('l')}`, [list, INCLUDE]) : []).map(u => ({ ...u, id: N(u.id) }));
+  /** who stands under these, or follows them: [{ link, at, id, by }] @param {number[]} ids */
+  const below = async ids => (ids.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.entity_out IS NOT NULL AND ${BETWEEN} ORDER BY l.id`, [ids, [INCLUDE, FOLLOW]]) : []).map(l => ({ link: N(l.id), at: N(l.entity_in), id: N(l.entity_out), by: N(l.creator) }));
+  // the key actions, each with what stands under it and who placed it there. Read from memory (memory.js), and again when one of them changes
+  const actions = () => made('the key actions', async () => {
+    const all = await under(N(await born.idOf(q, 'KeyActions').catch(() => 0)) || 0), rows = await below(all.map(a => a.id)), apps = new Map(all.length ? (await under(N(await born.idOf(q, 'apps').catch(() => 0)) || 0)).map(a => [a.id, a.born]) : []);
+    return all.map(a => ({ ...a, under: rows.filter(r => r.at === a.id).map(r => ({ link: r.link, id: r.id, by: r.by, app: apps.get(r.id) || '' })) }));
+  });
+  /** @param {number} id @returns {Promise<{ powers?: string[], opens?: string[] }>} */
+  async function given(id) {
+    const mine = (await actions()).filter(a => a.under.some(x => x.id === N(id) && admins.has(x.by))); if (!mine.length) return {};
+    return { powers: mine.map(a => a.born), opens: [...new Set(mine.flatMap(a => a.under.map(x => x.app)).filter(Boolean))] };
+  }
+  /** @param {number} id @param {string} action */
+  const can = async (id, action) => admins.has(N(id)) || ((await given(id)).powers || []).includes(low(action));
+  /** @param {string} action */
+  const who = async action => [...new Set([...admins, ...(await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app).map(x => x.id))])];
+  /** @param {Mench.Query} run @param {number} id @param {string[]} [lists] */
+  const held = async (run, id, lists = []) => (await run(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND (${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY($2)
+    OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = $3 AND ${BETWEEN} AND ${born.BORN('k')} = 'keyactions'))`, [id, lists, INCLUDE])).length > 0;
+  /** @param {Mench.Query} run @param {number} id */
+  const kept = (run, id) => held(run, id, LISTS);
+  async function list() {
+    const at = await born.idsOf(q, ['Superpowers', 'KeyActions']), powers = (await under(N(at.superpowers) || 0)).filter(p => p.born.startsWith('superpowerof')), all = await actions(), holding = await below(powers.map(p => p.id));
+    const taken = all.map(a => a.under.filter(x => admins.has(x.by) && !x.app)), { human } = await realPeople([...new Set([...holding, ...taken.flat()].map(x => x.id))]), apps = all.flatMap(a => a.under.filter(x => x.app).map(x => x.id));
+    const faces = new Map((human.size + apps.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...human, ...apps]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
+    const people = (/** @type {{ link: number, id: number }[]} */ list) => list.filter((x, i) => human.has(x.id) && faces.has(x.id) && list.findIndex(y => y.id === x.id) === i).map(x => ({ ...faces.get(x.id), link: String(x.link) }));
+    const face = (/** @type {any} */ e) => ({ id: e.id, handle: e.handle, name: e.name, cover: e.cover, about: String(e.about).split('\n')[0] });
+    return { powers: powers.map(p => ({ ...face(p), all: p.born === IDEATION || undefined, people: people(holding.filter(h => h.at === p.id)) })),
+      actions: all.map((a, i) => ({ ...face(a), people: people(taken[i]), apps: a.under.filter(x => x.app && faces.has(x.id)).map(x => faces.get(x.id)) })) };
+  }
+  return { may, needs, opens, refused, theirs, given, can, who, held, kept, list, actions };
+};
+module.exports = Object.assign(rights, { may, needs, opens, refused, theirs });

@@ -53,7 +53,7 @@ function says(value) {
 
 // The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }].
 // `born` is the handle the entry was born with, in lower case: what a site's or a member's follows and blocks are
-// matched by. `members` and `gated`: placed under @ForSignedInMembersOnly, placed under a superpower.
+// matched by. `members`: placed under @ForSignedInMembersOnly. `gated`: that handle again, where it is placed under a superpower (rights.js opens).
 async function list(q) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
@@ -63,7 +63,7 @@ async function list(q) {
       EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
     FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
   return rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
-    says: says(r.value), members: !!r.members, gated: !!r.gated }));
+    says: says(r.value), members: !!r.members, gated: r.gated ? r.born || String(r.handle).toLowerCase() : '' }));
 }
 
 

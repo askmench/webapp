@@ -1,7 +1,7 @@
 // App 5736774 on mench.com: Profile (@Profile).
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
-const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { may } = require('../rights');
 
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, ORDER_MOST, PHONE, T,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
@@ -113,7 +113,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape; if (k.shape === 'context') return out;
     // an administrator can add to the entities above and under this one: which side this list is, and the types a link there may have
-    if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
+    if (may(me, 'MayPlaceEntities') && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
     const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
     // and what else the chain holds on this side of it, by the kinds this list leaves out, for who may open the chain: an administrator (an impression is no place under anybody: how often it was seen is in its views)

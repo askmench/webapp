@@ -3,8 +3,9 @@
 'use strict';
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
+const { may } = require('../rights');
 
-module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin, legend, limitedOf, loadSites,
+module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
   lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }) => {
   // A read through those two connections. Its lists stop after one page of rows, so where a database compiles its plans
   // first that costs more than it saves: each connection is told so once. A reader who has waited eight seconds for a
@@ -44,7 +45,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
   // for it; `after` asks only for what was written since, which is how an open page stays current; `count=1` counts the list.
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
   async function chains(site, me, arg) {
-    if (!me || !isAdmin(me)) return { locked: true };
+    if (!may(me, 'MayReadHistory')) return { locked: true };
     for (const what of ['compare', 'measure']) if (arg(what)) return measureOf(what, arg(what) === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold

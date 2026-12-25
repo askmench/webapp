@@ -4,7 +4,7 @@
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
 const together = require('./together');
-const { made } = require('./memory');
+const { made } = require('./memory'), { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
@@ -193,6 +193,14 @@ const wantOf = (r, intent) => ({ type: r.as.id, intent_in: intent, entity_in: r.
 const keyOf = l => l.type + ':' + (l.entity_in ?? '') + ':' + (l.intent_out ?? '') + ':' + (l.value ?? '');
 
 // What publishing this text would write, without writing anything. When it edits an intent, also what the edit adds and removes.
+/* Whoever may take the key action @MayChangeIntents (rights.js) changes an intent somebody else wrote. Never a loop, nor one into a loop: it does
+   what it says with the rights of whoever wrote it, so only they, and an administrator, say what that is. */
+async function mayChange(run, me, id, refs) {
+  if (!may(me, 'MayChangeIntents')) return false;
+  if (me.admin) return true;
+  const loops = Number(await born.idOf(run, 'Loops').catch(() => 0)) || 0;
+  return !refs.some(r => r.sign === '@' && r.node && Number(r.node.id) === loops) && !(await run(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 LIMIT 1`, [id, loops])).length;
+}
 async function preview(q, text, me, edit) {
   text = clean(text);
   if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
@@ -201,7 +209,7 @@ async function preview(q, text, me, edit) {
   const said = await spoken(q, text.slice(0, 20000), parsed);                           // an intent not in English that names no language is given its language
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
-  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
+  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
@@ -322,7 +330,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]);
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
-      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAnInt0j7b', "Only its author or {an administrator} can change {an intent}"));
+      if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAnInt0j7b', "Only its author or {an administrator} can change {an intent}"));
     }
     const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it

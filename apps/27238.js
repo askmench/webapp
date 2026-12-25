@@ -6,12 +6,13 @@ const ledgerOrder = require('../ledgerorder');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
+const { needs } = require('../rights');
 
-module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quiet, session, sign, social }) => {
+module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, pool, q, quiet, session, sign, social }) => {
   // ---- Login As ----
   // "allows the super admins who have the superpower of ideation to log in on behalf of any other entity (to be able to test
   // the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
-  // going to be logged in as that particular entity." Only a member who holds @SuperpowerOfIdeation, signed in on the site
+  // going to be logged in as that particular entity." Only whoever may take the key action @MayLogInAs (rights.js), signed in on the site
   // itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
   // with an address or a number of their own. Never as another member who holds the superpower: that would let one
   // of them act as another, the owner of the ledger included. The session made is the other member's own, as signing in
@@ -19,15 +20,17 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
   async function loginAsMay(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "{Login As} is for {members} who hold the {superpower} of {Ideation}"));
+    needs(me, 'MayLogInAs');
   }
+  // whoever was given key actions of their own: only an administrator signs in as them, or their actions would be somebody else's
+  const powers = async (me, id) => !me.admin && !!(await given(id)).powers;
   const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.entity_out)) : []); };
   // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
   async function loginAsList(me, text) {
     await loginAsMay(me);
     const held = await ideationIds(), words = String(text || '').trim().replace(/^@/, '').toLowerCase().slice(0, 80);
     const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.entities u JOIN mench.links c ON c.entity_out = u.id AND c.entity_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL`;
-    const all = await q(members, [[EMAIL, PHONE]]), may = all.filter(u => Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)));
+    const all = await q(members, [[EMAIL, PHONE]]), may = []; for (const u of all) if (Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)) && !(await powers(me, Number(u.id)))) may.push(u);
     const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
     fit.sort((a, b) => ledgerOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
     return { ok: true, total: may.length, found: fit.length, rows: fit.slice(0, 40).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '' })) };
@@ -39,7 +42,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const id = Number(u.id);
     if (id === me.id) throw new pub.Say(Sx('SayThatIsYouAlready', "That is you already"));
-    if (ADMINS.has(id) || await holds(id, 'SuperpowerOfIdeation').catch(() => true)) throw new pub.Say(Sx('SayNotAsAnotherMemberWhoHoldsTheSuperpowerOfIde8oqr', "Not as another {member} who holds the {superpower} of {Ideation}"));
+    if (ADMINS.has(id) || await holds(id, 'SuperpowerOfIdeation').catch(() => true) || await powers(me, id)) throw new pub.Say(Sx('SayNotAsAMemberWhoHoldsASuperpowerOrWasGivenAKe3fff', "Not as {a member} who holds {a superpower}, or was given a key action"));
     if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not {a member} who signs in, so nobody can sign in as them", u.handle));
     if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another {member} is confirmed first"));
     console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
@@ -77,7 +80,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   async function loginAsBack(site, req, me) {
     const back = await backOf(site, req, me);
     if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this {member} with {Login As}, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
-    if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the {superpower} of {Ideation}: sign out, and in as yourself", back.handle));
+    if (!(await can(back.id, 'MayLogInAs').catch(() => false))) throw new pub.Refuse(Sx('SayMayNoLongerUseLoginAsSignOutAndInAsYourself2wmk', "@{} may no longer use {Login As}: sign out, and in as yourself", back.handle));
     console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
     await loginAsRecord(site, back.id, me.id, 'back');
     return { ok: true, handle: back.handle, cookie: await session.begin(back.id, site) };

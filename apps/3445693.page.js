@@ -183,7 +183,7 @@
   }
   const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoIntentIsCalled', "No {intent} is called") + ' ' + x).join('. ') + '.')
     : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No {chain} on the {ledger} matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The {ledger} holds no {chain} yet."));
-  const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for {administrators}", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the {ledger} {chain} by {chain}.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
+  const lgClosed = () => notGiven() + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
   async function ledgerPage() {
     const p = lgParams(), [l, r] = await Promise.all([get('/ledger.json'), get(lgQuery(p))]);      // the server says whether this reader gets the list
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
@@ -203,7 +203,7 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only {administrators} see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each {chain} carries.") : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyMembersWhoWereGivenItSeeThisListEmailsPh05h1', "Only {members} who were given it see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each {chain} carries.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }

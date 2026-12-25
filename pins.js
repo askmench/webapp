@@ -14,6 +14,7 @@
    is gone, or not open to the reader, the entry leads to the page of the intent or the entity itself. (What a member pins with no
    app is a link between the two, in every menu of theirs: server.js pinsOf.) */
 const Sx = require('./say');
+const { opens } = require('./rights');
 const N = Number, INCLUDE = 4230, PIN = 34513, VOID = 44395, MOST = 24;
 /** @typedef {{ kind: 'intent' | 'entity', of: number, app: number, num?: number | null, link?: number }} Pin */
 const same = (/** @type {Pin} */ a, /** @type {Pin} */ b) => a.kind === b.kind && a.of === b.of;
@@ -30,7 +31,7 @@ const same = (/** @type {Pin} */ a, /** @type {Pin} */ b) => a.kind === b.kind &
  *   entities: (ids: number[]) => Promise<any[]>, fit: (app: any, kind: string, id: number, me: any) => Promise<boolean>, led?: (ids: number[]) => Promise<Map<number, number>> }} at
  */
 module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitiesOf, fit, led = async () => new Map() }) => {
-  const open = (/** @type {any} */ a, /** @type {any} */ me) => me === 'all' || ((!a.members || !!me) && (!a.gated || !!(me && me.admin)));
+  const open = (/** @type {any} */ a, /** @type {any} */ me) => me === 'all' || ((!a.members || !!me) && (!a.gated || opens(me, a.gated)));
 
   /** what stands so under a menu, in its order @param {Mench.Query} run @param {number} menu @returns {Promise<Pin[]>} */
   const under = async (run, menu) => (await run(`SELECT l.id, l.entity_out, l.intent_out, l.num, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in IS NULL

@@ -23,7 +23,7 @@ const together = require('../together');
 const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing');
-const born = require('../born');
+const born = require('../born'), { may, refused } = require('../rights');
 const zones = require('../zones');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
@@ -81,7 +81,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const data = await portfolio.billingOf(me);
     if (!data) return { ok: true, loading: true };
-    const K = await ids(), set = await settings(K), companies = await companiesOf(me, data), admin = admins.has(me.id);
+    const K = await ids(), set = await settings(K), companies = await companiesOf(me, data), admin = may(me, 'MayManageBilling');
     const co = mayRead(companies, query.company) || companies[0] || null;
     const st = await stripe(), sc = st && st.conn ? st.conn.id : 0;
     const out = { ok: true, companies, company: co, rates: set.rates, admin: admin || undefined,
@@ -245,9 +245,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (inv.state === 'paid') return { ok: true, paid: true };
     return charge(site, me.id, K, co.id, inv);
   }
-  // An administrator: the charging switch, and last month's invoices made now (they are made by themselves at the start of a month). body: { auto: true | false } or { make: true }
+  // Whoever may manage the billing (@MayManageBilling, rights.js): the charging switch, and last month's invoices made now (they are made by themselves at the start of a month). body: { auto: true | false } or { make: true }
   async function admin(site, me, body) {
-    if (!me || !admins.has(me.id) || me.viaKey) throw new pub.Say(Sx('SayOnlyAnAdministratorDoesThat', "Only {an administrator} does that"));
+    if (!may(me, 'MayManageBilling') || me.viaKey) throw new pub.Say(refused());
     const K = await ids();
     if (body.auto !== undefined) {
       if (body.auto === true && body.confirmed !== true) throw new Say(Sx('SayTurningAutomaticChargingOnHasToBeConfirmed', "Turning automatic charging on has to be confirmed"));

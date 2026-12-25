@@ -12,7 +12,7 @@
   function selBar() {
     let bar = $('selbar');
     // the bar shows only once Mass editor is chosen in the ⋯ of an entity or an intent
-    if (!sel.on || !ME || !ME.admin) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
+    if (!sel.on || !MANY.some(given)) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', Tx('SaySelectMany', "Select many")); document.body.appendChild(bar); }
     document.body.classList.toggle('selecting', sel.on);
     for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); el.classList.toggle('picked', sel.on && !!p && sel.items.has(p.key)); }
@@ -68,8 +68,8 @@
     render();
     return r;
   }
-  // Adding to the entities above or under a profile (an administrator): "@handle" links an entity that exists, a name makes a new one first.
-  const adder = u => !u.adds || !ME || !ME.admin ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
+  // Adding to the entities above or under a profile (whoever may place entities): "@handle" links an entity that exists, a name makes a new one first.
+  const adder = u => !u.adds || !given('MayPlaceEntities') ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
     + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @{handle}   {}: a name", W('LinkEntity'), W('NewEntity'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkEntity'), W('NewEntity'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
     + '<select class="field" name="type" aria-label="' + esc(W('chainentitytype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
     + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
@@ -80,9 +80,9 @@
     const box = e.target.closest('[data-adder] [name=who]');
     if (!box) return;
     clearTimeout(addTimer);
-    const typed = box.value.trim();
+    const people = box.form.hasAttribute('data-people'), typed = (people ? '@' : '') + box.value.trim().replace(people ? /^@/ : '', '');      // (a member, where only members are asked for: @ or not)
     if (!/^@[A-Za-z0-9]{1,40}$/.test(typed)) return;
-    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
+    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40' + (people ? '&of=members' : '') + '&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
   });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('[data-adder]');
@@ -90,10 +90,11 @@
     e.preventDefault();
     const d = new FormData(form), btn = form.querySelector('[type=submit]');
     if (btn.disabled) return;
-    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForAnEntityThatExistsOrANameForANe0ty4', "Type @{handle} for {an entity} that exists, or a name for a new one"));
+    const who = String(d.get('who') || '').trim();
+    if (!who) return sayIn(form, Tx('SayTypeHandleForAnEntityThatExistsOrANameForANe0ty4', "Type @{handle} for {an entity} that exists, or a name for a new one"));
     btn.disabled = true; sayIn(form, '');
     try {
-      const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: d.get('who'), type: d.get('type'), value: d.get('value') });
+      const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: form.hasAttribute('data-people') ? '@' + who.replace(/^@/, '') : who, type: d.get('type'), value: d.get('value') });
       if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
       toast(r.created ? W('NewEntity') + ': @' + r.handle : W('LinkEntity') + ': @' + r.handle);
       render();

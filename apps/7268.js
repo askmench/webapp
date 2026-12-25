@@ -1,15 +1,15 @@
 // App 7268 on mench.com: Duplicate Entities (@DuplicateEntities, born @SourceDuplicates), a hidden app.
-// The entities that share a name, most of a name first. It reads the whole ledger, so it answers an administrator or a member who
-// holds @SuperpowerOfIdeation, asked on the site: nobody else is told a row, and an API key is not enough.
+// The entities that share a name, most of a name first. It reads the whole ledger, so it answers whoever may merge entities
+// (the key action @MayMergeEntities, rights.js), asked on the site: nobody else is told a row, and an API key is not enough.
 'use strict';
 const Sx = require('../say');
+const { may, refused } = require('../rights');
 
-module.exports = ({ holds, isAdmin, pulse, q, quietEntities }) => {
+module.exports = ({ pulse, q, quietEntities }) => {
   let held = null;                                             // the list as it was read, until the pulse moves
   const at = h => ({ t: '@' + h, h: '/@' + h });
   async function read(me) {
-    if (!(isAdmin(me) || (!!me && !me.viaKey && !me.viaLoop && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))))
-      return { cols: [], rows: [], locked: true, note: Sx('SayThisReportReadsTheWholeLedgerItIsForMembersW02nf', "This report reads the whole {ledger}: it is for {members} who hold the {superpower} of {Ideation}") };
+    if (!may(me, 'MayMergeEntities') || me.viaKey) return { cols: [], rows: [], locked: true, note: refused() };
     if (held && held.pulse === pulse()) return held.data;
     const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.entities u
       WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$'${quietEntities('u', '')} GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);

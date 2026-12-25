@@ -30,7 +30,7 @@
   // at: the intent these words are of. Beside a plain reference to an app stands a second link, which loads the app: with this
   // intent in it, where the app opens on one (appsOnIntent in apps/6287.js). The reference itself leads to the entity, as every
   // other does. An app that needs a superpower is offered to whoever holds it.
-  const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || (a.gated && !(ME && (ME.ideation || ME.admin)))) return '';
+  const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
     return ' <a class="appref" href="' + esc(a.to.replace('{intent}', encodeURIComponent(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
   // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address.
   // Beside a reference to such a page stands a link to the page itself, named by its site: what an answer cites is one press away
@@ -539,6 +539,8 @@
   const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
   const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryView', "See every view") + '" aria-label="' + Hx('SayViewsSeeEveryOne5qd3', "{} views. See every one", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
+  // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are
+  const notGiven = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</b>' + (ME ? '<a class="btn line small" href="' + urlOf('superpowers') + '">' + pic('Superpowers', 'star') + esc(W('Superpowers')) + '</a>' : '') + '</div>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
   // The sign-in page, with the way back to where the reader was: once signed in, they are taken there.

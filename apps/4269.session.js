@@ -18,8 +18,8 @@ const SESSION = /(?:^|;\s*)mench_session=((\d+)\.(\d+)(?:\.(\d+)\.(\d+))?)\.([A-
 const same = (/** @type {string} */ a, /** @type {string} */ b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const cookiesOf = (/** @type {any} */ req) => String((req && req.headers && req.headers.cookie) || '');
 
-/** @param {{ admins: Set<number>, kept: Mench.Query, pool: any, q: Mench.Query, sign: (text: string) => Promise<string>, now?: () => number }} at */
-module.exports = ({ admins, kept, pool, q, sign, now = Date.now }) => {
+/** @param {{ admins: Set<number>, kept: Mench.Query, pool: any, q: Mench.Query, sign: (text: string) => Promise<string>, given?: (id: number) => Promise<any>, now?: () => number }} at */
+module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), now = Date.now }) => {
   // How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
   // cookie for 400 days at the most, and without a number on the ledger it is 30.
   const days = () => made('how long a sign-in lasts', async () => {
@@ -53,7 +53,9 @@ module.exports = ({ admins, kept, pool, q, sign, now = Date.now }) => {
       const id = Number(m[2]), since = m[4] ? Number(m[4]) : Number(m[3]) - await days() * DAY;      // (one that does not say when it began lasts as long as every other)
       if (await over(id, site, since)) return null;
       const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]);
-      return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: admins.has(Number(u.id)) } : null;
+      if (!u) return null;
+      const admin = admins.has(id);      // (what somebody else was given: the key actions they may take, and the apps those open, rights.js)
+      return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin, ...(admin ? {} : await given(id)) };
     } catch (e) { console.error('[session] ' + /** @type {any} */ (e).message); return null; }
   }
   /** Signed out of this site on every device, this one too. One link for each site: a new one takes the place of the one before

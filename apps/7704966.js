@@ -27,7 +27,7 @@
 //
 // When no two entities share a value the page says so, and the app can be retired.
 const Sx = require('../say');
-const { KEY, LIVE, EMAIL, PHONE } = require('../unique');
+const { KEY, LIVE, EMAIL, PHONE } = require('../unique'), rights = require('../rights');
 
 const N = Number;
 const SIZE = 10;                                             // groups a page: "it would load 10"
@@ -77,7 +77,7 @@ function plan(groups, asked) {
 
 module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   const { Say } = pub;
-  const may = me => !!me && !!me.admin && !me.viaKey && !me.viaLoop;      // an administrator, signed in on the site: as Merge asks
+  const may = me => rights.may(me, 'MayMergeEntities') && !me.viaKey && !me.viaLoop;      // whoever may merge entities, signed in on the site: as Merge asks
   const memo = { at: 0, n: 0 };                                // how many groups are left, kept a minute for the menu
 
   // The page: ten groups to look over, and how many are left. `later` names the entities left for later in this sitting.

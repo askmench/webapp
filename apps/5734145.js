@@ -44,7 +44,7 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    changed     told when who reads which connections changed    home         the home site's own space, which stands for the whole platform */
-module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), openers = async () => [...admins], isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -161,7 +161,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     return { ok: true, ...await reached(me, [...new Set((handles || []).map(h => find(p, h)).filter(t => t && how.opens.has(t.id)).map(t => t.id))].slice(0, 20), only) };
   }
   async function reached(me, list, only = false) {
-    const who = await spaces.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0, site: 0 }; if (list.length) { if (!who.has(me.id)) who.set(me.id, 'in'); for (const a of admins) if (!who.has(a)) who.set(a, 'site'); }      // whoever writes an intent reads it, and so does who administers the site
+    const who = await spaces.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0, site: 0 }; if (list.length) { if (!who.has(me.id)) who.set(me.id, 'in'); for (const a of await openers()) if (!who.has(a)) who.set(a, 'site'); }      // whoever writes an intent reads it, and so does who administers the site
     for (const w of who.values()) by[w]++;
     return { n: who.size, ...by };
   }

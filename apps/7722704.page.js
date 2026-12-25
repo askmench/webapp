@@ -44,7 +44,7 @@
       + '<li>' + Mx('SayOpenChromeExtensionsInChromeAndTurnOnDevelop1s1h', "Open <b>chrome://extensions</b> in {Chrome} and turn on <b>Developer mode</b>, at the top right.") + '</li>'
       + '<li>' + Mx('SayPressLoadUnpackedAndChooseTheMenchForChromeF9986', "Press <b>Load unpacked</b> and choose the mench-for-chrome folder.") + '</li>'
       + '<li>' + Hx('SayPinItFromThePuzzlePieceInTheToolbarOpenItAnd61am', "Pin it from the puzzle piece in the toolbar, open it, and press {[Connect]}. You are brought back here to say yes.") + '</li></ol>'
-      + '<p class="dim small">' + Hx('SayItWorksTheSameInEdgeBraveAndOtherBrowsersMad9awn', "It works the same in {Edge}, {Brave} and other browsers made on {Chrome}. Your {credentials} {vault} is for {members} who hold the {superpower} of {Ideation}; snapping pages is for every {member}.") + '</p></section>'
+      + '<p class="dim small">' + Hx('SayItWorksTheSameInEdgeBraveAndOtherBrowsersMad6j61', "It works the same in {Edge}, {Brave} and other browsers made on {Chrome}. Your {credentials} {vault} is for {members} who were given it; snapping pages is for every {member}.") + '</p></section>'
       + (ME ? mfcBrowsers(r) : '<p class="mfcsec dim">' + Hx('SaySignInToSeeTheBrowsersYouConnected9e38', "Sign in to see the browsers you connected.") + '</p>') + '</div>';
   };
   // The page a browser is connected on: who is signing in, what the browser will do, and the answer

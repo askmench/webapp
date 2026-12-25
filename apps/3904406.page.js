@@ -153,7 +153,7 @@
       const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
       // its writer edits it, as any intent of theirs; an administrator may too. On the gray line too, after when it runs next:
       // Edit opens the intent in the writing window
-      const edit = !l.limited && (l.mine || ME.admin);
+      const edit = !l.limited && (l.mine || !!ME.admin);      // (a loop acts for its writer, so nobody else but an administrator changes it)
       const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
           + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
           + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span>'

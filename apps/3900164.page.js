@@ -178,8 +178,8 @@
     const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your {spaces}") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
     if (r && r.ready) pmsSeen = r;
     if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The {ledger} does not hold this app's lists yet. They are written when the server next starts."));
-    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For {administrators}, for now"), Tx('SayConnectorsOpensToEveryMemberOnceItsFirstImpo6gqw', "{Connectors} opens to every {member} once its first imports are checked.")))
-      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2gp0', "Connecting and importing are for {administrators} for now. What your {spaces} brought in is yours to read.") + '</p>' : '');
+    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || notGiven())
+      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForWhoeverWasGivenI7nq3', "Connecting and importing are for whoever was given it, for now. What your {spaces} brought in is yours to read.") + '</p>' : '');
     pmsSeen = r;
     for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open

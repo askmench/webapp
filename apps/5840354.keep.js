@@ -4,9 +4,10 @@
 'use strict';
 const together = require('../together'), ledgerOrder = require('../ledgerorder'), born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
+const { refused } = require('../rights');
 const N = Number;
 
-module.exports = ({ beat, holds, keys, pool, q, told = () => {} }) => {
+module.exports = ({ beat, can, keys, pool, q, told = () => {} }) => {
   /* ---- the vault ----
      Each credential is a link of the type born VaultEntry, from the member to themselves, its value the credential locked by its member ('v2.').
      The ways its key is opened are fields of the member (Include, from the entity born VaultWay), each the key locked once more for that way:
@@ -14,14 +15,14 @@ module.exports = ({ beat, holds, keys, pool, q, told = () => {} }) => {
      The sites it is never to save for are a field too (from the entity born VaultNever), one value locked by the member as a credential is.
      One kept before its member had a lock of their own lies under the site's key ('v1.', ./5840354.js). It is listed and opened on Credentials
      until they make one, is then handed over once to be locked anew, and what the ledger had of it is blanked.
-     A vault is for a member who holds the superpower of Ideation, signed in on the site or through their own browser: never for an API key, an
+     A vault is for whoever may take the key action @MayKeepPasswords (rights.js), signed in on the site or through their own browser: never for an API key, an
      agent or a loop. */
   const vault = require('./5840354'), MOST = 5000, AT_ONCE = 200, WAYS = 20, OLD_AT_ONCE = 100, opened = new Map();
   const SEALED = /^v2\.[A-Za-z0-9+/]{40,90000}={0,2}$/, WRAPPED = /^k2\.[A-Za-z0-9+/]{60,120}={0,2}$/, PRINT = /^[A-Za-z0-9_-]{16}$/;
   const isId = v => /^\d{1,18}$/.test(String(v ?? '')), oneLine = (v, most) => String(v ?? '').replace(/[\r\n\t\u0000]+/g, ' ').trim().slice(0, most);
   async function vaultFor(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the {site} to open your {vault}"));
-    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheVaultIsForMembersWhoHoldTheSuperpowerOfId0raw', "The {vault} is for {members} who hold the {superpower} of {Ideation}"));
+    if (!(await can(me.id, 'MayKeepPasswords').catch(() => false))) throw new pub.Say(refused());
     const { vaultentry: type, vaultway: way, vaultnever: never } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever']).catch(() => ({})); if (!N(type)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
     return { type: N(type), way: N(way) || 0, never: N(never) || 0, root: (await keys()).root };
   }

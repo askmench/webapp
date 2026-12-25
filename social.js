@@ -27,7 +27,8 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower: reports are limited to the entities under it
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
+const { needs } = require('./rights');
+module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
     return together(pool, work);
@@ -137,10 +138,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
       if (turnOn && !has.length) {
         if ((verb === 'follow' || verb === 'subscribe') && (await run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${between} LIMIT 1`, [TYPE.block, me.id, u.id])).length)
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
-        // A superpower is held by being placed under it, which an administrator does. A member's own press must never give one:
+        // A superpower is held, and a key action may be taken, by being placed under it, which an administrator does (rights.js). A member's own press must never give one:
         // holding it opens what the site keeps for its holders
-        if ((verb === 'follow' || verb === 'subscribe') && !me.admin && (await run(`SELECT 1 FROM mench.chains bc WHERE bc.id = $1 AND lower(split_part(bc.value, E'\\n', 1)) LIKE '@superpowerof%'`, [u.id])).length)
-          throw new Refuse(Sx('SayIsASuperpowerAnAdministratorGivesItAndItCann7p73', "@{} is {a superpower}: {an administrator} gives it, and it cannot be followed", u.handle));
+        if ((verb === 'follow' || verb === 'subscribe') && !me.admin && await powered(run, N(u.id)))
+          throw new Refuse(Sx('SayIsGivenByAnAdministratorSoItCannotBeFollowed418a', "@{} is given by {an administrator}, so it cannot be followed", u.handle));
         await add(run, site, me, type, { entity_in: u.id, entity_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
           await voidAll(run, site, me, (await run(`SELECT id FROM mench.links WHERE type = ANY($1) AND ((entity_in = $2 AND entity_out = $3) OR (entity_in = $3 AND entity_out = $2)) AND ${between}`, [[TYPE.follow, TYPE.subscribe], u.id, me.id])).map(x => x.id));
@@ -206,12 +207,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   }
 
   // A report is an intent: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
-  // ":@moderators" limits it to the entities under @SuperpowerOfIdeation, who moderate. It is the reporter's own intent, on the ledger.
+  // ":@moderators" limits it to whoever holds @SuperpowerOfIdeation, and a second one to whoever was given the key action @MayReadReports
+  // (rights.js): they moderate. It is the reporter's own intent, on the ledger.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (reported.did(me.id).length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
-    const [mods] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [MODERATORS]);
+    const mods = (await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[MODERATORS, N(await require('./born').idOf(q, 'MayReadReports').catch(() => 0)) || 0]])).map(r => '\n:@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this {ledger}"));
     let target, line;
     if (body.entity) {
@@ -225,18 +227,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported(me.id);
-    const done = await pub.publish(pool, q, { site, me, text: Sx('SayReport9o98', "Report: {}", why || Sx('SayNoReasonGiven98uh', "no reason given")) + '\n' + line + '\n:@' + mods.handle });
+    const done = await pub.publish(pool, q, { site, me, text: Sx('SayReport9o98', "Report: {}", why || Sx('SayNoReasonGiven98uh', "no reason given")) + '\n' + line + mods });
     return { ok: true, reported: target, chains: done.chains };
   }
-  // The reports, newest first, for administrators: who reported what, and why.
-  async function reports(me, lookup, named, TITLE, bodies = null) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanReadReports', "Only {an administrator} can read reports"));
+  // The reports, newest first, for whoever may read them: who reported what, and why.
+  async function reports(me, lookup, named, TITLE) {
+    needs(me, 'MayReadReports');
     const rows = await q(`SELECT l.id, l.type, l.value, p.id AS pid, p.body, p.creator, p.hashtag, ${TITLE('p.body')} AS title, a.handle AS by_handle, a.name AS by_name, u.handle AS about_entity, x.hashtag AS about_intent,
         (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time
       FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator LEFT JOIN mench.entities u ON u.id = l.entity_in LEFT JOIN mench.intents x ON x.id = l.intent_out
       WHERE l.type = ANY($1) ORDER BY l.id DESC LIMIT 200`, [[TYPE.reportEntity, TYPE.reportIntent]]);
-    // a report is limited to the moderators, so its words are read only by a moderator
-    if (bodies) { const open = await bodies(rows.map(r => ({ id: r.pid, body: r.body, creator: r.creator })), me); for (const r of rows) if (r.title === null) r.title = String(open.get(String(r.pid)) || '').split('\n')[0] || '#' + r.hashtag; }
+    // (a report is limited to the moderators, so no list says its words: this is theirs)
+    for (const r of rows) if (r.title === null) r.title = String(r.body || '').split('\n')[0] || '#' + r.hashtag;
     const names = await lookup(rows.map(r => r.title));
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_entity ? '@' + r.about_entity : r.about_intent ? '#' + r.about_intent : Sx('SaySomethingThatWasRemoved5kyg', "something that was removed") })) };
   }

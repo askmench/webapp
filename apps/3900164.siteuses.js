@@ -18,7 +18,7 @@
 'use strict';
 const together = require('../together');
 const Sx = require('../say');
-const { made } = require('../memory');
+const { made } = require('../memory'), { needs } = require('../rights');
 const N = Number, FOLLOW = 3453406, VOID = 44395;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
@@ -26,15 +26,17 @@ const PHONE = /^\+[1-9]\d{6,14}$/;
 // What a site's own work goes through: [what it is for, the app as its connector is born]
 const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal', gifs: 'GIPHY' };
 
-module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, admins, who = async () => [...admins], home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
-  // Every connection of one app an administrator made, and the follows of sites at them that an administrator wrote, newest first
+  // Every connection of one app an administrator made, and the follows of sites at them that whoever may choose it wrote (`who`: the key action
+  // @MayChooseSiteConnections, rights.js), newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
     const conns = (await pms.ofApp(bornAs)).filter(c => c.company && admins.has(N(c.creator)));
+    const chose = new Set(conns.length ? await who() : []);
     // (a member who follows a connection is among these rows too: only a site's own entity is ever asked for, below)
     const rows = conns.length ? (await q(`SELECT l.id, l.entity_in AS conn, l.entity_out AS site, l.creator, coalesce(l.value, '') AS value FROM mench.links l
       WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [FOLLOW, conns.map(c => c.id)]))
-      .filter(r => admins.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
+      .filter(r => chose.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
     return { conns, rows };
   });
   // The connection of an app a site uses: { conn, value, own (the site follows it itself), link } or null
@@ -53,10 +55,10 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = a
   }
   // The connections of an app that a site could be set to use: the ones an administrator made
   const offered = async bornAs => (await read(bornAs)).conns;
-  // An administrator sets the site they are on to use a connection, or takes that back. `from`: the number texts go out from.
+  // Whoever may choose it sets the site they are on to use a connection, or takes that back. `from`: the number texts go out from.
   async function set(site, me, { connection, on = true, from = '' } = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!admins.has(N(me.id))) throw new Refuse(Sx('SayWhichConnectionASiteUsesIsAnAdministratorsTo6kps', "Which {connection} {a site} uses is {an administrator}'s to say"));
+    if (!admins.has(N(me.id))) needs(me, 'MayChooseSiteConnections');
     const want = String(connection || '').replace(/^@/, '').toLowerCase(); await fresh();      // a connection made a moment ago is known: it is assigned to the home space as it is made
     let found = null, app = '';
     for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }

@@ -196,7 +196,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { KeyActions: 0, Superpowers: 10957, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, RetiredOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewEntity: 42819, username: 6197, entityhandle: 32338, EntityBio: 3423966, IdeaEditor: 31911, EntityEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, intents: 12273, entities: 12274, nodes: 28956, links: 31770,
@@ -337,7 +337,7 @@ const menuOf = async uid => !uid ? { hide: [], add: [] } : made('the menu of ' +
     WHERE l.entity_out = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL
       AND EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = $3 AND a.entity_out = u.id AND a.type = $4 AND a.intent_in IS NULL AND a.intent_out IS NULL) ORDER BY l.id`, [uid, [social.TYPE.follow, social.TYPE.block], APPS_HOME, pub.INCLUDE, Number(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0]);
   const data = { hide: [...new Set(rows.filter(r => Number(r.type) === social.TYPE.block).map(r => r.born))],
-    add: rows.filter(r => Number(r.type) === social.TYPE.follow && hasPage(r.born, true)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase(), members: !!r.members, gated: !!r.gated })) };
+    add: rows.filter(r => Number(r.type) === social.TYPE.follow && hasPage(r.born, true)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase(), members: !!r.members, gated: r.gated ? r.born : '' })) };
   return data;
 });
 // Putting in order who follows an entity. A list of 55 or fewer can be sorted by hand by the entity itself, whoever made it, or an
@@ -397,7 +397,7 @@ async function orderSave(site, me, body) {
 // that could not do its work says why ("Not done: …"). A loop its member paused (a link of the hidden type @LoopPaused at the
 // intent, voided to resume) is passed over when its time comes.
 const loops = require('./apps/3904406');
-const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q, told: (...x) => toldOfSafety(...x) });      // Credentials: kept as their member locked them
+const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')({ beat, can: (...a) => rights.can(...a), keys, pool, q, told: (...x) => toldOfSafety(...x) });      // Credentials: kept as their member locked them
 // ---- pins in the left menu ----
 // A member pins any entity, or any intent they can read, in their own left menu. An entity is shown by its name with the number
 // of intents it wrote; an intent by its hashtag alone, with the number of intents in the tree it leads to (itself counted). A pin
@@ -535,11 +535,12 @@ const menuCount = require('./menucount')({
   taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look
   listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up
   channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10
-  loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
+  loops: async (site, me) => (await loopLinks(rights.may(me, 'MayManageLoops') ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
-  testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
+  testcases: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   // Background View: how many background jobs the server runs, for an administrator (one that is late, stuck or failing fails a test case)
-  backgroundview: async (site, me) => (isAdmin(me) ? jobs.keys().length : null),
+  superpowers: async () => (await rights.actions()).length,                          // Superpowers: the key actions, whoever may take them
+  backgroundview: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),
   // the chats where someone else wrote since the member last wrote there or saw it: a message is seen when it came on screen
   // before them, on any device (their View Intent of it, page/inview.js). Requests, talk with AI apps and imported conversations are left out.
   messages: async (site, me) => {
@@ -1251,7 +1252,7 @@ const api = {
   async source(site, tag, me) {
     if (!me) return null;
     const [p] = await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!p || (Number(p.creator) !== me.id && !me.admin && !(await tasks.adminOf(me, p)))) return null;      // its author, an administrator, or (a task) a member it names with _@: its admins
+    if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.adminOf(me, p)))) return null;      // its author, an administrator, or (a task) a member it names with _@: its admins
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: an administrator does not edit a limited intent that is not theirs
     return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
@@ -1806,7 +1807,8 @@ const reach = require('./reach')({ q, pool, keys, sitekey: siteKey, sign, born, 
   memberBy: (field, text) => memberBy(q, field, text), as: (app, work) => asApp(app, work), log: line => console.log(line) });
 const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEDGER, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
 // Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
-const session = require('./apps/4269.session')({ admins: ADMINS, kept, pool, q, sign });
+const rights = require('./rights')({ q, admins: ADMINS, realPeople });      // who may take a key action of the site, as the ledger says it
+const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.given, kept, pool, q, sign });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEDGER, asWord, legend, q, quiet, typesNow, under }));      // Stats
 const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDGER, beat, pool, q, quiet });      // New: its drafts
@@ -1874,21 +1876,21 @@ function saidOf() {
 // Who changes an entity, besides the entity itself and an administrator: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
 const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await q(`SELECT 1 FROM mench.chains WHERE creator = $1 AND id <> $1 LIMIT 1`, [u.id])).length) || spacesApp.runsSpace(me, u);
-const manage = require('./manage')({ related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+const manage = require('./manage')({ powered: rights.kept, related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
-const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
-Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
+const social = require('./social')({ powered: rights.held, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
+Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue,
   legend, limitedOf, loadSites, lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }));      // History: the ledger, chain by chain
 const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social,
   under }); Object.assign(api, feedApp);      // Feed
-const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, holds, kept, ownContact,
+const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, can: rights.can, given: rights.given, holds, kept, ownContact,
   pool, q, quiet, session, sign, social });      // Login As
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
   PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
   pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup, leaveEverywhere } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what an intent references beside its AI to say how it is answered
-const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, admins: ADMINS, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
+const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers: () => rights.who('MayOpenLimitedIntents'), isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
 const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, kinds: () => kindReader(), isAdmin: me => isAdmin(me), reader: readerNow });      // which of the intents an intent leads on to show with it, and how open
 const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKey.phone(v) || '', own: id => contactOf(id, PHONE), Say: pub.Say, Refuse: pub.Refuse });      // what a member keeps for themselves, on every device
@@ -1964,12 +1966,12 @@ const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesAp
     // intent (apps/5707369.js, apps/5707369.a2aout.js)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
 // Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
-const spacesApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
+const spacesApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, admins: ADMINS, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail, sendText) and the file
 // store (readFileStore).
-const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, fresh: () => { beat.at = 0; return fresh(); }, log: m => console.log(m) });
+const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, who: () => rights.who('MayChooseSiteConnections'), home: HOME.id, moved: () => { beat.at = 0; }, fresh: () => { beat.at = 0; return fresh(); }, log: m => console.log(m) });
 // Assigning a connection to the home space says that the whole platform uses it. So when an administrator assigns a Twilio,
 // Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule above;
 // taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its texts go out
@@ -2061,7 +2063,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', directrentals: '/api/directrentals', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', superpowers: '/api/superpowers', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', directrentals: '/api/directrentals', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -2109,7 +2111,7 @@ async function testTurns(days = 15) {
     .map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said || ''); return m ? [new Date(r.time).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
 }
 async function testCases(me, fresh) {
-  const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);
+  const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = rights.may(me, 'MayRunTestCases');
   const gated = !app || (await q(`SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = $1 AND x.type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, pub.INCLUDE])).length > 0;
   if (admin || (me && !me.viaKey && !gated)) {
     const r = await health.run({ fresh: fresh && admin, me });
@@ -2352,8 +2354,8 @@ const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENT
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
   uniqueFields: () => uniq.fields(),
-  // who merges: a holder of the superpower of Ideation, apps and the entities the code knows by name included
-  superAdmin: me => holds(Number(me.id), 'SuperpowerOfIdeation'),
+  // who merges: whoever may take that key action, apps and the entities the code knows by name included
+  superAdmin: async me => rights.may(me, 'MayMergeEntities'), powered: async id => await rights.kept(q, id) || !!(await rights.given(id)).powers,
   // after a merge the site reads again which entity each birth it knows is now, and every list and word it keeps
   after: async () => { await settleBirths(); kept.forget(); beat.at = 0; },
   log: line => console.log('[merge] ' + line) });
@@ -2374,10 +2376,10 @@ const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: pub.Ref
 async function menuOffer(site, me) {
   const out = new Map();
   for (const e of await leftmenu.list(q).catch(() => [])) {
-    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !hasPage(e.born, true) || (e.says.follow && e.gated && !me.admin)) continue;
+    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !hasPage(e.born, true) || (e.says.follow && e.gated && !rights.opens(me, e.born))) continue;
     out.set(e.id, { id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: '/' + String(e.handle).toLowerCase() });
   }
-  const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && (!a.power || me.admin) && !out.has(a.id));
+  const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && !out.has(a.id));      // (one under a superpower is among them only where they may open it: api.apps)
   const borns = new Map((apps.length ? await q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id = ANY($1::bigint[])`, [apps.map(a => a.id)]) : []).map(r => [Number(r.id), r.born]));
   for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', href: a.href, featured: a.featured || 0 });
   return [...out.values()];
@@ -2419,11 +2421,11 @@ async function siteStand(site, me, body) {
 // A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
 // their own they have the site's, and their pins come after it.
 const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'entity' ? p.handle : '', hashtag: p.kind === 'intent' ? p.hashtag : undefined, name: p.kind === 'entity' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'entity' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
-/* Customizing the left menu is for holders of the superpower of Ideation, for now. Anyone else sees the site's own
+/* Customizing the left menu is a key action, for now (@MayChangeMenus, rights.js). Anyone else sees the site's own
    menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
    pins or widget choices they saved before stay on the ledger and are not applied while this holds. */
-async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
-const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldIdeationCustomizeThe9la1', "For now, only {members} who hold {Ideation} customize the {left menu}");
+async function customizes(me) { return rights.may(me, 'MayChangeMenus') && !me.viaKey; }
+const customizeNot = async () => rights.refused();
 async function menuWhole(site, me) {
   if (!(await customizes(me))) return { own: null, pins: [] };
   const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
@@ -2435,7 +2437,7 @@ async function menuWhole(site, me) {
 async function pinsWhole(site, me) {
   const r = await pinsOf(me), all = [...r.pins, ...(await mymenu.apart(site, me)).map(e => ({ kind: e.pin, handle: e.handle || undefined, hashtag: e.hashtag, name: e.name, cover: e.cover, num: e.num ?? null, app: e.app }))];
   const pins = await Promise.all(all.map(async p => ({ ...p, fits: await opened.fitsOf(p.kind === 'intent' ? '#' + p.hashtag : '@' + p.handle, me) })));
-  return { ...r, pins, apps: [...(await opensOn()).values()].filter(a => (!a.gated || me.admin)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, intent: !!a.on.intent || undefined, entity: !!a.on.entity || undefined, asks: a.asks || undefined })) };
+  return { ...r, pins, apps: [...(await opensOn()).values()].filter(a => (!a.gated || rights.opens(me, a.gated))).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, intent: !!a.on.intent || undefined, entity: !!a.on.entity || undefined, asks: a.asks || undefined })) };
 }
 /* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }. The three the menu had
    before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the others. Each is read from the ledger as that member may read it. */
@@ -2481,7 +2483,7 @@ async function widgetsFor(site, me) {
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
-const entityTwins = require('./apps/7268')({ holds, isAdmin, pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
+const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, isAdmin, pms, pool, portfolio, present,
@@ -2489,7 +2491,7 @@ const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}") };
+  if (!rights.may(me, 'MaySyncCleanings')) return { ok: false, error: rights.refused() };
   const got = await portfolio.cleaningSetup(me);
   if (!got) return { ok: false, error: Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute") };
   const l = got.listings;
@@ -2499,7 +2501,7 @@ async function checkoutSetup(me) {
 // has, with the value it holds for this listing or none
 async function listingCustom(site, me, handle) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}") };
+  if (!rights.may(me, 'MaySyncCleanings')) return { ok: false, error: rights.refused() };
   const [l] = await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').slice(0, 80)]);
   if (!l) return { ok: false, error: Sx('SayNotFound', "Not found") };
   const keepers = (await portfolio.keepersOf(me)).map(Number);
@@ -2544,7 +2546,7 @@ const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, 
 pms.engine.onInbound(e => genie.heard(e));
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
 // references it, with a task for the administrators of each one's space
-const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
+const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins: ADMINS, can: id => rights.can(id, 'MayUnassignReservations').catch(() => false), log: m => console.log(m) });
 /* A deploy that nobody notices (there were 59 of them). Render sends every reader to a new server the moment its port is open.
    The first to come waited 3.3 seconds for the page's code, compressed while they waited, a second for a page, and longer for
    Listings, People and Reservations, whose bookings each start reads from the ledger again. So a server asks itself for all of
@@ -2690,7 +2692,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
-  LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodyFor, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
+  LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, unassign, writeTo });      // Loops: how one runs
 // Settings that became ledger values:
@@ -2862,11 +2864,11 @@ jobs.add({ key: 'JobFileStore', fixed: true, run: async () => { await readFileSt
 jobs.add({ key: 'JobHomePages', fixed: true, run: () => warmHomes() });
 jobs.add({ key: 'JobServerStart', once: true });
 jobs.start(['JobHomePages']);                                 // as it always did: from the moment the server is up
-// Background View's own page: every job as it stands, for administrators. Everyone else is told that it is theirs to read.
+// Background View's own page: every job as it stands, for whoever may take the key action @MayRunBackgroundJobs. Everyone else is told that it is not theirs to read.
 async function backgroundOf(me) {
   if (!me) return { signin: true };
   const entities = await jobEntities(), app = entities.backgroundview || null;
-  if (!isAdmin(me)) return { ok: true, locked: true, app };
+  if (!rights.may(me, 'MayRunBackgroundJobs')) return { ok: true, locked: true, app };
   const [list, paused, stand] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), loopsStand().catch(() => null)]), out = [];
   for (const j of list) {
     const u = entities[j.key.toLowerCase()] || { id: 0, handle: j.key, name: j.key, cover: '', about: '' }, p = j.can.pause ? paused.get(j.key) || null : null;
@@ -2876,9 +2878,9 @@ async function backgroundOf(me) {
   return { ok: true, app, jobs: out, loops: stand, server: { started: new Date(STARTED).toISOString(), whole: state.whole ? new Date(state.whole).toISOString() : null, code: BUILD.slice(0, 7), instance: SERVER,
     memory: vitals.memory(), lag: vitals.lag(), answers: vitals.answers(15), claims: claims.mine().length, tests: t ? { at: t.at, total: t.total, passed: t.passed, failed: t.failed } : null } };
 }
-// A job run once now, or paused, or set going again, by an administrator. body: { job: its handle, pause: true | false }
+// A job run once now, or paused, or set going again, by whoever may. body: { job: its handle, pause: true | false }
 async function backgroundDo(site, me, body, what) {
-  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "{Background jobs} are managed by {administrators}"));
+  rights.needs(me, 'MayRunBackgroundJobs');
   const entities = await jobEntities(), want = String(body.job || '').replace(/^@/, '').toLowerCase(), key = jobs.keys().find(k => entities[k.toLowerCase()] && entities[k.toLowerCase()].handle.toLowerCase() === want) || jobs.keys().find(k => k.toLowerCase() === want);
   const j = key ? (await jobs.list()).find(x => x.key === key) : null, u = key ? entities[key.toLowerCase()] : null;
   if (!j || !u) throw new pub.Say(Sx('SayThatJobWasNotFound', "That job was not found"));
@@ -3369,8 +3371,8 @@ const READS = new Map(Object.entries({
     ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me) => api.apps(site, me), forest: site => api.forest(site),
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} },      // the left menu's numbers, for the entries the page drew
     widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
-    fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. An administrator is also told the forks this database holds and the domains one can launch on
-      try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
+    fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
+      try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
         return { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }; }
       catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); throw tell(503, Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")); }
     },
@@ -3380,7 +3382,7 @@ const READS = new Map(Object.entries({
     entity: (site, me, arg, rest) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type')), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
     names: (site, me, arg) => api.names(site, some(arg, 'q', 'kind'), me), glance: (site, me, arg) => api.glance(site, some(arg, 'intent', 'entity'), me), peek: (site, me, arg) => api.peek(site, some(arg, 'intent', 'entity', 'what'), me),
-    mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), reports: (site, me) => social.reports(me, lookup, named, TITLE, bodiesFor), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
+    mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), reports: (site, me) => social.reports(me, lookup, named, TITLE), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
     points: async (site, me, arg, rest) => { const [u] = rest[0] ? await q(`SELECT id FROM mench.entities WHERE lower(handle) = lower($1)`, [rest[0].replace(/^@/, '')]) : me ? [me] : [];      // (a person's alone: an AI model and a site write intents too)
       return (u && (await realPeople([u.id])).human.has(Number(u.id)) && await points.of(Number(u.id))) || { points: 0 }; },
     duplicateentities: (site, me) => entityTwins.read(me),
@@ -3413,6 +3415,7 @@ const READS = new Map(Object.entries({
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
   },
   member: {
+    superpowers: async () => ({ ok: true, ...(await rights.list()) }),      // who holds each superpower, and who may take each key action (rights.js)
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || '');
       return /^ai:/i.test(who) ? api.aiThread(site, me, who.slice(3), arg('before')) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), arg('before')) : who ? api.conversation(site, me, rest[0], arg('before')) : api.conversations(site, me); },
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee'), ids: arg('ids') === '1' }),      // the conversations the member's connections brought in, newest first
@@ -3550,7 +3553,7 @@ async function stepOn(site, me, body) {
   if (inv) done.invoice = inv;
   // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
   // asked only of administrators, and of an intent chosen in as a form is (the intent is its own start)
-  if (isAdmin(me) && !me.viaKey && String(body.root || '').toLowerCase() === String(body.intent || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
+  if (rights.may(me, 'MayApproveConnectors') && !me.viaKey && String(body.root || '').toLowerCase() === String(body.intent || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
     const decided = await asApp('PMSImporter', () => pms.decide(site, me, done.intent)).catch(e => { console.error('[pms] a choice was not read as a decision: ' + quiet(e)); return null; });
     if (decided) {
       done.decided = { app: decided.app.name, decision: decided.decision };
@@ -3588,20 +3591,20 @@ async function agentAnswered(site, me, body, { req }) {
 }
 // the checkouts of the Genie listings and their cleaning tasks brought in step (apps/7691979.checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
 async function checkoutSync(site, me, body) {
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}"));
+  if (!rights.may(me, 'MaySyncCleanings') && !(me.viaLoop && await rights.can(me.id, 'MaySyncCleanings'))) throw new pub.Refuse(rights.refused());
   const tag = String(body.loop || '').replace(/^#/, '');
   if (tag && !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only {a loop} of your own"));
   return asApp('Loops', () => checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days }));      // (the doing of the loop that asks for it, pressed by hand)
 }
 // the sources of All Models read again now
 async function modelsAgain(site, me) {
-  if (!me.admin) throw new pub.Refuse(Sx('SayOnlyAnAdministratorHasTheEntitiesReadAgain', "Only {an administrator} has the {entities} read again"));
+  rights.needs(me, 'MayImportFacts');
   if (Date.now() - (models.readAt || 0) < 600000) throw new pub.Say(Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later"));
   models.readAt = Date.now(); const done = await models.collect(site, me); return { ok: !done.error, ...done };
 }
 // a fork inside this database, for a domain that is not a site here yet
 async function makeFork(site, me, body) {
-  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "{A fork} inside this database is made by {an administrator}"));
+  rights.needs(me, 'MayMakeForks');
   const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
   if (made.ok) console.log('[fork/make] made by member ' + me.id + ' under the postfix ' + made.postfix);
   return made;
@@ -3744,7 +3747,7 @@ const serve = async (req, res) => {
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null);
-      reader.enterWith({ me, all: req.method === 'GET' && !!me && !me.viaKey && isAdmin(me), took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (timed.js)
+      reader.enterWith({ me, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (timed.js)
       // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // an intent on what gets written, never a permission: what the member may do is decided below as it always was.

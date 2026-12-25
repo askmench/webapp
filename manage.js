@@ -5,10 +5,12 @@
 // Nothing here edits a row. A change is a new version that voids the one before, a removal is a void, and each is
 // appended through mench.append() by the member who did it, on the site they did it on. The ledger keeps all of it.
 //
-// Who may do what, until superpowers are read from the ledger:
+// Who may do what (rights.js):
 //   an administrator ........ everything here
+//   whoever was given it .... changing, deleting or placing any entity, deleting any intent: each is a key action of its own
 //   a member ................ their own name, handle, picture and words, and those of an entity they made or a space they run (`owns`)
 //   an intent's author ......... removing their own intent
+// Who holds a superpower, and who may take a key action, is changed by an administrator alone, whoever may place the rest.
 // An intent's references to entities and to other intents are not changed here: they are written in its text, and the text is
 // where they are changed (the Intent Editor).
 'use strict';
@@ -45,9 +47,15 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-const born = require('./born');
-module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, related = null }) => {
+const born = require('./born'), { may, needs, theirs } = require('./rights'), spaces = require('./spaces');
+module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, related = null }) => {
   const { Say, Refuse } = pub;
+  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
+  // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
+  // (nor is a person put into a space here, or taken out of one: that is for whoever runs the space, in Spaces)
+  const placing = async (run, me, upper) => { needs(me, PLACE); if (me.admin) return;
+    if (await powered(run, N(upper))) throw new Refuse(theirs());
+    if ((await spaces.now()).byId.has(N(upper))) throw new Refuse(Sx('SayWhoAndWhatIsInASpaceIsForWhoeverRunsItToSayI4yal', "Who and what is in {a space} is for whoever runs it to say, in {Spaces}")); };
   const admin = me => { if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only {an administrator} can do that")); };
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
@@ -114,14 +122,14 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     const u = await findEntity(q, ref);
     if (!u) return null;
     const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
-    if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherEntity', "Only {an administrator} can change another {entity}"));
+    if (!may(me, CHANGE) && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherEntity', "Only {an administrator} can change another {entity}"));
     const out = { entity: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: !!me.admin }, link: null };
     // what takes its name from this one, for whoever may change those too (related.js)
     if (related && me.admin) { const r = await related.of(u); if (r.ask) out.related = r; }
     // its dynamic profile: the fields the ledger asks of the members of the entities it is placed under (profiles.js)
     if (profiles) out.profile = profiles.shown(await profiles.of(q, me, u, site));
-    if (me.admin && /^\d{1,18}$/.test(String(linkId || ''))) {
-      const [l] = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
+    if (/^\d{1,18}$/.test(String(linkId || ''))) {
+      const [l] = !may(me, PLACE) ? [] : await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
         FROM mench.links l JOIN mench.entities i ON i.id = l.entity_in JOIN mench.entities o ON o.id = l.entity_out WHERE l.id = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [linkId]);
       if (l && (N(l.entity_in) === N(u.id) || N(l.entity_out) === N(u.id))) {
         const fixed = CONTACT.includes(N(l.entity_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.entity_in));
@@ -129,7 +137,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
           above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
       }
       // ...or the link of an intent that references this entity: the value is what the intent says after "@handle" on that line
-      const [m] = l ? [] : await q(`SELECT l.id, l.type, l.value, l.intent_in, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in LEFT JOIN mench.entities t ON t.id = l.type
+      const [m] = l || !may(me, 'MayChangeIntents') ? [] : await q(`SELECT l.id, l.type, l.value, l.intent_in, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in LEFT JOIN mench.entities t ON t.id = l.type
         WHERE l.id = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL`, [linkId, u.id]);
       const shut = m ? await limited(m.intent_in) : false;      // the words of a limited intent, and so the values of its links, are read by its own readers alone
       if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', intent: m.hashtag, value: shut ? '' : m.value || '', hidden: shut || undefined, kept: shut };
@@ -208,7 +216,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // it, which voids the old link and writes the new one. An intent between two intents has no value to change: there the
   // intents themselves say everything.
   async function changeIntentLink(site, me, want, entity) {
-    admin(me);
+    needs(me, 'MayChangeIntents');
     const [l] = await q(`SELECT l.id, l.type, l.value, l.intent_in, u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
       WHERE l.id = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [String(want.id), entity]);
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
@@ -233,6 +241,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
     if (l.intent_in !== null || l.intent_out !== null || l.entity_in === null || l.entity_out === null) throw new Say(Sx('SayOnlyALinkBetweenTwoEntitiesIsChangedHere', "Only {a link} between two {entities} is changed here"));
     if (N(l.entity_in) !== entity && N(l.entity_out) !== entity) throw new Say(Sx('SayThatLinkIsNotThisEntitys4g4c', "That {link} is not this {entity}'s"));
+    await placing(run, me, l.entity_in);
     const fixed = CONTACT.includes(N(l.entity_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.entity_in));
     const type = want.type === undefined || want.type === null || want.type === '' ? N(l.type) : N(want.type);
     if (!(await followTypes()).some(t => t.id === type) && type !== N(l.type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoEntities', "That is not a type of {link} between two {entities}"));
@@ -260,7 +269,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       const [u] = await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE id = $1`, [String(id)]);
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
-      if (!me.admin && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherEntity', "Only {an administrator} can change another {entity}"));
+      if (!may(me, CHANGE) && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherEntity', "Only {an administrator} can change another {entity}"));
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? Sx('SayAPictureIsAnEmojiAnIconSuchAsFarFaUserAPhoto0zbd', "A picture is an emoji, an icon such as \"far fa-user\", a photo you send, or the https address of an image") : Sx('SayAPictureIsAnEmojiOrAnIconSuchAsFarFaUser39zs', "A picture is an emoji or an icon such as \"far fa-user\""));
       if (typed.handle !== was.handle) {
@@ -275,7 +284,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
         chains++;
       }
       if (planned) { Object.assign(with$, await related.write(run, site, me, before, typed, keys, planned)); chains += with$.chains; }
-      if (body.link && body.link.id && !onIntent) { admin(me); chains += await changeLink(run, site, me, body.link, N(u.id)); }
+      if (body.link && body.link.id && !onIntent) chains += await changeLink(run, site, me, body.link, N(u.id));
       if (profiles && body.profile) chains += await profiles.save(run, site, me, u, body.profile);      // its dynamic profile, written with the rest or not at all
       return { ok: true, id: N(u.id), handle: typed.handle, chains };
     }).catch(e => { if (e.code === '23505') throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle)); if (profiles && e instanceof profiles.Ask) return { ok: false, ask: e.list }; throw e; });
@@ -289,7 +298,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // Add one. `who` is "@handle" for an entity that exists, or a name: then the entity is made first, as the earlier platform
   // made one (a handle from the name, the plain picture), by the administrator who typed it.
   async function addLink(site, me, body) {
-    admin(me);
+    needs(me, PLACE);
     const side = body.side === 'above' ? 'above' : body.side === 'under' ? 'under' : null, who = String(body.who ?? '').trim();
     if (!side || !/^\d{1,18}$/.test(String(body.of ?? ''))) throw new Say(Sx('SaySayWhichEntityThisIsAddedTo', "Say which {entity} this is added to"));
     if (!who) throw new Say(Sx('SayTypeHandleForAnEntityThatExistsOrANameForANe0ty4', "Type @{handle} for {an entity} that exists, or a name for a new one"));
@@ -312,7 +321,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
         other = { id, handle }; created = true;
       }
       if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAnEntityIsNotPlacedUnderItself', "{An entity} is not placed under itself"));
-      const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other;
+      const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other; await placing(run, me, upper.id);
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the {member}, when they sign in or sign up"));
       if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot1lf2', "Service secrets are kept in the server's settings, not on the {ledger}"));
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (unique.js)
@@ -327,13 +336,14 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
 
   // Remove one: a link between two entities, or a view. The link is voided; what it joined stays.
   async function unlink(site, me, id) {
-    admin(me);
+    needs(me, PLACE);
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchLink', "No such {link}"));
     const views = await viewTypes();
     return write(async run => {
       const [l] = await run(`SELECT id, type, entity_in, entity_out, intent_in, intent_out FROM mench.links WHERE id = $1`, [String(id)]);
       if (!l) throw new Say(Sx('SayThatLinkIsAlreadyGone', "That {link} is already gone"));
       const between = l.entity_in !== null && l.entity_out !== null && l.intent_in === null && l.intent_out === null;
+      if (between) await placing(run, me, l.entity_in); else admin(me);      // (what somebody did, a view, is an administrator's to take away)
       if (!between && !views.includes(N(l.type))) throw new Say(Sx('SayAnIntentsReferencesAreWrittenInItsTextChange6ajw', "{An intent}'s references are written in its text. Change them in the {Editor}"));
       await voidAll(run, site, me, [l.id]);
       return { ok: true, chains: 1 };
@@ -346,7 +356,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // entity they wrote themselves (a photo they sent, say), never a member, and only while nobody else has linked to it:
   // once another person's intent shows that photo, it is no longer theirs alone to take away.
   async function removerOf(run, u, me) {
-    if (me.admin) return '';
+    if (may(me, 'MayRemoveEntities')) return !me.admin && await powered(run, N(u.id)) ? theirs() : '';
     if (N(u.creator) !== me.id) return null;                                             // not theirs: refused outright
     const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.links m WHERE m.entity_out = $1 AND m.entity_in = ANY($2)) AS member,
       (SELECT count(*) FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
@@ -386,7 +396,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (kind === 'entity') { const u = await findEntity(q, ref); return u ? entityRemoval(q, u, me) : null; }
     const p = await findIntent(q, ref);
     if (!p) return null;
-    if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAnInt6cbs', "Only its author or {an administrator} can remove {an intent}"));
+    if (!may(me, 'MayRemoveIntents') && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAnInt6cbs', "Only its author or {an administrator} can remove {an intent}"));
     return intentRemoval(q, p);
   }
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
@@ -414,7 +424,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     return write(async run => {
       const p = /^\d{1,18}$/.test(String(id)) ? await findIntent(run, String(id)) : null;
       if (!p) throw new Say(Sx('SayThatIntentIsAlreadyGone', "That {intent} is already gone"));
-      if (!me.admin && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAnInt6cbs', "Only its author or {an administrator} can remove {an intent}"));
+      if (!may(me, 'MayRemoveIntents') && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrAnAdministratorCanRemoveAnInt6cbs', "Only its author or {an administrator} can remove {an intent}"));
       const r = await intentRemoval(run, p);
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
@@ -429,11 +439,11 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // One action on up to 200 entities, intents or links. Each is changed on its own, by the same rules as one at a time, so one
   // that cannot be changed is left as it was and named in the answer with the reason. Administrators only.
   async function bulk(site, me, body) {
-    admin(me);
     const kind = ['entities', 'intents', 'links'].includes(body.on) ? body.on : null, action = N(body.action);
     const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(x => String(x).replace(/^[@#]/, '')).filter(x => (kind === 'links' ? /^\d{1,18}$/ : /^[A-Za-z0-9]{1,55}$/).test(x)))];      // entities by handle, intents by hashtag, links by id
     const entry = kind && (await menus()).bulk[kind].find(e => e.id === action);
     if (!entry) throw new Say(Sx('SayThatIsNotSomethingThatCanBeDoneToManyAtOnceH7pnf', "That is not something that can be done to many at once here"));
+    needs(me, kind === 'links' ? PLACE : BULK[entry.does] || (kind === 'entities' ? CHANGE : 'MayChangeIntents'));      // (and each one asks again, for the one it changes)
     if (!ids.length) throw new Say(Sx('SayNothingIsSelected', "Nothing is selected"));
     if (ids.length > MANY) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MANY));
     const text = k => String(body[k] ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);

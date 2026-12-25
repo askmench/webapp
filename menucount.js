@@ -28,7 +28,8 @@ const KINDS = {
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive
   credentials: 'total',      // Credentials: the credentials in the member's vault
   chromeextension: 'total',      // Mench for Chrome: the browsers the member connected
-  loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as
+  loginas: 'total',        // Login As: the members one may sign in as
+  superpowers: 'total',    // Superpowers: the key actions of the site
   agreements: 'total',      // Agreements: the intents that ask for a signature which the member wrote or administers
   paypalinvoice: 'total',   // PayPal Invoice: the invoices the member still owes, and the ones they are still owed
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened
@@ -87,7 +88,7 @@ const MEANS = {
   reservations: () => Sx('SayUpcomingConfirmedReservationsOfYourGenieList4syw', "Upcoming confirmed {reservations} of your {Genie} {listings}, {guests} staying now included"),
   credentials: () => Sx('SayCredentialsInYourVault', "{Credentials} in your {vault}"),
   chromeextension: () => Sx('SayBrowsersConnected', "Browsers connected"),
-  loginas: () => Sx('SayMembersYouMaySignInAs', "{Members} you may sign in as"),
+  loginas: () => Sx('SayMembersYouMaySignInAs', "{Members} you may sign in as"), superpowers: () => Sx('SayThingsOnlySomeMembersMayDo', "Things only some {members} may do"),
   agreements: () => Sx('SayIntentsOfYoursThatAskForASignature', "{Intents} of yours that ask for a signature"),
   paypalinvoice: () => Sx('SayInvoicesNotPaidYet', "{Invoices} not paid yet"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, {sheets}, {documents} and {presentations} in your {Drive}"),

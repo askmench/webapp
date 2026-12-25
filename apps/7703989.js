@@ -27,6 +27,7 @@
 'use strict';
 const together = require('../together');
 const Sx = require('../say');
+const { refused } = require('../rights');
 
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, MENTION = 31835;
@@ -43,7 +44,7 @@ function closing(x) {
 }
 const became = x => x.state === 'assigned' ? Sx('SayAssigned1gna', "assigned") : x.state === 'cancelled' ? Sx('SayCancelled6u8f', "cancelled") : x.state === 'ended' ? Sx('SayEnded9shx', "ended") : Sx('SayGone8lmf', "gone");
 
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), can = async () => true, log = () => {} }) => {
   const Say = pub.Say;
   async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
 
@@ -86,7 +87,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   async function check(site, me, { loop = '' } = {}) {
     const k = await ids(), report = { parked: 0, placed: [], taken: [], tasks: [], closed: [], reread: null, notes: [] };
     if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnTheLedgerYet82sa', "{@Unassigned} is not on the {ledger} yet")] };
-    if (!(await holds(me.id))) return { ...report, trouble: [Sx('SayTheUnassignCheckIsForMembersWhoHoldTheSuperp8gd1', "The Unassign check is for {members} who hold the {superpower} of {Ideation}")] };
+    if (!(await can(me.id))) return { ...report, trouble: [refused()] };
     const on = await listed(k);
     const first = await portfolio.parked(me, { wait: 90000, also: [...on.keys()] });
     if (!first) return { ...report, trouble: [Sx('SayTheReservationsWereStillBeingReadTheNextRunL49z2', "the {reservations} were still being read: the next run looks again")] };
@@ -178,7 +179,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     });
     // bookings parked now that the list does not hold yet (between two runs of the loop): said apart, so the page never hides one
     const waiting = seen.rows.filter(x => !on.has(x.id) && x.keepers.some(c => keepers.has(c))).map(x => ({ h: x.h, guest: x.guest, code: x.code, in: x.in, out: x.out, multi: x.multi }));
-    return { ok: true, ready: true, rows: out, waiting, loops: await loopsOf(k), may: await holds(me.id) };
+    return { ok: true, ready: true, rows: out, waiting, loops: await loopsOf(k), may: await can(me.id) };
   }
   // the loops that keep the list: each with when it last ran and what that run came to
   async function loopsOf(k) {
