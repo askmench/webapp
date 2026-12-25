@@ -23,13 +23,13 @@
     for (const a of d.agents) {
       const c = a.key.conn;
       if (c) {
-        const bad = a.last && !a.last.ok;
+        const bad = a.last && !a.last.ok, says = bad ? aiSays(a.last) : '';
         out.push({ at: c.used || c.since || 0, bad: !!bad, html: row('ai-' + c.handle.toLowerCase(), coverIcon(c.cover, 'robot') || avatar(a, 's'), c.name, '/@' + c.handle, esc(a.name) + (a.default ? ' <span class="aidfb" data-glance="@' + esc(a.default.handle) + '">' + icon('star') + esc(a.default.name) + (a.default.model ? ': ' + esc(a.default.model) : '') + '</span>' : ''),
-          bad ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
+          bad ? '<span class="agbad" title="' + says + '">' + icon('circle-xmark') + ' <span>' + says + '</span></span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
           c.used ? cnxWhen('used', c.used) : '<span class="dim cnxt" tabindex="0" title="' + Hx('SayNotUsedYet94fi', "not used yet") + '" aria-label="' + Hx('SayNotUsedYet94fi', "not used yet") + '">–</span>',
           '<p class="pmsm"><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a> · <a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + esc(a.name) + '</a> ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>'
           + (a.key.version ? '<p class="pmsev">' + icon('robot') + '<span>' + Hx('SayItAnswersWithTheNewestVersionYourKeyCanUseWh6u1w', "It answers with {}, the newest {version} your key can use, when {an intent} references @{}.", '<a href="/@' + esc(a.key.version.handle) + '" data-glance="@' + esc(a.key.version.handle) + '">' + esc(a.key.version.name) + '</a>', esc(a.handle)) + '</span></p>' : '')
-          + (bad ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></p>' : '')
+          + (bad ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + aiSays(a.last, true) + '</span></p>' : '')
           // Default AI, the same setting as in AI Settings: the connection that is it says so, any other is made it with one press
           + (a.default ? '<p class="pmsev">' + icon('star') + '<span>' + Hx('SayThisIsYourItAnswersAnIntentThatReferencesAnd3u6v', "This is your {}: it answers {an intent} that references @{}, and does the AI features you gave to nobody else.", esc(a.default.name), esc(a.default.handle)) + '</span></p>' : '')
           + '<p class="pmsacts"><button type="button" class="btn small line" data-aiopen="' + esc(a.handle) + '">' + Hx('SayManage', "Manage") + '</button>'

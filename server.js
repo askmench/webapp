@@ -2329,7 +2329,7 @@ async function usageOf(me, asked) {
 }
 const calEvents = require('./apps/44349.events')({ q, pms, born, GRANTED, Say: pub.Say, log: m => console.log(m) });      // the events of the calendars a member connected
 const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
-const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageEntities: (...a) => api.messageEntities(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
+const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageEntities: (...a) => api.messageEntities(...a), members: () => members(), stops: me => ai.stops(me), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces

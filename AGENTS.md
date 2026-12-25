@@ -157,6 +157,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when an intent references it.
 - `answer.js` what an answer is made of, the one standard for every model: each thing with a name an entity, each idea an intent of one kind (`@IntentKinds`),
   and how both are read back from an intent's own lines.
+- `misses.js` which AI models have stopped answering a member: the last two answers asked of one did not come, read from the ledger. They are told once, and a loop and
+  Auto leave it out.
 - `things.js` the entity behind a name, for an answer, a ranking, a draft and Distill: found by its letters, without its maker, or by a name it had before,
   and made under its kind (`@EntityKinds`) where there is none.
 - `agree.js` what several models answered to one intent, side by side: what most put first, each thing with its place in every answer, and the ideas that say the

@@ -18,6 +18,7 @@ test('a run that added or changed something says what, and reads back as found',
   assert.strictEqual(o.state, 'found');
   assert.strictEqual(o.value, '@GuestyCanada: 3 new, 1 changed, 2 messages');
   assert.strictEqual(loops.read(o.value).state, 'found');
+  { const out = Object.assign([], { held: [{ handle: 'Grok', why: 'not asked: it did not answer the last 2 times', stopped: true }] }), o = loops.outcome({ asked: out }); assert.deepStrictEqual([o.state, o.value], ['trouble', '@Grok not asked: it did not answer the last 2 times'], 'a model that has stopped answering is left out, and the run says that alone'); }
   const asked = loops.outcome({ asked: ['Claude', 'ChatGPT'] });
   assert.deepStrictEqual([asked.state, asked.value], ['found', 'asked @Claude @ChatGPT']);
   const scout = loops.outcome({ scouted: { found: ['added @GPT63Astra (gpt-6.3-astra)'], trouble: [] } });

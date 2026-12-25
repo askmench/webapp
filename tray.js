@@ -32,6 +32,11 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'AIAnswerTroublesStopped', name: 'it has stopped answering', cover: 'far fa-circle-pause', under: [['AIAnswerTroubles', 10]],
+      bio: 'It did not answer the last times it was asked. {A loop} leaves it out and tries it again once a day. Ask it yourself and it is asked at once.' },
+    { handle: 'MissedAnswersInARow', name: 'Missed Answers in a Row', cover: 'far fa-hashtag', under: [['AskingLimits', 36, '2']], bio: 'After how many answers in a row that did not come {an AI model} is said to have stopped answering.' },
+    { handle: 'DaysMissedAnswersCount', name: 'Days Missed Answers Count', cover: 'far fa-hashtag', under: [['AskingLimits', 37, '30']], bio: 'How far back is looked for answers that did not come.' },
+    { handle: 'HoursBeforeALoopAsksAgain', name: 'Hours Before {a Loop} Asks Again', cover: 'far fa-hashtag', under: [['LoopLimits', 12, '24']], bio: 'How long {a loop} leaves out {an AI model} that has stopped answering before it asks it again.' },
     // The numbers Mench decides by (numbers.js), each with how much it is
     { handle: 'NumbersThatDecide', name: 'Numbers That Decide', cover: 'far fa-sliders', under: [['MENCHPlatform', 43], ['ContextEnds', 30, '2']],
       bio: 'How often, how many, how long and how large: every number {Mench} decides by, in one of the lists here. Each is {an entity}, and how much it is, is the number on it. Change it there and the whole site follows a moment later. One that is taken away, or no longer a number, goes on as it last was, and {Test Cases} says so.' },
@@ -527,12 +532,16 @@ module.exports = {
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'PMSAssistant', was: 'An AI model that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is an intent of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.',
-      now: 'One of your {Custom Agents}, answering what people write to a number of a messaging {connection}. It is told what it is for, its {skills}, and what the {space} of that {connection} says to everyone, and who is writing when their number is theirs on {Mench}. Your own AI key answers. Each answer is {an intent} of the thread, written by the {AI model} that gave it, with what it took. You switch it on and off for each number.' },
-    // an agent answers on WhatsApp: its name, its skills and what the space says of itself, in place of a text box
-    { intent: 'AnswerOnWhatsApp', by: '', was: 'What {{company}} says you are there for, and what you may answer:\n{{about}}',
-      now: '{{if agent}}You go by the name {{agent}}. {{end}}What you are there for:\n{{about}}\n\n{{if skills}}\nHow you answer and what you know. Where one says when it applies, it counts then, and what it says is true:\n{{each skills}}\n- {{words}}\n{{end}}\n{{end}}\n\n{{if space}}\nWhat {{company}} says of itself to everyone:\n{{each space}}\n- {{if when}}{{when}}: {{end}}{{words}}\n{{end}}\n{{end}}\n\nA name that begins with @ or # is a name inside {Mench}: say what it stands for in plain words, and never write the sign.' },
-    { intent: 'AnswerOnWhatsApp', by: '', was: '{{each turns}}\n', now: '{{each turns}}\n{{if gap}}\n({{gap}} messages between are left out here.)\n{{end}}\n' },
+    // what to do when an answer did not come, said with why it did not
+    { handle: 'AIAnswerTroublesOutOfCredit', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'The account behind the key has no credit left, or has reached its spending limit. Add credit or raise the limit where the key was made, and it answers again.' },
+    { handle: 'AIAnswerTroublesTakingNoMoreRequests', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'Its maker takes only so many requests from one key at a time. Ask again in a minute. If it happens often, raise the limit where the key was made.' },
+    { handle: 'AIAnswerTroublesItsKeyWasRefused', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'Its maker does not take the key any more. Make a new key there and enter it on the {connection}.' },
+    { handle: 'AIAnswerTroublesAnEmptyAnswer', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'What it sent had nothing in it. Ask again, or choose another {model} for the {connection}.' },
+    { handle: 'AIAnswerTroublesItsBatchDidNotComeBack', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'Its maker never sent the {batch} back. Ask again.' },
+    { handle: 'AIAnswerTroublesAnError', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'Its maker could not be reached, or its service failed. Nothing is wrong on your side: ask again later.' },
+    { handle: 'AIAnswerTroublesTheServerRestartedBeforeItAnswered', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'The {site} was brought up to date while it answered. Ask again.' },
+    { handle: 'AIAnswerTroublesTheServerRestartedBeforeItAnsweredItIsB', was: 'A state in “Why an answer did not come”, a menu of the site.', now: 'The {site} was brought up to date while it answered. There is nothing for you to do.' },
+    { handle: 'AIAnswerTroublesOffersItNoMore', was: "Why an AI did not answer: the model it answers with was taken off its maker's list. Choose another model for the connection, and ask again.", now: 'Choose another {model} for the {connection}, and ask again.' },
     { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
     { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
     { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },

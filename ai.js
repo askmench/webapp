@@ -33,6 +33,7 @@ const { BORN, idsOf } = require('./born');                      // entities this
 const stream = require('./stream');                            // an answer read while its maker writes it
 const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
 const webpages = require('./webpages');                        // the pages of the web an answer cites, each an entity it references
+const misses = require('./misses');                            // which AI models have stopped answering a member
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
 const retirement = require('./apps/3895802.retired');      // the models their makers shut down, and who answers in their place
 const standard = require('./answer');                      // what an answer is made of: the one standard for every model
@@ -731,6 +732,7 @@ function ownAddress(who) {
      `restart`    it is not asked again.
    These two rules need no ledger, so they stand here, where a test reads them (ai.again.test.js). */
 const CUT = { again: 'again', loop: 'againloop', over: 'restart' };      // one not taken up soon (ALLOWS.again) is not asked again: its writer has moved on
+const STOPPED = 'stopped';      // what stands at a loop for a model it left out because that has stopped answering (misses.js)
 // Which of the three one answer under way gets. a: { me, intent, once, plain } as answer() keeps it; rerun: the intents of the
 // loops whose run this stop cut off.
 //   An answer of its own to an intent is asked again, once. The orders of a ranking, the parts of a team, the steps of a
@@ -818,7 +820,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         WHERE k.entity_in = ANY($3::bigint[]) AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND c.time >= now() - interval '30 days' GROUP BY 1`, [me.id, PAYS, ids, usd ? usd.id : 0])) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
     return out;
   }
-  const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop]);      // what held an answer back that is no trouble: its member's own limit or rule, or a restart after which it is asked again
+  const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop, STOPPED, 'trial', 'lent']);      // what held an answer back that is no trouble: its member's own limit or rule, a restart after which it is asked again, a loop that leaves out what has stopped answering; and what is no answer: a trial, what another's key paid
   /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
      after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
@@ -828,7 +830,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       JOIN mench.chains a ON a.id = k.intent_in JOIN mench.chains n ON n.id = r.intent_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL`, [from.id, PAYS, REPLY]);
     const type = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
     const missed = type ? await q(`SELECT l.value FROM mench.links l WHERE l.id >= $1 AND l.type = $2`, [from.id, type]) : [];
-    return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: String(r.value || '').split(' ').pop() })).filter(m => !RULES.has(m.kind)) };
+    return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: harness.stopRead(r.value).why })).filter(m => !RULES.has(m.kind)) };
   }
   // Guardrails (guard.js): what a member set in their @AIGuardrails profile, and the masks of one answer. Read before
   // anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
@@ -843,7 +845,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const said = took && took.used ? { input: took.used.input, output: took.used.output, cost: took.cost } : null, lent = !!said && !!payer && payer !== me.id;
     for (const [who, value] of [[me.id, harness.stopSays(model, kind, lent ? null : said)], ...(lent ? [[payer, harness.stopSays(model, 'lent', said)]] : [])])
       await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_out => $6, p_num => $7, p_value => $8)`, [site.id, me.id, type, who, intentId ? null : appId, intentId || null, appId, value]);
-    if (said) for (const id of [me.id, payer]) { paid.delete(id); eachPaid.delete(id); } } catch (e) { log('[ai] what stopped an answer to intent ' + intentId + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
+    stopMemo.delete(me.id); if (said) for (const id of [me.id, payer]) { paid.delete(id); eachPaid.delete(id); } } catch (e) { log('[ai] what stopped an answer to intent ' + intentId + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
   // Is this a model its maker offers no more? Asked only where it answered that it knows no such model: its list of models costs
   // nothing. { instead } says the same model as it is offered now, where a free or cheaper form of it is what ended
   const withdrawn = async (app, key, model, got) => { if (!got || got.how !== 'status 404' || !app.service.models) return null;
@@ -1033,13 +1035,13 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   async function connections(run, me) {
     const a = await at(), all = (await apps()).filter(x => x.service);
     if (!me || !a.pmsconnections || !a.aiapikey || !all.length) return [];
-    const rows = await run(`SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, p.entity_in AS app, p.value AS model, k.value AS key, (SELECT bc.time FROM mench.chains bc WHERE bc.id = c.id) AS since
+    const rows = await run(`SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, p.entity_in AS app, p.value AS model, k.value AS key, k.id AS keyed, (SELECT bc.time FROM mench.chains bc WHERE bc.id = c.id) AS since
       FROM mench.links l JOIN mench.entities c ON c.id = l.entity_out AND c.creator = $3
         JOIN mench.links p ON p.entity_out = c.id AND p.entity_in = ANY($4::bigint[]) AND p.type = $2 AND p.intent_in IS NULL AND p.intent_out IS NULL
         JOIN mench.links k ON k.entity_out = c.id AND k.entity_in = $5 AND k.type = $2 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> ''
       WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY c.id DESC, k.id DESC`, [a.pmsconnections, INCLUDE, me.id, all.map(x => x.id), a.aiapikey]);
     const seen = new Set(), out = [];
-    for (const r of rows) { if (seen.has(N(r.app))) continue; seen.add(N(r.app)); out.push({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, app: N(r.app), key: String(r.key), model: String(r.model || ''), since: r.since }); }
+    for (const r of rows) { if (seen.has(N(r.app))) continue; seen.add(N(r.app)); out.push({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, app: N(r.app), key: String(r.key), keyed: N(r.keyed), model: String(r.model || ''), since: r.since }); }
     return out;
   }
   // The member's key and model for an app, from their connection to it: { key, model, conn, handle, name }. Null when they have none.
@@ -1128,6 +1130,23 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     usedMemo.set(me.id, { at: Date.now(), v });
     return v;
   }
+  // Which AI models have stopped answering this member (misses.js), kept half a minute and read anew once one answers or does not
+  const stopMemo = new Map();
+  function stoppedFor(me) {
+    if (!me || !me.id) return Promise.resolve([]);
+    const had = stopMemo.get(me.id); if (had && Date.now() - had.at < 30000) return had.v;
+    const v = (async () => {
+      const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
+      const rows = (await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NULL AND c.time > now() - make_interval(days => $3) ORDER BY l.id DESC LIMIT 400`, [type, me.id, misses.DAYS]))
+        .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
+      const from = misses.since(rows); if (!from) return [];
+      const wrote = new Map((await q(`SELECT a.creator, max(a.id) AS id FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND k.intent_in > $3 GROUP BY 1`, [me.id, ASKS, from])).map(r => [N(r.creator), N(r.id)]));
+      const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
+      return misses.stopped(rows, came, new Map((await connections(q, me)).map(c => [c.app, c.keyed])));
+    })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return []; });
+    if (stopMemo.size > 5000) stopMemo.clear();
+    stopMemo.set(me.id, { at: Date.now(), v }); return v;
+  }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
     const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, dflt: app.dflt || undefined, batch: app.batch || undefined, team: app.team || undefined, flow: app.flow || undefined, sandbox: app.sandbox || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
@@ -1144,7 +1163,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       // the connection as its member sees it: its entity, since when, when the app last answered them. Never its key
       out.connection = { handle: c.handle, name: c.name, cover: c.cover, since: c.since, used: used || undefined };      // when the app last answered them: their one connection to it
     } }
-    const l = last.get(me.id + ':' + app.id); if (l) out.last = l;
+    const k = me.id + ':' + app.id, stop = out.connected ? misses.among(await stoppedFor(me), app.id, out.model) : null;
+    if (stop && !last.has(k)) last.set(k, { ok: false, at: stop.at, error: Sx('SayDidNotAnswerTheLastTimesItWasAsked0z1m', "{} did not answer the last {} times it was asked", app.service.who, stop.times), told: stop.why, ...(['credit', 'busy', 'key'].includes(stop.why) ? { trouble: stop.why } : {}) });      // what this server has not seen itself, as the ledger has it (told: which kind of trouble, whose entity says what to do)
+    const l = last.get(k); if (l) out.last = l;
     if (l && !l.ok && l.trouble && out.connected) again(me, app, out.model).catch(() => {});
     return out;
   }
@@ -1168,8 +1189,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     let r = null;
     try { r = l.trouble === 'key' && app.service.models ? await app.service.models(h.key) : await tryIt(null, me, app, h.key, model || h.model); } catch (e) { r = null; }
     if (last.get(k) !== l) return;                            // an answer came in meanwhile: it says how the key is
-    if (r && !r.error && (r.models || String(r.text || '').trim())) { last.set(k, { ok: true, at: Date.now(), again: true }); log('[ai] @' + app.handle + ' answers member ' + me.id + ' again: its ' + l.trouble + ' refusal is cleared'); return; }
-    if (r && r.error) { l.error = r.error; if (r.trouble) l.trouble = r.trouble; else delete l.trouble; }
+    if (r && !r.error && (r.models || String(r.text || '').trim())) { last.set(k, { ok: true, at: Date.now(), again: true });
+      if (!r.used && misses.among(await stoppedFor(me), app.id, model || h.model)) await failedAt(home(), me, 0, app.id, model || h.model, 'trial');      // (one that took something is noted already: tryIt)
+      log('[ai] @' + app.handle + ' answers member ' + me.id + ' again: its ' + l.trouble + ' refusal is cleared'); return; }
+    if (r && r.error) { l.error = r.error; delete l.told; if (r.trouble) l.trouble = r.trouble; else delete l.trouble; }
   }
   async function stateOf(me, entityId) { const app = (await apps()).find(a => a.id === N(entityId)); return app ? state(me, app) : null; }
   const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say(Sx('SayThatIsNotOneOfTheAIModels3n4r', "That is not one of the {AI models}")); return app; };
@@ -1233,7 +1256,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (model !== had.model) await modelLink(run, site, me.id, app.id, had.id, model);
       return { id: had.id, handle: had.handle };
     });
-    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
+    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id); stopMemo.delete(me.id);
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (entity ' + made.id + ')') + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
       features: firstEver ? await features.offered().catch(() => []) : undefined,
@@ -1270,7 +1293,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const app = await appFor(body.app), a = await at(), h = await held(q, me, app.id);
     if (!h) return { ok: true, app: app.handle, connected: false };
     await write(async run => { for (const from of [a.pmsconnections, app.id, a.aiapikey]) for (const r of await live(run, from, h.conn)) await add(run, site, me.id, VOID, { voids: N(r.id) }); });
-    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
+    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id); stopMemo.delete(me.id);
     log('[ai] member ' + me.id + ' removed their connection to @' + app.handle + ', @' + h.handle);
     return { ok: true, app: app.handle, connected: false, connection: h.handle };
   }
@@ -2357,6 +2380,20 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         if (!opts.again) log('[ai] @' + auto.handle + ' chose ' + r.pick.name + ' for #' + p.hashtag + ' (' + r.policy + ', ' + s.w.weight + ', ' + r.within + ' of ' + r.among + '), asked by member ' + me.id);
       }
     }
+    // A loop leaves out what has stopped answering its writer (misses.js) until a day has passed, so nothing is asked in vain at every run. Where another may answer in
+    // its place, that one is asked at once. What was left out is noted at the loop once, for as long as it lasts, and the run says so
+    if (me.viaLoop && !opts.again) for (const r of ready.slice()) {
+      const x = r.h.shared ? null : misses.among(await stoppedFor(me), r.app.id, r.h.model); if (misses.dueAgain(x)) continue;
+      const i = ready.indexOf(r), s0 = set.fallback && r.direct ? await shape() : null;
+      const to = s0 ? route.choose((await candidates(me, f, new Set(ready.map(y => y.app.id)), shared)).filter(c => !c.stopped), { policy: r.policy || set.policy, weight: s0.w.weight, need: s0.need, est: s0.est, cap: set.answer }) : null;
+      if (to && to.pick) ready[i] = { app: to.pick.the, h: to.pick.h, direct: true, via: { ...(r.via || {}), fell: { from: await titleOf(r.app, r.h.model), trouble: x.why } } };
+      else {
+        ready.splice(i, 1); unasked.push({ handle: r.app.handle, stopped: true, why: Sx('SayNotAskedItDidNotAnswerTheLastTimes6ztf', "not asked: it did not answer the last {} times", x.times) });
+        const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
+        if (!(await q(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_out = $3 AND num = $4 AND id > $5 AND value LIKE $6 LIMIT 1`, [type, me.id, p.id, r.app.id, x.last, '% ' + STOPPED])).length) await failedAt(site, me, p.id, r.app.id, r.h.model, STOPPED);
+      }
+      log('[ai] the loop #' + p.hashtag + ' of member ' + me.id + ' leaves out @' + r.app.handle + ', which did not answer the last ' + x.times + ' times (' + x.why + ')' + (to && to.pick ? ': @' + to.pick.the.handle + ' answers in its place' : ''));
+    }
     if (!ready.length && !makers.length) return out0([]);
     // @Batch: an intent that can wait is sent to the batch service of each maker that has one, for less, and answered when the
     // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIBatchForLoops: where the member
@@ -2881,7 +2918,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const all = await apps(), by = await ratings(), out = [], boxed = await sandboxOf();
     const conns = shared && shared.size ? [...shared.values(), ...(await connections(q, me)).filter(c => !shared.has(c.app))] : await connections(q, me);
     // the limits the member set on one app or one model (AI Settings): one past its limit is not among those chosen from. A key shared with them answers under its space's budgets
-    const lim = await limitsOf(me), each = lim.apps.size || lim.models.size ? await paidEach(me, f) : null, past = (map, spent, id) => !!(each && id && map.get(id) && (spent.get(id) || 0) >= map.get(id));
+    const stops = await stoppedFor(me), lim = await limitsOf(me), each = lim.apps.size || lim.models.size ? await paidEach(me, f) : null, past = (map, spent, id) => !!(each && id && map.get(id) && (spent.get(id) || 0) >= map.get(id));
     if (ask) await Promise.all(conns.map(c => { const app = all.find(a => a.id === c.app); return app && app.service && !skip.has(app.id) ? offered(me, app, c.key) : null; }));      // every maker at once: one after the other, a first question waited for the sum of them
     for (const c of conns) {
       const app = all.find(a => a.id === c.app);
@@ -2893,10 +2930,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       // a key whose models the ledger does not list answers with the one its member chose; a service the ledger does not mirror offers that one beside the versions that have answered
       if (c.model && !vs.some(v => v.model === c.model) && (!vs.length || app.service.open)) vs.push({ id: 0, handle: '', name: c.model, model: c.model });
       for (const v of vs) if (c.shared || !past(lim.models, each ? each.models : null, N(v.id)))
-        out.push({ id: app.id + ':' + v.model, app: app.id, the: app, h: { key: c.key, model: v.model, conn: c.id, ...(c.shared ? { shared: c.shared } : {}) }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
+        out.push({ id: app.id + ':' + v.model, app: app.id, the: app, stopped: !c.shared && !!misses.among(stops, app.id, v.model), h: { key: c.key, model: v.model, conn: c.id, ...(c.shared ? { shared: c.shared } : {}) }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
           score: v.handle && by.has(v.handle.toLowerCase()) ? by.get(v.handle.toLowerCase()) : app.service.open ? await sameModel(all, by, v.model) : null, video: !!app.service.video, draws: !!app.service.draws, films: !!app.service.films, web: !!app.service.web, code: !!app.service.code && boxed.has(app.id) });
     }
-    return out;
+    return out.some(x => !x.stopped) ? out.filter(x => !x.stopped) : out;      // one that has stopped answering is chosen only where there is no other (misses.js)
   }
   // What the rules are told of an intent: its words as they read, what it and its tree show, the tree it starts, the thread
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
@@ -3485,7 +3522,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       Promise.resolve(titleOf(app, h.model)).then(who => answered(site, me, { answer: done.hashtag, title: String(plan.title || '').slice(0, 200), by: who })).catch(e => log('[ai] member ' + me.id + ' was not emailed of an answer: ' + String(e && e.message).slice(0, 160)));
     if (proposes.length) await through.keep(by, done);
     if (rankList) done.things = rankList.things;            // the list of a ranking hands its things to the run (rankRun)
-    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), intent: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
+    stopMemo.delete(me.id); last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), intent: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
       pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea intents' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + (tree.intents ? ', shown the ' + tree.intents + ' intents of its tree' : '') + ', asked by member ' + me.id);
     return done;
@@ -3546,7 +3583,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base) }); }      // a limited reply is named at random, as a limited intent is: its hashtag tells nothing of its words
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
-    last.set(k, { ok: true, at: Date.now(), intent: done.hashtag, ideas: 0, shaped: true, pictures: kind === 'image' ? 1 : undefined, videos: kind === 'video' ? 1 : undefined });
+    stopMemo.delete(me.id); last.set(k, { ok: true, at: Date.now(), intent: done.hashtag, ideas: 0, shaped: true, pictures: kind === 'image' ? 1 : undefined, videos: kind === 'video' ? 1 : undefined });
     log('[ai] @' + by.handle + ' made a ' + what + ' for #' + p.hashtag + ' as #' + done.hashtag + (limited ? ', keeping its ' + keep.length + ' limits' : '') + ', asked by member ' + me.id);
     return done;
   }
@@ -4100,6 +4137,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
+    stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
     whoHears, standingAt, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;

@@ -52,6 +52,7 @@ function outcome(run) {
   const asked = run.asked || [], synced = run.synced || [], scouted = run.scouted || null, found = [], trouble = [], open = [];
   if (asked.length) found.push(askedSaid(asked));
   if (run.why) trouble.push(String(run.why));
+  for (const h of asked.held || []) if (h.stopped) trouble.push('@' + h.handle + ' ' + h.why);      // a model that has stopped answering is left out (ai.js, wakeApps)
   for (const s of synced) {
     const sent = !N(s.sent) ? '' : N(s.sent) === 1 ? Sx('Say1ChangeSent4qmb', "1 change sent") : Sx('SayChangesSent4j5h', "{} changes sent", N(s.sent));
     if (!s.started) { if (sent) found.push('@' + s.handle + ': ' + sent); trouble.push(s.said || Sx('SayWasNotUpdated2q04', "{} was not updated", '@' + s.handle)); continue; }
@@ -74,7 +75,7 @@ function outcome(run) {
   for (const m of run.more || []) { found.push(...(m.found || [])); trouble.push(...(m.trouble || [])); }      // what a run did beyond its answers and connections (live ratings: server.js liveRatingsRun)
   // what the run itself sent or changed beyond its answers (an email to the intent's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
   found.push(...(run.did || [])); trouble.push(...(run.undone || []));
-  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh4kuh', "nobody was asked: one of its writer's own rules keeps this {intent} from every {AI model}")
+  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length && !(asked.held || []).some(h => h.stopped)) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh4kuh', "nobody was asked: one of its writer's own rules keeps this {intent} from every {AI model}")
     : Sx('SayNobodyWasAskedNoAIModelThisIntentReferencesI9apf', "nobody was asked: no {AI model} this {intent} references is connected with its writer's key, and it names no {connection} of its writer"));
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
   if (open.length) return { state: 'open', found, trouble, value: cut([...found, updating(open.join(' '))].join('; ')) };

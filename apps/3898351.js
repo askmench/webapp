@@ -24,6 +24,7 @@
 //                                        platform's payments name no invoice of PayPal's, and are not told
 //   a follow                             a Follow link to them
 //   a model offered no more              an AI they connected could not answer because its maker withdrew the model it answers with (@FailedAnswer)
+//   a model that has stopped answering   the last two answers they asked of it did not come (misses.js): told by the one that made it two, for as long as it lasts
 // Each is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are
 // written again under a new number, and nobody is told of them twice.
 // When the member opens @Notifications, a View Entity link to it is written (hidden, from them): what came after the newest
@@ -35,7 +36,7 @@ const spaces = require('../spaces');      // which spaces a member is placed in
 const ledgerOrder = require('../ledgerorder');
 const { CHOICE, ANSWERS } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 const SHOWS = require('../numbers')({ most: 'NotificationsAtOnce' });
-module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], ruleFrom = 0 }) => {
+module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], stops = async (/** @type {any} */ _me) => /** @type {any[]} */ ([]), ruleFrom = 0 }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), ENTITY_INCLUDE, ENTITY_NOTIFY], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`;      // the references that put an entity on an intent, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
@@ -141,7 +142,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT gn.id, 'gone', gn.by, NULL, NULL, NULL, NULL, NULL, gn.model FROM gone gn
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.intent ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a space: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiIntents(), await printId(), untaken, [...every.keys()], due || null, await born.idOf(q, 'FailedAnswer') || null]), since);
+    const halted = (await stops(me)).filter(x => x.why !== 'gone' && x.first > since).map(x => ({ id: x.first, kind: 'stopped', by: x.app, n: x.times, said: x.why, name: x.name }));
+    return [...halted, ...await firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiIntents(), await printId(), untaken, [...every.keys()], due || null, await born.idOf(q, 'FailedAnswer') || null]), since)].sort((a, b) => N(b.id) - N(a.id));
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of an intent's references), and a merge writes every link of the one it takes in: both told
@@ -188,7 +190,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       items: all.map(r => ({ id: String(r.id), kind: r.kind, at: time.get(String(r.id)) || null, by: people.get(N(r.by)) || null, intent: r.intent ? card(r.intent) : null, yours: r.mine ? card(r.mine) : null,
         chat: r.kind === 'message' ? (r.who || []).map(N).filter(x => x !== me.id).map(x => (people.get(x) || {}).handle).filter(Boolean).sort((a, b) => a.localeCompare(b)).join('+') : undefined,
         state: r.kind === 'closed' ? (s => (s ? s.name || s.handle : ''))(people.get(N(r.ws))) : undefined,      // what their task was set to, by the name the state has today
-        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined, sum: r.kind === 'paid' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the space
+        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : r.kind === 'stopped' ? r.name : undefined, why: r.kind === 'stopped' ? r.said : undefined, times: r.kind === 'stopped' ? r.n : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined, sum: r.kind === 'paid' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the space
         ws: r.kind === 'available' || r.kind === 'placed' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
         more: (r.kind === 'available' ? N(r.n) - 1 : r.more) || undefined, fresh: N(r.id) > seen })),
       unread: all.filter(r => N(r.id) > seen).length };

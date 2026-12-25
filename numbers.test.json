@@ -467,5 +467,8 @@
  "NamesFoundAtOnce": 30,
  "RowsAtAGlance": 8,
  "ImportedRecordsOnAPage": 30,
- "ImportedTextsOnAPage": 15
+ "ImportedTextsOnAPage": 15,
+ "MissedAnswersInARow": 2,
+ "DaysMissedAnswersCount": 30,
+ "HoursBeforeALoopAsksAgain": 24
 }
