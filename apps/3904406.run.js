@@ -9,7 +9,7 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
 const Sx = require('../say');
 
 module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  claims, core, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
+  claims, core, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
   pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
@@ -177,17 +177,10 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     // ones
     if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.intent)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
-    // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each space its writer runs
-    // (apps/7687070.js)
-    if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.intent) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
-      catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")] }]; }
-    // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS,
-    // with a task for each (apps/7703989.js)
-    if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.intent)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
-      catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")] }]; }
-    // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating
-    if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.intent)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
-      catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")] }]; }
+    // and what else a loop does by itself, by the entities its intent references
+    const refs = run.why ? [] : await loopRefs(loop.intent).catch(() => []), at = refs.length ? await born.idsOf(q, WORKS.map(w => w[0])).catch(() => ({})) : {};
+    for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs)]; }
+      catch (e) { console.error('[loops] #' + loop.hashtag + ' did not do the work of @' + handle + ': ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [e instanceof pub.Say ? e.message : undone()] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
     const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
       + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
@@ -200,6 +193,20 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     console.log(says(o));
     await settle();                                              // all of them may have ended while the view was being written
     return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
+  }
+  // What a loop does by itself where its intent references one of these: [the entity, by its birth, what is done, what is said where it could not be]. Each
+  // gives back { found, trouble }
+  const WORKS = [
+    ['PayrollNextPeriod', (site, me, loop, refs) => payroll.loopRun(site, me, loop, refs), () => Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")],      // the period that has begun, for each space its writer runs (apps/7687070.js)
+    ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
+    ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
+    ['NewEmoji', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")]
+  ];
+  // Unicode's list of today, and what is new in it (emoji.js)
+  async function newEmojiRun(site, me) {
+    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayNewEmojisAreAddedByMembersWhoHoldTheSuperpow85lp', "new emojis are added by {members} who hold the {superpower} of {Ideation}"));
+    const added = await emoji.look({ site, creator: me.id }), names = added.slice(0, 12).map(e => e.emoji + ' ' + e.name).join(', ') + (added.length > 12 ? ' …' : '');
+    return { trouble: [], found: !added.length ? [] : [added.length === 1 ? Sx('Say1NewEmojiAdded0pum', "1 new emoji added: {}", names) : Sx('SayNewEmojisAdded630k', "{} new emojis added: {}", added.length, names)] };
   }
   // Live ratings (apps/3900252.livepages.js): the live page of every listing Genie is on for, on every channel it has a page
   // address for, opened one at a time for each site (two seconds between two pages of one site, the sites side by side), and what

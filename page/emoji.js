@@ -7,12 +7,26 @@
     EMO.recent = (ME.kept && ME.kept.emoji) || [];
     try { const was = JSON.parse(localStorage.getItem('mench.emoji') || 'null'); localStorage.removeItem('mench.emoji'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
   }
+  // Every emoji is an entity on the ledger, under its group (emoji.js). One of an edition newer than this device has no picture here, only an empty
+  // box, or the parts it is made of side by side: it is left out until the device is brought up to date
+  const emoDrawn = () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }).getContext('2d', { willReadFrequently: true }); c.font = '18px sans-serif'; c.textBaseline = 'top'; c.fillStyle = '#f0f';
+    const wide = c.measureText('\u{1F600}').width * 1.5;
+    return e => { if (!(Number(e[3]) >= 15)) return true; if (c.measureText(e[0]).width > wide) return false;
+      c.clearRect(0, 0, 24, 24); c.fillText(e[0], 0, 2); const px = c.getImageData(0, 0, 24, 24).data;
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 100 && px[i + 1] > 40) return true;      // a picture has colors of its own, where a box is written in the color asked for, which has no green in it
+      return false; };
+  };
+  async function emoLoad() {
+    if (!EMO.data) { const all = await (await fetch('/emoji.json')).json(), drawn = emoDrawn(); if (all.length) EMO.data = all.map(g => ({ g: g.g, e: g.e.filter(drawn) })); }
+    if (!EMO.data) throw new Error('no emoji yet');
+  }
   async function emojiOpen(btn) {
     const box = $('emo'); if (!box) return;
     if (!box.hidden) { box.hidden = true; return; }
     if ($('gif')) $('gif').hidden = true;                    // one menu at a time
     box.hidden = false; emoRead();
-    if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
+    if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { await emoLoad(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
     // (it is opened from the plus menu of the writing window, which closes as it does: so it carries its own way to close)
     box.innerHTML = '<div class="emohead"><input class="field" id="emoq" type="search" placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off">'
       + '<button type="button" class="ins" data-emojix aria-label="' + Hx('SayClose', "Close") + '" title="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
@@ -36,19 +50,20 @@
     for (const h of list.querySelectorAll('h4[id^="emog"]')) if (h.offsetTop - list.offsetTop <= list.scrollTop + 8) on = h.id.slice(4); else break;
     if (bar.dataset.on !== on) emoTabs(on);
   }
-  const emoBtn = e => '<button type="button" data-e="' + esc(e[0]) + '" title="' + esc(e[1]) + '" aria-label="' + esc(e[1]) + '">' + e[0] + '</button>';
+  const emoSays = (e, words) => { const hay = (e[1] + ' ' + e[2]).toLowerCase(); return words.every(w => hay.includes(w)); };
+  const emoBtn = e => '<button type="button" data-e="' + esc(e[0]) + '" title="' + esc(e[1]) + '" aria-label="' + esc(e[1]) + '">' + esc(e[0]) + '</button>';
   function emojiList(query) {
     const list = $('emolist'); if (!list || !EMO.data) return;
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (words.length) {
-      const hits = []; for (const g of EMO.data) for (const e of g.e) { const hay = e[1] + ' ' + e[2]; if (words.every(w => hay.includes(w))) hits.push(e); }
+      const hits = []; for (const g of EMO.data) for (const e of g.e) { if (emoSays(e, words)) hits.push(e); }
       list.innerHTML = hits.length ? '<div class="emogrid">' + hits.slice(0, 400).map(emoBtn).join('') + '</div>' : '<p class="dim">' + Hx('SayNoEmojiIsCalledThat066a', "No emoji is called that.") + '</p>';
       return;
     }
     const byChar = new Map(); for (const g of EMO.data) for (const e of g.e) byChar.set(e[0], e);
     const recent = EMO.recent.map(c => byChar.get(c)).filter(Boolean);
     list.innerHTML = (recent.length ? '<h4 id="emogr">' + Hx('SayRecentlyUsed', "Recently used") + '</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
-      + EMO.data.map((g, i) => '<h4 id="emog' + i + '">' + esc(g.g) + '</h4><div class="emogrid">' + g.e.map(emoBtn).join('') + '</div>').join('');
+      + EMO.data.map((g, i) => '<h4 id="emog' + i + '">' + esc(emoGroup(g.g).name) + '</h4><div class="emogrid">' + g.e.map(emoBtn).join('') + '</div>').join('');
   }
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-emoji]'), pick = e.target.closest('#emo [data-e]'), tab = e.target.closest('[data-emog]');

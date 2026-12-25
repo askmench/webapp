@@ -20,7 +20,7 @@
   function coverSet(input, value, say, auto = false) { if (!auto) { delete input.dataset.auto; input.dataset.mine = '1'; } input.value = value; coverShow(input); const set = document.querySelector('.cvset[data-for="' + input.id + '"]'); if (set && say) set.querySelector('.cvsay').innerHTML = say; }
   function cvEmoList(box, query) {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean), hits = [];
-    for (const g of EMO.data) for (const e of g.e) { if (!words.length || words.every(w => (e[1] + ' ' + e[2]).includes(w))) hits.push(e); if (hits.length >= 240) break; }
+    for (const g of EMO.data) for (const e of g.e) { if (emoSays(e, words)) hits.push(e); if (hits.length >= 240) break; }
     box.querySelector('.cvgrid').innerHTML = hits.length ? hits.map(emoBtn).join('') : '<p class="dim">' + Hx('SayNoEmojiIsCalledThat066a', "No emoji is called that.") + '</p>';
   }
   document.addEventListener('click', async e => {
@@ -33,7 +33,7 @@
     if (b.dataset.cv === 'emoji') {
       if (!emo.hidden) { emo.hidden = true; return b.setAttribute('aria-expanded', 'false'); }
       emo.hidden = false; b.setAttribute('aria-expanded', 'true');
-      if (!EMO.data) { emo.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (err) { emo.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
+      if (!EMO.data) { emo.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { await emoLoad(); } catch (err) { emo.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
       emo.innerHTML = '<input class="field" type="search" data-cvq placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off"><div class="emogrid cvgrid"></div>';
       cvEmoList(emo, ''); emo.querySelector('[data-cvq]').focus();
     } else if (b.dataset.cv === 'icon') {
@@ -81,10 +81,10 @@
   async function pictureFor(name) {
     const words = nameWords(name), keep = words.filter(w => !STOP.has(w)), use = keep.length ? keep : words;
     if (!use.length) return '';
-    if (!EMO.data) { try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { EMO.data = null; } }
+    await emoLoad().catch(() => {});
     let best = null, score = 0;
     if (EMO.data) for (const g of EMO.data) { if (/flags|symbols/i.test(g.g)) continue;
-      for (const e of g.e) { if (/skin tone/.test(e[1])) continue;
+      for (const e of g.e) {
         const nm = e[1].toLowerCase().split(/[^a-z0-9]+/), kw = e[2].toLowerCase().split(/\s+/); let sc = 0;
         use.forEach((w, i) => { const lead = i === 0 ? 1.2 : 1; if (nm.includes(w)) sc += 4 * lead; else if (kw.includes(w)) sc += 2.5 * lead; else if (w.length > 3 && (nm.some(x => x.startsWith(w) || w.startsWith(x) && x.length > 3))) sc += 1.5 * lead; });
         if (/smileys/i.test(g.g) && !use.some(w => nm.includes(w))) sc *= 0.5;      // a face or a heart that only lists the word among many: a weak match

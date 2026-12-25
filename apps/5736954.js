@@ -6,8 +6,8 @@ const born = require('../born'), pub = require('../publish');
 module.exports = ({ IS_FILE, ownWords, q }) => {
   async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {      // only: 'entities' or 'intents'; noFiles: a file a member sent is an entity too, and Drive counts it among the files
     const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60);
-    // the texts of the site are entities too, written in their writer's name by the server's own start: they are nobody's making, and are left out
-    const words = Number(await born.idOf(q, 'Words').catch(() => 0)) || 0, own = a => `${a}.creator = $1 AND ${a}.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links w JOIN mench.links ww ON ww.entity_out = w.entity_in AND ww.entity_in = ${words} AND ww.type = ${pub.INCLUDE} AND ww.intent_in IS NULL AND ww.intent_out IS NULL
+    // the texts of the site are entities too, and so is every emoji, written in their writer's name by the server itself: they are nobody's making, and are left out
+    const apart = Object.values(await born.idsOf(q, ['Words', 'EmojiGroups']).catch(() => ({}))).map(Number), own = a => `${a}.creator = $1 AND ${a}.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links w JOIN mench.links ww ON ww.entity_out = w.entity_in AND ww.entity_in = ANY('{${apart.join(',')}}'::bigint[]) AND ww.type = ${pub.INCLUDE} AND ww.intent_in IS NULL AND ww.intent_out IS NULL
       WHERE w.entity_out = ${a}.id AND w.type = ${pub.INCLUDE} AND w.intent_in IS NULL AND w.intent_out IS NULL)` + (noFiles ? ` AND NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}` : '');
     const [c] = await q(`SELECT (SELECT count(*) FROM mench.entities u WHERE ${own('u')}) AS entities, (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents`, [me.id]);
     const rows = await q(`SELECT x.*, (SELECT time FROM mench.chains c WHERE c.id = x.id) AS at FROM (

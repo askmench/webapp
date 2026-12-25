@@ -92,6 +92,7 @@ function slow(sql, ms, waited = 0) {
 // being made of the ledger's entities (kept.made: the menus, the words, the apps) is kept; anything else is asked afresh.
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, log: line => console.log('[memory] ' + line) })), { made } = memory;
 const q = (sql, args = []) => kept.here(sql) ? kept(sql, args) : kept.once(sql, args);
+const emoji = require('./emoji')({ q, pool });      // every emoji, an entity under its group
 // Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
 // one server's at a time). Each is a lock held on one connection this server keeps for that alone, so no page waits for
 // it, and every claim is free the moment the server stops: that is how a run its server left unfinished is known.
@@ -784,18 +785,19 @@ async function pathOf(key) {
 // in. They are written once, at the start, from the calls found in the sources. The page is then told only what has
 // changed: the texts whose entity says something else today. The server's own texts (say.js) are told the same, whenever
 // the ledger moves.
-const SAYS = { want: null, keys: [], said: null, ids: new Map(), under: [] };
+const SAYS = { want: null, keys: [], said: null, ids: new Map(), under: [], emoji: [] };
 // The entities of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
-const quietEntities = (alias, typed, admin = false, mine = 0) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
-  : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.entity_out = ${alias}.id AND wl.entity_in IN (${SAYS.under.join(',')}))`)
+// The same for every emoji (emoji.js), which is chosen where one is written: a search for a house is not for five pictures of one
+const quietEntities = (alias, typed, admin = false, mine = 0) => (lists => !lists.length ? '' : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.entity_out = ${alias}.id AND wl.entity_in IN (${lists.join(',')}))`)(
+    [...(/^@?\s*(say|words)/i.test(String(typed || '').trim()) ? [] : SAYS.under), ...(/^@?\s*emoji/i.test(String(typed || '').trim()) ? [] : SAYS.emoji)])
   // The entries of the menus the same (menus.js: a tab, a column, a state, each an entity of its own): kept out of what an intent
   // references and of a member's search, and found by whoever changes them: an administrator's search, or a menu's own handle
   + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`)
   + (admin ? '' : ` AND ${FILE_SEEN(alias, mine)}`);      // and the photos of intents this reader may not open
 const MENU_ENTRIES = { ids: [], asked: typed => { const t = String(typed || '').trim().replace(/^@/, '').toLowerCase(); return t.length > 4 && menuTrees.ROOTS.some(m => t.startsWith(m.toLowerCase())); } };
-async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.entries()); MENU_ENTRIES.ids = [...new Set(Object.values(ids).map(Number).filter(Boolean))]; }
+async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.entries()); MENU_ENTRIES.ids = [...new Set(Object.values(ids).map(Number).filter(Boolean))]; SAYS.emoji = (await emoji.groups()).map(g => g.id); }
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
 async function seedWords() {
   const want = wording.want(saySources()), all = [want.root, ...want.lists, ...want.words];
@@ -2662,7 +2664,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
-  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, core, holds, inNameOf, isFresh, lookup,
+  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, core, emoji, holds, inNameOf, isFresh, lookup,
   made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, unassign, writeTo });      // Loops: how one runs
 // Settings that became ledger values:
@@ -2903,6 +2905,7 @@ async function start() {
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes
+    emoji.json().then(has => has.length > 2 ? [] : emoji.look({ site: HOME, by: tray.by, log: line => console.log('[emoji] ' + line) })).then(list => { if (list.length) { beat.at = 0; console.log('[emoji] ' + list.length + ' emoji written on the ledger, each under its group'); } }).catch(failed('emoji', 'the emoji were not brought in: '));      // a ledger that holds none yet: from then on a loop looks for new ones
     namesFollow().catch(failed('refs', 'names were not set to follow renames: '));      // every name kept as text follows a rename (refnames.js)
     api.timeline(HOME, null, () => null).catch(failed('feed'));      // the feed and what is trending are read once now, so their first reader does not wait
     trending({ id: HOME.id }, new Set()).catch(() => {});
@@ -3580,6 +3583,7 @@ const serve = async (req, res) => {
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await siteMenu(site, !url.startsWith('/api/')).catch(e => { console.error('[menu] ' + quiet(e)); return { hide: [], add: [] }; });      // what this site leaves out of the menu, and adds to it
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
+    if (url === '/emoji.json' && pool && state.ledger) { const list = await emoji.json(); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM }); return res.end(list); }      // what an emoji is chosen from (emoji.js)
     if (url === '/manifest.webmanifest') {                                         // what a phone needs to keep this site as an app of its own
       res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
       return res.end(JSON.stringify(await sharecard.manifest(site)));

@@ -36,7 +36,7 @@ const ACCEPTED = {
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
   sent: ['/throttl|too many|rate exceeded|sending rate/i', '/quota|SendingPaused|AccountSuspended/i',      // Amazon and Twilio, asked to send faster or more than they let
     '/^\\W*(start|unstop)\\W*$/i',                             // the two words Twilio itself takes to text a phone again
-    '/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/', '/licen[cs]|permit|regulat|registr|complian|legal/i', '/^(PAID|MARKED_AS_PAID)$/', '/REFUND/', '/\\.(dns-parking|hostinger)\\.com$/', '/flags|symbols/i', '/skin tone/', '/smileys/i',
+    '/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/', '/licen[cs]|permit|regulat|registr|complian|legal/i', '/^(PAID|MARKED_AS_PAID)$/', '/REFUND/', '/\\.(dns-parking|hostinger)\\.com$/', '/flags|symbols/i', '/smileys/i',
     '/@(guest\\.airbnb\\.com|guest\\.booking\\.com|.*\\bhomeaway\\.com|.*\\bvrbo\\.com|.*expediapartnercentral\\.com|.*\\.guesty\\.com|example\\.(com|org|net)|.*\\binvalid)$/i', '/^(no-?reply|no-?email|none|unknown|test|null|na|n\\/a)@/i', '/relay|noreply/i'],      // an address a booking site lends a guest, or none at all
   shown: ['/, a menu of the site\\.$/', '/^Data\\s+/i'],
   lock: ['/(secret|token|password|passcode|api ?key|\\bauth\\b|credential|private ?key|\\bsid\\b)/i']

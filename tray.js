@@ -31,8 +31,7 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'SignOutEverywhere', name: 'Sign Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'Signs you out of this {site} on every phone, computer and browser, this one too. On other {sites} you stay signed in.', under: [[12887, 40]] },
-    { handle: 'SignedOutEverywhere', name: 'Signed Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'When {a member} last signed out of {a site} on every device. Whoever was signed in there as them before that is signed out.', under: [['PrivateValues']] },
+    { handle: 'NewEmoji', name: 'New Emojis', cover: 'far fa-face-smile', bio: 'Reference @NewEmoji in {a loop}: each run reads the list of Unicode, who decide which emojis there are, and adds every one {Mench} does not hold yet, under its group, with its name and the words it is found by.', under: [['Loops', 8]] },
     { handle: 'PeopleTabs', name: 'People tabs', cover: 'far fa-table-columns', bio: 'The tabs of {People}: a kind of person each. The app opens on the first.', under: [['PeopleMenus', 5]], named: 'People' }
   ],
   /** @type {any[][]} */ links: [
@@ -41,8 +40,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
     { intent: 'KeepEverythingInTheMenchTables', was: 'A new kind of event is a new type of link, which is itself an entity.', now: 'A new kind of event is {an entity} that a {link} names, never a new type of {link}.' },
-    { intent: 'JoinThemWithLinks', was: 'Every kind has its types, and a type is {an entity} too, so a new one needs no new code.', now: 'Every kind has a few types, each {an entity} too. What {a link} is about is said by what it names, so a new type is hardly ever needed.' },
-    { intent: 'SignInWithACode', was: 'It signs you in on every {site} that runs on this {ledger}.', now: 'The same account is yours on every {site} that runs on this {ledger}, and you sign in on each. Sign Out Everywhere, in the dropdown of your own page, signs you out of one {site} on all your devices, and leaves the others as they are.' }
+    { intent: 'JoinThemWithLinks', was: 'Every kind has its types, and a type is {an entity} too, so a new one needs no new code.', now: 'Every kind has a few types, each {an entity} too. What {a link} is about is said by what it names, so a new type is hardly ever needed.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
@@ -50,5 +48,7 @@ module.exports = {
       title: 'Keep the types of {link} few, so each of them keeps its meaning', when: 'Whenever something new has to be kept.',
       words: 'A type of {link} says how two things are connected. A new one is added only where none of those there are can say it, and only @@Shervin adds one, by hand: the database refuses it from anybody else.\nWhat {a link} is about is said by what it names: a field with its value, the {intent} it answers, the {entity} it stands under. What other {links} say already is not written again: the newest {message} of a {conversation} is the reply with the latest moment, and a private reply is a reply that only some may read.\nShervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."' }
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: [
+    { key: 'NewEmojiEveryDay', title: 'Import new emojis', words: '@@Loops 40 10 * * *\n@@NewEmoji\n\nKeep every emoji on {Mench}, each {an entity} of its own, and look every day for new ones.' }
+  ]
 };

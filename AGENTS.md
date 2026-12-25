@@ -137,6 +137,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".
+- `emoji.js` every emoji, an entity under its group: what the emoji list is made of, and Unicode's own list read once a day for new ones.
 - `fonts.js` the header font, the body font and the size of the text.
 - `ranges.js` the ranges of time a page adds its numbers up over.
 
