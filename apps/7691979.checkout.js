@@ -199,13 +199,13 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return first >= 0 && hands.includes(N(had[first].app));
   }
 
-  // whether the guest of a reservation could be in when it came to stand as it does: the newest of what its PMS wrote of its status and its listing,
-  // on the clock where the home stands. Where the ledger does not say when, it is asked of now
-  async function sleptIn(b, zone, nowAt) {
+  // whether the guest of a reservation could be in before it was cancelled or, `elsewhere`, moved to another listing: whichever came first, as its PMS
+  // wrote it here (the link to its status, the link to its listing), on the clock where the home stands. Where the ledger does not say when, it is asked of now
+  async function sleptIn(b, elsewhere, zone, nowAt) {
     if (!begun(b, nowAt)) return false;
-    const lists = Object.values(await idsOf(q, ['PMSReservationStatus', 'Listings'])).map(N).filter(Boolean), bare = l => `${l}.type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
-    const [r] = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = $1 AND ${bare('l')} AND EXISTS (SELECT 1 FROM mench.links o WHERE o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')})`, [b.id, lists]);
-    return !(r && r.at) || begun(b, here(zone, new Date(r.at).getTime()).at);
+    const E = await idsOf(q, ['PMSReservationStatus', 'Listings']), lists = [b.taken === false && E.pmsreservationstatus, elsewhere && E.listings].map(N).filter(Boolean), bare = l => `${l}.type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+    const said = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
+    return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at);
   }
 
   async function sync(site, me, { days = AHEAD.days, dry = false, loop = '', only = null } = {}) {
@@ -261,9 +261,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     // the open tasks that are the cleaning of nobody any more
     const ended = [];
     for (const t of over.filter(t => t.day >= there(t.listing).today)) {
-      const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, moved = x.need && data.home(x.b.listing) !== data.home(t.listing);
+      const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, elsewhere = data.home(x.b.listing) !== data.home(t.listing), moved = x.need && elsewhere;
       const second = !!t.listing && t.state === 'Pending' && dayTask.has(roomDay({ listing: t.listing, out: day }));      // that room has its cleaning that day, for another guest
-      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
+      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, elsewhere, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
       if (!(await one(t))) continue;
       const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
         : moved ? Sx('SayTheGuestMovedTo2fqz', "the {guest} moved to {}", data.title(x.b.listing)) : Sx('SayItsReservationWasCancelled5g30', "its {reservation} was cancelled");

@@ -115,7 +115,7 @@ async function whole(url) {
     const entity = async (h, under, id) => { U[h] = await chain(12274, { v: '@' + h + '\n\n' + h, id }); if (under) await chain(4230, { ui: U[under], uo: U[h] }); return U[h]; };
     await entity('Mention', '', 31835); await chain(4230, { ui: 13550, uo: 31835 }); for (const h of ['Pending', 'Working', 'Finished', 'Cancelled']) { await entity(h); await chain(4230, { ui: 13550, uo: U[h] }); }      // (a type of link, by whoever made the kinds)
     for (const h of ['Ann', 'Cora', 'todo', 'DueDate', 'StartAfter', 'Loops', 'tasks', 'Listings', 'Reservations', 'CleanEast']) await entity(h); 
-    for (const h of ['Loft1', 'Loft2', 'Loft3', 'Bare']) await entity(h, 'Listings'); for (const h of ['ra', 'rb', 'rc', 'rd', 're', 'rf', 'rg', 'rh', 'ri', 'rj', 'rk']) await entity(h, 'Reservations'); await entity('PMSReservationStatus'); await entity('PMSReservationCanceled', 'PMSReservationStatus');
+    for (const h of ['Loft1', 'Loft2', 'Loft3', 'Bare']) await entity(h, 'Listings'); for (const h of ['ra', 'rb', 'rc', 'rd', 're', 'rf', 'rg', 'rh', 'ri', 'rj', 'rk']) await entity(h, 'Reservations'); await entity('PMSReservationStatus'); for (const h of ['PMSReservationCanceled', 'PMSReservationCheckedIn']) await entity(h, 'PMSReservationStatus');
     const B = {}, stay = (h, listing, o) => { B[h] = { id: U[h], handle: h, listing: U[listing] || 0, guest: 5, guestName: h, in: '2026-12-28', out: '2026-12-30', taken: true, code: h, leaves: '', ...o }; }, L = [['Loft1'], ['Loft2'], ['Loft3']].map(([h]) => ({ id: U[h], handle: h, title: h, nickname: h, template: '#T', group: '@CleanEast', checkin: '', cleaner: '' })), told = [], made = [];
     const say = async (tag, type) => { const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [tag]), id = p.id; for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND intent_out = $1', [id])) await chain(44395, { voids: l.id }); await chain(U[type], { ui: U.Ann, pi: id, po: id }); };
     const line = (text, h) => (new RegExp('^@' + h + ' (.*)$', 'm').exec(text) || [])[1] || '', T = new Map(), tasks = { one: async (site, me, tag) => ({ hashtag: tag, ...T.get(tag) }), comment: async (site, me, b) => { told.push(b.text); },
@@ -152,6 +152,8 @@ async function whole(url) {
     assert.strictEqual((await go(['rk']))[0][4].split(' ')[0], late, 'cancelled at six in the evening of its first day: left for a look'); await chain(44395, { voids: off }); await chain(4230, { ui: U.PMSReservationCanceled, uo: U.rk, at: '2026-12-25T20:00:00Z' }); assert.strictEqual((await go(['rk']))[0][3], late, 'at noon: nobody slept there');
     // one left for a look is named after the room it is for
     stay('rf', 'Loft2', { in: '2026-12-25', out: '2027-01-03', guest: 9 }); await go(['rf']); const second = made[made.length - 1]; T.get(second).title = 'rf Checkout Clean Loft1'; B.rf.listing = U.Loft1; const left = await go(['rf']); assert.deepStrictEqual([left[0], T.get(second).title], [['', '', first, '', second + ' C4'], 'rf Checkout Clean Loft2']);
+    // moved out of it at noon, and said to be in, where they are now, at six: it is the move that counts
+    await chain(4230, { ui: U.PMSReservationCheckedIn, uo: U.rf, at: '2026-12-26T02:00:00Z' }); await chain(4230, { ui: U.Loft1, uo: U.rf, at: '2026-12-25T20:00:00Z' }); assert.strictEqual((await go(['rf']))[0][3], second);
     passed++;
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
