@@ -74,6 +74,9 @@ test('what waits to be written is whole: every entity has a handle, a name and a
   const all = [...tray.entities, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
 });
+test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on the ledger is found by it', () => {
+  assert.deepStrictEqual(require('./terms').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
+});
 test('no new type of link is laid from the code: only whoever made the four kinds adds one, by hand', async () => {
   assert.deepStrictEqual(registry.newTypes(tray), [], 'say it with a type there is, and with the entity the link names (#KeepTheTypesOfLinkFew)');
   assert.deepStrictEqual(registry.newTypes({ entities: [{ handle: 'Waved', under: [['apps'], ['Views', 3]] }, { handle: 'Field', under: [['links']] }], links: [['4486', 'Echoed']] }), ['Waved', 'Echoed']);
