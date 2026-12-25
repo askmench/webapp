@@ -471,5 +471,6 @@
  "MissedAnswersInARow": 2,
  "DaysMissedAnswersCount": 30,
  "HoursBeforeALoopAsksAgain": 24,
- "ModelsAskedWithoutAYes": 10
+ "ModelsAskedWithoutAYes": 10,
+ "DaysBeforeAStayItsKeyIsTold": 3
 }

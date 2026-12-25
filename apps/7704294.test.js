@@ -152,7 +152,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skillsList = [{ id: 8000, hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
-  const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const portfolio = { genieTells: async () => [{ key: 'Title', tier: 'anyone', name: 'Title' }, { key: 'KeyCode', tier: 'near', name: 'Key Code' }], genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], intent: intents.get(HEAD) } : null) };
   const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
   // the member's custom fields, as apps/3900164.js lists them: two of this space's connection, one of another's
@@ -331,7 +331,8 @@ t('whoever runs the space says who is told each custom field of its connections;
   // someone who does not run it sees what is told, and changes nothing
   const other = world({ runs: false });
   await refused(other.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
-  assert.deepStrictEqual(await other.a.tells(SITE, ME, { space: 'Superhost' }), { ok: true, can: false, ready: true, fields: [] });
+  const { always, ...rest } = await other.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(rest, { ok: true, can: false, ready: true, near: 3, sets: false, fields: [] });
+  assert.deepStrictEqual(always.map(x => [x.tier, x.fields]), [['anyone', ['Title']], ['confirmed', []], ['near', ['Key Code']]], 'and what is told in every space, as the ledger lists it');
   const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { space: 'Superhost' })).fields, [], 'a member the list is not open to');
 });
 t('only whoever runs the space switches sending by itself, with how sure, and turning it on is confirmed', async () => {

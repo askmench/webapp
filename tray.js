@@ -34,8 +34,14 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'CheckAnswer', name: 'Check This Answer', cover: 'far fa-list-check', under: [[11047, 7]],
       bio: 'On an answer {an AI model} wrote for you: one of your {AI models}, of another maker, checks it with one press. What it finds wrong is marked in the answer, and written under it with what is right. It costs about as much as one more answer.' },
+    { handle: 'DaysBeforeAStayItsKeyIsTold', name: 'Days Before a Stay Its Key Is Told', cover: 'far fa-bell-concierge', under: [['GenieLimits', 27, '3']], bio: 'How many days before a confirmed stay a {guest} may be told how to get in. Until the stay ends, and never before it is confirmed.' }
   ],
-  /** @type {any[][]} */ links: [],
+  /** @type {any[][]} */ links: [
+    // what Genie AI may tell a guest, each field under who is told (portfolio.js)
+    ...['PMSTitle', 'PMSPropertyType', 'PMSRoomType', 'PMSCity', 'PMSState', 'PMSCountry', 'PMSNeighborhood', 'PMSAccommodates', 'PMSBedrooms', 'PMSBeds', 'PMSBathrooms', 'PMSCheckInTime', 'PMSCheckOutTime', 'PMSMinNights', 'PMSMaxNights', 'PMSCancellationPolicy', 'PMSSummary', 'PMSSpace', 'PMSGuestAccess', 'PMSTransit', 'PMSHouseRules', 'PMSGuestInteraction', 'Amenities', 'PMSGuestName', 'PMSReservationStatus', 'Channels', 'PMSCheckInDate', 'PMSCheckOutDate', 'PMSNights', 'PMSGuestsCount'].map((h, i) => ['GenieMayTellAnyoneWhoAsks', h, i + 1]),
+    ...['PMSConfirmationCode', 'PMSCheckIn', 'PMSCheckOut', 'PMSAdults', 'PMSChildren', 'PMSInfants', 'PMSPets', 'PMSPlannedArrival', 'PMSPlannedDeparture', 'PMSSpecialRequests', 'PMSCurrency', 'PMSAccommodationFare', 'PMSCleaningFare', 'PMSSubtotal', 'PMSTotalTaxes', 'PMSTotalPaid', 'PMSBalanceDue', 'PMSAddress'].map((h, i) => ['GenieMayTellAGuestWithAConfirmedBooking', h, i + 1]),
+    ...['PMSKeyCode', 'PMSCheckInInstructions'].map((h, i) => ['GenieMayTellTheSameNearTheirStay', h, i + 1])
+  ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
     { intent: 'ShowANoteWithWhatItReferences', by: '', was: 'The {intent}, #{{intent}} by @{{member}}:', now: 'The {intent}, #{{intent}} by @{{if by}}{{by}}{{else}}{{member}}{{end}}:' },

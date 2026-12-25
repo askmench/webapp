@@ -59,7 +59,7 @@ const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'Charac
   chats: 'ConversationsGenieShows' });      // in characters, but for skills and chats. (all: what one question holds, under what ai.js aside() sends of it; talk: a conversation, turn: one message of it)
 const SURE = require('../numbers')({ usual: 'PercentSureToAnswerByItself', least: 'PercentSureAtTheLeast' });
 const WAITS = require('../numbers')({ fresh: ['MinutesAGuestMessageIsNew', 60], quiet: ['QuietSecondsBeforeGenieReads', 1000] });                                        // seconds: a message older than this as it is written came with an import, and is history
-const TIERS = ['anyone', 'confirmed', 'near'];                // who a custom field is told to (portfolio.js genieMay says what each covers)
+const { genie: told } = require('../portfolio'), TIERS = told.TIERS;      // who a field is told to (portfolio.js genieMay says what each covers)
 const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['SecondsBeforeGenieLooksAgain', 1000] });                      // a message that came while the listings were still being read is looked at again
 
 /* ---------- the rules: pure, no ledger ---------- */
@@ -278,7 +278,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
-    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
+    // what it tells of itself, in every space: the fields the ledger lists, under the entity that says who is told
+    const list = await portfolio.genieTells(), at = await born.idsOf(q, Object.values(told.AT)), names = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [Object.values(at)])).map(r => [N(r.id), r.handle]));
+    const always = told.TIERS.map(tier => ({ tier, handle: names.get(N(at[told.AT[tier].toLowerCase()])) || '', fields: list.filter(x => x.tier === tier).map(x => x.name) }));
+    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, always, near: told.near, sets: me.admin === true, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
   }
   // POST { do: 'tell', space, field: its entity's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {

@@ -147,11 +147,14 @@ function make() {
     } finally { Date.now = real; zones.stub(); }
   });
   // Genie AI: what it is told of a property and a stay, by who the guest is
-  const G = require('./portfolio').genie, TODAY = '2026-12-16';
+  const G = require('./portfolio').genie, TODAY = '2026-12-16', under = (tier, keys) => keys.split(' ').map(key => ({ key, tier, name: key }));
+  // which field is told to whom, as the ledger lists them
+  const LIST = G.list([...under('anyone', 'Title PropertyType RoomType City CheckInTime CheckOutTime HouseRules Amenities GuestName ReservationStatus Channels CheckInDate CheckOutDate Nights GuestsCount'),
+    ...under('confirmed', 'ConfirmationCode CheckIn CheckOut Adults Currency TotalPaid BalanceDue Address'), ...under('near', 'KeyCode CheckInInstructions')]);
   const LF = { Title: 'Suite 201', City: 'Vancouver', CheckInTime: '16:00', CheckOutTime: '11:00', HouseRules: 'No smoking.', CheckInInstructions: 'The lockbox is by the side door.', ListingNotes: 'Owner is away until March', CleaningInstructions: 'Two sets of linen', BasePrice: '210' };
   const LO = { PropertyType: ['Apartment'], RoomType: ['Entire home'], Amenities: ['Wifi', 'Washer'], ListingTags: ['VIP owner'] };
   const BF = (cin, cout) => ({ GuestName: 'Ana Lopez', ConfirmationCode: 'HM123', CheckInDate: cin, CheckOutDate: cout, Nights: '3', GuestsCount: '2', TotalPaid: '900', BalanceDue: '0', KeyCode: '4321', HostPayout: '700', CleaningNotes: 'Guest left a mess last time', GuestNotes: 'Complained twice', OtherNotes: 'x' });
-  const told = (status, cin, cout) => { const r = G.told({ lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [], Channels: ['Airbnb'] }, guest: 'Ana Lopez', address: '5658 Elizabeth Street, Vancouver, BC V5Y 3J9', today: TODAY });
+  const told = (status, cin, cout) => { const r = G.told({ list: LIST, lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [], Channels: ['Airbnb'] }, guest: 'Ana Lopez', address: '5658 Elizabeth Street, Vancouver, BC V5Y 3J9', today: TODAY });
     return { stay: r.stay, s: new Map(r.stay ? r.stay.facts : []), p: new Map(r.place), all: JSON.stringify(r) }; };
   await test('where a booking stands for Genie AI: confirmed or not, and where today is in it', async () => {
     for (const w of ['Confirmed', 'confirmed', 'Checked In', 'Checked Out', 'Completed']) assert.strictEqual(G.stands(w, '2026-12-25', '2026-12-28', TODAY).booked, true, w);
@@ -162,7 +165,7 @@ function make() {
   });
   await test('nothing is read of the ledger that will not be told', async () => {
     const has = (r, k) => r.stay.includes(k) || r.place.includes(k);
-    const none = G.reads({ booked: false, phase: '' }), before = G.reads({ booked: true, phase: 'before' }), soon = G.reads({ booked: true, phase: 'soon' }), after = G.reads({ booked: true, phase: 'after' });
+    const none = G.reads(LIST, { booked: false, phase: '' }), before = G.reads(LIST, { booked: true, phase: 'before' }), soon = G.reads(LIST, { booked: true, phase: 'soon' }), after = G.reads(LIST, { booked: true, phase: 'after' });
     assert.deepStrictEqual(none.stay, []); assert.ok(none.place.includes('HouseRules') && !has(none, 'PostalCode') && !has(none, 'CheckInInstructions') && !has(none, 'KeyCode'));
     assert.ok(before.stay.includes('TotalPaid') && has(before, 'PostalCode') && !has(before, 'KeyCode') && !has(before, 'CheckInInstructions'));
     assert.ok(has(soon, 'KeyCode') && has(soon, 'CheckInInstructions') && has(soon, 'PostalCode'));
@@ -186,6 +189,13 @@ function make() {
     // the space's own is told to nobody
     for (const t of [nobody, told('Inquiry', '2026-12-16', '2026-12-19'), before, soon, during, after]) for (const w of ['700', 'mess', 'Complained', 'Owner is away', 'linen', 'VIP owner', '210']) assert.ok(!t.all.includes(w), w);
   });
+  await test('who is told a field is the ledger\'s to say, but for where a home is and what lets someone in: those open no earlier, wherever somebody places them', async () => {
+    const list = G.list([...under('anyone', 'KeyCode CheckInInstructions Address PostalCode Title HostPayout'), ...under('confirmed', 'Title TotalPaid'), ...under('nobody', 'City')]);
+    assert.deepStrictEqual(list.map(x => x.key + ' ' + x.tier), ['Title anyone', 'HostPayout anyone', 'Address confirmed', 'PostalCode confirmed', 'TotalPaid confirmed', 'KeyCode near', 'CheckInInstructions near']);
+    const say = (status, cin, cout) => { const r = G.told({ list, lf: LF, lo: LO, bf: BF(cin, cout), bo: { ReservationStatus: [status] }, guest: 'Ana', address: '5658 Elizabeth Street', today: TODAY }); return [...r.stay.facts, ...r.place].map(x => x[0]); };
+    assert.deepStrictEqual(say('Inquiry', '2026-12-16', '2026-12-19'), ['HostPayout', 'Title']); assert.deepStrictEqual(say('Confirmed', '2026-12-26', '2026-12-29'), ['HostPayout', 'TotalPaid', 'Title', 'Address']); assert.deepStrictEqual(say('Confirmed', '2026-12-17', '2026-12-20'), ['HostPayout', 'TotalPaid', 'KeyCode', 'Title', 'Address', 'CheckInInstructions']);
+    assert.deepStrictEqual(G.told({ lf: LF, lo: LO, today: TODAY }).place, [], 'with nothing listed, nothing is told'); assert.deepStrictEqual(G.reads([], { booked: true, phase: 'soon' }), { stay: [], place: [], options: [] });
+  });
   await test('a custom field a space chose is told to whom its tier says, and to nobody under a word that is no tier', async () => {
     const at = (booked, phase) => ({ booked, phase });
     assert.deepStrictEqual(['anyone', 'confirmed', 'near', 'off', '', 'everyone'].map(t => G.may(t, at(false, ''))), [true, false, false, false, false, false]);
@@ -196,7 +206,7 @@ function make() {
     assert.deepStrictEqual(['confirmed', 'near'].map(t => G.may(t, at(true, ''))), [false, false], 'a confirmed booking with no dates');
     const also = { place: [{ name: 'Pool Information', value: 'Open 8 to 10.', tier: 'anyone' }, { name: 'Instructions Checkout', value: 'Leave the key on the table.', tier: 'confirmed' }, { name: 'Instructions Checkin', value: 'The fob is in lockbox 7.', tier: 'near' },
       { name: 'Unit Lockbox Code', value: '9988', tier: 'off' }, { name: 'Cleaning Budget Dollars', value: '85', tier: 'everyone' }, { name: 'Gym Information', value: '  ', tier: 'anyone' }], stay: [{ name: 'Purpose of your visit', value: 'Work', tier: 'confirmed' }] };
-    const say = (status, cin, cout) => { const r = G.told({ lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [] }, guest: 'Ana', today: TODAY, also }); return { p: new Map(r.place), s: new Map(r.stay ? r.stay.facts : []), all: JSON.stringify(r) }; };
+    const say = (status, cin, cout) => { const r = G.told({ list: LIST, lf: LF, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [] }, guest: 'Ana', today: TODAY, also }); return { p: new Map(r.place), s: new Map(r.stay ? r.stay.facts : []), all: JSON.stringify(r) }; };
     const names = t => ['Pool Information', 'Instructions Checkout', 'Instructions Checkin'].map(k => t.p.has(k)).concat(t.s.has('Purpose of your visit'));
     assert.deepStrictEqual(names(say(null)), [true, false, false, false]);
     assert.deepStrictEqual(names(say('Inquiry', '2026-12-16', '2026-12-19')), [true, false, false, false]);
