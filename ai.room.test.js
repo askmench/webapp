@@ -2,13 +2,15 @@
 // What each maker is asked with (the room for an answer, how hard to think, how long to wait), and what is known of an answer that
 // did not come
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { SERVICES } = require('./ai'), CLAUDE = SERVICES[3467909], CHATGPT = SERVICES[42858], GEMINI = SERVICES[3455007];
+const { SERVICES, askWhole } = require('./ai'), CLAUDE = SERVICES[3467909], CHATGPT = SERVICES[42858], GEMINI = SERVICES[3455007];
+
+require('./skills').stub();      // each skill stands in as the bare list of what it holds
 
 // a stand-in for all three: each question goes to `reply(body, n)`, which says { status, json } or { sse: [pieces] }
 let asked = [], reply = () => ({});
 const server = http.createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', () => {
   const body = JSON.parse(b || '{}'), a = reply(body, asked.push({ url: q.url, body }) - 1);
-  if (a.sse) { r.writeHead(200, { 'content-type': 'text/event-stream' }); for (const x of a.sse) r.write('data: ' + JSON.stringify(x) + '\n\n'); if (!a.hang) r.end(); }
+  if (a.sse) { r.writeHead(200, { 'content-type': 'text/event-stream' }); for (const x of a.sse) r.write('data: ' + JSON.stringify(x) + '\n\n'); if (a.breaks) setTimeout(() => r.destroy(), 20); else if (!a.hang) r.end(); }
   else { r.writeHead(a.status || 200, { 'content-type': 'application/json' }); r.end(JSON.stringify(a.json || {})); } }); });
 test.before(() => new Promise(go => server.listen(0, '127.0.0.1', () => { const at = 'http://127.0.0.1:' + server.address().port; process.env.AI_BASE_CLAUDE = at; process.env.AI_BASE_CHATGPT = at; process.env.AI_BASE_GEMINI = at; go(); })));
 test.after(() => { server.closeAllConnections(); server.close(); });
@@ -42,8 +44,23 @@ test('an answer that ended before a word of it was written says what it took', a
   const m = await ask(GEMINI, () => gemini('', 'MAX_TOKENS')); assert.ok(m.error); assert.deepStrictEqual(m.used, { input: 100, output: 9 });
 });
 
-test('one cut off on the way is no answer, and says what it had taken; one refused took nothing', async () => {
-  for (const [s, how] of [[CLAUDE, claude], [CHATGPT, gpt], [GEMINI, gemini]]) { const r = await ask(s, () => ({ ...how('half an ans'), hang: true }), { ms: 250 }); assert.strictEqual(r.text, undefined, s.who); assert.strictEqual(r.how, 'no reply in time'); assert.strictEqual(r.used.input, 100); }
+test('one cut off on the way goes on from its own last words, and is paid for in all; with hardly a word of it, it is no answer', async () => {
+  const words = 'x'.repeat(500) + ' and the last of it', whole = (s, how) => async opts => { asked = []; reply = how; return askWhole(s, 'key', 'model-x', 'rules', [{ text: 'question' }], opts || {}); };
+  for (const [s, how, cut] of [[CLAUDE, claude, 'max_tokens'], [CHATGPT, gpt, 'length'], [GEMINI, gemini, 'MAX_TOKENS']]) {
+    // the room it had was used up: asked again with what it wrote, in plain words, and what it said twice is said once
+    const r = await whole(s, (b, n) => n ? how('last of it, which is this.') : how(words, cut))(); assert.deepStrictEqual([r.text, r.short, asked.length], [words + ', which is this.', '', 2], s.who); assert.ok(r.used.input === 200 && JSON.stringify(asked[1].body).includes('GoOnFromYourLastWords') && JSON.stringify(asked[1].body).includes('and the last of it'), 'its own words are shown to it, and both askings are counted');
+    // twice at the most: what there is then is handed on as far as it goes
+    const two = await whole(s, (b, n) => how('part ' + n + '. ', cut))(); assert.deepStrictEqual([two.text, two.short, asked.length], ['part 0. part 1. part 2. ', 'room', 3], s.who);
+    // waited for as long as its member waits: it is not begun again
+    const late = await whole(s, () => ({ ...how('half an ans'), hang: true }))({ ms: 250 }); assert.deepStrictEqual([late.text, late.how, asked.length], [undefined, 'no reply in time', 1], s.who); assert.ok(late.used.input >= 100 || s === CHATGPT);
+    const long = await whole(s, () => ({ ...how(words), hang: true }))({ ms: 250 }); assert.deepStrictEqual([long.text, long.short, asked.length], [words, 'late', 1], 'much of it had come: that is read as far as it goes');
+  }
+  // a maker that cuts an answer and does not say so: a reply that began its shape and never closed it goes on too. One in plain words is whole
+  const half = '{"title": "Two hours", "summary": "For a home of one bed'; const quiet = await whole(CHATGPT, (b, n) => gpt(n ? 'room."}' : half))(); assert.deepStrictEqual([quiet.text, quiet.short, quiet.on, asked.length], [half + 'room."}', '', 1, 2]);
+  await whole(CHATGPT, () => gpt(half))({ words: true }); assert.strictEqual(asked.length, 1); await whole(CHATGPT, () => gpt('{"title": "x", "summary": "says "this" badly"}'))(); assert.strictEqual(asked.length, 1, 'closed, however badly it is written: read as it is');
+  // the line broke: it goes on, and where its maker answers no more, a few words are no answer
+  const broke = await whole(CLAUDE, (b, n) => n ? claude(' the rest.') : { ...claude(words), breaks: true })(); assert.strictEqual(broke.text, words + ' the rest.');
+  const gone = await whole(CLAUDE, (b, n) => n ? { status: 529, json: { error: { type: 'overloaded_error' } } } : { ...claude('Only this'), breaks: true })(); assert.ok(gone.error && gone.text === undefined && gone.used.input === 100);
   const r = await ask(CHATGPT, () => ({ status: 404, json: { error: { message: 'No endpoints found' } } })); assert.strictEqual(r.how, 'status 404'); assert.strictEqual(r.used, undefined);
 });
 

@@ -61,6 +61,16 @@ const line = (v, most) => String(v ?? '').replace(CUT, '…').replace(/\s+/g, ' 
 const body = (v, most) => String(v ?? '').replace(CUT, '…').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 const parsed = t => { try { const j = JSON.parse(t); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } };
 
+// Two halves of one reply: the words that were cut off, and those the model went on with. What it said twice is said once: a model begins with its own last words
+// now and then, or with the whole reply again
+function joined(had, more) {
+  const next = String(more || '').replace(/^```(?:json)?\s*\n/i, ''), a = String(had || ''), begin = a.replace(/^```(?:json)?\s*/i, '').slice(0, 40);
+  if (begin.length > 20 && next.trimStart().startsWith(begin)) return next.length > a.length ? next.trimStart() : a;
+  for (let k = Math.min(400, next.length, a.length); k > 0; k--) if (a.endsWith(next.slice(0, k))) return a + next.slice(k);
+  return a + next;
+}
+// Whether a reply began its JSON object and never closed it, whatever its maker says of it: some services cut an answer off and do not say so
+function unfinished(raw) { const t = String(raw || '').replace(/\s*```\s*$/, '').trim(), a = t.indexOf('{'); return a >= 0 && !t.slice(0, a).replace(/^```(?:json)?/i, '').trim() && !t.endsWith('}') && !parsed(t.slice(a, t.lastIndexOf('}') + 1)); }
 /* The JSON object of a reply, or null. It may stand in a code fence or between words. One that is not whole is read as far as it goes:
    a line break inside a string is one, a comma too many is dropped, and where the reply stops, what is open is closed. Where that is no JSON
    yet, it is read up to the last value that was finished. */
@@ -157,4 +167,4 @@ function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
   return { kind: N(REF.exec(lines[at])[1]), about, named, bare: (!!about || !named.length) && !lines.slice(1, at).some(l => l && !own(l)) && !lines.slice(at + 1 + named.length).some(l => l && !own(l)) };
 }
 
-module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, read, planOf, wordsOf, treeOf, linesOf, partsOf };
+module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, planOf, wordsOf, treeOf, linesOf, partsOf };

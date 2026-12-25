@@ -12,7 +12,7 @@
                     newer one, in which it, xAI and Meta look things up), gemini
      events(body)   the events of a stream, one by one, as they arrive
      long(url, …)   one question. { status, data } as a plain call gives it. `data` is what had come where it broke off, so what
-                    it took so far is known: status 0 and `cut: true`. A service that answers with plain JSON is read as that.
+                    it took so far is known: status 0 and `cut: true`, with `late` where it was given up for taking too long. A service that answers with plain JSON is read as that.
                     `hears(text)`, where it is given, is handed the words so far each time more of them come */
 
 /** the events of a stream: { event, data }, the data as it was sent @param {AsyncIterable<Uint8Array>} body */
@@ -103,7 +103,7 @@ const CODES = /** @type {Record<string, number>} */ ({ overloaded_error: 529, ra
 const statusOf = (/** @type {any} */ f) => { const n = Number(f && (f.status || f.code)); return n >= 400 && n < 600 ? n : CODES[(f || {}).type] || CODES[(f || {}).status] || CODES[(f || {}).code] || 500; };
 
 /** @param {string} url @param {{ headers?: Record<string, string>, body: any, ms?: number, shape: Shape, hears?: (text: string) => void }} o
-    @returns {Promise<{ status: number, data: any, cut?: boolean }>} */
+    @returns {Promise<{ status: number, data: any, cut?: boolean, late?: boolean }>} */
 async function long(url, { headers = {}, body, ms = 600000, shape, hears }) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), made = whole(shape); let status = 0, begun = false;
   try {
@@ -118,8 +118,8 @@ async function long(url, { headers = {}, body, ms = 600000, shape, hears }) {
       if (hears) { const now = made.text(); if (now !== said) { said = now; try { hears(now); } catch (x) { /* who listens does not stop who writes */ } } }
     }
     const { data, error } = made.done();
-    return error && !made.text().trim() ? { status: statusOf(error), data } : { status: data ? 200 : 500, data };
-  } catch (e) { return begun ? { status: 0, data: made.done().data, cut: true } : { status: 0, data: null }; }
+    return !error ? { status: data ? 200 : 500, data } : made.text().trim() ? { status: 0, data, cut: true } : { status: statusOf(error), data };      // (a fault after some words: it broke off there)
+  } catch (e) { return begun ? { status: 0, data: made.done().data, cut: true, ...(stop.signal.aborted ? { late: true } : {}) } : { status: 0, data: null }; }
   finally { clearTimeout(timer); }
 }
 

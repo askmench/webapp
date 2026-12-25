@@ -80,3 +80,11 @@ test('an intent says its kind and what it names by the lines that follow its wor
   assert.strictEqual(answer.partsOf('No kind\n@7 says something\n@100 with words after it', kinds), null, 'a kind named in passing says nothing of the intent');
   assert.strictEqual(answer.partsOf('@100', kinds), null, 'nor does one that is the title');
 });
+test('two halves of a reply are one, and what a model says twice is said once', () => {
+  const half = '{"title": "Two hours", "summary": "A turnover of a one bed';
+  assert.strictEqual(answer.joined(half, 'room home takes that long."}'), half + 'room home takes that long."}');
+  assert.strictEqual(answer.joined(half, 'of a one bedroom home."}'), half + 'room home."}', 'its own last words again');
+  assert.strictEqual(answer.joined(half, half + 'room."}'), half + 'room."}', 'the whole of it again');
+  assert.strictEqual(answer.joined(half, '```json\n' + half + 'room."}'), half + 'room."}');
+  assert.strictEqual(answer.read(answer.joined(half, 'room home."}')).summary, 'A turnover of a one bedroom home.'); assert.strictEqual(answer.joined('', 'x'), 'x');
+});

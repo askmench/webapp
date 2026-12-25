@@ -472,5 +472,7 @@
  "DaysMissedAnswersCount": 30,
  "HoursBeforeALoopAsksAgain": 24,
  "ModelsAskedWithoutAYes": 10,
- "DaysBeforeAStayItsKeyIsTold": 3
+ "DaysBeforeAStayItsKeyIsTold": 3,
+ "TimesACutAnswerGoesOn": 2,
+ "CharactersOfACutAnswerWorthKeeping": 400
 }
