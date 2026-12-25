@@ -81,14 +81,14 @@ const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
 // (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
 // by the id of the app's entity). Each is { file, src, server }, and a part of the page says the heading it goes on under
-// (head). Tests, the script an app sends to a browser by itself (.browser.js) and this file's own kind (the two that
-// define the calls) are not among them.
+// (head). Tests, the script an app sends to a browser by itself (.browser.js), this file's own kind (the two that define the
+// calls) and the tray, which lays entities by their own names, are not among them.
 // Mench for Chrome's own windows (extension/): programs of their own in a member's browser, each read by itself (alone)
 const EXTENSION = ['popup', 'snap', 'background', 'shared', 'content'].map(f => 'extension/' + f + '.js');
 const APP_SOURCE = /^\d+(\.(?!(?:test|page|browser)\.js$)[a-z0-9]+)?\.js$/;
 function sources(root) {
   const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');
-  const shared = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
+  const shared = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say|tray)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
   const apps = fs.existsSync(path.join(root, 'apps')) ? fs.readdirSync(path.join(root, 'apps')).filter(f => APP_SOURCE.test(f)).sort().map(f => 'apps/' + f) : [];
   let head = '';
   const page = require('./pageparts').files(root).map(file => { const src = read(file), part = { file, src, server: false, head }; head = lastHead(src) || head; return part; });
