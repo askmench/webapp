@@ -1516,6 +1516,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return n;
   }
+  // Once after a start: how each connection's app says that two listings are linked, by the names of its fields alone, so that it can be brought in
+  async function tellLinked() {
+    const at = await ids(), all = await pmss(at), apps = all.filter(p => p.adapter && ['Guesty', 'PriceLabs'].includes(p.adapter.born)); if (!apps.length) return;
+    for (const conn of (await q(`SELECT x.* FROM (${CONNS}) x WHERE x.pms = ANY($4::bigint[]) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), apps.map(p => p.id), at.pmscompanyof || 0])).map(r => connOf(r, all))) {
+      try { const client = await clientOf({ id: conn.site }, { id: conn.creator }, at, conn); log('[pms] linked listings at @' + conn.pms.handle + ', connection ' + conn.id + ': ' + (client.mapped ? await client.mapped() : await conn.pms.adapter.rules(client))); }
+      catch (e) { log('[pms] linked listings at @' + conn.pms.handle + ', connection ' + conn.id + ', were not told: ' + String(e && e.message).slice(0, 160)); }
+    }
+  }
   // The schedule's clock: looked at every few minutes while the server runs. Started once, when the server has started.
   let clock = null;
   // New mail has a clock of its own: the schedule is looked at every few minutes, a live mailbox every minute.
@@ -1528,7 +1536,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (isFinite(each)) { mailClock = setInterval(lookForMail, Math.max(1000, Math.min(every, each / (speed > 0 ? speed : 1)))); if (mailClock.unref) mailClock.unref(); }
     // in step by itself: every connection is looked at once a minute, and a few seconds after the server starts
     if (syncs) { const look = () => { sync().catch(e => log('[pms] the connections were not looked at: ' + String(e && e.message).slice(0, 160))); };
-      syncClock = setInterval(look, Math.max(1000, 60000 / quick)); if (syncClock.unref) syncClock.unref(); const soon = setTimeout(look, 5000); if (soon.unref) soon.unref(); }
+      syncClock = setInterval(look, Math.max(1000, 60000 / quick)); if (syncClock.unref) syncClock.unref(); const soon = setTimeout(look, 5000); if (soon.unref) soon.unref();
+      const once = setTimeout(() => tellLinked().catch(e => log('[pms] what is linked was not looked at: ' + String(e && e.message).slice(0, 160))), 40000); if (once.unref) once.unref(); }
   }
   // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
   // Read by the member who made the connection, and by the members who belong to the company it imports for.

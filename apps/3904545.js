@@ -169,7 +169,15 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       kept = null;
       return { answered: !!got, errors: got && Array.isArray(got.errors) ? got.errors.filter(e => typeof e === 'string').map(e => e.replace(/\s+/g, ' ').trim().slice(0, 200)).slice(0, 6) : [] };
     }
-    return { listings, one, change, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
+    // How PriceLabs says that one listing is mapped to another: the names of its fields and the form of a parent's key, and never a value
+    async function mapped() {
+      const form = v => v === null ? 'null' : typeof v !== 'object' ? typeof v + ' ' + String(v).replace(/[0-9a-f]{24}/gi, '<24 hex>').replace(/[0-9]+/g, m => '<' + m.length + ' digits>').replace(/[a-z]{7,}/gi, m => /^guesty|airbnb|vrbo/i.test(m) ? m : '<' + m.length + ' letters>') : Array.isArray(v) ? 'a list' : 'an object of ' + Object.keys(v).join(', ');
+      const [r, whole] = [await call('GET', '/v1/listings_minimal'), await listings(true)], all = r && Array.isArray(r.listings) ? r.listings : [], ids = new Set(all.map(l => String(l.listing_id))), kids = all.filter(l => l.parent_key && String(l.parent_key) !== '0');
+      return all.length + ' listings; fields: ' + [...new Set(all.flatMap(Object.keys))].join(', ') + '; ' + kids.length + ' with a parent, in the forms ' + [...new Set(kids.map(l => form(l.parent_key)))].slice(0, 5).join(' | ') + '; none: ' + [...new Set(all.filter(l => !kids.includes(l)).map(l => form(l.parent_key)))].slice(0, 4).join(' | ')
+        + '; a parent named by a listing\'s id: ' + kids.filter(l => ids.has(String(l.parent_key))).length + ', holding one: ' + kids.filter(l => [...ids].some(id => String(l.parent_key).includes(id))).length + ', itself: ' + kids.filter(l => String(l.parent_key).includes(String(l.listing_id))).length + '; different parents: ' + new Set(kids.map(l => String(l.parent_key))).size
+        + '; forms of an id: ' + [...new Set(all.map(l => form(l.listing_id)))].slice(0, 4).join(' | ') + '; names of a PMS: ' + [...new Set(all.map(l => String(l.pms_name)))].slice(0, 5).join(', ') + '; the whole list has ' + [...new Set(whole.flatMap(Object.keys))].filter(k => /parent|child|map|group|combin|multi/i.test(k)).join(', ');
+    }
+    return { listings, one, change, mapped, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
   }
 
   // Which account the key opens. PriceLabs does not say, so it is known by a digest of the key; reading its listings

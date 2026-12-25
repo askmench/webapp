@@ -548,6 +548,16 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
   }
   /* ---------- the nights a listing is blocked ---------- */
+  // Whether Guesty lists its smart calendar rules, and the groups that are to take their place: what each address answers, by the names of its fields and never a value
+  async function rules(c) {
+    const names = v => Array.isArray(v) ? 'a list of ' + v.length + (v.length ? ' of { ' + names(v[0]) + ' }' : '') : v && typeof v === 'object' ? Object.entries(v).map(([k, x]) => k + (x && typeof x === 'object' ? ': ' + (Array.isArray(x) ? 'list ' + x.length + (x[0] && typeof x[0] === 'object' ? ' of { ' + Object.keys(x[0]).join(', ') + ' }' : '') : '{ ' + Object.keys(x).join(', ') + ' }') : '')).join(', ') : typeof v;
+    let id = ''; for await (const page of c.pages('/listings', { fields: '_id active', sort: '_id' })) { id = String((page.rows.find(l => l && l.active !== false) || page.rows[0] || {})._id || ''); break; }
+    const out = [];
+    for (const [path, query] of [['/api/scr-v2/open-api', {}], ['/api/scr-v2/open-api', { listingId: id }], ['/properties-api/groups/group', { limit: 50 }], ['/api/block-logs', { listingId: id, limit: 5 }]]) {
+      try { out.push(path + (query.listingId ? '?listingId' : '') + ' -> ' + names(await c.get(path, query))); } catch (e) { out.push(path + (query.listingId ? '?listingId' : '') + ' -> ' + (e.status || e.kind) + (e.said ? ' (' + String(e.said).slice(0, 80) + ')' : '')); }
+    }
+    return out.join('; ');
+  }
   // A listing's calendar at Guesty says which nights cannot be booked there, and why. The nights of its own bookings (b, r) are
   // those bookings, brought in as they are. The rest are blocks: a smart calendar rule that carries a booking of one listing over
   // to another (two listings of one home), a block set by hand, the time kept free around a stay, an owner's stay, a calendar
@@ -865,7 +875,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, rules, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;
