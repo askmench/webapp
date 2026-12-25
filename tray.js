@@ -32,9 +32,6 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'SpaceTimeZone', name: 'Time zone of {a space}', named: 'Workspaces', cover: 'far fa-clock', under: [[6404, 40, 'America/Vancouver']],
-      bio: 'The clock {a space} goes by, such as America/Vancouver: what the {link} from here to that {space} says, chosen in {Spaces} beside its currency and its language. {A space} that says none goes by the one above it, and where none of them says one, by what this says under Platform Default.\nIts {payroll}, its cleanings, its supply orders and its {invoices} from {Genie} begin and end their days by it. A home whose {PMS} says its own time zone goes by that one.' },
-    { handle: 'SpaceDefaultsTimeZone', name: 'Time zone', cover: 'far fa-clock', bio: 'The clock {a space} goes by: where its days begin and end.', under: [['TeamDefaults', 3]] },
     // Talk To Genie, by its number: the {space} that charges it
     { handle: 'CommissionRates', name: 'Commission Rates', cover: 'far fa-percent', under: [[3585139]],
       bio: 'What share of what {a listing} earns is charged for a service, each rate {an entity} of its own. How much it is, is the value of the link from {Talk To Genie} to the rate: whoever changes it there changes it everywhere, on the {invoices} and in what the {site} says.' },
@@ -45,9 +42,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'PutPeopleInProjects', was: 'A project can be closed to the projects above it, for pay or for HR.',
-      now: '{A space} can be closed to the {spaces} above it, for pay or for HR. It has a time zone, its own or that of the one above it: its {payroll}, its cleanings and its {invoices} from {Genie} begin and end their days by it, and a home whose {PMS} says where it stands by the clock there.' },
-    { intent: 'ChooseYourReaders', was: 'You can name an intent only if it is open to you.', now: 'The box under {an intent} says who reads your {reply}, and how many people that is. You can name {an intent} only if it is open to you.' },
     { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
     { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
     { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },

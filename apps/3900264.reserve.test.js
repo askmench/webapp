@@ -14,8 +14,8 @@ class Refuse extends Error {}
 function world({ perm = 'write', creator = 1, books = true, refuse = null } = {}) {
   const sent = [], read = [], owners = [{ id: 501, h: 'Olive', kind: 'HomeOwners', name: 'Olive Owner', email: 'o@example.test', phone: '+1 604 555 0101', keepers: [10] }, { id: 502, h: 'Parviz', kind: 'HomeOwners', name: 'Parviz Partner', email: '', phone: '', keepers: [10] }];
   const listings = [
-    { id: 101, h: 'Kits', t: 'Kits Beach Loft', parent: '', type: 'single', active: true, genie: true, max: 4, cur: 'CAD', keepers: [10], owners: [owners[0]] },
-    { id: 102, h: 'Gastown', t: 'Gastown Studio', parent: '', type: 'single', active: true, genie: false, max: 2, cur: 'CAD', keepers: [10], owners },
+    { id: 101, h: 'Kits', t: 'Kits Beach Loft', parent: '', type: 'single', active: true, genie: true, max: 4, cur: 'CAD', day: '2026-12-25', keepers: [10], owners: [owners[0]] },      // (day: what day it is there)
+    { id: 102, h: 'Gastown', t: 'Gastown Studio', parent: '', type: 'single', active: true, genie: false, max: 2, cur: 'CAD', day: '2026-12-26', keepers: [10], owners },
     { id: 103, h: 'Elsewhere', t: 'Elsewhere', parent: '', type: 'single', active: true, genie: true, max: 2, cur: 'USD', keepers: [20], owners: [] }];
   const people = [{ id: 301, h: 'Dana', kind: 'Guests', name: 'Dana Lee', email: 'd@example.test', phone: '', keepers: [10] }, { id: 302, h: 'Other', kind: 'Guests', name: 'Other Guest', email: '', phone: '', keepers: [20] }, ...owners];
   const booking = { h: 'B1', code: 'HM-1', guest: 'Dana Lee', listing: { h: 'Kits', t: 'Kits Beach Loft' }, in: '2027-02-10', out: '2027-02-14', nights: 4, guests: 2, cur: 'CAD', status: 'Confirmed', fare: 840, cleaning: 90, guestOf: people[0] };
@@ -56,6 +56,8 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
     assert.ok(p.warnings.some(x => /already holds a reservation/.test(x)));
     const off = (await w.reserve.make(site, me, stay({ listing: 'Gastown', guests: { adults: 2, children: 1 } }))).preview;
     assert.ok(off.warnings.some(x => /Genie is not on/.test(x)) && off.warnings.some(x => /sleeps 2/.test(x)));
+    // the night of the 25th is over once it is the 26th at that home, and not while it is the 25th still at the other
+    const over = async listing => (await w.reserve.make(site, me, stay({ listing, in: '2026-12-25', out: '2026-12-26' }))).preview.warnings.some(x => /in the past/.test(x)); assert.deepStrictEqual([await over('Kits'), await over('Gastown')], [false, true]);
   });
 
   await test('confirmed, a guest\'s booking is made once through the connection, and read back from the PMS', async () => {

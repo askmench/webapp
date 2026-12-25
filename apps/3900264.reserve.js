@@ -89,14 +89,13 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     const nights = nightsOf(a, b);
     if (nights < 1) throw new Say(Sx('SayTheDayOfDepartureComesAfterTheDayOfArrival', "The day of departure comes after the day of arrival"));
     if (nights > 365) throw new Say(Sx('SayAStayIsAYearAtTheMost', "A stay is a year at the most"));
-    const today = new Date(now()).toISOString().slice(0, 10);
     if (a > new Date(now() + 3 * 366 * 86400000).toISOString().slice(0, 10)) throw new Say(Sx('SayThatArrivalIsMoreThanThreeYearsAway', "That arrival is more than three years away"));
     const g = body.guests && typeof body.guests === 'object' ? body.guests : {}, adults = whole(g.adults ?? 1), children = whole(g.children ?? 0), infants = whole(g.infants ?? 0), pets = whole(g.pets ?? 0);
     if (adults === null || adults < 1 || children === null || infants === null || pets === null) throw new Say(Sx('SaySayHowManyStayAtLeastOneAdult23fn', "Say how many stay: at least one adult"));
     const listingId = await engine.pmsIdOf(way.id, 'Listings', l.id);
     if (!listingId) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
     const warnings = [];
-    if (b <= today) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));
+    if (b <= l.day) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));
     if (l.max && adults + children > l.max) warnings.push(Sx('SayThisListingSleepsAndYouEntered4319', "This {listing} sleeps {}, and you entered {}", l.max, adults + children));
     if (!l.genie) warnings.push(Sx('SayGenieIsNotOnForThisListingSoTheReservationWi5m10', "{Genie} is not on for this {listing}, so the {reservation} will not show in {Reservations}"));
     if (!l.active) warnings.push(Sx('SayThisListingIsNotActiveAt5jk5', "This {listing} is not active at {}", way.app));

@@ -914,7 +914,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       .sort((a, b) => ledgerOrder.titles(a.t, b.t)).slice(0, 800);
     const base = { ok: true, total: rows.length, of: all.length, activated: on.size, sums, places, statuses: [...statuses].map(([name, n]) => ({ name, n, booked: standing.taken(name) })).sort((a, b) => b.n - a.n), channels: [...channels].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) };
     if (query.view === 'calendar') {
-      const from = day(query.from) || new Date().toISOString().slice(0, 10), days = Math.max(7, Math.min(62, N(query.days) || 30)), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+      const from = day(query.from) || await siteDay(), days = Math.max(7, Math.min(62, N(query.days) || 30)), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
       const shown = rows.filter(b => b.in && b.out && b.in < to && b.out > from);
       // each listing Genie is on for is a row, then any a booking was shown under. A multi-unit is a row too, at the head of its units:
       // the page groups the units under it, so it is there whenever one of its units is, with or without a booking of its own
@@ -938,7 +938,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined, tags };
     }
     // by default the stays still to end come first, the soonest first, then the ones that ended, the latest first
-    const today = new Date().toISOString().slice(0, 10), ahead = b => !b.out || b.out >= today;
+    const today = await siteDay(), ahead = b => !b.out || b.out >= today;
     const order = query.sort === 'booked' ? (a, b) => String(b.booked).localeCompare(String(a.booked)) : query.sort === 'price' ? (a, b) => (value(b) ?? -1) - (value(a) ?? -1)
       : query.sort === 'in' ? (a, b) => String(a.in).localeCompare(String(b.in)) || String(a.code).localeCompare(String(b.code))
       : (a, b) => (ahead(b) - ahead(a)) || (ahead(a) ? String(a.in).localeCompare(String(b.in)) : String(b.in).localeCompare(String(a.in))) || String(a.code).localeCompare(String(b.code));
@@ -1893,9 +1893,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (!st) return { none: true };
     if (!(await ensure(st, ['listings', 'bookings', 'people'], wait))) return { loading: true, progress: progressOf(st) };
     const byHandle = (h, kinds) => { const want = low(String(h || '').replace(/^@/, '')); return want ? [...st.objs.values()].find(x => kinds.includes(x.kind) && low(x.handle) === want) || null : null; };
-    const on = await genieOf(st), live = o => on.has(o.id) || !!(parentOf(st, o) && on.has(parentOf(st, o).id));      // Reservations shows the bookings of the listings Genie is on for
+    const days = await daysOf(r, st), on = await genieOf(st), live = o => on.has(o.id) || !!(parentOf(st, o) && on.has(parentOf(st, o).id));      // Reservations shows the bookings of the listings Genie is on for
     const personOf = o => o ? { id: o.id, h: o.handle, kind: o.kind, name: o.f.FullName || o.f.BusinessName || '', email: o.f.Email || '', phone: o.f.Phone || '', keepers: [...o.keepers] } : null;
-    const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', keepers: [...o.keepers],
+    const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', day: days.at(o), keepers: [...o.keepers],
       owners: o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(personOf) }; };
     // the listings whose nights a booking on this one takes: itself, its units and the multi-unit it belongs to
     const around = o => { const p = parentOf(st, o), ids = new Set([o.id]); if (p) ids.add(p.id); for (const x of st.objs.values()) if (x.kind === 'Listings' && x.id !== o.id && (parentOf(st, x) || {}).id === o.id) ids.add(x.id); return ids; };
