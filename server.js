@@ -2920,7 +2920,10 @@ async function start() {
     social.extend({ fewer: more.showfewer || 0, repost: more.reposted || 0 }, { acceptMessages: more.messageaccepted || 0 }); social.TYPE.reaction = more.messagereaction || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
-      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '));      // and each app that calls is asked to call for all the site follows today
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
+      // the conversations recorded one message after the other, recorded as new ones are: once, and only where a locked copy of every chain is in the bucket
+      .then(async () => { if (!await copies.last()) return; const at = await born.idsOf(q, ['PMSLastMessageAt', 'PMSMessageAt']);
+        await asApp('PMSImporter', () => require('./apps/3900164.threads')(pool, { last: at.pmslastmessageat, said: at.pmsmessageat, log: line => console.log('[threads] ' + line), stop: () => !!stopping.at })); }).catch(failed('threads', 'the older conversations were not recorded anew: '));
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

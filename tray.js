@@ -48,12 +48,6 @@ module.exports = {
     { handle: 'EntityKinds', name: 'Kinds of {Entity}', named: 'users', cover: 'far fa-shapes', under: [['MENCHPlatform', 41], ['ContextEnds', 29, '1 any']],
       bio: 'What {an entity} with a name of its own can be. An {AI model} says which of these each thing is that its answer names, and one that is not on {Mench} yet is made under it. A name is looked up first: by its letters and digits, without its maker, and by the names merged into it.\nWhat a link here says decides how one is made: “by hand”, only by {a member} who ticks it; “own”, a name is looked for among these alone.' },
     { handle: 'Word', name: 'Word', cover: 'far fa-font', under: [['EntityKinds', 4, 'own']], bio: 'A word offered as a name, for something that has none yet.\nIt is not the thing that goes by the same name: Canon as a word is not Canon, the maker of cameras.' },
-    { handle: 'JobNightlyCopy', name: 'Copy the {Ledger}', cover: 'far fa-lock', under: [['BackgroundJobs', 16]],
-      bio: 'Every night a locked copy of every {chain} is put in the bucket where the {site} keeps its photos. Only what came or changed since the night before is written. Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}.' },
-    { handle: 'TestChainCopied', name: "Last night's copy of the {ledger} is in the bucket", cover: '🗄️', under: [['TestChain', 5]],
-      bio: 'Every night a locked copy of every {chain} is put in the bucket of the {site} and read back. It has to be there, and to be no older than a night.' },
-    { handle: 'TestChainCaches', name: 'Everything the pages read is what the {ledger} says', cover: '⚖️', under: [['TestChain', 6]],
-      bio: 'What the pages read is made from the {chains}. Every night it is made again from all of them and compared, line by line.' },
     { handle: 'LinedUp', name: 'Side by Side', cover: 'far fa-table-columns', under: [['MENCHPlatform', 42]],
       bio: 'What several {AI models} answered to one {intent}, side by side: what most of them put first, what they name with the place each gave it, and their ideas. One press of whoever asked has a small {model} of theirs read the titles and put the same thoughts together. What it found is {an intent} that references this one, with a line for each thought.' }
   ],
