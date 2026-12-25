@@ -168,6 +168,24 @@ function tiesDue(recs, now, names, of, few = false) {
   return { add, ended, stand: held.size + add.length };
 }
 
+/* ---------- many chains at once ---------- */
+// Many chains in one statement, in the order given: [{ t: type, a: entity_in, b: entity_out, n: num, v: value, d: the chain it voids }]. Gives their ids in that order.
+const MANY = `SELECT coalesce(array_agg(y.id ORDER BY y.i), '{}') AS ids FROM (SELECT x.i, mench.append($1, $2, x.t, p_entity_in => x.a, p_entity_out => x.b, p_num => x.n, p_value => x.v, p_voids => x.d) AS id
+  FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, n bigint, v text, d bigint) ORDER BY i) x) y`;
+// A link that is taken back while the same link is written anew with another value is one chain: the new one says which it takes the place of. (Both
+// have the same place among the ids that are given back; `chains`: how many were written.)
+async function addMany(run, site, by, rows) {
+  if (!rows.length) return Object.assign([], { chains: 0 });
+  const dead = rows.filter(r => r.t === VOID && r.d), fresh = rows.filter(r => r.t !== VOID && !r.d && r.a && r.b), of = (t, x, y) => N(t) + ':' + N(x) + ':' + N(y), taken = new Map(), place = new Map(), out = [];
+  if (dead.length && fresh.length) {
+    const free = new Map(); for (const l of await run(`SELECT id, type, entity_in, entity_out FROM mench.links WHERE id = ANY($1::bigint[]) AND entity_in IS NOT NULL AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [dead.map(r => r.d)])) { const k = of(l.type, l.entity_in, l.entity_out); free.set(k, [...(free.get(k) || []), N(l.id)]); }
+    for (const r of fresh) { const old = (free.get(of(r.t, r.a, r.b)) || []).shift(); if (old) taken.set(r, old); }
+  }
+  const gone$ = new Map([...taken].map(([r, old]) => [old, r])); for (const r of rows) if (!(r.t === VOID && gone$.has(N(r.d)))) { place.set(r, out.length); out.push(r); }
+  const [r] = await run(MANY, [site, by, JSON.stringify(out.map((c, i) => ({ i, t: c.t, a: c.a ?? null, b: c.b ?? null, n: c.n ?? null, v: c.v ?? null, d: c.d ?? taken.get(c) ?? null })))]), ids = r.ids.map(N);
+  return Object.assign(rows.map(c => ids[place.get(place.has(c) ? c : gone$.get(N(c.d)))]), { chains: ids.length });
+}
+
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
@@ -210,14 +228,6 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // parts, a few hundred chains at the most, and lets the others through between them.
   async function write(work) {
     return together(pool, work);
-  }
-  // Many chains in one statement, in the order given: [{ t: type, a: entity_in, b: entity_out, n: num, v: value, d: the chain it voids }]. Gives their ids in that order.
-  const MANY = `SELECT coalesce(array_agg(y.id ORDER BY y.i), '{}') AS ids FROM (SELECT x.i, mench.append($1, $2, x.t, p_entity_in => x.a, p_entity_out => x.b, p_num => x.n, p_value => x.v, p_voids => x.d) AS id
-    FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, n bigint, v text, d bigint) ORDER BY i) x) y`;
-  async function addMany(run, site, by, rows) {
-    if (!rows.length) return [];
-    const [r] = await run(MANY, [site, by, JSON.stringify(rows.map((c, i) => ({ i, t: c.t, a: c.a ?? null, b: c.b ?? null, n: c.n ?? null, v: c.v ?? null, d: c.d ?? null })))]);
-    return r.ids.map(N);
   }
   const link = (a, b, v, n) => ({ t: INCLUDE, a, b, v: v ?? null, n: n ?? null }), gone = d => ({ t: VOID, d });
   const opaque = () => 'S' + crypto.randomBytes(7).toString('hex');
@@ -639,6 +649,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // is not counted either. Counted, it would leave a listing read in that gap with a fingerprint that holds the value while the
   // ledger does not: every later read would find it "the same", and the value would never arrive. `cf`: the connection's fields
   // of this kind (customOf), or null where they are not read.
+  // `rec.resting`: what was written until it was found to say nothing new (a date nothing reads, what the bookings say already). It is not written any more,
+  // and a record written with it stands as it is until something else about it changes: then it is written anew, and that is taken back.
   const print = (c, born, rec, s, cf = null) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(),
     customs(c, born, rec).filter(x => cf && cf.byId.has(String(x.id))).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
 
@@ -710,11 +722,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         // its record stands for an object a PMS connection brought in, or one an earlier connection of its own account wrote on; one that stands for neither is left out, and said
         let met = 0;
         if (theirs && !had) { const m = metIn(c.k, kindId, c.adopt, theirs, rec); met = m ? m.obj : elder.get(blind) || 0; if (!met) { if (!second) { row.left = (row.left || 0) + 1; if (c.unmet.length < 60) c.unmet.push(leftOut(rec)); } continue; } }
-        const s = await settle(c, born, rec), fp = print(c, born, rec, s, cf);
+        const s = await settle(c, born, rec), fp = print(c, born, rec, s, cf), before = rec.resting ? print(c, born, { ...rec, fields: { ...rec.fields, ...rec.resting } }, s, cf) : fp;
         if (s.waits && !second) again.push(rec);
         // nothing changed: all it may still lack is its place under a holder. One whose fingerprint stands while the ledger lacks a
         // value of a mapped field is written again all the same (see print): what is missing is added, the rest is kept
-        if (had && had.fp === fp && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
+        if (had && (had.fp === fp || had.fp === before) && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
       if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.chains = (row.chains || 0) + n; }
@@ -766,7 +778,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
           }
           const ids = await addMany(run, c.site, c.by, rows);
-          return { chains: made.length + rows.length, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
+          return { chains: made.length + ids.chains, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
         });
         c.chains += wrote.chains; row.placed = (row.placed || 0) + wrote.placed;
         for (const [t, id] of wrote.marks) {
@@ -821,7 +833,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (add.length || drop.length) { rows.push(...drop, ...add); changed++; } else same++;
         }
         const ids = await addMany(run, c.site, c.by, rows);
-        return { chains: ids.length, changed, same };
+        return { chains: ids.chains, changed, same };
       });
       c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains; row.changed += wrote.changed; row.same += wrote.same;
       await breathe();
@@ -838,7 +850,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const wrote = await write(async run => {
       const now = await run(`SELECT l.id, l.entity_in AS a, l.entity_out AS b, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($1::bigint[]) AND l.creator = $2 AND l.type = $3 AND l.value = ANY($4::text[]) AND ${LIVE('l')} ORDER BY l.id`, [[...all], c.by, INCLUDE, [...names.keys()]]);
       const due = tiesDue(recs, now.map(l => ({ id: N(l.id), a: N(l.a), b: N(l.b), value: l.value })), names, of, c.few);
-      return { ...due, chains: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).length };
+      return { ...due, chains: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).chains };
     });
     c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
     if (wrote.chains) log('[pms] linked ' + born + ' of connection ' + c.by + ' (' + [...names.values()].join(', ') + '): ' + wrote.add.length + ' new, ' + wrote.ended.length + ' ended, ' + wrote.stand + ' now');
@@ -875,8 +887,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         const rows = [], keep = new Set();
         for (const w of want) { const same = now.find(l => N(l.entity_in) === w.a && l.value === w.text); if (same) keep.add(N(same.id)); else rows.push(valued(c, w)); }
         for (const l of now) if (!keep.has(N(l.id))) rows.push(gone(N(l.id)));
-        await addMany(run, c.site, c.by, rows);
-        return { chains: rows.length, first: !now.length };
+        return { chains: (await addMany(run, c.site, c.by, rows)).chains, first: !now.length };
       });
       c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
       if (!wrote.chains) row.same++; else if (wrote.first) row.made++; else row.changed++;
@@ -1138,7 +1149,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         }
         const ids = await addMany(run, c.site, c.by, [...rows, link(kindId, h.id, String(id) + '\n' + DELETED, blind)]);
         h.link = ids[ids.length - 1]; h.fp = DELETED;
-        return ids.length;
+        return ids.chains;
       });
       c.chains += chains;
       return { marked: 1, was: false, chains };
@@ -1625,3 +1636,4 @@ module.exports.inert = inert;
 module.exports.cut = cut;
 module.exports.PART = PART;
 module.exports.tiesDue = tiesDue;
+module.exports.addMany = addMany;

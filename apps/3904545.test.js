@@ -41,7 +41,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     const l = pricelabs.listing(ONE);
     assert.strictEqual(l.id, 'guesty 5f0a1b2c3d4e5f6a7b8c9d0e'); assert.deepStrictEqual(l.at, { pms: 'guesty', id: '5f0a1b2c3d4e5f6a7b8c9d0e' });
     assert.strictEqual(l.name, 'Sunset Villa'); assert.strictEqual(l.where, 'Vancouver, BC');
-    assert.deepStrictEqual(l.fields, { BasePrice: 180, MinPrice: 120, MaxPrice: 400, Currency: 'CAD', RecommendedBasePrice: 195, PriceSync: true, PricesPushedAt: '2026-12-08T08:31:25.000Z', PricesRefreshedAt: '2026-12-08T07:02:11.000Z', PricingGroup: 'Downtown', PricingSubgroup: undefined });
+    assert.deepStrictEqual(l.fields, { BasePrice: 180, MinPrice: 120, MaxPrice: 400, Currency: 'CAD', RecommendedBasePrice: 195, PriceSync: true, PricesPushedAt: '2026-12-08T08:31:25.000Z', PricingGroup: 'Downtown', PricingSubgroup: undefined }); assert.deepStrictEqual(l.resting, { PricesRefreshedAt: '2026-12-08T07:02:11.000Z' });
     for (const key of Object.keys(l.fields)) assert.ok(M.fieldOf.has(key), key + ' is a field of the model');
     assert.ok(M.keysOf('Listings').includes('MinPrice') && M.keysOf('Listings').includes('PricingSubgroup'), 'the listing profile lists them');
     assert.ok(!JSON.stringify(l).includes('not kept') && !JSON.stringify(l.fields).includes('a,b'), 'intents and tags are not read');

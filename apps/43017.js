@@ -191,12 +191,16 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const LISTING_TYPE = { SINGLE: 'Single Unit', MTL: 'Multi-Unit', MTL_CHILD: 'Sub-Unit' };
   const title = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, m => m.toUpperCase()).slice(0, 60);
   const statusOf = s => title(String(s || '').toLowerCase() === 'cancelled' ? 'canceled' : s);      // (the option it stands for is found by every name it was ever called: apps/3900164.pmsimport.js)
+  // The other addresses or numbers of somebody, where there really is another: Guesty gives the first one again among them, now and then written another way
+  const others = (all, plain) => { const seen = new Set([plain(all[0] || '')]); return all.slice(1).filter(x => { const k = plain(x); return k && !seen.has(k) && !!seen.add(k); }); };
+  const digits = x => { const d = String(x).replace(/\D/g, ''); return d.length === 10 ? '1' + d : d; };
   // Someone, whatever part they have in the account. `name`, `emails` and `phones` are what the same person is found again by.
-  function person(o, more = {}) {
+  function person(o, more = {}, resting = {}) {
     const emails = words([o.email, o.guestEmail, o.emails, o.guestOtherEmails]), phones = words([o.phone, o.guestPhone, o.phones, o.guestOtherPhones]);
     const full = first(o.fullName, [o.firstName, o.lastName].filter(x => typeof x === 'string' && x.trim()).join(' ').trim(), typeof o.name === 'string' ? o.name : undefined);
     const a = [o.address, o.personalAddress].find(x => x && typeof x === 'object') || {}, line = [o.address, o.personalAddress].find(x => typeof x === 'string' && x.trim());
-    return { id: first(o._id, o.id), name: full || '', emails, phones, fields: { FullName: full, FirstName: o.firstName, LastName: o.lastName, Email: emails[0], OtherEmails: [...new Set(emails.slice(1))], Phone: phones[0], OtherPhones: [...new Set(phones.slice(1))],
+    return { id: first(o._id, o.id), name: full || '', emails, phones, resting: { OtherEmails: [...new Set(emails.slice(1))], OtherPhones: [...new Set(phones.slice(1))], ...resting },
+      fields: { FullName: full, FirstName: o.firstName, LastName: o.lastName, Email: emails[0], OtherEmails: others(emails, x => String(x).trim().toLowerCase()), Phone: phones[0], OtherPhones: others(phones, digits),
       Address: first(line, a.full, a.fullAddress, [a.street, a.city, a.state, first(a.zipCode, a.zipcode), a.country].filter(Boolean).join(', ')), City: a.city, State: a.state, PostalCode: first(a.zipCode, a.zipcode), Country: a.country,
       Picture: picture(o.picture), Notes: typeof o.notes === 'string' ? o.notes : undefined, ...more } };
   }
@@ -205,8 +209,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const contact = o => person(o, { Nickname: o.nickname, Company: o.company, JobTitle: o.title, PreferredContact: o.preferredContactMethod });
   const vendor = o => person(o, { Company: o.company, Nickname: o.code });      // how a vendor is paid (their bank account) is never read
   const guest = g => person(g, { Hometown: first(g.guestHometown, g.hometown), Nationality: g.nationality, Language: words(g.preferredLanguage).join(', '), Birthday: g.birthday, Gender: g.gender, MaritalStatus: g.maritalStatus, Kids: g.kids,
-    Tags: words(g.tags), GoodToKnow: g.goodToKnowNotes, Allergies: words(g.allergies), DietaryPreferences: words(g.dietaryPreferences), Interests: words(g.interests), ReturningGuest: g.returningGuest,
-    MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), LastCommunication: first(g.lastCommunicationDate, g.lastCommunication), ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt });
+    Tags: words(g.tags), GoodToKnow: g.goodToKnowNotes, Allergies: words(g.allergies), DietaryPreferences: words(g.dietaryPreferences), Interests: words(g.interests),
+    MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt },
+    { ReturningGuest: g.returningGuest, LastCommunication: first(g.lastCommunicationDate, g.lastCommunication) });      // (what the bookings and the messages say already: apps/3900164.pmsimport.js, print)
   // A listing's page on each booking site, from its connections to them. Airbnb's and Vrbo's are made from the listing's id
   // there when Guesty keeps no address; Booking.com's cannot be, so its id stands in.
   // What Guesty says of a listing's connection to a booking site, by the names of its fields alone, never a value: told
@@ -319,13 +324,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   function reservation(r) {
     const m = r.money || {}, g = r.guest || {}, n = r.numberOfGuests || pick(r, 'stay', 0, 'numberOfGuests') || {}, st = (Array.isArray(r.stay) && r.stay[0]) || {}, notes = r.notes || {}, text = v => typeof v === 'string' ? v : undefined;
-    return { id: first(r.reservationId, r._id, r.id), fields: { ConfirmationCode: r.confirmationCode, Source: text(r.source), GuestName: first(g.fullName, [g.firstName, g.lastName].filter(Boolean).join(' ').trim()),
+    return { id: first(r.reservationId, r._id, r.id), resting: { FullyPaid: m.isFullyPaid }, fields: { ConfirmationCode: r.confirmationCode, Source: text(r.source), GuestName: first(g.fullName, [g.firstName, g.lastName].filter(Boolean).join(' ').trim()),
       CheckIn: r.checkIn, CheckOut: r.checkOut, CheckInDate: first(r.checkInDate, r.checkInDateLocalized, st.checkInDateLocalized), CheckOutDate: first(r.checkOutDate, r.checkOutDateLocalized, st.checkOutDateLocalized),
       Nights: first(r.numberOfNights, r.nightsCount), GuestsCount: first(r.guestsCount, st.guestsCount), Adults: n.numberOfAdults, Children: n.numberOfChildren || undefined, Infants: n.numberOfInfants || undefined, Pets: n.numberOfPets || undefined,      // none of them is not written on every booking
       BookedAt: first(r.createdAt, r.bookingDate), ConfirmedAt: first(r.confirmationDate, r.confirmedAt), CanceledAt: first(r.cancelationDate, r.canceledAt), CancellationReason: first(text(r.cancelationReason), text(r.cancellationNote)), CanceledBy: text(r.canceledBy),
       PlannedArrival: r.plannedArrival, PlannedDeparture: r.plannedDeparture, GuestNotes: first(notes.guestNotes, notes.guest, text(r.guestNotes)), CleaningNotes: first(notes.cleaningNotes, notes.cleaning), OtherNotes: first(notes.otherNotes, notes.other),
       SpecialRequests: notes.specialRequests, KeyCode: notes.keyCode, Currency: m.currency, AccommodationFare: m.fareAccommodation, CleaningFare: m.fareCleaning, Subtotal: m.subTotalPrice, TotalTaxes: m.totalTaxes, TotalFees: m.totalFees,
-      HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, FullyPaid: m.isFullyPaid, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
+      HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
       options: { ReservationStatus: [statusOf(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
       // every listing the booking names: the one it was made on, the unit it was given and, of a multi-unit, the listing that unit belongs to. Guesty names them
       // differently from list to list (listingId, unitId, unitTypeId, on the booking or on each part of its stay), so each is taken where it is found;

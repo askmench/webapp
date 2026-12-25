@@ -347,6 +347,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: parsed.refs.map(r => wantOf(r, intent)) });
     let n = 0, written = 1 + made.size;
+    // a line whose value changed is one chain: its new link says which it takes the place of. (stays: the links some line still says word for word)
+    const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
+    const turned = w => before.find(l => !kept.has(l.id) && !stays$.has(l.id) && l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out);
     // What an edit adds: the entities and intents the intent did not reference before. Whatever a new intent sets off for what it
     // references (an AI app or agent asked, a reply to an AI's intent), an edit sets off for these, and only these, so a
     // reference already there is not asked twice.
@@ -360,7 +363,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (same) { kept.add(same.id); if (same.num !== want.num) { await write({ ...want, voids: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
-        await write(want); written++;
+        const old = turned(want); if (old) kept.add(old.id);
+        await write(old ? { ...want, voids: old.id } : want); written++;
         if (had && want.entity_in && !had.entities.has(Number(want.entity_in)) && !added.entities.includes(Number(want.entity_in))) added.entities.push(Number(want.entity_in));
         if (had && want.intent_out && !had.intents.has(Number(want.intent_out)) && !added.intents.includes(Number(want.intent_out))) added.intents.push(Number(want.intent_out));
       }

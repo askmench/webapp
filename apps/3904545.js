@@ -66,7 +66,8 @@ function listing(l) {
     ties: l.leads ? { MirrorPricing: l.leads } : undefined,      // (apps/3900164.pmsimport.js, tie)
     fields: { BasePrice: price(l.base), MinPrice: price(l.min), MaxPrice: price(l.max), Currency: /^[A-Za-z]{3}$/.test(String(l.currency || '').trim()) ? String(l.currency).trim().toUpperCase() : undefined,
       RecommendedBasePrice: price(first(l.recommended_base_price, l.recommended_base, l.recommendedBasePrice)), PriceSync: flag(l.push_enabled),
-      PricesPushedAt: when(l.last_date_pushed), PricesRefreshedAt: when(l.last_refreshed_at), PricingGroup: text(l.group), PricingSubgroup: text(l.subgroup) } };
+      PricesPushedAt: when(l.last_date_pushed), PricingGroup: text(l.group), PricingSubgroup: text(l.subgroup) },
+    resting: { PricesRefreshedAt: when(l.last_refreshed_at) } };      // (it changes all day: apps/3900164.pmsimport.js, print)
 }
 // The id of its record, as the ledger keeps it: the PMS's name and the PMS's id; and the two back from it.
 function recordOf(l) { return (text(l.pms) || '-') + ' ' + text(l.id); }
@@ -101,7 +102,7 @@ function reading(l) {
     occupancy7: pick(l.occupancy_next_7, l.adjusted_occupancy_next_7), market7: adj ? share(first(l.market_adjusted_occupancy_next_7, l.market_occupancy_next_7)) : share(first(l.market_occupancy_next_7, l.market_adjusted_occupancy_next_7)),
     mpi: number(l.mpi_next_30), lastBooked: day(l.last_booked_date), pickup7: number(l.booking_pickup_unique_past_7), pickup30: number(l.booking_pickup_unique_past_30), bedrooms: number(l.no_of_bedrooms),
     base: base.fields.BasePrice, min: base.fields.MinPrice, max: base.fields.MaxPrice, recommended: base.fields.RecommendedBasePrice, currency: base.fields.Currency,
-    pushedAt: base.fields.PricesPushedAt, refreshedAt: base.fields.PricesRefreshedAt, group: base.fields.PricingGroup };
+    pushedAt: base.fields.PricesPushedAt, refreshedAt: base.resting.PricesRefreshedAt, group: base.fields.PricingGroup };
 }
 // Every listing of an account, read. Where every share the account gives is a number no higher than 1 and some are not whole,
 // they are fractions, and are given as percents like the rest.

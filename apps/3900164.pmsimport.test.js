@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert');
 const M = require('./3900164.pmsmodel');
-const { weigh, say, sameName, realEmail, realPhone, names, inert, cut, PART, tiesDue } = require('./3900164.pmsimport');
+const { weigh, say, sameName, realEmail, realPhone, names, inert, cut, PART, tiesDue, addMany } = require('./3900164.pmsimport');
 const guesty = require('./43017');
 
 let passed = 0;
@@ -76,8 +76,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const rec = kindOf(g, 'Reservations').shape({ reservationId: 'r1', confirmationCode: 'HMX', status: 'awaiting_payment', guestId: 'g1', listingId: 'l1', source: 'Booking.com', channel: 'bookingCom', checkInDate: '2026-12-10', numberOfNights: 4, guestsCount: 3,
       numberOfGuests: { numberOfAdults: 2, numberOfChildren: 1 }, createdAt: '2026-01-01T00:00:00Z', cancelationReason: 'Changed plans', notes: { guestNotes: 'Anniversary', keyCode: '4411' }, customFields: [{ _id: 'x', fieldId: 'f9', value: 'cash' }],
       money: { currency: 'USD', fareAccommodation: 400, hostPayout: 380.5, balanceDue: 0, isFullyPaid: true }, guest: { _id: 'g1', fullName: 'Ann Lee', email: 'ann@x.co', passportNumber: 'P1234567', identityNumber: 'ID999' } });
-    assert.deepStrictEqual([rec.id, rec.fields.ConfirmationCode, rec.fields.GuestName, rec.fields.CheckInDate, rec.fields.Nights, rec.fields.Adults, rec.fields.Children, rec.fields.Currency, rec.fields.HostPayout, rec.fields.BalanceDue, rec.fields.FullyPaid, rec.fields.KeyCode, rec.fields.CancellationReason],
-      ['r1', 'HMX', 'Ann Lee', '2026-12-10', 4, 2, 1, 'USD', 380.5, 0, true, '4411', 'Changed plans']);
+    assert.deepStrictEqual([rec.id, rec.fields.ConfirmationCode, rec.fields.GuestName, rec.fields.CheckInDate, rec.fields.Nights, rec.fields.Adults, rec.fields.Children, rec.fields.Currency, rec.fields.HostPayout, rec.fields.BalanceDue, rec.fields.FullyPaid, rec.resting.FullyPaid, rec.fields.KeyCode, rec.fields.CancellationReason],
+      ['r1', 'HMX', 'Ann Lee', '2026-12-10', 4, 2, 1, 'USD', 380.5, 0, undefined, true, '4411', 'Changed plans']);      // (what is due says whether it is paid)
     assert.deepStrictEqual([rec.options, rec.links, rec.custom], [{ ReservationStatus: ['Awaiting Payment'], Channels: ['Booking.com'] }, { Listings: ['l1'], Guests: ['g1'] }, [{ id: 'f9', value: 'cash' }]]);
     assert.ok(!/P1234567|ID999/.test(JSON.stringify(rec)), 'a passport or identity number was kept');
     for (const key of Object.keys(rec.fields)) assert.ok(M.keysOf('Reservations').includes(key), key + ' is not a field of a reservation');
@@ -95,8 +95,11 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const guest = kindOf(g, 'Guests').shape({ id: 'g1', fullName: 'Ann Lee', firstName: 'Ann', lastName: 'Lee', guestEmail: 'ann@x.co', guestOtherEmails: ['ann2@x.co'], guestPhone: '+16045550101', guestHometown: 'Calgary', preferredLanguage: ['en', 'fr'], tags: ['VIP'],
       allergies: ['feather'], returningGuest: true, address: { city: 'Calgary', country: 'Canada' }, passportNumber: 'P1', identityNumber: 'I1' });
     assert.deepStrictEqual([guest.id, guest.name, guest.emails, guest.phones], ['g1', 'Ann Lee', ['ann@x.co', 'ann2@x.co'], ['+16045550101']]);
-    assert.deepStrictEqual([guest.fields.Email, guest.fields.OtherEmails, guest.fields.Phone, guest.fields.Hometown, guest.fields.Language, guest.fields.Tags, guest.fields.Allergies, guest.fields.ReturningGuest, guest.fields.City, guest.fields.Address],
-      ['ann@x.co', ['ann2@x.co'], '+16045550101', 'Calgary', 'en, fr', ['VIP'], ['feather'], true, 'Calgary', 'Calgary, Canada']);
+    assert.deepStrictEqual([guest.fields.Email, guest.fields.OtherEmails, guest.fields.Phone, guest.fields.Hometown, guest.fields.Language, guest.fields.Tags, guest.fields.Allergies, guest.fields.ReturningGuest, guest.resting.ReturningGuest, guest.fields.City, guest.fields.Address],
+      ['ann@x.co', ['ann2@x.co'], '+16045550101', 'Calgary', 'en, fr', ['VIP'], ['feather'], undefined, true, 'Calgary', 'Calgary, Canada']);
+    // another address and another number are written where there really is another: Guesty gives the first again among them, now and then written another way
+    const twice = kindOf(g, 'Guests').shape({ id: 'g2', fullName: 'Bo Ray', guestEmail: 'bo@x.co', guestOtherEmails: ['BO@x.co', 'bo2@x.co', 'bo2@x.co'], guestPhone: '+1 604-555-0105', guestOtherPhones: ['6045550105', '+44 20 7946 0958'] });
+    assert.deepStrictEqual([twice.fields.OtherEmails, twice.fields.OtherPhones, twice.resting.OtherEmails, twice.resting.OtherPhones], [['bo2@x.co'], ['+44 20 7946 0958'], ['BO@x.co', 'bo2@x.co'], ['6045550105', '+44 20 7946 0958']]);
     assert.ok(!/"P1"|"I1"/.test(JSON.stringify(guest)));
     const owner = kindOf(g, 'HomeOwners').shape({ _id: 'o1', firstName: 'Omar', lastName: 'Diaz', email: 'omar@x.co', phone: '604 555 0102', address: '9 Owner Rd', personalAddress: { city: 'Vancouver' }, active: true, businessInformation: { businessName: 'Diaz Ltd', vatIdentificationNumber: 'VAT1' } });
     assert.deepStrictEqual([owner.name, owner.fields.FullName, owner.fields.Address, owner.fields.City, owner.fields.Active, owner.fields.BusinessName], ['Omar Diaz', 'Omar Diaz', '9 Owner Rd', 'Vancouver', true, 'Diaz Ltd']);
@@ -298,6 +301,21 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
   await test('what the import reads of the task engine is what it asked the ledger for', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '3900164.pmsimport.js'), 'utf8'), asked = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states].map(h => h.toLowerCase());
     assert.deepStrictEqual([...new Set([...src.matchAll(/\bat\.extra\.(\w+)/g)].map(m => m[1]))].filter(k => !asked.includes(k)), []);
+  });
+
+  if (process.env.MENCH_TEST_PG) await test('on a ledger: a value that takes the place of another is one chain, and each id stands where its row stood', async () => {
+    const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), q = async (sql, args) => (await pool.query(sql, args)).rows;
+    try {
+      await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+      const E = async h => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id), conn = await E('Conn'), name = await E('Name'), tag = await E('Tag'), kind = await E('Kind'), ann = await E('Ann'), L = (a, v) => ({ t: 4230, a, b: ann, v: v ?? null, n: null }), gone = d => ({ t: 44395, d });
+      const first = await addMany(q, conn, conn, [L(kind, 'r1'), L(name, 'Ann'), L(tag, 'x'), L(tag, 'y'), L(tag, 'z')]); assert.strictEqual(first.chains, 5); const [k, n, x, y, z] = first;
+      // the name changes, of three tags one goes, one changes and one stays, and the record's own link is written anew
+      const got = await addMany(q, conn, conn, [L(name, 'Anna'), gone(n), gone(x), gone(y), L(tag, 'w'), gone(k), L(kind, 'r2')]); assert.strictEqual(got.chains, 4); assert.strictEqual(got.length, 7);
+      const live = await q(`SELECT l.id::int AS id, l.entity_in::int AS a, l.value, c.voids::int AS voids FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = $1 ORDER BY l.id`, [ann]);
+      assert.deepStrictEqual(live, [{ id: z, a: tag, value: 'z', voids: null }, { id: got[0], a: name, value: 'Anna', voids: n }, { id: got[4], a: tag, value: 'w', voids: x }, { id: got[6], a: kind, value: 'r2', voids: k }]);
+      assert.deepStrictEqual([got[1], got[2], got[5]], [got[0], got[4], got[6]]); assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
+      assert.strictEqual((await addMany(q, conn, conn, [])).chains, 0); assert.strictEqual((await addMany(q, conn, conn, [gone(z)])).chains, 1);      // a value that is only taken back is taken back
+    } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
   });
 
   console.log(passed + ' PMS import tests passed' + (process.exitCode ? ', some failed' : ''));

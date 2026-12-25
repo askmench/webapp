@@ -23,4 +23,18 @@ test('a text to edit keeps the id of what was removed, so that saving it makes n
 test('what was found to be gone is not looked for again for a while', async () => {
   const before = asked; await lookup(q, ['@11 #21 @12']); assert.strictEqual(asked - before, 2);
 });
+if (process.env.MENCH_TEST_PG) test('on a ledger: a line whose value changed is one chain, a line that moved or stayed as before, and one that is gone is taken back', async () => {
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), run = async (sql, args) => (await pool.query(sql, args)).rows, { writeOne } = require('./publish');
+  try {
+    await run('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await run(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
+    const E = async (h, id = null, mark = '') => Number((await run(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + h + '\n' + mark + '\n' + h, id]))[0].id), type = async (h, id, kind, mark) => { await E(h, id, mark); await run(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, id]); };
+    await type('Mention', 31835, 13550, '@'); await type('LeadsTo', 4228, 4486, '#'); const ann = await E('Ann'), due = await E('Due'), cost = await E('Cost'), tag = await E('Tag'), me = { id: ann, admin: true }, site = { id: ann };
+    const made = await writeOne(run, { site, me, text: 'A task\n@Due 2026-12-25\n@Cost 10\n@Tag red\n@Tag blue\n\nWords.' }); assert.strictEqual(made.chains, 5);
+    const links = async () => (await run(`SELECT l.entity_in::int AS e, l.num::int AS n, l.value AS v, (SELECT t.value FROM mench.chains t WHERE t.id = c.voids) AS was FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_in = $1 ORDER BY l.num`, [made.id])).map(x => [x.e, x.n, x.v, x.was]);
+    // the day changes, the cost is gone, and one tag stands before the other: the words, one new link in place of the old, one taken back, and one that says its new place
+    const next = await writeOne(run, { site, me, edit: made.id, text: 'A task\n@Due 2026-12-31\n@Tag blue\n@Tag red\n\nWords.' }); assert.strictEqual(next.chains, 4);
+    assert.deepStrictEqual(await links(), [[due, 1, '2026-12-31', '2026-12-25'], [tag, 2, 'blue', 'blue'], [tag, 3, 'red', null]]); assert.deepStrictEqual(next.added, { entities: [], intents: [] });
+    assert.deepStrictEqual((await run('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
+  } finally { await run('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+});
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('publish: ' + passed + ' tests passed'); })();

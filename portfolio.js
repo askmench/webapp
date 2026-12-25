@@ -78,7 +78,7 @@ const totalOf = f => {
    know is not confirmed. What is the team's own is never told: cleaning notes, what the host is paid, a listing's notes. */
 // (each by the handle its field was born with: what it is called is the ledger's, `called` below)
 const GENIE_SAYS = 'Title PropertyType RoomType City State Country Neighborhood Accommodates Bedrooms Beds Bathrooms CheckInTime CheckOutTime MinNights MaxNights CancellationPolicy Summary Space GuestAccess Transit HouseRules GuestInteraction'.split(' ');
-const GENIE_STAY = 'ConfirmationCode CheckInDate CheckOutDate CheckIn CheckOut Nights GuestsCount Adults Children Infants Pets PlannedArrival PlannedDeparture SpecialRequests Currency AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue FullyPaid'.split(' ');
+const GENIE_STAY = 'ConfirmationCode CheckInDate CheckOutDate CheckIn CheckOut Nights GuestsCount Adults Children Infants Pets PlannedArrival PlannedDeparture SpecialRequests Currency AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue'.split(' ');
 const GENIE_ASKED = ['CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], GENIE_ALSO = ['GuestName', 'ReservationStatus', 'Channels', 'KeyCode', 'Amenities', 'Address', 'CheckInInstructions'];
 const geniePhase = (cin, cout, today) => { if (!cin || !cout || !today) return ''; if (cout < today) return 'after'; if (cin <= today) return 'during'; const soon = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 86400000).toISOString().slice(0, 10); return cin <= soon ? 'soon' : 'before'; };
 const genieNear = phase => phase === 'soon' || phase === 'during';
