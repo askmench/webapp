@@ -7,8 +7,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 (async () => {
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), store = fs.readFileSync(path.join(__dirname, 'apps', '6287.js'), 'utf8');
   await test('every page of its own says what its number in the left menu is, or that it has none (an app added to the menu has its count worked out)', async () => {
-    const from = store.indexOf('const APP_STATE = '), state = store.slice(from, store.indexOf('\n  };', from));
-    const pages = [...state.matchAll(/([a-z0-9]+): \['live', '(?:self|tab)'/g)].map(m => m[1]), lines = Object.keys(menucount.KINDS);
+    const from = store.indexOf('const DRAWN = {'), state = store.slice(from, store.indexOf("    inside: '", from));
+    const pages = [...state.matchAll(/'([a-z0-9 ]+)'/g)].flatMap(m => m[1].trim().split(' ')), lines = Object.keys(menucount.KINDS);
     assert.ok(pages.length >= 25 && pages.includes('tasks') && pages.includes('pmsimporter'), 'the pages were not found in apps/6287.js');
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });

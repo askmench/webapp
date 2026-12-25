@@ -351,8 +351,9 @@ What stays in the code is what is no decision: a type's id, a day in millisecond
 
 ### Adding a screen (an app)
 
-Three things: an entity under `@apps` (laid in `tray.js`), its entry in `APP_VIEWS` (`page/start.js`), and its state
-in `APP_STATE` (`server.js`). Then give the app its own files from the first day:
+Three things: an entity under `@apps` (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its
+handle in `DRAWN` (`apps/6287.js`): what this code has a page or a window for. Whether it is open is the ledger's to say. An app placed under another group of
+`@AppStoreGroups` than Live is closed to everyone, with all it does; one under a superpower is open to whoever was given it (`rights.js`). Then give the app its own files from the first day:
 
 1. Start the server once so the entity is written, and read its id (`GET /api/apps` on mench.com after the
    deploy; on a development copy the id differs, so use mench.com's).
@@ -362,11 +363,11 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
    on the site itself, `known`: a refusal for anybody else), and what it gives. What a member writes through it goes through a door: one
    line in `DOORS`, its address under whom it opens to (`anyone`, `member`, `here`, `person`: signed in on the site, and no loop). What
    either does gives back the answer, or throws what it has to say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do.
-   `doors.test.js` holds that every address the page asks for is there.
+   `doors.test.js` holds that every address the page asks for is there, and that each belongs to its app (`DOING`, `server.js`), so that an app that is closed is closed whole.
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
 4. Its tests go in `apps/<id>.test.js`. Say what the app does, in full, in `apps/<id>.md`, and add its line to `apps/README.md`.
 
-An app that is a tab of another (Licenses, in Listings) is all of the above, with the state `['live', 'tab']`, a line in `TAB_OF` (`page/start.js`) and its
+An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under `tab` in `DRAWN`, a line in `TAB_OF` (`page/start.js`) and its
 entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab. A tab that is only a part of its app (a kind of person, in People) is
 an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 

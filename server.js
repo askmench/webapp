@@ -170,7 +170,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); } });
+const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -1172,9 +1172,6 @@ const appSeen = async (site, me, born, on) => {
     if (chains) beat.at = 0;
   } catch (e) { console.error('[apps] a view of @' + born + ' was not written: ' + quiet(e)); }
 };
-const WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's {steps} and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for {PayPal}"),
-  power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for {superpowers}, since it opens or changes {private values}"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old {ledger} without a page of its own") };
-
 // What a row about an entity shows under the name, as an intent shows its counts: how many follow it, how many it follows, and
 // how many intents it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
@@ -2138,7 +2135,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such an entity under @apps
   pagesHeld: async () => {
-    const want = Object.keys(APP_STATE).filter(b => hasPage(b)), at = await born.idsOf(q, want);
+    const want = [...SCREENS.keys()].filter(b => hasPage(b)), at = await born.idsOf(q, want);
     const under = new Set((await q(`SELECT l.entity_out FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL`, [T.apps, Object.values(at)])).map(r => Number(r.entity_out)));
     return { want: want.length, missing: want.filter(b => !at[b] || !under.has(at[b])).map(b => '/' + b) };
   },
@@ -2149,7 +2146,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   answered: hours => ai.lately(hours), guests: async () => { const E = await pms.engine.ids(); return { at: Number(E.field.get('MessageAt')) || 0, list: Number(E.kind.get('Guests')) || 0 }; },
   // the three lists whose entities are cases themselves
   apps: async () => {
-    const want = Object.keys(APP_STATE).filter(b => hasPage(b) && b !== 'logout'), at = await born.idsOf(q, want), ids = Object.values(at);
+    const want = [...SCREENS.keys()].filter(b => hasPage(b) && b !== 'logout'), at = await born.idsOf(q, want), ids = Object.values(at);
     const rows = ids.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about FROM mench.entities u WHERE u.id = ANY($1::bigint[]) ORDER BY u.id`, [ids]) : [];
     const bornOf = new Map(Object.entries(at).map(([b, id]) => [id, b]));
     return rows.map(r => { const b = bornOf.get(Number(r.id)), reads = PAGE_DATA[b]; return { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, path: '/' + String(r.handle).toLowerCase(), data: typeof reads === 'function' ? reads() : reads || null }; });
@@ -2225,7 +2222,7 @@ const ai = require('./ai')({ pool, q, made, pub, things, LIMITS, OPEN, GRANTED, 
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
-const { appsOnIntent, opensOn, APP_STATE, hasPage, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
+const { appsOnIntent, opensOn, SCREENS, hasPage, shutTo: appShut, lookApps, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
 Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
   made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
@@ -2354,8 +2351,8 @@ const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENT
 // Which live entity answers to each birth the code knows (born.settle): an app merged into an entity that is no app makes that
 // entity the app. Read at a start and after each merge.
 async function settleBirths() {
-  const keys = [...Object.keys(APP_STATE), ...Object.keys(WORDS)].map(k => String(k).toLowerCase());
-  const heirs = await born.settle(q, { keys, apps: Object.keys(APP_STATE) });
+  const keys = [...SCREENS.keys(), ...Object.keys(WORDS)].map(k => String(k).toLowerCase());
+  const heirs = await born.settle(q, { keys, apps: [...SCREENS.keys()] });
   if (heirs.size) console.log('[merge] ' + [...heirs].map(([id, b]) => 'entity ' + id + ' answers to @' + b).join(', '));
 }
 // Duplicate Contacts (apps/7704966.js): the entities that share an email address or a phone number, ten groups a page; an
@@ -2906,6 +2903,7 @@ async function start() {
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
+    await lookApps();                                            // which apps are open (apps/6287.js)
     await jobs.paced();                                          // how often each has its turn
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)
@@ -3317,6 +3315,16 @@ const DOORS = new Map(Object.entries({
     'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, session.out[1]]); return { ok: true, handle: r.handle }; }
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { name, who, run }])));
+/* The app an address is the doing of, by the handle it was born with: an app that is closed, or kept to whoever was given it, is so with all it does and gives (appShut, apps/6287.js).
+   Said by the first word of the address, or by the whole of it where that is another's. One that is not here is no single app's: writing, reading and changing intents and
+   entities, signing in, a choice of who an intent is for. Or it says for itself who may, by what a connection was given (pms, which the rental apps read) */
+const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', notifications: 'notifications', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
+  loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', listingchannels: 'listingchannels',
+  licenses: 'licenses', unassign: 'unassign', supplyorders: 'supplyorders', directrentals: 'directrentals', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', customfields: 'customfields',
+  payroll: 'payroll', domains: 'domains', calendar: 'calendar', 'calendar/count': '', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
+  modelarena: 'modelarena', distill: 'distill', knowledgesources: 'knowledgesources', mydata: 'mydata', fork: 'fork', loginas: 'loginas', 'loginas/back': '', vault: 'credentials', stats: 'stats', feed: 'feed', superpowers: 'superpowers', firststeps: 'firststeps', aichats: 'aichats',
+  saved: 'saved', created: 'recentlycreated', tofollow: 'whotofollow', sheet: 'sheet', document: 'doc', discover: 'tree', reports: 'moderation' };
+const appAt = path => DOING[path] ?? DOING[path.split('/')[0]] ?? '';
 const MORE = new Set(['manage', 'keys']);                    // the doors whose address goes on: x.rest
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body };      // the ones that take more than most
 const COUNTED = new Set(['inbox/done', 'inbox/act', 'inbox/summary', 'inbox/translate', 'inbox/primary', 'genieai', 'skills', 'unassign', 'domains/make', 'domains/check', 'domains/close', 'supplyorders', 'directrentals', 'contextserver/remember', 'contextserver', 'shareresults', 'distill',
@@ -3333,6 +3341,7 @@ function shut(who, me, req) {
 async function through(door, req, res, site, me) {
   const why = shut(door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
+  const no = appShut(me, appAt(door.name)); if (no) { req.resume(); return json(res, 403, { ok: false, error: no }); }
   const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), done = await door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) });
   if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
   beat.at = 0;                                               // the server's own write: the pulse is read again for the very next answer
@@ -3465,6 +3474,7 @@ async function readAt(path, site, me, arg, req) {
   if (!read) return none;
   if (read.who === 'known' && !me) return [401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }];
   if ((read.who === 'member' && !me) || (read.who === 'here' && !onSite(me))) return [200, { signin: true }];
+  const no = appShut(me, appAt(path)); if (no) return [403, { ok: false, error: no }];
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
 }

@@ -33,12 +33,13 @@ assert.deepStrictEqual([...new Set(reads.values())], ['anyone', 'member', 'here'
 for (const name of ['mydata', 'mydata/chat', 'mydata/memory', 'shareresults', 'modelarena', 'distill', 'knowledgesources', 'customagents', 'duplicatecontacts', 'domains', 'genieai', 'genieai/facts', 'skills', 'unassign', 'supplyorders']) assert.strictEqual(reads.get(name), 'here', name + ' is read by a member on the site alone');
 for (const name of ['vault', 'inbox', 'messages', 'notifications', 'drafts', 'loginas', 'payroll', 'geniebilling', 'spaces', 'loops']) assert.strictEqual(reads.get(name), 'member', name + ' is read by a member');
 for (const name of ['listings', 'people', 'reservations', 'channels', 'licenses', 'customfields', 'msg/lines', 'msg/thread', 'manage', 'saved']) assert.strictEqual(reads.get(name), 'known', name + ' refuses whoever is not signed in');
-const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt(', '\n}\n') + '\n}\nreturn readAt;')(new Map([['a', { who: 'anyone', run: (site, me, arg, rest) => rest.join('/') || 'all' }], ['a/b', { who: 'here', run: () => null }], ['m', { who: 'member', run: () => undefined }], ['k', { who: 'known', run: () => 1 }]]), (handle, text) => text, me => me && !me.viaKey ? me : null);
+const readAt = new Function('READS', 'Sx', 'onSite', 'appShut', 'appAt', at('async function readAt(', '\n}\n') + '\n}\nreturn readAt;')(new Map([['a', { who: 'anyone', run: (site, me, arg, rest) => rest.join('/') || 'all' }], ['a/b', { who: 'here', run: () => null }], ['m', { who: 'member', run: () => undefined }], ['k', { who: 'known', run: () => 1 }]]), (handle, text) => text, me => me && !me.viaKey ? me : null, (me, app) => (app === 'closed' ? 'This app is closed for now' : ''), p => (p === 'a/shut' ? 'closed' : ''));
 (async () => {
   const says = async (path, me) => { const [status, out] = await readAt(path, {}, me); return status + ' ' + (out && out.signin ? 'sign in' : out && out.error ? out.error : out); };
   assert.deepStrictEqual([await says('a', null), await says('a/x/y', null), await says('nothing', who.member)], ['200 all', '200 x/y', '404 No such address'], 'what stands after a name is handed on, and an address nobody has is told as such');
   assert.deepStrictEqual([await says('a/b', null), await says('a/b', who.key), await says('a/b', who.member)], ['200 sign in', '200 sign in', '404 Not found'], 'read on the site alone');
   assert.deepStrictEqual([await says('m', null), await says('m', who.key), await says('k', null), await says('k', who.key)], ['200 sign in', '404 No such address', '401 Sign in first', '200 1']);
+  assert.strictEqual(await says('a/shut', who.member), '403 This app is closed for now', 'an app that is closed gives nothing');
 
   // a text asked for by a name its entity or intent had before is at the name it has now
   const were = { '@teams': 'Spaces', '#putpeopleinteams': 'PutPeopleInSpaces' }, textNow = new Function('formerly', at('const textNow = ', '\n') + '\nreturn textNow;')(async (sign, name) => were[sign + name.toLowerCase()] || null);
@@ -54,5 +55,13 @@ const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt('
   const { MENUS, BARS, ROOTS } = require('./menus'), sent = new Set([...Object.keys(new Function('ID', at('const WORDS = {', '\n// The fields of a chain') + '\nreturn WORDS;')(require('./ids'))), ...Object.keys(MENUS), ...ROOTS, ...Object.keys(BARS), ...Object.values(BARS).flat()].map(h => h.toLowerCase()));
   const named = [...page.matchAll(/\b(?:H|W|pic|word)\('([A-Za-z][A-Za-z0-9]*)'/g), ...['APP_VIEWS', 'PAGE_APPS', 'RULE'].flatMap(t => [...new RegExp('const ' + t + ' = \\{([^}]*)\\}').exec(page)[1].matchAll(/: '([A-Za-z0-9]+)'/g)])].map(m => m[1]);
   assert.ok(named.length > 500); assert.deepStrictEqual([...new Set(named)].filter(h => !sent.has(h.toLowerCase())), [], 'the page names an entity the server does not send: add it to WORDS, server.js');
-  console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
+  
+
+// The app each address is the doing of (DOING, server.js): closed with its app, or kept to whoever was given it. Those that are no single app's are named here, so a new address is one or the other
+const store = fs.readFileSync(path.join(__dirname, 'apps/6287.js'), 'utf8'), drawn = new Set([...store.slice(store.indexOf('const DRAWN = {'), store.indexOf('};', store.indexOf('const DRAWN = {'))).matchAll(/'([a-z0-9 ]+)'/g)].flatMap(m => m[1].trim().split(' ')));
+const doing = new Function(at('const DOING = {', '\nconst appAt') + '\nreturn DOING;')(), appAt = p => doing[p] ?? doing[p.split('/')[0]];
+for (const [k, app] of Object.entries(doing)) assert.ok(!app || drawn.has(app), k + ' is said to be the doing of ' + app + ', and apps/6287.js draws no such app');
+const NONE = 'logout login signup new order preview intents seen drafts naming shown act report react step website keep mymenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend ledger chains apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs'.split(' ');
+assert.deepStrictEqual([...all.keys(), ...reads.keys()].filter(p => appAt(p) === undefined && !NONE.includes(p.split('/')[0])).sort(), [], 'say in DOING (server.js) which app this is the doing of, or here that it is no single app\'s');
+console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

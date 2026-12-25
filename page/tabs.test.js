@@ -24,7 +24,7 @@ test('a tab opens at the address of the app it stands in, and the address it had
 test('each tab is a choice of the menu of its app, by the handle of the app it was, and the App Store says it is one', () => {
   const { APP_VIEWS, TAB_OF, TABS, PAGES } = at('/'), store = fs.readFileSync(path.join(__dirname, '../apps/6287.js'), 'utf8'), keysOf = app => Object.keys(MENUS[TABS[app]]).filter(k => k !== '_');
   for (const app of Object.keys(TABS)) { const views = keysOf(app).filter(k => APP_VIEWS[k]), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app); assert.deepStrictEqual(views.sort(), its.length ? [app, ...its].sort() : [], TABS[app]); for (const v of views) assert.strictEqual(MENUS[TABS[app]][v], APP_VIEWS[v], v); }
-  for (const view of [...Object.keys(TABS), ...Object.keys(TAB_OF)]) if (PAGES.includes(view)) assert.ok(new RegExp('\\n    ' + view + ": \\['live', '" + (TAB_OF[view] ? 'tab' : 'self') + "'").test(store), view);
+  for (const view of [...Object.keys(TABS), ...Object.keys(TAB_OF)]) if (PAGES.includes(view)) assert.ok(new RegExp('\\n    ' + (TAB_OF[view] ? 'tab' : 'page') + ": '(?:[^:]*[ '])?" + view + "[ ']").test(store), view);
 });
 test('a part of an app has a tab too: the app opens on the first, and each other at its handle, whatever its capitals', () => {
   for (const [address, part] of [['/people', 'TeamUsers'], ['/people?tab=guests', 'Guests'], ['/People?tab=HomeOwners', 'HomeOwners'], ['/people?tab=nobody', 'TeamUsers'], ['/people?tab=teamusers', 'TeamUsers']]) { const r = at(address); assert.strictEqual(r.view[0], 'people', address); assert.strictEqual(r.partAt('people'), part, address); }

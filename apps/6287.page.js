@@ -9,7 +9,7 @@
     appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
     const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : '', x.hidden ? Tx('SayHidden', "Hidden") : ''].filter(Boolean).join(' · ');
       return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appin="' + esc(x.handle) + '"' : '')
-        + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
+        + (r.admin && flags ? ' title="' + esc(flags) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
     document.title = W('apps') + ' | ' + SITE.name;
     // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
     // A hidden app is on no shelf, an administrator's included. It is still an app: it opens at its address, and the ledger lists
