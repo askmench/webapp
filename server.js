@@ -3037,7 +3037,7 @@ function ticketed(req) {                                // null: no ticket · fa
   return t && t.until > Date.now() ? t.me : false;
 }
 const { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
-  apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
+  apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
   legend, made, mayEdit, pathOf, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */

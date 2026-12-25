@@ -7,7 +7,7 @@ const applayer = require('../applayer'), born = require('../born'), ledgerOrder 
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
-module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, pool, q, quiet,
+module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
@@ -124,7 +124,27 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
   // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
   async function apiDocs(req, site) {
     const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, tools: mcp.TOOLS, agents: await pathOf('PMSImporter'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await pathOf('PMSImporter'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+  }
+  // What the documentation shows as examples (apps/3901682.js says what each is), as the ledger has it now: the endpoints that need no key are
+  // asked as anybody would ask them, and what an example needs besides is read here
+  async function apiExamples(req, site) {
+    const N = Number, named = await apiNames(), who = [N(site.id), ...ADMINS], where = whereOf(req), at = await born.idsOf(q, ['API']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
+    const ask = async (key, params = {}) => apiRun(req, site, null, apiv1.ENDPOINTS.find(e => e.key === key), { method: 'GET', params, query: new URLSearchParams(), body: {} }).catch(() => undefined);
+    const born$ = (await born.intentsOf(q, [apiv1.SHOWN])).get(apiv1.SHOWN.toLowerCase()) || 0, [top] = await q(`SELECT p.id, p.hashtag FROM mench.intents p WHERE p.id = $1 AND ${open('p')}`, [born$, LIMITS]);
+    const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
+      top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.links n JOIN mench.intents t ON t.id = n.intent_out JOIN mench.links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.intents a ON a.id = r.intent_in
+          WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, 31834, 4228, who]) : [],
+      q(`SELECT c.voids AS id FROM mench.chains c JOIN mench.chains w ON w.id = c.voids WHERE c.type = $1 AND w.entity_in IS NOT NULL AND w.entity_out IS NOT NULL AND w.intent_in IS NULL AND w.intent_out IS NULL ORDER BY c.id LIMIT 1`, [LEDGER.voided]),
+      q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[LEDGER.references, LEDGER.followers]]),
+      q(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,
+          (SELECT count(DISTINCT l.intent_in) FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${open('p')}) AS named`, [top ? top.id : 0, LIMITS, entity])]);
+    const list = id => (lists.find(u => N(u.id) === id) || {}).handle || '', scopes = named('APIScopes').handle, kept = new Set(apiv1.SCOPES.map(x => named(x[1]).handle));
+    const [APIIndex, APILedger, APITypes, APIReadPost, APIPostTree, APIPostList, reply, APIReadUser, APIUserList] = await Promise.all([ask('APIIndex'), ask('APILedger'), ask('APITypes'), ...(top ? [ask('APIReadPost', { hashtag: top.hashtag }), ask('APIPostTree', { hashtag: top.hashtag }),
+      ask('APIPostList', { hashtag: top.hashtag, list: list(LEDGER.references) })] : [undefined, undefined, undefined]), to && ask('APIReadPost', { hashtag: to.hashtag }), ask('APIReadUser', { handle: named('API').handle }), ask('APIUserList', { handle: scopes, list: list(LEDGER.followers) })]);
+    if (APIUserList) APIUserList.rows = APIUserList.rows.filter(r => r.entity && kept.has(r.entity.handle));      // (whoever follows that entity stands in its list too)
+    return { where, scopes, gone: gone && String(gone.id), said: { APIIndex, APILedger, APITypes, APIReadPost, APIPostTree, APIPostList, APIReadUser, APIUserList }, reply: reply && { ...reply, to: to.to },
+      intent: APIReadPost && { ...APIReadPost, links: N(has.intent), chains: 1 + (await pub.parse(q, apiv1.sourceOf(APIReadPost))).refs.length }, entity: APIReadUser && { ...APIReadUser, links: N(has.entity), named: N(has.named) } };
   }
   // One endpoint of the API, carried out for a member: by a request to /api/v1 (the gateway below) or as a tool an agent
   // calls at /mcp (connector). Either way it is the site's own addresses that are asked, as that member.
@@ -181,7 +201,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     const d = await apiDocs(req, site), n = d.named, entity = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
     return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(k => [k, n(k).name])),
       app: entity('API'), lists: { endpoints: entity('APIEndpoints'), scopes: entity('APIScopes'), cases: entity('APIUseCases'), keys: entity('APIKeys') },
-      endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
+      endpoints: apiv1.listing(d.where, n, d.examples), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
       scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...entity(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => entity(h)) };
   }
   return { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };

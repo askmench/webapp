@@ -2654,6 +2654,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .aph { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .aph code, .aparg code, .apkl code, .apb p code { font: 500 13px var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
 pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-radius: 12px; font: 400 12.5px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+pre.apc a { color: var(--blue); } pre.apc a:hover { text-decoration: underline; }
 .ape { border: 1px solid var(--line); border-radius: 12px; margin: 6px 0; }
 .ape summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; flex-wrap: wrap; }
 .ape summary::-webkit-details-marker { display: none; }

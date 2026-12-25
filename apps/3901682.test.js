@@ -38,9 +38,14 @@ function request(method, path, { query = '', body = {}, me = { handle: 'Cora', n
 const refused = async (run, status) => { try { await run(); } catch (e) { assert.ok(e instanceof api.Fail, 'a refusal is a Fail, not ' + e); assert.strictEqual(e.status, status); return e; } assert.fail('expected a refusal with ' + status); };
 // a path with every {name} filled in
 const filled = e => e.path.replace(/\{hashtag\}/, 'Tag').replace(/\{handle\}/, 'Cora').replace(/\{list\}/, e.path.startsWith('/intents') ? 'Quoted' : 'Followers').replace(/\{id\}/, '77');
-const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, p.eg || 'x']))));
+const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, (typeof p.eg === 'function' ? p.eg(X) : p.eg) || 'x']))));
+// what the examples are made of (3901682.keys.js, apiExamples), from the stand-in for the site: `said` is filled by asking it
+const X = { where: 'https://mench.com', scopes: 'APIScopes', gone: '55', said: {} };
+const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['APILedger', '/ledger'], ['APITypes', '/types'], ['APIReadPost', '/intents/Tag'], ['APIPostTree', '/intents/Tag/tree'], ['APIPostList', '/intents/Tag/Quoted'], ['APIReadUser', '/entities/Cora'], ['APIUserList', '/entities/Cora/Followers']]) X.said[key] = await request('GET', path, { me: null }).run();
+  Object.assign(X, { intent: { ...X.said.APIReadPost, links: 3, chains: 2 }, reply: { ...X.said.APIReadPost, hashtag: 'Reply', title: 'A reply', url: 'https://mench.com/Reply', to: 'Next' }, entity: { ...X.said.APIReadUser, links: 5, named: 4 } }); };
 
 (async () => {
+  await examples();
   await test('every endpoint says what it is, what it takes and what it answers', () => {
     assert.ok(api.ENDPOINTS.length >= 24);
     for (const e of api.ENDPOINTS) {
@@ -48,7 +53,7 @@ const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter
       for (const k of ['name', 'cover', 'about']) assert.ok(!(k in e), e.key + ' says its ' + k + ' here, and it is the ledger\'s to say');
       assert.ok(['read', 'write'].includes(e.group) && ['none', 'read', 'write', 'admin'].includes(e.needs), e.key + ' says its group and what it needs');
       assert.ok(e.method ? !e.methods : Array.isArray(e.methods) && e.methods.length > 1, e.key + ' has a method, or several');
-      assert.ok(Array.isArray(e.params) && e.answer && typeof e.run === 'function', e.key + ' has parameters, an example answer and a way to run');
+      assert.ok(Array.isArray(e.params) && typeof e.answer === 'function' && typeof e.run === 'function', e.key + ' has parameters, an example answer and a way to run');
       for (const n of e.path.match(/\{[a-z]+\}/g) || []) assert.ok(e.params.some(p => p.in === 'path' && p.required && '{' + p.name + '}' === n), e.key + ' explains ' + n);
       for (const p of e.params) assert.ok(['path', 'query', 'body'].includes(p.in) && p.about(), e.key + ' explains ' + p.name);
       assert.ok(e.group !== 'read' || ['none', 'read'].includes(e.needs), e.key + ': a reading endpoint needs no more than a key');
@@ -179,7 +184,7 @@ const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter
     const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], ledger: { chains: 10, entities: 3, intents: 4, links: 3, last: { id: '10', hash: 'ab' } },
       kinds: [{ key: 'ideas', name: 'Ideas', about: 'Intent to intent', types: [{ handle: 'Next', name: 'Next', about: 'Leads | on', prefix: '', sign: '#' }, { handle: 'Unview', name: 'Unview', about: '', prefix: '|', sign: '#' }] },
         { key: 'follows', name: 'Follows', about: 'Entity to entity', types: [{ handle: 'Follow', name: 'Follow', about: '', prefix: '+', sign: '@' }] }, { key: 'views', name: 'Views', about: '', types: [{ handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] };
-    const md = api.markdown(d), spec = api.openapi(d), list = api.listing(d.where, named);
+    d.examples = X; const md = api.markdown(d), spec = api.openapi(d), list = api.listing(d.where, named, X);
     assert.strictEqual(list.length, api.ENDPOINTS.length);
     for (const e of list) {
       assert.ok(md.includes('#### ' + e.name) && md.includes('`' + e.methods.join('`, `') + ' ' + e.path + '`'), e.key + ' is in the plain text');
@@ -197,6 +202,21 @@ const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter
     const ids = Object.values(spec.paths).flatMap(p => Object.values(p).map(o => o.operationId)); assert.strictEqual(new Set(ids).size, ids.length, 'no operation is named twice');
     assert.ok(ids.includes('readIntent') && ids.includes('createEntity') && !ids.some(i => /post|user/i.test(i)), 'an operation is called by the words of its address: ' + ids);
     assert.ok(JSON.parse(JSON.stringify(spec)), 'and it is plain JSON');
+  });
+
+  await test('every example is real: it names only what the ledger was asked for, and nothing is said where the ledger lacks it', () => {
+    const named = k => ({ handle: k, name: k, cover: '', about: '' }), list = api.listing('https://mench.com', named, X), of = k => list.find(e => e.key === k), ours = new Set(['Tag', 'Reply', 'Next', 'Cora', 'Oz', 'APIScopes', 'S4f1c2a9b7e3d10']);
+    for (const e of list) {
+      assert.ok(e.answer && Object.keys(e.answer).length, e.key + ' shows an answer'); const asked = decodeURIComponent(e.curl);
+      for (const m of asked.matchAll(/(?:intents|entities)\/([^/"?]+)|[@#]([A-Za-z0-9]+)|"(?:under|entity|handle)":"([^"]+)"/g)) assert.ok(ours.has(m[1] || m[2] || m[3]), e.key + ' asks for ' + m[0]);
+      JSON.stringify(e.answer, (k, v) => { if (['hashtag', 'handle', 'root', 'reply_to', 'under'].includes(k) && v) assert.ok(ours.has(v) || e.key === 'APITypes', e.key + ' answers with ' + v); return v; });
+    }
+    assert.ok(of('APIWritePost').curl.includes(JSON.stringify({ text: 'A title\nIts words' })), 'a writing example carries the whole text of an intent there is'); assert.ok(of('APIReply').curl.includes('/intents/Next/replies"') && of('APIReply').answer.reply_to === 'Next');
+    assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=%40Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', chains: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
+    const long = api.listing('', named, { ...X, said: { ...X.said, APIReadPost: { ...X.said.APIReadPost, text: 'word '.repeat(90), leads_to: [1, 2, 3], lists: [] } } }).find(e => e.key === 'APIReadPost').answer;
+    assert.ok(long.text.length < 125 && long.text.endsWith('word …') && long.leads_to.length === 2 && !('lists' in long), 'shortened: a long text where a word ends, the first of a list, and nothing empty');
+    // a new Mench, whose ledger holds none of it: the requests are there, their answers are not made up
+    const bare = api.listing('https://mench.com', named, { where: 'https://mench.com', said: {} }), none = bare.find(e => e.key === 'APIReadPost'); assert.strictEqual(none.answer, undefined); assert.ok(none.curl.endsWith('/intents/{hashtag}"')); assert.ok(bare.every(e => e.curl));
   });
 
   console.log(process.exitCode ? 'apiv1: some tests failed' : 'apiv1: ' + passed + ' tests passed');
