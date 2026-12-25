@@ -40,7 +40,7 @@
       if (own.includes(e.key)) return '<button type="button" class="mpt" data-maof="' + esc(e.key + ' ' + x.of[0]) + '">' + icon('check') + '<span><b>' + esc(!k ? e.name : ls.length > 1 ? Tx('SayListings8f6b', "{} {listings}", n(ls.length)) : Tx('SayUnitsTogether84em', "{} units together", n(ls[0].units || 0))) + '</b><small>' + esc(k && at.by.length ? Tx('SayMappedBy7vdj', "Mapped by {}", mpBy(at)) : mpBy(at)) + '</small></span><em>' + Hx('SayEdit', "Edit") + '</em></button>';
       const say = mpWay[e.key][at.way](...(at.of || ls.map(l => l.t)), at.through, ls[at.way === '<' ? 1 : 0].inactive), from = [mpBy(at), at.through ? Tx('SayThrough22xe', "through {}", at.through) : ''].filter(Boolean).join(' · ');
       return '<div class="mpt" title="' + esc(say) + '"><i aria-hidden="true">' + { '>': '↓', '<': '↑', '=': at.through ? '=' : '↕' }[at.way] + '</i><span><b>' + esc(k ? say : e.name) + '</b>' + (k ? '' : '<span class="vh">' + esc(say) + '.</span>') + '<small>' + esc(from) + '</small></span></div>'; };
-    return '<div class="mpr"><div class="mpls">' + (place ? '<h3>' + esc(place) + '</h3>' : '') + ls.map(l => '<div class="mpl"><button type="button" class="pflink" data-pfone="' + esc(l.h) + '">' + esc(l.t) + '</button><small>' + esc(mpSays(l, !!place)) + '</small></div>').join('') + '</div>'
+    return '<div class="mpr" data-of="' + esc(x.of.join(' ')) + '"><div class="mpls">' + (place ? '<h3>' + esc(place) + '</h3>' : '') + ls.map(l => '<div class="mpl"><button type="button" class="pflink" data-pfone="' + esc(l.h) + '">' + esc(l.t) + '</button><small>' + esc(mpSays(l, !!place)) + '</small></div>').join('') + '</div>'
       + '<div class="mpts">' + mpKinds().filter(e => e.key).map(tie).join('') + (!k && !said && ls.every(l => l.can) ? '<button type="button" class="btn line small" data-manew="' + esc(x.of.join(' ')) + '" aria-label="' + esc(Tx('SayMapAnd0rzl', "Map {} and {}", ...ls.map(l => l.t))) + '">' + Hx('SayMap', "Map") + '</button>' : '') + '</div></div>';
   }
   function mpDraw() {
@@ -115,7 +115,12 @@
   async function mwSave(d) {
     const { homes, out, does } = mwDoes(); if (!does) return d.close();
     if (out.length && !(await sure(!homes.length ? Tx('SayRemoveThisMapping2xm6', "Remove this {mapping}?") : out.length === 1 ? Tx('SayTakeOutOfThisMapping61ih', "Take {} out of this {mapping}?", mpOf(out[0]).t) : Tx('SayTakeListingsOutOfThisMapping7bok', "Take {} {listings} out of this {mapping}?", n(out.length)), homes.length ? Tx('SayTakeOut', "Take out") : Tx('SayRemove', "Remove"), Tx('SayInTenancyEachListingTakenOutIsALineOfItsOwnA50dt', "In {Tenancy} each {listing} taken out is a line of its own again. Nothing else changes.")))) { d.dataset.dirty = '1'; return; }
-    if (await mpSend({ kind: mw.kind, homes, out: out.filter(h => mpOf(h).can), confirmed: out.length > 0 }, homes.length ? Tx('SaySaved', "Saved") : Tx('SayMappingRemoved', "{Mapping} removed"))) { d.close(); if (route()[0] !== 'mapping') render(); }
+    if (await mpSend({ kind: mw.kind, homes, out: out.filter(h => mpOf(h).can), confirmed: out.length > 0 }, homes.length ? Tx('SaySaved', "Saved") : Tx('SayMappingRemoved', "{Mapping} removed"))) { d.close(); if (route()[0] === 'mapping') mpLit(mw.kind, homes[0]); else render(); }
+  }
+  // the line of the mapping that holds these listings is brought into sight, and lit for a moment
+  function mpLit(kind, hs = []) {
+    const g = hs.length && mpGroup(kind, hs[0]), line = g && [...document.querySelectorAll('.mpr')].find(x => { const of = x.dataset.of.split(' '); return of.length === g.of.length && of.every(h => g.of.includes(h)); });
+    if (line) { line.scrollIntoView({ block: 'center' }); line.classList.add('lit'); }
   }
   document.addEventListener('change', e => { if (e.target.name !== 'makind') return; mw.kind = e.target.value; mwTake(mw.on); mwDraw(); document.querySelector('.makinds input:checked').focus(); });
   document.addEventListener('input', e => { if (e.target.id !== 'mpq') return; mp.q = e.target.value; clearTimeout(mp.timer); mp.timer = setTimeout(mpDraw, 120); });
