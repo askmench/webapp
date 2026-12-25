@@ -276,14 +276,14 @@ const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|aud
    service or the model gives none: it is asked without, and one that refused twice in a row is asked so at once for some hours (`unlooked`) */
 const unlooked = new Map(), looksAt = at => { const no = unlooked.get(at); return !no || no.times < 2 || Date.now() - no.at > 6 * 3600000; };
 const looked = (at, did) => { if (did) return unlooked.delete(at); if (unlooked.size > 500) unlooked.clear(); unlooked.set(at, { times: ((unlooked.get(at) || {}).times || 0) + 1, at: Date.now() }); };
-async function lookUp(who, root, key, model, system, parts, opts) {
+async function lookUp(who, root, key, model, system, parts, opts, include = '') {      // include: what this maker has to be asked for by name to say which pages its model was shown
   const content = parts.map(p => p.text !== undefined ? { type: 'input_text', text: p.text } : { type: 'input_image', image_url: p.b64 ? b64url(p) : p.url });
-  const body = { model, input: [{ role: 'system', content: system + '\n\n' + opts.web }, { role: 'user', content }], tools: [{ type: 'web_search' }], max_tool_calls: WEB.searches + WEB.reads, max_output_tokens: opts.most || ROOM, store: false, ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}) };
+  const body = { model, input: [{ role: 'system', content: system + '\n\n' + opts.web }, { role: 'user', content }], tools: [{ type: 'web_search' }], max_tool_calls: WEB.searches + WEB.reads, max_output_tokens: opts.most || ROOM, store: false, ...(include ? { include: [include] } : {}), ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}) };
   const send = () => askLong(root + '/responses', { headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'responses', hears: opts.hears, plain: body, body: { ...body, stream: true } });
   let r = await send();
   if (roomy(r) && body.max_output_tokens > SMALL) { body.max_output_tokens = SMALL; r = await send(); }
-  const chosen = () => ['max_tool_calls', 'reasoning'].filter(k => body[k]), named = k => JSON.stringify(r.data || '').includes(k);
-  while ([400, 422].includes(r.status) && chosen().length && !troubleOf(400, r.data)) { delete body[chosen().find(named) || chosen()[0]]; r = await send(); }      // a choice this model does not take, the one its refusal names first: asked again without it
+  const chosen = () => ['max_tool_calls', 'reasoning', 'include'].filter(k => body[k]), named = k => JSON.stringify(r.data || '').includes(k);
+  while ([400, 422].includes(r.status) && chosen().length && !troubleOf(400, r.data)) { const k = chosen().find(named); if (!k && /web_search(?!_call)/.test(JSON.stringify(r.data || ''))) break; delete body[k || chosen()[0]]; r = await send(); }      // a choice this model does not take, the one its refusal names first: asked again without it. Where it names the tool itself, nothing helps
   const out = r.data && Array.isArray(r.data.output) ? r.data.output.filter(Boolean) : null;
   if ((r.status === 200 && !out) || ([400, 404, 405, 415, 422, 501].includes(r.status) && !troubleOf(r.status, r.data))) return null;
   // the words after its last look are the answer, each page it cites with the place in them where it does
@@ -292,12 +292,12 @@ async function lookUp(who, root, key, model, system, parts, opts) {
   for (const c of is) { for (const n of c.notes) if (n && n.type === 'url_citation') found.push({ url: n.url, title: n.title, ...(n.end_index > 0 ? { at: at + N(n.end_index) } : { seen: true }) }); at += [...c.text].length; }
   const u = (r.data && r.data.usage) || {}, d = u.input_tokens_details || {}, took = used(u.input_tokens, u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }), what = x => (x.action || {}).type || 'search';
   const searches = N((u.server_side_tool_usage_details || {}).web_search_calls || 0) || calls.filter(x => what(x) === 'search').length; if (took && searches) took.searches = searches;
-  const opened = [...calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url, seen: true, read: true })), ...found.filter(f => f.seen)], { text, pages } = webpages.marked(is.map(c => c.text).join(''), [...found, ...opened], calls.length > 0);      // (one listed with no place in the words is one it was shown)
+  const opened = [...calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url, seen: true, read: true })), ...calls.flatMap(x => (x.action && x.action.sources) || []).filter(s => s && s.url).map(s => ({ url: s.url, title: s.title, seen: true })), ...found.filter(f => f.seen)], { text, pages } = webpages.marked(is.map(c => c.text).join(''), [...found, ...opened], calls.length > 0);      // (one listed with no place in the words is one it was shown)
   return text.trim() && !r.cut ? { text, used: took, ...(calls.length ? { web: true, pages, opened } : {}) }
     : { ...fault(r.status === 200 ? 500 : r.status, who, r.data, r.status === 200 ? (r.data.incomplete_details || {}).reason || r.data.status || '' : undefined), ...(took ? { used: took } : {}) };
 }
-// looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's)
-const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false, edits = '', looks = '' } = {}) => ({
+// looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's). shows: `include`, above
+const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false, edits = '', looks = '', shows = '' } = {}) => ({
   who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films, web: !!looks,
   chat: id => keep(String(id)),          // whether a model of this service answers intents
   mute: id => SPOKEN.test(String(id)),   // one that plainly does not write (New Models takes it off a list of versions)
@@ -408,7 +408,7 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
       return { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }) };
     } } } : {}),
   async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for. words: plain words come back, and no JSON. web: it may look things up, and what it is told of that
-    const root = base(env, url), at = root + ' ' + model, may = !!(opts.web && looks && looksAt(at)); if (may && looks === 'responses') { const r = await lookUp(who, root, key, model, system, parts, opts); if (r) { if (!r.error) looked(at, true); return r; } }
+    const root = base(env, url), at = root + ' ' + model, may = !!(opts.web && looks && looksAt(at)); if (may && looks === 'responses') { const r = await lookUp(who, root, key, model, system, parts, opts, shows); if (r) { if (!r.error) looked(at, true); return r; } }
     const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } }), asIs = [{ role: 'system', content: system }, { role: 'user', content }], tool = may && looks !== 'responses';
     const body = { model, messages: tool ? [{ role: 'system', content: system + '\n\n' + opts.web }, asIs[1]] : asIs, ...(tool ? { tools: [{ type: looks }] } : {}), [tokens]: opts.most || ROOM, ...(opts.words ? {} : { response_format: { type: 'json_object' } }), ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
     const send = () => call !== call0 ? call(base(env, url) + '/chat/completions', { method: 'POST', ms: opts.ms || WAIT, headers: { authorization: 'Bearer ' + key }, body }) : askLong(base(env, url) + '/chat/completions', {      // (an address somebody typed is asked through its own guard, outbound.js)
@@ -525,7 +525,7 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses' }),
+  42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')), starts: 'sk-' },      // @ChatGPT
   3423948: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one', looks: 'responses' }),
     where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only

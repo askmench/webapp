@@ -65,8 +65,6 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
     { intent: 'ChooseYourReaders', was: 'You can name an intent only if it is open to you.', now: 'The box under {an intent} says who reads your {reply}, and how many people that is. You can name {an intent} only if it is open to you.' },
-    { intent: 'SearchTheWebForWhatIsCurrent', by: '', was: "; say in your text where a fact comes from (the site's name).",
-      now: '. Right after each fact you took from a page, write the address of that page in round brackets, as your tools gave it: (https://example.com/page). {Mench} makes a reference to that page of it. Write no address for what you knew already.' },
     { intent: 'LetWorkRunByItself', was: 'is every day at nine.', now: 'is every day at nine. Some work does not wait for its time: {a loop} that keeps the cleanings of a rental in step changes one within a minute of a change to its {reservation}, and asks no {AI model} for it.' },
     { intent: 'CompareAnswersAndPickTheBest', was: 'pick the best\n', now: 'pick the best\nUnder {an intent} that several {models} answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small {model} of yours put the same thoughts together, for a fraction of a cent.\n' },
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what that is, and the intents about it. An intent', now: 'what that is, and the {intents} about it, what people wrote before what {AI models} answered. What another {AI model} answered to the same {intent} is not shown, unless you ask for a review or a consensus. {An intent}' },
