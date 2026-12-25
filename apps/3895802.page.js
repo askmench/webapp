@@ -18,5 +18,11 @@
     const star = when ? '<sup aria-hidden="true">*</sup>' : '';
     return '<span class="amfree" tabindex="0" title="' + esc(say) + '" aria-label="' + esc(say) + '">$0' + star + ' <span class="dim">/</span> $0' + star + '</span>';
   };
+  // a model its maker shut down, or will: the day, and the model that answers in its place (apps/3895802.retired.js). On its own page, and in the index
+  const amDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), amNext = u => '<a class="at" href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
+  const shutLine = s => !s ? '' : '<p class="dim">' + (s.over ? s.next ? Hx('SayItsMakerShutItDownOnAnswersWhatReferencesIt9spy', "Its maker shut it down on {}. {} answers what references it.", esc(amDay(s.day)), amNext(s.next)) : Hx('SayItsMakerShutItDownOn7yhl', "Its maker shut it down on {}.", esc(amDay(s.day)))
+    : s.next ? Hx('SayItsMakerShutsItDownOnAnswersWhatReferencesIt2rv2', "Its maker shuts it down on {}. {} answers what references it from then on.", esc(amDay(s.day)), amNext(s.next)) : Hx('SayItsMakerShutsItDownOn2cv3', "Its maker shuts it down on {}.", esc(amDay(s.day)))) + '</p>';
+  const amRetired = list => !list.length ? '' : '<section class="ampromo"><h2>' + pic('RetiredOn', 'calendar-xmark') + Hx('SayRetiredModels', "Retired {models}") + '</h2><p class="hint">' + Hx('SayTheirMakersShutTheseDownSoNothingIsAskedOfTh48ps', "Their makers shut these down, so nothing is asked of them. {An intent} that references one is answered by the {model} that took its place.") + '</p><ul>'
+    + list.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><span>' + (m.next ? Hx('SayShutItDownOnAnswersInItsPlace6c6v', "{} shut it down on {}. {} answers in its place.", esc(m.app.who || m.app.name), esc(amDay(m.day)), amNext(m.next)) : Hx('SayShutItDownOn9mnu', "{} shut it down on {}.", esc(m.app.who || m.app.name), esc(amDay(m.day)))) + '</span></li>').join('') + '</ul></section>';
   const amSecs = v => v === null || v === undefined ? '–' : v >= 100 ? Math.round(v) + ' s' : (Math.round(v * 10) / 10) + ' s';
   const amCost = v => v === null || v === undefined ? '–' : '$' + (v >= 1 ? Math.round(v * 100) / 100 : v >= 0.01 ? Math.round(v * 1000) / 1000 : Math.round(v * 10000) / 10000);

@@ -34,6 +34,7 @@ const stream = require('./stream');                            // an answer read
 const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
 const webpages = require('./webpages');                        // the pages of the web an answer cites, each an entity it references
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
+const retirement = require('./apps/3895802.retired');      // the models their makers shut down, and who answers in their place
 const standard = require('./answer');                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
@@ -121,10 +122,8 @@ const has = (offered, model) => offered.some(id => id === model || (id.startsWit
 // model their maker puts behind them that day. Mench routes by its own lists, so such a name is never a version of an app
 // here: not read as one, not written as one, not answered as.
 const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || ''));
-// Models their maker shut down, by the day it did: taken off every app's lists at a start as shortcuts are, and never added
-// again by the daily look for new models. The entity stays where it wrote answers.
-const RETIRED = { 'gpt-3.5-turbo': '2026-10-23' };
-const OFF = model => GENERIC(model) || Object.prototype.hasOwnProperty.call(RETIRED, String(model || '').toLowerCase());
+// Which models an intent asks of an app: the one it answers with today, every one of its versions, or one by its own id
+const LATEST = '\u0000latest', EACH = '\u0000each';
 // How far an answer may go on the web: searches and pages read in one request, the words one page may take, and how often a
 // long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
 const WEB = { searches: 5, reads: 5, pageTokens: 20000, turns: 4 };
@@ -267,14 +266,9 @@ const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s)
 const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transcription)([-_.]|$)/i;
 const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
 // Google's picture models were first named after the Gemini they are made from ("gemini-3.1-flash-image" is Nano Banana 2) and
-// carry their own number since ("gemini-nano-banana-3"). A picture model is told by either name, and the older ids are read as
-// the line they belong to, so a new one is known as newer than the one listed and takes its place.
+// carry their own number since ("gemini-nano-banana-3"). A picture model is told by either name, and the ledger says which older
+// one goes by which newer (@OtherModelIDs), so a new one is known as newer than the one listed and takes its place.
 const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|audio)/.test(id);
-const BANANA = { 'gemini-2.5-flash-image': 'gemini-nano-banana-1', 'gemini-3.1-flash-image': 'gemini-nano-banana-2', 'gemini-3.1-flash-lite-image': 'gemini-nano-banana-2-lite', 'gemini-3-pro-image': 'gemini-nano-banana-pro' };
-// What a picture costs where its maker's price list is known when the model is first met (US dollars, at 1K, as Mench asks):
-// written under @ImagePrice with the model, so its pictures are costed from the first one. Any other new model has no price
-// until one is set on the ledger.
-const EACH = { 'gemini-nano-banana-3': '0.0336', 'gemini-nano-banana-2.1': '0.0336' };
 /* Looking things up. A maker's own search, run by it while its model answers, on the member's key: what a model is told of it goes with it
    (`opts.web`), so that one that is asked without it is not told that it can. Every answer says which pages it cites (webpages.js): `pages`,
    marked in its words, and `opened`, those it read.
@@ -374,9 +368,11 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
   async catalog(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
     if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, who, r && r.data);
-    const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '' })), any = (pats, id) => !!pats && pats.some(x => x.test(id));
-    return { chat: all.filter(m => keep(m.id)), image: all.filter(m => any(draws, m.id)), video: all.filter(m => any(films, m.id)) };
+    const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '', last: retirement.dayOf(m.shutdown_date) })), any = (pats, id) => !!pats && pats.some(x => x.test(id));
+    return { chat: all.filter(m => keep(m.id)), image: all.filter(m => any(draws, m.id)), video: all.filter(m => any(films, m.id)), days: r.data.data.some(m => m && 'shutdown_date' in m) };      // days: it says of each the day it ends (OpenAI), so none ends unsaid
   },
+  // whether its maker knows no model of this id any more
+  async gone(key, id) { return (await call(base(env, url) + '/models/' + encodeURIComponent(id), { headers: { authorization: 'Bearer ' + key } })).status === 404; },
   // A question that can wait (@Batch): OpenAI's Batch API takes a file of requests, one a line, and hands back a file of
   // answers within a day, at its batch price. One question is one line. { id } or { error }; then { pending }, { text, used } or { error }
   ...(batches ? { batch: {
@@ -452,6 +448,7 @@ const SERVICES = {
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, 'Anthropic', r && r.data);
       return { chat: r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: Math.floor((Date.parse(m.created_at || '') || 0) / 1000), name: String(m.display_name || '') })), image: [], video: [] };
     },
+    async gone(key, id) { return (await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models/' + encodeURIComponent(id), { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } })).status === 404; },
     // A question that can wait (@Batch): Anthropic's Message Batches take the same request as a message does and answer
     // within a day, at the batch price. One question is one request, so its results are one line. { id } or { error };
     // then { pending }, { text, used } or { error }
@@ -581,6 +578,7 @@ const SERVICES = {
       const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })).filter(m => /^gemini/.test(m.id));
       return { chat: all.filter(m => geminiWrites(m.id)), image: all.filter(m => geminiDraws(m.id)), video: [] };
     },
+    async gone(key, id) { return (await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(id), { headers: { 'x-goog-api-key': key } })).status === 404; },
     draws: true, films: true,
     async pickMedia(key, kind, ledger) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
@@ -922,7 +920,15 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // The versions of an app, as the ledger lists them: the entities under its list of versions (the entity under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
   // the link that lists it, or, for a version written as a model first answered, its name.
-  const versions = async app => (await made('the versions of ' + app.id, () => versionsRead(app))).map(v => ({ ...v }));
+  //   listedOn   every one an app's list holds ('chat': its versions; 'image', 'video'), the ones their makers shut down among them: what those wrote is still an AI's
+  //   versions, mediaOf   the ones it can be asked as today. One that took the place of others says which (`was`), so that whoever chose one of those is answered by it
+  const retired = retirement({ q, write: work => write(work) });
+  const listedOn = async (app, kind = 'chat') => (await made('the ' + kind + ' models of ' + app.id, () => kind === 'chat' ? versionsRead(app) : mediaRead(app, kind))).map(v => ({ ...v }));
+  async function inUse(app, kind) {
+    const list = await listedOn(app, kind), off = await retired.off(), was = id => [...off].filter(([, to]) => to === id).map(([old]) => old);
+    return off.size ? list.filter(v => !off.has(v.id)).map(v => { const old = was(v.id); return old.length ? { ...v, was: old } : v; }) : list;
+  }
+  const versions = app => inUse(app, 'chat'), mediaOf = (app, kind) => inUse(app, kind);
   async function versionsRead(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
       JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
@@ -931,7 +937,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   }
   // The models an app makes pictures or video with, as the ledger lists them: the entities under its list of image or video
   // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
-  async function mediaOf(app, kind) {
+  async function mediaRead(app, kind) {
     return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
       JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
       WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${ledgerOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
@@ -952,7 +958,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const plan = replying.plans([N(p.creator)], [...await writersOf([N(p.creator)], all), ...all.filter(a => a.service && a.id === N(p.creator)).map(a => ({ id: a.id, handle: a.handle, name: a.name, app: a.id, kind: 'chat', model: '', listed: true }))]);
     const theirs = await sharedFor(me, await spacesFor(me, at)), on = appId => conns.some(c => c.app === N(appId)) || theirs.has(N(appId));
     const w = plan.find(x => on(x.app)) || plan[0] || null, agent = w ? await agents.asked(me, 0, [], [N(id), at]).catch(() => null) : null;
-    const [who] = agent ? [agent] : w ? await face([w.how === 'version' ? w.id : w.app]) : [], small = u => ({ handle: u.handle, name: u.name, cover: u.cover });
+    const [who] = agent ? [agent] : w ? await face([w.how === 'version' ? w.as || w.id : w.app]) : [], small = u => ({ handle: u.handle, name: u.name, cover: u.cover });
     // the question: what the answer answers; or this very intent, where a person wrote it
     const asked = w ? N((over[whole ? 1 : 0] || {}).id) : N(id);
     const rows = asked ? await q(`SELECT DISTINCT b.creator FROM mench.links r JOIN mench.intents b ON b.id = r.intent_in WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND b.id <> $5
@@ -968,7 +974,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   async function writersOf(ids, all) {
     const of = (all || []).filter(a => a.service).map(a => a.id);
     if (!ids.length || !of.length) return [];
-    return (await q(`SELECT DISTINCT ON (c.entity_out, c.entity_in) c.entity_out AS id, u.handle, u.name, lv.entity_in AS app, ${BORN('v')} AS list, coalesce(nullif(c.value, ''), u.name) AS model,
+    const rows = (await q(`SELECT DISTINCT ON (c.entity_out, c.entity_in) c.entity_out AS id, u.handle, u.name, lv.entity_in AS app, ${BORN('v')} AS list, coalesce(nullif(c.value, ''), u.name) AS model,
         EXISTS (SELECT 1 FROM mench.links lu WHERE lu.entity_in = c.entity_in AND lu.entity_out = c.entity_out AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL) AS listed
       FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out JOIN mench.entities v ON v.id = c.entity_in
       JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
@@ -976,6 +982,15 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')
       ORDER BY c.entity_out, c.entity_in, c.id DESC`, [ids, of, INCLUDE]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
+    // one its maker shut down is asked as the model that took its place (`as`), and as its app where none did
+    const off = await retired.off(); if (!rows.some(r => off.has(r.id))) return rows;
+    return Promise.all(rows.map(async r => { if (!off.has(r.id)) return r; const to = (await inUse(all.find(a => a.id === r.app), r.kind)).find(v => v.id === off.get(r.id)); return to ? { ...r, model: to.model, was: r.model, listed: true, as: to.id } : { ...r, listed: false }; }));
+  }
+  /* The models an intent names (rows of { id, name: its model id, app }) as they are asked today: one its maker shut down as the one that took
+     its place, and where the ledger names none as the one its app answers with */
+  async function asNow(named, all) {
+    const off = await retired.off(); if (!named.some(v => off.has(N(v.id)))) return named;
+    return Promise.all(named.map(async v => { if (!off.has(N(v.id))) return v; const to = (await versions(all.find(a => a.id === N(v.app)))).find(x => x.id === off.get(N(v.id))); return { ...v, name: to ? to.model : LATEST, gone: true, by: to ? to.name : '' }; }));
   }
   // The models a member's key can use with an app, asked of the service at most every ten minutes, and once however many ask
   // meanwhile. Null when it did not say. `ask` false: what it said last, and null where it was not asked yet: nobody waits
@@ -1263,7 +1278,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   async function twinOf(app, model) {
     if (!app || !app.service || !app.service.open) return null;
     const theirs = [];
-    for (const a of (await apps()).filter(x => x.service && !x.service.open && x.id !== app.id)) theirs.push(...await versions(a));
+    for (const a of (await apps()).filter(x => x.service && !x.service.open && x.id !== app.id)) theirs.push(...await listedOn(a));
     const t = twinAmong(theirs, model);
     return t ? { id: t.id, handle: t.handle, name: t.name } : null;
   }
@@ -1356,7 +1371,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // The models among these entities: each listed under an AI app's list of versions (@ClaudeOpus55 under Claude's). An intent, a
   // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it
   async function modelsAmong(ids) {
-    const want = [...new Set((ids || []).map(N).filter(Boolean))];
+    const off = await retired.off(), want = [...new Set((ids || []).map(N).filter(Boolean).map(id => off.get(id) || id))];
     if (!want.length) return [];
     return q(`SELECT DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
       WHERE lu.type = $2 AND lu.entity_out = ANY($1::bigint[]) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [want, INCLUDE]);
@@ -1370,7 +1385,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     return { them, tree, over, files };
   }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
-  const titleOf = async (app, model) => { const v = [...await versions(app).catch(() => []), ...await mediaOf(app, 'image').catch(() => []), ...await mediaOf(app, 'video').catch(() => [])].find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
+  const titleOf = async (app, model) => { const v = [...await listedOn(app).catch(() => []), ...await listedOn(app, 'image').catch(() => []), ...await listedOn(app, 'video').catch(() => [])].find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The entity that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
   // written under that list the first time that model answers (the list itself is written under the app when the
   // ledger has none).
@@ -1441,32 +1456,35 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
                     dates alone. A picture or video model goes last on its list
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
-  const canon = id => BANANA[snapOf(id).replace(/-(preview|exp|experimental)$/, '')] || String(id);      // an id read as the line it belongs to
-  const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
+  // `also`: the ids the ledger says a model goes by besides the one it is listed under (@OtherModelIDs): model id → the other. An id is read as the line it belongs to
+  const canon = (id, also) => (also && also.get(snapOf(id).replace(/-(preview|exp|experimental)$/, ''))) || String(id);
+  const genOf = (id, also) => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id, also).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
   // a model's version as numbers ("gpt-6.2-astra" 6.2, "claude-opus-5-5" 5.5), its line as its name without them ("gpt-#-astra")
-  const verOf = id => (snapOf(canon(id)).match(/\d+/g) || []).map(Number);
+  const verOf = (id, also) => (snapOf(canon(id, also)).match(/\d+/g) || []).map(Number);
   const cmpVer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
-  const lineOf = id => snapOf(canon(id)).replace(/\d+(?:[._-]\d+)*/g, '#');
+  const lineOf = (id, also) => snapOf(canon(id, also)).replace(/\d+(?:[._-]\d+)*/g, '#');
   const isSmall = id => means('small', String(id).replace(/nano-banana/i, 'banana'));      // Nano Banana is a name, not a size
-  const succeeds = (id, first) => !!first && lineOf(id) === lineOf(first) && cmpVer(verOf(id), verOf(first)) > 0 && !isSmall(id);
+  const succeeds = (id, first, also) => !!first && lineOf(id, also) === lineOf(first, also) && cmpVer(verOf(id, also), verOf(first, also)) > 0 && !isSmall(id);
   // The order of a list of versions with new ones placed in it (each { model }): the first keeps its place unless a new one
   // succeeds it; any other goes below the first, before the first version with a lower number, a small one after its equals
-  function arrange(rows, made) {
-    const out = rows.slice(), fresh = made.slice().sort((a, b) => cmpVer(verOf(b.model), verOf(a.model)) || (isSmall(a.model) - isSmall(b.model)) || (N(b.created) - N(a.created)));
+  function arrange(rows, made, also) {
+    const out = rows.slice(), fresh = made.slice().sort((a, b) => cmpVer(verOf(b.model, also), verOf(a.model, also)) || (isSmall(a.model) - isSmall(b.model)) || (N(b.created) - N(a.created)));
     for (const x of fresh) {
-      if (!out.length || succeeds(x.model, out[0].model)) { out.unshift(x); continue; }
+      if (!out.length || succeeds(x.model, out[0].model, also)) { out.unshift(x); continue; }
       let at = out.length;
-      for (let i = 1; i < out.length; i++) { const d = cmpVer(verOf(x.model), verOf(out[i].model)); if (d > 0 || (d === 0 && !isSmall(x.model))) { at = i; break; } }
+      for (let i = 1; i < out.length; i++) { const d = cmpVer(verOf(x.model, also), verOf(out[i].model, also)); if (d > 0 || (d === 0 && !isSmall(x.model))) { at = i; break; } }
       out.splice(at, 0, x);
     }
     return out;
   }
-  function newOnes(offered, listed) {
-    const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m), canon(m).toLowerCase()])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
+  // (a line that goes by another name today, as "gemini-#-flash-image" is Nano Banana now, brings a new one only above those of it the ledger lists)
+  function newOnes(offered, listed, also = new Map()) {
+    const passed = id => { const old = [...also.keys()].filter(k => lineOf(k) === lineOf(id)); return old.length > 0 && !old.every(k => cmpVer(verOf(id), verOf(k)) > 0); };
+    const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m), canon(m, also).toLowerCase()])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
-      if (onLedger(m) || OFF(id)) return false;                                     // a shortcut, not a model
+      if (onLedger(m) || GENERIC(id) || passed(id)) return false;                        // a shortcut, not a model; or one of a line its maker went on from
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
       return true;
@@ -1475,8 +1493,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       const newest = Math.max(0, ...offered.filter(onLedger).map(m => m.created || 0));
       return fresh.filter(m => m.created > 0 && (newest ? m.created > newest : Date.now() / 1000 - m.created < 30 * 86400));
     }
-    const top = Math.max(0, ...listed.map(genOf));
-    return top ? fresh.filter(m => genOf(m.id) >= top - 0.5) : [];
+    const top = Math.max(0, ...listed.map(m => genOf(m, also)));
+    return top ? fresh.filter(m => genOf(m.id, also) >= top - 0.5) : [];
   }
   // a model's name: the service's own where it gives one, else read from its id ("gpt-6.3-sol" is GPT-6.3 Sol, "claude-opus-5-5" is Claude Opus 5.5)
   function nameOf(m) {
@@ -1500,7 +1518,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // more as a new one is placed; and a version whose model does not write (see SPOKEN) is taken off a list of versions.
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
   async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
-    const imgPrice = kind === 'image' && fresh.some(m => EACH[snapOf(m.id)]) ? (await fields()).imgPrice : null;
+    const also = await retired.also(await listedOn(app, kind));
     const routeApps = kind === 'chat' && fresh.length ? (await apps()).filter(a => a.service && a.service.open && a.id !== app.id).map(a => a.id) : [];      // the services that are routes to other makers' models
     const routePrices = routeApps.length ? (f => [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id)))(await fields()) : [];
     return write(async run => {
@@ -1542,12 +1560,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
           : kind === 'image' ? Sx('SayMadeByItMakesThePicturesInTheAnswersOfWithYo8cu3', "{}, made by {} ({}). It makes the pictures in the answers of @{}, with your own key.", name, maker, m.id, app.handle) : Sx('SayMadeByItMakesTheVideoInTheAnswersOfWithYourO2xn7', "{}, made by {} ({}). It makes the video in the answers of @{}, with your own key.", name, maker, m.id, app.handle);
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
         made.push({ id: N(id), handle, name, model: String(m.id), created: m.created || 0 });
-        const each = kind === 'image' && imgPrice ? EACH[snapOf(m.id)] : '';
-        if (each) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, imgPrice.id, N(id), each]);
       }
       if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [], twice: dup };
       for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
-      const order = arrange(kept, [...moved, ...made]);      // a picture or video model is placed as a version is: the next one of the model that is first takes its place
+      const order = arrange(kept, [...moved, ...made], also);      // a picture or video model is placed as a version is: the next one of the model that is first takes its place
       for (const [i, x] of order.entries()) {
         const place = i + 1;
         x.place = place;
@@ -1571,11 +1587,14 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     tried.set(k, Date.now());
     return false;
   }
-  // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], offered, intent }. intent: why it was not asked, or what went wrong
+  // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], ended: [{ handle, name, model, day }], offered, note }.
+  // ended: the models its maker shuts down, each with its last day (apps/3895802.retired.js): the day the maker's list says, or today for one the
+  // list has no more and the maker, asked for it by its id, does not know. Written on the ledger where an administrator's loop looks.
+  // note: why it was not asked, or what went wrong
   async function discover(site, me) {
     const out = []; out.made = new Map();
     for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
-      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], twice: [], offered: 0, note: '' };
+      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], twice: [], ended: [], offered: 0, note: '' };
       out.push(row);
       const h = await held(q, me, app.id);
       if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); row.off = true; continue; }
@@ -1588,8 +1607,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         row.offered += offered.length;
         if (!offered.length) continue;
         const list = await listOf(app, kind); if (!list) continue;
-        const listed = (kind === 'chat' ? await versions(app) : await mediaOf(app, kind)).map(v => v.model);
-        let fresh = newOnes(offered, listed);
+        const rows = await listedOn(app, kind), listed = rows.map(v => v.model);
+        if (me.admin && !app.service.open) row.ended.push(...await retired.ends(site, me, rows, { offered, days: cat.days, still: id => has(offered.map(m => String(m.id)), id), gone: async id => !!app.service.gone && app.service.gone(h.key, id).catch(() => false) }));
+        let fresh = newOnes(offered, listed, await retired.also(rows));
         if (fresh.length > 12) { row.note = (row.note ? row.note + '; ' : '') + fresh.length + ' ' + Sx('SayModelsItOffersAreNotListedTooManyAtOnceToBeN9787', "{} {models} it offers are not listed, too many at once to be new: none was added", kind); continue; }
         if (kind === 'chat' && fresh.length) {           // asked first: only a model that answers in writing is added
           const ok = [];
@@ -1603,7 +1623,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const added = out.flatMap(r => r.added);
     const failed = out.flatMap(r => r.failed), gone = out.flatMap(r => r.gone), twice = out.flatMap(r => r.twice);
     log('[ai] new models for member ' + me.id + ': ' + (added.length ? added.map(a => a.model + ' (@' + a.handle + ', ' + a.kind + ', place ' + a.place + ')').join(', ') : 'none')
-      + (failed.length ? '; did not answer: ' + failed.join(', ') : '') + (gone.length ? '; taken off a list: ' + gone.map(g => g.model + ' (@' + g.handle + ')').join(', ') : '')
+      + (out.some(r => r.ended.length) ? '; shut down by their makers: ' + out.flatMap(r => r.ended).map(e => e.model + ' (@' + e.handle + ', ' + e.day + ')').join(', ') : '') + (failed.length ? '; did not answer: ' + failed.join(', ') : '') + (gone.length ? '; taken off a list: ' + gone.map(g => g.model + ' (@' + g.handle + ')').join(', ') : '')
       + (twice.length ? '; an entity already, so not written again: ' + twice.map(t => t.model + ' (@' + t.handle + (t.why === 'route' ? ', until now ' + t.was + ' on a route' : ', the same name') + ')').join(', ') : '') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
     return out;
   }
@@ -2106,11 +2126,10 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     if (p.body === null) return [];
     // which models: an app referenced by its own entity answers with the model the member chose; a model referenced by the
     // entity that stands for it answers as that model; @AllAIAgents asks every app the member has connected
-    const named = await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
+    const named = await asNow(await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
       JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]);
+      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all);
     const want = new Map();                                  // app id → the models asked of it: LATEST, EACH, or a model id
-    const LATEST = '\u0000latest', EACH = '\u0000each';
     const add = (appId, model) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); };
     const each = all.some(a => a.every && refs.includes(a.id));
     // @AIRanking (rank.js): referenced with no AI app beside it, every app its writer connected ranks, as with @AllAIAgents
@@ -2294,7 +2313,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // workflow, a team or a ranking has none, and none of those is started a second time; nor is a picture or a video made again,
     // unless its member asks for it (askOnceMore), and then only one that did not come.
     if (opts.again && ((flowApp && (refs.includes(flowApp.id) || above)) || (teamApp && parts.length) || (ranksNamed && !me.viaKey && !me.viaLoop))) return out0([]);
-    if (opts.again) for (const r of makers.splice(0)) { const lost = opts.hand ? opts.again.filter(a => N(a.app) === r.app.id).map(a => cutModel(a.model)) : [], list = lost.length ? await mediaOf(r.app, r.kind) : []; if (lost.some(x => !x || x === '-' || list.some(v => cutModel(v.model) === x))) makers.push(r); }
+    if (opts.again) for (const r of makers.splice(0)) { const lost = opts.hand ? opts.again.filter(a => N(a.app) === r.app.id).map(a => cutModel(a.model)) : [], list = lost.length ? await listedOn(r.app, r.kind) : []; if (lost.some(x => !x || x === '-' || list.some(v => cutModel(v.model) === x))) makers.push(r); }
     // a workflow: the intent itself is one (it references @AIWorkflow and leads to its steps), or it replies to one of its writer's
     { const isFlow = flowApp && refs.includes(flowApp.id), w = isFlow ? p : above, steps = w ? await teamParts(me, w, p) : [];
       if (w && steps.length && b.state !== 'spent') {
@@ -2575,7 +2594,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     for (const [id, n] of picked) { const u = entities.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
     const lists = new Map();
     for (const [k, n] of failed) { const i = k.indexOf(':'), app = all.find(a => a.id === N(k.slice(0, i))), model = k.slice(i + 1);
-      if (app && !lists.has(app.id)) lists.set(app.id, await versions(app));
+      if (app && !lists.has(app.id)) lists.set(app.id, await listedOn(app));
       const v = app ? lists.get(app.id).find(x => x.model === model) : null;
       out.failed.push({ app: app ? app.handle : '', appName: app ? app.name : '', model, version: v ? v.handle : '', name: v ? v.name : model, n }); }
     return out;
@@ -2717,7 +2736,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)
         GROUP BY a.creator`, [me.id, PAYS, usd.id, INCLUDE, all.map(a => a.id)]);
       for (const r of rows) { const x = N(r.v) || 0; v.models.set(N(r.model), (v.models.get(N(r.model)) || 0) + x); if (r.app) v.apps.set(N(r.app), (v.apps.get(N(r.app)) || 0) + x); }
-      for (const x of await nothingBy(me, { from: new Date(Date.now() - 30 * 86400000) })) if (x.took.cost) { const app = all.find(a => a.id === x.app), of = app && (await versions(app)).find(u => u.model.replace(/\s+/g, '') === x.model);
+      for (const x of await nothingBy(me, { from: new Date(Date.now() - 30 * 86400000) })) if (x.took.cost) { const app = all.find(a => a.id === x.app), of = app && (await listedOn(app)).find(u => u.model.replace(/\s+/g, '') === x.model);
         if (app) v.apps.set(app.id, (v.apps.get(app.id) || 0) + x.took.cost); if (of) v.models.set(N(of.id), (v.models.get(N(of.id)) || 0) + x.took.cost); }
     }
     if (eachPaid.size > 5000) eachPaid.clear();
@@ -3051,7 +3070,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     if (rows.length) {
       const f = await fields(), after = await q(`SELECT a.id, a.creator, EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = a.id AND s.entity_in = $5 AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in
         WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND a.id > $6 AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4))`, [N(id), REPLY, me.id, ASKS, f.fell ? N(f.fell.id) : 0, N(rows[rows.length - 1].id)]);
-      const by = new Map((await writersOf([...new Set(after.map(a => N(a.creator)))], all)).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await mediaOf(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
+      const by = new Map((await writersOf([...new Set(after.map(a => N(a.creator)))], all)).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
       const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
       for (const r of rows) { const { model, why } = harness.stopRead(r.value);
         const kind = await kindOf(r.app, model);
@@ -3082,7 +3101,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     return got;
   }
   async function talkTold(app, t) {
-    const own = app ? new Set([app.id, ...(await versions(app).catch(() => [])).map(v => v.id)]) : new Set(), f = talks.fit(t.intents);
+    const own = app ? new Set([app.id, ...(await listedOn(app).catch(() => [])).map(v => v.id)]) : new Set(), f = talks.fit(t.intents);
     const intents = f.intents.map(n => ({ intent: n.hashtag, by: n.by, answers: n.answers, you: own.has(n.creator), short: n.short, gap: (n.gap || 0) + (n === f.intents[1] ? t.passed : 0), hidden: n.hidden, words: n.words, parts: n.ideas.length, about: n.idea, ideas: n.ideas.map(x => ({ idea: x.hashtag, says: x.words })) }));
     return { ...f, left: f.left + t.passed, whole: f.whole && !t.passed, text: f.intents.map(n => [n.hashtag, n.words, ...n.ideas.map(x => x.words)].join('\n')).join('\n'), say: files => (intents.length ? skill('ShowAConversationFromItsFirstNote', { intents, files: (files || []).map(x => '- ' + x).join('\n') }) : '') };
   }
@@ -3379,7 +3398,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (!r || !r.bytes) return { ...x, error: (r && r.error) || (x.kind === 'video' ? Sx('SayTheVideoCouldNotBeMade', "The video could not be made") : Sx('SayThePictureCouldNotBeMade', "The picture could not be made")) };
       // what it cost is counted once it is made, kept or not: the member's key paid for it
       const use = x.kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
-      const as = r.model === x.model ? null : (await mediaOf(app, x.kind)).find(v => v.model === r.model);      // (another of its maker's models did it: at that one's price)
+      const as = r.model === x.model ? null : (await listedOn(app, x.kind)).find(v => v.model === r.model);      // (another of its maker's models did it: at that one's price)
       spentOn.push({ kind: x.kind, use, price: r.model === x.model ? x.price : as ? await priceOf(f, as.id) : null });
       try { return { ...x, file: await keepFile(site, by, r.bytes, limited) }; } catch (e) { return { ...x, error: x.kind === 'video' ? Sx('SayTheVideoWasMadeButCouldNotBeKept', "The video was made but could not be kept") : Sx('SayThePictureWasMadeButCouldNotBeKept', "The picture was made but could not be kept") }; }
     }));
@@ -3903,16 +3922,17 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (w) runs.push(flag(flowApp)); }
     const more = all.filter(a => refs.includes(a.id) && (a.batch || a.sandbox || a.makes || a.asks === 'review' || a.asks === 'consensus')).map(flag);
     // which models, as wakeApps reads them
-    const named = refs.length ? await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
+    const named = refs.length ? await asNow(await q(`SELECT u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
       JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]) : [];
-    const want = new Map(), how = new Map(), LATEST = '\u0000latest', EACH = '\u0000each', unasked = [];
+      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all) : [];
+    const want = new Map(), how = new Map(), unasked = [];
     const add = (appId, model, why) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); if (!how.has(appId + ':' + model)) how.set(appId + ':' + model, why); };
     const drop = () => { for (const v of named) if (replied.includes(N(v.id))) { const s0 = want.get(N(v.app)); if (s0) { s0.delete(String(v.name)); if (!s0.size) want.delete(N(v.app)); } } replied.length = 0; };
     const say = (handle, why) => { if (!unasked.some(x => x.handle === handle)) unasked.push({ handle, why }); };
     const each = all.some(a => a.every && refs.includes(a.id)), everyone = refs.includes(ALL);
     for (const a of all) if (a.service) { if (refs.includes(a.id) || everyone) add(a.id, LATEST, refs.includes(a.id) ? (replied.includes(a.id) ? 'reply' : 'named') : 'every'); if (each) add(a.id, EACH, 'every'); }
-    for (const v of named) add(N(v.app), String(v.name), replied.includes(N(v.id)) ? 'reply' : 'named');
+    for (const v of named) { add(N(v.app), String(v.name), replied.includes(N(v.id)) ? 'reply' : 'named');
+      if (v.gone && refs.includes(N(v.id))) say(v.handle, Sx('SayItsMakerShutItDownAndAnswersInItsPlace0pfk', "its maker shut it down, and {} answers in its place", v.by || (all.find(a => a.id === N(v.app)) || { name: '' }).name)); }
     { const dfltApp = all.find(a => a.dflt && refs.includes(a.id));
       if (dfltApp) { const dv = await features.defaultOf(me).catch(() => null);
         if (dv) add(dv.app.id, dv.model || LATEST, 'default'); else say(dfltApp.handle, Sx('SayYouHaveNoDefaultAIModelYetConnectAnAIModelWi36jw', "You have no default {AI model} yet: connect {an AI model} with your own key and it becomes your default")); } }
@@ -4074,7 +4094,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    whoHears, standingAt, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SAYS = SAYS;

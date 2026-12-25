@@ -128,7 +128,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     for (const c of await connections(me)) { const app = all.find(a => a.id === N(c.app) && a.service); if (app) out.push({ app, conn: N(c.id), versions: await versions(app).catch(() => []) }); }
     return out;
   }
-  const versionMap = conns => new Map(conns.flatMap(c => c.versions.map(v => [N(v.id), { app: c.app.id, model: v.model, handle: v.handle, name: v.name }])));
+  // (one that took the place of a model its maker shut down answers for whoever chose that one: `was`, apps/3895802.retired.js)
+  const versionMap = conns => new Map(conns.flatMap(c => c.versions.flatMap(v => [N(v.id), ...(v.was || [])].map(id => [id, { app: c.app.id, model: v.model, handle: v.handle, name: v.name }]))));
   // who does one feature for a member (see doer): null, or { app: the app as ai.js has it (null where @Auto's rules are to choose), model, version, how, weight }
   async function doerOf(me, born) {
     const at = await ids(), type = at[born]; if (!me || !type) return null;

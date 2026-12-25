@@ -12,12 +12,13 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
     const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
     const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (apps/3895802.js)
     const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
-    const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
+    const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')')), ended = found.flatMap(r => r.ended.map(e => '@' + e.handle + ' (' + e.model + ', ' + e.day + ')'));
     if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
     // for the loop's view (apps/3904406.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
     const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
     const listed = rs => rs.map(r => '@' + r.app + ' (' + r.note + ')').join(', ');
     const did = [added.length ? Sx('SayAdded7mti', "added {}", added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ')) : '', gone.length ? Sx('SayTakenOffItsListAsItDoesNotWrite7t40', "taken off its list, as it does not write: {}", gone.join(', ')) : '',
+      ended.length ? Sx('SayShutDownByTheirMakersEachWithItsLastDay0dw0', "shut down by their makers, each with its last day: {}", ended.join(', ')) : '',
       !facts || facts.error || !facts.wrote ? '' : facts.wrote === 1 ? Sx('Say1FactOfTheIndexWritten7fqk', "1 fact of the index written") : Sx('SayFactsOfTheIndexWritten9jj5', "{} facts of the index written", facts.wrote)].filter(Boolean);
     const not = [!asked.length ? Sx('SayNoAIModelCouldBeAskedWhichVersionsItOffers5ru2', "no {AI model} could be asked which {versions} it offers") + (missed.length ? ': ' + listed(missed) : '') : unasked.length ? Sx('SayNotAsked6x93', "not asked: {}", listed(unasked)) : '',
       failed.length ? Sx('SayOfferedButDidNotAnswerInWritingSoNotAdded9hze', "offered but did not answer in writing, so not added: {}", failed.join(', ')) : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
@@ -50,7 +51,7 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
   async function allModelsPage(html, site) {
     const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
     if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
-      const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
+      const r = await models.index(null), list = r.models, shut = r.retired || [], n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
       const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · ' + esc(Sx('SayOfferedBy7lh4', "offered by {}", m.offered.map(o => o.who).join(', '))) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
         + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
       const promos = list.filter(m => m.promo);
@@ -58,6 +59,7 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
       const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
         + (promos.length ? '<h2>' + esc(Sx('SayFreePeriodsAndPromotions', "Free periods and promotions")) + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
         + '<table><thead><tr>' + [Sx('SayRank', "Rank"), Sx('SayModel', "{Model}"), Sx('SayTotalScore', "Total score"), Sx('SayReleased', "Released"), Sx('SayArenaScore', "{Arena} score"), Sx('SayPricePer1MTokensInOut5yxv', "Price per 1M tokens, in / out")].map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>'
+        + (shut.length ? '<h2>' + esc(Sx('SayRetiredModels', "Retired {models}")) + '</h2><ul>' + shut.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.next ? Sx('SayShutItDownOnAnswersInItsPlace6c6v', "{} shut it down on {}. {} answers in its place.", m.app.who || m.app.name, m.day, m.next.name) : Sx('SayShutItDownOn9mnu', "{} shut it down on {}.", m.app.who || m.app.name, m.day)) + '</li>').join('') + '</ul>' : '')
         + '<p>' + esc(Sx('SayArenaScoreTextWithStyleControlReleaseDatesEa46ak', "{Arena} score: {}, text, with style control. Release dates: {}, each maker's own lists and announcements.", '\u0001', '\u0002')).replace('\u0001', '<a href="https://arena.ai/leaderboard/text">' + esc(Sx('SayArena', "{Arena}")) + '</a>').replace('\u0002', '<a href="https://artificialanalysis.ai/">' + esc(Sx('SayArtificialAnalysis9i2e', "{Artificial Analysis}")) + '</a>') + '</p></div>';
       const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
         itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: Sx('SayAIModel46ib', "{AI model}"), url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),

@@ -46,7 +46,7 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
   // message that also names another person belongs to that chat instead. Translations are not talk.
   const aiSets = () => made('the AI models and their versions', async () => {
     const sets = [];
-    for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.versions(a)).map(v => v.id)] });
+    for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.listedOn(a)).map(v => v.id)] });
     return sets;
   });
   // The intents of a member's talk with AI apps, with the AI entity each is to or from: what they asked (an intent of theirs that

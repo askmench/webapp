@@ -21,10 +21,13 @@
    @ArtificialAnalysis; Arena's leaderboard is a public dataset (Hugging Face, lmarena-ai/leaderboard-dataset).
    Both are credited on the page, as Artificial Analysis asks of its free API.
 
+   A model its maker shut down is no row of the table: it is named under it, with its last day and the model that answers in its place
+   (@RetiredOn, @ReplacedBy: apps/3895802.retired.js).
+
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
 const together = require('../together');
-const born = require('../born');
+const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const N = x => Number(x) || 0;
 const INCLUDE = 4230, VOID = 44395, FOLLOW = 3453406;
@@ -42,9 +45,8 @@ function freeOf(promo, today) {
   const until = (/(\d{4}-\d{2}-\d{2})/.exec(t) || [])[1] || null;
   return until && until < today ? null : { until };
 }
-const VARIANT = new Set(['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'thinking', 'reasoning', 'nonreasoning', 'non', 'adaptive', 'preview', 'latest', 'instruct', 'chat', 'experimental', 'exp', 'beta', 'style', 'control']);
-// what a model is called, reduced so the same model is met under each source's spelling: "GPT-6.2 Astra (max)", "gpt-6-2-astra" and "gpt-6.2-astra" are one
-const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[-_](\d{4}-?\d{2}-?\d{2}|\d{8})\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w && !VARIANT.has(w)).join('');
+// what a model is called, reduced so the same model is met under each source's spelling, without how it was run (theirwords.js): "GPT-6.2 Astra (max)", "gpt-6-2-astra" and "gpt-6.2-astra" are one
+const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[-_](\d{4}-?\d{2}-?\d{2}|\d{8})\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w && !means('way', w, true)).join('');
 const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : null; };
 const short = (v, d = 2) => v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d);
 
@@ -183,7 +185,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   /* ---------- the index ---------- */
   async function index(me) {
     const { at, versions } = await rows();
-    const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h)), today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' });
+    const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h)), today = retirement.today(), known = await ai.retired.all(), off = await ai.retired.off();
     const best = { index: Math.max(0, ...versions.map(v => n(v, 'IntelligenceIndex') || 0)), arena: Math.max(0, ...versions.map(v => n(v, 'ArenaScore') || 0)) };
     // (an index a source gives still counts in the total score)
     const list = versions.map(v => {
@@ -191,14 +193,19 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (index !== null && best.index) parts.push(index / best.index * 100);
       if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
       return { h: v.handle, name: v.name, model: v.model, app: v.app, offered: v.offered.length > 1 ? v.offered : undefined, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), arena,
-        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), free: freeOf(f(v, 'ModelPromo'), today) || undefined,
+        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), free: freeOf(f(v, 'ModelPromo'), today) || undefined, until: (known.get(v.id) || {}).day || undefined, next: (known.get(v.id) || {}).day ? known.get(v.id).next : undefined,
         // Artificial Analysis's three: its Intelligence Index, the time one of its tasks took, and what it cost
         iq: n(v, 'IntelligenceIndex'), tpt: n(v, 'TimePerTask'), cpt: n(v, 'CostPerTask'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
     const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
     const aaOn = me && me.admin ? !!(await keyFor(me)) : undefined;
-    return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
+    // the ones their makers shut down, the last one first: each app's lists say whose it is, a list it was taken off since among them
+    const apps = await ai.apps(), were = off.size ? (await ai.writersOf([...off.keys()], apps)).filter((r, i, all) => all.findIndex(x => x.id === r.id) === i) : [], out = were.length ? await released(were.map(r => r.id)) : new Map();
+    const names = new Map((off.size || list.some(x => x.next) ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...off.values(), ...list.map(x => x.next || 0)].filter(Boolean)]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
+    for (const x of list) if (x.next !== undefined) x.next = names.get(x.next);
+    const retired = were.map(r => { const app = apps.find(a => a.id === r.app); return { h: r.handle, name: r.name, model: r.was || r.model, app: { handle: app.handle, name: app.name, who: app.service.who || '' }, released: out.get(r.id), day: known.get(r.id).day, next: names.get(off.get(r.id)) }; }).sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
+    return { ok: true, models: list, retired: retired.length ? retired : undefined, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
   }
 
   return { connect, collect, index, released, keyOf, FACTS, freeOf };

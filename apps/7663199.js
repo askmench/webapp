@@ -384,7 +384,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     mayUse(me);
     const from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, most = Math.min(Math.max(N(n) || 20, 1), 40), REPLY = ANSWERS;
     const apps = await ai.apps().catch(() => []), ids = new Set(apps.map(a => N(a.id)));
-    for (const a of apps.filter(x => x.service)) for (const v of await ai.versions(a).catch(() => [])) ids.add(N(v.id));
+    for (const a of apps.filter(x => x.service)) for (const v of await ai.listedOn(a).catch(() => [])) ids.add(N(v.id));
     const all = [...ids], mine = await mineIds(me), nameOf = new Map();
     if (!all.length) return { ok: true, rows: [], more: null };
     const roots = await q(`SELECT p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at,

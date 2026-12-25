@@ -18,6 +18,7 @@ const N = Number;
 // A writer the ledger lists under no AI app is a person, a connection or anything else: nothing is asked for it here.
 //   how 'version'  a version its app lists today: asked as that version (and, where the member's key cannot use it any
 //                  more, its app answers with the model it answers with today: ai.js)
+//                  One its maker shut down is asked as the model that took its place (`as`, its entity: apps/3895802.retired.js)
 //   how 'app'      a version its app listed once and lists no more: its app answers with the model it answers with today
 //   how 'make'     a model that only makes pictures or video: its app answers with the model it answers with today, which
 //                  reads the reply and what was made, and has another made where the reply asks for one
@@ -27,7 +28,7 @@ function plans(replied, rows) {
   for (const id of [...new Set((replied || []).map(N))]) {
     const mine = all.filter(r => N(r.id) === id && N(r.app) > 0);
     if (!mine.length) continue;
-    const the = (r, how) => ({ id, handle: String(r.handle || ''), name: String(r.name || r.handle || ''), app: N(r.app), kind: r.kind, model: String(r.model || ''), listed: !!r.listed, how });
+    const the = (r, how) => ({ id, handle: String(r.handle || ''), name: String(r.name || r.handle || ''), app: N(r.app), kind: r.kind, model: String(r.model || ''), listed: !!r.listed, how, ...(r.as ? { as: N(r.as) } : {}) });
     const chat = mine.filter(r => r.kind === 'chat'), listed = chat.filter(r => r.listed);
     if (listed.length) { for (const r of listed) out.push(the(r, 'version')); continue; }
     if (chat.length) { const apps = new Set(); for (const r of chat) if (!apps.has(N(r.app))) { apps.add(N(r.app)); out.push(the(r, 'app')); } continue; }
