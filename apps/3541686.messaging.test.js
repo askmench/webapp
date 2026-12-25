@@ -47,7 +47,10 @@ function world(opts = {}) {
     busy: () => false };
   const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => ({ messages: w.messages }),
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, intent: 1 }, intent: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
-  const ai = { mine: async () => opts.noAi ? [] : [{ handle: 'Claude', name: 'Claude', cover: '' }],
+  // one agent of the member's (apps/7694826.js), and what it is told outside Mench
+  const agent = { id: 900, handle: 'FrontDesk', name: 'Front Desk', cover: '', about: opts.about === undefined ? 'Answers about check-in. Prices are for a person.' : opts.about };
+  const ai = { agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
+      toldOutside: async (me, a, space, asked) => { w.toldFor = [a.id, space, asked]; return { skills: [{ when: '2026-12-01', words: 'Dogs are welcome.' }], space: [{ when: '2026-11-01', words: 'Homes by the sea.' }] }; } },
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked, with their own key', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
@@ -154,34 +157,39 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
 
   await test('the assistant answers once the person has stopped writing, with its member\'s own AI key, as the business\'s own assistant', async () => {
     const mk = (id, text) => { const body = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '16045550300', phone_number_id: NUM }, contacts: [{ profile: { name: 'Dana Lee' }, wa_id: '17785550444', user_id: 'CA.1' }], messages: [{ from: '17785550444', id, timestamp: '1796800000', type: 'text', text: { body: text } }] } }] }] }); return [{ 'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', SECRET).update(body).digest('hex') }, body]; };
-    const w = world({ members: [['+17785550444', 555]] }); w.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'Atlas Stays rents homes. Answer about check-in. Prices are for a person.' } });
+    const w = world({ members: [['+17785550444', 555]] }); w.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } });
     w.messages = [{ way: 'out', text: 'Welcome!' }, { way: 'note', text: 'an intent' }, { way: 'in', text: 'Hi there' }, { way: 'in', text: 'can I bring my dog?' }];
     await w.m.hooked(WORD2, '', 'POST', ...mk('wamid.A', 'Hi there'), {}); await w.m.hooked(WORD2, '', 'POST', ...mk('wamid.B', 'can I bring my dog?'), {});
     await w.run();
     assert.strictEqual(w.asked.length, 1, 'two messages in a row are answered once');
-    assert.strictEqual(w.asked[0].me, 1, 'asked for the connection\'s own member, whose key pays'); assert.strictEqual(w.asked[0].app, 'Claude');
+    assert.strictEqual(w.asked[0].me, 1, 'asked for the connection\'s own member, whose key pays'); assert.strictEqual(w.asked[0].agent.id, 900, 'as the agent it was given');
     const sys = w.asked[0].system;
     for (const says of ['Atlas Stays', '+16045550300']) assert.ok(sys.includes(says), says);
-    assert.ok(sys.includes('Atlas Stays rents homes. Answer about check-in. Prices are for a person.')); assert.ok(sys.includes('Dana Lee') && sys.includes('+17785550444'));
+    assert.ok(sys.includes('agent = Front Desk') && sys.includes('about = Answers about check-in. Prices are for a person.') && /skills: words = Dogs are welcome\.; when = 2026-12-01;/.test(sys) && /space: words = Homes by the sea\.;/.test(sys), 'its role, its skills and what the space says to everyone: ' + sys);
+    assert.deepStrictEqual(w.toldFor, [900, 77, 'Hi there can I bring my dog?'], 'what bears on what was said comes first'); assert.ok(sys.includes('Dana Lee') && sys.includes('+17785550444'));
     assert.ok(sys.includes('U555'), 'told who on Mench is writing, by their number');
     for (const says of ['Welcome!', 'Hi there', 'can I bring my dog?']) assert.ok(w.asked[0].text.includes(says), says); assert.ok(!w.asked[0].text.includes('an intent'));
     assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1', body: 'From 1 pm, usually.' }]);
     const written = w.took[w.took.length - 1][2][0].msgs[0];
     assert.strictEqual(written.side, 'out'); assert.deepStrictEqual(written.from, { entity: 4242 }, 'written by the model that answered'); assert.deepStrictEqual(written.lines, ['@Shervin asked, with their own key', '@InputTokens 10']);
     assert.ok(/· Claude \(claude-x\) to Dana Lee \(\+17785550444\) · WhatsApp\]\nFrom 1 pm, usually\.$/.test(written.text));
+    // a long conversation is told as any is: its first message, the last ones, and how many are left out. An agent that is no more answers nobody
+    const long = world(); long.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); long.messages = Array.from({ length: 90 }, (_, i) => ({ way: i % 2 ? 'in' : 'out', text: 'line ' + i + ' ' + 'x'.repeat(900) }));
+    await long.m.hooked(WORD2, '', 'POST', ...mk('wamid.Z', 'Hi'), {}); await long.run(); assert.ok(/words = line 0 /.test(long.asked[0].text) && /words = line 89 x{900};/.test(long.asked[0].text) && /turns: gap = \d+;/.test(long.asked[0].text)); assert.ok(long.asked[0].text.length < 30000);
+    const gone = world({ noAgent: true }); gone.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); gone.messages = w.messages; await gone.m.hooked(WORD2, '', 'POST', ...mk('wamid.G', 'Hi'), {}); await gone.run(); assert.strictEqual(gone.asked.length, 0);
     // what Meta sends a second time is on the ledger already: it is not answered again
-    const again = world({ seen: true }); again.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'x'.repeat(30) } }); again.messages = w.messages;
+    const again = world({ seen: true }); again.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); again.messages = w.messages;
     await again.m.hooked(WORD2, '', 'POST', ...mk('wamid.A', 'Hi there'), {}); await again.run(); assert.strictEqual(again.asked.length, 0);
     // a person has answered since, or the person only said stop: left alone
-    const answered = world(); answered.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'x'.repeat(30) } }); answered.messages = [{ way: 'in', text: 'Hi' }, { way: 'out', text: 'A person answered' }];
+    const answered = world(); answered.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); answered.messages = [{ way: 'in', text: 'Hi' }, { way: 'out', text: 'A person answered' }];
     await answered.m.hooked(WORD2, '', 'POST', ...mk('wamid.A', 'Hi'), {}); await answered.run(); assert.strictEqual(answered.asked.length, 0);
-    const stop = world(); stop.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'x'.repeat(30) } }); stop.messages = [{ way: 'in', text: 'STOP' }];
+    const stop = world(); stop.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); stop.messages = [{ way: 'in', text: 'STOP' }];
     await stop.m.hooked(WORD2, '', 'POST', ...mk('wamid.S', 'Stop.'), {}); await stop.run(); assert.strictEqual(stop.asked.length, 0);
     // its connection may no longer send (its member took read and write away): the assistant is silent
-    const muted = world({ perms: { PhoneNumbers: 'write', PMSWhatsApp: 'read' } }); muted.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'x'.repeat(30) } }); muted.messages = [{ way: 'in', text: 'Hi' }];
+    const muted = world({ perms: { PhoneNumbers: 'write', PMSWhatsApp: 'read' } }); muted.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); muted.messages = [{ way: 'in', text: 'Hi' }];
     await muted.m.hooked(WORD2, '', 'POST', ...mk('wamid.M', 'Hi'), {}); await muted.run(); assert.strictEqual(muted.asked.length, 0); assert.strictEqual(muted.took.length, 1, 'what arrived is still written');
     // an answer WhatsApp did not take is still written, as a note, with what it took
-    const late = world(); late.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, app: 'Claude', about: 'x'.repeat(30) } }); late.messages = [{ way: 'in', text: 'Hi' }]; late.wa.refuse = new PmsError('WhatsApp only lets a business write freely for 24 hours', { kind: 'error', code: 131047 });
+    const late = world(); late.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); late.messages = [{ way: 'in', text: 'Hi' }]; late.wa.refuse = new PmsError('WhatsApp only lets a business write freely for 24 hours', { kind: 'error', code: 131047 });
     await late.m.hooked(WORD2, '', 'POST', ...mk('wamid.L', 'Hi'), {}); await late.run();
     const note = late.took[late.took.length - 1][2][0].msgs[0];
     assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin asked, with their own key', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and WhatsApp did not take it: WhatsApp only lets/.test(note.text));
@@ -280,27 +288,27 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     await assert.rejects(() => w.m.line({}, ME, { connection: 'GuestyTest', number: OUR, what: 'texts', on: true }), /no phone numbers/);
   });
 
-  await test('a WhatsApp number is given an address of its own, never the account\'s; its assistant needs an AI app and to be told what it is for', async () => {
+  await test('a WhatsApp number is given an address of its own, never the account\'s; its assistant is one of its member\'s agents, with something to go by', async () => {
     const w = world();
     await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'chats', on: true }), /has to be confirmed/);
-    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }), /Switch the number over to Mench first/);
+    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: 'FrontDesk' }), /Switch the number over to Mench first/);
     await w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'chats', on: true, confirmed: true });
     const st = w.state(12);
     assert.deepStrictEqual(w.wa.set, [[NUM, 'https://mench.com/api/msg/hook/' + st.t, st.v]]); assert.ok(/^[0-9a-f]{32}$/.test(st.v));
     assert.strictEqual(st.n[WA].wa, 1);
-    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Gemini', about: 'x'.repeat(40) }), /Choose the AI model/);
-    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'help' }), /Say what the assistant is there for/);
-    await w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: '@claude', about: 'Atlas Stays rents homes. Answer about check-in.' });
-    assert.deepStrictEqual(w.state(12).n[WA], { wa: 1, ai: 1, app: 'Claude', about: 'Atlas Stays rents homes. Answer about check-in.' });
+    await assert.rejects(() => w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: 'Somebody' }), /Choose which of your agents answers/);
+    { const bare = world({ about: '', told: 0 }); bare.answer(12, WORD2, { [WA]: { wa: 1 } }); await assert.rejects(() => bare.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: 'FrontDesk' }), /Say first what this agent is for, or give it a skill/); }
+    await w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: '@frontdesk' });
+    assert.deepStrictEqual(w.state(12).n[WA], { wa: 1, ai: 1, agent: 900 }, 'kept by its number, so a new name changes nothing'); assert.strictEqual(w.offered, 77, 'with the skills that count for the space of the connection');
     const shown = await w.m.lines({}, ME, 'WaTest');
-    assert.deepStrictEqual(shown.numbers[0].chats, { can: true, on: true, goes: '', own: false }); assert.deepStrictEqual(shown.numbers[0].assistant, { on: true, app: 'Claude', about: 'Atlas Stays rents homes. Answer about check-in.' });
-    assert.strictEqual(shown.subscribed, true); assert.deepStrictEqual(shown.assistants, [{ handle: 'Claude', name: 'Claude', cover: '' }]);
+    assert.deepStrictEqual(shown.numbers[0].chats, { can: true, on: true, goes: '', own: false }); assert.deepStrictEqual(shown.numbers[0].assistant, { on: true, agent: 'FrontDesk', name: 'Front Desk' });
+    assert.strictEqual(shown.subscribed, true); assert.deepStrictEqual(shown.assistants, [{ handle: 'FrontDesk', name: 'Front Desk', cover: '', about: 'Answers about check-in. Prices are for a person.', model: 'Claude', skills: 3, told: 2 }]);
     // given back: its own address is taken away, the account's and the app's are as they always were; its assistant stops
     await w.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'chats', on: false });
     assert.deepStrictEqual(w.wa.set[1], [NUM, '', undefined]); assert.strictEqual(w.state(12).n[WA].ai, 0); assert.strictEqual(w.state(12).n[WA].wa, undefined);
     await assert.rejects(() => world({ subscribed: false }).m.line({}, ME, { connection: 'WaTest', number: WA, what: 'chats', on: true, confirmed: true }), /Meta does not call your app for this WhatsApp account yet/);
-    await assert.rejects(() => (async () => { const x = world({ perms: { PhoneNumbers: 'write', PMSWhatsApp: 'read' } }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }); })(), /The assistant sends what it answers.*Read and write for WhatsApp Chats first/);
-    await assert.rejects(() => (async () => { const x = world({ noAi: true }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, app: 'Claude', about: 'x'.repeat(40) }); })(), /Connect an AI model with your own key first/);
+    await assert.rejects(() => (async () => { const x = world({ perms: { PhoneNumbers: 'write', PMSWhatsApp: 'read' } }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: 'FrontDesk' }); })(), /The assistant sends what it answers.*Read and write for WhatsApp Chats first/);
+    await assert.rejects(() => (async () => { const x = world({ noAi: true }); x.answer(12, WORD2, { [WA]: { wa: 1 } }); return x.m.line({}, ME, { connection: 'WaTest', number: WA, what: 'assistant', on: true, agent: 'FrontDesk' }); })(), /Connect an AI model with your own key first/);
   });
 
   await test('who is on Mench is said only of a number that wrote in itself', async () => {

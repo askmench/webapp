@@ -766,7 +766,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   const agentRules = require('./apps/7694826');
   const agents = agentRules({ q, idsOf, madeFrom: id => madeFrom(id), fromLines: ids => fromLines(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, VOID, Say, Refuse,
-    paidAs: id => paidAs(id), log: line => log('[agents] ' + line),
+    paidAs: id => paidAs(id), context, log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service })) : []) });
   // Who answers as an agent for this member: an AI model they connected; where they have none, one shared with a space the agent is shared with
   async function agentDoer(me, ag) {
@@ -3708,21 +3708,22 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     return app ? { name: app.name, handle: app.handle, on: false } : null;
   };
 
-  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; an AI assistant answers a WhatsApp
-  // number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
-  // Nothing is published here: the answer is handed back with the model's own entity and the lines that say who asked and
-  // what it took, and whoever sends it writes it as an intent of the thread it answers. `app` is the app's handle.
+  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; one of its member's agents answers a WhatsApp
+  // number). Asked of the model that answers as the agent (apps/7694826.js), with that member's own key: Mench pays for none.
+  // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
+  // what it took, and whoever sends it writes it as an intent of the thread it answers.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { app: name, system, text }) {
+  async function converse(site, me, { agent, system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
-    const want = String(name || '').replace(/^@/, '').toLowerCase(), connected = await mine(me), app = connected.find(a => a.handle.toLowerCase() === want) || (want ? null : connected[0]);
+    const chosen = await agents.modelOf(me, agent), app = chosen ? chosen.app : null;
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     if (!talked(me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
+    { const past = await agentPast(agent); if (past) return { error: past, rest: true }; }      // what its maker lets it cost is reached
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
-    const model = await latest(me, app, h);
+    const model = chosen.model || await latest(me, app, h);
     // Guardrails (guard.js): the conversation is sent to a model, and its answer goes out to someone. A message that holds
     // a word its member never sends is not sent to the AI; what they mask is masked both ways; and an answer that holds
     // a word they never want in one is not sent on, though what it took is counted (`held`: the lines say so).
@@ -3735,7 +3736,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const by = await modelEntity(site, app, model, h.key), f = await fields(), price = await priceOf(f, by.id);
     const [asker] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [me.id]);
     const what = guard.masked(g.set, g.mask.counts());
-    const lines = [...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
+    const lines = ['@' + agent.handle, ...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
       ...(what && g.set.entities.mask ? ['@' + g.set.entities.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(kept && g.set.entities.neverAnswer ? ['@' + g.set.entities.neverAnswer.handle + ' ' + harness.heldLine(kept)] : [])];
     log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (kept ? '; held back by a rule of theirs' : ''));
     if (kept) return { error: harness.heldTalk(kept, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };

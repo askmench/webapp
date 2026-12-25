@@ -30,6 +30,10 @@
 // context and its notebook. A reply to an answer written as an agent is answered as that agent again. The answer is
 // written by the exact version that answered, as every answer is, and names the agent on a line of its own.
 //
+// An agent answers outside Mench too: whoever writes to a WhatsApp number its maker gave it (apps/3541686.messaging.js). It is told its role, its skills
+// that everyone may read or that are kept to the space of that number, and what whoever runs the space wrote of it for everyone (toldOutside). It keeps
+// no notebook of that: what one person said is not told to the next.
+//
 // The notebook spends no question of its own: the answer's own JSON carries the notebook as it should stand after it
 // (ai.js), which is kept as an intent by the version that wrote it, limited to the agent's maker. Their own words, written
 // in the app, stand as the notebook until the agent's next answer rewrites it.
@@ -40,7 +44,7 @@ const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'mos
 const N = Number, INCLUDE = 4230;
 
 const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections' };
-const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800 };
+const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800, skills: 16000, space: 6000 };      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
 
 /* What the model is told when it answers as an agent, before the intent (pure). notebook: { on, text } */
 const roleText = (agent, notebook) => skill('AnswerAsAnAgent', { agent: agent.handle, name: agent.name, maker: agent.maker, about: String(agent.about || '').trim().slice(0, MOST.about),
@@ -62,8 +66,9 @@ const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/
      connections(me)                    the connections a member made: [{ id, handle, name, service }]
      paidAs(agent's id)                 what the answers written as an agent cost in the last 30 days, in US dollars
      publish(site, me, text)            an intent of the member's own
+     context                            the one rule of what a model is told (context.js)
      ENTITY, VOID, Say, Refuse */
-const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = 12274, VOID = 44395, Say, Refuse, log = () => {} }) => {
+const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = 12274, VOID = 44395, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
 
@@ -115,6 +120,20 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   }
   // whether that limit is reached: { cap, spent }, or null
   async function over(agent) { const cap = await limitOf(agent); if (!cap) return null; const spent = await paidAs(agent.id); return spent >= cap ? { cap, spent } : null; }
+  /* What it is told besides its role when it answers somebody outside Mench for this space: { skills, space }, each [{ when, words }]. Its skills, where everyone
+     may read them or they are kept to that space: what its maker keeps to themselves is not said to a stranger. And what whoever runs the space wrote of it for
+     everyone. What shares words with what was said (`asked`) comes first, as everywhere (context.js) */
+  async function toldOutside(me, agent, space, asked = '') {
+    const [[a], [t]] = await Promise.all([context.readEntities([agent.id]), space ? context.readEntities([N(space)]) : []]), told = new Set();
+    const of = async (u, how) => { if (!u) return []; const got = await context.intentsOf(u, { me, asked, told, ...how }); for (const id of got.ids) told.add(id); return got.list.map(x => ({ when: x.when, words: x.words })); };
+    return { skills: await of(a, { them: { who: [N(me.id)], spaces: [N(space)].filter(Boolean) }, agent: true, room: MOST.skills }), space: t ? await of(t, { them: { open: true }, by: context.runnersOf(t), room: MOST.space }) : [] };
+  }
+  // The member's agents, for whoever gives one a number of this space: each with the model that answers as it, how many skills it has and how many of them are told there
+  async function offered(me, space) {
+    const count = async (u, them) => (await context.intentsOf(u, { me, them: { who: [N(me.id)], ...them }, asked: '', room: MOST.skills, told: new Set(), agent: true })).n;
+    return Promise.all((await mine(me)).map(async a => { const [m, [u]] = await Promise.all([modelOf(me, a).catch(() => null), context.readEntities([a.id])]);
+      return { id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? m.name : '', skills: u ? await count(u, {}) : 0, told: u ? await count(u, { spaces: [N(space)].filter(Boolean) }) : 0 }; }));
+  }
   // an agent's notebook: { on, id, hashtag, text, mine, link, from } (on: it keeps one; id 0: nothing written in it yet; from: the closed intents something in it came from)
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
@@ -280,7 +299,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     throw new Say(Sx('SayThatIsNotSomethingAnAgentDoesHere', "That is not something {an agent} does here"));
   }
   const count = async me => (await mine(me)).length;
-  return { mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
+  return { toldOutside, offered, mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
 };
 
 module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, loopText, intentOf, nameOf });

@@ -68,6 +68,12 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { handle: 'PMSAssistant', was: 'An AI model that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is an intent of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.',
+      now: 'One of your {Custom Agents}, answering what people write to a number of a messaging {connection}. It is told what it is for, its {skills}, and what the {space} of that {connection} says to everyone, and who is writing when their number is theirs on {Mench}. Your own AI key answers. Each answer is {an intent} of the thread, written by the {AI model} that gave it, with what it took. You switch it on and off for each number.' },
+    // an agent answers on WhatsApp: its name, its skills and what the space says of itself, in place of a text box
+    { intent: 'AnswerOnWhatsApp', by: '', was: 'What {{company}} says you are there for, and what you may answer:\n{{about}}',
+      now: '{{if agent}}You go by the name {{agent}}. {{end}}What you are there for:\n{{about}}\n\n{{if skills}}\nHow you answer and what you know. Where one says when it applies, it counts then, and what it says is true:\n{{each skills}}\n- {{words}}\n{{end}}\n{{end}}\n\n{{if space}}\nWhat {{company}} says of itself to everyone:\n{{each space}}\n- {{if when}}{{when}}: {{end}}{{words}}\n{{end}}\n{{end}}\n\nA name that begins with @ or # is a name inside {Mench}: say what it stands for in plain words, and never write the sign.' },
+    { intent: 'AnswerOnWhatsApp', by: '', was: '{{each turns}}\n', now: '{{each turns}}\n{{if gap}}\n({{gap}} messages between are left out here.)\n{{end}}\n' },
     // two skills nothing reads since AI Edit and the names of hashtags had others: led to no more, by their numbers
     { intent: 'HelpMembersWriteBetter', was: '\n#7759608', now: '' }, { intent: 'HelpMembersWriteBetter', was: '\n#7759668', now: '' },
     // who may do what (rights.js)

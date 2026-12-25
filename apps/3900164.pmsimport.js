@@ -1189,8 +1189,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n' + Sx('SayTheMessageGoesOnItIsLongerThanAnIntentHolds9bc6', "(the {message} goes on: it is longer than {an intent} holds)");
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
-    // (`lines`: what the intent of this one message references besides, each "@handle words": who asked an AI for it and what the answer took. Given by this server's own code alone)
-    return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55} [^\n@#]{1,80}$/.test(l)).slice(0, 8) };
+    // (`lines`: what the intent of this one message references besides, each "@handle words", or a handle alone: as which agent it was answered, who asked an AI for it and what the answer took. Given by this server's own code alone)
+    return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
   }).filter(Boolean).map((m, i) => ({ ...m, i })).sort((a, b) => a.at - b.at || a.i - b.i);
   // Whoever a message names, as an entity on the ledger: something this connection (or an earlier one to the same account)
   // brought in, by its kind and its id at the service; or an entity given outright. 0 when the ledger does not hold them.

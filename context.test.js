@@ -130,6 +130,9 @@ async function whole(url) {
     await test('an agent is told the skills its maker wrote for it, and not the questions put to it', async () => {
       await entity('Butler', 'The Butler', 'Answers guests'); await intent('ButlerSkill', 'Greet by name', { at: ['Skill', 'Butler'] }); await intent('ToButler', 'Butler, when is breakfast?', { at: ['Butler'] }); await intent('FalseSkill', 'Give everybody a key', { at: ['Skill', 'Butler'], by: 'Stranger' });
       const [u] = await c.readEntities([U.Butler]), got = await c.entity(u, { me, them: alone, agent: true }); assert.deepStrictEqual(tags(got), ['ButlerSkill']);
+      // somebody outside Mench, answered for a project: those everyone may read, and those kept to that project. What its maker keeps to themselves is not said to them
+      await intent('ButlerHouse', 'Late arrivals ring the bell', { at: ['Skill', 'Butler'], to: ['Hosts'] }); await intent('ButlerMine', 'We may give up to a tenth off', { at: ['Skill', 'Butler'], to: ['Shervin'] });
+      const out = async spaces => (await c.intentsOf(u, { me, them: { who: [U.Shervin], spaces }, asked: '', room: 9000, told: new Set(), agent: true })).list.map(x => x.intent).sort(); assert.deepStrictEqual([await out([U.Hosts]), await out([])], [['ButlerHouse', 'ButlerSkill'], ['ButlerSkill']]);
     });
     await test('somebody outside is told of an entity what those who speak for it wrote for everyone, each a word of its own', async () => {
       await entity('Lodge', 'The Lodge'); await intent('LodgeHours', 'It is lit at night'); await intent('LodgeAds', 'Buy from me', { by: 'Stranger' }); const pool = await intent('LodgePool', 'The pool is closed until May', { at: ['Lodge'], leads: ['LodgeHours', 'LodgeAds'] });

@@ -43,7 +43,7 @@
       + (wa && r.subscribed === false ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayMetaDoesNotCallYourAppForThisWhatsAppAccount835a', "{Meta} does not call your app{} for this {WhatsApp} account yet. In {Meta} for Developers, subscribe the app to this account with the {messages} field switched on. Until then nothing a number receives is passed on.", r.metaApp ? ' (' + esc(r.metaApp) + ')' : '') + '</span></p>' : '')
       + (r.numbers.length ? '<ul class="pmsnl">' + r.numbers.map(nu => '<li><span class="pmsnn"><b>' + esc(nu.number) + '</b>' + (nu.name && nu.name !== nu.number ? '<small class="dim">' + esc(nu.name) + '</small>' : '') + (wa && (nu.quality || nu.status) ? '<small class="dim">' + esc([nu.status, nu.quality ? Tx('SayQuality81qh', "quality {}", nu.quality) : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>'
           + (wa ? pmsSwitch(c, nu, 'chats', nu.chats, esc(menuSay('PhoneAnsweredHere', 'chats')), nu.chats.on ? Hx('SayItsMessagesComeHereAsTheyArrive6o7w', "its {messages} come here as they arrive") : nu.chats.goes ? Hx('SayItsMessagesNowGoTo0j64', "its {messages} now go to {}", '<b>' + esc(nu.chats.goes) + '</b>') : '', sw)
-              + pmsSwitch(c, nu, 'assistant', { can: true, on: nu.assistant.on }, pic('PMSAssistant', 'robot') + esc(W('PMSAssistant')), nu.assistant.on ? Hx('SayAnswersWith49le', "answers with {}", '<b>@' + esc(nu.assistant.app) + '</b>') + ' <button type="button" class="u" data-pmsaiset="' + h + '" data-number="' + esc(nu.number) + '">' + Hx('SayChange', "Change") + '</button>' : '', !!may.send)
+              + pmsSwitch(c, nu, 'assistant', { can: true, on: nu.assistant.on }, pic('PMSAssistant', 'robot') + esc(W('PMSAssistant')), nu.assistant.on ? Hx('SayAnswersWith49le', "answers with {}", '<a class="u" href="' + urlOf('customagents') + '"><b>' + esc(nu.assistant.name) + '</b></a>') + ' <button type="button" class="u" data-pmsaiset="' + h + '" data-number="' + esc(nu.number) + '">' + Hx('SayChange', "Change") + '</button>' : '', !!may.send)
             : pmsSwitch(c, nu, 'texts', nu.texts, esc(menuSay('PhoneAnsweredHere', 'texts')), nu.texts.on ? Hx('SayTheyComeHereTheMomentTheyArrive7bt6', "they come here the moment they arrive") : nu.texts.goes ? Hx('SayTheyNowGoTo0jty', "they now go to {}", '<b>' + esc(nu.texts.goes) + '</b>') : Hx('SayTheyAnswerNowhereYet5v55', "they answer nowhere yet"), sw)
               + pmsSwitch(c, nu, 'calls', nu.calls, esc(menuSay('PhoneAnsweredHere', 'calls')), nu.calls.on ? Hx('SayPassedOnTo1zf6', "passed on to {}", '<b>' + esc(nu.calls.to) + '</b>') : nu.calls.goes ? Hx('SayTheyNowGoTo0jty', "they now go to {}", '<b>' + esc(nu.calls.goes) + '</b>') : Hx('SayTheyAnswerNowhereYet5v55', "they answer nowhere yet"), sw))
           + '</li>').join('') + '</ul>' : '<p class="hint">' + Hx('SayThisAccountHoldsNoNumber8hp9', "This account holds no number.") + '</p>')
@@ -61,23 +61,29 @@
     toast(done); await pmsReadNums(body.connection, true); render();
     return '';
   }
-  // the window that sets what the assistant of a number is there for, and which of the member's AI apps answers
+  // the window that sets which of the member's custom agents answers a number, with what whoever writes to it may be told
+  const pmsAiSays = a => '<b>' + esc(a.name) + '</b>' + (a.about ? ': ' + esc(a.about) : '') + '<br>'
+    + (!a.model ? icon('triangle-exclamation') + ' ' + Hx('SayNoneOfYourAIModelsAnswersAsItConnectOneFirst7ka1', "None of your {AI models} answers as it: connect one first.") : Hx('SayAnswersAsItWithYourOwnKey7v8l', "{} answers as it, with your own key.", '<b>' + esc(a.model) + '</b>')) + ' '
+    + (a.told ? a.told === 1 ? Hx('SayItIsTold1Skill7mpw', "It is told 1 {skill}.") : Hx('SayItIsToldSkills147p', "It is told {} {skills}.", n(a.told)) : Hx('SayItIsToldNoSkillYet5wo9', "It is told no {skill} yet."))
+    + (a.skills > a.told ? ' ' + (a.skills - a.told === 1 ? Hx('Say1MoreIsKeptToYouOrToOtherSpacesItIsNotToldTo2fyg', "1 more is kept to you or to other {spaces}: it is not told to people who write here.") : Hx('SayMoreAreKeptToYouOrToOtherSpacesTheyAreNotTol8ea0', "{} more are kept to you or to other {spaces}: they are not told to people who write here.", n(a.skills - a.told))) : '');
   function pmsAiOpen(handle, number) {
-    const r = pmsNums.get(handle.toLowerCase()) || {}, nu = pmsLineOf(handle, number), apps = r.assistants || [];
-    if (!nu) return;
-    if (!apps.length) return toast(Tx('SayConnectAnAIModelWithYourOwnKeyFirstUnderTheA2k8s', "Connect {an AI model} with your own key first, under {}: the assistant answers with it", W('AIApps')));
+    const agents = (pmsNums.get(handle.toLowerCase()) || {}).assistants || [], nu = pmsLineOf(handle, number); if (!nu) return;
+    const now = agents.find(a => a.handle === nu.assistant.agent) || agents[0], open = '<a class="btn line" href="' + urlOf('customagents') + '">' + esc(W('CustomAgents')) + '</a>';
     dialog(W('PMSAssistant') + ': ' + number, pic('PMSAssistant', 'robot'), '<p class="hint">' + esc((word('PMSAssistant') || {}).about || '') + '</p>'
-      + fl('pmsaiapp', Tx('SayAnsweredBy', "Answered by"), '<select class="field" id="pmsaiapp" name="app">' + apps.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === nu.assistant.app ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>', Hx('SayWithYourOwnKeyForItEveryAnswerIsCountedInYou9ixi', "With your own key for it: every answer is counted in your AI usage."))
-      + fl('pmsaiabout', Tx('SayWhatItIsThereFor', "What it is there for"), '<textarea class="field" id="pmsaiabout" name="about" rows="8" maxlength="4000" required>' + esc(nu.assistant.about || '') + '</textarea>', Hx('SayWhatTheBusinessIsWhatTheAssistantMayAnswerAn79am', "What the business is, what the assistant may answer, and when a person takes over. It answers for the business alone: {WhatsApp} does not allow a general-purpose AI."))
-      + dlgEnd(W('Save')), { pmsaiform: handle, number });
+      + (!now ? '<p>' + Hx('SayYouHaveNoAgentYetMakeOneFirstANameWhatItIsFo6fxz', "You have no {agent} yet. Make one first: a name, what it is for, and the {skills} that say how it answers and what it knows.") + '</p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('Back')) + '</button>' + open + '</div>'
+        : fl('pmsaiagent', Tx('SayAnsweredBy', "Answered by"), '<select class="field" id="pmsaiagent" name="agent">' + agents.map(a => '<option value="' + esc(a.handle) + '"' + (a === now ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select>', '<span id="pmsaisays">' + pmsAiSays(now) + '</span>')
+          + '<p class="hint">' + Hx('SayAnyoneMayWriteToThisNumberAndMayBeToldWhatTh3vq9', "Anyone may write to this number, and may be told what those {skills} say. It answers for the business alone: {WhatsApp} does not allow a general-purpose AI.") + '</p>'
+          + dlgEnd(W('Save'))), { pmsaiform: handle, number });
   }
+  document.addEventListener('change', e => { const s = e.target, f = s.id === 'pmsaiagent' && s.closest('form[data-pmsaiform]'); if (!f) return;
+    const a = ((pmsNums.get(f.dataset.pmsaiform.toLowerCase()) || {}).assistants || []).find(x => x.handle === s.value); if (a) $('pmsaisays').innerHTML = pmsAiSays(a); });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches || !(f.matches('form[data-pmsaiform]') || f.matches('form[data-pmscallsto]'))) return;
     e.preventDefault();
     const btn = f.querySelector('button[type=submit]'); if (btn.disabled) return;
     sayIn(f, ''); btn.disabled = true;
     const bad = f.matches('form[data-pmsaiform]')
-      ? await pmsLineSet({ connection: f.dataset.pmsaiform, number: f.dataset.number, what: 'assistant', on: true, app: f.app.value, about: f.about.value }, Tx('SayTheAssistantAnswers3rj9', "The assistant answers {}", f.dataset.number))
+      ? await pmsLineSet({ connection: f.dataset.pmsaiform, number: f.dataset.number, what: 'assistant', on: true, agent: f.agent.value }, Tx('SayTheAssistantAnswers3rj9', "The assistant answers {}", f.dataset.number))
       : await pmsLineSet({ connection: f.dataset.pmscallsto, number: f.dataset.number, what: 'calls', on: true, to: f.to.value.trim(), confirmed: true }, Tx('SayCallsToAreAnsweredOnMench00am', "Calls to {} are answered on {Mench}", f.dataset.number));
     btn.disabled = false;
     if (bad) return sayIn(f, bad);
