@@ -32,11 +32,7 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { handle: 'MultiCalendar', was: "Press one for the reservation, its guest's chat, its listing and its guest.", now: "The nights {a listing} is blocked are hatched, each saying why, and a red line stands at the present moment. Press {a reservation} for its dates, its {guest}'s chat, its {listing} and its {guest}." },
-    { handle: 'ListingsFiltersInThePMS', was: 'In the PMS', now: '{PMS} status' },
-    { handle: 'ListingsFiltersInThePMS', was: 'Whether the PMS calls the listing active and listed.', now: 'Whether the {listing} is active in its {PMS}.' }
-  ],
+  /** @type {any[]} */ changes: [{ handle: 'MultiCalendarBlocksLinkedListing', was: 'Another listing of the same home is booked.', now: 'Another {listing} of the same home is booked or blocked on these nights.' }],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: []

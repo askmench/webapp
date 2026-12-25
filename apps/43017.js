@@ -576,7 +576,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // One listing's blocks, a line each, the earliest first: "2026-12-24 2027-01-02 linked <booking> <listing>", its first and its last
   // blocked night, why, and of a booking of another listing the ids Guesty gives them (- where there is none); then what somebody
-  // wrote of a block set by hand. An end that lies beyond what was asked for is a *.
+  // wrote of a block that is no booking's. An end that lies beyond what was asked for is a *.
   const blockShapes = new Set();
   function blocksRec(v) {
     if (!v || !v._id) return null;
@@ -593,11 +593,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const lines = all.map(({ key, a, z }) => {
       const b = held[key] || {}, w = b.reservation && typeof b.reservation === 'object' ? b.reservation : {}, why = whyOf(key) || key.slice(1), of = why === 'linked' || why === 'owner';
       // which fields a block of each kind carries, by their names alone: told once, so what is read here can be checked against it
-      const shape = held[key] ? String(b.type) + ': ' + fieldNames(b).join(', ') + (fieldNames(w).length ? '; its booking: ' + fieldNames(w).join(', ') : '') : '';
+      const rule = b.scr && typeof b.scr === 'object' ? fieldNames(b.scr).join(', ') : typeof b.scr;
+      const shape = held[key] ? String(b.type) + ': ' + fieldNames(b).join(', ') + (b.scr ? '; its rule: ' + rule : '') + (fieldNames(w).length ? '; its booking: ' + fieldNames(w).join(', ') : '') : '';
       if (shape && !blockShapes.has(shape) && blockShapes.size < 12) { blockShapes.add(shape); note('[guesty] a block of a calendar carries these fields (names only): ' + shape); }
       const from = a > 0 ? days[a].date : held[key] && day(b.startDate) && day(b.startDate) <= days[a].date ? day(b.startDate) : '*', to = z < days.length - 1 ? days[z].date : held[key] && day(b.endDate) && day(b.endDate) >= days[z].date ? day(b.endDate) : '*';
       const booking = of ? text(first(b.reservationId, w._id, w.id)) : undefined, listing = why === 'linked' ? text(first(w.listingId, pick(w, 'listing', '_id'), w.unitId)) : undefined;
-      return [from, to, why, booking || '-', listing && listing !== String(v._id) ? listing : '-', ...(why === 'hand' && text(b.note) ? [b.note.replace(/\s+/g, ' ').trim().slice(0, 200)] : [])].join(' ');
+      return [from, to, why, booking || '-', listing && listing !== String(v._id) ? listing : '-', ...((why === 'hand' || (why === 'linked' && !booking)) && text(b.note) ? [b.note.replace(/\s+/g, ' ').trim().slice(0, 200)] : [])].join(' ');      // (a rule may carry a block set by hand over too: there is no booking, only its note)
     });
     return { id: String(v._id), fields: { CalendarBlocks: [...new Set(lines)].sort((a, b) => a.replace(/^\*/, ' ').localeCompare(b.replace(/^\*/, ' '))).slice(0, 400).join('\n') || undefined } };
   }

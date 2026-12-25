@@ -165,8 +165,10 @@
     // a multi-unit and its units are one group: the multi-unit is the head, its units stand under it, and a group opens and closes
     const heads = new Map(r.lanes.filter(l => l.multi).map(l => [l.h, []])), shut = st.shut || (st.shut = new Set());
     for (const l of r.lanes) if (l.ph && heads.has(l.ph)) heads.get(l.ph).push(l);
-    // on the head's row, each day says how many of its units are booked that night
-    const taken = units => '<div class="pfocc" aria-hidden="true">' + cols.map(d => { const n = units.filter(u => u.bars.some(b => !b.off && b.in <= d && b.out > d)).length; return '<span' + (n ? (n === units.length ? ' class="full"' : '') : ' class="none"') + '>' + (n || '') + '</span>'; }).join('') + '</div>';
+    // on the head's row, each day says how many of its units are taken that night: the booked ones and the blocked ones, hatched where some are blocked
+    const booked = (u, d) => u.bars.some(b => !b.off && b.in <= d && b.out > d), blocked = (u, d) => !booked(u, d) && (u.blocks || []).some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d));
+    const taken = units => '<div class="pfocc" aria-hidden="true">' + cols.map(d => { const b = units.filter(u => booked(u, d)).length, x = units.filter(u => blocked(u, d)).length, n = b + x;
+      return '<span class="' + (n ? (n === units.length ? 'full' : '') + (x ? ' blk' : '') : 'none') + '"' + (x ? ' title="' + esc(Tx('SayBookedBlocked1jpn', "{} booked, {} blocked", b, x)) + '"' : '') + '>' + (n || '') + '</span>'; }).join('') + '</div>';
     const lane = l => { const own = heads.get(l.h), units = own && own.length ? own : null, closed = units && shut.has(l.h), kid = !units && l.ph && heads.has(l.ph);
       return '<div class="pfcl' + (units ? ' grp' : kid ? ' kid' : '') + '"><div class="pfcn">' + (units ? '<button type="button" class="pfctog" data-' + k + 'fold="' + esc(l.h) + '" aria-expanded="' + (closed ? 'false' : 'true') + '" aria-label="' + esc(closed ? Tx('SayShowTheUnitsOf1tm5', "Show the units of {}", l.t) : Tx('SayHideTheUnitsOf0typ', "Hide the units of {}", l.t)) + '">' + icon(closed ? 'chevron-right' : 'chevron-down') + '</button>' : '')
       + '<button type="button" class="pfcname" data-pfone="' + esc(l.h) + '" title="' + esc(l.t + (l.parent ? ' · ' + l.parent : '')) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (units ? '<small>' + Hx('SayUnits0xo1', "{} units", units.length) + '</small>' : l.parent && !kid ? '<small>' + esc(l.parent) + '</small>' : '') + '</button></div><div class="pfcb">' + (units ? taken(units) : '')
