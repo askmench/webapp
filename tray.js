@@ -59,21 +59,17 @@ module.exports = {
     { handle: 'MaySyncCleanings', name: 'Sync Checkout Cleanings', cover: 'far fa-broom', under: [['KeyActions', 22]], bio: 'Have a cleaning made for every checkout, and kept in step with its {reservation}.' },
     { handle: 'MayUnassignReservations', name: 'Check Unassigned {Reservations}', cover: 'far fa-diagram-subtask', under: [['KeyActions', 23]], bio: 'Have {Unassign} look for {reservations} that wait on {a multi-unit} for one of its units.' },
     // (the key actions, to here)
-    // what a member keeps for themselves and finds again on every device (keeps.js)
-    { handle: 'FoldedMenus', name: 'Folded Menus', cover: 'far fa-chevrons-left', under: [['PrivateValues']], bio: 'Which menus you keep folded to their icons: the {left menu}, the lists of {Tasks} and the {conversations} of {Messages}, so that they stand the same way on every device.' },
-    { handle: 'FoldedSpaces', name: 'Folded {Spaces}', cover: 'far fa-folder-tree', under: [['PrivateValues']], named: 'Workspaces', bio: 'The {spaces} you folded away what stands under, in {Spaces} and in {Tasks} alike, so that the tree stands the same way on every device.' },
   ],
   /** @type {any[][]} */ links: [
     // Superpowers as an app: who holds each, and who may take each key action
     ['apps', 10957], ['InputsNothing', 10957], ['RequireMemberApps', 10957], ['LeftMenu', 10957, 41, 'follow'],
     ['MayLogInAs', 'LoginAs'], ['MayReadHistory', 'history'], ['MayReadReports', 'moderation'], ['MayMergeEntities', 'DuplicateContacts'], ['MayMergeEntities', 'SourceDuplicates'], ['MayRunBackgroundJobs', 'BackgroundView'], ['MayRunTestCases', 'TestCases'], ['MayConnectApps', 'PMSImporter'], ['MayKeepPasswords', 'Credentials'],
     // (Superpowers, to here)
-    // what a new site's left menu has beside everyone's, by what the site is for (apps/7763693.js). (@Channels is what Reviews was born as)
-    ...['feed', 'Workspaces'].map((h, i) => ['SiteKindsACommunity', h, i + 1]),
-    ...['PMSImporter', 'Listings', 'Reservations', 'MultiCalendar', 'People', 'Channels', 'Skill', 'GenieAI', 'Workspaces'].map((h, i) => ['SiteKindsPropertyManagement', h, i + 1]),
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // two skills nothing reads since AI Edit and the names of hashtags had others: led to no more, by their numbers
+    { intent: 'HelpMembersWriteBetter', was: '\n#7759608', now: '' }, { intent: 'HelpMembersWriteBetter', was: '\n#7759668', now: '' },
     // who may do what (rights.js)
     { handle: 'SUPERPOWERS', was: 'The powers that run the platform. A member placed under a power may use what it guards, such as moderation or administration.', now: 'Who holds each {superpower}, and every key action of the {site} with who may take it.\nWhoever {an administrator} places under {a superpower} or a key action may do what it guards.' },
     { handle: 'Credentials', was: ' For members who hold the superpower of Ideation.', now: ' For {members} who were given it, as {Superpowers} says.' },
@@ -85,7 +81,6 @@ module.exports = {
     { intent: 'ChooseYourMenu', was: 'Members who hold the Superpower of Ideation put apps, people, intents and widgets in an order of their own', now: '{Members} who were given it, as {Superpowers} says, put {apps}, people, {intents} and {widgets} in an order of their own' },
     { intent: 'ConnectWhatYouUse', was: 'For now, connecting is open to members who hold the Superpower of Ideation.', now: 'For now, connecting is open to {members} who were given it, as {Superpowers} says.' },
     // (who may do what, to here)
-    { handle: 'SiteKinds', was: "The first line of each one's description says what that is.", now: "The first line of each one's description says what that is. The {apps} placed under one are in that menu beside what everyone has; one of everyone's whose link says off is left out of it." },
     { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
     { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
     { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },

@@ -108,5 +108,22 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     assert.deepStrictEqual(found, [], 'write it as a skill in skills.new.js and read it with skills.reads');
   });
 
+  await test('the files that ask a model hold no sentence of their own: what it is told, and what stands under its answer, is said by a skill or a text of the ledger', () => {
+    const FINE = { 'ai.js': /^(asked|paid), with |^is billed for |^a reply with no words$|^no reply in time$/,      // how the lines that say who asked and who paid are kept on every answer, and read back (SAYS); and the log's
+      'harness.js': /^([a-z0-9]+ )+[a-z0-9]+$|^no reply in time$/, 'theirwords.js': /./, 'mcp.js': /^\/\.well-known\//, 'apps/3904406.run.js': /^ was run by hand|^(nothing to add|something was added) or change/ };      // handles; the names of its lines; what the protocol asks for; the log
+    const name = n => n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && n.property ? n.property.name || '' : '', textOf = n => n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map(x => x.value.cooked).join(' ') : '';
+    const each = (n, see) => { if (!n || typeof n.type !== 'string' || see(n) === false) return; for (const k in n) if (k !== 'loc') for (const x of [n[k]].flat()) if (x && typeof x === 'object') each(x, see); };
+    const read = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(f) && !['server.js', 'manage.js', 'skills.js'].includes(f)).map(f => path.join(d, f)))
+      .map(f => [f, fs.readFileSync(path.join(__dirname, f), 'utf8')]).filter(([, src]) => /require\('\.\.?\/skills'\)|\bskill: '/.test(src)).map(([f, src]) => [f, acorn.parse(src, { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowHashBang: true })]);
+    const names = new Set(), found = [];      // the names a skill's values and lines go by, as each file declares them (reads)
+    for (const [, tree] of read) each(tree, n => { if (n.type === 'CallExpression' && name(n.callee) === 'reads') each(n, x => { for (const t of [textOf(x), x.type === 'Property' ? textOf(x.key) : '']) for (const w of [t, ...t.split(',')]) names.add(w.trim().replace(/\?$/, '')); }); });
+    for (const [f, tree] of read) { const see = n => {
+      // said to a person, asked of the database or of the memory by a name, written in the log, or an error of the code's own
+      if (n.type === 'CallExpression' && /^(Sx|late|q|run|made|log|error|require|reads)$/.test(name(n.callee))) { if (/^(q|run|made)$/.test(name(n.callee))) for (const x of n.arguments.slice(1)) each(x, see); return false; }
+      if (n.type === 'NewExpression' && name(n.callee) === 'Error') return false;
+      const t = textOf(n); if (/[A-Za-z]{2,}\)?,?\s+[a-z]{2,}\s+[a-z]{2,}/.test(t) && !/\b(SELECT|FROM mench|WHERE|JOIN|ORDER BY|IS NULL|IS DISTINCT)\b/.test(t) && !names.has(t) && !(FINE[f] && FINE[f].test(t))) found.push(f + ':' + n.loc.start.line + ' ' + t.slice(0, 90)); }; each(tree, see); }
+    assert.deepStrictEqual(found, [], 'lay it as a skill, or a line of one, in tray.js and read it with skills.reads');
+  });
+
   console.log(process.exitCode ? 'skills: some tests failed' : 'skills: ' + passed + ' tests passed');
 })();
