@@ -114,10 +114,9 @@ const KINDS = {
     about: () => Sx('SayAnOwnerOfAListingAPMSManagesWhoTheyAreIsShow1a91', "An owner of {a listing} {a PMS} manages. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   TeamUsers: { as: 'object', one: () => Sx('SayTeamUser5ict', "{Team User}"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
     about: () => Sx('SayAPersonWhoWorksInAPMSAccountWhoTheyAreIsShow5p65', "A person who works in {a PMS} account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
+  // whoever writes to a connected phone number, WhatsApp or mailbox and is known as nobody else yet (apps/3900164.pmsimport.js): no PMS's phone book is read
   PhoneBook: { as: 'object', one: () => Sx('SayContact', "Contact"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],
-    about: () => Sx('SayAContactAPMSAccountKeepsWhoTheyAreIsShownToT5jon', "A contact {a PMS} account keeps. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
-  Vendors: { as: 'object', one: () => Sx('SayVendor', "{Vendor}"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['Company', 'FullName', 'Email'], sub: ['FullName', 'Phone'],
-    about: () => Sx('SayAnOutsideServiceProviderOfAPMSAccountWhoThey1386', "An outside service provider of {a PMS} account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
+    about: () => Sx('SaySomebodyWhoWroteToOrCalledAConnectedNumberOr6rlj', "Somebody who wrote to or called a connected number or mailbox. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   Listings: { as: 'object', one: () => Sx('SayListing', "{Listing}"), group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
     rel: { HomeOwners: {}, Listings: {} },
     about: () => Sx('SayAListingAPMSHoldsWhatItIsCalledWhereItIsAndE2bt1', "{A listing} {a PMS} holds. What it is called, where it is and everything else about it are shown to the {members} of the {connection} that brought it in.") },
@@ -185,7 +184,7 @@ const KINDS = {
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };

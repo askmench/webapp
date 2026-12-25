@@ -50,15 +50,15 @@
       + menuChoices('ListingsFilters').map(e => { const options = offers[e.key] && offers[e.key](); return options ? pfPill('data-pflsel="' + e.key + '"', esc(e.name), options, s[e.key]) : ''; }).join('')
       + (s.tag || s.genie || s.src || s.pms || s.listed ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
+  // A listing in the list: its picture, its name with its title, one line of what matters, and Genie's switch. The rest is in its window
   function pfListRow(x) {
     const g = x.genie, via = g && g.via, meta = [x.where, pfSize(x), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
     const kind = x.type === 'multi' ? '<span class="pfkind">' + icon('building') + Hx('SayMultiUnitUnits7ohd', "{Multi-unit} · {} units", n(x.units)) + '</span>' : x.type === 'sub' && x.parent ? '<span class="pfkind">' + icon('door-open') + Hx('SayUnitOf2cb5', "Unit of {}", esc(x.parent.t)) + '</span>' : '';
     const pms = x.gone ? '<span class="pfdot off">' + esc(pfGone(x.gone)) + '</span>' : (x.active === false ? '<span class="pfdot off">' + Hx('SayInactiveInThePMS6syx', "Inactive in the {PMS}") + '</span>' : '') + (x.listed === false ? '<span class="pfdot off">' + Hx('SayUnlisted', "Unlisted") + '</span>' : '');
     const say = g ? (via ? Tx('SayGenieIsOnThroughItsMultiUnit5u7w', "{Genie} is on through its {multi-unit}") : Tx('SayGenieIsOn22zq', "{Genie} is on{}", g.by ? Tx('SayTurnedOnBy79af', ", turned on by @{}", g.by.handle) : '')) : Tx('SayGenieIsOff', "{Genie} is off");
     return '<li class="pfl' + (g ? ' on' : '') + '" data-pfone="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
-      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
-      + '<p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + kind + pms + '</p>'
-      + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + (pf.l.tag === t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
+      + '<div class="pfm"><p class="pfname"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '') + '</p>'
+      + '<p class="pfmeta">' + pms + kind + meta.map(m => '<span>' + esc(m) + '</span>').join('') + '</p></div>'
       + (x.gone ? '' : '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via || !pf.l.data.can ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "{Genie} for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "{Genie}") + '</span></button>') + '</li>';
   }
   function pfListDraw() {
@@ -92,11 +92,10 @@
     if (e.target.id === 'pflq') { pf.l.q = e.target.value; clearTimeout(pf.l.timer); pf.l.timer = setTimeout(pfListDraw, 120); }
   });
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-pfltag],[data-pflclear],[data-pfgenie],[data-pfbulk]');
+    const t = e.target.closest('[data-pflclear],[data-pfgenie],[data-pfbulk]');
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
-    if (d.pfltag !== undefined) s.tag = s.tag === d.pfltag ? '' : d.pfltag;      // a tag on a listing's row sets the Tags filter to it; pressed again, it is let go
-    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', genie: '', src: '', pms: '', listed: '' });
+    if (d.pflclear !== undefined) Object.assign(s, { tag: '', genie: '', src: '', pms: '', listed: '' });
     else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
     else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(x => pfListFit(x)).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();

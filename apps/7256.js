@@ -315,7 +315,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   // What an imported object found by search is called (its title field, as the member's connections hold it), and which window
   // opens it: a listing, a booking, a person
-  const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'], IMPORTED = /^S[0-9a-f]{14}$/;
+  const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners'], IMPORTED = /^S[0-9a-f]{14}$/;
   async function importedNames(rows, me, admin = false) {
     const objs = rows.filter(r => IMPORTED.test(r.handle));
     if (!objs.length || !me) return;

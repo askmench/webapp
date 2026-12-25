@@ -138,6 +138,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const ai = { featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
     feature: async (site, me, born, o) => {
       if (!connected || (!featureOn && !o.own)) return null;
+      if (out.onAsk) out.onAsk();
       asks.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, own: !!o.own });
       const said = o.reshape(typeof answer === 'string' ? answer : JSON.stringify(answer));
       if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
@@ -167,7 +168,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === ID.ConversationAside).map(l => l.value);
-  Object.assign(out, { a, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
+  Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
   return out;
 }
 const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, intent: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
@@ -196,6 +197,13 @@ t('a message that comes while the properties are still being read after a start 
   const ok = world(); ok.index.waiting = true; ok.a.heard(EVENT); ok.timers[0].fn(); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
   delete ok.index.waiting; ok.timers[1].fn(); for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r));
   assert.strictEqual(ok.asks.length, 1, 'read once they are'); assert.strictEqual(ok.timers.length, 2);
+});
+t('an answer is not sent once its listing was turned off while it was written, and a guest of one that is off is never read', async () => {
+  const w = world(); w.links.push({ id: 1, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: '80' }); const was = w.facts.listing;
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); const sent = w.sent.length;
+  const x = world(); x.links.push({ id: 1, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: '80' }); x.onAsk = () => { x.facts.listing = { ...was, live: false }; };
+  assert.strictEqual(await x.a.consider(EVENT), 'read'); assert.deepStrictEqual([sent, x.sent.length, x.stands()], [1, 0, ['genie:read:9002']]);
+  const y = world(); y.facts.listing = { ...was, live: false }; assert.strictEqual(await y.a.consider(EVENT), 'not on'); assert.deepStrictEqual([y.asks.length, y.sent.length], [0, 0]);
 });
 t('a conversation whose property is not known is not read', async () => {
   const w = world(); w.noPlace = true;

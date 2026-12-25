@@ -6,7 +6,7 @@ spaces.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }]
 // what the ledger says where a booking stands, how a listing is built and what a booking site means by its words (bookings.js, theirwords.js)
 require('./bookings').put({ stage: { inquiry: 'asked', confirmed: 'sure', 'checked in': 'in', 'checked out': 'over', completed: 'over', canceled: 'off', cancelled: 'off', declined: 'off', expired: 'off' }, built: { 'multi-unit': 'multi', 'sub-unit': 'sub' } });
 require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na listing is live: active, live, listed, completed, connected\na listing is off: inactive, unlist*, not listed, notlisted, error*, disconnect*, reject*, paus*');
-const KIND = { Listings: 1, Reservations: 2, Guests: 3, TeamUsers: 4, HomeOwners: 5, Vendors: 6, PhoneBook: 7 }, SLOW = { 1: 5, 2: 120, 3: 80 };
+const KIND = { Listings: 1, Reservations: 2, Guests: 3, TeamUsers: 4, HomeOwners: 5 }, SLOW = { 1: 5, 2: 120, 3: 80 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function make() {
   const read = [], asked = [];
@@ -57,15 +57,15 @@ function make() {
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
-  function ledger() {
+  function ledger(more = () => {}) {
     const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, TENANCY = 603, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
     const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
     const q = async (sql, args) => {
-      const inc = (list, x) => list.map(Number).includes(x);
-      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['sametenancy', TENANCY]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
+      const inc = (list, x) => [].concat(list).map(Number).includes(x);
+      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['sametenancy', TENANCY]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
       if (/max\(id\)/.test(sql)) return [{ id: 100 }];
       if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
       if (/u\.name FROM mench\.links l JOIN mench\.entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
@@ -90,6 +90,7 @@ function make() {
     // connection that is no longer there; a house closes with its room, one that is turned off with another space's; and a value that is none of these ties nothing
     link(101, 102, { value: '@' + SAME, creator: 1 }); link(105, 101, { value: '@' + SAME, creator: 66 }); link(101, 102, { value: '@' + PRICE }); link(101, 102, { value: '@' + PRICE, creator: 12 });
     link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 }); link(103, 101, { value: '@' + TENANCY, creator: 1 });
+    more({ put, link, links });
     const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(Object.entries(F)), choice: new Map(Object.entries(C)) }) };
     return require('./portfolio')({ q, pool: null, engine, readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
   }
@@ -106,6 +107,17 @@ function make() {
     assert.deepStrictEqual(all.lanes.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Theirs', 'Turned off']); assert.deepStrictEqual([row('Turned off').inactive, row('Home, party').unlisted, row('House').inactive], [true, true, undefined]);
     assert.deepStrictEqual(all.tags, [{ id: 412, name: 'Sea view' }, { id: 411, name: 'Zone: VA' }]); assert.deepStrictEqual(row('Home, party').tags, [411, 412]);
     assert.ok(!(await p.reservations(ME, { view: 'calendar', from: '2026-12-20', days: '14' })).lanes.some(l => l.t === 'Turned off'));
+  });
+  await test('Users and Homeowners open on the ones Genie is on for where there are several, stay as they were left, and a guest follows the listing they booked', async () => {
+    const world = (on, off = []) => ledger(({ put, link, links }) => { for (const id of [701, 702, 703]) put('TeamUsers', id, 'u' + id, {}); put('Guests', 801, 'g1', {}); put('Guests', 802, 'g2', {});
+      link(801, 201); link(802, 204); link(802, 202); for (const id of on) link(501, id, { creator: 1 }); for (const l of off) links.splice(links.findIndex(x => x.entity_in === 500 && x.entity_out === l), 1); });
+    const see = async (p, query) => { const r = await p.people(ME, query); return [r.view, r.rows.map(x => +x.h.slice(1)), r.kinds.find(k => k.kind === query.kind).n]; }, users = views => ({ kind: 'TeamUsers', views });
+    const two = world([701, 702]); assert.deepStrictEqual(await see(two, users('')), ['on', [701, 702], 2]); assert.deepStrictEqual(await see(two, users('TeamUsers:all')), ['', [701, 702, 703], 3]); assert.deepStrictEqual(await see(two, users('TeamUsers:off')), ['off', [703], 1]);
+    assert.deepStrictEqual(await see(two, { kind: 'TeamUsers' }), ['', [701, 702, 703], 3], 'an API that asks for all is given all'); assert.deepStrictEqual(await see(world([701]), users('')), ['', [701, 702, 703], 3], 'one alone does not hide the rest');
+    assert.deepStrictEqual((await see(two, { kind: 'Guests', views: 'TeamUsers:off' }))[1], [801, 802]);
+    const off = world([], [101]); assert.deepStrictEqual((await see(off, { kind: 'Guests', views: '' }))[1], [802], 'a listing turned off takes its guests with it, and not the ones of another');
+    const g = async (p, id) => (await p.person(ME, 'S' + String(id).padStart(14, '0'))).person.g; assert.deepStrictEqual([await g(two, 801), await g(off, 801), await g(off, 802), await g(two, 703)], ['auto', 'away', 'auto', 'off']);
+    assert.strictEqual((await off.genieFacts(ME, { reservation: 'S' + String(201).padStart(14, '0') })).listing.live, false, 'and Genie AI does not answer them');
   });
   await test('Tenancy is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
     const p = ledger(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);

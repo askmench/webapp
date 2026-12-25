@@ -13,25 +13,28 @@
     return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
       + '<div id="pfpline">' + pfPeopleFilters() + '</div></div><div id="pfplist">' + pfPeopleList() + '</div></div>';
   };
-  const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&genie=' + encodeURIComponent(pf.p.genie) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
+  const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
+  const pfPeopleViews = () => Object.entries(pf.p.views).map(([k, v]) => k + ':' + v).join(',');
+  // (which of a tab's people are shown is the server's to say the first time; from then on it stays as it was, whatever is switched)
   const pfPeopleTake = (r, more, skip) => { for (const k of r.kinds) partNums[k.kind] = k.n;
-    Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); };
-  /* Genie for people: team entities, home owners and vendors are switched on or off for Genie, one at a time on their row or
-     everyone the search and filters show at once; a guest is on by being one. Under the search, a filter by Genie and one
-     by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
+    Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) pf.p.views[pf.p.kind] = r.view || 'all'; };
+  /* Genie for people: team entities and home owners are switched on or off for Genie, one at a time on their row or
+     everyone the search and filters show at once; a guest follows the listing they booked. Under the search, which of them are
+     shown (those Genie is on for, to begin with, where there are several: portfolio.js peopleFit) and a filter by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
      they own or stayed at, and those listings' tags. */
+  const PFP_SWITCHED = ['TeamUsers', 'HomeOwners'];
   const PFP_GENIE = () => (Object.fromEntries(['auto', 'on', 'off'].map(k => [k, menuSay('PeopleGenieStates', k)])));
   function pfPeopleFilters() {
     const s = pf.p;
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
-      + pfPill('data-pfpsel="genie"', esc(menuSay('PeopleFilters', 'genie')), menuPairs('PeopleGenieStatus', { on: s.gn.on, off: s.gn.off }), s.genie)
+      + (PFP_SWITCHED.includes(s.kind) ? '<span class="pfview" role="group" aria-label="' + esc(menuSay('PeopleFilters', 'genie')) + '">' + menuPairs('PeopleGenieStatus', { '': s.gn.on + s.gn.off, on: s.gn.on, off: s.gn.off }).map(([k, name, many]) => '<button type="button" class="pfchip" data-pfpview="' + (k || 'all') + '" aria-pressed="' + (s.view === k) + '">' + name + ' <i>' + n(many) + '</i></button>').join('') + '</span>' : '')
       + (s.sources.length > 1 || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every {connection}")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
-      + (s.genie || s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
+      + (s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   const pfFace = (name, pic) => pic ? '<img class="pfface" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + esc((String(name || '?').trim()[0] || '?').toUpperCase()) + '</span>';
   function pfPeopleList() {
     const s = pf.p;
-    if (!s.rows.length) { const asked = s.q || s.genie || s.source, there = asked ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
+    if (!s.rows.length) { const asked = s.q || s.view || s.source, there = asked ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
       return '<div class="empty"><b>' + (asked ? there.length ? Hx('SayNobodyHereFitsThatSearch', "Nobody here fits that search") : Hx('SayNobodyFitsThatSearch', "Nobody fits that search") : Hx('SayNobodyHereYet', "Nobody here yet")) + '</b>'
         + (there.length ? '<span class="pfthere">' + there.map(e => '<a data-keep class="btn small line" href="' + partUrl('people', e) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '') + '</div>'; }
     const says = PFP_GENIE();
@@ -78,12 +81,13 @@
       + '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>'
       // the parts are the ledger's (@PersonSections, menus.js), in the order of its followers; what the person's profile holds stands after the listings
       + menuCells('PersonSections', { genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
+        : p.g === 'away' ? '<p class="hint">' + Hx('SayOffGenieIsOnForNoListingThisGuestBookedSoItD0p4w', "Off: {Genie} is on for no {listing} this {guest} booked, so it does not write to them.") + '</p>'
         : '<p class="pfgline"><button type="button" class="pfsw" role="switch" aria-checked="' + (p.g === 'on') + '" data-pfpgenie="' + esc(p.h) + '" data-in="1"><i></i><span>' + (p.g === 'on' ? Hx('SayOnGenie2rd9', "On {Genie}") : Hx('SayNotOnGenie31xk', "Not on {Genie}")) + '</span></button>'
           + (p.g === 'on' && p.gby ? '<small class="dim">' + Hx('SayTurnedOnBy7tcx', "Turned on by @{}", esc(p.gby.handle)) + (p.gat ? ' · ' + esc(ago(p.gat)) : '') + '</small>' : '') + '</p>') : '',
         listings: (r.listings && r.listings.length ? sec(esc(menuSay('PersonSections', 'listings')), '<ul class="pftk">' + r.listings.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc([x.how === 'owns' ? Tx('SayOwnsIt', "Owns it") : Tx('SayStayedThere', "Stayed there"), x.where].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         + (r.tags && r.tags.length ? '<p class="pftags">' + r.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</p>' : '')) : '') + pfFields(r.fields),
         bookings: p.k === 'Guests' || r.stays.length || !r.staysReady ? sec(esc(menuSay('PersonSections', 'bookings')), !r.staysReady ? '<p class="hint">' + Hx('SayTheReservationsAreStillBeingOpenedOpenThisPe6t27', "The {reservations} are still being opened. Open this person again in a moment.") + '</p>' : r.stays.length ? '<ul class="pfrs mini">' + r.stays.map(b => pfResRow(b, true)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoReservations3iz5', "No {reservations}.") + '</p>') : '',
-        tasks: tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(esc(menuSay('PersonSections', 'tasks')), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.space].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
+        tasks: tasks.length || p.k === 'TeamUsers' ? sec(esc(menuSay('PersonSections', 'tasks')), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.space].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No {task} names them. {Tasks} {a PMS} keeps show here once its {tasks} are brought in.") + '</p>') : '',
         owns: r.owns.length && !(r.listings && r.listings.length) ? sec(esc(menuSay('PersonSections', 'owns')), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : '' }));
     dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
@@ -93,9 +97,10 @@
   });
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.pfpsel; if (!k) return; pf.p[k] = e.target.value; pfPeopleLoad(false); });
   document.addEventListener('click', async e => {
-    const sw = e.target.closest('[data-pfpgenie]'), bulk = e.target.closest('[data-pfpbulk]'), clear = e.target.closest('[data-pfpclear]');
-    if (clear) { Object.assign(pf.p, { genie: '', source: '' }); return pfPeopleLoad(false); }
-    if (bulk) { const on = bulk.dataset.pfpbulk === 'on'; return pfPeopleGenie({ filter: { q: pf.p.q, kind: pf.p.kind, genie: pf.p.genie, source: pf.p.source } }, on ? pf.p.bulk.on : pf.p.bulk.off, on, bulk); }
+    const sw = e.target.closest('[data-pfpgenie]'), bulk = e.target.closest('[data-pfpbulk]'), clear = e.target.closest('[data-pfpclear]'), view = e.target.closest('[data-pfpview]');
+    if (view) { pf.p.views[pf.p.kind] = view.dataset.pfpview; return pfPeopleLoad(false); }
+    if (clear) { pf.p.source = ''; return pfPeopleLoad(false); }
+    if (bulk) { const on = bulk.dataset.pfpbulk === 'on'; return pfPeopleGenie({ filter: { q: pf.p.q, kind: pf.p.kind, views: pfPeopleViews(), source: pf.p.source } }, on ? pf.p.bulk.on : pf.p.bulk.off, on, bulk); }
     if (sw) { e.preventDefault(); e.stopPropagation(); const on = sw.getAttribute('aria-checked') !== 'true', r = await pfPeopleGenie({ people: [sw.dataset.pfpgenie] }, 1, on, sw);
       if (r && sw.dataset.in) { sw.disabled = false; sw.setAttribute('aria-checked', String(on)); const t = sw.querySelector('span'); if (t) t.textContent = on ? Tx('SayOnGenie2rd9', "On {Genie}") : Tx('SayNotOnGenie31xk', "Not on {Genie}"); } return; }
   });

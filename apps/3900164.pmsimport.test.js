@@ -91,7 +91,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(kindOf(g, 'Reservations').shape({ reservationId: 'r3', status: 'on_hold', source: 'Some Agency' }).options, { ReservationStatus: ['On Hold'], Channels: ['Some Agency'] });
   });
 
-  await test('people are brought in alike, with what the same person is found again by, and a vendor\'s bank account is never read', () => {
+  await test('people are brought in alike, with what the same person is found again by', () => {
     const guest = kindOf(g, 'Guests').shape({ id: 'g1', fullName: 'Ann Lee', firstName: 'Ann', lastName: 'Lee', guestEmail: 'ann@x.co', guestOtherEmails: ['ann2@x.co'], guestPhone: '+16045550101', guestHometown: 'Calgary', preferredLanguage: ['en', 'fr'], tags: ['VIP'],
       allergies: ['feather'], returningGuest: true, address: { city: 'Calgary', country: 'Canada' }, passportNumber: 'P1', identityNumber: 'I1' });
     assert.deepStrictEqual([guest.id, guest.name, guest.emails, guest.phones], ['g1', 'Ann Lee', ['ann@x.co', 'ann2@x.co'], ['+16045550101']]);
@@ -104,10 +104,9 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const owner = kindOf(g, 'HomeOwners').shape({ _id: 'o1', firstName: 'Omar', lastName: 'Diaz', email: 'omar@x.co', phone: '604 555 0102', address: '9 Owner Rd', personalAddress: { city: 'Vancouver' }, active: true, businessInformation: { businessName: 'Diaz Ltd', vatIdentificationNumber: 'VAT1' } });
     assert.deepStrictEqual([owner.name, owner.fields.FullName, owner.fields.Address, owner.fields.City, owner.fields.Active, owner.fields.BusinessName], ['Omar Diaz', 'Omar Diaz', '9 Owner Rd', 'Vancouver', true, 'Diaz Ltd']);
     assert.ok(!/VAT1/.test(JSON.stringify(owner)));
-    const vendor = kindOf(g, 'Vendors').shape({ id: 'v1', company: 'Pipes Inc', firstName: 'Vic', lastName: 'Roy', phone: ['+16045550103'], email: ['vic@pipes.co', 'office@pipes.co'], code: 'PL-1', payoutMethod: { accountNumber: '000123456789', routingNumber: '021000021', bankName: 'Bank' } });
-    assert.deepStrictEqual([vendor.fields.Company, vendor.fields.Email, vendor.fields.OtherEmails, vendor.fields.Phone, vendor.fields.Nickname], ['Pipes Inc', 'vic@pipes.co', ['office@pipes.co'], '+16045550103', 'PL-1']);
-    assert.ok(!/000123456789|021000021/.test(JSON.stringify(vendor)), 'a bank account was kept');
-    for (const [born, rec] of [['Guests', guest], ['HomeOwners', owner], ['Vendors', vendor]]) for (const key of Object.keys(rec.fields)) assert.ok(M.keysOf(born).includes(key), born + ': ' + key);
+    // a PMS's vendors and phone book are not read: People is for users, homeowners and guests
+    for (const born of ['Vendors', 'PhoneBook']) assert.ok(!g.kinds.some(k => k.born === born), born);
+    for (const [born, rec] of [['Guests', guest], ['HomeOwners', owner]]) for (const key of Object.keys(rec.fields)) assert.ok(M.keysOf(born).includes(key), born + ': ' + key);
     const team = kindOf(g, 'TeamUsers').shape({ _id: 'u1', fullName: 'Tia Chen', emails: ['tia@x.co'], phones: ['+16045550104'], title: 'Cleaner', timezone: 'America/Vancouver', roles: [{ roleId: 'r', listingIds: ['l1'] }] });
     assert.deepStrictEqual([team.fields.Email, team.fields.Phone, team.fields.JobTitle, team.fields.Timezone], ['tia@x.co', '+16045550104', 'Cleaner', 'America/Vancouver']);
   });

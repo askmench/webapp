@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   // the tabs of the app (TABS, page/start.js): each a kind of person, called what the server calls it (`kind`, portfolio.js)
-  PeopleTabs: { TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Vendors: 'Vendors', PhoneBook: 'PhoneBook', Guests: 'Guests' },
+  PeopleTabs: { TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Guests: 'Guests' },
   PeopleFilters: { _: 'names', genie: 'PeopleFiltersGenieStatus', source: 'PeopleFiltersBroughtInBy' },
   PeopleGenieStatus: { '': 'PeopleGenieStatusOnOrOff', on: 'PeopleGenieStatusActiveOnGenie', off: 'PeopleGenieStatusNotActiveOnGenie' },
   PeopleGenieStates: { _: 'names', auto: 'PeopleGenieStatesOnGenieAsAGuest', on: 'PeopleGenieStatesOnGenie', off: 'PeopleGenieStatesNotOnGenie' },

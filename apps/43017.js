@@ -206,8 +206,6 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   const owner = o => person(o, { Language: o.locale, Active: o.active, Birthday: o.birthday, CreatedAt: o.createdAt, BusinessName: pick(o, 'businessInformation', 'businessName'), BusinessType: val(pick(o, 'businessInformation', 'businessType')) });
   const teamUser = o => person(o, { JobTitle: o.title, Timezone: o.timezone, Language: o.displayLanguage, PreferredContact: o.preferredContactMethod, Tags: words(o.tags) });
-  const contact = o => person(o, { Nickname: o.nickname, Company: o.company, JobTitle: o.title, PreferredContact: o.preferredContactMethod });
-  const vendor = o => person(o, { Company: o.company, Nickname: o.code });      // how a vendor is paid (their bank account) is never read
   const guest = g => person(g, { Hometown: first(g.guestHometown, g.hometown), Nationality: g.nationality, Language: words(g.preferredLanguage).join(', '), Birthday: g.birthday, Gender: g.gender, MaritalStatus: g.maritalStatus, Kids: g.kids,
     Tags: words(g.tags), GoodToKnow: g.goodToKnowNotes, Allergies: words(g.allergies), DietaryPreferences: words(g.dietaryPreferences), Interests: words(g.interests),
     MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt },
@@ -681,7 +679,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // and undefined where the answer says neither. A list that leaves a record out is never taken for an answer.
   const askedById = path => async (c, id) => { try { const r = await c.get(path[0] + encodeURIComponent(id), path[1] || {}), d = r && r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? r.data : r; return d && first(d._id, d.id) ? String(first(d._id, d.id)) === String(id) || undefined : undefined; }
     catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } };
-  const there = { Listings: askedById(['/listings/', { fields: '_id' }]), Guests: askedById(['/guests-crud/', { columns: 'id fullName' }]), Conversations: askedById(['/communication/conversations/']), PhoneBook: askedById(['/contacts/', { fields: '_id' }]), PMSTasks: askedById(['/tasks-open-api/tasks/', { columns: 'id taskTitle' }]),
+  const there = { Listings: askedById(['/listings/', { fields: '_id' }]), Guests: askedById(['/guests-crud/', { columns: 'id fullName' }]), Conversations: askedById(['/communication/conversations/']), PMSTasks: askedById(['/tasks-open-api/tasks/', { columns: 'id taskTitle' }]),
     // a booking is never taken for deleted on one answer: both of the ways Guesty finds one by its id have to have none
     Reservations: async (c, id) => {
       const r = await c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 }); if (!Array.isArray(r && r.results)) return undefined;
@@ -836,8 +834,6 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       }, shape: i => { const name = channel(i && i.platform); return name ? { id: first(i._id, i.id, name), name } : null; } },
     { born: 'HomeOwners', read: counted('/owners', { pagination: true }), ...shaped('/owners', { pagination: true }), shape: owner },
     { born: 'TeamUsers', read: counted('/users', {}, { size: 200 }), ...shaped('/users', {}, { size: 200 }), shape: teamUser },
-    { born: 'PhoneBook', read: counted('/contacts', {}, { size: 200 }), ...shaped('/contacts', {}, { size: 200 }), shape: contact },
-    { born: 'Vendors', read: counted('/vendors', {}), ...shaped('/vendors', {}), shape: vendor },
     { born: 'Guests', read: async c => {
       try { return await counted('/guests-crud', { columns: GUEST_COLUMNS })(c); }
       catch (e) { if (e.status !== 400) throw e; return counted('/guests-crud', { columns: 'id fullName guestEmail guestPhone' })(c); }   // a column this account does not have

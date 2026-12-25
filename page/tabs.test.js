@@ -28,8 +28,8 @@ test('each tab is a choice of the menu of its app, by the handle of the app it w
 });
 test('a part of an app has a tab too: the app opens on the first, and each other at its handle, whatever its capitals', () => {
   for (const [address, part] of [['/people', 'TeamUsers'], ['/people?tab=guests', 'Guests'], ['/People?tab=HomeOwners', 'HomeOwners'], ['/people?tab=nobody', 'TeamUsers'], ['/people?tab=teamusers', 'TeamUsers']]) { const r = at(address); assert.strictEqual(r.view[0], 'people', address); assert.strictEqual(r.partAt('people'), part, address); }
-  const row = at('/people?tab=vendors').tabRow('people'), tabs = [...row.matchAll(/<a data-keep href="([^"]+)"( aria-current="page")?><span>([^<]+)<i data-part="(\w+)" hidden><\/i><\/span><\/a>/g)].map(m => [m[1], !!m[2], m[4]]);
-  assert.deepStrictEqual(tabs, [['/people', false, 'TeamUsers'], ['/people?tab=homeowners', false, 'HomeOwners'], ['/people?tab=vendors', true, 'Vendors'], ['/people?tab=phonebook', false, 'PhoneBook'], ['/people?tab=guests', false, 'Guests']]);
+  const row = at('/people?tab=homeowners').tabRow('people'), tabs = [...row.matchAll(/<a data-keep href="([^"]+)"( aria-current="page")?><span>([^<]+)<i data-part="(\w+)" hidden><\/i><\/span><\/a>/g)].map(m => [m[1], !!m[2], m[4]]);
+  assert.deepStrictEqual(tabs, [['/people', false, 'TeamUsers'], ['/people?tab=homeowners', true, 'HomeOwners'], ['/people?tab=guests', false, 'Guests']]);
   assert.ok(!/<img|<svg|class="ic/.test(row), 'a tab is its name and its number'); assert.strictEqual(at('/reservations').tabRow('reservations'), '');
 });
 console.log('tabs: ' + passed + ' tests passed');

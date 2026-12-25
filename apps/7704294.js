@@ -437,7 +437,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const auto = await autoOf(p);
     if (sends(got, auto)) {
       const [by] = await q(`SELECT id FROM mench.entities WHERE handle = $1`, [got.reading.by.handle]);
-      const done = by ? await messaging.genieSend(me, head.hashtag, { text: got.reply, by: N(by.id), who: Sx('SayGenieAI0iz1', "{Genie AI} ({})", got.reading.model) }) : { ok: false, why: Sx('SayItsWriterWasNotFound0yd8', "its writer was not found") };
+      // asked again now, since the answer took its time: a listing turned off meanwhile takes its guests with it
+      const now$ = by ? await portfolio.genieFacts(me, { listing: facts.stay ? '' : facts.listing.h, reservation: facts.stay ? facts.stay.h : '' }) : null;
+      const done = by && !(now$ && now$.listing && now$.listing.live) ? { ok: false, why: Sx('SayGenieIsNoLongerOnForThisListing', "{Genie} is no longer on for this {listing}") } : by ? await messaging.genieSend(me, head.hashtag, { text: got.reply, by: N(by.id), who: Sx('SayGenieAI0iz1', "{Genie AI} ({})", got.reading.model) }) : { ok: false, why: Sx('SayItsWriterWasNotFound0yd8', "its writer was not found") };
       if (done.ok) await stand(site, me.id, got.reading.id, N(e.head), 'auto', N(lastIntent.id));
       else log('[genie] #' + got.reading.tag + ' was not sent by itself: ' + String(done.why).slice(0, 160));
     }

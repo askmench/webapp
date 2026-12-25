@@ -2870,21 +2870,25 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfbulk > span { margin-right: auto; }
 .pfbulk b { color: var(--ink); }
 .pfls, .pfps, .pfrs { list-style: none; margin: 0; padding: 0; }
-.pfl { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.pfl { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 16px; border-bottom: 1px solid var(--line); }
 .pfpic { display: block; width: 64px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--soft); }
 .pfpic.none { display: grid; place-items: center; color: var(--muted); }
 .pfpic.none .ic { width: 18px; height: 18px; fill: currentColor; }
+/* a listing is two lines, whatever it holds: its name, then what matters, each cut where it does not fit */
+.pfl .pfpic { width: 48px; height: 36px; border-radius: 6px; }
+.pfname { display: flex; align-items: baseline; gap: 8px; margin: 0; min-width: 0; }
+.pfname .pft { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pfname .pffull { flex: 1 1 0; min-width: 0; }
 .pft { font-weight: 600; }
 .pffull { display: block; overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
-.pfmeta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.pfmeta { overflow: hidden; margin: 1px 0 0; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
 .pfkind { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; }
 .pfdot { display: inline-flex; align-items: center; gap: 5px; }
 .pfdot.off::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--red, #e5484d); }
 .pftags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
 .pftag, .pfch { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; }
-.pftag { cursor: pointer; }
-.pftag:hover { color: var(--ink); }
-.pftag[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+.pfmeta > * + *::before { content: '·'; margin: 0 6px; }
+.pfmeta .pfkind, .pfmeta .pfdot { display: inline; font-size: inherit; } .pfmeta .pfkind .ic { margin-right: 5px; vertical-align: -2px; } .pfmeta .pfdot.off::before { display: inline-block; margin-right: 5px; } .pfmeta > * + .pfdot.off::before { margin-left: 12px; }
 .pfch { border-color: transparent; background: var(--soft); color: var(--ink); }
 .pfsw { display: inline-flex; align-items: center; gap: 8px; padding: 6px 2px 6px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .pfsw i { position: relative; flex: none; width: 36px; height: 20px; border-radius: 999px; background: var(--line); transition: background .15s; }
@@ -2896,9 +2900,8 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfsw:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .pfsw i, .pfsw i::after, .pfload .pfbar i { transition: none; } }
 @media (max-width: 560px) {
-  .pfl { grid-template-columns: 48px minmax(0, 1fr); }
   .pfpic { width: 48px; height: 40px; }
-  .pfsw { grid-column: 2; justify-self: start; padding-left: 0; }
+  .pfname .pffull, .pfl .pfsw span { display: none; }
 }
 .pfp, .pfr { display: grid; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .pfp:hover, .pfr:hover { background: var(--hover); }
@@ -2913,6 +2916,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfgen .ic { width: 13px; height: 13px; fill: var(--green); }
 .pfm .pfties { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; white-space: normal; }
 .pfm .pfties .pftag { font-size: 11.5px; padding: 0 6px; }
+.pfview { display: inline-flex; gap: 6px; }
 .pfpbulk { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pfthere { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; } .pfthere i { font-style: normal; font-weight: 400; opacity: .62; }
 .pfgline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }

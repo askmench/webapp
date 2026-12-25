@@ -97,7 +97,7 @@ function stub(c, routes) {
 
   await test('a list an account is not offered is refused, not retried', async () => {
     const c = clock(), s = stub(c, () => answer(403, { error: 'add-on' }));
-    await assert.rejects(guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }).get('/vendors'), e => e.kind === 'refused');
+    await assert.rejects(guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }).get('/users'), e => e.kind === 'refused');
     assert.strictEqual(s.calls.length, 1);
   });
 
@@ -148,7 +148,7 @@ function stub(c, routes) {
       if (p === '/guests-crud') return answer(200, { results: [{ id: 'g1' }], total: 812 });
       if (p === '/reservations-v3/search') return answer(200, { results: Array.from({ length: Number(call.query.skip) === 0 ? 100 : 37 }, () => ({})), pagination: { hasMore: Number(call.query.skip) === 0 } });
       if (p === '/communication/conversations') return answer(200, { data: { count: 64, conversations: [{ _id: 'c1' }], cursor: { after: '' } } });
-      if (p === '/vendors') return answer(403, { error: 'Missing account_id' });
+      if (p === '/users') return answer(403, { error: 'Missing account_id' });
       if (p === '/listings/tags') return answer(200, ['A', 'B', 'C']);
       return null;
     });
@@ -157,7 +157,7 @@ function stub(c, routes) {
     const listings = await read('Listings');
     assert.deepStrictEqual([listings.total, listings.note], [3, '2 active, 1 not']);
     assert.deepStrictEqual([(await read('Guests')).total, (await read('Reservations')).total, (await read('Conversations')).total, (await read('ListingTags')).total], [812, 137, 64, 3]);
-    await assert.rejects(read('Vendors'), e => e.kind === 'refused');
+    await assert.rejects(read('TeamUsers'), e => e.kind === 'refused');
     const asked = s.calls.find(x => x.path.endsWith('/guests-crud')).query.columns;
     assert.ok(!/passport|identity/i.test(asked) && /guestEmail/.test(asked));
     assert.strictEqual(new Set(g.kinds.map(k => k.born)).size, g.kinds.length);
@@ -248,11 +248,11 @@ function stub(c, routes) {
   });
 
   await test('a record is taken for deleted only where Guesty, asked for it by its id, has none', async () => {
-    const c = clock(), s = stub(c, call => call.path === '/v1/listings/l1' ? answer(200, { _id: 'l1' }) : call.path === '/v1/guests-crud/g1' ? answer(200, {}) : call.path === '/v1/contacts/c1' ? answer(500, 'down') : call.path === '/v1/reservations-v3/search' ? answer(200, { results: call.query['filter[reservationId]'] === 'r1' ? [{ reservationId: 'r1' }] : [] })
+    const c = clock(), s = stub(c, call => call.path === '/v1/listings/l1' ? answer(200, { _id: 'l1' }) : call.path === '/v1/guests-crud/g1' ? answer(200, {}) : call.path === '/v1/listings/l3' ? answer(500, 'down') : call.path === '/v1/reservations-v3/search' ? answer(200, { results: call.query['filter[reservationId]'] === 'r1' ? [{ reservationId: 'r1' }] : [] })
       : call.path === '/v1/reservations-v3' ? answer(200, call.query.reservationIds === 'r2' ? [{ _id: 'r2' }] : []) : null);
     const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'g', token: 'T' }), T = g.there;
     assert.deepStrictEqual([await T.Listings(cl, 'l1'), await T.Listings(cl, 'l2'), await T.Guests(cl, 'g1'), await T.Guests(cl, 'g2')], [true, false, undefined, false]);
-    await assert.rejects(T.PhoneBook(cl, 'c1'), e => e.status === 500);      // no answer is no answer
+    await assert.rejects(T.Listings(cl, 'l3'), e => e.status === 500);      // no answer is no answer
     assert.deepStrictEqual([await T.Reservations(cl, 'r1'), await T.Reservations(cl, 'r2'), await T.Reservations(cl, 'r3')], [true, true, false]);      // a booking: both ways have to have none
   });
 
