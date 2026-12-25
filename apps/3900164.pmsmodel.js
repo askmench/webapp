@@ -32,7 +32,7 @@ const FIELDS = {
   email: 'AccountEmail Email',
   url: 'Picture ChannelProfile AirbnbLink VrboLink WebAddress EventVideo',
   time: 'CreatedAt DeletedAt LastCommunication PricesPushedAt PricesRefreshedAt CheckIn CheckOut BookedAt ConfirmedAt CanceledAt ScheduledFor EndTime CanStartAfter MustFinishBefore ' +
-    'FirstMessageAt LastMessageAt ReviewedAt UpdatedAt PushedAt EventStarts EventEnds',
+    'FirstMessageAt ReviewedAt UpdatedAt PushedAt EventStarts EventEnds',
   phone: 'Phone',
   date: 'Birthday BookingLicenseExpires CheckInDate CheckOutDate',
   decimal: 'Kids Latitude Longitude Accommodates Bedrooms Beds Bathrooms Area BasePrice WeekendPrice CleaningFee SecurityDeposit ExtraPersonFee GuestsIncluded ' +
@@ -71,7 +71,7 @@ const PROFILES = [
     'ConfirmedAt CanceledAt CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode Currency ' +
     'AccommodationFare CleaningFare Subtotal TotalTaxes TotalFees HostServiceFee HostPayout TotalPaid TotalRefunded BalanceDue FullyPaid Commission OwnerRevenue NetIncome DeletedAt').split(' ')],
   ['PMSTaskProfile', 'TaskTitle TaskStatus TaskType TaskNumber ScheduledFor EndTime CanStartAfter MustFinishBefore'.split(' ')],
-  ['PMSConversationProfile', 'ConversationStatus ConversationID MessageCount PartNumber FirstMessageAt LastMessageAt MessageAt RecordPrint'.split(' ')],
+  ['PMSConversationProfile', 'ConversationStatus ConversationID MessageCount PartNumber FirstMessageAt MessageAt RecordPrint'.split(' ')],
   ['PMSReviewProfile', ('ReviewRating RatingOutOf ReviewedAt RatingCleanliness RatingAccuracy RatingCheckIn RatingCommunication RatingLocation RatingValue RatingComfort RatingFacilities ' +
     'RatingStaff Language MessageAt RecordPrint').split(' ')],
   ['PMSSavedReplyProfile', 'ReplyFolder ReplyType Language RecordPrint'.split(' ')],

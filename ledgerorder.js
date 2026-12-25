@@ -20,9 +20,7 @@ const BACK = (a = 'l') => `${at(a)}num DESC NULLS LAST, ${at(a)}id DESC`;
 const WHEN = (a = 'l') => `${at(a)}num > 1000000000`;
 const sent = value => Number((/^(\d{10})(?:\.|$)/.exec(String(value || '')) || [])[1]) || 0;
 // ...and the newest of the thread that `head` begins, of what `writers` wrote (SQL for each): its intent, or whatever else `what` says of that reply.
-// (older: until every thread is recorded so, one whose messages each answer the one before keeps its newest on a link of the type @PMSLastMessageAt)
-const older = { id: 3901876 }, NEWEST = (head, writers, what = a => a + '.intent_in') => `coalesce((SELECT ${what('nw')} FROM mench.links nw WHERE nw.intent_out = ${head} AND nw.type = 31834 AND ${WHEN('nw')} AND nw.creator = ANY(${writers}::bigint[]) ORDER BY nw.num DESC, nw.id DESC LIMIT 1),
-  (SELECT ${what('od')} FROM mench.links od WHERE od.intent_out = ${head} AND od.type = ${Number(older.id) || 0} AND od.creator = ANY(${writers}::bigint[]) ORDER BY od.id DESC LIMIT 1))`;
+const NEWEST = (head, writers, what = a => a + '.intent_in') => `(SELECT ${what('nw')} FROM mench.links nw WHERE nw.intent_out = ${head} AND nw.type = 31834 AND ${WHEN('nw')} AND nw.creator = ANY(${writers}::bigint[]) ORDER BY nw.num DESC, nw.id DESC LIMIT 1)`;
 // ...and the one sent before a message, in its thread, by what the same connection wrote; `l` is the link by which the message answers the first.
 const BEFORE = (l = 'l') => `(SELECT bf.intent_in FROM mench.links bf WHERE ${WHEN(l)} AND bf.intent_out = ${l}.intent_out AND bf.type = ${l}.type AND ${WHEN('bf')} AND bf.creator = ${l}.creator AND (bf.num, bf.id) < (${l}.num, ${l}.id) ORDER BY bf.num DESC, bf.id DESC LIMIT 1)`;
 
@@ -40,4 +38,4 @@ const under = rows => rows.slice().sort((x, y) => {
 // more than a second, in which the server answers nobody, and not twenty milliseconds.
 const { compare: names } = new Intl.Collator(undefined, { sensitivity: 'base' }), { compare: titles } = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
-module.exports = { UNDER, LEADS, BACK, WHEN, sent, NEWEST, BEFORE, older, under, names, titles };
+module.exports = { UNDER, LEADS, BACK, WHEN, sent, NEWEST, BEFORE, under, names, titles };

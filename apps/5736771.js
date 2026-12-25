@@ -5,7 +5,7 @@ const conversation = require('../conversation'), ledgerOrder = require('../ledge
 
 module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
-  readers, social, typesNow, under, viaOf }) => {
+  opens, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async function intent(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
@@ -41,7 +41,7 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
     // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IntentLoadingOrder).
     const typeTree = await typesNow();
     const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
-    const shut = !p.open && !p.granted && Number(p.creator) !== mine;               // a limited intent an administrator sees but may not read: what its links say is kept back
+    const shut = !p.open && !p.granted && Number(p.creator) !== mine && !opens();      // a limited intent whose words this request does not open (an administrator's key): what its links say is kept back
     const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
     const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
     // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)

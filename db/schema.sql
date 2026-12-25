@@ -64,9 +64,8 @@ CREATE INDEX chains_intent  ON mench.chains (intent_in, id) WHERE entity_in IS N
 -- One page does read the ledger itself: /history lists every chain for administrators, newest first, narrowed as they ask.
 -- A list narrowed by type, creator, domain or time is read from an index that ends with the chain id, already in order,
 -- however rare or old its chains are. The four places where a chain names an entity or an intent have a plain index each:
--- those chains are gathered first and put in order after. The last one serves the order "longest values first".
--- The server creates the same indexes at its start if they are missing and, where the database offers pg_trgm,
--- one more for the words inside values (chains_value_like).
+-- those chains are gathered first and put in order after. Words are looked for in what stands today (the indexes of the caches, below), and
+-- not in every version there ever was. What a database lacks of all these indexes is made at the server's start (db/keep.js).
 CREATE INDEX chains_type     ON mench.chains (type, id);
 CREATE INDEX chains_creator  ON mench.chains (creator, id);
 CREATE INDEX chains_domain   ON mench.chains (domain, id);
@@ -75,7 +74,6 @@ CREATE INDEX chains_entity_in  ON mench.chains (entity_in)  WHERE entity_in  IS 
 CREATE INDEX chains_entity_out ON mench.chains (entity_out) WHERE entity_out IS NOT NULL;
 CREATE INDEX chains_intent_in  ON mench.chains (intent_in)  WHERE intent_in  IS NOT NULL;
 CREATE INDEX chains_intent_out ON mench.chains (intent_out) WHERE intent_out IS NOT NULL;
-CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE value IS NOT NULL;
 CREATE INDEX chains_app      ON mench.chains (app, id) WHERE app <> 0;                                         -- the chains written through an app, in order: its views, and what was done in it
 CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of an entity or an intent was written under: an old handle or hashtag still leads to it
 
@@ -156,14 +154,14 @@ CREATE INDEX entities_bio_search  ON mench.entities USING gin (to_tsvector('simp
 CREATE INDEX intents_name_search ON mench.intents USING gin (to_tsvector('simple', mench.words(hashtag) || ' ' || lower(hashtag) || ' ' ||                      -- an intent by hashtag or title: the title is its
   coalesce(btrim(substring(left(body, 4000) from '(?n)^(?![ \t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \t]*([^ \t\n].*)$'), E' \t\r'), '')));        -- first line of text that is not a reference by id
 CREATE INDEX intents_text_search ON mench.intents USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- an intent by the words in it
--- names spelled nearly the same, and any words of a chain: by an extension the database may or may not offer
+-- names spelled nearly the same, and the words inside what a link says (but for long numbers and moments): by an extension the database may or may not offer
 DO $do$ DECLARE at text; BEGIN
   BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN OTHERS THEN BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA mench; EXCEPTION WHEN OTHERS THEN RETURN; END; END;
   SELECT n.nspname INTO at FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
   EXECUTE format('CREATE INDEX entities_handle_like ON mench.entities USING gin (lower(handle) %I.gin_trgm_ops)', at);
   EXECUTE format('CREATE INDEX entities_name_like ON mench.entities USING gin (lower(coalesce(name, '''')) %I.gin_trgm_ops)', at);
   EXECUTE format('CREATE INDEX intents_hashtag_like ON mench.intents USING gin (lower(hashtag) %I.gin_trgm_ops)', at);
-  EXECUTE format('CREATE INDEX chains_value_like ON mench.chains USING gin (lower(value) %I.gin_trgm_ops) WHERE value IS NOT NULL AND left(value, 6) <> ''enc:1:''', at);
+  EXECUTE format('CREATE INDEX links_value_like ON mench.links USING gin (lower(value) %I.gin_trgm_ops) WHERE value !~ ''^[0-9]{10}'' AND value !~ ''^[0-9]{4}-[0-9]{2}-[0-9]{2}T''', at);
 END $do$;
 
 -- ---------------------------------------------------------------------------

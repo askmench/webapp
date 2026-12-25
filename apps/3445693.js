@@ -1,7 +1,7 @@
 // App 3445693 on mench.com: History (@history).
 // The ledger itself, chain by chain, narrowed and ordered as its reader asks, and what it weighs (db/measure.js).
 'use strict';
-const born = require('../born');
+const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
 
 module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin, legend, limitedOf, loadSites,
@@ -104,8 +104,11 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     if (st === 'live' || st === 'voided') { where.push(`${st === 'live' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`); on.state = st; }
     const text = asked('q').slice(0, 80);
     if (text.length >= 3) {                                 // a value this list does not show is never matched
-      // (left(...) <> 'enc:1:' is the condition the index of values was built with, while some values were encrypted: said here so that index is used)
-      where.push(`c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${HIDDEN()} IS NOT TRUE AND lower(c.value) LIKE ${put('%' + text.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%')}`);
+      // Everything one entity or one intent ever said is looked through. Elsewhere words are found in what stands today, by the indexes of the caches
+      const like = put('%' + text.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%'), one$ = ['entity', 'intent', 'up', 'down', 'left', 'right'].some(k => on[k] !== undefined), near = one$ ? '' : `to_tsquery('simple', ${put("'" + text.replace(/['\\\0]/g, ' ') + "':*")})`;
+      where.push(`c.value IS NOT NULL AND ${HIDDEN()} IS NOT TRUE AND lower(c.value) LIKE ${like}` + (one$ ? '' : ` AND c.id = ANY(ARRAY(SELECT l.id FROM mench.links l WHERE ${SAYS('l')} AND lower(l.value) LIKE ${like}
+        UNION ALL SELECT u.version FROM mench.entities u WHERE lower(u.handle) LIKE ${like} OR lower(coalesce(u.name, '')) LIKE ${like} OR to_tsvector('simple', coalesce(u.bio, '')) @@ ${near}
+        UNION ALL SELECT p.version FROM mench.intents p WHERE lower(p.hashtag) LIKE ${like} OR to_tsvector('simple', coalesce(p.body, '')) @@ ${near}))`));
       on.q = text;
     }
     if (one.test(asked('id'))) { where.push(`c.id = ${put(asked('id'))}`); on.id = N(asked('id')); }

@@ -2,7 +2,7 @@
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish');
+const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep');
 
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
   homeFeed, isAdmin, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
@@ -241,7 +241,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   const DOC = text => `to_tsvector('simple', ${text})`;
   const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
   // The values on links. Every word of three letters or more must be in one value, read through the index on the words inside
-  // values (chains_value_like; a link's id is the id of the chain that wrote it, so only live links answer). Which values a
+  // values (links_value_like, db/schema.sql: every link that stands, but for long numbers and moments). Which values a
   // reader may find is said just below. A value finds the intent it is on, or else the entity it was written to (a listing by its
   // nickname, say); an intent is shown only to whoever may open it (search's own check). Who finds what by a value:
   //   - a value any list shows: everyone, as before;
@@ -285,8 +285,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
-      const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(c.value, 300) AS value FROM mench.chains c JOIN mench.links l ON l.id = c.id
-        WHERE c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${words.map((w, i) => `lower(c.value) LIKE $${i + 9}`).join(' AND ')}
+      const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
+        WHERE ${SAYS('l')} AND ${words.map((w, i) => `lower(l.value) LIKE $${i + 9}`).join(' AND ')}
           AND ${MAY}
         LIMIT 600`, [...args, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
       const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
@@ -335,7 +335,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   // what the database offers a search, asked once at a start: the text indexes, and an extension that finds names spelled nearly the same (db/schema.sql)
   async function searchReady() {
-    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.intents_text_search') IS NOT NULL AS words, to_regclass('mench.entities_name_like') IS NOT NULL AS near, to_regclass('mench.chains_value_like') IS NOT NULL AS vals,
+    const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.intents_text_search') IS NOT NULL AS words, to_regclass('mench.entities_name_like') IS NOT NULL AS near, to_regclass('mench.links_value_like') IS NOT NULL AS vals,
       (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
     Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
   }

@@ -13,7 +13,7 @@
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
-    does === 'editEntity' ? !!c.entity && (!!ME.admin || !!c.own || !!c.runs) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run
+    does === 'editEntity' ? !!c.entity && (!!ME.admin || !!c.own || !!c.runs || !!c.made) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run; `made`: they made it, which the server checks again
     : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may make one
     : does === 'removeEntity' ? !!c.entity && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (!!ME.admin || !!c.mine)

@@ -1716,12 +1716,15 @@ async function mayOpen(rows, me) {
   return out;
 }
 // The words of intents for this reader: { bodies: row id → text (null for a limited intent they may not open), limited, opened }
-async function readFor(rows, me = readerNow()) {
-  const limited = await limitedOf(rows.map(r => r.id)), opened = await mayOpen(rows.filter(r => limited.has(String(r.id))), me), bodies = new Map();
+// An administrator who opens a page of the site, signed in there, opens any limited intent on it. Nothing else does that for them: not what is read for
+// somebody handed in (`me`: an AI they ask, the text they would edit), nor a press, a key or a loop. No list goes and fetches what is not theirs.
+async function readFor(rows, me) {
+  const limited = await limitedOf(rows.map(r => r.id)), shut = rows.filter(r => limited.has(String(r.id))), bodies = new Map();
+  const opened = me === undefined && (reader.getStore() || {}).all ? new Set(shut.map(r => String(r.id))) : await mayOpen(shut, me === undefined ? readerNow() : me);
   for (const r of rows) bodies.set(String(r.id), !limited.has(String(r.id)) || opened.has(String(r.id)) ? r.body : null);
   return { bodies, limited, opened };
 }
-const bodiesFor = async (rows, me = readerNow()) => (await readFor(rows, me)).bodies;
+const bodiesFor = async (rows, me) => (await readFor(rows, me)).bodies;
 // one intent's words for the server's own use on a reader's behalf (an AI asked by them, the editor of its author)
 const bodyFor = async (row, me) => (await bodiesFor([row], me)).get(String(row.id));
 pub.limitWith({ limits: LIMITS });
@@ -1868,7 +1871,10 @@ function saidOf() {
   }
   return all;
 }
-const manage = require('./manage')({ related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => spacesApp.runsSpace(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+// Who changes an entity, besides the entity itself and an administrator: whoever made it, for as long as it does nothing by itself (somebody who has signed in
+// since changes their own name), and whoever runs the space it is
+const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await q(`SELECT 1 FROM mench.chains WHERE creator = $1 AND id <> $1 LIMIT 1`, [u.id])).length) || spacesApp.runsSpace(me, u);
+const manage = require('./manage')({ related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
@@ -2341,7 +2347,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 // Mass Edit Links (linkvalues.js): on an entity's page, the value of every line that gives it one in the intents that reference
 // it, changed in one window and saved as an edit of each intent, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
-  source: (...a) => api.source(...a), owns: (me, u) => spacesApp.runsSpace(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
+  source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
@@ -2613,7 +2619,7 @@ const COUNTS_ONLY = '\u0000counts';                         // api.entity and ap
 const agree = require('./agree')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
 Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEDGER, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
-  present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
+  opens: () => !!(reader.getStore() || {}).all, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
   OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
@@ -2821,6 +2827,13 @@ async function serverStarts(limit = 12) {
   // (which code and which server stand in brackets, whatever words stand around them)
   return (await jobViews(job.id, limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
+// The indexes of the database, made again one by one: once a month, in the small hours, or now
+async function tidyIndexes(asked) {
+  const hour = new Date().getUTCHours(), job = (await jobEntities()).jobtidyindexes, [was] = !asked && job ? await jobViews(job.id, 1) : [], MB = n => Math.round(n / 1048576).toLocaleString('en');
+  if (!asked && (hour < 10 || hour > 12 || !job || (was && Date.now() - new Date(was.at).getTime() < 28 * 86400000))) return '';
+  const r = await require('./db/keep').tidy(pool, line => console.log('[jobs] ' + line));
+  return { said: Sx('SayIndexesWereMadeAgainMBInPlaceOfMB0rz9', "{} indexes were made again: {} MB in place of {} MB", r.n, MB(r.after), MB(r.before)), keep: true };
+}
 const BATCH_EVERY = Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000;
 const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord });
 // (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
@@ -2838,6 +2851,7 @@ jobs.add({ key: 'JobEmailReturns', every: 600000, first: 120000, app: 'Notificat
 jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', every: 60000, first: 45000, app: 'KnowledgeSources', single: true, most: 900000, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobNightlyCopy', every: 1800000, first: 120000, app: 'BackgroundView', single: true, most: 3600000, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
+jobs.add({ key: 'JobTidyIndexes', every: 3600000, first: 1800000, app: 'BackgroundView', single: true, most: 3600000, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -2890,7 +2904,7 @@ async function start() {
     const [last] = await q(`SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: latest chain ' + last.id);
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
-    applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+    applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
@@ -2920,10 +2934,7 @@ async function start() {
     social.extend({ fewer: more.showfewer || 0, repost: more.reposted || 0 }, { acceptMessages: more.messageaccepted || 0 }); social.TYPE.reaction = more.messagereaction || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
-      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
-      // the conversations recorded one message after the other, recorded as new ones are: once, and only where a locked copy of every chain is in the bucket
-      .then(async () => { if (!await copies.last()) return; const at = await born.idsOf(q, ['PMSLastMessageAt', 'PMSMessageAt']);
-        await asApp('PMSImporter', () => require('./apps/3900164.threads')(pool, { last: at.pmslastmessageat, said: at.pmsmessageat, log: line => console.log('[threads] ' + line), stop: () => !!stopping.at })); }).catch(failed('threads', 'the older conversations were not recorded anew: '));
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '));      // and each app that calls is asked to call for all the site follows today
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
@@ -3723,7 +3734,7 @@ const serve = async (req, res) => {
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null);
-      reader.enterWith({ me, took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (timed.js)
+      reader.enterWith({ me, all: req.method === 'GET' && !!me && !me.viaKey && isAdmin(me), took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (timed.js)
       // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // an intent on what gets written, never a permission: what the member may do is decided below as it always was.

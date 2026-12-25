@@ -202,7 +202,6 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.entities WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
-    ledgerOrder.older.id = field.get('LastMessageAt') || 0;
     return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), tie: new Map(M.TIES.map(k => [k, id(k)])), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
   }
 
@@ -1250,13 +1249,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // connections wrote is a message of it: anybody can answer an intent they read. The `blind` of the first is '' where the whole conversation was
   // brought in as one intent, before threads.
   async function threadRows(run, conns, head, own = 0) {
-    const at = await ids();
-    // (until every thread is recorded so, one whose messages each answer the one before, and say when in a line of their own, is walked)
-    const SAID = i => `(SELECT m.value FROM mench.links m WHERE m.intent_in = ${i} AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1)`;
-    const rows = await run(`WITH RECURSIVE t(id, value, path) AS (SELECT $1::bigint, ${SAID('$1')}, ARRAY[$1::bigint]
-        UNION ALL SELECT l.intent_in, CASE WHEN ${ledgerOrder.WHEN('l')} THEN l.value ELSE ${SAID('l.intent_in')} END, t.path || l.intent_in
-          FROM t JOIN mench.links l ON l.intent_out = t.id AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.creator = ANY($5::bigint[]) WHERE t.value IS NOT NULL AND cardinality(t.path) < 3000 AND NOT l.intent_in = ANY(t.path))
-      SELECT DISTINCT ON (t.id) t.id, t.value, ${OWNED('t.id', '$6')} AS own FROM t WHERE t.value IS NOT NULL OR t.id = $1`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
+    const at = await ids(), rows = await run(`SELECT DISTINCT ON (t.id) t.id, t.value, ${OWNED('t.id', '$6')} AS own FROM (
+        SELECT $1::bigint AS id, (SELECT m.value FROM mench.links m WHERE m.intent_in = $1 AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1) AS value
+        UNION ALL SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_out = $1 AND l.type = $2 AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($5::bigint[])) t`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
     return rows.map(r => { const v = String(r.value || '').split('.'); return { id: N(r.id), at: N(v[0]) || 0, blind: v[1] || '', own: !!r.own }; }).sort((a, b) => a.at - b.at || a.id - b.id);
   }
   // Is the first intent of a thread tagged @PMSConversationDone?

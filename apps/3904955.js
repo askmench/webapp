@@ -111,7 +111,7 @@ const RUN = {
     return p.waiting > 0 && p.total >= p.most ? fail((p.waiting === 1 ? Sx('Say1PageIsWaitingForAConnectionAllAreTaken63m7', "1 page is waiting for a connection: all {} are taken", p.total) : Sx('SayPagesAreWaitingForAConnectionAllAreTaken26fk', "{} pages are waiting for a connection: all {} are taken", p.waiting, p.total))) : pass(Sx('SayOfConnectionsAreFreeOfAtMost08bq', "{} of {} connections are free, of {} at most", p.idle, p.total, p.most));
   },
   async TestDatabaseIndexes(x) {
-    const rows = await x.q(`SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND (NOT i.indisvalid OR NOT i.indisready) ORDER BY 1`);
+    const rows = await x.q(`SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND (NOT i.indisvalid OR NOT i.indisready) AND NOT EXISTS (SELECT 1 FROM pg_stat_progress_create_index w WHERE w.relid = i.indrelid) ORDER BY 1`);
     const [n] = await x.q(`SELECT count(*) AS n FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'mench'`);
     return rows.length ? fail((rows.length === 1 ? Sx('Say1IndexWasLeftHalfBuiltAndAreNotUsed4ldw', "1 index was left half built and are not used: {}", list(rows.map(r => r.name))) : Sx('SayIndexesWereLeftHalfBuiltAndAreNotUsed381r', "{} indexes were left half built and are not used: {}", rows.length, list(rows.map(r => r.name))))) : pass(Sx('SayIndexesEachWhole9grp', "{} indexes, each whole", n.n));
   },

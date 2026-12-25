@@ -7,7 +7,7 @@
 //
 // Who may do what, until superpowers are read from the ledger:
 //   an administrator ........ everything here
-//   a member ................ their own name, handle, picture and words, and those of a space they made (`owns`)
+//   a member ................ their own name, handle, picture and words, and those of an entity they made or a space they run (`owns`)
 //   an intent's author ......... removing their own intent
 // An intent's references to entities and to other intents are not changed here: they are written in its text, and the text is
 // where they are changed (the Intent Editor).

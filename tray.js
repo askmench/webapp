@@ -52,7 +52,9 @@ module.exports = {
       bio: 'What {an entity} with a name of its own can be. An {AI model} says which of these each thing is that its answer names, and one that is not on {Mench} yet is made under it. A name is looked up first: by its letters and digits, without its maker, and by the names merged into it.\nWhat a link here says decides how one is made: “by hand”, only by {a member} who ticks it; “own”, a name is looked for among these alone.' },
     { handle: 'Word', name: 'Word', cover: 'far fa-font', under: [['EntityKinds', 4, 'own']], bio: 'A word offered as a name, for something that has none yet.\nIt is not the thing that goes by the same name: Canon as a word is not Canon, the maker of cameras.' },
     { handle: 'LinedUp', name: 'Side by Side', cover: 'far fa-table-columns', under: [['MENCHPlatform', 42]],
-      bio: 'What several {AI models} answered to one {intent}, side by side: what most of them put first, what they name with the place each gave it, and their ideas. One press of whoever asked has a small {model} of theirs read the titles and put the same thoughts together. What it found is {an intent} that references this one, with a line for each thought.' }
+      bio: 'What several {AI models} answered to one {intent}, side by side: what most of them put first, what they name with the place each gave it, and their ideas. One press of whoever asked has a small {model} of theirs read the titles and put the same thoughts together. What it found is {an intent} that references this one, with a line for each thought.' },
+    { handle: 'JobTidyIndexes', name: 'Make the Indexes Again', cover: 'far fa-broom', under: [['BackgroundJobs', 17]],
+      bio: 'What the {site} finds things by, made again once a month in the small hours, one index at a time, while the {site} goes on. What was changed and removed leaves holes in them, so they grow larger than they need to be.' }
   ],
   /** @type {any[][]} */ links: [
     // the days OpenAI and Google give on their pages of retired models, and the model each names in its place, read on 25 December 2026
@@ -74,7 +76,9 @@ module.exports = {
     // the first line of a kind is what a model is told of it
     { handle: 'Person', was: ' Distill proposes those that what it read is about: the ones you tick are entities, and what you keep about somebody references their entity.', now: '\nNo {AI model} makes one, and an answer references none. Distill proposes those that what it read is about: the ones you tick are {entities}, and what you keep about somebody references their {entity}.' },
     { handle: 'Place', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges. Distill proposes those that what it read is about, and the ones you tick are {entities}.' },
-    { handle: 'Thing', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges, and a ranking the ones it ranks. Distill proposes those that what it read is about, and the ones you tick are {entities}.' }
+    { handle: 'Thing', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges, and a ranking the ones it ranks. Distill proposes those that what it read is about, and the ones you tick are {entities}.' },
+    { intent: 'KnowWhoOpensALimitedNote', was: 'Nobody else reads its words. An administrator sees that the {intent} is there, and not what it says.', now: 'Nobody else reads its words, except {an administrator} of the {site}, who can open any {intent}.' },
+    { intent: 'KnowWhoMayChangeWhat', was: 'You change what you wrote. {Administrators}', now: 'You change what you wrote, and {an entity} you made. {Administrators}' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
