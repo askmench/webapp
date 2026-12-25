@@ -433,53 +433,64 @@
   /* The spaces of the menu of who reads an intent. A press on a space keeps the intent to it alone, and the menu closes. Its box adds it
      to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the intent
      (whoReach). In more than SPACEMANY spaces, the ones chosen stand first, then the ones this member keeps most intents to, and a
-     field finds a space at any level by the words of its name or its handle; Enter takes the first one found. */
+     field finds a space at any level by the words of its name or its handle; Enter takes the first one found.
+     The spaces a public intent is for are chosen the same way, on a page of their own that Public, for a space opens (`pub`): the two
+     lists hold the same names, and stand never in sight together, so that nobody opens to everyone what they meant to keep. */
   const SPACEMANY = 13;
   const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoUnder = x => (mySpaces.list || []).filter(k => k.under === x.id);
   const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
-  // one space; `flat`: out of the tree, so it says which spaces it is under
-  function whoSpace(x, w, flat) {
-    const kids = flat ? [] : whoUnder(x), id = 'wspace' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;
-    return '<div class="wai wspace' + (has ? ' on' : '') + '" data-whoof="' + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
-      + '<button type="button" role="menuitemradio" aria-checked="' + has + '" data-who="@' + esc(x.handle) + '" title="' + esc(r ? reachSay([x], r) : x.name) + '"><span class="wic">' + coverIcon(x.cover, 'building') + '</span><span>' + esc(x.name) + (way ? ' <small>' + esc(way) + '</small>' : '') + '</span>' + (r ? '<small class="wcnt">' + icon('user') + n(r.n) + '</small>' : '') + '</button>'
+  // one space, ticked where it is `on`, among the ones chosen; `flat`: out of the tree, so it says which spaces it is under
+  function whoSpace(x, on, pub, flat) {
+    const is = t => on.some(p => p.id === t.id), below = t => whoUnder(t).some(k => is(k) || below(k)), kids = flat ? [] : whoUnder(x), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = pub ? null : x.reach, has = is(x), id = (pub ? 'wpub' : 'wspace') + x.id, sign = pub ? '+' : '';
+    return '<div class="wai wspace' + (has ? ' on' : '') + '" data-whoof="' + sign + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + sign + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
+      + '<button type="button" role="menuitemradio" aria-checked="' + has + '" data-who="' + sign + '@' + esc(x.handle) + '" title="' + esc(pub ? Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name) : r ? reachSay([x], r) : x.name) + '"><span class="wic">' + coverIcon(x.cover, 'building') + '</span><span>' + esc(x.name) + (way ? ' <small>' + esc(way) + '</small>' : '') + '</span>' + (r ? '<small class="wcnt">' + icon('user') + n(r.n) + '</small>' : '') + '</button>'
       + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-      + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, w)).join('') + '</div>' : ''); }
-  function whoSpacesList(w) {
-    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > SPACEMANY, now = many ? w.ps : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [];
-    return now.map(x => whoSpace(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoSpace(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your {spaces}") + '</p>' : '') + tops.map(x => whoSpace(x, w)).join(''); }
-  // what is typed in the field: the spaces that hold every word of it, at every level, in place of the menu's own lines
-  const spaceFind = () => { const q = $('wspaceq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
+      + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, on, pub)).join('') + '</div>' : ''); }
+  function whoSpacesList(on, pub) {
+    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > SPACEMANY, now = many ? on : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [], flat = x => whoSpace(x, on, pub, true);
+    return now.map(flat).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(flat).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your {spaces}") + '</p>' : '') + tops.map(x => whoSpace(x, on, pub)).join(''); }
+  // one page of the menu: what stands above its lines, the field that finds a space among many, and the lines
+  function whoPage(id, name, over, lines) {
+    const k = (mySpaces.list || []).length, say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(k)), find = k <= SPACEMANY ? '' : '<div class="wfind">' + icon('search') + '<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="' + id + 'found"></div>';
+    return '<div class="wpage" id="' + id + '"' + (id === 'wforspace' ? ' hidden' : '') + '>' + (over || find ? '<div class="wtop">' + over + find + '</div>' : '') + '<div class="wfound" id="' + id + 'found" hidden></div><div class="wcol" role="group" aria-label="' + esc(name) + '">' + lines + '</div></div>'; }
+  const whoPageNow = () => [...document.querySelectorAll('#wdrop .wpage')].find(x => !x.hidden) || null, whoField = page => page && page.querySelector('.wfind input');
+  // The other page of the menu. The keyboard goes with it: into its field where there is one and a pointer, and otherwise to the line that leads back, or, coming back by the keyboard (`keyed`), to the line that led there
+  function whoTurn(id, keyed) {
+    const to = $(id), was = whoPageNow(), box = $('wdrop'); if (!to || !was || to === was) return;
+    was.hidden = true; to.hidden = false; box.scrollTop = 0; wdropFit(); wkeep('grow');
+    const q = !(keyed && id === 'wwho') && matchMedia('(hover: hover) and (pointer: fine)').matches && whoField(to), line = q || to.querySelector('[data-whopage="' + was.id + '"]'); if (line) line.focus({ preventScroll: true }); }
+  // what is typed in a page's field: the spaces that hold every word of it, at every level, in place of the page's own lines
+  const spaceFind = q => { const page = q.closest('.wpage'), found = page.querySelector('.wfound'), ta = $('ta'), pub = page.id === 'wforspace', w = whoOf(ta ? ta.value : ''), on = pub ? whoPub(w) : w.ps;
     const words = spaceWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (mySpaces.list || []).filter(x => words.every(k => spaceWords(x.name + ' ' + x.handle).includes(k)));
-    box.hidden = words.length > 0; found.hidden = !words.length;
-    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoSpace(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoSpaceOfYoursIsNamedLike493l', "No {space} of yours is named like “{}”.", esc(q.value.trim())) + '</p>'; };
-  document.addEventListener('input', e => { if (e.target.id === 'wspaceq') spaceFind(); });
+    page.querySelector('.wcol').hidden = words.length > 0; found.hidden = !words.length;
+    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoSpace(x, on, pub, true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoSpaceOfYoursIsNamedLike493l', "No {space} of yours is named like “{}”.", esc(q.value.trim())) + '</p>'; };
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#wdrop .wpage .wfind')) spaceFind(e.target); });
   // the menu while it stays open: what is chosen now, said on every line
   function whoTicks(w) {
     const box = $('wdrop'); if (!box || box.hidden || box.dataset.kind !== 'who') return;
-    for (const row of box.querySelectorAll('.wspace')) { const has = w.ps.some(p => p.handle === row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
-    const free = !w.others.length && !w.ps.length;
-    for (const [to, on] of [['public', free && !w.mine && !w.pub.length], ['me', free && w.mine]]) for (const b of box.querySelectorAll('[data-who="' + to + '"]')) { b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); const t = b.querySelector('.wsel'); if (t) t.hidden = !on; } }
+    const on = new Set([...w.ps.map(p => p.handle), ...whoPub(w).map(p => '+' + p.handle)]), free = !w.others.length && !w.ps.length;
+    for (const row of box.querySelectorAll('.wspace')) { const has = on.has(row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
+    for (const [at, has] of [['[data-who="public"]', free && !w.mine && !w.pub.length], ['[data-who="me"]', free && w.mine], ['.wopen', whoPub(w).length > 0]]) for (const b of box.querySelectorAll(at)) { b.classList.toggle('on', has); if (b.hasAttribute('aria-checked')) b.setAttribute('aria-checked', String(has)); const t = b.querySelector('.wsel'), who = at === '.wopen' && b.querySelector('.wwho'); if (t) t.hidden = !has; if (who) who.textContent = whoFor(w); } }
   // Who can read the intent, one of: Public, Just me, or the member's spaces. The one the words say now is ticked. A limit typed by hand is said above them
-  const whoRow = (to, ic, name, tip, on, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
-    + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
+  const whoFor = w => whoPub(w).map(x => x.name).join(', ');
+  const whoRow = (attr, ic, name, tip, on, who, more) => '<button type="button" ' + attr + ' title="' + esc(tip) + '"><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
+    + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who !== undefined ? '<small class="wwho">' + esc(who) + '</small>' : '') + (more || '') + '</button>';
+  const whoOne = (to, ic, name, tip, on, who) => whoRow('role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '"' + (on ? ' class="on"' : ''), ic, name, tip, on, who);
   function whoMenu(mine) {
-    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(list.length));
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], lines = menuKids('NewNoteWho'), turn = lines.find(e => e.k === 'newnoteforteam');
     // a reply to a limited intent: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
-    const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
-    // a space everyone may read the intent for: its entry on the ledger opens the writer's spaces under it
-    const forSpace = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforspace" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforspace" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
-      + '<div class="gsub" id="wforspace"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
+    const lim = w.others.length > 0 && !kept, free = !lim && !kept, pub = whoPub(w);
+    // each as its entry on the ledger says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
+    const line = e => e.k === 'newnoteasanswered' ? (draft.keep ? whoOne('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
+      : e.k === 'newnotepublic' ? whoOne('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
+      : e === turn && list.length ? whoRow('role="menuitem" class="wopen' + (pub.length ? ' on' : '') + '" data-whopage="wforspace" aria-haspopup="true" aria-controls="wforspace"', coverIcon(e.cover, 'users'), e.name, e.about, pub.length > 0, whoFor(w), wmore())
+      : e.k === 'newnotejustme' ? whoOne('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length)
+      : e.k === 'workspaces' ? whoSpacesList(free ? w.ps : []) : '';
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheIntentPublicRemoves1l7l', "Also limited by {}, written in the {intent}. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
-      + (list.length > SPACEMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wspaceq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
-      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
-      // each as its entry on the ledger says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
-      + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
-        : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
-        : e.k === 'newnoteforteam' ? forSpace(e)
-        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length)
-        : e.k === 'workspaces' ? whoSpacesList(shown) : '').join('') + '</div>';
+      + whoPage('wwho', W('NewNoteWho'), '', lines.map(line).join(''))
+      + (turn && list.length ? whoPage('wforspace', turn.name, '<button type="button" role="menuitem" class="wback" data-whopage="wwho" aria-label="' + Hx('SayBack', "Back") + ': ' + esc(turn.name) + '"><span class="wic">' + icon('chevron-left') + '</span><span>' + esc(turn.name) + '</span></button>', '<p class="wnote wnone">' + esc(turn.about) + '</p>' + whoSpacesList(pub, true)) : '');
   }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -500,7 +511,7 @@
     wplace(btn); wkeep('open');
     // opened from the keyboard: the keyboard goes on inside it. Where the spaces are searched, the field takes the
     // keyboard on a screen with a pointer; on a phone it waits for a press, so its keyboard does not cover the list.
-    const q = kind === 'who' && $('wspaceq');
+    const q = kind === 'who' && whoField(whoPageNow());
     if (q && (keyed || matchMedia('(hover: hover) and (pointer: fine)').matches)) q.focus({ preventScroll: true });
     else if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }
   }
@@ -785,6 +796,8 @@
     const box = $('wdrop'); if (!box || box.hidden) return;
     const who = e.target.closest('#wdrop [data-who]');       // who can read the intent: chosen, the menu closes and the button says it
     if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
+    const page = e.target.closest('#wdrop [data-whopage]');  // the spaces a public intent is for, and back
+    if (page) { e.preventDefault(); return whoTurn(page.dataset.whopage, e.detail === 0); }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
     if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
     const item = e.target.closest('#wdrop [role^="menuitem"]'); if (e.target.closest('[data-whoadd], [data-whoonly]')) return;      // a space added or taken out: composer.js, and the menu stays
@@ -804,16 +817,18 @@
     const sub = e.target.closest('.wsub'), par = e.target.closest('[data-wsub]');
     if (e.key === 'ArrowRight' && par) { e.preventDefault(); return subOpen(par.dataset.wsub, true); }
     if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
-    if (e.target.id === 'wspaceq') {                           // in the search of the spaces: down goes into the list, Enter takes the first one found
-      const found = [...box.querySelectorAll('#wfound [data-who], #wgrpp [data-who]')].filter(x => x.offsetParent !== null);
+    const page = e.target.closest('.wpage');
+    if (page && e.target === whoField(page)) {                 // in the search of the spaces: down goes into the list, Enter takes the first one found
+      const found = [...page.querySelectorAll('[data-who]')].filter(x => x.offsetParent !== null);
       if (e.key === 'Enter') { e.preventDefault(); if (found[0]) found[0].click(); }
       else if (e.key === 'ArrowDown' && found[0]) { e.preventDefault(); found[0].focus(); }
       return; }
-    // a space: the space bar is its box, right goes down to the spaces under it, left back up to it
+    // a space: the space bar is its box, right goes down to the spaces under it, left back up to it. And right opens the page of the ones a public intent is for, left leaves it
     const row = e.target.closest('.wspace'), deep = row && row.querySelector('[data-gopen]'), over = row && row.parentNode.closest('.gsub');
     if (row && e.key === ' ') { e.preventDefault(); return row.querySelector('.wtick').click(); }
     if (deep && e.key === 'ArrowRight') { e.preventDefault(); gOpen(deep, true); const first = $(deep.getAttribute('aria-controls')).querySelector('[data-who]'); if (first) first.focus(); return; }
     if (over && e.key === 'ArrowLeft') { e.preventDefault(); const up = box.querySelector('[data-gopen="' + over.id + '"]'); gOpen(up, false); up.closest('.wai').querySelector('[data-who]').focus(); return; }
+    if (page && (e.key === 'ArrowRight' ? e.target.closest('.wopen') : e.key === 'ArrowLeft' && page.id === 'wforspace')) { e.preventDefault(); return whoTurn(e.key === 'ArrowRight' ? 'wforspace' : 'wwho', true); }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const items = [...(sub || box).querySelectorAll('[role^="menuitem"]:not(.wtick)')].filter(x => x.offsetParent !== null && (sub || !x.closest('.wsub')));
     const at = items.indexOf(e.target.closest('[role^="menuitem"]')); if (at < 0 || !items.length) return;

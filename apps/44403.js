@@ -6,13 +6,13 @@
    On the ledger it is one hidden link from the member, whose kind is the entry of the menu it was chosen in:
      @NewWho          to themselves: Just me. To a space: the intent is kept to it; to several, a link each. And to
                           @OnlyThisSpace beside them, where it goes no further than those spaces
-     @NewForProject      to a space: everyone reads the intent, and it belongs to the space
+     @NewForProject      to a space: everyone reads the intent, and it belongs to the space; to several, a link each
      no link              Public, as every intent starts for a member who has chosen nothing
    Choosing again takes the link back and writes the new one. A reply and a change to an intent are never given it: a reply
    starts with the readers of the intent it answers (readers.js).
 
    The page writes it in a few words: 'me', '@Space' (kept to it), '@Space @Other' (to both), '@Space !' (no further than it),
-   '+@Space' (public, for it), '' (Public).
+   '+@Space' (public, for it), '+@Space +@Other' (for both), '' (Public).
 
    What Mench is, in full: https://mench.com/about */
 const together = require('../together');
@@ -29,7 +29,7 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     const k = await kinds(); if (!me || !k.kept) return '';
     const rows = (await q(`SELECT l.type, l.entity_out, (SELECT u.handle FROM mench.entities u WHERE u.id = l.entity_out) AS handle ${HAD} ORDER BY l.id`, [me.id, [k.kept, k.forSpace]])).filter(l => l.handle), last = rows[rows.length - 1];
     if (!last) return '';
-    if (N(last.type) === k.forSpace) return '+@' + last.handle;
+    if (N(last.type) === k.forSpace) return rows.filter(l => N(l.type) === k.forSpace).map(l => '+@' + l.handle).join(' ');
     const to = rows.filter(l => N(l.type) === k.kept), names = to.filter(l => N(l.entity_out) !== k.only && N(l.entity_out) !== N(me.id)).map(l => '@' + l.handle);
     return names.length ? names.join(' ') + (to.some(l => N(l.entity_out) === k.only) ? ' !' : '') : to.some(l => N(l.entity_out) === N(me.id)) ? 'me' : '';
   }
@@ -40,7 +40,7 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     const to = String(said || '').trim(), k = await kinds(), want = [];      // want: the links that say it, [their kind, to whom]
     if (!k.kept || !k.forSpace) return { ok: true, chains: 0 };      // a ledger that does not hold the menu yet: nothing is kept
     if (to === 'me') want.push([k.kept, N(me.id)]);
-    else if (/^(\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80}){0,19}( !)?)$/.test(to)) {
+    else if (/^(\+@[A-Za-z0-9_]{1,80}( \+@[A-Za-z0-9_]{1,80}){0,19}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80}){0,19}( !)?)$/.test(to)) {
       const p = await spaces.now(), opens = (await spaces.of(me)).opens;
       for (const h of to.match(/[A-Za-z0-9_]+/g)) {
         const u = spaces.find(p, h); if (!u || !(isAdmin(me) || opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", h));

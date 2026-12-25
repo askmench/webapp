@@ -61,6 +61,9 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { handle: 'NewNoteForTeam', was: 'it belongs to one of your projects', now: 'it belongs to the {spaces} you choose' },
+    { handle: 'NewNoteWho', was: "the members of one of the writer's projects", now: "the {members} of one or several of the writer's {spaces}" },
+    { intent: 'ChooseYourReaders', was: 'and it belongs to that project.', now: 'and it belongs to the {spaces} you choose there, one or several.' },
     { handle: 'WebSearchPrice', was: 'The price of one web search an AI makes, in US dollars: the value of the link that lists it under US Dollars. Anthropic charges US$10 for 1,000 searches, besides the tokens the results take.',
       now: 'The price of one web search with a key of its maker, in US dollars: the value of the link that lists {an AI model} here. The tokens the results take are paid for besides. Where a maker is not listed, an answer counts its searches and says no price for them.' },
     { handle: 'WebSearch', was: ' For administrators, for now.', now: '' },

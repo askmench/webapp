@@ -5406,7 +5406,10 @@ dialog.cxtdlg .fl small { display: block; }
 }
 /* The spaces, searched (the same message: more than 13 of them are searched from a field above the list). The field
    stays at the top of the menu while the list scrolls under it. */
-.wdrop .wfind { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -4px -4px 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: 12px 12px 0 0; }
+.wdrop .wtop { position: sticky; top: -4px; z-index: 1; margin: -4px -4px 4px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: 12px 12px 0 0; }      /* what stands above the lines of a page of the menu: the way back, and the field that finds a space */
+.wdrop .wtop:has(input:focus) { border-bottom-color: var(--blue); }
+.wdrop .wtop > .wback { width: calc(100% - 8px); margin: 4px; font-weight: 600; } .wdrop .wback + .wfind { border-top: 1px solid var(--line); }
+.wdrop .wfind { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
 .wfind > svg, .wfind > i { flex: none; width: 13px; height: 13px; font-size: 12px; color: var(--muted); }
 .wfind input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
 .wfind input::-webkit-search-cancel-button { cursor: pointer; }
@@ -5541,9 +5544,9 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
    is narrow: Reply and then Space give way first. */
 .compose .row .wpick[data-wdrop="who"] { flex-shrink: 1; min-width: 64px; }
 .compose .row .wpick[data-wdrop="space"] { flex-shrink: 2; }
-.wdrop [data-who] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; margin-right: auto; color: var(--green); }
-.wdrop [data-who] .wsel[hidden] { display: none; }
-.wdrop [data-who].on > span:not(.wic):not(.wsel) { font-weight: 600; flex: 0 1 auto; }
+.wdrop :is([data-who], .wopen) .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; margin-right: auto; color: var(--green); }
+.wdrop :is([data-who], .wopen) .wsel[hidden] { display: none; }
+.wdrop :is([data-who], .wopen).on > span:not(.wic):not(.wsel):not(.wmore) { font-weight: 600; flex: 0 1 auto; }
 @media (max-width: 690px) {      /* a phone: four in the row, so each is as narrow as its word */
   .compose .row .wbar { gap: 0; flex-basis: 100%; }
   .compose .row .wpick { gap: 3px; min-width: 44px; padding: 0 6px 0 8px; font-size: 14px; }
@@ -5768,7 +5771,7 @@ body.wscarry .toast { visibility: hidden; }
 .wdrop .wai > .wtick { flex: none; width: 26px; padding: 0; justify-content: center; } .wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 4px; }
 .wdrop .wtick { position: relative; } .wdrop .wtick:hover::before { border-color: var(--ink); } .wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: 10px; color: var(--bg); opacity: 0; } .wdrop .wspace.on > .wtick::before { border-color: var(--blue); background: var(--blue); } .wdrop .wspace.on > .wtick .ic, .wdrop .wspace.on > .wtick i { color: #fff; opacity: 1; }
 .wdrop .wspace > .wtick + [role^="menuitem"] { padding-left: 4px; } .wdrop .wspace.on > [data-who] > span:not(.wic) { font-weight: 600; } .wdrop .wspace [data-who] small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
-.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; } .wdrop #wfound[hidden], .wdrop #wgrpp[hidden] { display: none; } .wdrop .wspace .gcount { font-variant-numeric: tabular-nums; }
+.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; } .wdrop :is(.wpage, .wfound, .wpage > .wcol)[hidden] { display: none; } .wdrop .wspace .gcount { font-variant-numeric: tabular-nums; }
 .compose .row .wpick .wpn { flex: none; margin-left: -1px; font-variant-numeric: tabular-nums; } .compose .row .wpick .wpn:empty { display: none; }
 .wreach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; } .wreach[hidden] { display: none; } .wreach .pfchip { background: var(--bg); display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; cursor: pointer; } .wreach .pfchip svg, .wreach .pfchip i { width: 10px; height: 10px; font-size: 10px; }
 .wreach.much { padding: 7px 11px; border-radius: 11px; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--ink); }
@@ -5776,8 +5779,7 @@ body.wscarry .toast { visibility: hidden; }
 .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wcnt svg, .wcnt i { width: 9px; height: 9px; font-size: 9px; }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the intent a reply answers, beside Same as the intent */
-.wdrop .wopen > .ic, .wdrop .wopen > i { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s; }      /* Public, for a space: opens the spaces under it */
-.wdrop .wopen[aria-expanded="true"] > .ic, .wdrop .wopen[aria-expanded="true"] > i { transform: rotate(180deg); }
+.wdrop .wopen.on > span:not(.wic):not(.wsel):not(.wmore) { flex-shrink: 0; } .wdrop .wopen .wwho { flex: 1 1 0; max-width: none; text-align: right; }      /* the spaces a public intent is for, as far as the line has room beside its name */
 
 /* Domains (apps/7763693.page.js): the maker with its preview beside it, and how far a domain is */
 .dm { display: grid; gap: 22px; padding: 18px 16px 48px; }

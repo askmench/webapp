@@ -34,12 +34,12 @@ test('who read the last new intent is one link of the member\'s, whose kind is w
   assert.strictEqual(at.links.length, 0);
 });
 
-test('several spaces are a link each, and an intent that goes no further than them is said by one more', async () => {
+test('several spaces are a link each, whether the intent is kept to them or public for them, and one that goes no further than them is said by one more', async () => {
   const at = ledger([], { spaces: { canada: 12, usa: 13 } }), said = [];
-  for (const to of ['@Canada @USA', '@Canada @USA !', '@USA !', '@USA', '+@Canada', '@Canada @canada', 'me']) { await at.choose(site, me, to); said.push([await at.who(me), at.links.length]); }
-  assert.deepStrictEqual(said, [['@canada @usa', 2], ['@canada @usa !', 3], ['@usa !', 2], ['@usa', 1], ['+@canada', 1], ['@canada', 1], ['me', 1]]);
+  for (const to of ['@Canada @USA', '@Canada @USA !', '@USA !', '@USA', '+@Canada', '+@Canada +@USA', '+@USA +@usa', '@Canada @canada', 'me']) { await at.choose(site, me, to); said.push([await at.who(me), at.links.length]); }
+  assert.deepStrictEqual(said, [['@canada @usa', 2], ['@canada @usa !', 3], ['@usa !', 2], ['@usa', 1], ['+@canada', 1], ['+@canada +@usa', 2], ['+@usa', 1], ['@canada', 1], ['me', 1]]);
   const before = at.wrote.length; await at.choose(site, me, 'me'); assert.strictEqual(at.wrote.length, before);
-  await assert.rejects(at.choose(site, me, '@Canada @NotMine'), Say); await assert.rejects(at.choose(site, me, '!'), Say); await assert.rejects(at.choose(site, me, '+@Canada @USA'), Say);
+  await assert.rejects(at.choose(site, me, '@Canada @NotMine'), Say); await assert.rejects(at.choose(site, me, '!'), Say); for (const mixed of ['+@Canada @USA', '@Canada +@USA', '+@Canada +@NotMine', '+@Canada !']) await assert.rejects(at.choose(site, me, mixed), Say, mixed);
   assert.strictEqual(await at.who(me), 'me', 'what is refused leaves what was chosen');
 });
 

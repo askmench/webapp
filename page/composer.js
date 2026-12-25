@@ -9,7 +9,7 @@
   /* Who can read an intent is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the intent
      it answers, and the last choice follows its member to every device).
        Public               no limit on the intent: everyone reads it. What a new intent is
-       Public, for a space   @Space on a line of its own: everyone reads it, and it is the space's
+       Public, for a space   @Space on a line of its own, one or more of them: everyone reads it, and it is theirs
        Just me              ;@ and the writer's own handle, which limits the intent to its author
        spaces, one or more   ;@ and the space's handle, a line each: the intent is theirs, and is read by whoever opens one of
                             them, by the people of the spaces under them, and on a site's space by everyone who signed up there
@@ -26,8 +26,8 @@
   const lineIs = (text, line) => String(text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase());
   const markOfLine = line => (/^\S+/.exec(line) || [''])[0];      // (a limit may carry a value after its name)
   const onlyLine = () => '@' + H('OnlyThisTeam');
-  // what a choice of the menu writes in the intent, a line each: 'me'; '+@Space', public, for it; '@Space', or several with a blank between, and ' !' where it goes no further than them
-  const whoLinesOf = to => to === 'me' ? [privLine()] : to[0] === '+' ? [to.slice(1)] : to[0] === '@' ? to.split(' ').map(x => x === '!' ? onlyLine() : ';' + x) : [];
+  // what a choice of the menu writes in the intent, a line each: 'me'; '+@Space', public, for it; '@Space', kept to it; several of one kind with a blank between; and ' !' where it goes no further than the ones it is kept to
+  const whoLinesOf = to => to === 'me' ? [privLine()] : to[0] === '+' ? to.split(' ').map(x => x.slice(1)) : to[0] === '@' ? to.split(' ').map(x => x === '!' ? onlyLine() : ';' + x) : [];
   // the lines the first words will carry (whoDue): for a new intent what its writer chose last, for a reply the readers of the intent it answers
   const whoLines = () => draft.edit ? [] : draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : []) : draft.who ? whoLinesOf(draft.who) : [];
   // who reads the intent as its words now stand: { mine, ps: [the member's spaces it is kept to], only: no further than those, pub: [their spaces it is public for], others: [limits typed by hand, or the ones of the intent a reply answers] }
@@ -37,6 +37,7 @@
     const me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), list = mySpaces.list || [], ps = list.filter(w => limitIn(t, ';@' + w.handle)), own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
     return { mine, ps, only: ps.length > 0 && (limitIn(t, onlyLine()) || (!!draft.reply && !!draft.keep && draft.keep.stop === onlyLine())), pub: list.filter(w => lineIs(t, '@' + w.handle)), others: seen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
   }
+  const whoPub = w => w.others.length || w.ps.length || w.mine ? [] : w.pub;      // the spaces it is for, while everyone can read it
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
   const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
   const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
@@ -79,7 +80,7 @@
        a space they have left is not applied, and is forgotten */
   const whoKept = () => { if (!ME) return '';
     try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
-    return /^(me|\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80})*( !)?)$/.test(ME.writes || '') ? ME.writes : ''; };
+    return /^(me|\+@[A-Za-z0-9_]{1,80}( \+@[A-Za-z0-9_]{1,80})*|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80})*( !)?)$/.test(ME.writes || '') ? ME.writes : ''; };
   const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/new', { who: v }).catch(() => {}); };
   const whoFresh = () => !draft.edit && !draft.reply;
   function whoDue() {
@@ -111,7 +112,7 @@
   }
   // A reply to a limited intent is made public only once its writer has said so: true when they have
   const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheIntentItAnswersCanBeReadByOnlyEveryoneWil6rtu', "The {intent} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names))));
-  // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), a space the intent is public for ('+@Handle'), or 'keep', the
+  // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), spaces a public intent is for ('+@Handle +@Other'), or 'keep', the
   // readers of the intent a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
   async function whoPick(to, stay) {
     const ta = $('ta'); if (!ta) return;
@@ -137,13 +138,13 @@
     aiSync();                                                // what the buttons of the bar say follows, as after any change of the words
   }
   document.addEventListener('input', e => { if (e.target.id === 'ta') { whoDue(); lockSync(e.target.value); } });
-  // the spaces chosen, as a word whoPick takes: with one more or one less, and kept to those spaces alone or not
-  const whoSaid = (hs, only) => hs.length ? hs.map(h => '@' + h).join(' ') + (only ? ' !' : '') : 'me';      // (the last one taken out leaves the intent its writer's, never open to everyone)
+  // the spaces chosen, as a word whoPick takes: with one more or one less, and kept to those spaces alone or not; `pub`: the ones a public intent is for
+  const whoSaid = (hs, only, pub) => hs.length ? hs.map(h => (pub ? '+@' : '@') + h).join(' ') + (only ? ' !' : '') : pub ? 'public' : 'me';      // (the last one taken out of the ones it is kept to leaves the intent its writer's, never open to everyone)
   document.addEventListener('click', e => {
     const add = e.target.closest && e.target.closest('#wdrop [data-whoadd]'), only = e.target.closest && e.target.closest('[data-whoonly]'), ta = $('ta'); if ((!add && !only) || !ta) return;
-    e.preventDefault(); const w = whoOf(ta.value), hs = w.ps.map(x => x.handle), h = add && add.dataset.whoadd;
-    if (only) return whoPick(whoSaid(hs, !w.only), true);
-    whoPick(whoSaid(hs.some(x => x.toLowerCase() === h.toLowerCase()) ? hs.filter(x => x.toLowerCase() !== h.toLowerCase()) : [...hs, h], w.only), true); });
+    e.preventDefault(); const w = whoOf(ta.value); if (only) return whoPick(whoSaid(w.ps.map(x => x.handle), !w.only), true);
+    const pub = add.dataset.whoadd[0] === '+', h = add.dataset.whoadd.replace('+', ''), hs = (pub ? whoPub(w) : w.ps).map(x => x.handle), rest = hs.filter(x => x.toLowerCase() !== h.toLowerCase());
+    whoPick(whoSaid(rest.length < hs.length ? rest : [...hs, h], w.only && !pub, pub), true); });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is an intent that names the intent it answers
   function composeForm() {
     // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New
