@@ -3,6 +3,7 @@
 'use strict';
 const pub = require('../publish');
 
+const SHOWS = require('../numbers')({ pool: 'PeopleWeighedToFollow', page: 'PeopleToFollowOnAPage', most: 'PeopleToFollowInAll' });
 module.exports = ({ T, ai, followTypes, members, q, social }) => {
   // Who to follow. The AI apps come first, in the ledger's order, since following one is how a member connects it. After
   // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
@@ -12,14 +13,14 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
   //     so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
   //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
   async function tofollow(site, me, at) {
-    const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity, POOL = 600, PAGE = 50, MOST = 250;
+    const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity;
     const followed = new Set(mine ? (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND entity_out = $2 AND intent_in IS NULL AND intent_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.entity_in)) : []);
     // followers are counted as a profile counts them: every kind of follow link that points at the entity
     const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
     if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS intents FROM mench.entities u
       WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.entity_in = ANY($2::bigint[]) AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL)
-      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, await members(), kinds]) };
+      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${SHOWS.pool}`, [pub.INCLUDE, await members(), kinds]) };
     const pool = tofollowMemo.rows, near = mine ? await closeTo(mine) : new Map();
     // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
     const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
@@ -35,8 +36,8 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
     for (const x of people) if (photo(x.cover)) x.rate = x.rate * 3 + 1;
     const lean = ({ id, rate, round, lot, ...x }) => x;
     if (at !== undefined) {                                  // the page: best first, in pages
-      const skip = Math.max(0, Math.min(MOST, Number(at) || 0)), all = [...bots, ...people.sort((a, b) => b.rate - a.rate || a.id - b.id)].slice(0, MOST);
-      return { entities: all.slice(skip, skip + PAGE).map(lean), more: skip + PAGE < all.length, total: all.length, signed: !!me };
+      const skip = Math.max(0, Math.min(SHOWS.most, Number(at) || 0)), all = [...bots, ...people.sort((a, b) => b.rate - a.rate || a.id - b.id)].slice(0, SHOWS.most);
+      return { entities: all.slice(skip, skip + SHOWS.page).map(lean), more: skip + SHOWS.page < all.length, total: all.length, signed: !!me };
     }
     // the list in the menu: by lot, the better rated the more likely (Efraimidis and Spirakis: the largest of u^(1/w))
     for (const x of people) x.lot = Math.pow(Math.random(), 1 / (0.08 + x.rate * x.rate));

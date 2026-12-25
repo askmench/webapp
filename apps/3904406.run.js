@@ -9,10 +9,10 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
 const Sx = require('../say');
 const { may, refused } = require('../rights');
 
-module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
+const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
+module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
-  const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop says why: `skill` (an instruction the site works by, about
@@ -74,7 +74,6 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   // a space they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
   // which. A limit of another kind is not followed yet: the writer alone is written to.
   // (following an entity is no authority: any member can follow most entities)
-  const LOOP_EMAIL_MOST = 200;
   async function loopAudience(me, intent) {
     const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2::bigint[])`, [intent, LIMITS]);
     if (!named.length) return { ids: [me.id], names: [] };
@@ -108,7 +107,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn5kap', "You get this email because it was sent by the {loop} #{} of @{} on {}.", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its {members}", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")));
     const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
     let sent = 0, skipped = 0, failed = 0;
-    for (const id of who.ids.slice(0, LOOP_EMAIL_MOST)) {
+    for (const id of who.ids.slice(0, LOOPS.emails)) {
       if (id !== me.id && quietTo.has(id)) { skipped++; continue; }
       try { if (await writeTo(id, { kind: 'loops', one: 'i' + loop.intent, subject: n.subject, text: n.text, html: n.html, site })) skipped++; else sent++; }
       catch (e) { failed++; console.error('[loops] an email of #' + loop.hashtag + ' to member ' + id + ' was not sent: ' + quiet(e)); }
@@ -119,7 +118,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     if (!sent) out.undone.push(Sx('SayNoEmailWasSentNoneOfItsMembersKeepsAnAddress9mt9', "no email was sent: none of its {} {members} keeps an address with {notifications} on", who.ids.length));
     if (failed) out.undone.push(failed === 1 ? Sx('Say1EmailCouldNotBeSent3vp3', "1 email could not be sent") : Sx('SayEmailsCouldNotBeSent7wja', "{} emails could not be sent", failed));
     if (who.other) out.undone.push(Sx('SayItsLimitIsOfAKindAnEmailDoesNotFollowYetSoOn2j98', "its limit is of a kind an email does not follow yet, so only its writer was written to"));
-    if (who.ids.length > LOOP_EMAIL_MOST) out.undone.push(Sx('SayMembersBeyondTheFirstWereNotWrittenTo85qu', "{} {members} beyond the first {} were not written to", who.ids.length - LOOP_EMAIL_MOST, LOOP_EMAIL_MOST));
+    if (who.ids.length > LOOPS.emails) out.undone.push(Sx('SayMembersBeyondTheFirstWereNotWrittenTo85qu', "{} {members} beyond the first {} were not written to", who.ids.length - LOOPS.emails, LOOPS.emails));
     return out;
   }
   // The view of a run: written by who started it, naming the loop's writer and how the run stands → its number, or 0
@@ -151,7 +150,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     let marker = 0;
     // a new account's loops wait, as its own intents are held back for its first days
     if (!byHand && await isFresh(me)) {
-      run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", FRESH_DAYS);
+      run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", LOOPS.fresh);
       if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
     } else try {
       if (!byHand) marker = await write(loops.STARTED);
@@ -198,7 +197,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     // under way: its view says so now, and is replaced when the last connection has said how it ended, or after three hours
     const first = await write(o, marker); let closed = false;
     settle = async () => { if (closed) return; const now = told(); if (now.state === 'open') return; closed = true; await write(now, first); console.log(says(now)); if (done) done(); };
-    { const t = setTimeout(() => { for (const x of run.synced) if (x.started && !x.told && !ended.has(x.handle)) x.lost = true; settle().catch(() => {}); }, LOOP_WAIT); if (t.unref) t.unref(); }
+    { const t = setTimeout(() => { for (const x of run.synced) if (x.started && !x.told && !ended.has(x.handle)) x.lost = true; settle().catch(() => {}); }, LOOPS.wait); if (t.unref) t.unref(); }
     console.log(says(o));
     await settle();                                              // all of them may have ended while the view was being written
     return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
@@ -278,7 +277,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again. Which loops are owed a
   // run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the ledger, and the run
   // itself (loopRun).
-  const loopClockOf = require('./3904406.loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
+  const loopClockOf = require('./3904406.loopclock'), LOOP_OPEN = () => LOOPS.wait / 60000 + 10, loopKey = loopClockOf.keyOf;
   // how a run stands, by the entity its view names (apps/3904406.js, STATES): { of: a state → its entity, at: an entity → its state }
   const runStates = () => made('the states of a run', async () => { const got = await born.idsOf(q, Object.values(loops.STATES)), of = {}, at = new Map();
     for (const [state, h] of Object.entries(loops.STATES)) { const id = Number(got[h.toLowerCase()]) || 0; if (id) { of[state] = id; at.set(id, state); } } return { of, at }; });
@@ -349,7 +348,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     return list && entities.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY u.id`, [list, entities, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
   // the loops of a member that name each connection: { a connection's handle → [{ hashtag, cron, says, next, last }] }, for its card in Connectors
   async function loopsNaming(me) {
-    const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.intent));
+    const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOPS.most), paused = await loopPaused(list.map(l => l.intent));
     for (const loop of list) {
       const conns = await connsOf(await loopRefs(loop.intent)); if (!conns.length) continue;
       const [last] = type ? await q(`SELECT l.value, l.entity_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_out = $1 AND l.type = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
@@ -360,11 +359,10 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
   }
   // The views of a loop, newest first: each says when, who started that run, and what it came to (apps/3904406.js).
   // only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
-  const LOOP_PAGE = 30;
   // a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
   const loopRead = (r, states) => { const v = loops.read(r.value, states.at.get(Number(r.entity_out)));
-    return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOP_WAIT + 600000 ? { ...v, state: 'trouble', said: Sx('SayItWasCutShortAndNeverSaidHowItEnded0odf', "{}: it was cut short and never said how it ended", v.said) } : v; };
-  async function loopViews(intent, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
+    return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOPS.wait + 600000 ? { ...v, state: 'trouble', said: Sx('SayItWasCutShortAndNeverSaidHowItEnded0odf', "{}: it was cut short and never said how it ended", v.said) } : v; };
+  async function loopViews(intent, { limit = LOOPS.page, before = 0, only = '' } = {}) {
     const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) return { views: [], more: false };
     const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [intent, type, deep];      // a view that found something or met trouble says so: a blank one is neither
     if (before) args.push(before);
@@ -461,14 +459,14 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
     if (!line) return;
     if (!loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi385y', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes", u.handle, u.handle, u.handle));
-    if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} {loops}. Remove one first", LOOP_MOST));
+    if (!editing && (await loopLinks(me.id)).length >= LOOPS.most) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} {loops}. Remove one first", LOOPS.most));
   }
   // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
   // cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
   async function loopsStand() {
     const all = (await loopLinks()).filter(l => l.spec), intents = all.map(l => l.intent), minute = Math.floor(Date.now() / 60000);
     const [last, paused] = await Promise.all([loopLast(intents), loopPaused(intents).catch(() => new Map())]);
-    const open = all.filter(l => { const v = last.get(l.intent); return !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= LOOP_OPEN; });
+    const open = all.filter(l => { const v = last.get(l.intent); return !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= LOOP_OPEN(); });
     const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.intent))).catch(() => null) : new Set();
     // under way with nobody at it for two minutes and more: not held in the database, and not a run this server is still making
     const waiting = taken ? open.filter(l => !taken.has(loopKey(l.intent)) && !claims.has(loopKey(l.intent)) && !paused.has(l.intent) && minute - last.get(l.intent).num >= 2).map(l => l.hashtag) : [];

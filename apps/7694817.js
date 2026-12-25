@@ -42,7 +42,9 @@ const { NEXT, MENTION, VOID } = require('../ids');
 const N = Number, REPLIES = ANSWERS;
 const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
-const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, intents: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
+const MOST = require('../numbers')({ hour: 'DistilledAnHour', pieces: 'PiecesDistilled', piece: 'CharactersInAPiece', body: 'CharactersOfAllPieces', read: 'CharactersReadToDistill',
+  each: 'CharactersReadOfEachMessageToDistill', intents: 'MessagesReadToDistill', title: 'CharactersInTheTitleOfADistilledText',
+  paste: 'CharactersInAPastedText', list: 'DistilledTextsListed', address: 'CharactersInTheAddressOfADistilledPage' });
 
 /* ---------- what needs no ledger ---------- */
 // What the model is told and shown: { system, text }
@@ -90,7 +92,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const pressed = often(MOST.hour);                                 // the distillations a member asked for this hour
+  const pressed = often(() => MOST.hour);                                 // the distillations a member asked for this hour
   const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND type = ANY($2::bigint[])`, [ids, LIMITS])).map(r => N(r.intent_in)) : []);
 
   // What is to be read: { from, title, text, chars, cut, intents, limited, intent, url }. Only what its member may read is in it.

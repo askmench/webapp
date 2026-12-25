@@ -94,7 +94,7 @@ const addTo = (bag, cur, v) => { if (!cur || !v) return; bag[cur] = money((bag[c
 
 // What one payroll pays one person, in parts: the hours of tasks with no fixed payout and what they paid, the tasks with a fixed
 // payout, the reimbursements, the adjustments and the rent, each in the currencies it is in; and what it comes to
-const PER_PAGE = 5;
+const PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage' });
 function breakdown(s) {
   const add = (bag, c, v) => { if (!c || !v) return; bag[c] = Math.round(((bag[c] || 0) + v) * 100) / 100; };
   const out = { hours: s.hours || 0, unpriced: s.unpriced || 0, hourly: {}, fixed: { count: 0, paid: {} }, reimbursed: { count: 0, paid: {} }, adjusted: { count: 0, paid: {} }, rent: s.rent || 0, net: s.net || {} };
@@ -345,8 +345,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const want = String(query.space || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
     const p = await spacesApp.one(me, pick.handle), saved = await settingsOf(k, p), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
     const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
-    const periods = await periodsOf(k, p), zone = await zoneOf(p), today = zones.dayIn(zone, now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
-    const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE) : [];
+    const periods = await periodsOf(k, p), zone = await zoneOf(p), today = zones.dayIn(zone, now()), pages = Math.max(1, Math.ceil(periods.length / PAGES.periods));
+    const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PAGES.periods, at * PAGES.periods + PAGES.periods) : [];
     const lines = await Promise.all(shown.map(async x => {
       const c = await compute(me, k, p, [person], x, sets), s = c.sheet[0] || { tasks: [], expenses: [], adjustments: [], net: {}, earned: {} };
       return { start: x.start, end: x.end, pay: x.pay, hashtag: x.hashtag, current: x.start <= today && today <= x.end, paid: !!x.pay && x.pay <= today,
@@ -359,7 +359,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     for (const x of rbs) { const d = zones.dayIn(zone, Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
     return { ok: true, view: 'mine', spaces: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
       space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
-      person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PER_PAGE, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
+      person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PAGES.periods, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
   }
   // the reimbursement form's data, and a reimbursement added (Reimbursements, apps/7687070.reimburse.js)
   const reimburseForm = (me, query) => rb.form(me, query);
@@ -519,4 +519,4 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   return { page, history, reimburseForm, reimburse, act, loopRun, spaceView, staffIn, paying, count, forget, ids, Say };
 };
-Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, FREQS, breakdown, PER_PAGE });
+require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });

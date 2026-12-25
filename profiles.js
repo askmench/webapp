@@ -41,7 +41,7 @@ const KNOWN = new Set(Object.values(TYPE));
 const PLACED = [INCLUDE, PIN];                                 // the two links that place one entity under another
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
-const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
+const MAY = require('./numbers')({ options: 'OptionsInOneChoice' });                                              // the most options one choice offers, and the most fields one profile shows
 
 module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menu = null }) => {
   const { Say } = pub;
@@ -95,7 +95,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const marked = m => new Set(marks.filter(r => N(r.mark) === m).map(r => N(r.field)));
     const required = marked(REQUIRED), locked = marked(UNEDITABLE);
     const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
-    const most = Math.max(10, Math.min(MOST, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MOST));
+    const most = Math.max(10, Math.min(MAY.options, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MAY.options));
     const kept$ = new Set([...contact, ...kept].map(N)), called = await made('every name of the fields ' + fids.join(' '), () => entities.called(q, fids)), secret = f => kept$.has(f.id) || SECRETISH.test([f.name, f.handle, ...(called.get(f.id) || [])].join(' '));
     const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a field answered by checking apps
     const ready = [];
@@ -125,7 +125,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           EXISTS (SELECT 1 FROM mench.links s JOIN mench.links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
           ARRAY(SELECT a.id FROM mench.links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
         FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${ledgerOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
-        JOIN mench.entities x ON x.id = o.entity_out WHERE o.place <= ${MOST} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
+        JOIN mench.entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
         f.options = opts.filter(o => N(o.field) === f.id && (!o.power || me.admin) && !had.has(N(o.id)) && had.add(N(o.id)))
           .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
@@ -202,7 +202,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
     const toPms = [];                                          // what is changed of something a PMS keeps: sent there
     const menus = [];                                          // a left menu's apps checked or not: written once nothing is left to ask
-    for (const [key, got] of Object.entries(body.fields).slice(0, MOST)) {
+    for (const [key, got] of Object.entries(body.fields).slice(0, MAY.options)) {
       const f = fields.get(N(key));
       if (!f || f.locked || !got || typeof got !== 'object') continue;
       if (f.kind === 'menu') {

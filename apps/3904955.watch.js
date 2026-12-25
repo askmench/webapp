@@ -16,26 +16,28 @@
 'use strict';
 const Sx = require('../say');
 
-const MIN = 60000, SURE = 3 * MIN, AGAIN = 5 * MIN, WELL = 60 * MIN, MANY = 10, GROWN = 3, SILENT = 40 * MIN;
+const TELLS = require('../numbers')({ sure: ['MinutesBeforeAFailureIsTold', 60000], again: ['MinutesBeforeAFailureIsCheckedAgain', 60000], well: ['MinutesBeforeAllIsWell', 60000],
+  many: 'FailuresThatAreToldAgain', grown: 'TimesAsManyFailures', silent: ['QuietMinutesOfTestCases', 60000] });
+const MIN = 60000;
 
 // One look, held against the looks before it. failing: [{ handle, name, says }]. s: what is known, changed in place:
 //   { found: Map(handle → when it was first found failing, in a row), well: since when nothing fails, open: what was told, or null }
 // → { tell: 'fails' | 'grew' | 'well' | '', cases: the ones it is about, since, again: in how many milliseconds to look again (0: when it is due) }
 function judge(s, { at, failing }) {
-  const found = new Map(failing.map(c => [c.handle, s.found.get(c.handle) || at])), sure = failing.filter(c => at - found.get(c.handle) >= SURE), first = sure.length ? Math.min(...sure.map(c => found.get(c.handle))) : at;
+  const found = new Map(failing.map(c => [c.handle, s.found.get(c.handle) || at])), sure = failing.filter(c => at - found.get(c.handle) >= TELLS.sure), first = sure.length ? Math.min(...sure.map(c => found.get(c.handle))) : at;
   s.found = found; s.well = failing.length ? 0 : s.well || at;
-  const out = { tell: '', cases: sure, since: first, again: sure.length < failing.length ? AGAIN : 0 };
+  const out = { tell: '', cases: sure, since: first, again: sure.length < failing.length ? TELLS.again : 0 };
   if (!s.open) { if (sure.length) { s.open = { since: first, count: sure.length, grew: false }; out.tell = 'fails'; } return out; }
   out.since = s.open.since;
-  if (!s.open.grew && sure.length >= MANY && sure.length >= GROWN * s.open.count) { s.open.grew = true; out.tell = 'grew'; }
-  else if (s.well && at - s.well >= WELL) { out.tell = 'well'; out.until = s.well; s.open = null; }
+  if (!s.open.grew && sure.length >= TELLS.many && sure.length >= TELLS.grown * s.open.count) { s.open.grew = true; out.tell = 'grew'; }
+  else if (s.well && at - s.well >= TELLS.well) { out.tell = 'well'; out.until = s.well; s.open = null; }
   return out;
 }
 
 const span = ms => { const m = Math.max(1, Math.round(ms / MIN)); return m < 90 ? (m === 1 ? Sx('Say1Minute2x0t', "1 minute") : Sx('SayMinutes2lp1', "{} minutes", m)) : m < 2880 ? Sx('SayHours4y4x', "{} hours", Math.round(m / 6) / 10) : Sx('SayDays8xns', "{} days", Math.round(m / 144) / 10); };
 // The email, in the words of the cases themselves. link: the address of Test Cases
 function letter(what, { site, total = 0, cases = [], since, until, at, link }) {
-  const n = cases.length, shown = cases.slice(0, MANY), names = [...shown.map(c => '- ' + c.name + ': ' + c.says), ...(n > shown.length ? [Sx('SayAndMore9k2r', "and {} more", n - shown.length)] : [])];
+  const n = cases.length, shown = cases.slice(0, TELLS.many), names = [...shown.map(c => '- ' + c.name + ': ' + c.says), ...(n > shown.length ? [Sx('SayAndMore9k2r', "and {} more", n - shown.length)] : [])];
   const foot = ['', Sx('SayEveryTestCaseAndWhatEachFound2cyd', "Every {test case}, and what each found: {}", link), '', Sx('SayYouGetThisBecauseYouAdministerMuteTestCasesT0otq', "You get this because you administer {}. Mute {Test Cases} there to stop these emails.", site)];
   if (what === 'silent') return { subject: Sx('SayHasNotBeenAbleToCheckItselfFor5cyr', "{} has not been able to check itself for {}", site, span(at - since)), lines: [Sx('SayThatHappensWhenTheDatabaseOrTheServerIsTooBu8y2u', "That happens when the database or the server is too busy to answer anybody, so its pages are likely slow or not answered at all."), '', Sx('SayOneMoreEmailComesWhenItCanCheckItselfAgain3tpd', "One more email comes when it can check itself again."), ...foot] };
   if (what === 'back') return { subject: Sx('SayCanCheckItselfAgain4f6r', "{} can check itself again", site), lines: [Sx('SayAllTestCasesPassItCouldNotCheckItselfFor3nf7', "All {} {test cases} pass. It could not check itself for {}.", total, span(at - since)), ...foot] };
@@ -71,7 +73,7 @@ module.exports = ({ now = Date.now, read, keep, ready, soon = () => {}, site = '
     return j;
   }
   // Once a minute, with nothing asked of the database: has nobody been able to look for too long?
-  async function silence() { const t = now(); if (silent || s.open || t - looked < SILENT) return false; silent = looked; return send('silent', { since: looked }); }
+  async function silence() { const t = now(); if (silent || s.open || t - looked < TELLS.silent) return false; silent = looked; return send('silent', { since: looked }); }
   return { after, silence, open: () => (s.open ? { ...s.open } : null), state: s };
 };
-Object.assign(module.exports, { judge, letter, SURE, AGAIN, WELL, SILENT });
+require('../numbers').live(module.exports, { judge, letter, get SURE() { return TELLS.sure; }, get AGAIN() { return TELLS.again; }, get WELL() { return TELLS.well; }, get SILENT() { return TELLS.silent; } });

@@ -27,7 +27,9 @@ const { NEXT } = require('./ids');
 const N = Number;
 // Characters: of a whole conversation, of one intent, of each intent it leads to, and of an intent told in short; how many intents back
 // are read at all; how many pictures and videos are shown again, the nearest first; and how far up the links are followed
-const MOST = { all: 60000, intent: 8000, idea: 2000, short: 320, intents: 40, files: 8, videos: 1, up: 400 };
+const MOST = require('./numbers')({ all: 'CharactersToldOfAConversation', intent: 'CharactersToldOfEachMessage', idea: 'CharactersToldOfAnIntentInsideAMessage',
+  short: 'CharactersToldOfAMessageInShort', intents: 'MessagesToldOfAConversation', files: 'PicturesShownOfAConversation',
+  videos: 'VideosShownOfAConversation', up: 'MessagesReadBack' });
 
 /* The intents above $1, the nearest first: { id, how }. how: 'answers', the intent below it is a reply to it; 'holds', the intent
    below it is an idea or a step of it (written by the same hand, and answering nothing the whole does not answer). */

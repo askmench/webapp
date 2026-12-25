@@ -25,7 +25,7 @@ const { INCLUDE, ENTITY, ACTIVE, HUMANS, EMAIL, PHONE, INTENT } = require('./ids
 const N = Number;
 const LIST = 'EntityKinds', HAND = 'by hand', OWN = 'own';
 const PEOPLE = [ACTIVE, HUMANS, EMAIL, PHONE];                      // who stands under one of these is a person: @ActiveMembers, @ActiveHumans, and whoever has an email address or a phone number
-const MOST = { names: 60, name: 120, about: 240, found: 6, hour: 150 };
+const MOST = require('./numbers')({ hour: 'EntitiesFromAIAnHour', names: 'NamesLookedUpAtOnce', name: 'CharactersInANameLookedUp', about: 'CharactersAboutANewEntity' });
 
 // what two names of one thing share. A name written in other letters than a to z is compared as it is written
 const same = name => key(name) || String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -39,7 +39,7 @@ function waysOf({ name, maker = '' }) {
 /* q: a read. quiet(alias, me): in SQL, what a search keeps out. imported(handle): did a connection bring it in? parts(ids): which of these are
    parts of the site. files(ids): which are photos, videos and files. freeHandle(run, name): a handle nobody has */
 module.exports = ({ q, quiet = () => '', imported = () => false, parts = async () => new Set(), files = async () => new Set(), freeHandle }) => {
-  const recent = require('./often')(MOST.hour);
+  const recent = require('./often')(() => MOST.hour);
   // What an entity may be, as the ledger lists it: [{ id, born, handle, name, cover, about, hand, own }]
   const kinds = () => made('the kinds of entity', async () => {
     const top = (await entities.named(q, [LIST]))[LIST.toLowerCase()];

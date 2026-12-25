@@ -24,11 +24,12 @@ const Sx = require('../say');                                 // what the server
 const { INCLUDE, VOID } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
-const MONTHS = 6, MOST = { amount: 10000000, landlord: 4000 };
+const SHOWS = require('../numbers')({ months: 'MonthsOfRentShown' });
+const MOST = require('../numbers')({ amount: 'LargestRent', landlord: 'CharactersAboutALandlord' });
 
 const cents = v => Math.round(v * 100) / 100;
 // The months up to the one this day is in: ['2026-07', … '2026-12']
-const monthsTo = (day, n = MONTHS) => { const [y, m] = String(day).split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)); };
+const monthsTo = (day, n = SHOWS.months) => { const [y, m] = String(day).split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)); };
 // What each month came to. `unpaid`: stays the PMS has no payout for yet; `other`: stays in another currency than the listing's. Neither is in the income
 function earned(months, stays, { rent = 0, hydro = 0, cur = '' } = {}) {
   return months.map(month => {
@@ -56,7 +57,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     signedIn(me);
     const at = await ids(); if (!at) return { ok: true, ready: false };
     const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10), months = monthsTo(today);
-    const all = await read(me, at, { from: months[0] + '-01', to: months[MONTHS - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
+    const all = await read(me, at, { from: months[0] + '-01', to: months[SHOWS.months - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
     const { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
     const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur };

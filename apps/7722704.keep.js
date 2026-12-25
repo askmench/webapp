@@ -7,7 +7,8 @@
    The intent: the words selected, or the page's title and what it says of itself; the page's address on a line of its own, as where it is from; its
    writer, whom it is about until they name another entity; and a line that keeps it to them until they choose otherwise in the writing window.
    No sign in what a page says references anything. */
-const MOST = { words: 8000, title: 160, description: 400, address: 600, titled: 600 }, WJ = '\u2060';      // characters; `titled`: a selection longer than this stands under the page's title
+const MOST = require('../numbers')({ words: 'CharactersKeptOfASelection', title: 'CharactersInTheTitleOfAKeptPage', description: 'CharactersInTheDescriptionOfAKeptPage',
+  address: 'CharactersInAKeptAddress', titled: 'SelectionsThatGetATitle' }), WJ = '\u2060';      // characters; `titled`: a selection longer than this stands under the page's title
 const clean = t => String(t === null || t === undefined ? '' : t).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000|\u2060/g, '').replace(/\r\n?/g, '\n');
 const inert = t => clean(t).replace(/([@#;:=+!?|~^*_.,-])(?=[@#])/g, '$1' + WJ).replace(/([@#])(?=\S)/g, '$1' + WJ);
 // a web address as a line of an intent: http or https, without what follows a #, without a name and a password, and with no sign an intent would read

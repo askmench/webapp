@@ -31,7 +31,7 @@ const asked = () => Sx('SayAskedThroughAConnectionOfTheirOwn8xnd', "asked, throu
 const STATE = { waiting: 1, answered: 2, asks: 5 };
 const BORN = { asked: 'a2aasked', app: 'a2aagent' };
 // how many agents one intent asks, how long a task may be waited for, how long a title is, and how soon a new task is looked at again
-const MOST = { each: 3, day: 24 * 3600000, title: 110, steps: [1000, 2000, 3000, 5000, 8000, 13000, 20000, 30000] };
+const MOST = Object.assign(require('../numbers')({ each: 'AgentsOneIntentAsks', day: ['HoursAnAgentMayWork', 3600000], title: 'CharactersInTheTitleOfAnAnswerOfAnAgent' }), { steps: [1000, 2000, 3000, 5000, 8000, 13000, 20000, 30000] });
 const { INCLUDE, REPLY, MENTION, GRANT, VOID } = require('../ids');
 const N = Number;
 const plainName = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);

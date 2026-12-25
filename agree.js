@@ -24,7 +24,7 @@ const Sx = require('./say');                                   // what the serve
 const skill = require('./skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
 
 const { REPLY, NEXT } = require('./ids');
-const N = Number, BORN = 'LinedUp', MOST = { answers: 60, ideas: 600, things: 30, asked: 240 };
+const N = Number, BORN = 'LinedUp', MOST = require('./numbers')({ answers: 'AnswersSideBySide', ideas: 'IdeasSideBySide', things: 'ThingsSideBySide', asked: 'IdeasComparedByAModel' });
 
 /* ---------- what needs no ledger ---------- */
 /* The things several answers name, as the table of a ranking holds them. `answers`: [{ ranked, named: [{ id, name, … }] }], in their order. Back comes

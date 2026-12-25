@@ -24,7 +24,8 @@ const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
 
 const { VOID, ENTITY, INCLUDES_ANY: KEPT } = require('../ids');
-const N = Number, IN = spaces.IN, MOST = 60;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
+const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
+const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
@@ -216,7 +217,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     signIn(me);
     const at = await ids(), what = String(body.do || '');
     if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
-    if (!made(me.id, 1200)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!made(me.id, MAY.changes)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}")); return t; };
     const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", t.name)); return t; };
@@ -228,7 +229,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
 
     // A space made on the spot: all it needs is a name. Whoever makes it is its first administrator
     if (what === 'new') {
-      const name = oneLine(body.name, MOST), want = bare(body.handle);
+      const name = oneLine(body.name, MAY.name), want = bare(body.handle);
       if (name.length < 2) throw new Say(Sx('SayGiveTheSpaceAName', "Give the {space} a name"));
       if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "{A handle} is letters and digits, with at least one letter"));
       const mine = await sorted(me), out = await write(async run => {
@@ -296,7 +297,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where
     // whoever makes it runs that one
     if (what === 'duplicate') {
-      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await q(`SELECT name, cover, bio FROM mench.entities WHERE id = $1`, [t.id]), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MOST - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
+      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await q(`SELECT name, cover, bio FROM mench.entities WHERE id = $1`, [t.id]), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MAY.name - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
       const folk = [...t.people].filter(([id]) => id !== me.id);
       if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { entity_in: out.id, entity_out: id, value: role }); });
       return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, chains: out.chains + folk.length });

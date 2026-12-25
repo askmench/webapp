@@ -16,9 +16,10 @@
 //             answer of its weight usually writes, at the model's own prices (estimate, costOf)
 'use strict';
 const N = Number;
-const SHARE = { light: 0.6, standard: 0.85, heavy: 0.97 };    // how near the best score a model must be, for an intent of each weight
-const WRITES = { light: 400, standard: 900, heavy: 1800 };    // the output tokens an answer of each weight is taken to write
-const RULES = 1100, EACH_FILE = 1000;                         // the tokens the protocol's rules take before any question, and a picture
+const SHARE = require('../numbers')({ light: ['PercentOfTheBestForALightIntent', 0.01], standard: ['PercentOfTheBestForAUsualIntent', 0.01],
+  heavy: ['PercentOfTheBestForAHeavyIntent', 0.01] });    // how near the best score a model must be, for an intent of each weight
+const WRITES = require('../numbers')({ light: 'TokensALightAnswerWrites', standard: 'TokensAUsualAnswerWrites', heavy: 'TokensAHeavyAnswerWrites' });    // the output tokens an answer of each weight is taken to write
+const TAKES = require('../numbers')({ rules: 'TokensTheRulesTake', file: 'TokensAPictureTakes' });                         // the tokens the protocol's rules take before any question, and a picture
 
 // What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (harness.js:
 // @MakePicture, @MakeVideo, @WebSearch), handed here as `asks`, and no word is read. `videos`: how many the intent shows,
@@ -47,7 +48,7 @@ function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, threa
 }
 
 // The tokens one answer is taken to use: the rules, the question by its length (four characters a token), what it shows, and what an answer of its weight writes.
-const estimate = (weight, chars, files = 0) => ({ input: RULES + Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * EACH_FILE, output: WRITES[weight] || WRITES.standard });
+const estimate = (weight, chars, files = 0) => ({ input: TAKES.rules + Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * TAKES.file, output: WRITES[weight] || WRITES.standard });
 // What a model reads of it in its own tokens. Its maker may count more tokens in the same text than one for every four characters: `per`, how many characters one of its tokens is (@CharactersPerToken on the ledger).
 const reads = (price, est) => Math.ceil(est.input * 4 / (N((price || {}).per) || 4));
 // What that costs at a model's prices (dollars a million tokens): null where it has none.

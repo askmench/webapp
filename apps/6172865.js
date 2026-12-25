@@ -32,8 +32,9 @@ const Sx = require('../say');                                  // what a turn th
 // hidden types of link it writes, and its three buttons. A job is found by the key it was added with (server.js)
 const APP = 'BackgroundView', NAMES = [APP, 'BackgroundJobs', 'JobRun', 'JobPaused', 'RunJobNow', 'PauseJob', 'ResumeJob'];
 const CLAIM = 'mench-job-';
+const PACES = require('../numbers')({ long: ['MinutesBeforeAJobIsStuck', 60000] });
 // the shortest and the longest a job waits for its turn, whatever the ledger says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
-const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000, LONG = 1800000;
+const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000;
 
 const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 const span = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';
@@ -148,7 +149,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
   // and it was not looked at), running, or ok.
   function stand(j) {
     const t = now();
-    if (j.busy && t - j.since > Math.max(LONG, (j.every || 0) * 2)) return 'stuck';
+    if (j.busy && t - j.since > Math.max(PACES.long, (j.every || 0) * 2)) return 'stuck';
     if (j.row >= 3) return 'failing';
     if (j.run && !j.once && !j.timer) return 'waiting';
     if (j.every > 0 && j.run && t - (j.turned || j.firstAt || j.begun) > j.every * 2 + 60000) return 'late';

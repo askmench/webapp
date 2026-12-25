@@ -43,7 +43,9 @@ const came = (as, values) => skill.line('SayWhatAnActionCameTo', as, values), pr
 const { INCLUDE } = require('./ids');
 const LIST = 'pmsactions', N = Number;
 const STATE = { waiting: 1, done: 2, refused: 3, declined: 4 };
-const MOST = { rounds: 6, each: 6, found: 30000, kept: 150000, proposals: 6, shown: 80, line: 24, open: 12, opened: 3 };      // how far one answer may go before it has to answer
+const MOST = require('./numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
+  proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
+  opened: 'ConnectionsOpenedInAnAnswer' });      // how far one answer may go before it has to answer
 
 // The JSON object a model's reply holds, or null: with or without a fence around it.
 function objectIn(raw) {

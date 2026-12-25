@@ -124,7 +124,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
-- `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(30); if (!intents(me.id)) throw …`
+- `numbers.js` every number the site decides by (how often, how many, how long, how large), read from the ledger: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. See "Adding a number that decides".
+- `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …`
 - `shape.js` how long a tree of intents is to walk.
 - `lang.js` which language a text is written in, worked out offline.
 - `answers.js` the answers to an intent that asks several things at once.
@@ -331,6 +332,20 @@ once and kept (`memory.js`): `made('what it is', async () => …)` keeps what th
 makes it again when a chain changes one of the entities or lists it read. Never keep an intent, a link with an intent in it, a count
 of either, or who may read what: those are asked of the database each time (`q`). While one page is put together, the same
 question is asked of the database once.
+
+### Adding a number that decides
+
+How many, how often, how long, how large, after how many days: a number a person could want otherwise is an entity on the ledger, in one of the lists under
+`@NumbersThatDecide`, and never typed where it decides (`numbers.test.js` fails where one is).
+
+1. Lay it in `tray.js`: `{ handle: 'IntentsAnHour', name: '{Intents} an Hour', cover, under: [['MemberLimits', 40, '30']], bio }`. How much it is, is the value of the
+   link that places it in its list, as a person says it: minutes, MB, percent. Its name says what it is a number of. Add it to `numbers.test.json` too: a test has no ledger.
+2. Read it where it decides: `const MAY = require('./numbers')({ intents: 'IntentsAnHour', wait: ['MinutesAnAnswerMayTake', 60000] })`, then `MAY.intents`. The second of a
+   pair is what the number is taken times (minutes to milliseconds). Never as a file is loaded: the ledger is not read yet, and the number may change. Where a function
+   takes it once, hand over what reads it: `often(() => MAY.intents)`.
+3. A sentence that says the number is given it: `Sx('', "At most {} {intents} an hour", MAY.intents)`.
+
+What stays in the code is what is no decision: a type's id, a day in milliseconds, what another service or a standard fixes, how the program goes about its own work.
 
 ### Adding a screen (an app)
 

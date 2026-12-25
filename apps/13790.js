@@ -4,6 +4,7 @@
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 const ID = require('../ids');
 
+const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
 module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named, privateFields, q, tasks,
   typesNow }) => {
   // The sheet of an intent (the old platform's "sheet" and "list" apps). Down the side: the members the intent's limits name, or
@@ -44,7 +45,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
       && (!anyU.length || anyU.some(g => isIn(g, m))) && (!allU.length || allU.every(g => isIn(g, m)))
       && !notAnyU.some(g => isIn(g, m)) && (!notAllU.length || !notAllU.every(g => isIn(g, m)));
     const chosen = [...latest.keys()].filter(passes).sort((a, b) => latest.get(b) - latest.get(a));       // the latest to arrive comes first
-    const CAP = 1000, capped = chosen.length > CAP, ask = chosen.slice(0, CAP);
+    const capped = chosen.length > SHOWS.rows, ask = chosen.slice(0, SHOWS.rows);
     const people = new Map((ask.length ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)`, [ask]) : []).map(u => [N(u.id), u]));
     const members = ask.filter(m => people.has(m));
 
@@ -74,7 +75,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     // author's own, or one given inside a sequence of the author's own (as when an application reuses someone else's question).
     const ownIntent = id => N(colIntents.get(id).creator) === me.id;
     if (!admin) { hidden.entities = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
-    const WIDE = 150; if (cols.length > WIDE) { hidden.more = cols.length - WIDE; cols = cols.slice(0, WIDE); }
+     if (cols.length > SHOWS.columns) { hidden.more = cols.length - SHOWS.columns; cols = cols.slice(0, SHOWS.columns); }
     const entityCols = cols.filter(c => c[0] === 'u').map(c => c[1]), intentCols = cols.filter(c => c[0] === 'p').map(c => c[1]);
     const adders = under(T.adds), sums = new Set(entityCols.length && adders.length ? (await q(`SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($1) AND entity_out = ANY($2) AND intent_in IS NULL AND intent_out IS NULL AND type = $3`, [adders, entityCols, pub.INCLUDE])).map(r => N(r.entity_out)) : []);
 

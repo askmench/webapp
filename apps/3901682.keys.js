@@ -8,6 +8,7 @@ const applayer = require('../applayer'), born = require('../born'), ledgerOrder 
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
+const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
 module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
@@ -20,7 +21,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   // A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
   // holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
   // to, by which the ledger tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
-  const KEY_MAX = 10, API_LIMIT = { open: 30, key: 120 };     // keys a member may hold; requests a minute without a key (for each address) and with one
+  const API_LIMIT = { open: 30, key: 120 };     // keys a member may hold; requests a minute without a key (for each address) and with one
   const keyMemo = new Map(), apiSeen = new Map();
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
@@ -48,7 +49,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
       const back = v && v.a ? oauth.parseBack(v.r) : null;
       if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
     }
-    return { ok: true, keys: out, most: KEY_MAX, admin: !!me.admin, ready: !!field };
+    return { ok: true, keys: out, most: MAY.keys, admin: !!me.admin, ready: !!field };
   }
   // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
   async function keyMake(site, me, body, via) {
@@ -59,7 +60,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this {ledger} yet"));
     const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
     if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
-    if (!via && held >= KEY_MAX) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", KEY_MAX));
+    if (!via && held >= MAY.keys) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", MAY.keys));
     const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`,
       [site.id, me.id, pub.INCLUDE, field, me.id, siteKey.blind(k, field, d), JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) })]);
@@ -168,8 +169,8 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
       if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is {a connection} {an agent} signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
       me = keyMember(usr, k);
     }
-    const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);      // a question this server asks itself for Test Cases is nobody's
-    if (wait) { req.resume(); return send(429, { error: me ? Sx('SayThatIsRequestsInAMinuteTheMostAKeyMakesTryAg69qk', "That is {} requests in a minute, the most a key makes. Try again in {} seconds", API_LIMIT.key, wait) : Sx('SayThatIsRequestsInAMinuteTheMostAnAddressWitho9wzf', "That is {} requests in a minute, the most an address without a key makes. Try again in {} seconds", API_LIMIT.open, wait) }, { 'retry-after': String(wait) }); }
+    const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, MAY.key) : apiMay('open ' + from, MAY.open);      // a question this server asks itself for Test Cases is nobody's
+    if (wait) { req.resume(); return send(429, { error: me ? Sx('SayThatIsRequestsInAMinuteTheMostAKeyMakesTryAg69qk', "That is {} requests in a minute, the most a key makes. Try again in {} seconds", MAY.key, wait) : Sx('SayThatIsRequestsInAMinuteTheMostAnAddressWitho9wzf', "That is {} requests in a minute, the most an address without a key makes. Try again in {} seconds", MAY.open, wait) }, { 'retry-after': String(wait) }); }
     const found = apiv1.find(req.method, u.pathname.slice(apiv1.BASE.length));
     if (!found) { req.resume(); return send(404, { error: Sx('SayThereIsNoSuchAddressEveryEndpointIsListedAtA3jwn', "There is no such address. Every endpoint is listed at {} and explained at {}/api.md", '' + where + apiv1.BASE, where) }); }
     if (found.allow) { req.resume(); return send(405, { error: Sx('SayThisAddressTakesNot0ev0', "This address takes {}, not {}", found.allow.join(' or '), req.method) }, { allow: found.allow.join(', ') }); }
@@ -205,5 +206,5 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
       endpoints: apiv1.listing(d.where, n, d.examples), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
       scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...entity(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => entity(h)) };
   }
-  return { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };
+  return { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };
 };

@@ -5,10 +5,11 @@ const often = require('../often');
 const answersOf = require('../answers');
 const Sx = require('../say');
 
+const HOUR = require('../numbers')({ exports: 'ExportsAnHour' });
 module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, lookup, named, privateFields, q, tidyContact }) => {
   // A member's own data: everything they wrote and every link they made or that names them, written out as it is read so
   // that a long history does not have to be held in memory. JSON holds all of it; Markdown, the intents.
-  const exported = often(6);
+  const exported = often(() => HOUR.exports);
   async function exportData(res, site, me, kind) {
     if (!exported(me.id)) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: Sx('SayThatIsALotOfDownloadsInOneHourTryAgainALittl7afv', "That is a lot of downloads in one hour. Try again a little later") })); }
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.entities WHERE id = $1`, [me.id]);

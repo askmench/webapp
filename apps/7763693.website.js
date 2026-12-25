@@ -7,6 +7,7 @@ const dns = require('dns').promises, https = require('https'), net = require('ne
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
+const HOUR = require('../numbers')({ checks: 'WebsiteChecksAnHour' });
 module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   const domainOf = v => { const d = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, '').replace(/^www\./, '').replace(/\.$/, ''); return d.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : ''; };
   const websiteToken = async (uid, domain) => 'mench-verify=' + (await sign('website:' + uid + ':' + domain)).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
@@ -35,7 +36,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     const [r] = await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator <> $2 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
     return r ? domainOf(r.value) : '';
   }
-  const checked = often(20);
+  const checked = often(() => HOUR.checks);
   async function website(site, me, body) {
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this {ledger} yet"));
     const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [f, me.id, pub.INCLUDE]);

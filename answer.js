@@ -34,7 +34,10 @@ const { plain, key } = require('./rank');
 
 const N = Number, LIST = 'IntentKinds', RANKED = 'ranked';
 // how many intents and entities one answer is made of, how deep one stands under another, and characters
-const MOST = { ideas: 12, entities: 10, deep: 3, pictures: 2, videos: 1, title: 140, summary: 1500, writing: 12000, text: 2500, plain: 6000, name: 120, says: 160, is: 240, prompt: 2000, caption: 200, notebook: 2000 };
+const MOST = require('./numbers')({ ideas: 'IdeasInAnAnswer', entities: 'EntitiesInAnAnswer', deep: 'LevelsOfIdeasInAnAnswer', pictures: 'PicturesInAnAnswer', videos: 'VideosInAnAnswer',
+  title: 'CharactersInTheTitleOfAnAnswer', summary: 'CharactersInTheSummaryOfAnAnswer', writing: 'CharactersInAPieceOfWriting',
+  text: 'CharactersInAnIdea', plain: 'CharactersInAPlainAnswer', name: 'CharactersInANameInAnAnswer', says: 'CharactersSaidOfAnEntityInAnAnswer',
+  is: 'CharactersOnWhatAnEntityIs', prompt: 'CharactersInTheWordsForAPicture', caption: 'CharactersInACaption', notebook: 'CharactersInANotebook' });
 
 /* ---------- the kinds, as the ledger lists them ---------- */
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, cover: string, about: string, ranked: boolean }[]>} */

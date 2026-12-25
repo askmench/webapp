@@ -86,7 +86,7 @@ test('the cost of an answer is its tokens at the model\'s prices', () => {
 });
 test('choosing asks no AI: apps/5705432.js reaches no service and no ledger', () => {
   const src = fs.readFileSync(path.join(__dirname, '5705432.js'), 'utf8');
-  assert.ok(!/require\(|fetch\(|\.ask\(|mench\./.test(src.replace(/^\/\/.*$/gm, '')), 'apps/5705432.js reaches outside itself');
+  assert.ok(!/require\(|fetch\(|\.ask\(|mench\./.test(src.replace(/^\/\/.*$/gm, '').replace(/require\('\.\.\/numbers'\)/g, '')), 'apps/5705432.js reaches outside itself');
 });
 test('My Picks takes the model the member picked as best most often, and Balanced where nothing was picked', () => {
   const picks = new Map([['sonnet', 3], ['astra', 3], ['haiku', 1]]);

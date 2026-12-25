@@ -18,7 +18,7 @@
 'use strict';
 const Sx = require('../say');
 const { keyOf } = /** @type {any} */ (require('./3904406.loopclock'));
-const MOST = 300;                                            // more things than this at once, as an import brings: the works are done whole, as at the loop's times
+const STARTS = require('../numbers')({ most: 'ChangesALoopFollowsOneByOne' });                                            // more things than this at once, as an import brings: the works are done whole, as at the loop's times
 
 /** eventsOf(): what can happen, each { id, born, works: [{ id, born }] }. tip(): the newest chain. changed(event, from, to): the things of its kind touched after one chain and up to
     another. loopsOf(), refsOf(intent), pausedOf(intents): the loops, what each references, which are paused. sinceOf(loop): the chain a server that starts looks from.
@@ -43,7 +43,7 @@ module.exports = ({ log = () => {}, error = null, quiet = e => String((e && e.me
       for (const e of events) {
         const works = e.works.filter(w => refs.includes(w.id)), ids = works.length ? await what(e, since) : []; if (!ids.length) continue;
         const key = keyOf(loop.intent); if (!(await claims.take(key))) { waits.set(loop.intent, since); continue; }
-        try { const did = await run(loop, e, works, ids.length > MOST ? null : ids); if (did) { state.runs++; state.did.push(Sx('SayRanForChanged43kv', "ran #{} for {} changed: {}", loop.hashtag, ids.length, did)); } }
+        try { const did = await run(loop, e, works, ids.length > STARTS.most ? null : ids); if (did) { state.runs++; state.did.push(Sx('SayRanForChanged43kv', "ran #{} for {} changed: {}", loop.hashtag, ids.length, did)); } }
         catch (x) { if (x && x.again) waits.set(loop.intent, since); else trouble('[loops] #' + loop.hashtag + ' was not run for what changed: ' + quiet(x)); }
         finally { await claims.free(key).catch(() => {}); }
       }
@@ -59,4 +59,4 @@ module.exports = ({ log = () => {}, error = null, quiet = e => String((e && e.me
   }
   return { look, busy: () => !!going, idle: () => going || Promise.resolve(), counts: () => ({ started: state.runs }) };
 };
-Object.assign(module.exports, { MOST });
+require('../numbers').live(module.exports, { get MOST() { return STARTS.most; } });

@@ -91,6 +91,7 @@ function slow(sql, ms, waited = 0) {
 // What the server has read of the ledger's entities and the lists they stand in, kept (memory.js): read once, again every five
 // minutes behind whoever asks, and at once when a chain changes what it was made of. Whatever is asked while something is
 // being made of the ledger's entities (kept.made: the menus, the words, the apps) is kept; anything else is asked afresh.
+const numbers = require('./numbers');                         // every number the site decides by, as the ledger has it
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, log: line => console.log('[memory] ' + line) })), { made } = memory;
 const q = (sql, args = []) => kept.here(sql) ? kept(sql, args) : kept.once(sql, args);
 const emoji = require('./emoji')({ q, pool });      // every emoji, an entity under its group
@@ -169,7 +170,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); } });
+const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -336,7 +337,6 @@ const menuOf = async uid => !uid ? { hide: [], add: [] } : made('the menu of ' +
 // voiding the old one, oldest first). Reset writes every num back to 0, the order of a list never sorted, in which the newest
 // come first. A list whose links carry private values (an AI key) is not sorted, since writing them again would copy a member's
 // private value into a chain someone else wrote.
-const ORDER_MOST = 55;
 async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
   const [u] = await q(`SELECT id, handle, name, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
@@ -346,18 +346,18 @@ async function orderOf(me, handle) {
   const rows = await q(`SELECT l.id, l.type, l.num, l.entity_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
       (SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS since
     FROM mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL
-    ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${ORDER_MOST + 1}`, [u.id, types]);
+    ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${SHOWS.order + 1}`, [u.id, types]);
   return { u, rows };
 }
 async function orderRead(me, handle) {
   const { u, rows } = await orderOf(me, handle);
   await privateFields();
-  return { entity: { handle: u.handle, name: u.name || u.handle }, most: ORDER_MOST, too: rows.length > ORDER_MOST, sorted: rows.some(r => Number(r.num) > 0), hidden: rows.some(r => r.value && hiddenValue({ type: r.type, entity_in: u.id })),
-    rows: rows.slice(0, ORDER_MOST).map(r => ({ link: String(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, num: Number(r.num) || 0, since: r.since, kind: (viaOf(Number(r.type)) || {}).name || '' })) };
+  return { entity: { handle: u.handle, name: u.name || u.handle }, most: SHOWS.order, too: rows.length > SHOWS.order, sorted: rows.some(r => Number(r.num) > 0), hidden: rows.some(r => r.value && hiddenValue({ type: r.type, entity_in: u.id })),
+    rows: rows.slice(0, SHOWS.order).map(r => ({ link: String(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, num: Number(r.num) || 0, since: r.since, kind: (viaOf(Number(r.type)) || {}).name || '' })) };
 }
 async function orderSave(site, me, body) {
   const { u, rows } = await orderOf(me, body.entity);
-  if (rows.length > ORDER_MOST) throw new pub.Say(Sx('SayThisListHoldsMoreThanTooManyToPutInOrderByHa7oae', "This list holds more than {}, too many to put in order by hand", ORDER_MOST));
+  if (rows.length > SHOWS.order) throw new pub.Say(Sx('SayThisListHoldsMoreThanTooManyToPutInOrderByHa7oae', "This list holds more than {}, too many to put in order by hand", SHOWS.order));
   await privateFields();
   if (rows.some(r => r.value && hiddenValue({ type: r.type, entity_in: u.id }))) throw new pub.Say(Sx('SayThisListHoldsPrivateValuesSoItIsNotPutInOrde2ctk', "This list holds {private values}, so it is not put in order by hand"));
   const byId = new Map(rows.map(r => [String(r.id), r]));
@@ -393,10 +393,9 @@ const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')(
 // A member pins any entity, or any intent they can read, in their own left menu. An entity is shown by its name with the number
 // of intents it wrote; an intent by its hashtag alone, with the number of intents in the tree it leads to (itself counted). A pin
 // is a link of the type @PinnedInMenu: entity_in the entity and entity_out the member, or entity_in the member at intent_in.
-const PINS_MOST = 24;
 async function pinType() { return Number(await born.idOf(q, 'MenuPin').catch(() => 0)) || 0; }
 async function pinsOf(me) {
-  const type = await pinType(); if (!type || !me) return { ok: true, pins: [], most: PINS_MOST };
+  const type = await pinType(); if (!type || !me) return { ok: true, pins: [], most: SHOWS.pins };
   const entities = await q(`SELECT l.id, l.num, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id) AS n
     FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.type = $1 AND l.entity_out = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [type, me.id]);
   // an intent has no picture of its own: a hashtag, or the picture of the AI app it references
@@ -407,7 +406,7 @@ async function pinsOf(me) {
   for (const p of intents) p.n = Number((await q(REACH, [p.intent, T.next]))[0].n);
   const placed = x => x.num === null || x.num === undefined ? null : Number(x.num);
   // in the order of their places among the menu's entries; one with no place yet (pinned before places were kept) comes after
-  return { ok: true, most: PINS_MOST, pins: [...entities.map(u => ({ id: Number(u.id), num: placed(u), kind: 'entity', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
+  return { ok: true, most: SHOWS.pins, pins: [...entities.map(u => ({ id: Number(u.id), num: placed(u), kind: 'entity', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
     ...intents.map(p => ({ id: Number(p.id), num: placed(p), kind: 'intent', hashtag: p.hashtag, cover: p.cover || '', count: p.n }))].sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9) || a.id - b.id).map(({ id, ...x }) => x) };
 }
 // Every pin of a member's menu written in one go, each with its place in the one order of apps, entities and intents.
@@ -416,7 +415,7 @@ async function pinsOf(me) {
 async function pinsPlace(run, site, me, wanted) {
   const type = await pinType();
   if (!type) { if (wanted.length) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this {ledger} yet")); return 0; }
-  if (wanted.length > PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
+  if (wanted.length > SHOWS.pins) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", SHOWS.pins));
   const now = await run(`SELECT l.id, l.num, l.entity_in, l.intent_in FROM mench.links l WHERE l.type = $1 AND ((l.entity_out = $2 AND l.intent_in IS NULL) OR (l.entity_in = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL)) AND l.intent_out IS NULL`, [type, me.id]);
   const kept = new Set(); let chains = 0;
   for (const w of wanted) {
@@ -445,7 +444,7 @@ async function pinSet(site, me, body = {}) {
     let chains = 0;
     if (add && !had.length) {
       const [{ n }] = await run(`SELECT count(*) AS n FROM mench.links l WHERE l.type = $1 AND ((l.entity_out = $2 AND l.intent_in IS NULL) OR (l.entity_in = $2 AND l.intent_in IS NOT NULL)) AND l.intent_out IS NULL`, [type, me.id]);
-      if (Number(n) >= PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
+      if (Number(n) >= SHOWS.pins) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", SHOWS.pins));
       await run(intent ? `SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4)` : `SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2)`, [site.id, me.id, type, t.id]); chains++;
     } else if (!add) for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, h.id]); chains++; }
     return chains;
@@ -693,14 +692,17 @@ async function agentsDue() {
   } finally { agentState.busy = false; }
   return n ? (n === 1 ? Sx('Say1TaskOfAnAgentEndedAndWasAnswered5zwl', "1 {task} of {an agent} ended and was answered") : Sx('SayTasksOfAgentsEndedAndWereAnswered1dbd', "{} {tasks} of {agents} ended and were answered", n)) : '';
 }
+const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', freshDays: 'DaysAnAccountIsNew',
+  freshIntents: 'IntentsAnHourOfANewAccount', freshMessages: 'MessagesAnHourOfANewAccount', freshEntities: 'EntitiesAnHourOfANewAccount',
+  freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds' });
 // New accounts: for its first three days an account intents, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Administrators are not held to it.
-const joinedAt = new Map(), freshDid = often(), FRESH_DAYS = 3;
+const joinedAt = new Map(), freshDid = often();
 async function isFresh(me) {
   if (!me || isAdmin(me)) return false;
   let t = joinedAt.get(me.id);
   if (t === undefined) { const [r] = await q(`SELECT extract(epoch FROM time) AS t FROM mench.chains WHERE id = $1`, [me.id]); t = r ? Number(r.t) * 1000 : 0; if (joinedAt.size > 5000) joinedAt.clear(); joinedAt.set(me.id, t); }
-  return Date.now() - t < FRESH_DAYS * 86400000;
+  return Date.now() - t < MAY.freshDays * 86400000;
 }
 function mayFresh(id, what, most) {
   return freshDid(id + ':' + what, most);
@@ -1195,7 +1197,7 @@ async function countsOf(ids, full) {
   return out;
 }
 const profileCounts = new Map();                            // a profile's intent counts, remembered for a minute
-const TREE_MOST = 2000;                                     // the most intents one tree is read to: its map, its document, its JSON
+const SHOWS = require('./numbers')({ tree: 'IntentsInOneTree', order: 'EntitiesSortedByHand', pins: 'PinsOfAMember', names: 'NamesFoundAtOnce', glance: 'RowsAtAGlance' });                                     // the most intents one tree is read to: its map, its document, its JSON
 // the intent `p` leads on by the link `l` on a line of its own, with no words beside it (a body keeps its references by number)
 const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' || ${l}.intent_out || E'[ \\t]*\\n')`;
 // How long each tree is to walk (shape.js): the fewest and the most intents, and choices, from an intent to the end of its
@@ -1211,7 +1213,7 @@ async function shapes(roots) {
   if (want.length) {
     const kids = new Map(), met = new Set(want);
     let front = want;
-    for (let level = 0; front.length && level < 1000 && met.size < TREE_MOST * 10; level++) {
+    for (let level = 0; front.length && level < 1000 && met.size < SHOWS.tree * 10; level++) {
       const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [front, T.next]);
       front = [];
       for (const r of rows) {
@@ -1225,7 +1227,7 @@ async function shapes(roots) {
     if (who.size) for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL AND entity_out IS NULL ORDER BY id`, [T.mention, [...met], [...who.keys()]]))
       if (!kinds.has(String(r.intent_in))) kinds.set(String(r.intent_in), who.get(Number(r.entity_in)));
     for (const id of want) {
-      const { at, cut } = measure(id, kids, kinds, TREE_MOST), r = at.get(id);
+      const { at, cut } = measure(id, kids, kinds, SHOWS.tree), r = at.get(id);
       shapeMemo.set(id, { min: r.min, max: r.max, dmin: r.dmin, dmax: r.dmax, kind: r.kind || undefined, more: cut || undefined });
     }
   }
@@ -1286,12 +1288,12 @@ const api = {
   // once (or one, when asked): the exact name if it is held, how many names contain what was typed, and the nearest of them.
   // An intent behind a limit is named (its hashtag is taken all the same) but its title is kept back.
   async names(site, args, me) {
-    const mine = me ? me.id : 0, admin = !!me && isAdmin(me), TOP = 30;
+    const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     const raw = String(args.q || '').trim().replace(/^[@#]\s*/, '').slice(0, 80), name = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 55), kind = ['entities', 'intents'].includes(args.kind) ? args.kind : 'all';
     const why = !raw ? '' : raw.length > 55 ? Sx('SayANameIs55CharactersAtMost38h2', "A name is 55 characters at most.") : name !== raw ? Sx('SayANameIsLettersAndDigitsOnlyNoSpacesAndNoPunc9emi', "A name is letters and digits only: no {spaces} and no punctuation.") : !/[A-Za-z]/.test(name) ? Sx('SayANameNeedsAtLeastOneLetter4cni', "A name needs at least one letter.") : '';
     const out = { q: raw, name, kind, valid: !!raw && !why, why, entities: null, intents: null };
     if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.intents) AS intents`); out.totals = { entities: Number(t.entities), intents: Number(t.intents) }; return out; }
-    const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${TOP}`;
+    const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${SHOWS.names}`;
     if (kind !== 'intents') {
       const FILES = admin ? '' : ' AND ' + FILE_SEEN('u', mine);
       const [{ n }] = await q(`SELECT count(*) AS n FROM mench.entities u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES}`, [low]);
@@ -1329,7 +1331,7 @@ const api = {
     return { intent: c.hashtag, id: c.id, groups, starts: c.starts, secret: c.secret, shut: c.closed, title: c.title || '#' + c.hashtag, text: cleanCut(text, 280), known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
   },
   async peek(site, args, me) {
-    const mine = me ? me.id : 0, admin = !!me && isAdmin(me), what = String(args.what || ''), TOP = 8;
+    const mine = me ? me.id : 0, admin = !!me && isAdmin(me), what = String(args.what || '');
     const entities = rows => rows.map(r => ({ entity: r.handle, name: r.name || r.handle, cover: r.cover || '', time: r.time }));
     if (args.intent) {
       const [p] = await q(`SELECT p.id, p.hashtag, p.creator, p.stats, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(args.intent), LIMITS]);
@@ -1337,17 +1339,17 @@ const api = {
       const own = Number(p.creator) === mine || admin, st = p.stats || {};
       if (what === 'replies') {
         const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = ANY($2) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 40`, [p.id, social.PUBLIC_REPLIES, LIMITS]);
-        const cards = (await present(rows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
+        const cards = (await present(rows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, SHOWS.glance);
         return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
       }
       // who reposted it, and the intents that quote it: both public, as sharing is
       if (what === 'reposts' && social.TYPE.repost) {
         const rt = social.TYPE.repost, REPLY_TYPES = ANSWERS;
         const who = entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
-          WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL ORDER BY l.id DESC LIMIT ${TOP}`, [p.id, rt]));
+          WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL ORDER BY l.id DESC LIMIT ${SHOWS.glance}`, [p.id, rt]));
         const qrows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
           WHERE l.intent_out = $1 AND l.intent_in <> l.intent_out AND l.type <> ALL($2) AND p.creator <> $4 ORDER BY l.id DESC LIMIT 40`, [p.id, REPLY_TYPES, LIMITS, p.creator]);
-        const quotes = (await present(qrows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
+        const quotes = (await present(qrows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, SHOWS.glance);
         return { count: Number(st[rt] || 0) + quotes.length, rows: [...who, ...quotes.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time }))] };
       }
       const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont, T.seen] : null;
@@ -1355,7 +1357,7 @@ const api = {
       const count = types.reduce((sum, t) => sum + Number(st[t] || 0), 0);
       if (!own) return { count, rows: [], closed: true };
       return { count, rows: entities(await q(`SELECT u.handle, u.name, u.cover, max(c.time) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in JOIN mench.chains c ON c.id = l.id
-        WHERE coalesce(l.intent_in, l.intent_out) = $1 AND l.type = ANY($2) AND l.entity_in IS NOT NULL GROUP BY u.id ORDER BY max(l.id) DESC LIMIT ${TOP}`, [p.id, types])) };
+        WHERE coalesce(l.intent_in, l.intent_out) = $1 AND l.type = ANY($2) AND l.entity_in IS NOT NULL GROUP BY u.id ORDER BY max(l.id) DESC LIMIT ${SHOWS.glance}`, [p.id, types])) };
     }
     if (args.entity) {
       const [u] = await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [String(args.entity).replace(/^@/, '')]);
@@ -1367,18 +1369,18 @@ const api = {
         const types = await followTypes(admin);
         const base = `FROM mench.links l JOIN mench.entities u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL`;
         const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, types]);
-        return { count: Number(n), rows: entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, types])) };
+        return { count: Number(n), rows: entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${SHOWS.glance}`, [u.id, types])) };
       }
       if (what === 'intents') {
         const seen = admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
         const [{ n }] = await q(`SELECT count(*) AS n FROM mench.intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
-        const cards = await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
+        const cards = await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${SHOWS.glance}`, [u.id, LIMITS]));
         return { count: Number(n), rows: cards.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
       }
       if (what === 'mentions') {                             // the intents that mention this entity, as this reader may open them: the count and the list are one question
         const base = api.mentionsOf(admin, mine);
         const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, LIMITS]);
-        const cards = await present(await q(`SELECT ${CARD} ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
+        const cards = await present(await q(`SELECT ${CARD} ${base} ORDER BY l.id DESC LIMIT ${SHOWS.glance}`, [u.id, LIMITS]));
         return { count: Number(n), rows: cards.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
       }
     }
@@ -1427,7 +1429,7 @@ const api = {
     const [root] = await q(`SELECT p.id, p.hashtag FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [tag]);
     if (!root) return null;
     // level by level, as deep as the tree goes: each intent is taken once however many ways lead to it, so a tree that
-    // folds back on itself ends, and the work grows with the intents and not with the ways through them. Up to TREE_MOST intents.
+    // folds back on itself ends, and the work grows with the intents and not with the ways through them. Up to SHOWS.tree intents.
     const edges = [], met = new Set([String(root.id)]);
     let front = [String(root.id)], cut = false;
     for (let level = 0; front.length && !cut && level < 1000; level++) {
@@ -1435,7 +1437,7 @@ const api = {
       front = [];
       for (const r of rows) {
         const id = String(r.id);
-        if (!met.has(id)) { if (met.size >= TREE_MOST) { cut = true; continue; } met.add(id); front.push(id); }
+        if (!met.has(id)) { if (met.size >= SHOWS.tree) { cut = true; continue; } met.add(id); front.push(id); }
         edges.push({ id: r.id, parent: r.parent });
       }
     }
@@ -1448,7 +1450,7 @@ const api = {
     if (who.size) for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL AND entity_out IS NULL ORDER BY id`, [T.mention, ids, [...who.keys()]]))
       if (!kinds.has(String(r.intent_in))) kinds.set(String(r.intent_in), { kind: who.get(Number(r.entity_in)), by: Number(r.entity_in) });
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kidsAll.has(k)) kidsAll.set(k, []); kidsAll.get(k).push(String(e.id)); }
-    const sized = measure(String(root.id), kidsAll, new Map([...kinds].map(([k, v]) => [k, v.kind])), TREE_MOST).at;
+    const sized = measure(String(root.id), kidsAll, new Map([...kinds].map(([k, v]) => [k, v.kind])), SHOWS.tree).at;
     const chooser = new Map((await under(CHOOSE)).map(u => [u.id, u]));
     const sizeOf = id => { const r = sized.get(id); if (!r) return {}; const k = r.kind ? kinds.get(id) : null;
       return { steps: [r.min, r.max], choices: [r.dmin, r.dmax], choose: k ? { kind: k.kind, handle: chooser.get(k.by).handle, name: chooser.get(k.by).name, cover: chooser.get(k.by).cover } : undefined }; };
@@ -1464,7 +1466,7 @@ const api = {
     };
     walk(String(root.id), 0, null);
     const top = sized.get(String(root.id)) || { min: 1, max: 1, dmin: 0, dmax: 0 };
-    return { root: root.hashtag, count: out.length, more: cut, most: TREE_MOST, steps: [top.min, top.max], choices: [top.dmin, top.dmax], intents: out };
+    return { root: root.hashtag, count: out.length, more: cut, most: SHOWS.tree, steps: [top.min, top.max], choices: [top.dmin, top.dmax], intents: out };
   },
   // A whole tree, ready to be walked one intent at a time without asking again: every intent this reader may open, what
   // each asks (a choice, words, a number, a date, an address, a file), what it leads to in the author's order, and what
@@ -2131,6 +2133,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q),
+  numbers: async () => numbers.look(q),                       // the numbers the site decides by: how many the ledger holds, and which it holds no more (numbers.js)
   copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with the ledger (copies.js)
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such an entity under @apps
@@ -2237,10 +2240,10 @@ function mayLook(ip, now = Date.now()) {
   return ++l.n <= 240;
 }
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents
-const mayIntent = often(30), mayMessage = often(300);
+const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages);
 const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
 const copies = require('./copies')({ pool, store: media.apart, keys, compare: require('./db/measure').compare, log: line => console.log(line), code: () => BUILD });      // a locked copy of the whole ledger, every night, in that bucket
-const mayUpload = often(40);                               // files a member sends in an hour
+const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
 // Every photo and video is an entity on the ledger. The entity is listed under @Image or @Video, its cover is the file's
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
 // referencing that entity, never by holding the file's address. The same bytes sent again, by anyone, are the same entity:
@@ -2259,7 +2262,7 @@ const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // A
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, things, freeHandle,
-  entities: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', 15))) }, log: line => console.log('[distill] ' + line) });      // who makes an entity, and how many an hour: as by hand (managing)
+  entities: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', MAY.freshEntities))) }, log: line => console.log('[distill] ' + line) });      // who makes an entity, and how many an hour: as by hand (managing)
 // Send to a List (tolist.js): from the dropdown of an intent, its writer sends it by email or by text to a space they run or a list they made
 const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say, home: HOME.id, letter: mail.letter, members, as: asApp, log: m => console.log(m), stopping: () => !!stopping.at, wait: Number(standIn('LIST_WAIT_MS')) || undefined, pace: standIn('LIST_PACE_MS') ? { email: Number(standIn('LIST_PACE_MS')), text: Number(standIn('LIST_PACE_MS')) } : undefined,
   audience: async (me, id) => { const [n] = await q(`SELECT id, creator FROM mench.entities WHERE id = $1`, [id]); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
@@ -2611,7 +2614,7 @@ Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, APPS_
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
   opens: () => !!(reader.getStore() || {}).all, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
-  OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
+  OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of an entity
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
@@ -2658,7 +2661,7 @@ async function sendSealed(req, res, name, own = false) {
   got.stream.on('error', () => res.destroy());
   return got.stream.pipe(res);
 }
-const mayEdit = often(30);                                 // a member's own changes by hand in an hour (their profile, their intents removed), as for intents
+const mayEdit = often(() => MAY.changes);                                 // a member's own changes by hand in an hour (their profile, their intents removed), as for intents
 const readRaw = req => new Promise((resolve, reject) => {        // a body as it was sent, for a call whose signature is over its exact bytes: 512 KB at most
   let size = 0; const parts = [];
   req.on('data', d => { size += d.length; if (size <= 512000) parts.push(d); });
@@ -2680,7 +2683,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, unassign, writeTo });      // Loops: how one runs
@@ -2902,6 +2905,7 @@ async function start() {
     applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
+    await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
     await jobs.paced();                                          // how often each has its turn
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)
@@ -3032,7 +3036,7 @@ function ticketed(req) {                                // null: no ticket · fa
   if (t && t.until > Date.now()) req.menchApp = t.app || 0;      // the app of the door it came through (the API): kept with the ticket, never read from the request
   return t && t.until > Date.now() ? t.me : false;
 }
-const { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
+const { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
   apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
   legend, made, mayEdit, pathOf, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
@@ -3395,7 +3399,7 @@ const READS = new Map(Object.entries({
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
     context: (site, me, arg, rest) => told(arg('answer') ? contextApp.answered(me, arg('answer')) : contextApp.page(site, onSite(me), { of: rest[0] || arg('of') || '', asked: arg('asked') || '', all: arg('all') === '1' })),
     agents: async (site, me, arg, rest, req) => ({ ...(await agents.list(onSite(me), whereOf(req))), signin: !onSite(me) || undefined }), connect: async (site, me, arg, rest, req) => onSite(me) ? connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true },
-    keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: KEY_MAX, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
+    keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: MAY.keys, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
     apidocs: (site, me, arg, rest, req) => apiPage(req, site),
     // connections (apps/3900164.js)
     pms: async (site, me, arg, rest, req) => ({ ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }),
@@ -3490,8 +3494,8 @@ async function writeIntent(site, me, body) {
   const edit = editOf(body), no = await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (namesIn(String(body.text || '')).size > 5) throw new pub.Say(Sx('SayANewAccountNamesFiveEntitiesInAnIntentAtMost8dqt', "A new account names five {entities} in {an intent} at most, for its first {} days", FRESH_DAYS));
-    if (!edit && !mayFresh(me.id, 'intent', 8)) throw tell(429, Sx('SayANewAccountWrites8IntentsAnHourAtMostForItsF5la5', "A new account writes 8 {intents} an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+    if (namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
   await social.guard(me, body.text, edit);                   // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, !!edit);                    // a loop says when it runs
@@ -3514,7 +3518,7 @@ async function writeIntent(site, me, body) {
 // a direct message to one or more members: an intent limited to them and its writer
 async function sendMessage(site, me, body) {
   if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
-  if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) throw tell(429, Sx('SayANewAccountSends12MessagesAnHourAtMostForIts8yy1', "A new account sends 12 {messages} an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+  if (await isFresh(me) && !mayFresh(me.id, 'message', MAY.freshMessages)) throw tell(429, Sx('SayANewAccountSendsMessagesAnHourAtMostForItsFi7foj', "A new account sends {} {messages} an hour at most, for its first {} days. Try again a little later", MAY.freshMessages, MAY.freshDays));
   const done = await api.sendMessage(site, me, body); beat.at = 0;
   done.asks = await ai.wake(site, me, done).catch(e => { console.error('[ai] ' + quiet(e)); return done.asks; });      // a message to an AI app is answered as an intent referencing it is
   return { ok: true, ...done };
@@ -3556,7 +3560,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   const often = () => tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
   if (!me.admin && !mayEdit(me.id)) throw often();
   if (what === 'entity' && !id) {
-    if (await isFresh(me) && !mayFresh(me.id, 'entity', 15)) throw often();      // a new account: as with its intents, fewer than later
+    if (await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw often();      // a new account: as with its intents, fewer than later
     // every member makes entities while the ledger keeps New Entity under no superpower; placing one under another is still an administrator's
     return manage.createEntity(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), makesEntities: !(await underPower('NewSource')) }, body);
   }

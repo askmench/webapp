@@ -17,7 +17,7 @@ const Sx = require('../say');
 const N = Number, low = s => String(s).toLowerCase(), LIST = 'SourceList';
 const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]/, ALONE = /^[ \t]*@([A-Za-z0-9_.]+)[ \t]*$/;
 const plain = t => String(t || '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is the sign alone, where nothing reads references
-const MOST = 500, KEEP = 20000;                              // the most entities one list shows; how long a visitor's reading is given again while the ledger moves, in milliseconds
+const SHOWS = require('../numbers')({ list: 'EntitiesInAListOfADocument', keep: ['SecondsADocumentIsKept', 1000] });                              // the most entities one list shows; how long a visitor's reading is given again while the ledger moves, in milliseconds
 
 /**
  * q         asks the database
@@ -40,7 +40,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     if (me) return make(site, tag, me);
     // a visitor's reading is the same for every visitor: made again when the ledger has moved, and not more than three times a minute
     const key = N(site.id) + '/' + low(tag), at = Date.now(), now = String(await pulse()), had = kept.get(key);
-    if (had && (had.pulse === now || at - had.at < KEEP)) return had.said;
+    if (had && (had.pulse === now || at - had.at < SHOWS.keep)) return had.said;
     const said = make(site, tag, null); if (kept.size > 200) kept.clear();
     kept.set(key, { at, pulse: now, said }); said.catch(() => kept.delete(key));
     return said;
@@ -62,7 +62,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     for (const p of intents) { const alone = opens(p).filter(o => o.alone).map(o => entities[low(o.handle)]).filter(Boolean); if (mark && alone.some(s => s.id === mark)) want.set(p, alone.filter(s => s.id !== mark)); }
     const of = [...new Set([...want.values()].flat().map(s => s.id))], lists = new Map();
     if (of.length) for (const r of await q(`SELECT x.* FROM (SELECT l.entity_in AS list, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${order}) AS place
-        FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${MOST} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
+        FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${SHOWS.list} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
       const list = lists.get(N(r.list)) || []; if (!list.some(x => low(x.handle) === low(r.handle))) list.push({ handle: r.handle, name: r.name, cover: r.cover, about: r.about }); lists.set(N(r.list), list); }
     if (shelf && of.includes(shelf)) lists.set(shelf, (await apps(site, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, href: a.href || undefined })));
     for (const [p, all] of want) { const has = all.filter(s => (lists.get(s.id) || []).length); if (has.length) p.lists = Object.fromEntries(has.map(s => [low(s.handle), lists.get(s.id)])); }

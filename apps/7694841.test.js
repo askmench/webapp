@@ -30,7 +30,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('../born'), spaces = require('../spaces');
-  const src = read('server.js'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(n => require(path.join('..', n)));
+  const src = read('server.js'), ids = src.indexOf('const ID = '), cut = src.slice(ids, src.indexOf(';', ids) + 1) + '\n' + src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(n => require(path.join('..', n)));
   class Say extends Error {}
   const IN = 4230, AT = 31835, ANY = 27984, U = {}, P = {}; let last = 900000, lastIntent = 700000;
   const link = async (type, c, by = U.Ann) => { const id = ++last; await q(`INSERT INTO mench.links(id, type, creator, entity_in, entity_out, intent_in, num, value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [id, type, by, c.ui || null, c.uo || null, c.pi || null, c.num || null, c.v || null]); return id; };

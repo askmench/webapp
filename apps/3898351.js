@@ -34,11 +34,12 @@ const given = require('../given'), { made } = require('../memory');
 const spaces = require('../spaces');      // which spaces a member is placed in
 const ledgerOrder = require('../ledgerorder');
 const { CHOICE, ANSWERS } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
+const SHOWS = require('../numbers')({ most: 'NotificationsAtOnce' });
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), ENTITY_INCLUDE, ENTITY_NOTIFY], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`;      // the references that put an entity on an intent, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
-  const MOST = 60, NEAR = [30000, 300000];
+  const NEAR = [30000, 300000];
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -59,7 +60,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // @PMSRecordPrint: an intent that references it was brought in by a connection (an import keeps its print on it)
   const printId = async () => await born.idOf(q, 'PMSRecordPrint').catch(() => 0) || 0;
   // every notification as a row: the chain that made it, its kind, who, and the intent it is about
-  async function rows(me, since = 0, most = MOST, untaken = since) {      // untaken: from which chain the tasks nobody has taken are counted
+  async function rows(me, since = 0, most = SHOWS.most, untaken = since) {      // untaken: from which chain the tasks nobody has taken are counted
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me, 'SELECT intent FROM named UNION ALL SELECT intent FROM answered');
     const fresh = Number(ruleFrom) || await born.idOf(q, 'UnassignedTasks'), shelf = await born.idOf(q, 'ArchivedTasks'), fin = await born.idOf(q, 'Finished'), can = await born.idOf(q, 'Cancelled'), states = [await born.idOf(q, 'Pending'), await born.idOf(q, 'Working'), fin, can].filter(Boolean);
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
@@ -163,10 +164,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     for (let i = first; i < NEAR.length; i++) {
       const from = N(tip && tip.id) - NEAR[i]; if (from <= 0) break;
       // a line of tasks nobody has taken says how many wait in all, so they are counted in full; it is listed where its newest is within the stretch
-      const near = (await rows(me, from, MOST, 0)).filter(r => r.kind !== 'available' || N(r.id) > from);
+      const near = (await rows(me, from, SHOWS.most, 0)).filter(r => r.kind !== 'available' || N(r.id) > from);
       // full: as many rows as the whole ledger would be asked for, or as many lines as are shown (a chat is one line, and how
       // many of its messages are new is only known from what came since the last visit)
-      if (near.length < MOST * 3 && !(lines(near).length >= MOST && (from < seen || !near.some(r => r.kind === 'message')))) continue;
+      if (near.length < SHOWS.most * 3 && !(lines(near).length >= SHOWS.most && (from < seen || !near.some(r => r.kind === 'message')))) continue;
       fits(i); return near;
     }
     fits(NEAR.length); return rows(me);
@@ -177,7 +178,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const id = await app(), seen = await lastOpen(me, id), away = await social.hidden(me);
     // a chat that is talking gives one line: its newest message, with how many came since the last visit
     const lines = list => { const chats = new Map(); return list.filter(r => !away.has(N(r.by))).filter(r => { if (r.kind !== 'message') return true; const k = (r.who || []).join('+'); const c = chats.get(k); if (c) { if (N(r.id) > seen) c.more++; return false; } chats.set(k, r); r.more = 0; return true; }); };
-    const all = lines(await newest(me, seen, lines)).slice(0, MOST);
+    const all = lines(await newest(me, seen, lines)).slice(0, SHOWS.most);
     const intents = new Map((await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [[...new Set(all.flatMap(r => [r.intent, r.mine]).filter(Boolean).map(N))]]))).map(c => [N(c.id), c]));
     const people = await messageEntities([...new Set(all.flatMap(r => [N(r.by), ...(r.who || []).map(N), ...(r.ws ? [N(r.ws)] : [])]))]);
     const card = id => { const c = intents.get(N(id)); return c ? { hashtag: c.hashtag, title: c.title || '', closed: !!c.closed } : null; };

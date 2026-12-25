@@ -25,7 +25,8 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const { INCLUDE, VOID, ENTITY } = require('./ids');
-const N = Number, MOST = 40;
+const MAY = require('./numbers')({ entries: 'EntriesInALeftMenu' });
+const N = Number;
 const KIND = 'PersonalLeftMenus';                          // the entity every member's own menu is placed under
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 // The name a member's menu is given: "<member> <domain> Left Menu"
@@ -90,7 +91,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     const { kind, entity } = await held(site, me);
     if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this {ledger} yet"));
     const picked = await chosen(site, me), at = await placed(site, me);
-    return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, entity: entity ? { handle: entity.handle, name: entity.name } : null, title: entity ? entity.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
+    return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, entity: entity ? { handle: entity.handle, name: entity.name } : null, title: entity ? entity.name : titleOf(site, me), site: site.host || site.name || '', most: MAY.entries,
       apps: (await offer(site, me)).map(shown).sort((a, b) => a.name.localeCompare(b.name)),
       widgets: inOrder(await widgets(site), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
   }
@@ -113,7 +114,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     const asked = body.reset ? [] : whole ? [...place.keys()] : (Array.isArray(body.apps) ? body.apps : []).map(h => String(h || '').replace(/^@/, '').toLowerCase()).filter(Boolean);
     if (!body.reset) {
       if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrRestoreTheDefaul8h4d', "Add at least one {app} to your menu, or restore the default menu"));
-      if (asked.length > MOST) throw new pub.Say(Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", MOST));
+      if (asked.length > MAY.entries) throw new pub.Say(Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", MAY.entries));
       if (new Set(asked).size !== asked.length) throw new pub.Say(Sx('SayAnAppIsInTheListTwice', "{An app} is in the list twice"));
       const none = asked.find(h => !byHandle.has(h));
       if (none) throw new pub.Say(Sx('SayIsNotAnAppYouCanPutInYourMenu1zpk', "@{} is not {an app} you can put in your menu", none));
@@ -173,4 +174,4 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
 };
 module.exports.KIND = KIND;
 module.exports.titleOf = titleOf;
-module.exports.MOST = MOST;
+Object.defineProperty(module.exports, 'MOST', { get: () => MAY.entries });

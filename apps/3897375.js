@@ -69,6 +69,7 @@ function retitle(lines, title, { dates = [], todo = '' } = {}) {
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
+const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps' });
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
@@ -80,7 +81,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // the references that put a member on an intent: Mention, Includes Any, Includes All, Admin Entity, Entity Include, Entity Notify
   const ASSIGN = () => [MENTION, NAMED, ALL_OF, ...given.TYPES(), ID.ENTITY_INCLUDE, ID.ENTITY_NOTIFY];
   const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  const MOST = 500, STEPS_MOST = 300, DEPTH = 40;
   const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const tag = s => String(s || '').trim().replace(/^#/, '');
   const handleOf = s => String(s || '').trim().replace(/^[;:_]?@/, '');
@@ -164,7 +164,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   // The steps of tasks. A task's steps are the intents it leads to and the intents those lead to, level by level, each taken
-  // once, up to STEPS_MOST, and only those this member may open (an intent behind a limit is left out with everything only
+  // once, up to MAY.steps, and only those this member may open (an intent behind a limit is left out with everything only
   // it leads to). A step that is itself a task is one step of the task above it and the walk ends there: what it leads to
   // are its own steps, checked off in it. A to-do that references @ViewPerStart is not such a step: it is checked off in
   // the task it is met from, and the walk goes on into what it leads to.
@@ -178,7 +178,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // they are what is picked in it, not steps to check off. What a choice leads to is not walked either.
     const forms = new Set((await run(`SELECT DISTINCT intent_in FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND intent_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [CHOICE_MARKS, roots.map(r => String(r))])).map(r => String(r.intent_in)));
     const opened = new Set(), isTask = new Map();
-    for (let level = 0; level < DEPTH && front.size; level++) {
+    for (let level = 0; level < MAY.deep && front.size; level++) {
       const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
       for (const e of await run(`SELECT intent_in, intent_out FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [NEXT, from])) {
         const a = String(e.intent_in), b = String(e.intent_out);
@@ -203,7 +203,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         for (const n of nodes) for (const c of kids.get(n) || []) {
           if (forms.has(n)) continue;      // a form's choices: the task's own, or those of a step that asks to pick
           const closed = !opened.has(c);
-          if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= STEPS_MOST) continue;
+          if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= MAY.steps) continue;
           o.list.push(c); if (closed) o.shut.add(c);
           if (!o.kids.has(n)) o.kids.set(n, []);
           o.kids.get(n).push(c);
@@ -229,7 +229,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const walk = (ctx, node, depth) => {
       const own = trees.get(ctx);
       for (const c of (own && own.kids.get(node)) || []) {
-        if (out.length >= STEPS_MOST) return;
+        if (out.length >= MAY.steps) return;
         const sub = own.tasks.has(c);
         out.push({ id: c, depth, in: ctx, task: sub });
         if (!sub) walk(ctx, c, depth + 1);
@@ -454,8 +454,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${N(k.archive)} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2 AND a.entity_out IS NULL)` : ''})      -- or a task they archived themselves
         ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
           AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : ''}
-      ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
-    const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, known);
+      ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
+    const kept = rows.slice(0, MAY.listed).filter(r => may(r, me)), tasks = await describe(kept, me, k, known);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
     const at = new Map(kept.map((r, i) => [String(r.id), i]));
     if (kept.length) for (const e of await q(`SELECT intent_in, intent_out FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND intent_out = ANY($2::bigint[]) AND entity_in IS NULL AND entity_out IS NULL ORDER BY id`, [NEXT, kept.map(r => r.id)])) {
@@ -470,7 +470,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const w = known.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
     for (const id of [...first, ...p.tops]) walk(id, null);
     const folk = await folkOf(left.map(w => w.id));
-    return { tasks, more: rows.length > MOST || undefined,
+    return { tasks, more: rows.length > MAY.listed || undefined,
       spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
   }
 
@@ -761,7 +761,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // else is still on its clock), and this one starts.
   async function setState(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
@@ -873,7 +873,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
   async function create(site, me, body, form = null) {      // `form`: choices the server itself gives the task (apps/3900164.js: approve or decline), never read from a page's request
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!(body.importing && me.admin) && !allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!(body.importing && me.admin) && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const k = await ready();
     const priv = !!body.private, mark = priv ? ';@' : '@';
     const fields = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start].filter(Boolean)])).map(u => [N(u.id), u.handle]));      // the handles they go by today
@@ -1025,7 +1025,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
   async function comment(site, me, body, ours = false) {      // `ours`: the server's own code says it (settle): whom the task is open to is not asked of it
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim()) throw new Say(Sx('SayWriteACommentFirst', "Write a comment first"));
     if (words.length > 8000) throw new Say(Sx('SayThatIsTooLongForOneComment8000CharactersAtMo8pki', "That is too long for one comment: 8,000 characters at most"));
@@ -1059,7 +1059,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // touched. (Its title is for whoever may change the intent.)
   async function edit(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready(), intent = await taskFor(me, k, body.task);
     let chains = 0;
     if (['start', 'due', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
@@ -1127,7 +1127,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A line of its own that named someone who is on it no longer, in whatever way, goes with them.
   async function assign(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready(), intent = await taskFor(me, k, body.task);
     // Read and written under the ledger's writer lock, so two members who reach for one task at the same moment are
     // answered one after the other: the second is told who has it.
@@ -1234,7 +1234,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // given to archive it, and its creator.
   async function archive(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     if (!k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
     const [intent] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
@@ -1253,7 +1253,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Pending, with none of the old one's checks, time or comments.
   async function duplicate(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     await ready();
     const [row] = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
     if (!row || !may(row, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
@@ -1269,7 +1269,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A stretch of time written by hand (body: task, start, end: two moments), by a member who is on the task
   async function addTime(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     if (!k.time) throw new Say(Sx('SayTimeTrackingIsBeingPreparedTryAgainInAMinute2env', "Time tracking is being prepared. Try again in a minute"));
     const a = Date.parse(String(body.start || '')), b = Date.parse(String(body.end || ''));
@@ -1293,7 +1293,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // away on a bare request: the page asks first and says that it did. Its links are voided, then the entity itself.
   async function removeTime(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     if (!k.time) throw new Say(Sx('SayTimeTrackingIsBeingPreparedTryAgainInAMinute2env', "Time tracking is being prepared. Try again in a minute"));
     if (!body.confirm) throw new Say(Sx('SayConfirmThatThisEntryIsToBeRemoved', "Confirm that this entry is to be removed"));

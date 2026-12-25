@@ -22,7 +22,7 @@ const Sx = require('./say');
 
 const { INTENT, CHOOSE: CHOSE } = require('./ids');
 const N = Number, WJ = '\u2060';
-const MOST = { list: 60, from: 6 };
+const MOST = require('./numbers')({ list: 'VersionsListed', from: 'RepliesAVersionIsMadeFrom' });
 
 /* ---------- what needs no ledger ---------- */
 const LINE = /^[ \t]*[-+!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_]+(?![A-Za-z0-9_])/;                     // a line that begins with a reference

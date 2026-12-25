@@ -5,8 +5,9 @@
 // ledger is read as an answer would read it (ai.js, previewDraft; context.js). A size in tokens is the characters divided by four; a cost is that
 // size at the model's list price on the ledger.
 'use strict';
-const N = Number, CHARS_A_TOKEN = 4;                         // a size in tokens is said as about this many characters each: no model is asked to count
-const tokensOf = chars => Math.ceil(N(chars || 0) / CHARS_A_TOKEN);
+const SIZE = require('./numbers')({ token: 'CharactersInAToken' });
+const N = Number;                         // a size in tokens is said as about this many characters each: no model is asked to count
+const tokensOf = chars => Math.ceil(N(chars || 0) / SIZE.token);
 
 /* What a draft references, from what the parser made of its words (publish.js, parse). Pure.
      mention   the types of link that name an entity (the kinds an AI app is asked by)

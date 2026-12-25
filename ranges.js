@@ -30,7 +30,8 @@ function says(value) {
   if (last && Number(last[1]) >= 1 && Number(last[1]) <= 3660) return { kind: 'last', days: Number(last[1]), first };
   return ['today', 'yesterday', 'all', 'custom'].includes(what) ? { kind: what, days: 0, first } : null;
 }
-const MOST_DAYS = 3660, ZONE = /^[A-Za-z][A-Za-z0-9_+-]{0,31}(\/[A-Za-z0-9_+-]{1,31}){0,2}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SPAN = require('./numbers')({ most: 'DaysAddedUpAtOnce' });
+const ZONE = /^[A-Za-z][A-Za-z0-9_+-]{0,31}(\/[A-Za-z0-9_+-]{1,31}){0,2}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
 const zones = new Map();                                     // a time zone's name → whether the database knows it
 async function zoneOf(q, tz) {
   const name = ZONE.test(String(tz || '')) ? String(tz) : 'UTC';
@@ -64,7 +65,7 @@ async function resolve(q, born, asked = {}) {
     : chosen.kind === 'last' ? { from: r.back, to: null, since: r.d_back, until: r.d_today }
     : chosen.kind === 'custom' ? { from: r.cfrom, to: r.cto, since: asked.from, until: asked.to }
     : { from: null, to: null, since: '', until: '' };
-  if (range.from && range.to && range.to - range.from > MOST_DAYS * 86400000) return { ok: false, options, error: Sx('SayThatIsALongerStretchThanAPageAddsUpTenYearsA8u65', "That is a longer stretch than a page adds up: ten years at most") };
+  if (range.from && range.to && range.to - range.from > SPAN.most * 86400000) return { ok: false, options, error: Sx('SayThatIsALongerStretchThanAPageAddsUpTenYearsA8u65', "That is a longer stretch than a page adds up: ten years at most") };
   return { ok: true, options, range: { handle: chosen.handle, kind: chosen.kind, ...range, tz } };
 }
 // The choices as the ledger lists them: [{ handle, name, cover, about, kind, days, first }], in its order. One whose
@@ -77,4 +78,4 @@ async function list(q, born) {
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 
-module.exports = { says, list, resolve, zoneOf, MOST_DAYS };
+module.exports = { says, list, resolve, zoneOf, get MOST_DAYS() { return SPAN.most; } };

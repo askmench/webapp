@@ -54,8 +54,13 @@ const { INCLUDE, NEXT, MENTION, PIN, WARNING: AGAINST, DATA_EMAIL, DATA_PHONE } 
 const N = Number;
 const CONTACT = [DATA_EMAIL, DATA_PHONE];                                // the two types of data that are a way to reach somebody (an email address, a phone number): profiles.js, TYPE
 const BORN = { links: 'ContextLinks', ends: 'ContextEnds', depth: 'ContextDepth', named: 'NamedAfter', told: 'AITold', skill: 'Skill' }, DEPTHS = ['contextsources', 'contextnotes', 'contextall'];      // the choices of @ContextDepth, by the handles they were born with
-// Characters, and how many of a thing. ROOM stands where the ledger does not say how much
-const ROOM = 24000, MOST = { tree: 600, treeChars: 120000, treeEach: 4000, treeFiles: 18, scan: 1000, entities: 12, beside: 12, card: 900, value: 240, matched: 800, fields: 24, under: 60, line: 180, kin: 12, each: 4000, short: 400, answers: 5 };
+const ROOMS = require('./numbers')({ usual: 'CharactersOfContext' });
+// Characters, and how many of a thing. ROOMS.usual stands where the ledger does not say how much
+const MOST = require('./numbers')({ tree: 'IntentsToldOfATree', treeChars: 'CharactersToldOfATree', treeEach: 'CharactersToldOfEachIntentInATree', treeFiles: 'FilesShownOfATree',
+  scan: 'IntentsLookedThroughOfAnEntity', entities: 'EntitiesToldOfAnIntent', beside: 'EntitiesToldBesideThem', card: 'CharactersAboutAnEntity',
+  value: 'CharactersInAField', matched: 'CharactersInAFieldThatFits', fields: 'FieldsToldOfAnEntity', under: 'EntitiesToldUnderAnEntity',
+  line: 'CharactersAboutEachOfThem', kin: 'EntitiesToldAboveAnEntity', each: 'CharactersToldOfAnIntentOfAnEntity',
+  short: 'CharactersToldOfAnIntentInShort', answers: 'EarlierAnswersTold' });
 
 const oneLine = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
 const cut = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
@@ -93,7 +98,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const links = (await listed(id(BORN.links))).map(r => N(r.id)), far = await listed(id(BORN.depth)), rooms = new Map(far.map(r => [N(r.id), parseInt(r.value, 10) || 0]));
     const face = new Map((far.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE id = ANY($1::bigint[])`, [[id(BORN.depth), ...far.map(r => N(r.id))]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, about: u.about }]));
     return { about: links.length ? links.filter(t => !LIMITS.includes(t)) : [MENTION], kept: links.filter(t => LIMITS.includes(t)), named: id(BORN.named), skill: id(BORN.skill),
-      ends: (await listed(id(BORN.ends))).map(r => [N(r.id), parseInt(r.value, 10) || 1, / any$/.test(String(r.value || ''))]), rooms: DEPTHS.map(h => rooms.get(id(h)) || ROOM), depths: face.has(id(BORN.depth)) && DEPTHS.every(h => face.has(id(h))) ? { ...face.get(id(BORN.depth)), choices: DEPTHS.map(h => face.get(id(h))) } : null };
+      ends: (await listed(id(BORN.ends))).map(r => [N(r.id), parseInt(r.value, 10) || 1, / any$/.test(String(r.value || ''))]), rooms: DEPTHS.map(h => rooms.get(id(h)) || ROOMS.usual), depths: face.has(id(BORN.depth)) && DEPTHS.every(h => face.has(id(h))) ? { ...face.get(id(BORN.depth)), choices: DEPTHS.map(h => face.get(id(h))) } : null };
   });
   // In SQL, whether the link `l` brings the context of its entity: it names it, or keeps the intent to a project; and is no line that says who asked
   const BRINGS = (k, put) => `(l.type = ANY(${put(k.about)}::bigint[]) OR (l.type = ANY(${put(k.kept)}::bigint[]) AND l.entity_in = ANY(${put([...spaces.held().byId.keys()])}::bigint[])))
@@ -259,7 +264,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        skip        a test of an intent's words (a guardrail): one it holds true for is left out
        asker       it is who asks: their card, and the intents they wrote about themselves
        agent       it is the agent that answers: the skills its maker wrote for it */
-  async function entity(u, { me = null, them, asked = '', level = 2, room = ROOM, told = new Set(), skip = null, asker = false, agent = false }) {
+  async function entity(u, { me = null, them, asked = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false }) {
     await spaces.now(); const k = await known(), brought = imported(u.handle);
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w)));      // (every one of its intents names it: the words of its own name choose none of them)
     const fields = asker ? [] : await fieldsOf(u, { me, them, want }), knows = brought && fields.length > 0;
@@ -290,7 +295,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        depth       how far, 1 to 3 (@ContextDepth) */
   async function of({ me, p, text = '', them, also = [], drafted = null, agent = null, depth = 2, skip = null }) {
     await spaces.now(); const { rooms } = await known(), told = new Set([N(p.id), ...also.map(N)].filter(Boolean)), not = new Set([...told, ...(told.size ? await answersTo([...told]) : [])]), out = [], done = new Set();
-    const named = (drafted ? await subjects(await bringing(drafted)) : await namedBy([N(p.id)])).filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOM;
+    const named = (drafted ? await subjects(await bringing(drafted)) : await namedBy([N(p.id)])).filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOMS.usual;
     const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, told: not, skip, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
     if (!named.includes(N(me.id))) { const [who] = await readEntities([N(me.id)]); if (who) await tell(who, { asker: true, room: Math.floor(left / 4) }); }      // (where the intent references its own writer, they are told as any entity is)
     const own = await readEntities(mine, N(me.id)); let next = [];
@@ -319,4 +324,4 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     return (await q(`SELECT entity_out, intent_out, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND num = $3 AND intent_in IS NULL ORDER BY id`, [type, me.id, N(answer)])).map(r => { const [c, usd] = String(r.value || '').split(' '); return { entity: N(r.entity_out) || 0, intent: N(r.intent_out) || 0, chars: N(c) || 0, cost: usd === undefined ? null : N(usd) || 0 }; }); }
   return { of, entity, intentsOf, tree, down, wordsOf, namedBy, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo };
 };
-Object.assign(module.exports, { BORN, DEPTHS, MOST, ROOM, rank, near });
+require('./numbers').live(module.exports, { BORN, DEPTHS, MOST, get ROOM() { return ROOMS.usual; }, rank, near });

@@ -31,7 +31,7 @@ const { refused } = require('../rights');
 
 const N = Number;
 const { INCLUDE, VOID, MENTION } = require('../ids');
-const MOST = 300;                                     // bookings read again from their PMS in one run, at the most
+const READS = require('../numbers')({ most: 'ReservationsReadAgainAtOnce' });                                     // bookings read again from their PMS in one run, at the most
 // words that came from a PMS (a guest's name, a listing's), made inert: a sign before a name keeps a zero-width space after
 // it, so no word of theirs becomes a reference in a task
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
@@ -93,7 +93,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     if (!first) return { ...report, trouble: [Sx('SayTheReservationsWereStillBeingReadTheNextRunL49z2', "the {reservations} were still being read: the next run looks again")] };
     // 2. read again from Guesty now: those parked and those on the list, the soonest first
     const ask = [...new Map([...first.rows, ...[...first.also.values()].filter(x => x.state !== 'gone')].map(x => [x.id, x])).values()]
-      .sort((a, b) => (a.in || '').localeCompare(b.in || '')).slice(0, MOST);
+      .sort((a, b) => (a.in || '').localeCompare(b.in || '')).slice(0, READS.most);
     try { report.reread = await pms.reread(me, 'Reservations', ask.map(x => ({ id: x.id, code: x.code }))); }
     catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMST388h', "the {reservations} were not read again from their {PMS} ({}): the {ledger}'s copy was used", String(e && e.message || e).slice(0, 100))); }
     const now = report.reread && report.reread.read ? await portfolio.parked(me, { wait: 30000, also: [...on.keys()] }) : first;
@@ -211,4 +211,4 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   }
   return { check, loopRun, page, act, count };
 };
-Object.assign(module.exports, { inert, closing, MOST });
+require('../numbers').live(module.exports, { inert, closing, get MOST() { return READS.most; } });

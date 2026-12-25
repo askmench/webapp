@@ -13,7 +13,7 @@
 const { made } = require('./memory');
 const { START, WENT, INCLUDE } = require('./ids');
 const GONE = [START, WENT];                                 // the links at an intent gone through: Start at the first of a walk, Continue at every other
-const KEEP = 600000;                                       // what a writer's intents earned is counted again after ten minutes
+const AGAIN = require('./numbers')({ points: ['MinutesPointsAreKept', 60000] });                                       // what a writer's intents earned is counted again after ten minutes
 
 /* q asks the database, idsOf finds entities by the handles they were born with */
 module.exports = ({ q, idsOf }) => {
@@ -29,7 +29,7 @@ module.exports = ({ q, idsOf }) => {
   async function of(id) {
     const w = await worthNow(), had = held.get(id); if (!w.found) return null;
     const [r] = await q(`SELECT count(DISTINCT l.intent_in) AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND p.creator <> $1`, [id, GONE]);
-    let mine = had && Date.now() - had.at < KEEP ? had.n : -1;
+    let mine = had && Date.now() - had.at < AGAIN.points ? had.n : -1;
     if (mine < 0) { const [x] = await q(`SELECT count(DISTINCT (l.entity_in, l.intent_in)) AS n FROM mench.intents p JOIN mench.links l ON l.intent_in = p.id AND l.type = ANY($2) WHERE p.creator = $1 AND p.stats ?| $3::text[] AND l.entity_in <> $1`, [id, GONE, GONE.map(String)]);
       mine = Number(x.n); if (held.size > 2000) held.clear(); held.set(id, { at: Date.now(), n: mine }); }
     const reading = Number(r.n) * w.reading, written = mine * w.written;

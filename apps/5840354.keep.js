@@ -7,6 +7,7 @@ const Sx = require('../say');
 const { refused } = require('../rights');
 const N = Number;
 
+const MAY = require('../numbers')({ kept: 'CredentialsInAVault', added: 'CredentialsAddedAtOnce', ways: 'WaysToOpenAVault' });
 module.exports = ({ beat, can, keys, pool, q, told = () => {} }) => {
   /* ---- the vault ----
      Each credential is a link of the type born VaultEntry, from the member to themselves, its value the credential locked by its member ('v2.').
@@ -17,7 +18,7 @@ module.exports = ({ beat, can, keys, pool, q, told = () => {} }) => {
      until they make one, is then handed over once to be locked anew, and what the ledger had of it is blanked.
      A vault is for whoever may take the key action @MayKeepPasswords (rights.js), signed in on the site or through their own browser: never for an API key, an
      agent or a loop. */
-  const vault = require('./5840354'), MOST = 5000, AT_ONCE = 200, WAYS = 20, OLD_AT_ONCE = 100, opened = new Map();
+  const vault = require('./5840354'), OLD_AT_ONCE = 100, opened = new Map();
   const SEALED = /^v2\.[A-Za-z0-9+/]{40,90000}={0,2}$/, WRAPPED = /^k2\.[A-Za-z0-9+/]{60,120}={0,2}$/, PRINT = /^[A-Za-z0-9_-]{16}$/;
   const isId = v => /^\d{1,18}$/.test(String(v ?? '')), oneLine = (v, most) => String(v ?? '').replace(/[\r\n\t\u0000]+/g, ' ').trim().slice(0, most);
   async function vaultFor(me) {
@@ -100,7 +101,7 @@ module.exports = ({ beat, can, keys, pool, q, told = () => {} }) => {
         const given = body.ways.slice(0, 5).map(wayOf), print = (ways[0] || given[0] || {}).f, codes = given.filter(w => w.k === 'code');
         if (!given.length || given.some(w => w.f !== print)) throw new pub.Say(Sx('SayThatOpensAnotherVaultNotThisOne1vvc', "That opens another {vault}, not this one"));
         if (codes.length > 1 || (!ways.length && !codes.length)) throw new pub.Say(Sx('SayAVaultNeedsOneRecoveryCode', "{A vault} needs one recovery code"));
-        const gone = ways.filter(w => (w.k === 'code' && codes.length) || given.some(g => g.k === 'passkey' && g.id === w.key)); if (ways.length - gone.length + given.length > WAYS) throw new pub.Say(Sx('SayAVaultIsOpenedInWaysAtTheMost9hcy', "{A vault} is opened in {} ways at the most", WAYS));
+        const gone = ways.filter(w => (w.k === 'code' && codes.length) || given.some(g => g.k === 'passkey' && g.id === w.key)); if (ways.length - gone.length + given.length > MAY.ways) throw new pub.Say(Sx('SayAVaultIsOpenedInWaysAtTheMost9hcy', "{A vault} is opened in {} ways at the most", MAY.ways));
         for (const w of given) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_value => $5)`, [site.id, me.id, pub.INCLUDE, at.way, JSON.stringify(w)]);
         await blank(run, site, me, gone.map(w => w.link));
         return { log: 'has ' + (ways.length - gone.length + given.length) + ' ways to open their vault', told: ways.length ? 'way' : 'lock', name: (given.find(w => w.n) || {}).n || '' };
@@ -122,9 +123,9 @@ module.exports = ({ beat, can, keys, pool, q, told = () => {} }) => {
       }
       const put = Array.isArray(body.put) ? body.put : []; if (!put.length) throw new pub.Say(Sx('SayNothingWasAsked', "Nothing was asked"));
       if (!ways.length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
-      if (put.length > AT_ONCE) throw new pub.Say(Sx('SayCredentialsAreAddedAtOnceAtTheMost6xxz', "{} {credentials} are added at once at the most", AT_ONCE));
+      if (put.length > MAY.added) throw new pub.Say(Sx('SayCredentialsAreAddedAtOnceAtTheMost6xxz', "{} {credentials} are added at once at the most", MAY.added));
       if (put.some(p => !p || !SEALED.test(String(p.v)))) throw new pub.Say(Sx('SayACredentialIsLockedInYourBrowserBeforeItIsSe0gcq', "{A credential} is locked in your browser before it is sent. Get the newest {Mench for Chrome}"));
-      const have = new Map((await rowsOf(run, at, me)).map(r => [String(r.id), r])), ids = []; if (have.size + put.filter(p => !p.replaces).length > MOST) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "{A vault} holds {} {credentials} at the most", MOST));
+      const have = new Map((await rowsOf(run, at, me)).map(r => [String(r.id), r])), ids = []; if (have.size + put.filter(p => !p.replaces).length > MAY.kept) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "{A vault} holds {} {credentials} at the most", MAY.kept));
       for (const p of put) {
         const was = p.replaces ? have.get(String(p.replaces)) : null; if (p.replaces && !was) throw notThere(); if (was) have.delete(String(was.id));
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $2, p_value => $4, p_voids => $5) AS id`, [site.id, me.id, at.type, String(p.v), was && !isOld(was) ? was.id : null]);

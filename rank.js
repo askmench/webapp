@@ -21,7 +21,8 @@
 // and hands back what it means. ai.js does the reading and the writing.
 'use strict';
 const N = Number;
-const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
+const MOST = Object.assign(require('./numbers')({ things: 'ThingsInARanking', name: 'CharactersInARankedName', about: 'CharactersAboutARankedThing', facts: 'CharactersOfFactsInARanking',
+  handleWords: 'WordsInAHandleFromAName', handle: 'CharactersInAHandleFromAName' }), { place: 999 });
 
 // What asks for a ranking is a reference to @AIRanking in the intent, and nothing else (ai.js). No word of the intent asks
 // for one: what an intent asks of an AI is said by an entity it references, which the ledger names and anyone can see, never

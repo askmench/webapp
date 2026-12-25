@@ -54,6 +54,8 @@ const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?
 const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
+const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', answered: 'AssistantAnswersToOnePersonAnHour', sent: 'GuestMessagesAnHour',
+  rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
 module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
@@ -162,7 +164,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     person(me);
     const text = tidy(body.text, 5000);
     if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
-    if (!sent(me.id, 200)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
+    if (!sent(me.id, HOUR.sent)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
     let r, driver, our, their, wa = '', name = '';
     let t = null;
     if (body.thread) { t = await threadFor(me, body.thread); r = t.r; driver = t.driver; our = t.wires.our; their = t.wires.their; wa = t.wires.wa; }
@@ -232,7 +234,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const A = answersOf(t.r.conn);
     if ((await pms.permOf(t.r.conn.id, A.born)) !== 'write') return { ok: false, why: Sx('SayItsConnectionReadsAndDoesNotSend1aj8', "its {connection} reads and does not send") };
     if (words.length > A.most || !t.wires.conv) return { ok: false, why: !t.wires.conv ? Sx('SayItWasBroughtInBeforeItCouldBeAnsweredFromHer2qif', "it was brought in before it could be answered from here") : Sx('SayTheAnswerIsTooLong82gz', "the answer is too long") };
-    if (!auto(t.r.conn.id, 120) || !auto('thread:' + t.f.row.intent, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "{Genie AI} has answered this often in the last hour: the rest is left to a person") };
+    if (!auto(t.r.conn.id, HOUR.genie) || !auto('thread:' + t.f.row.intent, HOUR.genieEach)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "{Genie AI} has answered this often in the last hour: the rest is left to a person") };
     const was = await saidIn(t);
     if (!was.said.length || was.said[was.said.length - 1].way !== 'in') return { ok: false, why: Sx('SayItWasAnsweredSince0x5x', "it was answered since") };
     const way = A.ways(was.said)[0];
@@ -253,7 +255,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!to) throw new Say(Sx('SayThisConversationHasNoNumberToCall', "This {conversation} has no number to call"));
     if (!realPhone(my) || my === to || my === our) throw new Say(Sx('SayEnterYourOwnPhoneNumberWithItsCountryCodeItR42sr', "Enter your own phone number with its country code: it rings first, then theirs"));
     await maySend(t.r.conn.id, 'PMSTexts');
-    if (!rung(me.id, 30)) throw new Say(Sx('SayThatIsALotOfCallsInOneHourTryAgainALittleLat783x', "That is a lot of calls in one hour. Try again a little later"));
+    if (!rung(me.id, HOUR.rung)) throw new Say(Sx('SayThatIsALotOfCallsInOneHourTryAgainALittleLat783x', "That is a lot of calls in one hour. Try again a little later"));
     const client = await ask(() => pms.clientFor(t.r.conn.id)), mine = (await ask(() => client.numbers())).find(n => T.addr(n.phone_number) === our);
     if (!mine) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
     const c = await ask(() => client.ring({ from: our, first: my, then: to }));
@@ -342,7 +344,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
     if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This {connection} has no phone numbers"));
     if (!conn.company) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the {space} this {connection} imports for first"));
-    if (!switched(me.id, 60)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (!switched(me.id, HOUR.switched)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     if (on) {
       const kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
       if (what === 'assistant') { if (said !== 'write') throw new Say(Sx('SayTheAssistantSendsWhatItAnswersGiveThisConnec3our', "The assistant sends what it answers. Give this {connection} {Read and write} for {} first", await called(kind))); }
@@ -443,7 +445,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!r || !l.ai || !l.wa || !l.agent || (await pms.permOf(connId, 'PMSWhatsApp')) !== 'write') return;
     const last = chatRaw.msgs[chatRaw.msgs.length - 1];
     if (!last || means('stop', last.words, true) || last.type === 'reaction') return;      // someone who says stop is left to a person
-    if (!answered(connId + ':' + chatRaw.id, 30)) { log('[msg] the assistant of connection ' + connId + ' has answered one person 30 times this hour: it leaves the rest to a person'); return; }
+    if (!answered(connId + ':' + chatRaw.id, HOUR.answered)) { log('[msg] the assistant of connection ' + connId + ' has answered one person ' + HOUR.answered + ' times this hour: it leaves the rest to a person'); return; }
     const head = await headOf(r, 'PMSWhatsApp', chatRaw.id), me = { id: r.conn.creator }, own = r.own;
     if (!head) return;
     inbox.forget(me);

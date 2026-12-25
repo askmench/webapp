@@ -14,7 +14,8 @@
      any other     an opening said in one word: "find: anyone know" makes "Anyone know a reliable cleaner" FindReliableCleaner
    How a phrase is written is in phrases.js. */
 const { listOf, pattern, plain } = require('./phrases');
-const KEY = 'NameANoteFromItsTitle', OWN = ['leave out', 'pass over', 'stop before', 'say little'], MOST = 40;
+const MAY = require('./numbers')({ tag: 'CharactersInANewHashtag' });
+const KEY = 'NameANoteFromItsTitle', OWN = ['leave out', 'pass over', 'stop before', 'say little'];
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(OWN.map(k => [k, ''])) } });
 
 let read = { said: '', small: new Set(), little: new Set(), stop: /** @type {RegExp | null} */ (null), opens: /** @type {[RegExp | null, string][]} */ ([]) };
@@ -29,7 +30,7 @@ function lists() {
 }
 // no addresses and no references, which say who is asked and not what
 const bare = t => String(t || '').replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ');
-const joined = (tag, w) => { const next = tag + w[0].toUpperCase() + w.slice(1); return next.length > MOST ? '' : next; };
+const joined = (tag, w) => { const next = tag + w[0].toUpperCase() + w.slice(1); return next.length > MAY.tag ? '' : next; };
 
 /** The hashtag a title makes, '' where it holds nothing to name it by @param {string} title */
 function titleTag(title) {

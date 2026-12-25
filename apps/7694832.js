@@ -24,7 +24,8 @@ const { idsOf } = require('../born');
 const N = Number;
 const BORN = { app: 'ModelArena', review: 'AIReview', consensus: 'AIConsensus' };
 const ASKS = { aireview: 'review', aiconsensus: 'consensus' };      // what ai.js is told an intent asks, by the handle each command was born with (as harness.ASKS)
-const MOST = { answers: 8, each: 6000, shown: 6000, list: 40, read: 400, title: 140 };
+const MOST = require('../numbers')({ answers: 'AnswersComparedAtOnce', each: 'CharactersReviewedOfAnAnswer', shown: 'CharactersShownOfAnAnswer', list: 'ComparisonsListed',
+  read: 'AnswersReadForComparisons', title: 'CharactersInTheTitleOfAComparison' });
 
 /* ---------- what needs no ledger ---------- */
 // What a model is told when an intent asks for a review or a consensus

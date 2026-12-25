@@ -12,7 +12,7 @@ const Sx = require('./say');                                  // what the server
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
-const LIMIT = { photo: 25 * MB, video: 300 * MB, audio: 25 * MB, data: 300 * MB };
+const LIMIT = require('./numbers')({ photo: ['LargestPhotoInMB', 1048576], video: ['LargestVideoInMB', 1048576], audio: ['LargestSoundInMB', 1048576], data: ['LargestFileInMB', 1048576] });
 const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'],
   weba: ['audio', 'audio/webm'], m4a: ['audio', 'audio/mp4'], ogg: ['audio', 'audio/ogg'] };      // a voice note: what a browser records (WebM or Ogg with Opus, MP4 with AAC)
 // A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and

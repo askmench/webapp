@@ -30,8 +30,7 @@ const Sx = require('../say');
 const { KEY, LIVE, EMAIL, PHONE } = require('../unique'), rights = require('../rights');
 
 const N = Number;
-const SIZE = 10;                                             // groups a page: "it would load 10"
-const MOST_ASKED = 40, MOST_LATER = 2000;                    // the most groups one press may name, and the most entities left for later a page may name
+const SHOWS = require('../numbers')({ page: 'DuplicatesOnAPage', asked: 'DuplicatesMergedAtOnce', later: 'DuplicatesLeftForLater' });                                             // groups a page: "it would load 10"
 
 // The order the groups are gone through: the fewest entities first, then the most links and intents among them, then the one
 // that holds the entity written first.
@@ -39,7 +38,7 @@ const weight = g => g.entities.reduce((n, u) => n + N(u.links || 0) + N(u.intent
 const order = groups => [...groups].sort((a, b) => a.entities.length - b.entities.length || weight(b) - weight(a) || first(a) - first(b));
 
 // A page of groups: none that holds an entity left for later.
-const batch = (groups, later = new Set(), size = SIZE) => order(groups).filter(g => !g.entities.some(u => later.has(N(u.id)))).slice(0, size);
+const batch = (groups, later = new Set(), size = SHOWS.page) => order(groups).filter(g => !g.entities.some(u => later.has(N(u.id)))).slice(0, size);
 
 // Who is kept in a group: an entity that is never merged away before the others, then the one with the most activity, then
 // the one written first. An entity nothing is merged into is never chosen; with nobody to choose, 0.
@@ -57,7 +56,7 @@ function plan(groups, asked) {
   const ids = x => [...new Set((Array.isArray(x) ? x : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))];
   const out = [], seen = new Set();
   let missing = 0;
-  for (const a of (Array.isArray(asked) ? asked : []).slice(0, MOST_ASKED)) {
+  for (const a of (Array.isArray(asked) ? asked : []).slice(0, SHOWS.asked)) {
     if (!a || typeof a !== 'object') continue;
     const keep = Number.isSafeInteger(N(a.keep)) && N(a.keep) > 0 ? N(a.keep) : 0;
     let merge = ids(a.merge).filter(id => id !== keep);
@@ -83,11 +82,11 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   // The page: ten groups to look over, and how many are left. `later` names the entities left for later in this sitting.
   async function page(site, me, { later = '' } = {}) {
     if (!may(me)) return { ok: true, locked: true };
-    const aside = new Set(String(later || '').split(',').map(N).filter(id => Number.isSafeInteger(id) && id > 0).slice(0, MOST_LATER));
+    const aside = new Set(String(later || '').split(',').map(N).filter(id => Number.isSafeInteger(id) && id > 0).slice(0, SHOWS.later));
     const all = (await uniq.overlaps()).groups, some = batch(all, aside);
     const left = { groups: all.length, entities: all.reduce((n, g) => n + g.entities.length, 0), later: all.filter(g => g.entities.some(u => aside.has(N(u.id)))).length };
     memo.at = Date.now(); memo.n = all.length;
-    if (!some.length) return { ok: true, size: SIZE, left, groups: [] };
+    if (!some.length) return { ok: true, size: SHOWS.page, left, groups: [] };
     const entities = some.flatMap(g => g.entities), ids = entities.map(u => N(u.id)), fields = [...await uniq.fields()];
     const [stand, more, values] = await Promise.all([
       merging.standing(me, entities),
@@ -118,7 +117,7 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
       return { keep, entities: us,
         share: [...held].filter(([key]) => shared.has(key)).map(([, h]) => ({ kind: kind(h.field), field: fieldName(h.field), value: h.value, entities: h.entities.size })).sort((a, b) => b.entities - a.entities) };
     });
-    return { ok: true, size: SIZE, left, groups };
+    return { ok: true, size: SHOWS.page, left, groups };
   }
 
   // A press of Merge: body { confirmed: true, groups: [{ keep, merge: [ids], apart: [ids] }] }. Each entity is merged in a
@@ -153,6 +152,6 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
     return memo.n;
   }
 
-  return { page, submit, count, SIZE };
+  return { page, submit, count, get SIZE() { return SHOWS.page; } };
 };
-Object.assign(module.exports, { order, batch, choose, plan, SIZE });
+require('../numbers').live(module.exports, { order, batch, choose, plan, get SIZE() { return SHOWS.page; } });

@@ -17,7 +17,7 @@
 //   cut off   A run that begins when its time came leaves a view at once, under way, which its end replaces. A
 //             loop whose newest view is still under way while nobody holds its claim was cut off: the server running it
 //             stopped, as every deploy stops one. That is written in place of the unfinished view, and the run is made
-//             again, at most AGAIN times for one minute: a run that stops its server every time is left for its next
+//             again, at most CLOCK.again times for one minute: a run that stops its server every time is left for its next
 //             time, and says so.
 //   cut off late  A run past its first view had done what it asks: "asked @Claude; updating @GuestyCanada"
 //             (only its connections were still being updated) or "asked @Claude; emailed 7 members: …" (its
@@ -33,7 +33,7 @@
 'use strict';
 const Sx = require('../say');                                  // what a turn says it did: Background View shows it
 
-const CATCHUP = 24 * 60, AGAIN = 2;
+const CLOCK = require('../numbers')({ catchup: ['HoursAMissedRunIsMadeUp', 60], again: 'TimesARunIsTakenUpAgain' });
 const keyOf = intent => 'mench-loop-' + intent;                   // the name of a loop's claim
 const at = minute => new Date(minute * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(ms))) : ms < 90000 ? Sx('SayS4n1c', "{} s", (ms / 1000).toFixed(1)) : Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)));      // how long a run took, said shortly
@@ -67,11 +67,11 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     const list = [];
     for (const loop of all) {
       if (paused.has(loop.intent) || runs.has(loop.intent)) continue;
-      const v = last.get(loop.intent), open = !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= OPEN;      // (an unfinished view older than a run can last is a leftover: its minute is long past)
+      const v = last.get(loop.intent), open = !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= (typeof OPEN === 'function' ? OPEN() : OPEN);      // (an unfinished view older than a run can last is a leftover: its minute is long past)
       let owed = 0;
       try {
         if (!open) {
-          owed = cron.last(loop.spec, minute, Math.max(minute - CATCHUP, v ? v.num + 1 : 0));
+          owed = cron.last(loop.spec, minute, Math.max(minute - CLOCK.catchup, v ? v.num + 1 : 0));
           if (owed && owed < minute) { const floor = await floorOf(loop); if (owed <= floor) owed = cron.last(loop.spec, minute, floor + 1); }
           if (!owed) continue;
         }
@@ -106,7 +106,7 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
               log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off after its first part was done, the server running it stopped: not run again (what it asks was asked), and an update that was cut short goes on by itself');
               continue;
             }
-            const cut = Number(await cutsOf(loop, v.num)) || 0, left = cut >= AGAIN;
+            const cut = Number(await cutsOf(loop, v.num)) || 0, left = cut >= CLOCK.again;
             // what became of the unfinished view is written in its place, as the view of a run whose time came is
             await writeCut(loop, v, left ? loops.leftCut(cut + 1) : loops.cutOff());
             state.cut++;
@@ -133,4 +133,4 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     runs: () => [...runs.entries()].map(([intent, r]) => ({ intent: Number(intent), ...r })),
     idle: () => Promise.all([...going]) };                   // settles when every round begun so far has ended (a test waits for it)
 };
-Object.assign(module.exports, { CATCHUP, AGAIN, keyOf, at });
+require('../numbers').live(module.exports, { get CATCHUP() { return CLOCK.catchup; }, get AGAIN() { return CLOCK.again; }, keyOf, at });

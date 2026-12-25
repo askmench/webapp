@@ -28,12 +28,13 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const N = Number;
 
 const { needs } = require('./rights');
+const HOUR = require('./numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' });
 module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
     return together(pool, work);
   }
-  const mayPress = often(300), reported = often(10);         // presses and reports an hour for one member
+  const mayPress = often(() => HOUR.presses), reported = often(() => HOUR.reports);         // presses and reports an hour for one member
   const hiddenMemo = new Map();
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
@@ -52,7 +53,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   // the entity seen (as Follow does); View Intent is the member on the intent. Opening the same one again within half an hour
   // is the same visit and writes nothing. A member's own profile is not a view. Never refused: a view that cannot be
   // written (no such page, an intent behind a limit, too many in an hour) is simply not written.
-  const looked = often(2000);
+  const looked = often(() => HOUR.seen);
   async function seen(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!looked(me.id)) return { ok: true, chains: 0 };        // intents are seen as they scroll by, so a reader of a long list asks often
@@ -97,7 +98,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function listed(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const handles = [...new Set((Array.isArray(body.entities) ? body.entities : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
-    if (!handles.length || !looked(me.id, 600)) return { ok: true, chains: 0 };
+    if (!handles.length || !looked(me.id, HOUR.listed)) return { ok: true, chains: 0 };
     return write(async run => {
       let chains = 0;
       for (const u of await run(`SELECT id FROM mench.entities WHERE lower(handle) = ANY($1) AND id <> $2`, [handles, me.id])) {
@@ -211,7 +212,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   // (rights.js): they moderate. It is the reporter's own intent, on the ledger.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (reported.did(me.id).length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
+    if (reported.did(me.id).length >= HOUR.reports) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
     const mods = (await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[MODERATORS, N(await require('./born').idOf(q, 'MayReadReports').catch(() => 0)) || 0]])).map(r => '\n:@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this {ledger}"));

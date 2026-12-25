@@ -34,8 +34,9 @@ const money = v => { if (v === undefined || v === null || String(v).trim() === '
 const phoneOf = v => { const t = String(v || '').trim(), d = t.replace(/[\s().-]/g, ''); return /^\+[1-9]\d{6,14}$/.test(d) ? d : ''; };
 const one = s => String(s || '').replace(/\s+/g, ' ').trim();
 
+const HOUR = require('../numbers')({ bookings: 'ReservationsMadeAnHour' });
 module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = Date.now, soon = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); } }) => {
-  const mayMake = often(20, { now }), making = new Set();     // bookings an hour for one member, and one at a time
+  const mayMake = often(() => HOUR.bookings, { now }), making = new Set();     // bookings an hour for one member, and one at a time
 
   // A connection as a way to make a booking: its app can (`books`), what its member gave it for Reservations, and whether
   // this member made it. Read once for each connection a call names.

@@ -44,10 +44,11 @@ const N = Number;
 const { MENTION, INCLUDE, INTENT } = require('../ids');
 const ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
-const START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
+const AHEAD = require('../numbers')({ days: 'DaysAheadForCleanings' });
+const START = '11:00', DUE = '16:00';      // AHEAD.days: how far ahead the sync makes tasks, from today
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 // where a home stands: the day it is there, the last of the days asked for, and what the clock on its wall says, as a task says a time
-const here = (zone, ms, span = DAYS) => { const w = zones.wall(zone, ms); return { today: w.day, end: addDays(w.day, span), at: w.day + ' ' + w.time }; };
+const here = (zone, ms, span = AHEAD.days) => { const w = zones.wall(zone, ms); return { today: w.day, end: addDays(w.day, span), at: w.day + ' ' + w.time }; };
 // a time of day as the PMS says it ("13:00", "1:00 PM", "1 pm"), as HH:MM, or ''
 function clock(v) {
   const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(String(v || ''));
@@ -192,10 +193,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return first >= 0 && hands.includes(N(had[first].app));
   }
 
-  async function sync(site, me, { days = DAYS, dry = false, loop = '', only = null } = {}) {
+  async function sync(site, me, { days = AHEAD.days, dry = false, loop = '', only = null } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     // the days a run says it is of are the site's. It may be a day earlier or later where a home stands, so what is read reaches a day further both ways
-    const { site: own } = await zones.now(q), ms = now(), span = Math.max(1, Math.min(31, N(days) || DAYS)), { today, end } = here(own, ms, span), from = addDays(today, -1);
+    const { site: own } = await zones.now(q), ms = now(), span = Math.max(1, Math.min(31, N(days) || AHEAD.days)), { today, end } = here(own, ms, span), from = addDays(today, -1);
     // the tasks still to be done, or those of the reservations that changed: each reservation they name is told of, wherever it stands now
     const held = await tasksOf(me, only ? { bookings: [...only] } : { from });
     const data = await portfolio.checkouts(me, { from, to: addDays(end, 1), wait: 90000, also: [...new Set([...(only || []), ...held.filter(t => t.open).flatMap(t => t.bookings)])], now: !!only });
@@ -356,4 +357,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, did, toldOf, byHand };
 };
-Object.assign(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, DAYS, DUE });
+require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, DUE });

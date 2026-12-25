@@ -30,6 +30,7 @@ const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const HOUR = require('./numbers')({ turned: 'EmailChoicesAnHour' });
 /* q, pool    the database.  keys, sitekey  the site's key and what is made with it.  sign(text)  signs with it
    born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of the ledger holds them
    memberBy(field, text)  whose address or phone it is.  as(app, work)  runs work as the doing of an app */
@@ -63,7 +64,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const s = await stops(id), o = oneOf(one), kinds = (await menu()).filter(k => k.key);
     return { all: s.all, kinds: kinds.map(k => ({ key: k.key, name: k.name, about: k.about, on: !s.all && !s.rows.some(r => r.from === k.id) })), one: !!o && s.rows.some(r => o.intent ? r.intent === o.intent : r.from === o.from) };
   }
-  const turned = often(40, { now });                         // changes an hour for one member: a link in an email is no way to fill the ledger
+  const turned = often(() => HOUR.turned, { now });                         // changes an hour for one member: a link in an email is no way to fill the ledger
   async function choose(id, what, on) {
     if (!turned(N(id))) return;
     const s = await stops(id), o = oneOf(what), kinds = (await menu()).filter(k => k.key), k = kinds.find(x => x.key === what), rows = [];

@@ -38,7 +38,10 @@ const outsideOf = require('./7694844.outside');
 const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
 const SCOPES = ['intent', 'chat', 'run'], AUDIENCES = ['me', 'space', 'people', 'link', 'everyone'];
 const { MARK, mark, marked, unmarked } = outsideOf;
-const MOST = { intents: 200, each: 6000, copy: 18000, people: 20, list: 60, title: 120, context: 30, sample: 500, files: 30, shown: 6, photo: 25e6, embed: 1.5e6, photos: 60e6 };
+const MOST = require('../numbers')({ intents: 'IntentsSharedAtOnce', each: 'CharactersSharedOfEachIntent', copy: 'CharactersInASharedCopy', people: 'PeopleSharedWithAtOnce',
+  list: 'SharedResultsListed', title: 'CharactersInTheTitleOfASharedCopy', context: 'EntitiesAndIntentsNamedInACopy',
+  sample: 'CharactersShownBeforeSharing', files: 'PicturesInASharedCopy', shown: 'PicturesShownBeforeSharing',
+  photo: ['LargestPictureToShareInMB', 1000000], embed: ['LargestPictureKeptAsItIsInMB', 1000000], photos: ['AllPicturesToShareInMB', 1000000] });
 
 /* ---------- what needs no ledger ---------- */
 // An intent's words as they are copied: an answer without its accounting, and no line that is only a reference (what it replies to, whom it is limited to, what it leads to)

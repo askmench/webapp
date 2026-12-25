@@ -20,7 +20,8 @@ const { made } = require('../memory');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const oauth = require('../oauth');
 
-const ROOT = 'ConnectAnAIAgent', MOST = 20;                 // the intent the others answer; the connections a member may hold
+const MAY = require('../numbers')({ agents: 'AgentsAMemberConnects' });
+const ROOT = 'ConnectAnAIAgent';                 // the intent the others answer; the connections a member may hold
 
 // an AI app a member connects, as the Agents page and Connectors list them: see list()
 const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.dflt && !a.batch && !a.team && !a.flow && !a.sandbox && !a.rank && !a.command && !a.beside;
@@ -74,9 +75,9 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.entities u WHERE ${IS('u', "'defaultai'")} LIMIT 1`) : [];
     if (dflt && du) for (const o of out) if (o.key.on && o.handle === dflt.app.handle) o.default = { handle: du.handle, name: du.name || du.handle, model: dflt.version ? dflt.name : '' };
     return { ok: true, app: g.app, defaultAI: dflt && du ? { handle: du.handle, name: du.name || du.handle } : undefined, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
-      connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MOST, scopes: await scopes() };
+      connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MAY.agents, scopes: await scopes() };
   }
 
   return { agentOf, agentAt, list, scopes };
 };
-Object.assign(module.exports, { ROOT, MOST, isAgent });
+require('../numbers').live(module.exports, { ROOT, get MOST() { return MAY.agents; }, isAgent });

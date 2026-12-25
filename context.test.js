@@ -41,7 +41,7 @@ Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents co
 
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('./born'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-  const src = read('server.js'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(name => name.endsWith('/spaces') ? spaces : require(name));
+  const src = read('server.js'), ids = src.indexOf('const ID = '), cut = src.slice(ids, src.indexOf(';', ids) + 1) + '\n' + src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), { GRANTED, LIMITS, OPEN } = new Function('require', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(name => name.endsWith('/spaces') ? spaces : require(name));
   const IN = 4230, AT = 31835, ANY = 27984, NEXT = 4228, PIN = 34513, AGAINST = 42337, U = {}, P = {}; let last = 5000, lastIntent = 900;
   const link = async (type, c, by = U.Shervin) => { const id = ++last; await q(`INSERT INTO mench.links(id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [id, type, by, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null]); return id; };
   const entity = async (h, name = h, bio = '', by = 0) => (U[h] = N((await q(`SELECT mench.append(1, $1, 12274, p_value => $2) AS id`, [by || U.Shervin || 1, '@' + h + '\n\n' + name + (bio ? '\n' + bio : '')]))[0].id));

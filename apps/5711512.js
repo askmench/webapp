@@ -26,7 +26,8 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGoogleCalendar: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const { PmsError } = require('./43017'), google = require('../google');
-const N = Number, DAY = 86400000, AHEAD = 365, REPEATS = 120;
+const LOOKS = require('../numbers')({ ahead: 'DaysReadAheadInACalendar', repeats: 'DaysReadAheadOfWhatRepeats' });
+const N = Number, DAY = 86400000;
 const BASE = 'https://www.googleapis.com/calendar/v3', SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const line = s => String(s || '').replace(/\s+/g, ' ').trim(), enc = encodeURIComponent;
 const plain = h => String(h || '').replace(/<a\s[^>]*href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (m, to, said) => { const w = said.replace(/<[^>]+>/g, '').trim(); return !w || w === to ? to : w + ' (' + to + ')'; }).replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -64,8 +65,8 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const idOf = x => x.cal + '|' + x.ev.id, self = ev => (ev.attendees || []).find(a => a && a.self) || {};
   // Is it no event of theirs: removed, declined, a mark Google keeps for itself, or what repeats rather than one of its days; and is it a far day of one that repeats
   const past = ev => ev.status === 'cancelled' || self(ev).responseStatus === 'declined' || ['workingLocation', 'birthday'].includes(ev.eventType) || !!ev.recurrence;
-  const far = ev => !!ev.recurringEventId && at(ev.start) > new Date(now() + REPEATS * DAY).toISOString().slice(0, 10);
-  const iso = ms => new Date(ms).toISOString(), window$ = ctx => ({ timeMin: iso(N(ctx && ctx.since) || now() - 30 * DAY), timeMax: iso(now() + AHEAD * DAY) });
+  const far = ev => !!ev.recurringEventId && at(ev.start) > new Date(now() + LOOKS.repeats * DAY).toISOString().slice(0, 10);
+  const iso = ms => new Date(ms).toISOString(), window$ = ctx => ({ timeMin: iso(N(ctx && ctx.since) || now() - 30 * DAY), timeMax: iso(now() + LOOKS.ahead * DAY) });
   async function* everything(c, ctx) { for (const cal of (await c.calendars()).filter(x => x.shown)) for await (const rows of c.events(cal, window$(ctx))) { const mine = rows.filter(x => !past(x.ev) && !far(x.ev)); if (mine.length) yield mine; } }
   const event = x => { const e = x && x.ev; if (!e || !e.id || past(e) || far(e) || !at(e.start)) return null;
     const who = (e.attendees || []).filter(a => a && a.email && !a.resource);
@@ -83,11 +84,11 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   // holds are days one that repeats no longer has; `again`, the kinds to read whole, where another calendar was ticked or one unticked
   const DAYS = /_(\d{4})(\d\d)(\d\d)(?:T\d{6}Z)?$/, dayOf = id => { const m = DAYS.exec(id); return m ? m.slice(1).join('-') : ''; };
   const poll = { every: 60000, batch: 50, changed: async (c, second) => {
-    const out = [], roots = new Map(), shown = (await c.calendars()).filter(x => x.shown), names = shown.map(x => x.id).sort().join('\n'), before = ticked.get(c.lane), near = [now() - 30 * DAY, now() + REPEATS * DAY];
+    const out = [], roots = new Map(), shown = (await c.calendars()).filter(x => x.shown), names = shown.map(x => x.id).sort().join('\n'), before = ticked.get(c.lane), near = [now() - 30 * DAY, now() + LOOKS.repeats * DAY];
     if (fresh.size > 3000) fresh.clear(); if (ticked.size > 5000) ticked.clear(); ticked.set(c.lane, names); if (before !== undefined && before !== names) out.again = ['PMSCalendars', 'PMSEvents'];
     const give = x => { const id = idOf(x), gone = past(x.ev); if (!gone && far(x.ev)) return; if (!gone) fresh.set(c.lane + '\n' + id, { x, at: now() }); out.push({ id, gone, stamp: [x.ev.updated, x.ev.etag, gone ? 'gone' : ''].join(' ') }); };
     for (const cal of shown) { const repeats = new Set();
-      for await (const rows of c.events(cal, { updatedMin: iso(second * 1000), showDeleted: true, timeMin: iso(now() - 400 * DAY), timeMax: iso(now() + 2 * AHEAD * DAY) }))
+      for await (const rows of c.events(cal, { updatedMin: iso(second * 1000), showDeleted: true, timeMin: iso(now() - 400 * DAY), timeMax: iso(now() + 2 * LOOKS.ahead * DAY) }))
         for (const x of rows) if (x.ev.recurringEventId) repeats.add(x.ev.recurringEventId); else { give(x); if (!past(x.ev)) roots.set(idOf(x), new Set([idOf(x)])); }
       for (const r of repeats) { const has = new Set(); roots.set(cal.id + '|' + r, has);
         try { for await (const rows of c.events(cal, { showDeleted: true, timeMin: iso(near[0]), timeMax: iso(near[1]) }, r)) for (const x of rows) { give(x); if (!past(x.ev)) has.add(idOf(x)); } } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } }

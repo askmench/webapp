@@ -45,7 +45,8 @@ const ID = require('../ids'), { INCLUDE, REPLY } = ID;
 const N = Number;
 
 const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections' };
-const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800, skills: 16000, space: 6000 };      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
+const MOST = Object.assign(require('../numbers')({ agents: 'AgentsOfAMember', name: 'CharactersInTheNameOfAnAgent', about: 'CharactersInWhatAnAgentIsFor', notebook: 'CharactersAnAgentWritesDown',
+  told: 'CharactersToldOfANotebook' }), { skills: 16000, space: 6000 });      // in characters, but for agents. (skills, space: what it is told of each when it answers outside Mench)
 
 /* What the model is told when it answers as an agent, before the intent (pure). notebook: { on, text } */
 const roleText = (agent, notebook) => skill('AnswerAsAnAgent', { agent: agent.handle, name: agent.name, maker: agent.maker, about: String(agent.about || '').trim().slice(0, MOST.about),

@@ -49,6 +49,7 @@ function read(text) {
   return { title: head.split('\n')[0].trim(), way: way || 'out', who: parts[timed ? 1 : 0] || '', via: parts.slice(timed ? 2 : 1).join(' · '), words: body.trim() };
 }
 
+const ROWS = require('../numbers')({ inbox: 'ConversationsInTheInboxAtOnce', thread: 'MessagesOfAGuestAtOnce' });
 module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, admins = new Set(), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
@@ -203,7 +204,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']);
   async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '' } = {}) {
     if (!me) return null;
-    const ix = await index(me), PER = 50, want = String(source || '').replace(/^@/, '').toLowerCase(), one = want ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
+    const ix = await index(me), want = String(source || '').replace(/^@/, '').toLowerCase(), one = want ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
     const st = ['done', 'all', 'snoozed'].includes(state) ? state : 'pending', off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0)));
     const mk = MARKS.has(mark) ? mark : '';
     const byId = new Map(ix.sources.map(s => [s.id, s]));
@@ -264,7 +265,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const at = /^@(\d{1,7})$/.exec(String(before || '')), m = /^(\d{1,12})\.(\d{1,18})$/.exec(String(before || ''));
     if (g && at) start = Math.min(rows.length, N(at[1]));
     else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.intent < p)); }
-    const page = rows.slice(start, start + PER), intentIds = [...new Set(page.flatMap(r => [r.intent, r.tail]))];
+    const page = rows.slice(start, start + ROWS.inbox), intentIds = [...new Set(page.flatMap(r => [r.intent, r.tail]))];
     const intents = new Map((intentIds.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [intentIds]) : []).map(p => [N(p.id), p]));
     const threads = [];
     for (const r of page) {
@@ -276,7 +277,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         listing: l ? { handle: l.handle, name: l.name } : undefined, group: g ? keyOf(r) : undefined,
         last: { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
     }
-    const end = page[page.length - 1], more = g ? (start + PER < rows.length ? '@' + (start + PER) : '') : rows.length > PER && end ? end.last + '.' + end.intent : '';
+    const end = page[page.length - 1], more = g ? (start + ROWS.inbox < rows.length ? '@' + (start + ROWS.inbox) : '') : rows.length > ROWS.inbox && end ? end.last + '.' + end.intent : '';
     const assignees = [...ac.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (wantWho && !assignees.some(a => a.handle.toLowerCase() === wantWho)) { const t = (given || []).find(x => String(x.handle).toLowerCase() === wantWho); if (t) assignees.push({ handle: t.handle, name: t.name, count: 0 }); }
     return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, marks, assignees, waiting: ix.waiting || undefined };
@@ -308,9 +309,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!me) return null;
     const f = await found(me, tag);
     if (!f) return { missing: true };
-    const at = await engine.ids(), trusted = [f.source.id, ...f.source.kin], PER = 200;
+    const at = await engine.ids(), trusted = [f.source.id, ...f.source.kin];
     const all = (await engine.threadRows(q, trusted, f.row.intent, f.source.id)).filter(r => r.blind);
-    const cut = /^\d{1,6}$/.test(String(before || '')) ? Math.min(all.length, N(before)) : all.length, page = all.slice(Math.max(0, cut - PER), cut);
+    const cut = /^\d{1,6}$/.test(String(before || '')) ? Math.min(all.length, N(before)) : all.length, page = all.slice(Math.max(0, cut - ROWS.thread), cut);
     const intents = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [page.map(r => r.id)]) : []).map(p => [N(p.id), p]));
     const entities = new Map(), who = [...new Set([...intents.values()].map(p => N(p.creator)))];
     // what the first intent names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
@@ -330,7 +331,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const r = f.row, tm = await staffOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null;
     const theirs = messages.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? lang.detect(theirs) : null;
     return { ok: true, tag: f.intent.hashtag, title: head.title, kind: f.row.kind, source: sourceSaid(f.source), done: f.row.done, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null,
-      about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), messages, older: cut - PER > 0 ? String(cut - PER) : '',
+      about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), messages, older: cut - ROWS.thread > 0 ? String(cut - ROWS.thread) : '',
       read: !!r.read, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
       staff: tm ? tm.map(t => ({ handle: t.handle, name: t.name, job: t.job || undefined })) : undefined,

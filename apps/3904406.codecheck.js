@@ -23,14 +23,15 @@ const { PmsError } = require('./43017');
 const Sx = require('../say');
 const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules', holds: ['"says"', '"changes"', '"found"', '"left"'] } });
 
-const N = Number, PART = 40000, PARTS = 3, MOST = 10, BIG = 1000000, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules';
+const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', big: ['LargestFileOfCodeInMB', 1000000] });
+const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules';
 // what is never read: tests, the schema and the tools, the site key, a list a program makes, and the tray, which every change may add to
 const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'tray.js', 'suffixes.js'] };
 const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
 // The code in the order it is read: each file of the repository, a large one in parts. `files`: path → { sha, size }
-const partsOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= BIG).sort((a, b) => a[0] < b[0] ? -1 : 1)
-  .flatMap(([path, f]) => { const of = Math.max(1, Math.ceil(f.size / PART)); return Array.from({ length: of }, (_, i) => ({ path, sha: f.sha, part: i + 1, of })); });
+const partsOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= READS.big).sort((a, b) => a[0] < b[0] ? -1 : 1)
+  .flatMap(([path, f]) => { const of = Math.max(1, Math.ceil(f.size / READS.part)); return Array.from({ length: of }, (_, i) => ({ path, sha: f.sha, part: i + 1, of })); });
 // One part of a file: the lines that begin in that share of it
 function slice(words, part, of) {
   const each = words.length / of, from = (part - 1) * each, to = part === of ? Infinity : part * each;
@@ -112,7 +113,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     // the parts read so far: the write-ups under this loop that reference @CodeCheck
     const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.links a WHERE a.type = $1 AND a.intent_out = $2
       AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = a.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)`, [ANSWERS[0], loop.intent, check]);
-    const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(MOST, parseInt(says && says.value, 10) || PARTS, all.length);
+    const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual, all.length);
     // each run goes on where the parts read before it ended, and begins again after the last part
     const read = Array.from({ length: each }, (_, i) => all[(n + i) % all.length]);
     let files = new Map();

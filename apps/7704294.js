@@ -53,12 +53,14 @@ const { rank, near } = require('../context'), { fit } = require('../conversation
 const N = Number;
 const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells' };
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
-const MOST = { skills: 150, skill: 6000, short: 220, catalogue: 52000, all: 58000, talk: 14000, turn: 4000, ask: 2000, facts: 9000, wrote: 3000, reply: 3000, chats: 30 };      // in characters, but for skills and chats. (all: what one question holds, under what ai.js aside() sends of it; talk: a conversation, turn: one message of it)
-const SURE = { usual: 85, least: 50 };
-const FRESH = 30 * 60;                                        // seconds: a message older than this as it is written came with an import, and is history
-const QUIET = 20000;                                          // a guest who writes several messages is read once they have stopped
+const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'CharactersOfASkillForGenie', short: 'CharactersOfASkillInShort', catalogue: 'CharactersOfAllSkills',
+  all: 'CharactersOfAQuestionToGenie', talk: 'CharactersOfAConversationForGenie', turn: 'CharactersOfEachMessageGenieReads',
+  ask: 'CharactersOfAGuestQuestion', facts: 'CharactersOfFactsForGenie', wrote: 'CharactersWrittenOfAStayForGenie', reply: 'CharactersInAnAnswerOfGenie',
+  chats: 'ConversationsGenieShows' });      // in characters, but for skills and chats. (all: what one question holds, under what ai.js aside() sends of it; talk: a conversation, turn: one message of it)
+const SURE = require('../numbers')({ usual: 'PercentSureToAnswerByItself', least: 'PercentSureAtTheLeast' });
+const WAITS = require('../numbers')({ fresh: ['MinutesAGuestMessageIsNew', 60], quiet: ['QuietSecondsBeforeGenieReads', 1000] });                                        // seconds: a message older than this as it is written came with an import, and is history
 const TIERS = ['anyone', 'confirmed', 'near'];                // who a custom field is told to (portfolio.js genieMay says what each covers)
-const AGAIN = { times: 5, wait: 30000 };                      // a message that came while the listings were still being read is looked at again
+const AGAIN = require('../numbers')({ times: 'TimesGenieLooksAgain', wait: ['SecondsBeforeGenieLooksAgain', 1000] });                      // a message that came while the listings were still being read is looked at again
 
 /* ---------- the rules: pure, no ledger ---------- */
 const one = (v, most) => String(v ?? '').replace(/[​⁠]/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
@@ -127,8 +129,9 @@ const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(
 // may Genie AI send this reading by itself? `auto`: { on, sure } of its space
 const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.person && r.confidence >= Math.max(SURE.least, N(auto.sure) || SURE.usual);
 
+const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, admins = new Set(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = QUIET }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, admins = new Set(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
   // the entities this app writes by, found by the handles they were born with, with the handle each has today
@@ -175,7 +178,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const cat = catalogue(all, listingId, { room: Math.max(4000, Math.min(MOST.catalogue, MOST.all - lead)), about });
     let found = null;
     const usable = () => !!(found && found.skill && found.reply);      // a skill that fits with nothing to send is told in words, and never kept as an answer
-    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, 240), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text }),
+    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text }),
       limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber);
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself
@@ -385,7 +388,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   // the import's word of a message from a guest (apps/3900164.pmsimport.js onInbound): { conn, site, born, head, intent, at, newest }
   function heard(e) {
     if (!e || e.born !== 'Conversations' || !e.newest || !e.head || !e.intent) return;
-    if (N(e.at) * 1000 < now() - FRESH * 1000) return;            // brought in with older ones: history, not a message to answer
+    if (N(e.at) * 1000 < now() - WAITS.fresh * 1000) return;            // brought in with older ones: history, not a message to answer
     const key = N(e.head), had = waitingTimers.get(key);
     if (had) cancel(had);
     if (waitingTimers.size > 5000) waitingTimers.clear();
@@ -396,7 +399,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     waitingTimers.delete(key);
     consider(e).then(why => { if (why === 'reading' && tries < AGAIN.times && !waitingTimers.has(key)) waitingTimers.set(key, soon(e, key, tries + 1)); })
       .catch(err => log('[genie] a guest\'s message of connection ' + e.conn + ' was not read: ' + String(err && err.message).slice(0, 200)));
-  }, tries ? AGAIN.wait : quiet);
+  }, tries ? AGAIN.wait : quiet ?? WAITS.quiet);
   async function consider(e) {
     const r = await pms.reach(N(e.conn));
     if (!r || !r.conn) return 'gone';
@@ -517,4 +520,4 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
 
   return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, entities };
 };
-Object.assign(module.exports, { BORN, MOST, SURE, FRESH, catalogue, factsText, askFor, readAnswer, replyOf, sends });
+require('../numbers').live(module.exports, { BORN, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, replyOf, sends });

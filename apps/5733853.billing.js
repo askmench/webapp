@@ -90,7 +90,7 @@ function month(props, stays, ym, opts = {}) {
 /* ---------- money ---------- */
 const ZERO = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
 const cents = (amount, currency) => Math.round(N(amount) * (ZERO.has(String(currency).toUpperCase()) ? 1 : 100));
-const LEAST = 0.5;                                           // the least Stripe charges in most currencies: a fee below it is not invoiced
+const BILLS = require('../numbers')({ least: 'SmallestFeeInvoiced' });                                           // the least Stripe charges in most currencies: a fee below it is not invoiced
 const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: String(currency || 'USD').toUpperCase() }).format(N(amount)); } catch (e) { return N(amount).toFixed(2) + ' ' + currency; } };
 
 // An invoice as an intent's words: its first line, the sum, and a line a property
@@ -111,4 +111,4 @@ function restated(text, was, now) {
   return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
 }
 
-module.exports = { restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, LEAST, money, invoiceText };
+module.exports = { restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, get LEAST() { return BILLS.least; }, money, invoiceText };

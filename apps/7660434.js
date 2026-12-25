@@ -37,18 +37,19 @@ const { MENTION, VOID, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../i
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
 const N = Number;
 
+const SIGNS = require('../numbers')({ name: 'CharactersInASignature', drawn: 'CharactersOfADrawnSignature' });
 // ----- the signature as the ledger keeps it: one value, the name, and the drawing after it where there is one -----
-const NAME_MOST = 120, DRAWN_MOST = 4400, SHEET = { w: 600, h: 200 };
+const SHEET = { w: 600, h: 200 };
 const DRAWN = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
 // what a member sent, made ready to be kept, or why it is not a signature
 function compose(body) {
   const name = String((body && body.value) ?? '').replace(/\s+/g, ' ').trim(), drawn = String((body && body.drawn) ?? '').trim();
   if (!name) return { bad: Sx('SayWriteYourFullNameToSign', "Write your full name to sign") };
-  if (name.length > NAME_MOST) return { bad: Sx('SayThatNameIsTooLongCharactersAtMost5jjr', "That name is too long: {} characters at most", NAME_MOST) };
+  if (name.length > SIGNS.name) return { bad: Sx('SayThatNameIsTooLongCharactersAtMost5jjr', "That name is too long: {} characters at most", SIGNS.name) };
   if (!/\p{L}/u.test(name) || /[<>\n]/.test(name)) return { bad: Sx('SayWriteYourFullNameToSign', "Write your full name to sign") };
   if (!body || body.agree !== true) return { bad: Sx('SayAgreeToTheTermsOfSigningToSign', "Agree to the terms of signing to sign") };
   if (!drawn) return { v: name };
-  if (drawn.length > DRAWN_MOST || !DRAWN.test(drawn)) return { bad: Sx('SayThatDrawingCouldNotBeReadDrawYourSignatureAg2pto', "That drawing could not be read. Draw your signature again") };
+  if (drawn.length > SIGNS.drawn || !DRAWN.test(drawn)) return { bad: Sx('SayThatDrawingCouldNotBeReadDrawYourSignatureAg2pto', "That drawing could not be read. Draw your signature again") };
   const pts = drawn.match(/\d{1,3} \d{1,3}/g).map(s => s.split(' ').map(Number));
   if (pts.length < 8 || pts.some(([x, y]) => x > SHEET.w || y > SHEET.h)) return { bad: Sx('SayDrawYourWholeSignatureInTheBoxOrWriteYourNam4flj', "Draw your whole signature in the box, or write your name instead") };
   return { v: name + '\n' + drawn };
@@ -258,4 +259,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
 
   return { BORN, known, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one };
 };
-Object.assign(module.exports, { BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });
+require('../numbers').live(module.exports, { BORN, compose, parse, isSigned, wayOf, SHEET, get NAME_MOST() { return SIGNS.name; }, get DRAWN_MOST() { return SIGNS.drawn; } });

@@ -22,11 +22,12 @@ const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patt
 const N = v => Number(v) || 0;
 const one = (s, max) => String(s == null ? '' : s).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);      // one line of plain words: nothing in it references anything
 
+const COUNTS = require('../numbers')({ window: 'ReviewsARatingIsCountedOver' });
 /* ---------- the windows ---------- */
-const WINDOWS = [10, 100, 1000], WINDOW = 100;
-const windowOf = v => WINDOWS.includes(N(v)) ? N(v) : WINDOW;
+const WINDOWS = [10, 100, 1000];
+const windowOf = v => WINDOWS.includes(N(v)) ? N(v) : COUNTS.window;
 // The average of the latest `size` of these ratings (they stand latest first): { rating, of, total }
-function rolling(rows, size = WINDOW) {
+function rolling(rows, size = COUNTS.window) {
   const last = rows.slice(0, size), sum = last.reduce((t, x) => t + x.value, 0);
   return { rating: last.length ? Math.round(sum / last.length * 100) / 100 : null, of: last.length, total: rows.length };
 }
@@ -57,7 +58,8 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
    A rating with words is read by an AI app its member connected, on that member's own key, several at a time. A rating
    with no words needs no AI: a 10 says nothing to do, and one below 10 is mapped to "No reason given" with the one task
    there is, to ask the guest. */
-const MOST = { batch: 8, reasons: 4, tasks: 3, title: 90, what: 320, why: 120, words: 1500 };
+const MOST = require('../numbers')({ batch: 'ReviewsReadAtOnce', reasons: 'ReasonsInAReview', tasks: 'TasksFromAReview', title: 'CharactersInTheTitleOfSuchATask',
+  what: 'CharactersInWhatToDo', why: 'CharactersInAReason', words: 'CharactersReadOfAReview' });
 const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW6vmh', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the {channel}, thank them, and ask what one thing would have made it a 10. Note the answer on this {rating} so it can be mapped.", rating);
 const needsAI = row => !!String(row.words || '').trim();
 // what a rating with no words comes to, with no AI asked: null when there is nothing to do (a 10)
@@ -124,4 +126,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { WINDOWS, WINDOW, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };
+module.exports = { WINDOWS, get WINDOW() { return COUNTS.window; }, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

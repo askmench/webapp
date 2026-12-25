@@ -27,8 +27,9 @@ const Sx = require('../say');
 const words = require('../words'), terms = require('../terms');
 const { canonical } = require('../webpages');
 
-const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
-const ENTITIES_AN_HOUR = 120, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
+const MAY = require('../numbers')({ browsers: 'BrowsersAMemberConnects', pages: 'WebPagesAddedAnHour', searches: 'SearchesAMinuteFromABrowser', refs: 'WebPagesAddedAtOnce',
+  clock: ['SecondsABrowserClockMayBeOff', 1000] });
+const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/;                 // a member's browser connections at once
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 
 // A zip of the extension's folder, written by hand (stored files, deflated): what the app's page hands out to install.
@@ -100,12 +101,12 @@ module.exports = function browserExt(d) {
   // A browser signs each with a key it made when it was connected and cannot hand out (extension/shared.js): the address, the moment and a word
   // used once. So its key on Mench, copied to another computer, opens nothing there. One connected before that signs nothing, and its vault stays shut.
   const signerOf = text => { try { const k = crypto.createPublicKey({ key: Buffer.from(String(text || ''), 'base64url'), format: 'der', type: 'spki' }); return k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails.namedCurve === 'prime256v1' ? k : null; } catch (e) { return null; } };
-  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, NEAR = 120000, usedOnce = new Map();      // the words used, until their moment is long gone
+  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, usedOnce = new Map();      // the words used, until their moment is long gone
   function signs(who, req) {
-    const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > NEAR) return 'clock';
+    const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > MAY.clock) return 'clock';
     const word = who.link + '.' + m[2]; if (usedOnce.has(word)) return 'none';
     if (!crypto.verify('sha256', Buffer.from(req.method + ' ' + req.url + '\n' + m[1] + '\n' + m[2]), { key: who.signer, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[3], 'base64url'))) return 'none';
-    if (usedOnce.size > 20000) for (const [w, at] of usedOnce) if (now - at > 2 * NEAR) usedOnce.delete(w);
+    if (usedOnce.size > 20000) for (const [w, at] of usedOnce) if (now - at > 2 * MAY.clock) usedOnce.delete(w);
     usedOnce.set(word, now); return '';
   }
 
@@ -115,12 +116,12 @@ module.exports = function browserExt(d) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
     const rows = await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 50`, [f, me.id, pub.INCLUDE]);
     const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
-    return { ok: true, total: out.length, most: MOST, rows: out, ready: true, version: version() };
+    return { ok: true, total: out.length, most: MAY.browsers, rows: out, ready: true, version: version() };
   }
   async function make(site, me, body = {}) {
     if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
-    if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MOST));
+    if ((await list(me)).total >= MAY.browsers) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MAY.browsers));
     const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
     const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_num => $5, p_value => $6) AS id`,
@@ -181,9 +182,9 @@ module.exports = function browserExt(d) {
   // The page, and the pages it cites that the member ticked, each an entity under @WebPages: found by its address, or written
   async function entities(site, me, body = {}) {
     if (!await webPages.list()) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
-    const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, REFS_AT_ONCE) : [])].filter(x => x && canonical(x.url));
+    const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, MAY.refs) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
-    const may = () => { if (!within('entity ' + me.id, ENTITIES_AN_HOUR)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };
+    const may = () => { if (!within('entity ' + me.id, MAY.pages)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };
     const out = (await together(pool, run => webPages.write(run, site, me.id, want, { may }))).map(({ url, handle, name, created }) => ({ url, handle, name, created }));      // one page, one entity, whoever snaps it at once
     const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as entities'); }
     return { ok: true, page: out[0], refs: out.slice(1) };
@@ -220,7 +221,7 @@ module.exports = function browserExt(d) {
       const x = who.member, off = who.signer ? signs(who, req) : '';
       if (off) return json(res, 401, { ok: false, error: Sx('SayThisDidNotComeFromTheBrowserThatWasConnected', "This did not come from the browser that was connected"), ...(off === 'clock' ? { clock: Date.now() } : { connect: !req.headers['x-mench-signed'] }) });
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
-      const wait = apiMay('ext:' + who.link, SEARCHES_A_MINUTE);
+      const wait = apiMay('ext:' + who.link, MAY.searches);
       if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
       reader.enterWith({ me: asReader(x) });                                          // a limited intent opens for its member alone, as on the site
       if (enterApp) await enterApp();                                                 // what a browser writes is the doing of Mench for Chrome

@@ -27,7 +27,8 @@
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const { INCLUDE: IN, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
-const N = Number, DEEPEST = 5;
+const GOES = require('./numbers')({ deep: 'LevelsOfSpaces' });
+const N = Number;
 // The kinds of intent placed under the two entities that say an intent goes no further. The ledger's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'] };
@@ -231,4 +232,4 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };
+module.exports = { IN, get DEEPEST() { return GOES.deep; }, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };

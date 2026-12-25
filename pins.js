@@ -16,7 +16,8 @@
 const Sx = require('./say');
 const { opens } = require('./rights');
 const { INCLUDE, PIN, VOID } = require('./ids');
-const N = Number, MOST = 24;
+const MAY = require('./numbers')({ pins: 'PinnedAppsInAMenu' });
+const N = Number;
 /** @typedef {{ kind: 'intent' | 'entity', of: number, app: number, num?: number | null, link?: number }} Pin */
 const same = (/** @type {Pin} */ a, /** @type {Pin} */ b) => a.kind === b.kind && a.of === b.of;
 
@@ -81,7 +82,7 @@ module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitie
       @param {Mench.Query} run @param {{ domain: number, by: number, menu: number, wanted: Pin[], me: any }} o */
   async function place(run, { domain, by, menu, wanted, me }) {
     const now = await under(run, menu), kept = new Set(), want = wanted.filter((w, i) => wanted.findIndex(x => same(x, w) && x.app === w.app) === i); let chains = 0;
-    if (want.length > MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", MOST));
+    if (want.length > MAY.pins) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", MAY.pins));
     for (const w of want) {
       const left = now.filter(r => !kept.has(r.link) && same(r, w)), had = left.find(r => r.app === w.app) || left[0], num = w.num ?? null;
       if (!(had && had.app === w.app) && w.app && !(await fits(w.kind, w.of, me)).some(a => a.id === w.app)) { const x = /** @type {any} */ (w); throw new pub.Say(Sx('SayDoesNotOpen3nho', "{} does not open {}", x.by ? x.by.name : '@' + w.app, x.said || '')); }
@@ -94,4 +95,4 @@ module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitie
   }
   return { under, drawn, fits, fitsOf, read, place, same, opensOn };
 };
-Object.assign(module.exports, { MOST });
+require('./numbers').live(module.exports, { get MOST() { return MAY.pins; } });

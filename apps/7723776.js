@@ -29,7 +29,9 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const { INCLUDES_ANY: ANY } = require('../ids');
 const N = Number, WJ = '\u2060';
 const BORN = { app: 'Context', optimize: 'OptimizeContext', line: 'AIConnectionsLine' };
-const MOST = { text: 600, title: 100, whole: 200000, asText: 60000, ask: 2000, read: 12000, say: 1000, out: 12000, hour: 60 };      // characters; `hour`: the intents a member has rewritten in an hour
+const MOST = require('../numbers')({ hour: 'ContextsRewrittenAnHour', text: 'CharactersShownOfAnIntentInContext', title: 'CharactersInATitleInContext', whole: 'CharactersOfAWholeContext',
+  asText: 'CharactersOfAnEntityAsText', ask: 'CharactersInAQuestionToContext', read: 'CharactersReadToRewrite', say: 'CharactersAskedOfARewrite',
+  out: 'CharactersInARewrittenIntent' });      // characters; `hour`: the intents a member has rewritten in an hour
 
 /* ---------- what needs no ledger ---------- */
 const tokensOf = chars => Math.ceil(N(chars || 0) / 4);
@@ -61,7 +63,7 @@ module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = asy
   const known = () => made('the entities of Context', async () => { const at = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  const pressed = often(MOST.hour);                                 // the intents a member had rewritten this hour
+  const pressed = often(() => MOST.hour);                                 // the intents a member had rewritten this hour
   const entityOf = async (id, reader = 0) => { const [u] = await context.readEntities([N(id)], reader); return u ? { ...u, about: String(u.bio).split('\n')[0].slice(0, 400) } : null; };
   const shown = rows => rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '' }));
   const titleOf = text => oneLine(String(text || '').split('\n').find(l => l.trim() && !LEDGER_LINE.test(l)) || String(text || '').split('\n')[0] || '', MOST.title).replace(/[@#]/g, '') || '-';

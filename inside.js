@@ -22,7 +22,7 @@
 const ledgerOrder = require('./ledgerorder');
 const N = Number, BORN = { open: 'notesopen', closed: 'notesclosed' };
 // how many intents show as lines where an intent is passed by; how many open ones of one intent a list sends, and how many of all its intents; and the most of any intent on its own page
-const MOST = { lines: 5, open: 40, all: 600, page: 400 };
+const MOST = require('./numbers')({ lines: 'IntentsShownAsLines', open: 'IntentsShownOpen', all: 'IntentsInsideAList', page: 'IntentsInsideOnAPage' });
 const PLAIN = { page: 'open', only: 'open', else: 'closed' };      // where the ledger does not say
 
 /** The rule as the ledger holds it, from the menus (menus.js, NotesInside): { page, only, else }, each 'open' or 'closed'. @param {any} tree */

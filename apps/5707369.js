@@ -49,7 +49,9 @@ const outbound = require('../outbound');
 
 const CARD_PATH = '/.well-known/agent-card.json';
 // how far one connection goes: skills kept, and the sizes of what is read, kept and published
-const MOST = { skills: 60, name: 80, about: 600, tags: 12, token: 2000, card: 1024 * 1024, body: 4 * 1024 * 1024, words: 16000, data: 2000, id: 200, wait: 60000 };
+const MOST = Object.assign(require('../numbers')({ skills: 'SkillsKeptOfAnAgent', name: 'CharactersInTheNameOfASkillOfAnAgent', about: 'CharactersAboutAnAgent', tags: 'TagsOfASkillOfAnAgent',
+  card: ['LargestCardOfAnAgentInMB', 1048576], body: ['LargestAnswerOfAnAgentInMB', 1048576], words: 'CharactersKeptOfAnAnswerOfAnAgent',
+  data: 'CharactersOfDataFromAnAgent', wait: ['SecondsAnAgentHasToAnswer', 1000] }), { token: 2000, id: 200 });
 const N = Number;
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const oneLine = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most);

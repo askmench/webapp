@@ -29,7 +29,8 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const { VOID, MENTION } = require('../ids');
 const N = Number;
 const BORN = { app: 'ContextServer', type: 'ContextServed', line: 'AIConnectionsLine' };
-const MOST = { ask: 8000, names: 12, line: 1200, entities: 20, waits: 60, file: 60000 };
+const MOST = require('../numbers')({ ask: 'CharactersAnAppAsksWith', names: 'NamesAnAppAsksWith', line: 'CharactersInALineAnAppAdds', entities: 'EntitiesAnAppIsGiven',
+  waits: 'LinesThatWaitForAYes', file: 'CharactersInAContextFile' });
 
 /* ---------- what needs no ledger ---------- */
 // the entities and intents some words name, each once: ['@Handle', '#Hashtag']

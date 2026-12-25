@@ -35,7 +35,9 @@ const step = require('./7694820.step'), spaces = require('../spaces');
 const { NEXT, MENTION } = require('../ids');
 const N = Number;
 const BORN = { app: 'KnowledgeSources' };
-const MOST = { parts: reader.MOST.parts, each: reader.MOST.each, title: 120, name: 120, address: 300, docs: 200, page: 3 * 1048576, hops: 3, hour: 30, body: 1500000, sample: 400 };
+const MOST = Object.assign(require('../numbers')({ hour: 'AddressesReadAnHour', title: 'CharactersInTheTitleOfADocument', name: 'CharactersInTheNameOfAFile',
+  address: 'CharactersInTheAddressOfADocument', docs: 'DocumentsListed', page: ['LargestWebPageInMB', 1048576],
+  body: 'CharactersInOneRequestOfKnowledge', hops: 'TimesAPageLeadsElsewhere', sample: 'CharactersOfASample' }), { parts: reader.MOST.parts, each: reader.MOST.each });
 
 /* ---------- what needs no ledger ---------- */
 const markOf = parts => crypto.createHash('sha256').update(parts.join('\n\n')).digest('hex').slice(0, 16);
@@ -86,7 +88,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const standIn = process.env.MENCH_DEV === '1' && !process.env.RENDER ? String(process.env.KNOWLEDGE_STAND_IN || '').split('=') : [];
   const ask = (url, o) => standIn.length !== 2 || !String(url).startsWith(standIn[0]) ? outbound.call(url, o) : new Promise(done => {
     require('http').get(standIn[1] + String(url).slice(standIn[0].length), res => { const parts = []; res.on('data', x => parts.push(x)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') })); }).on('error', () => done({ status: 0 })); });
-  const asked = often(MOST.hour);                                   // the addresses a member had read this hour
+  const asked = often(() => MOST.hour);                                   // the addresses a member had read this hour
 
   // A member's documents: every intent of theirs that says where it came from, the newest first, each with its parts counted and the entity it is about
   async function docs(me, k, run = q) {

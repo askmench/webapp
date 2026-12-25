@@ -16,12 +16,10 @@
 const Sx = require('./say');
 const Mench = require('./engine/mench.js');
 
-const MOST = 200;                                            // intents listed at once; the next ones a press away
-const SAVE_MOST = 200;                                       // intents changed by one save
-const VALUE_MOST = 4000;
+const MAY = require('./numbers')({ listed: 'ValuesListedAtOnce', saved: 'ValuesSavedAtOnce', value: 'CharactersInAValue' });                                            // intents listed at once; the next ones a press away
 
 // A value as one line: what a line can hold
-const clean = v => String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, VALUE_MOST);
+const clean = v => String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, MAY.value);
 
 // The lines of an intent's words that give this entity a value, in order: the k-th is the one a change names. A reference to it
 // anywhere else (inside a sentence) gives no value and is counted as `inline`. `typed(sign, prefix)` says whether the
@@ -101,8 +99,8 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const { typed, at } = await typing();
     const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.intents p
-      WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MOST + 1}`, [N(u.id), at, !!me.admin, me.id, GRANT]);
-    const more = rows.length > MOST ? String(rows[MOST - 1].id) : null, page = rows.slice(0, MOST);
+      WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, !!me.admin, me.id, GRANT]);
+    const more = rows.length > MAY.listed ? String(rows[MAY.listed - 1].id) : null, page = rows.slice(0, MAY.listed);
     // an intent this member did not write and is not an administrator of is theirs to change only as a task's admin
     const keep = [];
     for (const p of page) if (me.admin || N(p.creator) === me.id || await adminOf(me, p).catch(() => false)) keep.push(p);
@@ -114,7 +112,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
       return { hashtag: p.hashtag, title: named(p.title || '', names).slice(0, 160), limited: limited.has(String(p.id)) || undefined, mine: N(p.creator) === me.id || undefined,
         lines: v.lines.map((l, k) => ({ k, mark: l.prefix + '@', value: l.value, names: l.names || undefined })), inline: v.inline || undefined };
     });
-    const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: SAVE_MOST };
+    const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: MAY.saved };
     if (!cut) {
       const [all] = await q(`SELECT count(DISTINCT l.intent_in) AS n FROM mench.links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`, [N(u.id), at]);
       out.total = N(all.n);                                    // every intent that references it, whoever may change it
@@ -141,7 +139,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
       byIntent.get(key).edits.set(k, { k, was: String(c.was ?? ''), value });
     }
     if (!byIntent.size) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
-    if (byIntent.size > SAVE_MOST) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", SAVE_MOST));
+    if (byIntent.size > MAY.saved) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MAY.saved));
     const out = { ok: true, done: 0, values: 0, same: 0, chains: 0, skipped: [] };
     const skip = (tag, why) => out.skipped.push({ intent: tag, why });
     const differ = Sx('SayItsTextAndItsLinksDifferOpenItInTheEditor6wo1', "Its text and its {links} differ. Open it in the {Editor}");
@@ -170,6 +168,6 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     return out;
   }
 
-  return { any, list, save, MOST, SAVE_MOST };
+  return { any, list, save, get MOST() { return MAY.listed; }, get SAVE_MOST() { return MAY.saved; } };
 };
-Object.assign(module.exports, { valueLines, rewrite, clean, MOST, SAVE_MOST });
+require('./numbers').live(module.exports, { valueLines, rewrite, clean, get MOST() { return MAY.listed; }, get SAVE_MOST() { return MAY.saved; } });

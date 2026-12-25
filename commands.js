@@ -25,7 +25,7 @@ const harness = require('./harness');
 
 const N = Number, VIDEO = 'videolength';                     // the command whose value is how many seconds a video lasts, by the handle it was born with
 /* ---------- what an intent's commands ask: pure ---------- */
-const SECONDS = { least: 2, most: 15 };                      // of a video
+const SECONDS = require('./numbers')({ least: 'SecondsOfTheShortestVideo', most: 'SecondsOfTheLongestVideo' });                      // of a video
 // Those that need a value, with what is asked for where it is missing or cannot be read
 const VALUES = { videolength: () => Sx('SaySecondsFrom2To159ag6', "seconds, from 2 to 15"), aibudgetanswer: () => Sx('SayUSDollarsSuchAs0104m9p', "US dollars, such as 0.10"), aimaxmodels: () => Sx('SayANumberSuchAs311mr', "a number, such as 3") };
 /* What these references ask. `cmds`: the commands as ai.js lists them ({ id, born, handle, name, asks, of }); `rows`: the

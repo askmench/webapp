@@ -35,7 +35,8 @@ const BOTH = { [ID.FILE_AND_TEXT]: ['file', 'text'] };
 const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
 const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK];
 const whole = v => { const m = /^\s*(\d{1,3})\s*$/.exec(String(v ?? '')); return m ? Number(m[1]) : 0; };
-const N = Number, MOST = 5000;                // the longest written answer
+const MAY = require('../numbers')({ steps: 'StepsAnHour', answer: 'CharactersInAWrittenAnswer' });
+const N = Number;                // the longest written answer
 
 // The marks of many intents at once: id → { input, required, pay }
 // (`sign` is the id of @AgreementSign, a form written after this list was: an intent that references it asks for a signature, apps/7660434.js)
@@ -63,7 +64,7 @@ async function marksOf(q, ids, sign = 0) {
 const clean = (input, raw) => {
   const v = String(raw ?? '').replace(/\r\n?/g, '\n').trim();
   if (!v) return { v: '' };
-  if (v.length > MOST) return { bad: Sx('SayThatAnswerIsTooLongCharactersAtMost8u4c', "That answer is too long: {} characters at most", MOST.toLocaleString()) };
+  if (v.length > MAY.answer) return { bad: Sx('SayThatAnswerIsTooLongCharactersAtMost8u4c', "That answer is too long: {} characters at most", MAY.answer.toLocaleString()) };
   if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: Sx('SayThisStepAsksForANumber', "This {step} asks for a number") };
   if (input === 'date' && !(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(v) && !isNaN(Date.parse(v.replace(' ', 'T'))))) return { bad: Sx('SayThisStepAsksForADate', "This {step} asks for a date") };
   if (input === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) return { bad: Sx('SayThisStepAsksForAWebAddressThatStartsWithHttp2lye', "This {step} asks for a web address that starts with https://") };
@@ -74,7 +75,7 @@ const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link car
 module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }), onSale = async () => false }) => {
   const { Say, Refuse } = pub;
   const IS_OPEN = OPEN.replace('$L', '$2');
-  const mayStep = often(900);                                // steps an hour for one member: a long tree walked twice, and then some
+  const mayStep = often(() => MAY.steps);                                // steps an hour for one member: a long tree walked twice, and then some
 
   // What this member has already left in the tree that starts at `root`, among the intents `ids`:
   // { started, done: { intentId: { value?, file?, skipped?, picks?: [intentId] } } }. Their own answers, back to them alone.
@@ -176,7 +177,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       }
       const inWriting = [...written, ...(asksSign ? ['sign'] : [])];
       value = inWriting.length > 1 ? pack(parts) : parts[inWriting[0]] || '';
-      if (value.length > 2 * MOST) throw new Say(Sx('SayThoseAnswersAreTooLongTogetherCharactersAtMo96xw', "Those answers are too long together: {} characters at most", (2 * MOST).toLocaleString()));
+      if (value.length > 2 * MAY.answer) throw new Say(Sx('SayThoseAnswersAreTooLongTogetherCharactersAtMo96xw', "Those answers are too long together: {} characters at most", (2 * MAY.answer).toLocaleString()));
       const any = picks.length > 0 || !!file || !!value;
       // several things asked: all of them, or (where it may be passed) none
       if (many && missing.length && (any || m.required || (pickKind === 'single' && open.length > 0)))

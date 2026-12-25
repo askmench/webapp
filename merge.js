@@ -28,7 +28,7 @@ const Sx = require('./say');
 const N = Number;
 const { KEY } = require('./unique'), { refused, theirs } = require('./rights');
 
-const MOST = 50000;                                          // the most links of the entity merged away moved at once
+const MAY = require('./numbers')({ moved: 'LinksMovedByAMerge' });                                          // the most links of the entity merged away moved at once
 const { EMAIL, PHONE } = require('./ids');                            // the fields a member signs in with (unique.js)
 
 // "A chain that merged one entity into another", in SQL: a link from the entity to another entity and nothing else, voiding
@@ -125,7 +125,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of {link} on the {ledger}, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is {a site}, so it is not merged away", a.handle);
-    if (aCount > MOST) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} {links}: too many to merge here", a.handle, MOST);
+    if (aCount > MAY.moved) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} {links}: too many to merge here", a.handle, MAY.moved);
     return '';
   }
   // What the site knows the entity merged away as: an app (chains were written through it), an entity its code looks for by name
@@ -234,6 +234,6 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
     return one(site, me, from, to, {});
   }
 
-  return { preview, merge, standing, into, mergedInto: ids => mergedInto(q, ids), MOST };
+  return { preview, merge, standing, into, mergedInto: ids => mergedInto(q, ids), get MOST() { return MAY.moved; } };
 };
-Object.assign(module.exports, { plan, mergedInto, codeNames, SHAPE, MOST });
+require('./numbers').live(module.exports, { plan, mergedInto, codeNames, SHAPE, get MOST() { return MAY.moved; } });

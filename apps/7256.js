@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep');
 
+const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
   homeFeed, isAdmin, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
@@ -52,7 +53,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // how long each part took: a search slower than 1.2 seconds says in the log where its time went, so the slowest part is the
     // one made faster
     const clock = { t0: Date.now(), at: Date.now(), parts: [] }, lap = what => { const t = Date.now(); clock.parts.push(what + ' ' + (t - clock.at)); clock.at = t; };
-    const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
+    const uFrom = full && !uDone ? Math.max(0, Math.min(DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
     const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
     let only = raw[0] === '@' ? 'entities' : raw[0] === '#' ? 'intents' : '';
     if (uDone) only = only === 'entities' ? 'none' : 'intents';
@@ -219,9 +220,9 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (full) {
       // rankedU and rankedP are what was not shown before this page; past this page, what is left of them, or a query cut short
       const more = (ranked, n, cut, done, size, deepest) => !done && (ranked.length > n || cut) && size < deepest;
-      out.more = { u: more(rankedU, nU, capped.u, noU, served.u.size, SEARCH_DEEP.u), p: more(rankedP, nP, capped.p, noP, served.p.size, SEARCH_DEEP.p) };
+      out.more = { u: more(rankedU, nU, capped.u, noU, served.u.size, DEEP.u), p: more(rankedP, nP, capped.p, noP, served.p.size, DEEP.p) };
       out.next = { u: out.more.u ? served.u.size : 'done', p: out.more.p ? served.p.size : 'done', sid: served.sid };
-      out.deepest = (!noU && served.u.size >= SEARCH_DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= SEARCH_DEEP.p && (rankedP.length > nP || capped.p));
+      out.deepest = (!noU && served.u.size >= DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= DEEP.p && (rankedP.length > nP || capped.p));
     }
     if (!deep && !noU && appWords.length && !named.length) {
       const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.entity_out)) : []);

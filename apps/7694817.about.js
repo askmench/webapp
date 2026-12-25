@@ -22,7 +22,7 @@ const { named } = require('../entities');
 const { INCLUDE, ENTITY } = require('../ids');
 const N = Number;
 const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model may say it is, and the entity each stands under, by the handle it was born with
-const MOST = { names: 20, name: 80, says: 140, found: 6 };
+const MOST = require('../numbers')({ names: 'NamesFoundInAText', name: 'CharactersInANameFound', says: 'CharactersAboutANameFound', found: 'EntitiesOfferedForAName' });
 
 /* ---------- what needs no ledger ---------- */
 // The names a model gave: [{ kind, name, says }], each once, and for each place in its own list the number it has here (0: left out)

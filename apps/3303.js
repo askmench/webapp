@@ -64,7 +64,8 @@ const { PmsError } = require('./43017');
 const BASE = 'https://api.github.com', AUTH = 'https://github.com/login/oauth/authorize', TOKEN = 'https://github.com/login/oauth/access_token', SCOPE = 'repo offline_access';
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
-const MOST = { files: 12, changes: 30, file: 400000, changed: 1000000, made: 200000, lines: 400, shown: 30000, tree: 600 };      // how much one proposal or one reading may hold
+const MOST = Object.assign(require('../numbers')({ files: 'FilesChangedInOneProposal', changes: 'ChangesInOneProposal', file: 'CharactersInAFileToChange', made: 'CharactersInANewFile',
+  lines: 'LinesOfCodeReadAtOnce', shown: 'CharactersOfCodeReadAtOnce', tree: 'FilesListedOfARepository' }), { changed: 1000000 });      // how much one proposal or one reading may hold
 
 /* ---------- GitHub's answers, in the one shape (apps/3900164.pmsmodel.js) ---------- */
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
@@ -333,7 +334,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
   const holds = async client => (await client.repos()).slice(0, 60).map(r => { const t = told(r); return t.repository + ' (' + [t.visibility.toLowerCase(), t.language, Sx('SayDefaultBranch8ns7', "default branch {}", t.default_branch), t.archived ? Sx('SayArchived5juz', "archived") : '', t.may_write ? '' : Sx('SayReadOnly39zn', "read only")].filter(Boolean).join(', ') + ')'; });
 
-  return { born: 'GitHub', get who() { return Sx('SayGitHub87ld', "{GitHub}"); }, skill: 'WorkInGitHub', sizes: { lines: MOST.lines }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, documents, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
+  return { born: 'GitHub', get who() { return Sx('SayGitHub87ld', "{GitHub}"); }, skill: 'WorkInGitHub', sizes: { get lines() { return MOST.lines; } }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, documents, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayAtGitHubSettingsThenDeveloperSettingsThenOAu5v2q', "At {GitHub}: Settings, then Developer settings, then OAuth Apps, then New OAuth App. Give it any name, your {site}'s address as its homepage, and the return address shown below as its Authorization callback URL. Copy its client ID and a new client secret here. You then sign in at {GitHub} and agree to what it may reach. To reach chosen {repositories} only, make {a GitHub} App instead, with Contents and Pull requests set to read and write, install it on those {repositories}, and give its client ID and secret here the same way."); } };      // read when it is said, never at load
 };
 module.exports.repository = repository;

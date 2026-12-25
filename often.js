@@ -7,14 +7,14 @@
 //   intents.did(id)             when they did, within the hour: a list of times
 //   intents.back(id)            the last one is not counted after all
 'use strict';
-/** @param {number} [most] @param {{ span?: number, now?: () => number }} [how] */
+/** @param {number | (() => number)} [most] how many: a number, or what gives it (a number of the ledger is read each time, numbers.js) @param {{ span?: number, now?: () => number }} [how] */
 module.exports = (most = Infinity, { span = 3600000, now = Date.now } = {}) => {
   /** @type {Map<string | number, number[]>} */ const times = new Map();
   /** @param {string | number} who */
   const did = who => { const t = now(); return (times.get(who) || []).filter(x => t - x < span); };
-  /** @param {string | number} who @param {number} [upTo] @param {number} [n] how many at once */
+  /** @param {string | number} who @param {number | (() => number)} [upTo] @param {number} [n] how many at once */
   const may = (who, upTo = most, n = 1) => {
-    const t = now(), had = did(who); if (had.length >= upTo) return false;
+    const t = now(), had = did(who); if (had.length >= (typeof upTo === 'function' ? upTo() : upTo)) return false;
     if (times.size > 5000) for (const [k, v] of times) if (t - v[v.length - 1] >= span) times.delete(k);
     times.set(who, [...had, ...Array(n).fill(t)]); return true;
   };

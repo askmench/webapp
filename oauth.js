@@ -27,7 +27,8 @@ const SCOPES = ['read', 'write'];                           // what a connection
 const MCP = '/mcp';
 const PATHS = { authorize: '/oauth/authorize', token: '/oauth/token', register: '/oauth/register', revoke: '/oauth/revoke',
   resource: '/.well-known/oauth-protected-resource', server: '/.well-known/oauth-authorization-server' };
-const ASK_SECONDS = 1800, CODE_SECONDS = 60, NAME_MOST = 60, URI_MOST = 400, STATE_MOST = 2000;
+const LASTS = require('./numbers')({ ask: ['MinutesToLetAnAgentIn', 60], code: 'SecondsToTakeUpAYes' });
+const NAME_MOST = 60, URI_MOST = 400, STATE_MOST = 2000;
 const b64u = b => Buffer.from(b).toString('base64url'), sha = t => crypto.createHash('sha256').update(String(t)).digest();
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -190,7 +191,7 @@ async function ask(box, params, where, deps) {
   const asked = get('resource');
   if (asked && canon(asked).toLowerCase() !== resourceOf(where).toLowerCase()) return wrong('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this {site} signs in for is {}", resourceOf(where)));
   const p = parseBack(back);
-  return { ask: box.seal('ask', { c: sha(client.id).subarray(0, 16).toString('base64url'), n: client.name, d: client.kind === 'document' ? client.host : '', r: back, s: state, k: get('code_challenge'), a: where, p: scopesOf(get('scope')).join(' '), x: now() + ASK_SECONDS }),
+  return { ask: box.seal('ask', { c: sha(client.id).subarray(0, 16).toString('base64url'), n: client.name, d: client.kind === 'document' ? client.host : '', r: back, s: state, k: get('code_challenge'), a: where, p: scopesOf(get('scope')).join(' '), x: now() + LASTS.ask }),
     client: { name: client.name, kind: client.kind, host: client.host || '' }, returns: { host: p.host, loop: p.loop, shown: p.shown } };
 }
 // The same request, read again when the member looks at it and when they answer it.
@@ -210,7 +211,7 @@ function answer(box, word, where, member, may) {
   if (!may) return backWith(r.r, where, { error: 'access_denied', error_description: Sx('SayTheMemberDidNotAllowIt', "The {member} did not allow it"), state: r.s });
   if (!(Number(member) > 0)) throw new Refuse('invalid_request', Sx('SaySignInFirst', "Sign in first"));
   const scope = may === 'write' && a.scopes.includes('write') ? 'read write' : 'read';      // to write is to read as well; an app that did not ask to write is not given it
-  const code = box.seal('code', { m: Number(member), c: r.c, n: r.n, r: r.r, k: r.k, a: where, p: scope, x: now() + CODE_SECONDS, j: crypto.randomBytes(9).toString('base64url') });
+  const code = box.seal('code', { m: Number(member), c: r.c, n: r.n, r: r.r, k: r.k, a: where, p: scope, x: now() + LASTS.code, j: crypto.randomBytes(9).toString('base64url') });
   return backWith(r.r, where, { code, state: r.s });
 }
 
@@ -234,9 +235,9 @@ function redeem(box, form, where) {
   const verifier = get('code_verifier');
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || String(c.k).length !== 43 || !crypto.timingSafeEqual(Buffer.from(b64u(sha(verifier))), Buffer.from(String(c.k)))) throw new Refuse('invalid_grant', Sx('SayCodeVerifierDoesNotMatchTheChallengeTheSignI718f', "code_verifier does not match the challenge the sign-in began with"));
   if (get('resource') && canon(get('resource')).toLowerCase() !== resourceOf(where).toLowerCase()) throw new Refuse('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this {site} signs in for is {}", resourceOf(where)));
-  const entry = { until: Date.now() + (CODE_SECONDS + 30) * 1000, made: null };
+  const entry = { until: Date.now() + (LASTS.code + 30) * 1000, made: null };
   spent.set(c.j, entry);
   return { member: Number(c.m), scope: c.p, may: c.p === 'read write' ? 'write' : 'read', name: String(c.n || Sx('SayAnApp', "An app")), back: c.r, resource: resourceOf(where), mark: made => { entry.made = made; } };
 }
 
-module.exports = { Refuse, SCOPES, MCP, PATHS, ASK_SECONDS, serverMeta, resourceMeta, resourceOf, challenge, boxer, parseBack, sameBack, register, registered, documented, documentAddress, publicAddress, clientOf, ask, asked, answer, redeem, canon, scopesOf, cleanName };
+module.exports = { Refuse, SCOPES, MCP, PATHS, get ASK_SECONDS() { return LASTS.ask; }, serverMeta, resourceMeta, resourceOf, challenge, boxer, parseBack, sameBack, register, registered, documented, documentAddress, publicAddress, clientOf, ask, asked, answer, redeem, canon, scopesOf, cleanName };

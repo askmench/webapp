@@ -15,7 +15,8 @@
      intents(site, me, …)       the intents that were, each saved as an edit of it once the rename is written */
 const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
 const { ENTITY, INCLUDE, APPS, FORM_SETTINGS: FIELDS, NEXT } = require('./ids');
-const N = Number, MOST = 3000, NEAR = 46;
+const MAY = require('./numbers')({ related: 'TextsFoundByARename', around: 'CharactersAroundAnOldName' });
+const N = Number;
 
 /* ---------- words ---------- */
 const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1);
@@ -65,7 +66,7 @@ function tagged(handle, w) {
 /** the first place a text changes, with a little of what stands around it: [before, was, now, after] @param {string} text @param {[number, string, string][]} spots */
 function glimpse(text, spots) {
   const [at, was, now] = spots[0], line = (/** @type {string} */ s) => s.replace(/\s+/g, ' ');
-  const from = Math.max(0, at - NEAR), to = Math.min(text.length, at + was.length + NEAR), a = text.slice(from, at), b = text.slice(at + was.length, to);
+  const from = Math.max(0, at - MAY.around), to = Math.min(text.length, at + was.length + MAY.around), a = text.slice(from, at), b = text.slice(at + was.length, to);
   return [(from ? '…' : '') + line(from ? a.replace(/^\S*\s/, '') : a), was, now, line(to < text.length ? b.replace(/\s\S*$/, '') : b) + (to < text.length ? '…' : '')];
 }
 
@@ -89,7 +90,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   /** the entities named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
     const type = await typeId(); if (!type) return [];
-    return q(`SELECT ${COLS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${order.UNDER('l')} LIMIT ${MOST}`, [id, type]);
+    return q(`SELECT ${COLS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${order.UNDER('l')} LIMIT ${MAY.related}`, [id, type]);
   }
   /** the entity this one is another number of: Spaces for Space. It is the one the site's texts go by, so what comes from it comes from both @param {any} u */
   async function rootOf(u) {
@@ -132,9 +133,9 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked. A name that means nothing else (Mench, Guesty) is ticked
     const plainly = as.term || /\s/.test(u.name || '') || terms.CALLED.some(c => terms.bornOf(c).toLowerCase() === birth);
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
-    const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.entities u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
+    const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.entities u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MAY.related}`, [w.pattern]),
       q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out JOIN mench.entities x ON x.id = l.entity_in
-        WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MOST}`, [w.pattern]), intentsSaying(w, plainly)]);
+        WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MAY.related}`, [w.pattern]), intentsSaying(w, plainly)]);
     const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, ofAI = await models(), moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no intent's
     const next = new Map([...all.values()].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), moves ? tagged(r.handle, w) : r.handle])), want = [...new Set([...next].filter(([id, h]) => h !== all.get(id).handle).map(([, h]) => h.toLowerCase()))];
@@ -162,7 +163,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   // The intents that say it, among those the platform or its administrators wrote on its own site. Those that speak of the site are ticked: what
   // references it (@MENCH: a skill, a rule) or one of its apps, and About, the tree under #about. Any other may mean something else by the word, and is only offered.
   async function intentsSaying(/** @type {Words} */ w, /** @type {boolean} */ plainly) {
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE p.body ~ $1 AND c.domain = $2 AND (p.creator = $2 OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)) ORDER BY p.id LIMIT ${MOST}`, [w.pattern, home, N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0]);
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE p.body ~ $1 AND c.domain = $2 AND (p.creator = $2 OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)) ORDER BY p.id LIMIT ${MAY.related}`, [w.pattern, home, N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0]);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.intentsOf(q, ['about'])).get('about') || 0;
     const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)

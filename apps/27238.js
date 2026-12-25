@@ -8,6 +8,7 @@ const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 const { needs } = require('../rights');
 
+const BACK = require('../numbers')({ hours: 'HoursBackFromLoginAs' });
 module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, pool, q, quiet, session, sign, social }) => {
   // ---- Login As ----
   // "allows the super admins who have the superpower of ideation to log in on behalf of any other entity (to be able to test
@@ -56,17 +57,16 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   //                   Signing out ends it too. Twelve hours at most.
   //   @LoginAsTakeover a hidden type of link, from the member who signed in as another to that member, written by them: "in"
   //                   when they signed in as them, "back" when they came back to themselves
-  const BACK_HOURS = 12;
   async function backCookie(by, as) {
-    const body = by + '.' + as + '.' + (Date.now() + BACK_HOURS * 3600000);
-    return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK_HOURS * 3600;
+    const body = by + '.' + as + '.' + (Date.now() + BACK.hours * 3600000);
+    return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK.hours * 3600;
   }
   async function backOf(site, req, me) {
     const m = /(?:^|;\s*)mench_back=(\d+)\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
     if (!m || !me || Number(m[2]) !== me.id || Number(m[3]) < Date.now()) return null;
     try {
       const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
-      if (want.length !== got.length || !crypto.timingSafeEqual(want, got) || await session.over(Number(m[1]), site, Number(m[3]) - BACK_HOURS * 3600000)) return null;      // (they signed out everywhere since: no way back in through it)
+      if (want.length !== got.length || !crypto.timingSafeEqual(want, got) || await session.over(Number(m[1]), site, Number(m[3]) - BACK.hours * 3600000)) return null;      // (they signed out everywhere since: no way back in through it)
       const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [m[1]]);
       return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
     } catch (e) { return null; }
@@ -79,7 +79,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   }
   async function loginAsBack(site, req, me) {
     const back = await backOf(site, req, me);
-    if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this {member} with {Login As}, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
+    if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this {member} with {Login As}, or it was more than {} hours ago: sign out, and in as yourself", BACK.hours));
     if (!(await can(back.id, 'MayLogInAs').catch(() => false))) throw new pub.Refuse(Sx('SayMayNoLongerUseLoginAsSignOutAndInAsYourself2wmk', "@{} may no longer use {Login As}: sign out, and in as yourself", back.handle));
     console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
     await loginAsRecord(site, back.id, me.id, 'back');

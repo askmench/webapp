@@ -7,6 +7,10 @@ const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey');
 const Sx = require('../say');
 
+const MAY = require('../numbers')({ codes: 'SignInCodesAnHour', apart: ['SecondsBetweenSignInCodes', 1000], codesHere: 'SignInCodesFromOneAddress', tries: 'TriesOfASignInCode',
+  textsHome: 'TextsToNewNumbersAtHome', textsHomeRange: 'TextsToOneRangeAtHome', textsAway: 'TextsToNewNumbersInOneCountry',
+  textsAwayRange: 'TextsToOneRangeOfACountry', newHere: 'NewPeopleFromOneAddress', newEmails: 'NewPeopleEmailedAnHour',
+  newTexts: 'NewPeopleTextedAnHour', joinsHere: 'NewAccountsFromOneAddress', joins: 'NewAccountsAnHour' });
 module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf,
   findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, session,
   sign, social, textsVia, log = line => console.log(line) }) => {
@@ -30,11 +34,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
        from a browser that member signed in with before   5 an hour, whatever strangers ask for in their name
        from anywhere else                                 5 an hour for one person, and 30 an hour from one address
      45 seconds apart in both; and a code that was used is no longer counted, so a full house signs in from one address. */
-  const sends = often(), tries = often(5);                   // (in this server's memory; tries: five to a slip)
+  const sends = often(), tries = often(() => MAY.tries);                   // (in this server's memory; tries: five to a slip)
   const counted = (target, ip, theirs) => theirs ? ['theirs ' + target] : [target, 'from ' + ip];
   function mayAsk(target, ip, theirs, now) {
     const keys = counted(target, ip, theirs), [a, b = []] = keys.map(k => sends.did(k));
-    if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30) return false;
+    if (a.length >= MAY.codes || (a.length && now - a[a.length - 1] < MAY.apart) || b.length >= MAY.codesHere) return false;
     return keys.every(k => sends(k));
   }
   // A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
@@ -91,19 +95,19 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (!/^\+\d{8,15}$/.test(to)) return false;
     if (SMS_ONLY.length && !SMS_ONLY.some(c => d.startsWith(c))) return false;
     if (SMS_BLOCK.some(c => d.startsWith(c))) return false;
-    const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? 30 : 6], ['range ' + d.slice(0, home ? 7 : 6), home ? 6 : 3]];
+    const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? MAY.textsHome : MAY.textsAway], ['range ' + d.slice(0, home ? 7 : 6), home ? MAY.textsHomeRange : MAY.textsAwayRange]];
     return !keys.some(([k, most]) => texted.did(k).length >= most) && keys.every(([k]) => texted(k));
   }
   const invited = often();                                   // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
   function mayInvite(ip, byText) {
     const all = byText ? 'texts' : 'emails';
-    if (invited.did('from ' + ip).length >= 6 || invited.did(all).length >= (byText ? 40 : 200)) return false;
+    if (invited.did('from ' + ip).length >= MAY.newHere || invited.did(all).length >= (byText ? MAY.newTexts : MAY.newEmails)) return false;
     return invited('from ' + ip) && invited(all);
   }
   async function loginVerify(site, body, ip, req) {
     const email = siteKey.email(body.contact), key = email || siteKey.phone(body.contact) || '', digits = String(body.code || '').replace(/\D/g, ''), ticket = String(body.ticket || '').slice(0, 80);
     // five tries to a slip; and one that was taken is used up, also for whoever sent it at the same moment
-    if (!key || !tries(ticket) || !(await slipHolds(ticket, key, digits)) || !tries(ticket, 6, 6)) return { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
+    if (!key || !tries(ticket) || !(await slipHolds(ticket, key, digits)) || !tries(ticket, MAY.tries + 1, MAY.tries + 1)) return { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
     const who = await findMember(key);
     counted(who ? 'member ' + who.id : key, ip, !!who && await session.knows(req, who.id)).forEach(sends.back);
     if (who) {
@@ -133,7 +137,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   }
   const joined = often();
   function mayJoin(ip) {                                     // 5 new accounts an hour from one address, 120 in all
-    return joined.did(ip).length < 5 && joined.did('everyone').length < 120 && joined(ip) && joined('everyone');
+    return joined.did(ip).length < MAY.joinsHere && joined.did('everyone').length < MAY.joins && joined(ip) && joined('everyone');
   }
   async function signup(site, body, ip) {
     const say = error => ({ ok: false, error });

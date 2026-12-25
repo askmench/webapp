@@ -27,7 +27,7 @@ const { IMAGE, REPLY } = require('../ids');
 const spaces = require('../spaces');                    // who ran a space when something was written for it
 
 const N = Number;
-const MOST = 100000;          // the largest expense, as Payroll's own
+const PAYS = require('../numbers')({ most: 'LargestExpense' });          // the largest expense, as Payroll's own
 // a member's words in an intent's first line, made inert: a sign before a name keeps a zero-width space after it, so no word
 // of theirs becomes a reference (7691979.checkout.js does the same with a PMS's words)
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
@@ -85,7 +85,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
     const pick = spaces.find(p => p.handle.toLowerCase() === want);
     if (!pick) return { ok: true, ready: !!k.expense, none: true };
     const list = await portfolio.genieChoices(me, pick.conns);
-    return { ok: true, ready: !!k.expense, space: pick.handle, currency: pick.currency, loading: list === null || undefined, listings: list && list.rows ? list.rows : [], most: MOST };
+    return { ok: true, ready: !!k.expense, space: pick.handle, currency: pick.currency, loading: list === null || undefined, listings: list && list.rows ? list.rows : [], most: PAYS.most };
   }
 
   // POST /api/payroll { do: 'reimburse', space, amount, listing, title, receipt }: one reimbursement, written as the member
@@ -97,7 +97,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
     const p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYoursWhoseCurrencyIsSet', "Choose {a space} of yours whose currency is set"));
     const amount = amountOf(body.amount);
-    if (amount === null || amount <= 0 || amount > MOST) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
+    if (amount === null || amount <= 0 || amount > PAYS.most) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const title = inert(body.title).slice(0, 120);
     if (!title) throw new Say(Sx('SayGiveTheReimbursementATitle', "Give the {reimbursement} a title"));
     const list = await portfolio.genieChoices(me, p.conns);
@@ -126,4 +126,4 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
 
   return { form, add, count, mine, spacesOf, ids };
 };
-Object.assign(module.exports, { inert, MOST });
+require('../numbers').live(module.exports, { inert, get MOST() { return PAYS.most; } });

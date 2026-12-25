@@ -58,7 +58,9 @@ const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.m
 const CLIENT = { name: 'Mench', version: '1.0.0' };           // who is asking, as every request says
 const CODE = { header: -32020, capability: -32021, version: -32022, method: -32601, params: -32602 };
 // how far one connection goes: tools read and kept, tools a model is told at once, pages of a list, and the sizes of what is kept, told and found
-const MOST = { tools: 300, told: 40, pages: 20, about: 600, tells: 400, takes: 14, take: 200, body: 4 * 1024 * 1024, found: 60000, said: 300, note: 800, token: 2000 };
+const MOST = Object.assign(require('../numbers')({ tools: 'ToolsReadOfAConnection', told: 'ToolsToldAtOnce', pages: 'PagesOfAListOfTools', about: 'CharactersKeptAboutATool',
+  tells: 'CharactersToldAboutATool', takes: 'FieldsToldOfATool', take: 'CharactersToldOfAFieldOfATool', body: ['LargestAnswerOfAToolInMB', 1048576],
+  found: 'CharactersFoundByATool', said: 'CharactersSaidOfAChangeByATool', note: 'CharactersInTheWordsOfAServer' }), { token: 2000 });
 const N = Number;
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const oneLine = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most);

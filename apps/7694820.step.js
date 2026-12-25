@@ -31,7 +31,8 @@ const { inert, oneLine } = require('./7663199');               // a text made sa
 
 const { NEXT, VOID, INCLUDE, MENTION } = require('../ids');
 const N = Number;
-const MOST = { files: 200, each: 1800, parts: 200, few: 500, intents: 40, folders: 30, name: 110, sweep: 10 }, NONE = '0'.repeat(16);
+const MOST = require('../numbers')({ files: 'FilesFollowedOfARepository', each: 'CharactersInAPartOfAFile', parts: 'PartsOfAFile', few: 'CharactersTooFewForAPart',
+  intents: 'PartsWrittenInOneGo', folders: 'FoldersOffered', name: 'CharactersInTheTitleOfAPart', sweep: 'LeftoversTakenAwayAtOnce' }), NONE = '0'.repeat(16);
 const FIELDS = { full: 'PMSTitle', branch: 'PMSBranch', seen: 'PMSVisibility' };      // what the ledger holds of a repository, by the handles its fields were born with
 
 /* ---------- what needs no ledger ---------- */

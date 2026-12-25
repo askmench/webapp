@@ -92,7 +92,7 @@ const turn = take => { let got = null; return () => (got === null ? (got = !!tak
 // no turn: only reading and writing do (ai.js).
 const turns = most => {
   let busy = 0, longest = 0; const line = [];
-  const next = () => { while (busy < most && line.length) { busy++; line.shift()(); } };
+  const next = () => { while (busy < (typeof most === 'function' ? most() : most) && line.length) { busy++; line.shift()(); } };
   const take = () => new Promise(go => { const since = Date.now();
     line.push(() => { longest = Math.max(longest, Date.now() - since); let given = false; go(() => { if (given) return; given = true; busy--; next(); }); });
     next(); });
@@ -253,12 +253,13 @@ function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
 const number = v => { const m = /^\s*(?:US)?\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\d|[.,]\d)/i.exec(String(v ?? '')), n = m ? Number(m[1].replace(/,/g, '')) : NaN; return Number.isFinite(n) && n > 0 ? n : null; };
 // ...and as it stands after a reference in an intent: an amount of money is the number alone ("10 cents" is not 10 dollars)
 const amountOf = (born, v) => born === BORN.answerCap && !/^\s*(?:US)?\$?\s*[\d.,]+\s*$/i.test(String(v ?? '')) ? null : number(v);
+const ALLOWS = require('./numbers')({ long: 'TokensALongAnswerMayTake', retry: ['SecondsBeforeAskingAgain', 1000] });
 // What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
 // given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
-// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (ai.js, ROOM).
-const ROOM = 32000, WAITS = { 120: 120000, 60: 60000, 30: 30000 };
+// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (ai.js, ALLOWS.long).
+const WAITS = { 120: 120000, 60: 60000, 30: 30000 };
 const asking = set => { const s = set || {}, out = {};
-  if (s.length === 'long' || s.effort === 'high') out.most = ROOM;
+  if (s.length === 'long' || s.effort === 'high') out.most = ALLOWS.long;
   if (['low', 'medium', 'high'].includes(s.effort)) out.effort = s.effort;
   if (WAITS[s.timeout]) out.ms = WAITS[s.timeout];
   return out; };
@@ -267,7 +268,6 @@ const lengthRule = length => length === 'short' ? skill('KeepTheAnswerShort') : 
 // Whether an app that did not answer is worth asking once more (@AIRetry): it could not be reached, took too long, took no
 // more requests just then, or its service failed. Never a refused key, an account out of credit or a model it does not offer.
 const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.trouble && (got.how === 'no reply in time' || /^status 5\d\d$/.test(String(got.how || '')))));
-const RETRY_WAIT = 5000;
 /* What a @FailedAnswer link says, in its value: the model, the kind of
    trouble, and, where its service had begun, what that took: the tokens read, the tokens written, and what they cost in US
    dollars ("-" where the ledger has no price for that model). `took`: { input, output, cost }. */
@@ -293,4 +293,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAnIntentYouWri5yyl', "Not asked: it is inside your {} ({}), when only {an intent} you write yourself asks {an AI model}.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inIntent) => (inIntent ? Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor2rec', "{} of the {} {models} this {intent} asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor4b9p', "{} of the {} {models} this {intent} asks answered, the best scored among them: {} in your {profile} says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your {profile} says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your {profile} says none is.", plainName(field))).slice(0, 300);
-module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_INTENT, CHOSEN, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_INTENT, CHOSEN, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

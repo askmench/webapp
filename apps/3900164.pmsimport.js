@@ -83,10 +83,9 @@ const givenTo = require('../given');                            // the marks tha
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
 const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
-const PART = 12000;                                          // the most characters of a PMS's words one intent holds: what is longer goes on in a next part
+const KEEPS = require('../numbers')({ part: 'CharactersInAnImportedPart', value: 'CharactersInAnImportedField', ops: 'MessagesWrittenInOneChange' });                                          // the most characters of a PMS's words one intent holds: what is longer goes on in a next part
 const WJ = '\u2060';                                         // a word joiner: nothing to the eye, and enough for the intent grammar not to read what follows an @ or a # as a name
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const MOST = 16000;                                          // the longest value kept, in characters
 const DELETED = 'gone';                                       // in the place of a record's fingerprint: its app no longer has it (markGone)
 const low = s => String(s).toLowerCase();
 const whole = s => String(s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/g, '');      // half a character left by a cut, or sent that way, is dropped, and so is a zero byte
@@ -94,7 +93,7 @@ const whole = s => String(s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\u
 /* ---------- what can be said without the ledger ---------- */
 // A value as it is written: text, a number as it reads, Yes or No, a list with commas. Nothing for what holds nothing.
 const say = v => v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? (Number.isFinite(v) ? String(v) : '')
-  : Array.isArray(v) ? v.map(say).filter(Boolean).join(', ') : typeof v === 'object' ? '' : whole(String(v).replace(/\r/g, '').replace(/\u0000/g, '').trim().slice(0, MOST));
+  : Array.isArray(v) ? v.map(say).filter(Boolean).join(', ') : typeof v === 'object' ? '' : whole(String(v).replace(/\r/g, '').replace(/\u0000/g, '').trim().slice(0, KEEPS.value));
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
 const names = list => [...new Map((Array.isArray(list) ? list : []).map(n => whole(String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim()).filter(Boolean).map(n => [low(n), n])).values()];
 // an address a booking site stands in for a guest with, or one that is nobody's: never a reason to call two people one
@@ -121,8 +120,8 @@ function cut(rec) {
   const units = (Array.isArray(rec.parts) ? rec.parts : [rec.text]).map(u => inert(u).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()).filter(Boolean), out = [];
   let cur = '';
   for (let u of units) {
-    while (u.length > PART) { if (cur) { out.push(cur); cur = ''; } out.push(whole(u.slice(0, PART))); u = whole(u.slice(PART)); }
-    if (cur && cur.length + 2 + u.length > PART) { out.push(cur); cur = ''; }
+    while (u.length > KEEPS.part) { if (cur) { out.push(cur); cur = ''; } out.push(whole(u.slice(0, KEEPS.part))); u = whole(u.slice(KEEPS.part)); }
+    if (cur && cur.length + 2 + u.length > KEEPS.part) { out.push(cur); cur = ''; }
     cur = cur ? cur + '\n\n' + u : u;
   }
   if (cur || !out.length) out.push(cur);
@@ -185,6 +184,7 @@ async function addMany(run, site, by, rows) {
   return Object.assign(rows.map(c => ids[place.get(place.has(c) ? c : gone$.get(N(c.d)))]), { chains: ids.length });
 }
 
+const ROWS = require('../numbers')({ records: 'ImportedRecordsOnAPage', texts: 'ImportedTextsOnAPage' });
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
@@ -1174,7 +1174,6 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   /* ---------- a thread: one intent a message, written in the name of whoever sent it ---------- */
   const secondOf = v => { const t = typeof v === 'number' ? (v < 1e11 ? v * 1000 : v) : Date.parse(String(v ?? '')); return Number.isFinite(t) && t > 0 ? Math.floor(t / 1000) : 0; };
-  const OPS = 10;                                               // the most intents of a thread one change writes: a long conversation is written over several, so the site's own writes get through
   // The messages of a record as they are written, oldest first: [{ key, at, side, from, to, body }]. `side` is 'in' (from the
   // other side: a guest, whoever wrote to a mailbox), 'out' (from ours) or 'note' (for the team alone). A message with no id
   // of its own is told apart by when it was sent and what it says. One longer than an intent holds is cut, and says so.
@@ -1185,7 +1184,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const side = m.side === 'in' || m.side === 'note' ? m.side : 'out';
     let body = inert(m.text).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     if (!body) return null;
-    if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n' + Sx('SayTheMessageGoesOnItIsLongerThanAnIntentHolds9bc6', "(the {message} goes on: it is longer than {an intent} holds)");
+    if (body.length > KEEPS.part) body = whole(body.slice(0, KEEPS.part)).trimEnd() + '\n' + Sx('SayTheMessageGoesOnItIsLongerThanAnIntentHolds9bc6', "(the {message} goes on: it is longer than {an intent} holds)");
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
     // (`lines`: what the intent of this one message references besides, each "@handle words", or a handle alone: as which agent it was answered, who asked an AI for it and what the answer took. Given by this server's own code alone)
@@ -1346,9 +1345,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       for (const p of intents) { if (p.own || p === headRow) continue; const m$ = msgs.find(x => x.blind === p.blind); if (m$) ops.push({ m: m$, edit: p.id, text: threadText(c, born, rec, s, m$, { head, to: others(m$) }).text }); }
     }
     for (const m of msgs) if (!byBlind.has(m.blind)) ops.push({ m, first: !headRow && !ops.some(o => o.first) });
-    for (let i = 0; i < ops.length; i += OPS) {
+    for (let i = 0; i < ops.length; i += KEEPS.ops) {
       if (c.stop()) throw new Stop();
-      const part = ops.slice(i, i + OPS);
+      const part = ops.slice(i, i + KEEPS.ops);
       await write(async run => {
         for (const o of part) {
           await run('SAVEPOINT pms_intent');
@@ -1461,11 +1460,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // The objects of one kind a connection brought in, newest first, 30 at a time, each with what the member's connections
   // hold on it, opened. `mine`: the ids of all the member's connections (a person met in two accounts has values from both).
   async function browse(connId, mine, born, skip = 0, holders = []) {
-    const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born), PAGE = 30;
+    const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born);
     if (spec && spec.as === 'intent' && kindId) return browseIntents(at, connId, mine, born, skip, holders);
     if (!spec || spec.as !== 'object' || !kindId) return { rows: [], more: false };
-    const got = await q(`SELECT l.entity_out AS id, max(l.id) AS at FROM mench.links l WHERE l.entity_in = $1 AND l.creator = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, PAGE + 1, Math.max(0, N(skip) || 0)]);
-    const ids$ = got.slice(0, PAGE).map(r => N(r.id));
+    const got = await q(`SELECT l.entity_out AS id, max(l.id) AS at FROM mench.links l WHERE l.entity_in = $1 AND l.creator = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, ROWS.records + 1, Math.max(0, N(skip) || 0)]);
+    const ids$ = got.slice(0, ROWS.records).map(r => N(r.id));
     if (!ids$.length) return { rows: [], more: false };
     const holds = Object.values(spec.rel || {}).some(r => r.over);      // a listing's bookings are not listed under it here: there can be thousands
     const links = await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE (l.entity_out = ANY($1::bigint[])${holds ? ' OR l.entity_in = ANY($1::bigint[])' : ''}) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [ids$, mine, INCLUDE]);
@@ -1509,18 +1508,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       rows.push({ handle: handles.get(id) || '', title: spec.title.map(by).find(Boolean) || '', sub: (spec.sub || []).map(by).filter(Boolean).join(' · ').slice(0, 160), values: list.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, value: v.value })),
         chosen: [...new Map(chosen.map(o => [o.handle, o])).values()], tied: [...new Map(tied.map(o => [o.handle, o])).values()], under });
     }
-    return { rows, more: got.length > PAGE };
+    return { rows, more: got.length > ROWS.records };
   }
 
   // The intents of one kind a connection brought in, newest first, fifteen at a time, opened: its title, its words (every
   // part of a long one, in order), the values it carries and what it names. Rows are shaped as an object's are.
   async function browseIntents(at, connId, mine, born, skip = 0, holders = []) {
-    const kindId = at.kind.get(born), part = at.field.get('PartNumber') || 0, print = at.field.get('RecordPrint') || 0, PAGE = 15;
+    const kindId = at.kind.get(born), part = at.field.get('PartNumber') || 0, print = at.field.get('RecordPrint') || 0;
     const got = await q(`SELECT p.id, p.hashtag, p.creator, p.body FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('p.id', '$3')} AND p.body IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)
-      ORDER BY p.id DESC LIMIT $5 OFFSET $6`, [kindId, MENTION, connId, part, PAGE + 1, Math.max(0, N(skip) || 0)]);
-    const heads = got.slice(0, PAGE), ids$ = heads.map(r => N(r.id));
+      ORDER BY p.id DESC LIMIT $5 OFFSET $6`, [kindId, MENTION, connId, part, ROWS.texts + 1, Math.max(0, N(skip) || 0)]);
+    const heads = got.slice(0, ROWS.texts), ids$ = heads.map(r => N(r.id));
     if (!ids$.length) return { rows: [], more: false };
     // an intent's words, opened with its author's key; what the site's publishing added (a line for each name) is left out
     const words = async r => String(r.body || '');
@@ -1562,7 +1561,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       rows.push({ handle: '', intent: r.hashtag, title: first.title, sub: text.replace(/\s+/g, ' ').slice(0, 140), text, values: values.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, value: v.value })),
         chosen: [...new Map(chosen.map(o => [o.handle, o])).values()], tied: [...new Map(tied.map(o => [o.handle, o])).values()], under });
     }
-    return { rows, more: got.length > PAGE };
+    return { rows, more: got.length > ROWS.texts };
   }
 
   /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
@@ -1588,7 +1587,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // What an import brought, kept on the connection, written as the connection.
   async function report(site, connId, data) {
     const at = await ids();
-    await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, MOST)))]));
+    await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, KEEPS.value)))]));
   }
   const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
   // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }].
@@ -1633,6 +1632,6 @@ module.exports.realPhone = realPhone;
 module.exports.names = names;
 module.exports.inert = inert;
 module.exports.cut = cut;
-module.exports.PART = PART;
+Object.defineProperty(module.exports, 'PART', { get: () => KEEPS.part });
 module.exports.tiesDue = tiesDue;
 module.exports.addMany = addMany;

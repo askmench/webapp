@@ -32,7 +32,7 @@ const spaces = require('../spaces'), zones = require('../zones');
 
 const N = Number;
 const ROOT = 'SupplyOrderForm';
-const MOST = { qty: 999, custom: 2000 };
+const MOST = require('../numbers')({ qty: 'MostOfOneSupply', custom: 'CharactersInACustomOrder' });
 // entities known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];
 const { MENTION, NEXT } = require('../ids');        // a reference to an entity; an intent leading to another (a #hashtag on a line of its own)

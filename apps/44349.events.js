@@ -16,6 +16,7 @@ const day = v => (/^\d{4}-\d{2}-\d{2}/.exec(String(v || '')) || [''])[0], next =
 const plain = t => String(t || '').replace(/[\u200b\u2060]/g, ''), same = (a, b) => String(a ?? '').replace(/\s+/g, ' ').trim() === String(b ?? '').replace(/\s+/g, ' ').trim();
 const emails = v => (String(v || '').match(/[^\s<>"',;]+@[^\s<>"',;]+/g) || []).map(s => s.toLowerCase()).sort().join();
 
+const HOUR = require('../numbers')({ events: 'CalendarChangesAnHour' });
 module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }) => {
   const at = async () => { const i = await born.idsOf(q, Object.values(FIELDS)); return Object.fromEntries(Object.entries(FIELDS).map(([k, h]) => [k, N(i[h.toLowerCase()]) || 0])); };
   // The calendar connections this member may read, and the entity that stands for each of their calendars that is ticked at Google: { t, conns, cals: Map(entity → { title, conn }), makers }
@@ -63,7 +64,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
     for (const c of await conns(me)) if (await may(me, c)) try { const client = await pms.clientFor(c.id), zone = await client.zone(); for (const x of (await client.calendars()).filter(x => ['owner', 'writer'].includes(x.role))) to.push({ connection: c.handle, id: x.id, name: x.name, zone }); } catch (e) { why = e; }
     if (!to.length) throw why || new Say(Sx('SayNoCalendarYouConnectedMayBeWrittenInGiveItsE5ibq', "No calendar you connected may be written in: give its Events Read and write in {Connectors}")); return { ok: true, edit: true, calendars: to };
   }
-  const mayChange = often(60, { now });                      // changes an hour for one member
+  const mayChange = often(() => HOUR.events, { now });                      // changes an hour for one member
   const once = id => { if (!mayChange(id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); };
   const gone = c => (c && c.kind === 'missing') || (c && c.ev && c.ev.status === 'cancelled');
   // What is saved goes to Google: a new event whole, of one it holds only what the member changed. Then it is read back from there onto the ledger

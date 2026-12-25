@@ -81,7 +81,7 @@ function world(over = {}) {
     signIn: ({ sendEmail }) => ({ loginStart: async (site, { contact }) => { sendEmail(contact, 'Your code', '123456 is your code'); return { ok: true, ticket: 'slip' }; }, signup: async () => ({ ok: true, handle: 'TrialMember', cookie: 'mench_session=9' }),
       loginVerify: async (site, { contact, code, ticket }) => (code !== '123456' || ticket !== 'slip' ? { ok: false, error: 'wrong' } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }),
     pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => { let done = false; return { create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => { done = true; return { ok: true, state: 'Finished' }; }, list: async () => ({ tasks: [{ hashtag: 'ATask', done }] }) }; },
-    copy: async () => ({ on: true, night: NIGHT(T0) }),
+    copy: async () => ({ on: true, night: NIGHT(T0) }), numbers: async () => ({ asked: 466, held: 466, lost: [], missing: [] }),
     answered: async () => ({ came: [4, 9, 31], missed: [{ kind: 'credit' }] }), guests: async () => ({ at: 0, list: 0 }),
     tree: async () => TREE,
     ...over
@@ -130,6 +130,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 chains lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
     await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of the ledger in the bucket/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestChainCaches', /have come apart, .*links 2,999 \/ 3,000/);
+    await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestChainCopied').ok && caseOf(r, 'TestChainCaches').ok); }
     await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);
     await fails({ sealedLeft: async () => 1 }, 'TestNothingSealed', /^1 member key is still kept/);

@@ -51,7 +51,8 @@ const spaces = require('../spaces');                    // who ran a space when 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
 const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE } = require('../ids');             // a reference to an entity; an intent leading to another; ;@ (Includes Any)
-const MOST = { name: 120, when: 600, how: 6000, listings: 60, intents: 3000 };
+const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', when: 'CharactersInWhenASkillApplies', how: 'CharactersInHowASkillAnswers', listings: 'ListingsOfOneSkill',
+  intents: 'SkillsRead' });
 const LISTING_HANDLE = /^S[0-9a-f]{14}$/;                      // the handle an import gives what it brings in
 
 /* ---------- the rules: pure, no ledger ---------- */

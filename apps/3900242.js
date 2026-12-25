@@ -18,7 +18,8 @@
 const together = require('../together'), { titles } = require('../ledgerorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('../ids');
-const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, ''), MOST = 500;
+const TIES = require('../numbers')({ most: 'ListingsTiedAtOnce' });
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit', tenancy: 'SameTenancy' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
 
 // What these links ({ a, b }) join: a function from an id to the one that stands for all it is joined with
@@ -103,7 +104,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     if (body.do !== 'map' || !says) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
     if (!got) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingGenieIsOnForWhoseSettingsYo7hs9', "That is not {a listing} {Genie} is on for whose settings you may change")); return l; };
-    const some = list => (Array.isArray(list) ? list : []).slice(0, MOST), ties = tiesOf(got, kind), tied = (links, l) => links.some(x => x.a === l.id || x.b === l.id), units = l => got.listings.filter(x => x.up === l.id);
+    const some = list => (Array.isArray(list) ? list : []).slice(0, TIES.most), ties = tiesOf(got, kind), tied = (links, l) => links.some(x => x.a === l.id || x.b === l.id), units = l => got.listings.filter(x => x.up === l.id);
     const out = new Set(some(body.out).map(find).flatMap(l => tied(ties, l) ? [l, ...units(l)] : [l]).map(l => l.id)), stay = ties.filter(l => !out.has(l.a) && !out.has(l.b)), gone = ties.filter(l => !stay.includes(l)).map(l => l.id), links = [];
     const homes = some(body.homes).map(list => { const all = headsOf([...new Set(some(list).map(find))]).sort((x, y) => titles(x.t, y.t)), [l] = all; return all.length === 1 && l.multi ? [l, tied(stay, l) ? l : units(l)[0]].filter(Boolean) : all; });
     if (homes.some(home => home.length < 2) || (!homes.length && !out.size)) throw new pub.Say(Sx('SayChooseTheListingsThatBelongTogetherTwoAtTheL2iom', "Choose the {listings} that belong together: two at the least, or {a multi-unit} for all its units"));

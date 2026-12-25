@@ -40,7 +40,9 @@ const { inert, oneLine } = require('./apps/7663199');         // a text made saf
 const { INTENT_DROPDOWN, MENTION } = require('./ids');
 const N = Number;
 const BORN = { app: 'AIEdit', skill: 'Skill' };
-const MOST = { say: 1000, out: 20000, hour: 60, title: 100, models: 3, inside: 60, words: 24000, replies: 40, reply: 1500, said: 16000, own: 40 };
+const MOST = require('./numbers')({ hour: 'AIEditsAnHour', say: 'CharactersAskedOfAIEdit', out: 'CharactersInANewVersion', title: 'CharactersInTheTitleOfAnEdit',
+  models: 'ModelsForOneEdit', inside: 'IntentsEditedAtOnce', words: 'CharactersEditedAtOnce', replies: 'RepliesReadForAnEdit',
+  reply: 'CharactersOfAReplyInAnEdit', said: 'CharactersOfAllRepliesInAnEdit', own: 'SkillsOfferedForAnEdit' });
 
 /* ---------- what needs no ledger ---------- */
 /** The intents inside an intent, as a model is shown them: each under the line INTENT and its number. @param {string[]} texts */
@@ -68,7 +70,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   const known = () => made('the entities of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [id]) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "{AI Edit} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const pressed = often(MOST.hour);                                 // the new versions a member asked for this hour
+  const pressed = often(() => MOST.hour);                                 // the new versions a member asked for this hour
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };
   const titleOf = n => oneLine(n.words.split('\n')[0].replace(/[@#]/g, ''), MOST.title);
   const shown = n => ({ intent: n.row.hashtag, title: titleOf(n), words: n.words, kept: [...n.head, ...n.tail].map(l => l.trim()).filter(Boolean), version: N(n.row.version), mine: n.mine });

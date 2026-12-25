@@ -60,7 +60,8 @@ const ledgerOrder = require('../ledgerorder');      // the one order of a list o
 const crypto = require('crypto');
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, invoice: ID.INVOICED, paid: ID.PAID };
-const N = Number, MOST = 3000;
+const FORM = require('../numbers')({ most: 'IntentsReadOfAForm' });
+const N = Number;
 const QUIET = /^⁣[0-9a-f]{32}$/;                          // the random value a hidden link carries: not an answer
 const money = v => (Math.round(N(v) * 100) / 100).toFixed(2);
 const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(String(v ?? '').replace(/[$€£]/g, '')); return m ? N(m[1].replace(',', '.')) : null; };
@@ -81,8 +82,9 @@ const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) :
 
 const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.add(n), free: async n => held.delete(n) });      // where one server is all there is
 
+const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' });
 module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
-  const maySend = often(6);                                   // invoices an hour for one member: answers changed a few times, and no more
+  const maySend = often(() => HOUR.invoices);                                   // invoices an hour for one member: answers changed a few times, and no more
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
   const rules = () => made('what an invoice is priced by', async () => { const id = await born.idsOf(q, ['PriceCountedBy', 'InvoiceTax', 'AfterPayment']), list = id.pricecountedby;
@@ -92,8 +94,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   // the marks each carries. Null when it holds no intent that starts an invoice (the usual tree: one short question).
   async function treeOf(root) {
     const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.intent_out, t.depth + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.depth < 60)
-      SELECT DISTINCT id FROM t LIMIT ${MOST + 1}`, [root, TYPE.next])).map(r => String(r.id));
-    if (ids.length > MOST) return null;
+      SELECT DISTINCT id FROM t LIMIT ${FORM.most + 1}`, [root, TYPE.next])).map(r => String(r.id));
+    if (ids.length > FORM.most) return null;
     const starts = (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = ANY($3::bigint[]) AND intent_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.intent_in));
     if (!starts.length) return null;
     const rule = await rules();
@@ -137,7 +139,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const way = [], seen = new Set();
     let complete = true;
     const visit = (id, pickedOf) => {
-      if (seen.has(id) || way.length > MOST) return; seen.add(id);
+      if (seen.has(id) || way.length > FORM.most) return; seen.add(id);
       const p = tree.intents.get(id); if (!p || (id !== start && tree.rule && p.marks.has(tree.rule.after))) return;      // what waits for the payment comes after the part
       const choice = isChoice(p), chosen = choice ? (walk.picks.get(id) || []).filter(k => p.next.includes(k)) : [];
       const plain = !choice && !p.marks.has(NUMBER) && upTo(p.marks) === 1 && !p.next.length;

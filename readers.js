@@ -64,6 +64,7 @@ function linesOf(rows, { limits, mark, me, writer = null }) {
 }
 
 const markOf = t => id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };      // the mark a type of link is written with
+const MAY = require('./numbers')({ asked: 'ReadersAskedOneByOne' });
 module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async () => [], isAdmin = me => !!(me && me.admin) }) => {
   /** The lines a reply of this member's to this intent starts with. @param intent { id, creator } an intent they may read */
   async function of(intent, me, run = q) {
@@ -128,7 +129,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
   /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the intent it answers.
      So an intent is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what
      an AI is told (the conversation, the intents an intent leads to, context, what is known of an entity) asks here. */
-  const ASKED_MOST = 60, WHOLE = `${NAMED}:`;                    // more readers than this are not asked one by one
+  const WHOLE = `${NAMED}:`;                    // more readers than this are not asked one by one
   /** The limits each of these intents has, as one text to compare: '' for an intent anybody may read. */
   async function limitsOf(ids, run = q) {
     const out = new Map(ids.map(id => [N(id), []]));
@@ -163,7 +164,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
     if (stop === 2) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
     const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople(may);
     const who = [...new Set([N(by), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
-    return { who, limits, stop, far: who.length > ASKED_MOST };
+    return { who, limits, stop, far: who.length > MAY.asked };
   }
   /** Which of these intents all of them may read: a Set of ids. `them.spaces`, for an app outside Mench that a member connected
       (apps/7694841.js): of the intents that are not open, only those kept to these spaces or to spaces under them, and none that is

@@ -50,7 +50,10 @@ const STATES = new Set(['TASK_STATE_UNSPECIFIED', 'TASK_STATE_SUBMITTED', 'TASK_
 const ENDED = new Set([STATE.completed, STATE.failed, STATE.canceled, STATE.rejected]);
 const STREAMS = new Set(['SendStreamingMessage', 'SubscribeToTask']), PUSHES = new Set(['CreateTaskPushNotificationConfig', 'GetTaskPushNotificationConfig', 'ListTaskPushNotificationConfigs', 'DeleteTaskPushNotificationConfig']);
 // how long a send waits for its task, how long a task may be quiet before it is taken to be over, and the sizes of things
-const MOST = { wait: 50000, look: 700, quiet: 600000, give: 900000, batch: 26 * 3600000, settle: 2500, flowQuiet: 120000, text: 20000, id: 200, words: 12000, ideas: 12, list: 500 };
+const MOST = Object.assign(require('./numbers')({ wait: ['SecondsAnAgentWaitsForUs', 1000], look: 'MillisecondsBetweenLooksAtATask', quiet: ['QuietMinutesBeforeATaskEnds', 60000],
+  give: ['MinutesATaskIsGiven', 60000], batch: ['HoursABatchIsWaitedFor', 3600000], settle: 'MillisecondsATaskSettles',
+  flowQuiet: ['QuietSecondsOfAChainOfAgents', 1000], text: 'CharactersInTheMessageOfAnAgent', words: 'CharactersGivenToAnAgent',
+  ideas: 'IdeasGivenToAnAgent', list: 'TasksListedForAnAgent' }), { id: 200 });
 const { REPLY, NEXT } = require('./ids');
 const N = Number;
 const plainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);

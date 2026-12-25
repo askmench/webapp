@@ -49,7 +49,7 @@ const list = (items, most = 8) => items.length > most ? Sx('SayAndMore1e7y', "{}
 const pass = says => ({ ok: true, says: clip(says) }), fail = says => ({ ok: false, says: clip(says, 600) });
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
-const START = 600000;                                        // how long a server may take to start before what waits for its start is a failure
+const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000] });                                        // how long a server may take to start before what waits for its start is a failure
 // the background jobs as they stand, read once in a run
 const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
@@ -83,6 +83,12 @@ const RUN = {
     // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
     return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayChainsTheNewestWritten56ol', "{} {chains}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
       : fail(Sx('SayEveryoneIsToldTheNewestChainIsAndTheLedgerHo9ozu', "Everyone is told the newest {chain} is {}, and the {ledger} holds {}, written {}: the pages are not being told when the {ledger} moves", last.id, a.id, (ago(a.time, x.now()))));
+  },
+  // Every number the site decides by is an entity on the ledger with a number on it (numbers.js). One that is not goes on as it last was, and is said here
+  async TestNumbersThatDecide(x) {
+    const n = await x.numbers(), off = [...n.lost, ...n.missing];
+    return off.length ? fail(off.length === 1 ? Sx('SayHasNoNumberOnItsListTheSiteGoesOnWithTheLast2py3', "@{} has no number on its list. The {site} goes on with the last it had", off[0]) : Sx('SayHaveNoNumberOnTheirListsTheSiteGoesOnWithThe85v9', "{} have no number on their lists: {}. The {site} goes on with the last they had", off.length, list(off.map(h => '@' + h))))
+      : pass(Sx('SayAllNumbersTheSiteDecidesByAreOnTheLedger7nck', "All {} numbers the {site} decides by are on the {ledger}", n.asked));
   },
   // The locked copy of the whole ledger, made every night (copies.js): it is there, was read back, and is no older than a night
   async TestChainCopied(x, m) {
@@ -268,7 +274,7 @@ const RUN = {
     if (job && job.state === 'paused') return fail(job.by ? Sx('SayPausedLoopsInBackgroundViewNoLoopRunsByTheCl586u', "@{} paused {loops} in {Background View}: no {loop} runs by the clock until they are set going again", job.by) : Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh1lni', "{Loops} are paused in {Background View}: no {loop} runs by the clock until they are set going again"));
     if (!at) {
       // loops are looked at from the end of a server's start. A run whose minute came meanwhile is made up then
-      if (!whole) return now - x.started < START ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): {loops} are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
+      if (!whole) return now - x.started < LASTS.start ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): {loops} are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
         : fail(Sx('SayTheServerHasNotFinishedStartingItBeganNoLoop2muf', "The server has not finished starting (it began {}): no {loop} is looked at until it has", ago(x.started, now)));
       return now - whole < 90000 ? pass(Sx('SayTheServerHasJustStartedTheFirstLookComesWith1m8g', "The server has just started: the first look comes within the minute")) : fail(Sx('SayLoopsHaveNotBeenLookedAtSinceTheServerStarte1e0k', "{Loops} have not been looked at since the server started, {}", (ago(x.started, now))));
     }
@@ -283,7 +289,7 @@ const RUN = {
     const i = await (m.importer = m.importer || x.importer()), now = x.now();
     // An import a restart cut short is taken up again as the last thing a server does at its start. Until this server has
     // come to that, one that waits is no failure: it is said, and it is one if the start does not end.
-    const starting = x.resumed ? !x.resumed() && now - x.started < START : false;
+    const starting = x.resumed ? !x.resumed() && now - x.started < LASTS.start : false;
     const waits = starting ? i.troubled.filter(c => c.cut) : [], bad = i.troubled.filter(c => !waits.includes(c));
     if (bad.length) return fail(bad.map(c => '@' + c.handle + ': ' + c.why).join('; '));
     return pass(Sx('SayConnectionsImportsUnderWayNoneStoppedOnAnErr40m6', "{Connections}: {}. Imports under way: {}. None stopped on an error", i.connections, i.running || 0)
@@ -295,7 +301,7 @@ const RUN = {
     const bad = jobs.filter(j => WHY[j.state]), paused = jobs.filter(j => j.state === 'paused'), waiting = jobs.filter(j => j.state === 'waiting');
     if (bad.length) return fail(bad.map(j => '@' + j.handle + ' ' + WHY[j.state] + (j.said ? ' (' + clip(j.said, 140) + ')' : '')).join('; '));
     // a job is set going at the end of a server's start: one that still waits after that was never set going
-    if (waiting.length && (whole || now - x.started >= START)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
+    if (waiting.length && (whole || now - x.started >= LASTS.start)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
     if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no {background job}"));
     return pass(Sx('SayJobsEachHadItsTurnWhenItWasDue6i3a', "{} jobs, each had its turn when it was due", jobs.length - paused.length - waiting.length)
       + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in {Background View}: {}", list(paused.map(j => '@' + j.handle))) : '')
@@ -308,7 +314,7 @@ const RUN = {
       return fail(long.length === 1 ? Sx('Say1RunHasBeenGoingFarLongerThanARunTakes4ddd', "1 run has been going far longer than a run takes: {}", which) : Sx('SayRunsHaveBeenGoingFarLongerThanARunTakes2rs8', "{} runs have been going far longer than a run takes: {}", long.length, which)); }
     // A run the server before this one left unfinished is taken up at this server's first look at its loops, which comes
     // as its start ends. Until then, and for two minutes after, one that waits is said and is no failure.
-    const now = x.now(), whole = x.whole ? x.whole() : x.started, starting = whole ? now - whole < 120000 : now - x.started < START, which = list(s.waiting.map(h => '#' + h));
+    const now = x.now(), whole = x.whole ? x.whole() : x.started, starting = whole ? now - whole < 120000 : now - x.started < LASTS.start, which = list(s.waiting.map(h => '#' + h));
     if (s.waiting.length && !starting) return fail(s.waiting.length === 1 ? Sx('Say1RunWasCutOffAndHasNotBeenRunAgain06d7', "1 run was cut off and has not been run again: {}", which) : Sx('SayRunsWereCutOffAndHaveNotBeenRunAgain82jz', "{} runs were cut off and have not been run again: {}", s.waiting.length, which));
     return pass(Sx('SayLoopsPausedRunningNowSinceThisServerStartedR6lld', "{} {loops}, {} paused, {} running now. Since this server started: {} run again after being cut off, {} made up after a restart", s.loops, s.paused, s.open, s.cut, s.madeUp)
       + (s.waiting.length ? Sx('SayCutOffByTheRestartAndRunAgainAsTheServerFini2tsc', ". Cut off by the restart, and run again as the server finishes starting: {}", which) : ''));
@@ -324,7 +330,7 @@ const RUN = {
     if (!l.samples) return pass(Sx('SayNotMeasuredYetTheFirstMeasureComesTenSeconds5f4a', "Not measured yet: the first measure comes ten seconds after a start"));
     const said = Sx('SayAtMostMsLateInTheLastMinuteMsOnAverage7oqx', "at most {} ms late in the last minute, {} ms on average", l.max, l.mean);
     // a start reads the whole ledger and writes what the code names: the server is held up by it, and that ends with the start
-    if ((!whole || now - whole < 60000) && now - x.started < START) return pass(Sx('SayTheServerIsStartingWhichHoldsItUp6v4s', "The server is starting, which holds it up: {}", said));
+    if ((!whole || now - whole < 60000) && now - x.started < LASTS.start) return pass(Sx('SayTheServerIsStartingWhichHoldsItUp6v4s', "The server is starting, which holds it up: {}", said));
     return l.max > 5000 || l.mean > 250 ? fail(Sx('SayTheServerWasHeldUpByItsOwnWorkAndEveryPageWa91ig', "The server was held up by its own work, and every page waited meanwhile: {}", said)) : pass(said.charAt(0).toUpperCase() + said.slice(1));
   },
   async TestAnswersWhole(x) {

@@ -32,13 +32,10 @@ const BULK = {
   [ID.ADD_REFERENCE]: { does: 'mention', ask: ['entity'] }, [ID.DROP_REFERENCE]: { does: 'unmention', ask: ['entity'] } };
 // and the entries of the dropdowns that also work on many: removing, and unlinking
 const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[ID.DELETE_INTENT, 'removeIntent']], links: [[ID.UNLINK, 'unlink']] };
-const MANY = 200;                                            // the most one bulk action takes
+const MAY = require('./numbers')({ many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', voided: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName' });                                            // the most one bulk action takes
 const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
-const COPY_MOST = 20000;                                      // the most links to other entities a copy of an entity takes with it
 const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
-const MOST = 3000;                                           // the most links one removal may void
-const TYPED = 25;                                            // a removal that voids more links than this asks for the name to be typed
 
 const ICON = /^(?=.*(?:^| )fa-[a-z0-9-]+(?: |$))[A-Za-z0-9_ -]{1,80}$/;      // a picture kept as icon classes
 const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
@@ -91,7 +88,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       const also = BULK_ALSO[kind].filter(([id]) => named.has(id)).map(([id, does]) => ({ id, name: named.get(id).name, cover: named.get(id).cover || '', does, ask: [] }));
       out.bulk[kind] = [...list, ...also];
     }
-    out.many = MANY;
+    out.many = MAY.many;
     return out;
   }
 
@@ -194,7 +191,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
   async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
     const links = await run(`SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_in = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
       UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_out = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_in IS NOT NULL ORDER BY id`, [from]);
-    if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherEntitiesTooManyToCopy3x5d', "@{} has more than {} {links} to other {entities}: too many to copy at once", fromHandle, COPY_MOST));
+    if (links.length > MAY.copied) throw new Say(Sx('SayHasMoreThanLinksToOtherEntitiesTooManyToCopy3x5d', "@{} has more than {} {links} to other {entities}: too many to copy at once", fromHandle, MAY.copied));
     const swap = x => (N(x) === from ? to : N(x));
     const live = new Set((await run(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.type, l.entity_in, l.entity_out]).map(N))]])).map(r => N(r.id)));
     const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
@@ -365,7 +362,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
   async function entityRemoval(run, u, me) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE entity_in = $1 OR entity_out = $1) AS links, (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.entity_in = $2 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
-        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MOST + 1}) x) AS typed, $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [ENTITY, INTENT, VOID]]);
+        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.voided + 1}) x) AS typed, $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [ENTITY, INTENT, VOID]]);
     const typed = N(c.typed), links = N(c.links) + typed, intents = N(c.intents);
     const mine = await removerOf(run, u, me);
     if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveAnEntitySomebody3pmb', "Only {an administrator} can remove {an entity} somebody else made"));
@@ -373,16 +370,16 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAnEntityTheSiteItselfReadsSoItStaysItCanSt2nwa', "@{} is {an entity} the {site} itself reads, so it stays. It can still be renamed", u.handle)
       : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
-      : c.typing || typed > MOST || (typed && !me.admin) ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that {chains} on the {ledger} carry, so it stays", u.handle)
+      : c.typing || typed > MAY.voided || (typed && !me.admin) ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that {chains} on the {ledger} carry, so it stays", u.handle)
       : intents === 1 ? Sx('SayWrote1IntentRemoveItFirst6sp4', "@{} wrote 1 {intent}. Remove it first", u.handle)
       : intents ? Sx('SayWroteIntentsRemoveThemFirst7qlh', "@{} wrote {} {intents}. Remove them first", u.handle, intents.toLocaleString('en'))
-      : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} {links}, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
-    return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, ofType: typed || undefined, intents, typed: links > TYPED };
+      : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} {links}, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
+    return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, ofType: typed || undefined, intents, typed: links > MAY.typed };
   }
   async function intentRemoval(run, p) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS links`, [p.id]);
-    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
-    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, intents: 0, typed: links > TYPED };
+    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
+    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, intents: 0, typed: links > MAY.typed };
   }
   const findIntent = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^#/, '');
@@ -443,7 +440,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
     if (!entry) throw new Say(Sx('SayThatIsNotSomethingThatCanBeDoneToManyAtOnceH7pnf', "That is not something that can be done to many at once here"));
     needs(me, kind === 'links' ? PLACE : BULK[entry.does] || (kind === 'entities' ? CHANGE : 'MayChangeIntents'));      // (and each one asks again, for the one it changes)
     if (!ids.length) throw new Say(Sx('SayNothingIsSelected', "Nothing is selected"));
-    if (ids.length > MANY) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MANY));
+    if (ids.length > MAY.many) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", MAY.many));
     const text = k => String(body[k] ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);
     const other = entry.ask.includes('entity') ? await findEntity(q, text('entity')) : null;
     if (entry.ask.includes('entity') && !other) throw new Say(text('entity') ? Sx('SayDoesNotExistTypeHandle2tkf', "{} does not exist. Type @{handle}", text('entity')) : Sx('SayThatEntityDoesNotExistTypeHandle8r81', "That {entity} does not exist. Type @{handle}"));
@@ -506,5 +503,5 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
     return out;
   }
 
-  return { menus, entityEditor, relatedTo, saveEntity, createEntity, addLink, unlink, removalOf, removeEntity, removeIntent, bulk, MOST, TYPED, MANY };
+  return { menus, entityEditor, relatedTo, saveEntity, createEntity, addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.voided; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
 };

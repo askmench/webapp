@@ -55,7 +55,9 @@ const KINDS = { chat: 'c', doc: 'd', memory: 'm', instructions: 'i' };
 // How much: the intents one intent leads to, the conversations of one request, the characters of one message, a day's intents
 // for a member, for an account in its first days and for an administrator, a member's imports, and the intents one step of
 // taking an import back voids.
-const MOST = { turns: 480, items: 40, piece: 14000, intent: 19000, title: 140, ids: 2000, day: { member: 5000, fresh: 500, admin: 100000 }, imports: 300, step: 120, body: 700000, lines: 400, held: 60000 };
+const MOST = require('../numbers')({ turns: 'MessagesOfAnImportedConversation', items: 'ConversationsSentAtOnce', piece: 'CharactersInAnImportedMessage',
+  intent: 'CharactersInAnImportedIntent', title: 'CharactersInAnImportedTitle', ids: 'ConversationsComparedAtOnce', imports: 'ImportsListed',
+  step: 'IntentsTakenBackInOneGo', body: 'CharactersInOneRequestOfAnImport', held: 'CharactersOfWhatMenchHoldsOfYou' });
 
 /* ---------- words from outside, written so the intent grammar reads none of them as a name ---------- */
 // half a character left by a cut is dropped, and so are a zero byte and the joiner this file itself adds
@@ -97,6 +99,7 @@ function heldWords(text, own) {
 }
 const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+[a-z]:[0-9]+(?::[0-9]+)?)?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
 
+const DAY$ = require('../numbers')({ member: 'IntentsImportedADay', fresh: 'IntentsImportedADayByANewAccount', admin: 'IntentsImportedADayByAnAdministrator' });
 module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -142,7 +145,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
 
   /* ---------- how much a member may bring in a day ---------- */
   const spent = new Map();                                   // member → { at, n }: read from the ledger once a minute, added to as this server writes
-  const capOf = async me => (admin(me) ? MOST.day.admin : await fresh(me).catch(() => false) ? MOST.day.fresh : MOST.day.member);
+  const capOf = async me => (admin(me) ? DAY$.admin : await fresh(me).catch(() => false) ? DAY$.fresh : DAY$.member);
   async function spentToday(me) {
     const had = spent.get(me.id);
     if (had && Date.now() - had.at < 60000) return had.n;

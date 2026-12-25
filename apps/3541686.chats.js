@@ -4,6 +4,7 @@
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE, ANSWERS } = require('../readers');
 const Sx = require('../say');
 
+const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
 module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
@@ -81,13 +82,13 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
     if (!me) return null;
     const set = (await api.aiSets()).find(x => x.app.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase());
     if (!set) return { missing: [handle] };
-    const PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null, mineIds = [...((await api.aiPairs(me)).byApp.get(set.app.id) || [])];
-    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE p.id = ANY($1::bigint[])${at ? ' AND p.id < $3' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [mineIds, LIMITS, ...(at ? [at] : [])]);
-    const page = rows.slice(0, PER), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
+    const at = /^\d{1,18}$/.test(before || '') ? before : null, mineIds = [...((await api.aiPairs(me)).byApp.get(set.app.id) || [])];
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE p.id = ANY($1::bigint[])${at ? ' AND p.id < $3' : ''} ORDER BY p.id DESC LIMIT ${ROWS.ai + 1}`, [mineIds, LIMITS, ...(at ? [at] : [])]);
+    const page = rows.slice(0, ROWS.ai), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
     const connected = !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === set.app.id);
     return { app: set.app, me: me.id, connected,
       messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, public: open.get(String(c.id)) })),
-      older: rows.length > PER ? String(page[page.length - 1].id) : null };
+      older: rows.length > ROWS.ai ? String(page[page.length - 1].id) : null };
   }
   // one chat: its members (the reader and the handles given), and its messages, oldest first, 40 at a time going back
   async function conversation(site, me, key, before) {
@@ -98,9 +99,9 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
     const who = [...new Set([me.id, ...found.map(f => Number(f.id))])].sort((a, b) => a - b);
     const alone = who.length === 2 ? (await api.aiSets()).find(x => who.includes(x.app.id)) : null;
     if (alone) return { aiThread: alone.app.handle };                                  // the member and an AI app: that is its conversation
-    const m = await api.messageSql(me), PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null;
-    const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.intents p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
-    const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageEntities(who);
+    const m = await api.messageSql(me), at = /^\d{1,18}$/.test(before || '') ? before : null;
+    const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.intents p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${ROWS.direct + 1}`, [...m.args, who, ...(at ? [at] : [])]);
+    const page = rows.slice(0, ROWS.direct), cards = (await present(page)).reverse(), people = await api.messageEntities(who);
     const todo = await born.idOf(q, 'todo'), tasky = new Set(todo && page.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1) AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL`, [page.map(r => r.id), todo])).map(r => String(r.intent_in)) : []);      // a task sent to the chat: opened in the task app
     // read receipts: who else in the chat has seen the newest message, when it is the reader's own (each View Intent of it)
     const last = !at && cards.length ? cards[cards.length - 1] : null;
@@ -123,7 +124,7 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
     return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen, request,
       messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined,
         reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)) })),
-      older: rows.length > PER ? String(page[page.length - 1].id) : null };
+      older: rows.length > ROWS.direct ? String(page[page.length - 1].id) : null };
   }
   // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
   // any intent is (it carries a limit, so only its chat reads it), with no language added: a chat says nothing it need not say.

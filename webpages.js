@@ -21,7 +21,8 @@
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
 const { INCLUDE, ENTITY } = require('./ids');
 const N = Number, LOOKED = 'looked up';
-const MOST = { address: 2000, name: 120, about: 400, pages: 12, end: 8, stands: 3 };      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
+const MOST = require('./numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
+  end: 'WebPagesNamedAfterAnAnswer', stands: 'WebPagesBehindAnAnswer' });      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
 
 // what says nothing of the page itself, only of how somebody came to it
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i;
