@@ -224,7 +224,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
       const r = await SERVICES[id].ask('key', 'model-' + id, 'rules', [{ text: 'What is new?' }, { type: 'image/png', b64: 'AAAA' }], { web: 'Look it up.', effort: 'low', most: 9000 }); delete process.env[env]; await s.close();
       const b = s.seen[0].body; assert.strictEqual(SERVICES[id].web, true); assert.strictEqual(s.seen[0].url, '/responses'); assert.strictEqual(b.store, false); assert.deepStrictEqual(b.tools, [{ type: 'web_search' }]); assert.deepStrictEqual([b.max_tool_calls, b.max_output_tokens, b.reasoning.effort], [10, 9000, 'low']);
       assert.deepStrictEqual(b.input, [{ role: 'system', content: 'rules\n\nLook it up.' }, { role: 'user', content: [{ type: 'input_text', text: 'What is new?' }, { type: 'input_image', image_url: 'data:image/png;base64,AAAA' }] }]);
-      assert.strictEqual(JSON.parse(r.text).summary, says); assert.deepStrictEqual(r.pages, pages); assert.deepStrictEqual(r.opened, [{ url: 'https://c.net/x' }]); assert.strictEqual(r.web, true); assert.deepStrictEqual(r.used, { input: 900, output: 50, cached: 100, searches: 1 });
+      assert.strictEqual(JSON.parse(r.text).summary, says); assert.deepStrictEqual(r.pages, pages); assert.deepStrictEqual(r.opened, [{ url: 'https://c.net/x', seen: true, read: true }]); assert.strictEqual(r.web, true); assert.deepStrictEqual(r.used, { input: 900, output: 50, cached: 100, searches: 1 });
     }
   });
   await test('a model that looks nothing up is asked without and told nothing of it, and one that refused twice is asked so at once; a key that is refused is not asked twice', async () => {
@@ -247,7 +247,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: '{"title": "Rules"}' }] }, finishReason: 'STOP', urlContextMetadata: { urlMetadata: [{ retrievedUrl: 'https://b.org/rules', urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_SUCCESS' }, { retrievedUrl: 'https://b.org/none', urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_ERROR' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, toolUsePromptTokenCount: 700 } })); process.env.AI_BASE_GEMINI = s.root;
     const r = await GEMINI.ask('key', 'gemini-4-carbon', 'rules', [{ text: 'Read https://b.org/rules' }], { opens: 'Open them.' }); delete process.env.AI_BASE_GEMINI; await s.close();
     assert.ok(!GEMINI.web && GEMINI.opens); assert.deepStrictEqual(s.seen[0].body.tools, [{ urlContext: {} }]); assert.strictEqual(s.seen[0].body.systemInstruction.parts[0].text, 'rules\n\nOpen them.');
-    assert.deepStrictEqual([r.web, r.opened, r.used.input], [true, [{ url: 'https://b.org/rules' }], 710]);
+    assert.deepStrictEqual([r.web, r.opened, r.used.input], [true, [{ url: 'https://b.org/rules', seen: true, read: true }], 710]);
   });
   await test('Gemini runs code in Google\'s sandbox: the tool is asked for, the words after its last run are the answer, and what the tool handed back counts as input', async () => {
     const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: 'I will compute it.' }, { executableCode: { language: 'PYTHON', code: 'print(sum(range(101)))' } }, { codeExecutionResult: { outcome: 'OUTCOME_OK', output: '5050\n' } }, { text: '{"title": "The sum is 5050", "summary": "Added up by running code."}' }] } }],

@@ -2204,7 +2204,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me),
   seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, log: line => console.log('[context] ' + line) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (things.js)
-const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0), imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
+const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0) + webPages.NOT_A_THING(alias), imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
 const ai = require('./ai')({ pool, q, made, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {

@@ -271,7 +271,7 @@ const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|banana|l
 const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|audio)/.test(id);
 /* Looking things up. A maker's own search, run by it while its model answers, on the member's key: what a model is told of it goes with it
    (`opts.web`), so that one that is asked without it is not told that it can. Every answer says which pages it cites (webpages.js): `pages`,
-   marked in its words, and `opened`, those it read.
+   marked in its words, and `opened`, those it was shown (`read`: those it opened).
    OpenAI, xAI and Meta give it to a model asked through their Responses, and nothing of the question is kept there (`store`). Null where the
    service or the model gives none: it is asked without, and one that refused twice in a row is asked so at once for some hours (`unlooked`) */
 const unlooked = new Map(), looksAt = at => { const no = unlooked.get(at); return !no || no.times < 2 || Date.now() - no.at > 6 * 3600000; };
@@ -289,11 +289,11 @@ async function lookUp(who, root, key, model, system, parts, opts) {
   // the words after its last look are the answer, each page it cites with the place in them where it does
   const calls = (out || []).filter(x => x.type === 'web_search_call'), after = (out || []).lastIndexOf(calls[calls.length - 1]), said = from => (out || []).slice(from + 1).filter(x => x.type === 'message').flatMap(x => x.content || []).map(c => ({ text: String((c && (c.text || c.refusal)) || ''), notes: (c && c.annotations) || [] }));
   const is = said(after).some(c => c.text.trim()) ? said(after) : said(-1), found = []; let at = 0;
-  for (const c of is) { for (const n of c.notes) if (n && n.type === 'url_citation') found.push({ url: n.url, title: n.title, at: Number.isInteger(n.end_index) ? at + n.end_index : undefined }); at += [...c.text].length; }
+  for (const c of is) { for (const n of c.notes) if (n && n.type === 'url_citation') found.push({ url: n.url, title: n.title, ...(n.end_index > 0 ? { at: at + N(n.end_index) } : { seen: true }) }); at += [...c.text].length; }
   const u = (r.data && r.data.usage) || {}, d = u.input_tokens_details || {}, took = used(u.input_tokens, u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }), what = x => (x.action || {}).type || 'search';
   const searches = N((u.server_side_tool_usage_details || {}).web_search_calls || 0) || calls.filter(x => what(x) === 'search').length; if (took && searches) took.searches = searches;
-  const { text, pages } = webpages.marked(is.map(c => c.text).join(''), found, calls.length > 0);
-  return text.trim() && !r.cut ? { text, used: took, ...(calls.length ? { web: true, pages, opened: calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url })) } : {}) }
+  const opened = [...calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url, seen: true, read: true })), ...found.filter(f => f.seen)], { text, pages } = webpages.marked(is.map(c => c.text).join(''), [...found, ...opened], calls.length > 0);      // (one listed with no place in the words is one it was shown)
+  return text.trim() && !r.cut ? { text, used: took, ...(calls.length ? { web: true, pages, opened } : {}) }
     : { ...fault(r.status === 200 ? 500 : r.status, who, r.data, r.status === 200 ? (r.data.incomplete_details || {}).reason || r.data.status || '' : undefined), ...(took ? { used: took } : {}) };
 }
 // looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's)
@@ -425,7 +425,8 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
     const took = used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens, ...(exact ? { cost: u.cost } : {}) }), searches = N((u.server_tool_use_details || u.server_tool_use || {}).web_search_requests || 0), whole = text.trim() && !r.cut;
     if (took && searches) took.searches = searches;
     if (whole && may) looked(at, !!body.tools);
-    if (whole && body.tools && (searches || notes.length)) return { ...webpages.marked(text, notes.map(n => ({ url: n.url, title: n.title, at: Number.isInteger(n.end_index) ? n.end_index : undefined })), searches > 0), used: took, web: true };
+    const found = notes.map(n => ({ url: n.url, title: n.title, ...(n.end_index > 0 ? { at: N(n.end_index) } : { seen: true }) }));
+    if (whole && body.tools && (searches || found.length)) return { ...webpages.marked(text, found, searches > 0), used: took, web: true, opened: found.filter(f => f.seen) };
     return whole ? { text, used: took } : { ...fault(r.status === 200 ? 500 : r.status, who, r && r.data, r.status === 200 ? (((r.data || {}).choices || [])[0] || {}).finish_reason || '' : undefined), ...(took ? { used: took } : {}) };
   }
 });
@@ -514,13 +515,14 @@ const SERVICES = {
       let after = -1; blocks.forEach((c, i) => { if (/_tool_result$/.test(String(c.type))) after = i; });      // what it said before its last search or read is not the answer
       const pieces = blocks.filter((c, i) => c.type === 'text' && i > after), is = pieces.some(c => c.text) ? pieces : blocks.filter(c => c.type === 'text');
       // the pages it cites, each with the piece of its words that draws on it: one a search found says its address, one it read says which of those it was
-      const read = blocks.filter(c => c.type === 'web_fetch_tool_result' && c.content && c.content.url).map(c => ({ url: c.content.url, title: (c.content.content || {}).title || '' }));
+      const read = blocks.filter(c => c.type === 'web_fetch_tool_result' && c.content && c.content.url).map(c => ({ url: c.content.url, title: (c.content.content || {}).title || '', read: true }));
+      const seen = [...read, ...blocks.filter(c => c.type === 'web_search_tool_result' && Array.isArray(c.content)).flatMap(c => c.content).filter(x => x && x.url).map(x => ({ url: x.url, title: x.title }))];
       const page = c => { if (c.url) return c; const same = read.filter(p => p.title && p.title === c.document_title); return same.length === 1 ? same[0] : read[c.document_index] || { url: '' }; };
-      const { text, pages } = webpages.woven(is.map(c => ({ text: String(c.text || ''), cites: (c.citations || []).map(page) })));
+      const { text, pages } = webpages.woven(is.map(c => ({ text: String(c.text || ''), cites: (c.citations || []).map(page) })), seen);
       const got = used(sum.input, sum.output, { cached: sum.cached, wrote: sum.wrote });
       if (got && sum.searches) got.searches = sum.searches;
       if (got && sum.runs) got.runs = sum.runs;
-      return text.trim() ? { text, used: got, ...(looked ? { web: true, pages, opened: read } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
+      return text.trim() ? { text, used: got, ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
   42858: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses' }),
@@ -661,7 +663,7 @@ const SERVICES = {
       if (roomy(r) && room > SMALL) r = await send(opts.effort || '', room = SMALL);
       if (r.status === 400 && opens && !troubleOf(400, r.data)) { opens = ''; r = await send(opts.effort || '', room); }      // a model that opens no page: asked again without it
       if (r.status === 400 && opts.effort) r = await send('', room);
-      const read = (((((r.data || {}).candidates || [])[0] || {}).urlContextMetadata || {}).urlMetadata || []).filter(x => x && x.retrievedUrl && /SUCCESS$/.test(String(x.urlRetrievalStatus))).map(x => ({ url: x.retrievedUrl }));
+      const read = (((((r.data || {}).candidates || [])[0] || {}).urlContextMetadata || {}).urlMetadata || []).filter(x => x && x.retrievedUrl && /SUCCESS$/.test(String(x.urlRetrievalStatus))).map(x => ({ url: x.retrievedUrl, seen: true, read: true }));
       const got = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
       const ran = p => !!(p.codeExecutionResult || p.code_execution_result);
       let after = -1; got.forEach((p, i) => { if (ran(p)) after = i; });      // what it said before its last run is not the answer
@@ -670,7 +672,7 @@ const SERVICES = {
       const u = (r.data && r.data.usageMetadata) || {};     // the thinking is billed as output; what its tool handed back to it, as input
       const took = used(N(u.promptTokenCount || 0) + N(u.toolUsePromptTokenCount || 0), N(u.candidatesTokenCount || 0) + N(u.thoughtsTokenCount || 0), { cached: u.cachedContentTokenCount }), runs = got.filter(ran).length;
       if (took && runs) took.runs = runs;
-      return text.trim() && !r.cut ? { text, used: took, ...(read.length ? { web: true, pages: [], opened: read } : {}) } : { ...fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data, r.status === 200 ? ((((r.data || {}).candidates || [])[0] || {}).finishReason) || '' : undefined), ...(took ? { used: took } : {}) };
+      return text.trim() && !r.cut ? { text, used: took, ...(read.length ? { web: true, ...webpages.marked(text, read), opened: read } : {}) } : { ...fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data, r.status === 200 ? ((((r.data || {}).candidates || [])[0] || {}).finishReason) || '' : undefined), ...(took ? { used: took } : {}) };
     }
   }
 };
@@ -3340,8 +3342,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // the answer, or an answer to a step of the loop's tree
     const loopTag = await loopNow(me), loopBack = loopTag ? m.mark(REPLY) + loopTag : '';
     // The pages of the web the answer stands on (webpages.js). An intent of it that cites one references it there, or under its title, and one
-    // Mench does not hold yet is written as an entity in the same change. Where it cites none, those it opened are what it stands on
-    const pages = held ? [] : (got.pages || []).length ? got.pages : webpages.marked('', got.opened || []).pages.slice(0, webpages.MOST.end), standsOn = new Set();
+    // Mench does not hold yet is written as an entity in the same change
+    const pages = held ? [] : (got.pages || []).length ? got.pages : webpages.stands(got.text, got.opened || []), standsOn = new Set();
     const withPages = full => async run => { const cites = webpages.cited(full), at = new Map((webPages ? await webPages.write(run, site, by.id, cites.map(n => pages[n - 1]).filter(Boolean), { looked: true }) : []).map(x => [x.url, x.handle]));
       return webpages.placed(full, n => { const x = pages[n - 1]; return !x ? '' : at.has(x.url) ? '@' + at.get(x.url) : x.url; }); };
     const writeOne = async (title, text, is, tail, more) => {      // is: the lines that say what it is and what it names (standard.linesOf)

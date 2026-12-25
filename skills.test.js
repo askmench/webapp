@@ -87,6 +87,8 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     try {
       const n = await S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { wrote.push(x); return {}; } }, site: { id: 9 }, by: 'Shervin', changes: ['A', 'B', 'C', 'D'].map(intent => ({ intent, was: 'a reply', now: 'a version' })) });
       assert.strictEqual(n, 2); assert.deepStrictEqual([wrote[0].edit, wrote[0].text, wrote[0].me.id, wrote[1].edit, wrote[1].me.id], [1, 'It is a version.\n@77', 1, 2, 1]);
+      wrote.length = 0; await S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { wrote.push(x); return {}; } }, site: { id: 9 }, by: 'Shervin', changes: [{ intent: 'B', by: '', was: 'a reply', now: 'a version' }] });
+      assert.deepStrictEqual([wrote[0].edit, wrote[0].me.id], [2, 9], 'one that is to be the site\'s own word is written by the site, whoever wrote what it changes');
       // an entity named in what is added is kept in the intent by its number: the line is added once, and not at every start
       born.idsOf = async (q, hs) => Object.fromEntries(hs.filter(h => h === 'Terms').map(h => [h.toLowerCase(), 88])); const more = () => S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: 'a reply.', now: 'a reply.\n@Terms the words' }] });
       assert.deepStrictEqual([await more(), await more(), intents[1].body], [1, 0, 'It is a reply.\n@88 the words\n@77']);

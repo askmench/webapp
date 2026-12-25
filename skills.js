@@ -281,16 +281,17 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
 }
 
 /** Words of an intent the site itself wrote, or `by`, that a change of the code makes untrue, said anew, and only where the intent still says them: what
- *  anybody else wrote, or somebody changed since, stands. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was: string, now: string }[], log?: (line: string) => void }} at */
+ *  anybody else wrote, or somebody changed since, stands. A change says itself in whose name it is written (`by`) where that is not the tray's: '' for
+ *  the site's own. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was: string, now: string, by?: string }[], log?: (line: string) => void }} at */
 async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => {} }) {
   let said = 0; if (!changes.length) return 0;
-  const writer = (by && (await born.idsOf(q, [by]))[by.toLowerCase()]) || site.id;
-  for (const { intent, ...says } of changes) {
+  const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);
+  for (const { intent, by: own = by, ...says } of changes) {
     // (an intent keeps an entity it names by its number, so that is how one is looked for, and written)
     const at = await born.idsOf(q, [...(says.was + says.now).matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1])), byNumber = t => t.replace(/@([A-Za-z0-9]+)/g, (all, h) => at[h.toLowerCase()] ? '@' + at[h.toLowerCase()] : all), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]) : [];
     if (!p || ![N(site.id), N(writer)].includes(N(p.creator)) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
-    await pub.publish(pool, q, { site, me: { id: writer, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
+    await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;
 }

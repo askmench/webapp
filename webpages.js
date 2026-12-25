@@ -13,12 +13,14 @@
      canonical    an address as it is kept: no fragment, no tracking, the host in small letters
      handleWords  a handle for a page: the first words of its title, or its host
      marked       a model's words with a mark in place of each citation, and the pages cited. A maker cites in its own way: a link in its words
-                  (ChatGPT, Grok, OpenRouter) or a place in them (Muse)
+                  (ChatGPT, Grok, OpenRouter) or a place in them (Muse). An answer in a shape of its own often holds neither, so every model is
+                  asked to write the address of a page after what it took from it (#SearchTheWebForWhatIsCurrent)
      woven        the same for a maker whose words come in pieces, each with the pages it draws on (Claude)
+     stands       what an answer stands on that cites nothing in its words: the pages it was shown whose site it names, or those it opened
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
 const N = Number, INCLUDE = 4230, ENTITY = 12274, LOOKED = 'looked up';
-const MOST = { address: 2000, name: 120, about: 400, pages: 12, end: 8 };      // pages: of one answer; end: those named after its words, where it cites none in them
+const MOST = { address: 2000, name: 120, about: 400, pages: 12, end: 8, stands: 3 };      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
 
 // what says nothing of the page itself, only of how somebody came to it
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i;
@@ -55,10 +57,16 @@ const pictureOf = s => { const v = String(s || '').trim(); return /^https:\/\/[^
 
 /* ---------- what an answer cites ---------- */
 /** @typedef {{ url: string, title: string }} Page */
+/** @typedef {{ url: string, title?: string, at?: number, seen?: boolean, read?: boolean }} Found */
 // A mark is a number in brackets no text of a person or a model holds. A link is written [words](address "title"), the words now and then a
 // number in brackets of their own; several may stand together in one pair of parentheses.
 const MARK = /[ \t]*⟦(\d{1,3})⟧/g, ONE = '\\[((?:\\[[^\\[\\]\\n]{0,40}\\]|[^\\[\\]\\n]){0,300})\\]\\((https?:\\/\\/[^\\s()]*(?:\\([^\\s()]*\\)[^\\s()]*)*)(?:[ \\t]+\\\\?"[^"\\n]{0,200}\\\\?")?\\)';
 const LINK = new RegExp(ONE, 'g'), TOGETHER = new RegExp('[ \\t]*\\([ \\t]*' + ONE + '(?:[ \\t]*(?:[,;]|and|&)?[ \\t]*' + ONE + ')*[ \\t]*\\)', 'g');
+// An address as it stands among words, and one or several alone in brackets
+const BARE = 'https?:\\/\\/[^\\s"<>()\\[\\]{}\\\\⟦⟧]+(?:\\([^\\s"<>()\\\\]*\\)[^\\s"<>()\\[\\]{}\\\\⟦⟧]*)*', ADDRESS = new RegExp(BARE, 'g'), AFTER = /[.,;:!?*_'’]+$/;      // AFTER: what ends the sentence, and not the address
+const ALONE = new RegExp('[ \\t]*[(\\[][ \\t]*' + BARE + '(?:[ \\t]*(?:[,;]|and|&)?[ \\t]*' + BARE + ')*[ \\t]*[)\\]]', 'g');
+/** the same page, however its address is written: with www. or a last slash, or without @param {any} address */
+const loose = address => canonical(address).replace(/^https?:\/\/(www\.)?/, '').replace(/\/(?=\?|$)/, '');
 /** whether a text is an answer in the shape it was asked for @param {string} t */
 const shaped = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) return false; try { return !!JSON.parse(t.slice(a, b + 1)); } catch (e) { return false; } };
 /** The words with their marks, in the shape they were asked for: a mark that stands after the quote that closes a text goes into it, and where
@@ -66,35 +74,53 @@ const shaped = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 
 const whole = (was, now) => [now, now.replace(/"[ \t]*((?:⟦\d{1,3}⟧)+)/g, '$1"'), now.replace(MARK, ''), was].find(shaped) || now;
 /** the pages of one answer, each once, with a number of its own */
 function numbered() {
-  /** @type {Page[]} */ const pages = [], titled = (/** @type {any} */ t) => (/^\[?\d*\]?$/.test(String(t || '').trim()) ? '' : oneLine(t, MOST.name));
+  // (a title that is a number or an address says nothing of the page)
+  /** @type {Page[]} */ const pages = [], titled = (/** @type {any} */ t) => (/^(\[?\d*\]?|https?:\/\/\S*)$/i.test(String(t || '').trim()) ? '' : oneLine(t, MOST.name));
   /** @param {any} address @param {any} [title] @returns {number} */
   const no = (address, title) => { const url = canonical(address); if (!url) return 0; let i = pages.findIndex(p => p.url === url);
     if (i < 0) { if (pages.length >= MOST.pages) return 0; i = pages.push({ url, title: titled(title) }) - 1; } else if (!pages[i].title) pages[i].title = titled(title); return i + 1; };
   return { pages, no };
 }
+/** The links and addresses in these words, each as the mark `cites` gives for it: null leaves it as it stands. Those that stand together in parentheses
+    are the citation, and so is a link that says only a number or a site. Of any other link the words it is on stay
+    @param {string} text @param {(address: string, bare?: boolean) => string | null} cites */
+const linked = (text, cites) => { const all = (/** @type {string} */ was, /** @type {(string | null)[]} */ marks) => (marks.includes(null) ? was : marks.join(''));
+  return text.replace(TOGETHER, was => all(was, [...was.matchAll(LINK)].map(m => cites(m[2]))))
+    .replace(LINK, (was, says, address) => { const mark = cites(address); return mark === null ? was : (/^\[?\d+\]?$/.test(says.trim()) || /^[\w-]+(\.[\w-]+)+$/.test(says.trim()) ? '' : says) + mark; })
+    .replace(ALONE, was => all(was, [...was.matchAll(ADDRESS)].map(m => cites(m[0].replace(AFTER, ''), true))))
+    .replace(ADDRESS, was => { const mark = cites(was.replace(AFTER, ''), true); return mark === null ? was : mark + (AFTER.exec(was) || [''])[0]; }); };
 /* `found`: the pages the maker says were cited, each { url, title, at }. `at`: where in the text it is cited, for a maker that says a place and
-   writes no link there (counted in characters, as a reader counts them). `looked`: it did look something up, so an address it links to is a page
-   it read, and not one it remembers */
-/** @param {string} text @param {{ url: string, title?: string, at?: number }[]} found @param {boolean} [looked] @returns {{ text: string, pages: Page[] }} */
+   writes no link there (counted in characters, as a reader counts them). `seen`: one it was only shown, which counts where the words name it.
+   `looked`: it did look something up, so an address it links to is a page it read, and not one it remembers. An address that is no link counts
+   where it is one of those found */
+/** @param {string} text @param {Found[]} found @param {boolean} [looked] @returns {{ text: string, pages: Page[] }} */
 function marked(text, found, looked = true) {
-  const was = String(text || ''), { pages, no } = numbered(), known = new Map(found.map(f => [canonical(f.url), f.title])); let linked = 0;
-  const cites = (/** @type {string} */ address) => { const url = canonical(address); if (!url || !(looked || known.has(url))) return null; linked++; const n = no(url, known.get(url)); return n ? '⟦' + n + '⟧' : ''; };
-  // Links that stand together in parentheses are the citation, and so is one that says only a number or a site. Of any other the words it is on stay
-  let out = was.replace(TOGETHER, all => { const marks = [...all.matchAll(LINK)].map(m => cites(m[2])); return marks.includes(null) ? all : marks.join(''); })
-    .replace(LINK, (all, says, address) => { const mark = cites(address); return mark === null ? all : (/^\[?\d+\]?$/.test(says.trim()) || /^[\w-]+(\.[\w-]+)+$/.test(says.trim()) ? '' : says) + mark; });
+  const was = String(text || ''), { pages, no } = numbered(), known = new Map(); let links = 0;
+  for (const f of found) { const k = loose(f.url), had = known.get(k); if (k && (!had || (!had.title && f.title))) known.set(k, had ? { ...had, title: f.title } : f); }
+  let out = linked(was, (address, bare = false) => { const url = canonical(address), of = known.get(loose(address)); if (!url || !(of || (looked && !bare))) return null; links++; const n = of ? no(of.url, of.title) : no(url); return n ? '⟦' + n + '⟧' : ''; });
   // a place in them, moved to the end of the word it falls in. (A maker that says places writes no links, and one that does both is read by its links)
-  if (!linked) { const at = found.filter(f => Number.isInteger(f.at) && N(f.at) > 0).map(f => ({ n: no(f.url, f.title), at: N(f.at) })), chars = [...out], word = (/** @type {string} */ c) => /[\p{L}\p{N}]/u.test(c || '');
+  if (!links) { const at = found.filter(f => Number.isInteger(f.at) && N(f.at) > 0).map(f => ({ n: no(f.url, f.title), at: N(f.at) })), chars = [...out], word = (/** @type {string} */ c) => /[\p{L}\p{N}]/u.test(c || '');
     for (const f of at.sort((a, b) => b.at - a.at)) if (f.n && f.at <= chars.length) { let i = f.at; while (i < chars.length && word(chars[i]) && word(chars[i - 1])) i++; chars.splice(i, 0, '⟦' + f.n + '⟧'); }
     out = chars.join(''); }
-  for (const f of found) no(f.url, f.title);
+  for (const f of found) if (!f.seen) no(f.url, f.title);
   return { text: whole(was, out), pages };
 }
-/** The marks of a piece go after its last word, before what only closes it
-    @param {{ text: string, cites?: { url: string, title?: string }[] }[]} pieces @returns {{ text: string, pages: Page[] }} */
-function woven(pieces) {
-  const { pages, no } = numbered(), out = pieces.map(p => { const marks = [...new Set((p.cites || []).map(c => no(c.url, c.title)))].filter(Boolean).map(n => '⟦' + n + '⟧').join(''); if (!marks) return p.text;
-    const end = /(?:\\n|["\s,}\]])*$/.exec(p.text), at = end ? end.index : p.text.length; return p.text.slice(0, at) + marks + p.text.slice(at); });
-  return { text: whole(pieces.map(p => p.text).join(''), out.join('')), pages };
+/** The marks of a piece go after its last word, before what only closes it. `seen`: the pages it was shown, which it may name by their address
+    @param {{ text: string, cites?: { url: string, title?: string }[] }[]} pieces @param {Found[]} [seen] @returns {{ text: string, pages: Page[] }} */
+function woven(pieces, seen = []) {
+  const { pages, no } = numbered(), was = pieces.map(p => p.text).join(''), out = pieces.map(p => { const marks = [...new Set((p.cites || []).map(c => no(c.url, c.title)))].filter(Boolean).map(n => '⟦' + n + '⟧').join(''); if (!marks) return p.text;
+    const end = /(?:\\n|["\s,}\]])*$/.exec(p.text), at = end ? end.index : p.text.length; return p.text.slice(0, at) + marks + p.text.slice(at); }).join('');
+  const known = new Map([...seen, ...pages].map(p => [loose(p.url), p]));
+  return { text: whole(was, linked(out, address => { const of = known.get(loose(address)), n = of ? no(of.url, of.title) : 0; return of ? (n ? '⟦' + n + '⟧' : '') : null; })), pages };
+}
+// Do these words name the site of a page? Its longest part, whatever stands between its letters: Bank of Canada is bankofcanada.ca
+const names = (/** @type {string} */ words, /** @type {string} */ address) => { const site = hostOf(address).split('.').slice(0, -1).sort((a, b) => b.length - a.length)[0] || '';
+  return site.length > 3 ? words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').includes(site.replace(/-/g, '')) : !!site && new RegExp('(?<![\\p{L}\\p{N}])' + site + '(?![\\p{L}\\p{N}])', 'iu').test(words); };
+/** @param {any} text @param {Found[]} shown the pages its maker showed it, `read` those it opened @returns {Page[]} */
+function stands(text, shown) {
+  const words = String(text || ''), said = shown.filter(p => names(words, p.url)), { pages, no } = numbered();
+  for (const p of said.length ? said : shown.filter(p => p.read)) no(p.url, p.title);
+  return pages.slice(0, MOST.stands);
 }
 /** the pages these words cite, by their number, in their order @param {any} words */
 const cited = words => [...new Set([...String(words || '').matchAll(MARK)].map(m => N(m[1])))];
@@ -109,10 +135,13 @@ module.exports = ({ q, born, freeHandle }) => {
   let held = 0;      // the list @WebPages, for SEEN, which is asked while a question is put together
   const list = async () => (held = N(await born.idOf(q, 'WebPages').catch(() => 0)) || 0);
   const AT = "split_part(u.bio, E'\\n', 1)", UNDER = (/** @type {string} */ id) => `l.entity_in = ${held} AND l.entity_out = ${id} AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
+  // a page that only an AI model looked up
+  const ONLY = (/** @type {string} */ a) => `(coalesce(${a}.bio, '') ~ '^https?://' AND EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND l.value = '${LOOKED}') AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND l.value IS DISTINCT FROM '${LOOKED}'))`;
   /** Who sees an entity, where it is a page (the head of this file): SQL over an entity named `a`. `shown`: whether this reader may open an intent
       that names it, as it is asked of a photo (server.js) @param {string} a @param {number} mine @param {string} shown */
-  const SEEN = (a, mine, shown) => !held ? 'TRUE' : `(coalesce(${a}.bio, '') !~ '^https?://' OR ${a}.creator = ${N(mine) || 0} OR NOT EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND l.value = '${LOOKED}')
-    OR EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')} AND l.value IS DISTINCT FROM '${LOOKED}') OR ${shown})`;
+  const SEEN = (a, mine, shown) => !held ? 'TRUE' : `(NOT ${ONLY(a)} OR ${a}.creator = ${N(mine) || 0} OR ${shown})`;
+  /** And it is no thing of its name: a page called Policy interest rate is not the rate (things.js) @param {string} a */
+  const NOT_A_THING = a => !held ? '' : ` AND NOT ${ONLY(a)}`;
   /** the pages at these addresses: Map(address → { id, handle, name, cover, open }). open: a person brought it on
       @param {any[]} addresses @param {Mench.Query} [read] */
   async function of(addresses, read = q) {
@@ -140,6 +169,6 @@ module.exports = ({ q, born, freeHandle }) => {
     }
     return out;
   }
-  return { list, of, write, SEEN };
+  return { list, of, write, SEEN, NOT_A_THING };
 };
-Object.assign(module.exports, { MOST, LOOKED, canonical, hostOf, handleWords, nameFrom, pictureOf, marked, woven, cited, placed });
+Object.assign(module.exports, { MOST, LOOKED, canonical, hostOf, handleWords, nameFrom, pictureOf, marked, woven, stands, cited, placed });
