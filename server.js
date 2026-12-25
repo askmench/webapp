@@ -1888,7 +1888,7 @@ const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DE
   pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup, leaveEverywhere } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what an intent references beside its AI to say how it is answered
-const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
+const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, admins: ADMINS, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
 const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, kinds: () => kindReader(), isAdmin: me => isAdmin(me), reader: readerNow });      // which of the intents an intent leads on to show with it, and how open
 const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKey.phone(v) || '', own: id => contactOf(id, PHONE), Say: pub.Say, Refuse: pub.Refuse });      // what a member keeps for themselves, on every device

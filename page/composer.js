@@ -48,14 +48,14 @@
     : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisIntentTheMembersOf4h13', "Who can read this {intent}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisIntentOnlyYou4m3j', "Who can read this {intent}: only you")
     : w.pub.length ? Tx('SayWhoCanReadThisIntentEveryoneItBelongsTo4849', "Who can read this {intent}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisIntentEveryone2u48', "Who can read this {intent}: everyone");
   /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
-     placed in one of them (`in`), in a space above, in a space under, or signed up on its site. The number is of everyone who can
+     placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
      read the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
      are in none of the spaces that were chosen: that is when an intent reaches further than its writer may think. */
   const reachHeld = new Map();
   // known of one space; asked of the server for several, once, and `then` is called when it is there
   function reachFor(ps, only, then) {
     const one = ps.length === 1 && ps[0].reach, key = ps.map(x => x.handle.toLowerCase()).sort().join(',') + (only ? '!' : '');
-    if (one) return only ? { n: one.in + one.above, in: one.in, above: one.above, under: 0, signed: 0 } : one;
+    if (one) return only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one;
     if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/spaces/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
     return reachHeld.get(key) || null; }
   // a reply that says the readers of the intent it answers, each of them and nobody else: the server counted them (readers.js, count)
@@ -64,7 +64,7 @@
     return w.ps.length && !w.others.length && !far ? reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); }) : whoAs(w) && draft.keep.n ? { n: draft.keep.n } : null; };
   const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
     r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
-    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed))].filter(Boolean));
+    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the {site}") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the {site}", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
     if (r.n < 2) return Tx('SayOnlyYouCanReadThis', "Only you can read this");

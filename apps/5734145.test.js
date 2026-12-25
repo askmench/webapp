@@ -124,12 +124,12 @@ test('what the page is sent: a tree in its order, a closed space with nothing bu
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
-test('a space says who an intent kept to it reaches: everyone who can read the intent, each once and by where they stand, and nobody for administering the site', async () => {
+test('a space says who an intent kept to it reaches: everyone who can read the intent, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
-  assert.deepStrictEqual(got, [['Canada', { n: 4, in: 1, under: 1, above: 2, signed: 0 }, 0], ['Cleaning', { n: 4, in: 1, under: 0, above: 3, signed: 0 }, 0]]);
-  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['Canada'], { only: true }), { ok: true, n: 3, in: 1, under: 0, above: 2, signed: 0 }, 'no further than the space: whoever opens it');
-  assert.deepStrictEqual(await a.reach({ id: P.fay, handle: 'fay' }, ['Ops', 'Cleaning']), { ok: true, n: 5, in: 3, under: 1, above: 1, signed: 0 }, 'two spaces: each person once (eve is under one and above the other)');
-  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['USA']), { ok: true, n: 0, in: 0, under: 0, above: 0, signed: 0 }, 'a space that is not theirs says nothing');
+  assert.deepStrictEqual(got, [['Canada', { n: 5, in: 1, under: 1, above: 2, signed: 0, site: 1 }, 0], ['Cleaning', { n: 5, in: 1, under: 0, above: 3, signed: 0, site: 1 }, 0]]);
+  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['Canada'], { only: true }), { ok: true, n: 4, in: 1, under: 0, above: 2, signed: 0, site: 1 }, 'no further than the space: whoever opens it');
+  assert.deepStrictEqual(await a.reach({ id: P.fay, handle: 'fay' }, ['Ops', 'Cleaning']), { ok: true, n: 6, in: 3, under: 1, above: 1, signed: 0, site: 1 }, 'two spaces: each person once (eve is under one and above the other)');
+  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['USA']), { ok: true, n: 0, in: 0, under: 0, above: 0, signed: 0, site: 0 }, 'a space that is not theirs says nothing');
   assert.deepStrictEqual((await a.list({ id: P.lou, handle: 'lou' }, { find: 'cana' })).found.map(t => t.handle), ['Canada']);
 });
 test('the page moves a space only where the server would, and keeps its own tree', () => {

@@ -7,8 +7,8 @@ const composer = fs.readFileSync(path.join(__dirname, 'composer.js'), 'utf8'), w
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 const code = cut(composer, '  const privLine = ', '  const fullText = ') + cut(writing, '  const SPACEMANY = 13;', '  async function refDrop(');
 
-const SPACES = [{ id: 1, handle: 'Ops', name: 'Operations', under: 0, used: 1, reach: { n: 5, in: 3, under: 2, above: 0, signed: 0 } }, { id: 2, handle: 'Canada', name: 'Canada', under: 1, used: 9, reach: { n: 5, in: 2, under: 1, above: 2, signed: 0 } },
-  { id: 3, handle: 'Cleaning', name: 'Cleaning', under: 2, used: 4, reach: { n: 4, in: 1, under: 0, above: 3, signed: 0 } }, { id: 4, handle: 'Camp', name: 'Camp', under: 0, used: 0, reach: { n: 845, in: 1, under: 0, above: 0, signed: 844 } }, { id: 5, handle: 'Alone', name: 'Alone', under: 0, used: 0, reach: { n: 1, in: 1, under: 0, above: 0, signed: 0 } }];
+const SPACES = [{ id: 1, handle: 'Ops', name: 'Operations', under: 0, used: 1, reach: { n: 6, in: 3, under: 2, above: 0, signed: 0, site: 1 } }, { id: 2, handle: 'Canada', name: 'Canada', under: 1, used: 9, reach: { n: 5, in: 2, under: 1, above: 2, signed: 0, site: 0 } },
+  { id: 3, handle: 'Cleaning', name: 'Cleaning', under: 2, used: 4, reach: { n: 4, in: 1, under: 0, above: 3, signed: 0, site: 0 } }, { id: 4, handle: 'Camp', name: 'Camp', under: 0, used: 0, reach: { n: 845, in: 1, under: 0, above: 0, signed: 844, site: 0 } }, { id: 5, handle: 'Alone', name: 'Alone', under: 0, used: 0, reach: { n: 1, in: 1, under: 0, above: 0, signed: 0, site: 0 } }];
 // the window: its words, its button, the line under it. `asked` answers what the server is asked
 function open(text = '', { draft = {}, spaces = SPACES, asked = () => null, says = [] } = {}) {
   const el = () => ({ textContent: '', innerHTML: '', title: '', hidden: false, set: new Set(), classList: { toggle(c, on) { if (on) this.o.set.add(c); else this.o.set.delete(c); } }, closest() { return this.btn; }, querySelectorAll: () => [] });
@@ -28,7 +28,7 @@ test('a space, several spaces, and a space without the ones under it are lines o
   w.press('data-whoonly', {}); await 0; is('Hello\n;@Canada\n@OnlyThisSpace', 'Canada · 4', '4 people can read it: 2 in Canada and 2 in spaces above <check>'.replace(' <check>', '') + ' Only this space', false);
   w.press('data-whoonly', {}); await 0; is('Hello\n;@Canada', 'Canada · 5', '5 people can read it: 2 in Canada, 1 in a space under and 2 in spaces above Only this space', true);
   await w.whoPick('me'); is('Hello\n;@me', 'Just me', '', false); await w.whoPick('public'); is('Hello', 'Public', '', false);
-  await w.whoPick('+@Canada'); is('Hello\n@Canada', 'Public · Canada', '', false); await w.whoPick('@Ops'); is('Hello\n;@Ops', 'Operations · 5', '5 people can read it: 3 in Operations and 2 in spaces under Only this space', false);
+  await w.whoPick('+@Canada'); is('Hello\n@Canada', 'Public · Canada', '', false); await w.whoPick('@Ops'); is('Hello\n;@Ops', 'Operations · 6', '6 people can read it: 3 in Operations, 2 in spaces under and 1 who administers the site Only this space', false);
 });
 test('a box adds a space or takes it out, and the last one taken out leaves the intent its writer\'s: never open to everyone', async () => {
   const w = open('Hello', { asked: u => (/to=Ops%2CCamp$/.test(u) ? { ok: true, n: 850, in: 4, under: 2, above: 0, signed: 844 } : null) });
