@@ -210,6 +210,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // the lines put in an intent's head, before its body: what follows its first blank line
   const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
+    await M.look(q);                                         // the fields, as the ledger lists them today
     const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN, ...M.TIES, 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));

@@ -17,8 +17,8 @@ const ls = dir => has(dir) ? fs.readdirSync(path.join(ROOT, dir)).sort() : [];
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, and the tests of each.
-const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|\.md)$/;
+// A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, and what a test reads in place of the ledger (<id>.<part>.test.json).
+const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.md)$/;
 const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
 const apps = ls('apps').filter(f => f !== 'README.md');
 
@@ -28,7 +28,7 @@ test('every file of apps/ is named by the id of its app', () => {
 });
 
 test('every file of apps/ is in the index, and the index names no file that is not there', () => {
-  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:js|md))`/g)].map(m => m[1]));
+  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:json|js|md))`/g)].map(m => m[1]));
   const missing = apps.filter(f => !named.has(f)), gone = [...named].filter(f => !apps.includes(f));
   assert.deepStrictEqual(missing, [], 'say in apps/README.md which app each of these is, and what the file is: ' + missing.join(', '));
   assert.deepStrictEqual(gone, [], 'apps/README.md names files that are not in apps/: ' + gone.join(', '));

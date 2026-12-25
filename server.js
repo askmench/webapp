@@ -2904,6 +2904,7 @@ async function start() {
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
     await lookApps();                                            // which apps are open (apps/6287.js)
+    await require('./apps/3900164.pmsmodel').look(q).catch(failed('pms', 'the fields a connection brings in were not read: '));      // before any of them is asked for
     await jobs.paced();                                          // how often each has its turn
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)

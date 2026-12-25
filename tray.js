@@ -41,7 +41,8 @@ module.exports = {
     // what Genie AI may tell a guest, each field under who is told (portfolio.js)
     ...['PMSTitle', 'PMSPropertyType', 'PMSRoomType', 'PMSCity', 'PMSState', 'PMSCountry', 'PMSNeighborhood', 'PMSAccommodates', 'PMSBedrooms', 'PMSBeds', 'PMSBathrooms', 'PMSCheckInTime', 'PMSCheckOutTime', 'PMSMinNights', 'PMSMaxNights', 'PMSCancellationPolicy', 'PMSSummary', 'PMSSpace', 'PMSGuestAccess', 'PMSTransit', 'PMSHouseRules', 'PMSGuestInteraction', 'Amenities', 'PMSGuestName', 'PMSReservationStatus', 'Channels', 'PMSCheckInDate', 'PMSCheckOutDate', 'PMSNights', 'PMSGuestsCount'].map((h, i) => ['GenieMayTellAnyoneWhoAsks', h, i + 1]),
     ...['PMSConfirmationCode', 'PMSCheckIn', 'PMSCheckOut', 'PMSAdults', 'PMSChildren', 'PMSInfants', 'PMSPets', 'PMSPlannedArrival', 'PMSPlannedDeparture', 'PMSSpecialRequests', 'PMSCurrency', 'PMSAccommodationFare', 'PMSCleaningFare', 'PMSSubtotal', 'PMSTotalTaxes', 'PMSTotalPaid', 'PMSBalanceDue', 'PMSAddress'].map((h, i) => ['GenieMayTellAGuestWithAConfirmedBooking', h, i + 1]),
-    ...['PMSKeyCode', 'PMSCheckInInstructions'].map((h, i) => ['GenieMayTellTheSameNearTheirStay', h, i + 1])
+    ...['PMSKeyCode', 'PMSCheckInInstructions'].map((h, i) => ['GenieMayTellTheSameNearTheirStay', h, i + 1]),
+    ['PMSEventProfile', 'PMSRecordPrint', 10]
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [

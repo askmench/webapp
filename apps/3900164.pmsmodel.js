@@ -15,76 +15,19 @@
 //                and every detail are private values, so a list of the ledger says that a guest exists and nothing about them
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const ID = require('../ids');
+const ID = require('../ids'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../ledgerorder');
 
 const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, one: ID.DATA_SINGLE, many: ID.DATA_MULTI };
-// The fields, by the type of data each takes. A key is what the code calls the field; its entity was born @PMS and that word, or with the
-// handle after the '='. What a field is called, how it looks and what it says of itself are the ledger's
-const FIELDS = {
-  text: 'AccountName AccountCurrency AccountTimezone AccountCountry Nickname Address Street City State PostalCode Country Timezone Language Currency Tags Notes Active ' +
-    'FullName FirstName LastName OtherEmails OtherPhones Company JobTitle Nationality PreferredContact Hometown Gender MaritalStatus GoodToKnow Allergies ' +
-    'DietaryPreferences Interests ReturningGuest MarketingConsent BusinessName BusinessType Title Listed CheckInTime CheckOutTime Summary Space GuestAccess Neighborhood ' +
-    'Transit ListingNotes HouseRules GuestInteraction CheckInInstructions CleaningInstructions CancellationPolicy Pictures BookingLink PriceSync PricingGroup ' +
-    'PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseHolder BookingLicenseExempt AirbnbRegistration CalendarBlocks ConfirmationCode ' +
-    'Source GuestName CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode FullyPaid TaskTitle ' +
-    'TaskStatus TaskType TaskNumber ConversationStatus ConversationID ReplyFolder ReplyType NumberType NumberCan NumberStatus TextsGoTo CallsGoTo VerifiedName ' +
-    'QualityRating ViaNumber WhatsAppUser ServiceType ServicePlan Region Runtime Repository Branch AutoDeploy About Visibility CodeLanguage ToolName ToolDoes ' +
-    'EventPlace EventGuests EventOrganizer EventAnswer EventID',
-  email: 'AccountEmail Email',
-  url: 'Picture ChannelProfile AirbnbLink VrboLink WebAddress EventVideo',
-  time: 'CreatedAt DeletedAt LastCommunication PricesPushedAt PricesRefreshedAt CheckIn CheckOut BookedAt ConfirmedAt CanceledAt ScheduledFor EndTime CanStartAfter MustFinishBefore ' +
-    'FirstMessageAt ReviewedAt UpdatedAt PushedAt EventStarts EventEnds',
-  phone: 'Phone',
-  date: 'Birthday BookingLicenseExpires CheckInDate CheckOutDate',
-  decimal: 'Kids Latitude Longitude Accommodates Bedrooms Beds Bathrooms Area BasePrice WeekendPrice CleaningFee SecurityDeposit ExtraPersonFee GuestsIncluded ' +
-    'WeeklyFactor MonthlyFactor MinNights MaxNights MinPrice MaxPrice RecommendedBasePrice Nights GuestsCount Adults Children Infants Pets AccommodationFare CleaningFare ' +
-    'Subtotal TotalTaxes TotalFees HostServiceFee HostPayout TotalPaid TotalRefunded BalanceDue Commission OwnerRevenue NetIncome RecordPrint MessageCount PartNumber ' +
-    'MessageAt ReviewRating RatingOutOf RatingCleanliness RatingAccuracy RatingCheckIn RatingCommunication RatingLocation RatingValue RatingComfort RatingFacilities ' +
-    'RatingStaff' };
-// The choices, whose answers are entities: [key, the handle its entity was born with, one or many, the word a new option's handle begins with,
-// what a new option says of itself]. An option an account brings that the ledger does not hold yet is written as it is met
-const CHOICES = [
-  ['ListingType', 'PMSListingType', 'one', 'ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way {a listing} is built.")],
-  ['PropertyType', 'PMSPropertyType', 'one', 'PropertyType', () => Sx('SayAKindOfPropertyAListingCanBe6nld', "A kind of property {a listing} can be.")],
-  ['RoomType', 'PMSRoomType', 'one', 'RoomType', () => Sx('SayHowMuchOfAPropertyAGuestGets1yhr', "How much of a property {a guest} gets.")],
-  ['ReservationStatus', 'PMSReservationStatus', 'one', 'Reservation', () => Sx('SayAStateAReservationCanBeIn4e0i', "A state {a reservation} can be in.")],
-  ['UpdateSchedule', 'PMSUpdateSchedule', 'one', 'PMSUpdate', () => Sx('SayHowOftenAPMSConnectionIsUpdatedByItself3ptr', "How often {a PMS} {connection} is updated by itself.")],
-  ['ListingTags', 'ListingTags', 'many', 'Tag', () => Sx('SayATagAnOperatorGroupsListingsByInTheirPMS8o2v', "A tag an operator groups {listings} by in their {PMS}.")],
-  ['Amenities', 'Amenities', 'many', 'Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something {a listing} offers its {guests}.")],
-  ['Channels', 'Channels', 'many', 'Channel', () => Sx('SayAWayReservationsReachAPMS465w', "A way {reservations} reach {a PMS}.")]];
-
-const PERSON = ['FullName', 'FirstName', 'LastName', 'Nickname', 'Email', 'OtherEmails', 'Phone', 'OtherPhones', 'Company', 'JobTitle', 'Address', 'City', 'State', 'PostalCode', 'Country', 'Language', 'Timezone',
-  'Picture', 'Birthday', 'Nationality', 'PreferredContact', 'Tags', 'Notes', 'Active', 'CreatedAt', 'DeletedAt'];
-// [the handle a profile was born with, its fields in order]
-const PROFILES = [
-  ['PMSAccountProfile', 'AccountName AccountEmail AccountCurrency AccountTimezone AccountCountry UpdateSchedule'.split(' ')],
-  ['PMSPersonProfile', PERSON],
-  ['PMSGuestProfile', 'Hometown Gender MaritalStatus Kids GoodToKnow Allergies DietaryPreferences Interests ReturningGuest MarketingConsent LastCommunication ChannelProfile'.split(' ')],
-  ['PMSOwnerProfile', 'BusinessName BusinessType'.split(' ')],
-  ['PMSListingProfile', ('Title Nickname ListingType PropertyType RoomType Active Listed Address Street City State PostalCode Country Latitude Longitude Timezone Accommodates Bedrooms Beds ' +
-    'Bathrooms Area CheckInTime CheckOutTime Summary Space GuestAccess Neighborhood Transit ListingNotes HouseRules GuestInteraction CheckInInstructions ' +
-    'CleaningInstructions BasePrice WeekendPrice Currency CleaningFee SecurityDeposit ExtraPersonFee GuestsIncluded WeeklyFactor MonthlyFactor MinNights MaxNights ' +
-    'CancellationPolicy Picture Pictures AirbnbLink BookingLink VrboLink ListingTags Amenities Channels CreatedAt MinPrice MaxPrice RecommendedBasePrice PriceSync ' +
-    'PricesPushedAt PricesRefreshedAt PricingGroup PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseExpires ' +
-    'BookingLicenseHolder BookingLicenseExempt AirbnbRegistration CalendarBlocks DeletedAt').split(' ')],
-  ['PMSComplexProfile', 'Title Nickname Tags'.split(' ')],
-  ['PMSReservationProfile', ('ConfirmationCode ReservationStatus Channels Source GuestName CheckInDate CheckOutDate CheckIn CheckOut Nights GuestsCount Adults Children Infants Pets BookedAt ' +
-    'ConfirmedAt CanceledAt CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode Currency ' +
-    'AccommodationFare CleaningFare Subtotal TotalTaxes TotalFees HostServiceFee HostPayout TotalPaid TotalRefunded BalanceDue FullyPaid Commission OwnerRevenue NetIncome DeletedAt').split(' ')],
-  ['PMSTaskProfile', 'TaskTitle TaskStatus TaskType TaskNumber ScheduledFor EndTime CanStartAfter MustFinishBefore'.split(' ')],
-  ['PMSConversationProfile', 'ConversationStatus ConversationID MessageCount PartNumber FirstMessageAt MessageAt RecordPrint'.split(' ')],
-  ['PMSReviewProfile', ('ReviewRating RatingOutOf ReviewedAt RatingCleanliness RatingAccuracy RatingCheckIn RatingCommunication RatingLocation RatingValue RatingComfort RatingFacilities ' +
-    'RatingStaff Language MessageAt RecordPrint').split(' ')],
-  ['PMSSavedReplyProfile', 'ReplyFolder ReplyType Language RecordPrint'.split(' ')],
-  ['PMSEmailProfile', 'MessageAt RecordPrint'.split(' ')],
-  ['PMSPhoneNumberProfile', 'Phone Nickname NumberType NumberCan Country NumberStatus TextsGoTo CallsGoTo VerifiedName QualityRating CreatedAt'.split(' ')],
-  ['PMSMessageProfile', 'Phone ViaNumber WhatsAppUser MessageAt RecordPrint'.split(' ')],
-  ['PMSServiceProfile', 'Title ServiceType ServicePlan Region Runtime WebAddress Repository Branch AutoDeploy Active CreatedAt UpdatedAt'.split(' ')],
-  ['PMSRepositoryProfile', 'Title About Visibility CodeLanguage Branch WebAddress Active PushedAt CreatedAt UpdatedAt'.split(' ')],
-  ['PMSToolProfile', 'Title About ToolName ToolDoes'.split(' ')],
-  ['PMSAgentSkillProfile', 'Title About Tags'.split(' ')],
-  ['PMSCalendarProfile', 'Title About Timezone Visibility'.split(' ')],
-  ['PMSEventProfile', 'EventStarts EventEnds EventPlace EventGuests EventOrganizer EventAnswer EventVideo WebAddress EventID RecordPrint'.split(' ')]];
+// How an option of a choice is written that an account brings and the ledger does not hold yet: the word its handle begins with, and what it says of itself
+const NEW = {
+  ListingType: ['ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way {a listing} is built.")],
+  PropertyType: ['PropertyType', () => Sx('SayAKindOfPropertyAListingCanBe6nld', "A kind of property {a listing} can be.")],
+  RoomType: ['RoomType', () => Sx('SayHowMuchOfAPropertyAGuestGets1yhr', "How much of a property {a guest} gets.")],
+  ReservationStatus: ['Reservation', () => Sx('SayAStateAReservationCanBeIn4e0i', "A state {a reservation} can be in.")],
+  UpdateSchedule: ['PMSUpdate', () => Sx('SayHowOftenAPMSConnectionIsUpdatedByItself3ptr', "How often {a PMS} {connection} is updated by itself.")],
+  ListingTags: ['Tag', () => Sx('SayATagAnOperatorGroupsListingsByInTheirPMS8o2v', "A tag an operator groups {listings} by in their {PMS}.")],
+  Amenities: ['Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something {a listing} offers its {guests}.")],
+  Channels: ['Channel', () => Sx('SayAWayReservationsReachAPMS465w', "A way {reservations} reach {a PMS}.")] };
 
 // What each kind is on the ledger. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
 // (a named entity that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
@@ -193,11 +136,33 @@ const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartA
 const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompanyOf PMSChangePrices PMSPriceChanges PMSChanges PMSConversationDone PMSHowFarBack PMSWebhook PMSOccupancy ' +
   'PMSLines PMSAssistant PMSSendMessage PMSCall PMSNewThread PMSActions PMSCallsWaiting').split(' ');
 
-const fieldOf = new Map(Object.entries(FIELDS).flatMap(([type, words]) => words.split(' ').map(w => { const [key, handle] = w.split('='); return [key, { key, handle: handle || 'PMS' + key, type }]; })));
-const choiceOf = new Map(CHOICES.map(([key, handle, how, prefix, about]) => [key, { key, handle, many: how === 'many', prefix, about }]));
-const profileOf = new Map(PROFILES.map(([handle, fields]) => [handle, { handle, fields }]));
+/* Which fields a profile asks, in which order, and the type of data each takes, are the ledger's to say: read here (look), and again when a chain changes one of them. A field is
+   what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice. Its key is the handle it was born with, without PMS. A field taken out of a profile
+   is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
+const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
+const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
+// { profiles: { a profile: [its fields] }, types: { every field: its type } }, all by the handles they were born with
+function take({ profiles, types }) {
+  const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('the ledger lists no fields under @' + lacks.join(', @'));
+  fieldOf.clear(); choiceOf.clear(); profileOf.clear();
+  for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle); if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
+  for (const p of PROFILES) profileOf.set(p, { handle: p, fields: profiles[p].map(keyOf) });
+}
+/** @param {Mench.Query} q */
+async function ask(q) {
+  const at = await born.idsOf(q, PROFILES), named = new Map(PROFILES.filter(p => at[p.toLowerCase()]).map(p => [Number(at[p.toLowerCase()]), p])), typed = new Map(Object.entries(TYPE).map(([k, id]) => [Number(id), k])), profiles = {}, types = {};
+  // (an entity is born by the chain whose number it has: its first line is the handle it was born with, as it was written)
+  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.chains b ON b.id = l.entity_out
+    JOIN mench.links t ON t.entity_out = l.entity_out AND t.entity_in = ANY($2::bigint[]) AND t.type = ${ID.INCLUDE} AND t.intent_in IS NULL AND t.intent_out IS NULL WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${ID.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
+  const args = [[...named.keys()], [...typed.keys()]];
+  for (const r of await q(OF('mench.links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); if (!types[r.born]) types[r.born] = typed.get(Number(r.type)); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
+  for (const r of await q(OF('mench.chains', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
+  return { profiles, types };
+}
+const look = async q => take(await made('the fields of what a connection brings in', () => ask(q)));
+if (/\.test\.js$/.test(process.argv[1] || '')) take(require('./3900164.pmsmodel.test.json'));      // a test has no ledger: the lists as they were on the day this was written
 // every field and choice a kind's profiles list, in order, once
-const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of profileOf.get(p).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
+const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of (profileOf.get(p) || { fields: [] }).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
 // the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses and PMSBlocks on Listings)
 const partKeys = kind => new Set(Object.values(KINDS).filter(k => k.as === 'part' && k.of === kind).flatMap(k => k.keys));
 
@@ -207,4 +172,4 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, fieldOf, choiceOf, keysOf, partKeys };
+module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, look, ask };

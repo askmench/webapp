@@ -82,7 +82,7 @@ const totalOf = f => {
 const GENIE_AT = require('./apps/7704294.menus').GenieMayTell, GENIE_TIERS = ['anyone', 'confirmed', 'near'];
 const GENIE_SHUT = { Address: 'confirmed', Street: 'confirmed', PostalCode: 'confirmed', Latitude: 'confirmed', Longitude: 'confirmed', CheckInInstructions: 'near', KeyCode: 'near' };
 const GENIE = require('./numbers')({ near: 'DaysBeforeAStayItsKeyIsTold' });
-const OF_STAY = new Set(M.keysOf('Reservations')), OF_PLACE = new Set(M.keysOf('Listings').filter(k => !OF_STAY.has(k)));
+const OF_STAY = { has: k => M.keysOf('Reservations').includes(k) }, OF_PLACE = { has: k => !OF_STAY.has(k) && M.keysOf('Listings').includes(k) };
 // the list as the ledger has it, [{ key, tier, name }] in its order: each once, the most open place it stands in, and none more open than it may be
 const genieList = rows => { const at = new Map(); for (const x of rows) { const t = Math.max(GENIE_TIERS.indexOf(x.tier), GENIE_TIERS.indexOf(GENIE_SHUT[x.key] || 'anyone')); if (GENIE_TIERS.includes(x.tier) && (!at.has(x.key) || at.get(x.key).t > t)) at.set(x.key, { ...x, tier: GENIE_TIERS[t], t }); }
   return [...at.values()].sort((a, b) => a.t - b.t).map(({ t, ...x }) => x); };
