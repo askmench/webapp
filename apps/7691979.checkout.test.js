@@ -46,6 +46,25 @@ t('managers: under every group of more than one person; a group of one does not 
   assert.deepStrictEqual([...managersOf([])], []);
 });
 
+const { match, begun } = require('./7691979.checkout');
+t('which task is the cleaning of which stay, and which is the cleaning of nobody any more', () => {
+  const T = (id, bookings, o = {}) => ({ id, hashtag: 't' + id, bookings, listing: 1, day: '2026-12-15', open: true, ...o }), who = (bookings, tasks) => { const xs = plan(bookings), { of, over } = match(xs, tasks); return [xs.map(x => x.task ? x.task.id : 0), over.map(t => t.id), [...of.values()].map(l => l.length)]; };
+  assert.deepStrictEqual(who([b(1)], [T(5, [1])]), [[5], [], [1]]);
+  assert.deepStrictEqual(who([b(1, { taken: false })], [T(5, [1])]), [[0], [5], []], 'cancelled');
+  assert.deepStrictEqual(who([b(1, { gone: true, out: '', listing: 0 })], [T(5, [1])]), [[0], [5], []], 'deleted by its PMS');
+  assert.deepStrictEqual(who([b(1, { listing: 2 })], [T(5, [1])]), [[0], [5], []], 'at another listing: a task of its own there, and the old one is over');
+  assert.deepStrictEqual(who([b(1, { listing: 2 })], [T(6, [1], { listing: 2 }), T(5, [1])]), [[6], [5], [1]], 'and it is over still once the new one is made');
+  assert.deepStrictEqual(who([b(1), b(2, { guest: 11 })], [T(5, [1, 2])]), [[5, 5], [], [2]], 'one cleaning for two reservations of a room that day');
+  assert.deepStrictEqual(who([b(1, { taken: false }), b(2, { guest: 11 })], [T(5, [1, 2])]), [[0, 5], [], [1]], 'and it stands while one of them needs it');
+  assert.deepStrictEqual(who([b(1, { out: '2026-12-14' }), b(2, { guest: 11 })], [T(5, [1, 2])]), [[0, 5], [], [1]], 'one that moved to another day needs a task of its own: the other keeps this one');
+  assert.deepStrictEqual(who([b(1)], [T(6, [1]), T(5, [1])]), [[6], [], [1]], 'a second task somebody made for the same stay stays as it is');
+  assert.deepStrictEqual(who([b(1, { taken: false })], [T(5, [1, 99])]), [[0], [], []], 'nor is one ended that names a reservation nothing is known of');
+  assert.deepStrictEqual(who([b(1, { taken: false })], [T(5, [1], { open: false })]), [[0], [], []]);
+});
+t('a stay has begun once its guest could check in', () => {
+  assert.strictEqual(begun(b(1), '2026-12-10 15:59'), false); assert.strictEqual(begun(b(1), '2026-12-10 16:00'), true); assert.strictEqual(begun(b(1, { in: '' }), '2026-12-10 16:00'), false);
+});
+
 const { titleIn, fillTitle, standing } = require('./7691979.checkout');
 t('a title as the loop says, filled in', () => {
   assert.strictEqual(titleIn('Keep them in step.\nTask title: "{guest_name} Checkout Clean {property_nickname}"\n@Loops 28 */6 * * *'), '{guest_name} Checkout Clean {property_nickname}');
@@ -62,4 +81,36 @@ t('the names a PMS leaves open in its instructions, filled in for this cleaning'
   assert.strictEqual(fillNames(fillNames('p={listing_nickname}', x), x), 'p=VASUIT R201-5658ELZ', 'filled once: a second time changes nothing');
   assert.ok(!/@Ada/.test(fillNames('Hello {guest_name}', { ...x, guest: '@Ada' })), 'a name never becomes a reference');
 });
-console.log(passed + ' passed');
+(process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => console.log(passed + ' passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database, which is emptied, to follow changed reservations on a ledger)')), e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
+
+// Every kind of change to a reservation, one after the other, on a real ledger: what became of the cleanings, and what their people were told.
+// The reservations and Tasks are stood in for; what each task references, its day and its state are read from the ledger
+async function whole(url) {
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, born = require('../born'), engine = require('../skills'); engine.stub();
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['db/schema.sql', 'db/first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')); born.forget();
+    let app = 0; const chain = async (type, c = {}) => N((await q(`SELECT ${app ? 'mench.append_via(' + app + ', ' : 'mench.append('}1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7, p_voids => $8, p_id => $9) AS id`, [U.Ann || 12274, type, c.ui ?? null, c.uo ?? null, c.pi ?? null, c.po ?? null, c.v ?? null, c.voids ?? null, c.id ?? null]))[0].id);
+    const entity = async (h, under, id) => { U[h] = await chain(12274, { v: '@' + h + '\n\n' + h, id }); if (under) await chain(4230, { ui: U[under], uo: U[h] }); return U[h]; };
+    await entity('Mention', '', 31835); await chain(4230, { ui: 13550, uo: 31835 }); for (const h of ['Pending', 'Working', 'Finished', 'Cancelled']) { await entity(h); await chain(4230, { ui: 13550, uo: U[h] }); }      // (a type of link, by whoever made the kinds)
+    for (const h of ['Ann', 'Cora', 'todo', 'DueDate', 'StartAfter', 'Loops', 'tasks', 'Listings', 'Reservations', 'CleanEast']) await entity(h); 
+    for (const h of ['Loft1', 'Loft2', 'Bare']) await entity(h, 'Listings'); for (const h of ['ra', 'rb', 'rc']) await entity(h, 'Reservations');
+    const B = {}, stay = (h, listing, o) => { B[h] = { id: U[h], handle: h, listing: U[listing] || 0, guest: 5, guestName: h, in: '2026-12-28', out: '2026-12-30', taken: true, code: h, leaves: '', ...o }; }, L = [['Loft1'], ['Loft2']].map(([h]) => ({ id: U[h], handle: h, title: h, nickname: h, template: '#T', group: '@CleanEast', checkin: '', cleaner: '' })), told = [], made = [];
+    const say = async (tag, type) => { const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [tag]), id = p.id; for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND intent_out = $1', [id])) await chain(44395, { voids: l.id }); await chain(U[type], { ui: U.Ann, pi: id, po: id }); };
+    const line = (text, h) => (new RegExp('^@' + h + ' (.*)$', 'm').exec(text) || [])[1] || '', T = new Map(), tasks = { one: async (site, me, tag) => ({ hashtag: tag, ...T.get(tag) }), comment: async (site, me, b) => { told.push(b.text); },
+      settle: async (by, b) => { T.get(b.task).state = b.state; await say(b.task, b.state); }, edit: async (site, me, b) => { const t = T.get(b.task); Object.assign(t, b.title ? { title: b.title } : { start: b.start, due: b.due }); const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [b.task]); if (b.start) { for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [p.id, U.StartAfter])) await chain(44395, { voids: l.id }); await chain(31835, { ui: U.StartAfter, pi: p.id, v: b.start }); } },
+      create: async (site, me, b) => { const tag = 'C' + (made.length + 1), id = await chain(12273, { v: '#' + tag + '\n' + b.text.split('\n')[0] }); made.push(tag); T.set(tag, { title: b.text.split('\n')[0], state: 'Pending', start: line(b.text, 'StartAfter'), due: line(b.text, 'DueDate') }); for (const l of b.text.split('\n')) { const m = /^@([A-Za-z0-9]+)(?: (.*))?$/.exec(l); if (m && U[m[1]]) await chain(31835, { ui: U[m[1]], pi: id, v: m[2] }); } return { hashtag: tag }; } };
+    const S = require('./7691979.checkout')({ q, pool, pub: { Say: Error, publish: async () => ({}) }, tasks, present: async rows => rows.map(() => ({ hashtag: 'T', title: 'Clean it', text: 'Clean it\nAll of it\n@todo' })), CARD: 'p.id', idsOf: born.idsOf, members: async () => [], now: () => Date.parse('2026-12-26T18:00:00Z'),
+      portfolio: { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(b => b.listing && !b.gone && b.listing !== U.Bare || (o.also || []).includes(b.id)).map(b => ({ ...b, listing: b.listing === U.Bare ? 0 : b.listing })), title: id => Object.keys(U).find(h => U[h] === id) || '' }) } });
+    await q("INSERT INTO mench.intents(id, version, creator, hashtag, body) SELECT 1, 1, 1, 'T', 'Clean it' WHERE NOT EXISTS (SELECT 1 FROM mench.intents WHERE hashtag = 'T')").catch(() => 0);
+    app = U.Loops; const go = async only => { told.length = 0; const r = await S.sync({ id: 1 }, { id: U.Ann }, { only: only && new Set(only.map(h => U[h])) }); return [['created', 'retimed', 'reopened', 'cancelled', 'left'].map(k => r[k].map(x => x.hashtag).join(' ')), told.slice()]; }, state = () => [...T].map(([k, t]) => k + ' ' + t.state).join(', ');
+    stay('ra', 'Loft1'); assert.deepStrictEqual((await go())[0], ['C1', '', '', '', '']); assert.deepStrictEqual((await go())[0], ['', '', '', '', '']);
+    B.ra.leaves = '13:30'; assert.deepStrictEqual((await go(['ra']))[0], ['', 'C1', '', '', '']); assert.match(told[0], /Late checkout: the guest leaves at 13:30/); B.ra.leaves = ''; await go(['ra']);
+    B.ra.listing = U.Loft2; assert.deepStrictEqual((await go(['ra']))[0], ['C2', '', '', 'C1', ''], 'at another listing: a task of its own there'); assert.match(told[0], /the guest moved to Loft2\. No cleaning is needed at Loft1/);
+    B.ra.taken = false; assert.deepStrictEqual((await go(['ra']))[0], ['', '', '', 'C2', '']); stay('rb', 'Loft2', { guest: 6 }); assert.deepStrictEqual((await go(['rb']))[0], ['C3', '', '', '', ''], 'the days of a cancelled one taken by another: its cleaning is made, whatever stood there before');
+    B.ra.taken = true; assert.deepStrictEqual((await go(['ra']))[0], ['', '', '', '', ''], 'booked again beside it: one cleaning a room a day'); B.rb.gone = true; assert.deepStrictEqual((await go(['rb']))[0], ['', '', 'C2', 'C3', '']); assert.deepStrictEqual([told.length, /was deleted/.test(told[0]), /needed after all, from 11:00/.test(told[1])], [2, true, true]);
+    B.ra.taken = false; await go(['ra']); app = U.tasks; await say('C2', 'Cancelled'); app = U.Loops; B.ra.taken = true; assert.deepStrictEqual((await go(['ra']))[0], ['', '', '', '', ''], 'one a person cancelled stays so');
+    stay('rc', 'Loft1', { in: '2026-12-26', out: '2026-12-29' }); assert.deepStrictEqual((await go(['rc']))[0], ['C4', '', '', '', '']); B.rc.listing = U.Bare; assert.deepStrictEqual((await go(['rc']))[0], ['', '', '', '', 'C4'], 'parked where there is no template: left to a person');
+    B.rc.listing = U.Loft1; B.rc.in = '2026-12-25'; B.rc.taken = false; assert.deepStrictEqual((await go(['rc']))[0], ['', '', '', '', 'C4'], 'cancelled once its guest could be in: the room may have been slept in'); assert.match(state(), /C4 Pending/);
+    passed++;
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}

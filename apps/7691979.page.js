@@ -5,7 +5,7 @@
      cleaning tasks that were cancelled or moved, with what happened to their reservation. What needs a look is marked amber,
      and a chip shows it alone. It only reads: a task is changed in its own window. */
   const tm = { days: 0, show: '', q: '', data: null };
-  const TM_OK = ['linked', 'byhand', 'done'], TM_LOOK = ['missing', 'twice', 'otherday', 'dropped', 'extendedopen'];
+  const TM_OK = ['linked', 'byhand', 'done'], TM_LOOK = ['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen'];
   const tmTone = s => TM_OK.includes(s) ? 'ok' : TM_LOOK.includes(s) ? 'warn' : 'info';
   // how a checkout stands: a few words, and the sentence behind them where the pointer rests: the entries of @CheckoutStates
   // on the ledger, each one's name and the first line of its description (menus.js)

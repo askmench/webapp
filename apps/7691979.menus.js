@@ -6,7 +6,7 @@ module.exports = {
     notemplate: 'CheckoutsShowNoTemplate' },
   CheckoutStates: { _: 'names tips', linked: 'CheckoutStatesLinked', byhand: 'CheckoutStatesMadeByHand', done: 'CheckoutStatesDone', extended: 'CheckoutStatesExtended',
     extendedopen: 'CheckoutStatesExtendedTaskOpen', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
-    hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay',
+    hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay', elsewhere: 'CheckoutStatesAnotherListing',
     dropped: 'CheckoutStatesTaskCancelled' },
   CheckoutColumns: { out: 'CheckoutColumnsCheckout', listing: 'Listings', booking: 'CheckoutColumnsReservation', task: 'CheckoutColumnsCleaningTask',
     state: 'CheckoutColumnsHowItStands' },

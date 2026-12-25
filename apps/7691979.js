@@ -31,6 +31,7 @@
      missing     no task, though the sync should have made one                           needs a look
      twice       more than one open task                                                 needs a look
      otherday    its open task is due on another day                                     needs a look
+     elsewhere   its open task is for another listing than the one its guest is at       needs a look
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
@@ -39,7 +40,7 @@ const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const WINDOWS = [7, 14, 30, 60];
-const LOOK = new Set(['missing', 'twice', 'otherday', 'dropped', 'extendedopen']);
+const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']);
 // a task group as a listing's Cleaning Task Group names it (@CleanAtousa, or CleanAtousa), as 7691979.checkout.js reads it
 const groupHandle = v => { const h = String(v || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0]; return /^[A-Za-z0-9_]{1,60}$/.test(h) ? h : ''; };
 const dayOf = v => String(v || '').slice(0, 10);
@@ -79,11 +80,11 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
         && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.title + '\n' + t.text).includes(low(l.title)))));
-      const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b);
+      const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b), rooms = open.length === 1 ? open[0].refs.filter(id => listings.has(id)) : [];
       let state;
       if (ext) state = open.length ? 'extendedopen' : 'extended';
       else if (open.length > 1) state = 'twice';
-      else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : mine.length ? 'linked' : 'byhand';
+      else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : rooms.length && !rooms.includes(b.listing) ? 'elsewhere' : mine.length ? 'linked' : 'byhand';
       else if (all.some(t => t.state === 'Finished')) state = 'done';
       else if (all.length) state = 'dropped';
       else if (hiddenOf.has(b.id)) state = 'hidden';

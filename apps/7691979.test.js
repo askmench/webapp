@@ -19,7 +19,8 @@ const bookings = [
   B(9, 101, '2026-12-21'),                                  // a task made by hand for that room that day
   B(10, 101, '2026-12-24'),                                 // its only task cancelled, though still booked
   B(11, 101, '2026-12-26'),                                 // a task the reader may not open
-  B(12, 101, '2026-12-15')];                                // today
+  B(12, 101, '2026-12-15'),                                 // today
+  B(13, 102, '2026-12-27')];                                // its guest is at another listing than its task
 const T = (id, refs, extra = {}) => ({ id, hashtag: 'T' + id, title: 'Clean ' + id, text: '', time: '2026-12-14T23:00:00Z', author: { handle: 'Shervin', name: 'Shervin' }, due: '', start: '', firstDue: '', state: 'Pending', closed: false, stateAt: null, stateBy: null, people: [{ handle: 'Ali', name: 'Ali' }], refs, ...extra });
 const TASKS = [
   T(1, [1, 101, 900], { due: '2026-12-16 16:00', start: '2026-12-16 11:00', firstDue: '2026-12-16 16:00' }),
@@ -28,6 +29,7 @@ const TASKS = [
   T(8, [8, 101, 900], { due: '2026-12-23 16:00', firstDue: '2026-12-21 16:00' }),
   T(9, [900], { due: '2026-12-21 17:00', title: '🚨 1hrs CLEAN VASUIT R201', text: ';@Ali\n@DueDate 2026-12-21 17:00' }),      // the room named in its title, as the tasks brought in from Monday.com name it
   T(10, [10, 101, 900], { due: '2026-12-24 16:00', firstDue: '2026-12-24 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),
+  T(14, [13, 101, 900], { due: '2026-12-27 16:00', firstDue: '2026-12-27 16:00' }),
   T(13, [900], { due: '2026-12-21 17:00', text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
@@ -53,6 +55,7 @@ const deps = at => make({
   assert.strictEqual(st('res4'), 'extendedopen'); assert.strictEqual(st('res5'), 'missing');
   assert.strictEqual(st('res8'), 'otherday');
   assert.strictEqual(st('res9'), 'byhand'); assert.deepStrictEqual(by.get('res9').tasks.map(t => t.hashtag), ['T9'], 'the task that names the room, not the one that names another');
+  assert.strictEqual(st('res13'), 'elsewhere'); assert(by.get('res13').look);
   assert.strictEqual(st('res10'), 'dropped'); assert.strictEqual(st('res11'), 'hidden'); assert.strictEqual(st('res12'), 'missing', 'today, before its cleaning time is over');
   assert.strictEqual(by.get('res1').tasks[0].text, undefined, 'a task\'s words are not sent');
   // below: what changed
@@ -62,14 +65,14 @@ const deps = at => make({
   assert.strictEqual(ch.get('T8').kind, 'moved'); assert.strictEqual(ch.get('T8').task.firstDue, '2026-12-21 16:00');
   assert.strictEqual(ch.get('T10').kind, 'dropped'); assert(ch.get('T10').look);
   assert(!ch.has('T1') && !ch.has('T9'), 'a task as it should be is not listed as changed');
-  // needs a look, each reservation once: res2, res4, res5, res8, res10, res12
-  assert.strictEqual(r.sums.look, 6); assert.strictEqual(r.sums.checkouts, r.rows.length); assert.strictEqual(r.sums.withTask, 5);
+  // needs a look, each reservation once: res2, res4, res5, res8, res10, res12, res13
+  assert.strictEqual(r.sums.look, 7); assert.strictEqual(r.sums.checkouts, r.rows.length); assert.strictEqual(r.sums.withTask, 6);
   // later: a checkout beyond the days the sync covers; past: today's, its cleaning time over
   const wide = await deps('2026-12-15T15:00:00Z').page({}, { id: 1 }, { days: 30 });
   assert.strictEqual(wide.rows.find(x => x.b.h === 'res7').state, 'later');
   const late = await deps('2026-12-16T00:30:00Z').page({}, { id: 1 }, { days: 99 });      // 4:30 pm in Vancouver; 99 is no window: 14
   assert.strictEqual(late.days, 14); assert.strictEqual(late.rows.find(x => x.b.h === 'res12').state, 'past');
-  assert.strictEqual(await deps('2026-12-15T15:00:00Z').count({}, { id: 1 }), 6);
+  assert.strictEqual(await deps('2026-12-15T15:00:00Z').count({}, { id: 1 }), 7);
   // nothing brought in, and still reading
   const none = make({ q: async () => [], portfolio: { checkoutBook: async () => ({ none: true, listings: [], bookings: [] }) }, tasks: {} });
   assert.deepStrictEqual(await none.page({}, { id: 1 }), { ok: true, none: true }); assert.strictEqual(await none.count({}, { id: 1 }), 0);

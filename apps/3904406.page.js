@@ -67,7 +67,8 @@
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(loopStands(v) || (LOOP_KINDS.find(k => k[0] === v.state) || LOOP_KIND_LIST[0])[1]()) + '"></span>'
     + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
-    + (v.hand ? '<a class="lvby" href="/@' + esc(v.by.handle) + '" data-glance="@' + esc(v.by.handle) + '" title="' + esc(Tx('SayRunByHandBy7fx6', "Run by hand by {}", v.by.name)) + '">' + avatar(v.by, 's') + '<span>' + esc(v.by.name) + '</span></a>'
+    + (v.itself ? '<a class="lvby" href="/@' + esc(v.by.handle) + '" data-glance="@' + esc(v.by.handle) + '" title="' + esc(Tx('SayRunBecauseThisHappened', "Run because this happened")) + '">' + coverIcon(v.by.cover, 'bolt') + '<span>' + esc(v.by.name) + '</span></a>'
+      : v.hand ? '<a class="lvby" href="/@' + esc(v.by.handle) + '" data-glance="@' + esc(v.by.handle) + '" title="' + esc(Tx('SayRunByHandBy7fx6', "Run by hand by {}", v.by.name)) + '">' + avatar(v.by, 's') + '<span>' + esc(v.by.name) + '</span></a>'
       : '<span class="lvby" title="' + esc(Tx('SayRunWhenItsTimeCame', "Run when its time came")) + '">' + pic('Loops', 'redo') + '<span>' + esc(loopsNow.app ? loopsNow.app.name : W('Loops')) + '</span></span>')
     + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
   const loopViewsHTML = (l, only, list, more, count) => {
@@ -163,6 +164,7 @@
             + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div>';
       const details = '<div class="lpd"' + (open ? '' : ' hidden') + '>'
         + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.ok ? '<span class="dim">' + esc(loopOften(l)) + '</span>' : '')
+            + (l.starts || []).map(e => '<a class="lstart" href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '">' + coverIcon(e.cover, 'bolt') + '<span>' + esc(e.name) + '</span></a>').join('')
             + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
               : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
           : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>')
@@ -187,7 +189,7 @@
           + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div></article>'; };
     const others = r.others || [];
     return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
-      + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its {loop}, written by who started it: {} when its time came, or the {member} who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
+      + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhatSta4wdh', "Every run leaves a view on its {loop}, written by what started it: {} when its time came, what happened where that started it, or the {member} who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
       + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
       + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 {loop}") : Hx('SayLoops0o5x', "{} {loops}", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
           + '</div>'

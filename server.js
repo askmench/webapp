@@ -617,7 +617,7 @@ process.on('SIGTERM', () => {
   const wait = setInterval(() => {
     let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
     if (!kept && Date.now() - stopping.at < 5000) return;
-    if (left.length && Date.now() - stopping.at < 20000) return;
+    if ((left.length || loopStarts.busy()) && Date.now() - stopping.at < 20000) return;
     if (answers() && Date.now() - stopping.at < 22000) return;
     clearInterval(wait);
     if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
@@ -2690,7 +2690,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
   LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, core, emoji, holds, inNameOf, isFresh, lookup,
   made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, unassign, writeTo });      // Loops: how one runs
@@ -3581,7 +3581,7 @@ async function checkoutSync(site, me, body) {
   if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of {Ideation}"));
   const tag = String(body.loop || '').replace(/^#/, '');
   if (tag && !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only {a loop} of your own"));
-  return checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days });
+  return asApp('Loops', () => checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days }));      // (the doing of the loop that asks for it, pressed by hand)
 }
 // the sources of All Models read again now
 async function modelsAgain(site, me) {

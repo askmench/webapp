@@ -147,7 +147,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const [k, s] of stores) if (now - s.used > KEPT && !s.loading.size) stores.delete(k);
     let st = stores.get(r.key);
     if (!st) {
-      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, checked: 0, used: now, objs: new Map(), handles: new Map(), loaded: new Set(), loading: new Map(), queue: [], busy: false, progress: {}, opts: null, optsAt: 0, chain: Promise.resolve() };
+      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, checked: 0, used: now, objs: new Map(), lost: new Set(), handles: new Map(), loaded: new Set(), loading: new Map(), queue: [], busy: false, progress: {}, opts: null, optsAt: 0, chain: Promise.resolve() };
       stores.set(r.key, st);
       if (stores.size > 6) { const old = [...stores.values()].filter(s => s !== st && !s.loading.size).sort((a, b) => a.used - b.used)[0]; if (old) stores.delete(old.key); }
     }
@@ -237,7 +237,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       // What its PMS has deleted stays on the ledger with all it held. A booking is then in no list, calendar or count; a listing
       // or a person keeps its name for what is told of them, and is in no list of what there is now (`gone`; Listings shows its
       // deleted ones when asked for them)
-      for (const o of recs.values()) { o.gone = !!o.f.DeletedAt; if (o.gone && o.kind === 'Reservations') st.objs.delete(o.id); else st.objs.set(o.id, o); }
+      for (const o of recs.values()) { o.gone = !!o.f.DeletedAt; if (o.gone && o.kind === 'Reservations') { st.objs.delete(o.id); st.lost.add(o.id); } else { st.lost.delete(o.id); st.objs.set(o.id, o); } }
       if (progress) progress.done += part.length;
       await breathe();
     }
@@ -385,22 +385,26 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { listings: out.sort((a, b) => (a.parent || a.title).localeCompare(b.parent || b.title) || (a.multi ? -1 : b.multi ? 1 : 0) || a.title.localeCompare(b.title)) };
   }
-  async function checkouts(me, { from, to, wait = 60000 } = {}) {
+  // `also`: reservations told of wherever they stand, with the listing they are at now (0: none with a template). One its PMS has deleted is `gone`,
+  // and one these connections do not hold is left out. `now`: what the connections wrote until this moment is read first
+  async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
     const { st } = await begin(me);
-    if (!st) return { listings: [], bookings: [] };
+    if (!st) return { listings: [], bookings: [], title: () => '' };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    if (now) { st.checked = 0; if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null; }
     const E = await engine.ids(), values = await cleanValues(st);
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template) continue;
       listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
-    const stays = [];
+    const stays = [], asked = new Set(also.map(N));
+    for (const id of asked) if (st.lost.has(id)) stays.push({ id, handle: st.handles.get(id) || '', listing: 0, guest: 0, guestName: '', in: '', out: '', taken: false, gone: true, code: '' });
     for (const o of st.objs.values()) {
       if (o.kind !== 'Reservations') continue;
-      const listing = o.rel.find(id => on.has(id) && !parents.has(id)) || o.rel.find(id => on.has(id)); if (!listing) continue;      // a room of a multi-unit before the multi-unit
+      const listing = o.rel.find(id => on.has(id) && !parents.has(id)) || o.rel.find(id => on.has(id)) || 0, told = asked.has(o.id); if (!listing && !told) continue;      // a room of a multi-unit before the multi-unit
       const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
-      if (!z || z < first || (a && a > to)) continue;
+      if (!told && (!z || z < first || (a && a > to))) continue;
       const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0, gu = guest ? st.objs.get(guest) : null;
       stays.push({ id: o.id, handle: o.handle, listing, guest: N(guest), guestName: o.f.GuestName || (gu && gu.f.FullName) || '', in: a, out: z, taken: standing.taken((o.o.ReservationStatus || [])[0]), code: o.f.ConfirmationCode || '' });
     }
@@ -412,7 +416,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         if (!at.has(N(l.entity_out))) at.set(N(l.entity_out), String(l.value || '').trim());
       for (const b of stays) b.leaves = at.get(b.id) || '';
     }
-    return { listings, bookings: stays };
+    return { listings, bookings: stays, title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; } };
   }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
      each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
