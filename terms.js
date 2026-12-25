@@ -34,14 +34,14 @@ const TERMS = {
   app: 'apps', connector: 'PMSImporter', connection: 'PMSConnections', 'AI model': 'AIApps', model: LAST('AIApps'), 'AI agent': 'AIAgents', agent: LAST('AIAgents'),
   version: 'NoteVersions', task: 'tasks', loop: 'Loops', skill: LAST('Skill'), form: 'Forms', agreement: 'Agreements', document: 'doc', sheet: 'sheet', presentation: 'presentation',
   reply: 'Quoted', conversation: 'Conversations', message: 'Messages', notification: 'Notifications', context: 'Context', credential: 'Credentials', 'left menu': 'LeftMenu',
-  listing: 'Listings', reservation: 'Reservations', guest: 'Guests', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expenses', license: 'Licenses', calendar: 'calendar',
+  listing: 'Listings', mapping: 'Mapping', tenancy: 'DirectRentals', reservation: 'Reservations', guest: 'Guests', review: 'Channels', channel: 'ListingChannels', payroll: 'Payroll', expense: 'Expenses', license: 'Licenses', calendar: 'calendar',
   site: 'Sites', domain: 'Domains', step: 'step', rating: 'Rating', invoice: 'Invoice', profile: 'Profile', draft: 'Drafts', feed: 'feed', fork: 'fork', vault: 'Vault', 'private value': 'PrivateValues', 'custom field': 'CustomFields',
   'multi-unit': 'PMSListingTypeMulti', reimbursement: 'PayrollExpense', adjustment: LAST('PayrollAdjustment'), 'MCP server': 'MCPServer', 'test case': 'TestCases', 'background job': 'BackgroundJobs', widget: LAST('LeftMenuWidgets'),
   vendor: 'Vendors', repository: 'PMSRepositories', 'saved reply': 'SavedReplies', 'PMS task': 'PMSTasks', 'agent skill': 'PMSAgentSkills', complex: 'Complexes', service: 'PMSServices', tool: 'PMSTools', 'home owner': 'HomeOwners', 'team user': 'TeamUsers', 'guest review': 'GuestReviews', 'phone number': 'PhoneNumbers', 'WhatsApp chat': 'PMSWhatsApp', notebook: LAST('AgentNotebooks'), batch: 'Batch', mention: 'Mention', follower: 'Followers', point: 'Points'
 };
 // What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
-const NAMES = { New: 'NewIdea', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Genie Skills': 'Skill', 'Mench for Chrome': 'ChromeExtension', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
+const NAMES = { New: 'NewIdea', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Genie Skills': 'Skill', 'Mench for Chrome': 'ChromeExtension', Tenancy: 'DirectRentals', Mappings: 'Mapping', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
   Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', Supplies: 'SupplyOrders', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
   Anthropic: 'Claude', Arena: 'ArenaAI', 'Amazon Web Services': 'AWS', Brave: 'BrowsersBrave' };
 
@@ -52,7 +52,7 @@ const CALLED = ['Mench', 'Genie', 'PMS', 'Ideation', 'Amazon Web Services', 'Art
 // The words that mean something else as often as not (a link to a page, an app of Google's, to reply): put in braces when a text is new, and
 // from then on its writer's to decide; and among the hints of a form, which speak of other companies' screens, offered and not ticked
 const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'chain',
-  'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool']);
+  'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (related.js)
 const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',

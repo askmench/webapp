@@ -7,7 +7,7 @@ const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); as
 const { MENUS, plains } = require('../menus'), renderers = fs.readFileSync(path.join(__dirname, 'renderers.js'), 'utf8');
 const code = cut(start, '  const APP_VIEWS = ', '  const $ = id =>') + cut(shell, '  function route() {', '  // The menu has no Home:');
 // the page at an address: which view it is, and the address the reader sees then. `H`: what the ledger calls a handle today
-function at(address, H = h => ({ ListingChannels: 'Channels', Channels: 'Reviews' }[h] || h)) {
+function at(address, H = h => ({ ListingChannels: 'Channels', Channels: 'Reviews', DirectRentals: 'Tenancy', Mapping: 'Mappings' }[h] || h)) {
   const u = new URL(address, 'https://mench.com'), location = { pathname: u.pathname, search: u.search, hash: u.hash }, history = { replaceState: (a, b, to) => { const v = new URL(to, 'https://mench.com'); Object.assign(location, { pathname: v.pathname, search: v.search, hash: v.hash }); } };
   const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'W', 'esc', 'let appsOpen = "";' + code + cut(renderers, '  const tabRow = ', "  // an app's own name and icon over its page") + ' return { view: route(), APP_VIEWS, TAB_OF, TABS, PAGES, urlOf, appPath, partAt, tabRow };')(
     H, location, history, null, menu => plains()[menu.toLowerCase()].kids, h => h, String);
@@ -16,9 +16,9 @@ function at(address, H = h => ({ ListingChannels: 'Channels', Channels: 'Reviews
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 
 test('a tab opens at the address of the app it stands in, and the address it had by itself leads there with all it said', () => {
-  const { urlOf } = at('/'); assert.deepStrictEqual(['listings', 'licenses', 'listingchannels', 'geniebilling', 'directrentals', 'mapping', 'reservations'].map(urlOf), ['/listings', '/listings?tab=licenses', '/listings?tab=channels', '/listings?tab=geniebilling', '/listings?tab=directrentals', '/listings?tab=mapping', '/reservations']);
-  for (const [address, view, sees] of [['/listings', 'listings'], ['/listings?tab=mapping', 'mapping'], ['/Listings?tab=Licenses&show=none', 'licenses'], ['/listings?tab=nothing', 'listings'], ['/licenses', 'licenses', '/listings?tab=licenses'], ['/channels', 'listingchannels', '/listings?tab=channels'],
-    ['/geniebilling?company=Rentals&card=back#cards', 'geniebilling', '/listings?tab=geniebilling&company=Rentals&card=back#cards'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations']]) {
+  const { urlOf } = at('/'); assert.deepStrictEqual(['listings', 'mapping', 'licenses', 'listingchannels', 'directrentals', 'geniebilling', 'reservations'].map(urlOf), ['/listings', '/listings?tab=mappings', '/listings?tab=licenses', '/listings?tab=channels', '/listings?tab=tenancy', '/geniebilling', '/reservations']);
+  for (const [address, view, sees] of [['/listings', 'listings'], ['/listings?tab=mappings&type=samerentalunit', 'mapping'], ['/listings?tab=mapping', 'mapping'], ['/listings?tab=directrentals', 'directrentals'], ['/tenancy', 'directrentals', '/listings?tab=tenancy'], ['/Listings?tab=Licenses&show=none', 'licenses'], ['/listings?tab=nothing', 'listings'], ['/licenses', 'licenses', '/listings?tab=licenses'], ['/channels', 'listingchannels', '/listings?tab=channels'],
+    ['/listings?tab=geniebilling&company=Rentals#cards', 'geniebilling', '/geniebilling?company=Rentals#cards'], ['/geniebilling?company=Rentals', 'geniebilling'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations']]) {
     const r = at(address); assert.strictEqual(r.view[0], view, address); assert.strictEqual(r.sees, sees || new URL(address, 'https://mench.com').pathname + new URL(address, 'https://mench.com').search, address); }
 });
 test('each tab is a choice of the menu of its app, by the handle of the app it was, and the App Store says it is one', () => {

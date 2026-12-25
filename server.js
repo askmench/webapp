@@ -523,13 +523,13 @@ const menuCount = require('./menucount')({
   duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of entities that share an email or a phone number, still to look over
   domains: async (site, me) => domains.count(me),
   supplyorders: async (site, me) => supplyOrders.count(me),
-  directrentals: async (site, me) => directRentals.count(me),                        // Direct Rentals: the listings the member looks after that are rented from a landlord
+  directrentals: async (site, me) => directRentals.count(me),                        // Tenancy: the listings the member looks after that are rented from a landlord
   genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
   skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's spaces
   unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
   payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
   multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
-  mapping: async (site, me) => mapping.count(me),                                     // Mapping: the pairs of listings that are linked, whatever ties them
+  mapping: async (site, me) => mapping.count(me),                                     // Mappings: every mapping between listings, whatever its type
   licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license
   customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for
   taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look
@@ -2528,8 +2528,8 @@ const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
 // Payroll (apps/7687070.js): a space's payroll, period by period, from its people's tasks
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
 // Supply Orders (apps/7703601.js): a supply order for a Genie property, from the form #SupplyOrderForm
-const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Direct Rentals
-const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });      // Mapping, a tab of Listings: what ties two listings, and where it comes from
+const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Tenancy
+const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });      // Mappings, a tab of Listings: what ties listings to one another, and where it comes from
 const supplyOrders = require('./apps/7703601')({ q, pool, pub, spacesApp, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
 // Skills: a skill is an intent that references @Skill; the app lists a space's skills and adds one
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });

@@ -1,20 +1,20 @@
-// Direct Rentals (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
+// Tenancy (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), app = require('./7816010');
 class Say extends Error {} class Refuse extends Error {}
 const ID = { directrental: 1, directrentalrent: 2, directrentalhydro: 3, directrentaldeposit: 4, directrentallandlord: 5 }, SITE = { id: 9 }, ME = { id: 7 };
 // one house with two rooms, a listing by itself, and that one listed again; a stay is parked on the house
-const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CAD' }, { id: 11, h: 'RoomA', t: 'Room A', up: 10, cur: 'CAD' }, { id: 12, h: 'RoomB', t: 'Room B', up: 10, cur: 'CAD' }, { id: 20, h: 'Loft', t: 'Loft', up: 0, cur: 'USD' }, { id: 21, h: 'LoftB', t: 'Loft B', up: 0, cur: 'USD', inactive: true }];
+const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CAD', street: '1 Main Street' }, { id: 11, h: 'RoomA', t: 'Room A', up: 10, cur: 'CAD' }, { id: 12, h: 'RoomB', t: 'Room B', up: 10, cur: 'CAD' }, { id: 20, h: 'Loft', t: 'Loft', up: 0, cur: 'USD' }, { id: 21, h: 'LoftB', t: 'Loft B', up: 0, cur: 'USD', inactive: true }];
 const STAYS = [{ listing: 21, in: '2026-07-20', paid: 40, cur: 'USD' }, { listing: 11, in: '2026-12-02', paid: 1000, cur: 'CAD' }, { listing: 12, in: '2026-12-31', paid: 500.5, cur: 'CAD' }, { listing: 10, in: '2026-11-30', paid: null, cur: 'CAD' }, { listing: 20, in: '2026-07-01', paid: 90, cur: 'USD' }, { listing: 20, in: '2026-07-09', paid: 70, cur: 'CAD' }];
-function world({ any = true, same = [] } = {}) {      // same: which are mapped to one another as one home
+function world({ any = true, ties = [] } = {}) {      // ties: which are mapped to one another as one home, each by one of the two kinds
   const links = []; let id = 100;
   const run = async (sql, args) => { if (!/mench\.append/.test(sql)) return { rows: [] };
     if (args[6]) links.find(l => l.id === args[6]).gone = true; else links.push({ id: ++id, by: args[1], of: args[3], listing: args[4], value: args[5] }); return { rows: [] }; };
   const live = () => links.filter(l => !l.gone), asked = [];
   const at = app({ q: async () => [], pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h.toLowerCase()]])) },
-    portfolio: { payouts: async (me, entities, span) => { asked.push(span); return { any, same, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [] }; } } });
-  return { at, live, asked, same };
+    portfolio: { payouts: async (me, entities, span) => { asked.push(span); return { any, ties, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [] }; } } });
+  return { at, live, asked, ties };
 }
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
@@ -59,21 +59,31 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); assert.strictEqual((await w.at.page(ME, {})).rows[0].rent, 2000);
   });
   await test('listings mapped to one another are one rental: chosen by any of them, on one line, with one rent and what each earned added up', async () => {
-    const w = world({ same: [{ id: 1, a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB', 'Loft'] }); assert.deepStrictEqual(w.live().map(l => l.listing), [20], 'one mark, on the first by name');
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB', 'Loft'] }); assert.deepStrictEqual(w.live().map(l => l.listing), [20], 'one mark, on the first by name');
     await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '30' }); const r = await w.at.page(ME, { day: '2026-12-24' }); assert.strictEqual(r.rows.length, 1); assert.strictEqual(await w.at.count(ME), 1);
     const x = r.rows[0], july = x.months[0]; assert.deepStrictEqual([x.h, x.rent, july.month, july.stays, july.income, july.net], ['Loft', 30, '2026-07', 2, 130, 100]); assert.deepStrictEqual(x.each.map(e => [e.t, ...e.months[0]]), [['Loft', 90, 1], ['Loft B', 40, 1]]);
     assert.deepStrictEqual(r.choices.filter(c => !c.up && !c.multi), [{ h: 'Loft', t: 'Loft', up: '', multi: undefined, on: true, inactive: undefined, with: ['Loft B'] }], 'one box for the home, active as long as one of its listings is');
   });
   await test('what was written of two listings before they were mapped: the newest says, the next change writes over both, and apart each is its own again', async () => {
     const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '10' }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '20' });
-    w.same.push({ id: 1, a: 20, b: 21 }); const row = async () => (await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => [x.t, x.rent]); assert.deepStrictEqual(await row(), [['Loft', 20]]);
+    w.ties.push({ id: 1, a: 20, b: 21 }); const row = async () => (await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => [x.t, x.rent]); assert.deepStrictEqual(await row(), [['Loft', 20]]);
     assert.strictEqual((await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '25' })).chains, 3); assert.deepStrictEqual(w.live().filter(l => l.of === 2).map(l => [l.listing, l.value]), [[21, '25']], 'on the listing it was chosen by first');
-    w.same.length = 0; assert.deepStrictEqual(await row(), [['Loft', null], ['Loft B', 25]]); w.same.push({ id: 1, a: 20, b: 21 });
+    w.ties.length = 0; assert.deepStrictEqual(await row(), [['Loft', null], ['Loft B', 25]]); w.ties.push({ id: 1, a: 20, b: 21 });
     await w.at.act(SITE, ME, { do: 'choose', off: ['Loft'], confirmed: true }); assert.deepStrictEqual(await row(), []); assert.strictEqual(w.live().filter(l => l.of === 1).length, 0, 'taken off whole');
+  });
+  await test('a multi-unit that is mapped brings its units, and what is parked on it: one line for all of them, each stay counted once', async () => {
+    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 20 }, { id: 2, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); assert.deepStrictEqual(w.live().map(l => l.listing), [20], 'the mark stands on the first that is no multi-unit');
+    await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'rent', value: '100' }); const r = await w.at.page(ME, { day: '2026-12-24' }), [x] = r.rows; assert.strictEqual(r.rows.length, 1); assert.deepStrictEqual([x.h, x.at, x.rent, x.each.map(e => e.t)], ['House', '1 Main Street', 100, ['House', 'Loft', 'Loft B']]);
+    const [nov, dec] = x.months.slice(4); assert.deepStrictEqual([nov.stays, nov.unpaid, dec.stays, dec.income, dec.net], [1, 1, 2, 1500.5, 1400.5]); assert.deepStrictEqual(x.each.map(e => e.months[5]), [[1500.5, 2], [0, 0], [0, 0]], 'the rooms count under their house');
+    assert.deepStrictEqual(r.choices, [{ h: 'House', t: 'House', up: '', multi: undefined, on: true, inactive: undefined, with: ['Loft', 'Loft B'] }], 'one box for all of them');
+  });
+  await test('a multi-unit that is mapped by itself is one line, which says what each of its units earned', async () => {
+    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 11 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB'] }); const r = await w.at.page(ME, { day: '2026-12-24' });
+    assert.deepStrictEqual(r.rows.map(x => [x.t, x.each.map(e => [e.t, ...e.months[5]])]), [['House', [['Room A', 1000, 1], ['Room B', 500.5, 1]]]]); assert.deepStrictEqual(r.choices.map(c => [c.t, c.multi, c.on, c.with]), [['House', undefined, true, ['Room A', 'Room B']], ['Loft', undefined, undefined, undefined], ['Loft B', undefined, undefined, undefined]]);
   });
   await test('nobody but a member signed in on the site, and nothing for whoever looks after no listing', async () => {
     const w = world({ any: false }); await assert.rejects(w.at.page(null, {}), Refuse); await assert.rejects(w.at.page({ id: 7, viaKey: true }, {}), Refuse); await assert.rejects(w.at.act(SITE, { id: 7, viaKey: true }, { do: 'choose', on: ['Loft'] }), Refuse);
     const r = await w.at.page(ME, {}); assert.deepStrictEqual([r.may, r.rows, r.choices], [false, [], []]); await assert.rejects(w.at.act(SITE, ME, { do: 'choose', on: ['Nowhere'] }), Refuse);
   });
-  console.log('Direct Rentals: ' + passed + ' tests passed');
+  console.log('Tenancy: ' + passed + ' tests passed');
 })();

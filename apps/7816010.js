@@ -1,5 +1,5 @@
-// App 7816010 on mench.com: Direct Rentals (@DirectRentals): which of the listings Genie is on for are rented from a landlord, on what terms, and what
-// each month leaves once the landlord is paid. What Mench is, in full: https://mench.com/about
+// App 7816010 on mench.com: Tenancy (@DirectRentals when it was born): which of the listings Genie is on for are rented from a landlord, on what terms, and
+// what each month leaves once the landlord is paid. What Mench is, in full: https://mench.com/about
 'use strict';
 /* On the ledger, each a link to the listing written as the member who says it:
 
@@ -9,17 +9,17 @@
 
    The last four hold a value that no list, search or download shows (they stand under @PrivateValues): it is shown here, to
    whoever made the connection that brought the listing in and whoever runs a space it is shared with, and to nobody else. They
-   alone choose and change. What is rented is a listing by itself or a unit: a multi-unit is never chosen, it only says which
+   alone choose and change. What is rented is a listing by itself or a unit: a multi-unit is not chosen by itself, it only says which
    units are its own, so no stay is counted twice, and one parked on a multi-unit counts once it is given a unit.
 
-   Listings that are mapped to one another as the same rental unit (a home below; apps/3900242.js) are one rental here: chosen together, on one line, with one rent, and
-   what each of them earned added up. Its links stand on the first of them that was chosen, or on the first by name; a term is what the newest link says, on
-   whichever of them it was written. No longer mapped, each is a rental of its own again, with what stands on it.
+   Listings that are mapped to one another as the same rental unit, or as the same tenancy (a home below; apps/3900242.js), are one line here: chosen together, with one rent, and
+   what each of them earned added up. A multi-unit among them brings all its units, and what is parked on it. The links stand on the first of them that was chosen, or on the first by
+   name that is no multi-unit; a term is what the newest link says, on whichever of them it was written. No longer mapped, each is a line of its own again, with what stands on it.
 
    What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
    is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
    they are today, for each of the months shown. */
-const together = require('../together'), { homesOf } = require('./3900242');
+const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const N = Number, INCLUDE = 4230, VOID = 44395, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
@@ -42,11 +42,11 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   // the entities of this app: { mark, rent, hydro, deposit, landlord }, or null before the ledger holds them
   async function ids() { const at = await born.idsOf(q, [MARK, ...Object.values(FIELDS)]), out = { mark: N(at[low(MARK)]) || 0 }; for (const [k, h] of Object.entries(FIELDS)) out[k] = N(at[low(h)]) || 0; return Object.values(out).every(Boolean) ? out : null; }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  // what this member may read here: { got, homes }, each home the listings that are one ({ of }, by name), the links on any of them ({ links: { mark: [link], rent: [link], … } }), what the
-  // newest of each says ({ said: { rent, … } }), and the listing it was chosen by ({ on }), 0 where it is no direct rental
+  // what this member may read here: { got, homes }, each home the listings that are one ({ of }, by name) and the ones it is known by ({ top }), the links on any of them ({ links: { mark: [link],
+  // rent: [link], … } }), what the newest of each says ({ said: { rent, … } }), and the listing it was chosen by ({ on }), 0 where it is not rented from a landlord
   async function read(me, at, span) {
     const got = await portfolio.payouts(me, Object.values(at), span); if (!got) return null;
-    const what = new Map(Object.entries(at).map(([k, id]) => [id, k])), homes = homesOf(got.listings, got.same).map(of => ({ of, links: {}, said: {}, on: 0 })), home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x])));
+    const what = new Map(Object.entries(at).map(([k, id]) => [id, k])), homes = homesOf(got.listings, got.ties).map(of => ({ of, top: headsOf(of), links: {}, said: {}, on: 0 })), home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x])));
     for (const l of got.links) { const k = what.get(l.of), x = home.get(l.listing); (x.links[k] = x.links[k] || []).push(l.id); if (k === 'mark') x.on = x.on || l.listing; else x.said[k] = String(l.value ?? ''); }
     return { got, homes };
   }
@@ -56,27 +56,29 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const at = await ids(); if (!at) return { ok: true, ready: false };
     const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10), months = monthsTo(today);
     const all = await read(me, at, { from: months[0] + '-01', to: months[MONTHS - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
-    const { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.of[0].id, x]));
+    const { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
-    const rows = homes.filter(x => x.on).map(x => { const [l, ...others] = x.of, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur };
-      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).t : '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v('rent'), hydro: v('hydro'), deposit: v('deposit'), landlord: x.said.landlord || '', months: earned(months, stays, terms),
-        each: others.length ? x.of.map(o => ({ h: o.h, t: o.t, months: earned(months, stays.filter(s => s.listing === o.id), { cur: l.cur }).map(m => [m.income, m.stays]) })) : undefined }; });      // each: what every listing of the home earned, and on how many stays
-    // what can be chosen: a home, by the first of its listings, and the multi-units that head the units among them
-    const choices = got.listings.filter(l => l.multi || first.has(l.id)).map(l => { const x = first.get(l.id); return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi, ...(x ? { on: !!x.on || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? x.of.slice(1).map(o => o.t) : undefined } : {}) }; });
+    const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur };
+      const parts = x.top.length > 1 ? x.top : x.of.filter(o => o !== l), its = o => stays.filter(s => s.listing === o.id || by.get(s.listing).up === o.id);
+      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).t : '', at: l.street || '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v('rent'), hydro: v('hydro'), deposit: v('deposit'), landlord: x.said.landlord || '', months: earned(months, stays, terms),
+        each: parts.length ? parts.map(o => ({ h: o.h, t: o.t, months: earned(months, its(o), { cur: l.cur }).map(m => [m.income, m.stays]) })) : undefined }; });      // each: what every listing it is known by earned (or every unit of the one multi-unit it is), and on how many stays
+    // what can be chosen: a home, by the first of the listings it is known by, and the multi-units that head the units among them
+    const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
+      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     return { ok: true, ready: true, may: true, months, rows, choices };
   }
-  // The number beside the app: the homes this member looks after that are direct rentals. null while their listings are still being read
+  // The number beside the tab: the homes this member looks after that are rented from a landlord. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000 }); return all ? all.homes.filter(x => x.on).length : null; }
 
   const chain = (run, site, me, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [N(site.id), N(me.id), c.voids ? VOID : INCLUDE, c.a ?? null, c.b ?? null, c.v ?? null, c.voids ?? null]);
-  // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are direct rentals, each by any of its listings. One taken off keeps its terms on the ledger: chosen again, they are there again
+  // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on the ledger: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
   async function act(site, me, body = {}) {
     signedIn(me);
     const at = await ids(), all = at && await read(me, at, { wait: 60000 });
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = all.got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingGenieIsOnForWhoseSettingsYo7hs9', "That is not {a listing} {Genie} is on for whose settings you may change"));
-      if (l.multi) throw new pub.Say(Sx('SayIsAMultiUnitWhichIsNotRentedItselfChooseItsU9qmx', "{} is {a multi-unit}, which is not rented itself. Choose its units", l.t)); return all.homes.find(x => x.of.includes(l)); };
+      const x = all.homes.find(y => y.of.includes(l)); if (!x) throw new pub.Say(Sx('SayIsAMultiUnitWhichIsNotRentedItselfChooseItsU9qmx', "{} is {a multi-unit}, which is not rented itself. Choose its units", l.t)); return x; };
     if (body.do === 'set') {
       const x = find(body.listing), what = Object.hasOwn(FIELDS, String(body.what)) ? String(body.what) : ''; if (!what || !x.on) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
       const text = String(body.value ?? '').replace(/\r\n?/g, '\n').trim(), amount = what === 'landlord' ? 0 : amountOf(body.value);
@@ -91,7 +93,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const some = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 1000).map(find))], on = some(body.on).filter(x => !x.on), off = some(body.off).filter(x => x.on);
     if (off.length && body.confirmed !== true) throw new pub.Say(Sx('SayTakingAListingOffIsConfirmedInASecondStep', "Taking {a listing} off is confirmed in a second step"));
     const gone = off.flatMap(x => x.links.mark);
-    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const x of on) await chain(run, site, me, { a: at.mark, b: x.of[0].id }); });
+    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const x of on) await chain(run, site, me, { a: at.mark, b: (x.top.find(l => !l.multi) || x.of.find(l => !l.multi)).id }); });
     return { ok: true, chains: on.length + gone.length, on: on.length, off: off.length };
   }
   return { page, count, act };

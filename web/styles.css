@@ -4893,7 +4893,7 @@ button.automore:hover { background: none; }
 .cftip[hidden] { display: none; }
 .cftip b { display: block; }
 .cftip small { display: block; color: var(--muted); font-size: 11.5px; }
-/* Direct Rentals: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
+/* Tenancy: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
 .drl { list-style: none; margin: 0; padding: 0 16px; }
 .drr { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .drt { min-width: 0; }
@@ -5832,35 +5832,28 @@ button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:ho
 .evrow { display: flex; gap: 12px; margin: 0; align-items: flex-start; } .evrow > :last-child { min-width: 0; overflow-wrap: anywhere; } .evic { flex: none; width: 18px; color: var(--muted); } .evic svg { width: 18px; height: 18px; margin-top: 2px; }
 .evwords { max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .evall { display: flex; align-items: center; gap: 8px; }
 .evtimes { display: grid; gap: 12px; } .evpair { display: flex; gap: 8px; } .evpair input { min-width: 0; flex: 1 1 0; } .evtimes.whole input[type=time] { display: none; }
-/* Mapping (apps/3900242.page.mapping.js): two linked listings a line, the one that leads above, and beside them a column for each kind of link; on a phone these stand under them */
+/* Mappings (apps/3900242.page.mapping.js): the listings that belong together, the one that leads above, and beside them what ties them; on a phone that stands under them */
 .mpask { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: 14px; }
 .mpask p { flex: 1; min-width: 0; margin: 0; }
 .mpask small { display: block; color: var(--muted); font-size: 12.5px; }
-.mphd, .mpr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 116px)); gap: 0 12px; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); }
-.mphd { align-items: end; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.mphd small { display: block; font-size: 11.5px; font-weight: 400; }
-.mpr:hover { background: var(--hover); }
-.mpr .mpls { display: grid; gap: 5px; min-width: 0; }
+.mpr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px); gap: 8px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.mpr .mpls { display: grid; gap: 6px; min-width: 0; }
+.mpr h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .mpr .mpl .pflink { font-size: 14.5px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .mpr .mpl small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
-.mpc { min-width: 0; font-size: 13px; }
-.mpk { display: none; color: var(--muted); font-size: 11.5px; }
-.mpin { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; line-height: 1.25; }
-.mpin > i { flex: none; font-size: 16px; font-style: normal; font-weight: 700; line-height: 1; }
-.mpin > span { min-width: 0; overflow-wrap: anywhere; }
-.mpin small { display: block; color: var(--muted); font-size: 11.5px; }
-button.mpin { min-height: 32px; padding: 4px 8px; margin: 0 -8px; border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
-button.mpin:hover { background: var(--line); }
-button.mpin > svg, button.mpin > .ic { flex: none; width: 13px; height: 13px; color: var(--green); }
-.mpno { color: var(--muted); }
-@media (max-width: 620px) {
-  .mphd { display: none; }
-  .mpr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .mpr .mpls { grid-column: 1 / -1; }
-  .mpk { display: block; margin-bottom: 2px; }
-  .mpc { align-self: start; }
-}
-/* the windows of it: the ones that look like one rental unit, a box each, and one rental unit with what can be mapped to it */
+.mpts { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.mpt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 3px 8px; border-radius: 8px; color: inherit; font: inherit; font-size: 13px; line-height: 1.3; text-align: left; }
+.mpt > i, .mpt > svg, .mpt > .ic { flex: none; width: 14px; text-align: center; }
+.mpt > i { font-size: 15px; font-style: normal; font-weight: 700; line-height: 1; }
+.mpt > svg, .mpt > .ic { height: 13px; color: var(--green); }
+.mpt > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mpt b { font-weight: 600; }
+.mpt small { display: block; color: var(--muted); font-size: 11.5px; }
+.mpt em { flex: none; color: var(--muted); font-size: 12px; font-style: normal; }
+button.mpt { cursor: pointer; } button.mpt:hover { background: var(--hover); } button.mpt:hover em { color: var(--ink); text-decoration: underline; }
+.mpts .btn { margin: 4px 8px 0; }
+@media (max-width: 620px) { .mpr { grid-template-columns: minmax(0, 1fr); } .mpt { padding-inline: 0; } .mpts .btn { margin-inline: 0; } }
+/* the windows of it: the ones that look like one rental unit, a box each; and the one that maps listings, its kinds above the chosen ones and those above what can be added */
 .mpbox { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
 .mph { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
 .mph:first-child, .rul:first-child { border-top: 0; }
@@ -5877,6 +5870,8 @@ button.mpin > svg, button.mpin > .ic { flex: none; width: 13px; height: 13px; co
 .rul { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-top: 1px solid var(--line); text-align: left; color: inherit; font: inherit; }
 button.rul { cursor: pointer; } button.rul:hover { background: var(--hover); } button.rul:disabled { opacity: .5; }
 .ruby { flex: none; max-width: 40%; text-align: right; }
+.makinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .makinds .dmkind { padding: 9px 11px; } .makinds .hint { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 480px) { .makinds .dmkind > span { display: block; } .makinds .dmkind > span > :not(b) { display: none; } }
 .drmap { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .drmap:hover { color: var(--ink); text-decoration: underline; }
 .drmap > svg, .drmap > .ic { width: 11px; height: 11px; }

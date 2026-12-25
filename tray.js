@@ -32,7 +32,6 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'NewEmojis', name: 'New Emojis', cover: 'far fa-face-smile', bio: 'Reference @NewEmojis in {a loop}: each run reads the list of Unicode, who decide which emojis there are, and adds every one {Mench} does not hold yet, under its group, with its name and the words it is found by.', under: [['Loops', 8]] },
-    { handle: 'PeopleTabs', name: 'People tabs', cover: 'far fa-table-columns', bio: 'The tabs of {People}: a kind of person each. The app opens on the first.', under: [['PeopleMenus', 5]], named: 'People' },
     { handle: 'CodeCheck', name: 'Code Check', cover: 'far fa-code-compare', under: [['Loops', 5]],
       bio: 'Reference @CodeCheck in {a loop}, followed by the address of a report, and each run logs what the daily check of the code did: each change with its commit, what was left to decide, and whether it ran at all. The check is made outside the server, by {an AI model} that reads the code against the {ledger}, moves onto the {ledger} what the code holds itself, and makes the code smaller.' },
     // What an AI's answer is made of (answer.js): the kinds of intent, in the order a model is told them, and the kinds of entity (things.js)
@@ -54,7 +53,6 @@ module.exports = {
   /** @type {any[][]} */ links: [
     // what one look at the web costs with a key of each maker, in US dollars: Anthropic and OpenAI US$10 for 1,000, xAI US$5
     ['WebSearchPrice', 3467909, 1, '0.01'], ['WebSearchPrice', 42858, 2, '0.01'], ['WebSearchPrice', 3423948, 3, '0.005'],
-    ['PeopleTabs', 'TeamUsers', 1], ['PeopleTabs', 'HomeOwners', 2], ['PeopleTabs', 'Vendors', 3], ['PeopleTabs', 'PhoneBook', 4], ['PeopleTabs', 'Guests', 5],
     ['EntityKinds', 'Person', 1, 'by hand'], ['EntityKinds', 'Place', 2], ['EntityKinds', 'Thing', 3],
     // the things that were ranked already, with every other thing
     ...['HermitluxCountertopDishwasher7Washing', 'MideaCountertopDishwasherPortableDishwas', 'AIRMSENCountertopDishwasherwithBuilt', 'COMFEECountertopDishwasherPortableDishwa', 'AIRMSENPortableCountertopDishwasherNo', 'iRobotRoombaPlus575SCombo', 'MovaZ60UltraRollerSA', 'EcovacsX8PROOMNICARE', 'iRobotRoombaMax777ZRobot', 'EcovacsX12PROOMNICARE', 'EcovacsT90PROOMNICARE', 'NarwalFreoZ10UltraRobot', 'DysonR2NuroviWashDry', 'CostcoCanada'].map(h => ['Thing', h])
