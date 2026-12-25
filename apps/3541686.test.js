@@ -36,9 +36,9 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Multi Calendar's reservation window: the guest's chat for a reservation
   await test('the conversations that name a reservation or its guest: only ones the member reads, the reservation\'s first, newest first', async () => {
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['MessageAt', 60], ['PartNumber', 61]]) };
     const q = async (sql, args) => {
-      if (/AS kind,/.test(sql)) return [{ intent: 100, kind: 50, source: 7, act: '300:0', done: false }, { intent: 101, kind: 50, source: 7, act: '500:0', done: true }, { intent: 102, kind: 51, source: 7, act: '600:0', done: false }, { intent: 103, kind: 50, source: 7, act: '700:0', done: false }];
+      if (/AS kind,/.test(sql)) return [{ intent: 100, kind: 50, source: 7, began: '100.1', act: '300:0', done: false }, { intent: 101, kind: 50, source: 7, began: '100.2', act: '500:0', done: true }, { intent: 102, kind: 51, source: 7, began: '100.3', act: '600:0', done: false }, { intent: 103, kind: 50, source: 7, began: '700.4', act: null, done: false }];
       if (/DISTINCT l\.intent_in AS intent/.test(sql)) { assert.deepStrictEqual(args[0], [21, 22]); return [{ intent: 100, entity: 21 }, { intent: 101, entity: 22 }, { intent: 102, entity: 21 }, { intent: 104, entity: 21 }]; }      // 102 is a review, 104 one the member does not read
       if (/hashtag FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       return [];
@@ -54,7 +54,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   // Messages' filters and groups: by status, date, connection, property and kind
   await test('the inbox filtered by status, date, property and kind, grouped, counted, and every match listed for picking', async () => {
     const DAY = 86400, NOW = Date.UTC(2026, 11, 14, 18, 0) / 1000;      // 14 December 2026, 10 am in Vancouver (UTC-8 by its clock here: tz 480)
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['MessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
     const rows = [
       { intent: 100, kind: 50, source: 7, act: (NOW - 600) + ':0', done: false },          // today, Beach House
       { intent: 101, kind: 50, source: 7, act: (NOW - DAY) + ':0', done: false },          // yesterday, Beach House
@@ -63,7 +63,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       { intent: 104, kind: 50, source: 8, act: (NOW - 60 * DAY) + ':0', done: false },     // October, about no property
     ];
     const q = async (sql, args) => {
-      if (/AS kind,/.test(sql)) return rows;
+      if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql)) { assert.strictEqual(args[2], 53); return [{ intent: 100, u: 31 }, { intent: 101, u: 31 }, { intent: 102, u: 32 }, { intent: 103, u: 32 }]; }
       if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.entity_in = ANY/.test(sql)) return [{ entity_in: 70, entity_out: 31, creator: 7, value: 'Beach House' }, { entity_in: 70, entity_out: 32, creator: 8, value: 'City Loft' }];
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }, { id: 32, handle: 'S0000000000000b' }];
@@ -112,17 +112,17 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Only what is about a property Genie is on for
   await test('a guest conversation or review is listed only when its property is one Genie is on for', async () => {
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53]]), field: new Map([['MessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
     const rows = [
       { intent: 100, kind: 50, source: 7, act: '1700000500:0', done: false },      // about listing 31, Genie on
       { intent: 101, kind: 51, source: 7, act: '1700000400:0', done: false },      // a review of listing 32, Genie off
       { intent: 102, kind: 50, source: 7, act: '1700000300:0', done: false },      // about no property
       { intent: 103, kind: 52, source: 7, act: '1700000200:0', done: false },      // an email: about no listing by its kind, kept
-      { intent: 104, kind: 50, source: 7, act: null, done: false },                // one intent as first brought in, about listing 32
-      { intent: 105, kind: 50, source: 7, act: null, done: false },                // and one about listing 31
+      { intent: 104, kind: 50, source: 7, began: null, act: null, done: false },                // one intent as first brought in, about listing 32
+      { intent: 105, kind: 50, source: 7, began: null, act: null, done: false },                // and one about listing 31
     ];
     const q = async (sql) => {
-      if (/AS kind,/.test(sql)) return rows;
+      if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql)) return [{ intent: 100, u: 31 }, { intent: 101, u: 32 }, { intent: 104, u: 32 }, { intent: 105, u: 31 }];
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }];
       if (/body IS NOT NULL/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));

@@ -49,22 +49,21 @@
 //                    intent shows in a list; neither says anything about the record. Words that came from a PMS are made
 //                    inert first: an @ or a # in what a guest wrote names nobody and makes no intent. A saved reply too
 //                    long for one intent goes on in parts, each answering the first
-//   a thread A conversation is not one intent but a thread of them: each message is an intent of
-//                    its own, written in the name of whoever sent it, and each answers the one before it. The first message
+//   a thread         A conversation is not one intent but a thread of them: each message is an intent of
+//                    its own, written in the name of whoever sent it, and each answers the first one. The first message
 //                    starts the thread and stands for the whole: it names what the thread is about. A review is a thread
 //                    too: the guest's words, then the host's answer.
+//     three chains   a message is its intent, who may read it, and its reply to the first message. That one link says which thread it
+//                    is of, when it was sent (its number, a second) and which message of the service it is (its value: the second,
+//                    then a blind index of the message's own id, by which it is never written twice). So a thread is read in its order,
+//                    and its newest message found, by one index (links_thread), and nothing else is kept of either. The first message
+//                    says the same of itself with @PMSMessageAt
 //     who wrote it   the intent's creator is the sender, found among what the connection brought in (the guest, the team
 //                    member). A message the service sent by itself, or one whose sender the ledger does not hold, is the
 //                    connection's own. The links of every such intent are still written by the connection (publish.js, `as`):
 //                    that is how an intent is known to be this connection's, whoever it is written in the name of
-//     who it is for  a message from our side names the guest with a plain @; one from the guest is for the connection, which
-//                    every intent of the thread is limited to
-//     the same one   each intent carries @PMSMessageAt: the second it was sent, then a blind index of the message's own id.
-//                    Found again by it, a message is never written twice, and one already written is left as it is
-//     its latest     a link of the type @PMSLastMessageAt, from the connection, at the intent of the newest message, to the
-//                    first intent: its number is the second that message was sent, which an inbox sorts by, and its value
-//                    what the service's list last said of the record, so one that has not moved is not read again.
-//                    Replaced as the thread grows
+//     who it is for  the first message names them, with a plain @; a later one names only somebody it is for whom that one does not (an
+//                    email to one more address). What the guest writes is for the connection, which every intent of the thread is limited to
 //     done           a person tags the first intent @PMSConversationDone (apps/3541686.js). An import never sets it. It keeps the tag
 //                    when it writes a first intent again, and takes it away when the other side writes once more
 'use strict';
@@ -203,6 +202,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.entities WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
+    ledgerOrder.older.id = field.get('LastMessageAt') || 0;
     return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), tie: new Map(M.TIES.map(k => [k, id(k)])), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
   }
 
@@ -891,16 +891,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // `only`: for a run that writes one record by itself, the blind indexes asked for, read without the rest.
   async function intentsOf(c, born, only = null) {
     if (!only && c.intents.has(born)) return c.intents.get(born);
-    const map = new Map(), thread = !!(M.KINDS[born] && M.KINDS[born].thread), args = [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by, c.at.field.get('LastMessageAt') || 0];
+    const map = new Map(), thread = !!(M.KINDS[born] && M.KINDS[born].thread), args = [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by];
     for (const r of await q(`SELECT l.intent_in AS intent, l.value AS blind, p.creator AS author, p.hashtag, ${OWNED('l.intent_in', '$5')} AS own,
         (SELECT x.value FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $2 AND x.type = $3 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print,
-        ${thread ? `(SELECT a.id || ':' || coalesce(a.num, 0) || ':' || coalesce(a.intent_in, 0) || ':' || coalesce(a.value, '') FROM mench.links a WHERE a.intent_out = l.intent_in AND a.type = $6 AND a.entity_in = ANY($4::bigint[]) AND a.entity_out IS NULL ORDER BY a.id DESC LIMIT 1)` : `nullif($6::bigint, $6::bigint)::text`} AS act
+        ${thread ? `coalesce((SELECT n.creator FROM mench.intents n WHERE n.id = ${ledgerOrder.NEWEST('l.intent_in', '$4')}), p.creator)` : 'NULL'} AS by
       FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.entity_in = $1 AND l.type = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($4::bigint[]) AND p.body IS NOT NULL${only ? ' AND l.value = ANY($7::text[])' : ''}
-      ORDER BY (l.creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) {
-      const act = String(r.act || '').split(':');
-      map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || ''), act: N(act[0]) || 0, last: N(act[1]) || 0, tail: N(act[2]) || 0, stamp: act[3] || '' });      // this connection's own come last, and win
-    }
+      WHERE l.entity_in = $1 AND l.type = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($4::bigint[]) AND p.body IS NOT NULL${only ? ' AND l.value = ANY($6::text[])' : ''}
+      ORDER BY (l.creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || ''), by: N(r.by) || 0 });      // this connection's own come last, and win
     if (!only) c.intents.set(born, map);
     return map;
   }
@@ -963,16 +960,17 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // run, the record is not asked for again (a conversation's messages take a request of their own).
   const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : sitekey.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
   // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'.
-  // A thread keeps what the list said on the link that holds its latest; one brought in before threads has no such link, so
-  // it is read again once and written as a thread.
+  // Of a thread, whose newest message says how far it was read: 'theirs' where the other side wrote that one, or 'ours'.
   async function known(c, born, id, stamp) {
     const kindId = c.at.kind.get(born), spec = M.KINDS[born];
     if (!kindId || !spec || spec.as !== 'intent') return 'new';
     const h = (await intentsOf(c, born)).get(blindOf(c, kindId, String(id)));
+    if (spec.thread) return !h || !h.own ? 'new' : (await guestsOf(c)).has(h.by) ? 'theirs' : 'ours';
     // one an earlier connection brought in and this one has not taken up yet is read again, so it is
     const st = stampOf(c, kindId, stamp);
-    return !h ? 'new' : h.own && (spec.thread ? h.stamp : h.print.split('.')[1] || '') === st && st ? 'same' : 'changed';
+    return !h ? 'new' : h.own && (h.print.split('.')[1] || '') === st && st ? 'same' : 'changed';
   }
+  const guestsOf = async c => c.guests || (c.guests = new Set(c.at.kind.get('Guests') ? [...(await identOf(c, 'Guests')).map.values()].map(h => N(h.id)) : []));
   // One intent of a record as the site's own publishing reads it: its title, a line for each thing it names, then its words.
   // `k` is which part it is, from 1; `head` the first part's intent, which a later part answers.
   function intentLines(c, born, rec, s, k, body, blind, head) {
@@ -1248,21 +1246,19 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     c.phoned.set(key, id);
     return id;
   }
-  // The intents of a thread that are a connection's own, from its first intent on: who answers whom is followed, through the
-  // intents whose message line one of these connections wrote and no others. [{ id, parent, depth, at, blind, own }], the first
-  // intent first; its `blind` is '' when it was brought in before threads (one intent for the whole conversation).
+  // The intents of a thread, the oldest first: [{ id, at, blind, own }]. Its first one says itself when it was sent; every later message is a reply
+  // to that one, whose number is the second it was sent, and whose value says which message of the service it is. Only what one of these
+  // connections wrote is a message of it: anybody can answer an intent they read. The `blind` of the first is '' where the whole conversation was
+  // brought in as one intent, before threads.
   async function threadRows(run, conns, head, own = 0) {
-    const at = await ids(), f = at.field.get('MessageAt');
-    const rows = await run(`WITH RECURSIVE t(id, parent, depth, path, value) AS (
-        SELECT p.id, NULL::bigint, 0, ARRAY[p.id], (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1)
-          FROM mench.intents p WHERE p.id = $1
-        UNION ALL
-        SELECT l.intent_in, t.id, t.depth + 1, t.path || l.intent_in, m.value
-          FROM t JOIN mench.links l ON l.intent_out = t.id AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL
-            JOIN mench.links m ON m.intent_in = l.intent_in AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[])
-          WHERE t.depth < 3000 AND NOT l.intent_in = ANY(t.path))
-      SELECT DISTINCT ON (t.id) t.id, t.parent, t.depth, t.value, ${OWNED('t.id', '$6')} AS own FROM t ORDER BY t.id, t.depth`, [N(head), REPLY, f, MENTION, conns.map(N), N(own) || 0]);
-    return rows.map(r => { const v = String(r.value || '').split('.'); return { id: N(r.id), parent: N(r.parent) || 0, depth: N(r.depth), at: N(v[0]) || 0, blind: v[1] || '', own: !!r.own }; }).sort((a, b) => a.depth - b.depth || a.id - b.id);
+    const at = await ids();
+    // (until every thread is recorded so, one whose messages each answer the one before, and say when in a line of their own, is walked)
+    const SAID = i => `(SELECT m.value FROM mench.links m WHERE m.intent_in = ${i} AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1)`;
+    const rows = await run(`WITH RECURSIVE t(id, value, path) AS (SELECT $1::bigint, ${SAID('$1')}, ARRAY[$1::bigint]
+        UNION ALL SELECT l.intent_in, CASE WHEN ${ledgerOrder.WHEN('l')} THEN l.value ELSE ${SAID('l.intent_in')} END, t.path || l.intent_in
+          FROM t JOIN mench.links l ON l.intent_out = t.id AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.creator = ANY($5::bigint[]) WHERE t.value IS NOT NULL AND cardinality(t.path) < 3000 AND NOT l.intent_in = ANY(t.path))
+      SELECT DISTINCT ON (t.id) t.id, t.value, ${OWNED('t.id', '$6')} AS own FROM t WHERE t.value IS NOT NULL OR t.id = $1`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
+    return rows.map(r => { const v = String(r.value || '').split('.'); return { id: N(r.id), at: N(v[0]) || 0, blind: v[1] || '', own: !!r.own }; }).sort((a, b) => a.at - b.at || a.id - b.id);
   }
   // Is the first intent of a thread tagged @PMSConversationDone?
   const doneOn = async (run, intent) => { const at = await ids(); return !!at.done && (await run(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND type = $3 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [N(intent), at.done, MENTION])).length > 0; };
@@ -1289,14 +1285,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return rows.length;
   }
   // One intent of a thread as the site's own publishing reads it. `first`: the blind index of the record when this is the
-  // intent that starts the thread; `prev`: the intent it answers otherwise; `to`: who it is for; `done`: the tag a person set, kept.
+  // intent that starts the thread; `head`: that intent, otherwise, which this one answers, with when it was sent; `to`: who it is for, where the
+  // first intent does not name them; `done`: the tag a person set, kept.
   const saidBy = body => oneLine(((/^\[([^\]\n]{1,300})\]/.exec(body || '') || [])[1] || '').split(' · ').slice(1).join(' · '), 160);
-  function threadText(c, born, rec, s, m, { first = '', prev = 0, to = [], done = false }) {
+  function threadText(c, born, rec, s, m, { first = '', head = 0, to = [], done = false }) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), X = c.at.extra, lines = [];
     lines.push(first ? oneLine(rec.title, 160) || spec.one() : saidBy(m.body) || spec.one());      // a later intent is titled by who wrote it and how, which its own first line says in brackets
     lines.push(';@' + c.by);                                    // limited to the connection, which is what keeps it to them and what says where it came from
-    if (first) { for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id); lines.push('@' + kindId + ' ' + first); }
-    lines.push('@' + c.at.field.get('MessageAt') + ' ' + m.at + '.' + m.blind);
+    if (first) { for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id); lines.push('@' + kindId + ' ' + first, '@' + c.at.field.get('MessageAt') + ' ' + m.at + '.' + m.blind); }
     const named = new Set(first ? Object.values(s.rel).flat() : []);
     for (const t of to) if (t && t !== c.by && !named.has(t)) { named.add(t); lines.push('@' + t); }
     for (const l of m.lines || []) lines.push(l);
@@ -1304,19 +1300,19 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       for (const list of Object.values(s.rel)) for (const t of list) lines.push('@' + t);
       for (const list of Object.values(s.opt)) for (const o of list) lines.push('@' + o);
       for (const key of M.keysOf(born)) { const f = c.at.field.get(key), v = key === 'RecordPrint' || key === 'MessageAt' ? '' : oneLine(say((rec.fields || {})[key])); if (f && v !== '') lines.push('@' + f + ' ' + v); }
-    } else lines.push('+#' + prev);
-    const head = lines.join('\n'), print = first ? sitekey.blind(c.k, kindId, 'print:' + hash(head + '\n\n' + m.body)) : '';
-    return { print, text: head + (first ? '\n@' + c.at.field.get('RecordPrint') + ' ' + print : '') + (first && done && c.at.done ? '\n@' + c.at.done : '') + '\n\n' + m.body };
+    } else lines.push('+#' + head + ' ' + m.at + '.' + m.blind);
+    const top = lines.join('\n'), print = first ? sitekey.blind(c.k, kindId, 'print:' + hash(top + '\n\n' + m.body)) : '';
+    return { print, text: top + (first ? '\n@' + c.at.field.get('RecordPrint') + ' ' + print : '') + (first && done && c.at.done ? '\n@' + c.at.done : '') + '\n\n' + m.body };
   }
   // Write one record as a thread. What the ledger holds of it already is left as it is: only the messages it lacks are
-  // written, each answering the last. Counts go on `row`; gives 'made', 'changed', 'matched' or 'same'.
+  // written, each answering the first. Counts go on `row`; gives 'made', 'changed', 'matched' or 'same'.
   async function thread(c, born, row, rec, held) {
-    const spec = M.KINDS[born], kindId = c.at.kind.get(born), fMsg = c.at.field.get('MessageAt'), fLast = c.at.field.get('LastMessageAt'), id = String(rec.id), first = blindOf(c, kindId, id), conns = [c.by, ...c.kin];
-    const msgs = messagesOf(rec).map(m => ({ ...m, blind: blindOf(c, fMsg, id + '#' + m.key) }));
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), fMsg = c.at.field.get('MessageAt'), id = String(rec.id), first = blindOf(c, kindId, id), conns = [c.by, ...c.kin];
+    let when = 0; const msgs = messagesOf(rec).map(m => { when = m.at || when || secondOf(Date.now()); return { ...m, at: when, blind: blindOf(c, fMsg, id + '#' + m.key) }; });      // (one its service gives no time was sent when the one before it was)
     let had = held.get(first), intents = had ? await threadRows(q, conns, had.intent, c.by) : [], wrote = 0, chains = 0, made = 0, fresh = false, was = had ? (had.own ? 'changed' : 'matched') : 'made';
     const add = n => { chains += n; c.chains += n; row.chains = (row.chains || 0) + n; };
     // brought in before threads: its one intent, and the parts a long one went on in, are taken back, and it is written anew
-    if (had && (!intents.length || !intents[0].blind)) {
+    if (had && !intents.some(p => p.id === had.intent && p.blind)) {
       const old = [had.intent];
       for (let k = 2; k < 500; k++) { const b = blindOf(c, kindId, id + '#' + k), h = held.get(b); if (!h) break; old.push(h.intent); held.delete(b); }
       for (const intent of old) add(await write(run => dropIntent(run, c, intent)));
@@ -1324,24 +1320,26 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     if (!msgs.length) return wrote ? 'changed' : 'same';           // nothing was said in it: there is no thread to write
     const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
-    const byBlind = new Map(intents.map(p => [p.blind, p])), headRow = intents[0] || null;
+    const byBlind = new Map(intents.map(p => [p.blind, p])), headRow = had ? intents.find(p => p.id === had.intent) : null;
     // who each message is from and for, as entities on the ledger
     for (const m of msgs) {
       const from = await partyOf(c, m.from);
       m.by = from || c.by; m.toIds = [];
-      for (const t of m.to.slice(0, 8)) { const u = await partyOf(c, t); if (u && u !== m.by) m.toIds.push(u); }
+      if (m.side === 'out') for (const t of m.to.slice(0, 8)) { const u = await partyOf(c, t); if (u && u !== m.by) m.toIds.push(u); }
       if (!byBlind.has(m.blind)) c.said[m.side === 'in' ? (from ? 'in' : 'lost') : from ? 'team' : m.from ? 'lost' : 'own']++;
     }
     // what is to be written, in order: the first intent where it changed, the intents another connection to this account wrote (limited to this one now), then each message the ledger lacks
     const ops = [], done = had ? await doneOn(q, had.intent) : false;
-    let tail = intents.length ? intents.reduce((a, b) => (b.depth > a.depth || (b.depth === a.depth && b.id > a.id) ? b : a)).id : 0, reopened = false;
+    let head = had ? had.intent : 0, reopened = false;
+    // whom the first intent names says for all of them who they are from and for: a later one names only somebody else it is for
+    const named = head ? (await q(`SELECT l.entity_in FROM mench.links l WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL`, [head, MENTION])).map(r => N(r.entity_in)) : msgs[0].toIds;
+    const known = new Set([head ? had.author : msgs[0].by, ...named, ...Object.values(s.rel).flat()]), others = m => m.toIds.filter(t => !known.has(t));
     if (headRow) {
       const m = msgs.find(x => x.blind === headRow.blind);
-      if (m) { const t = threadText(c, born, rec, s, m, { first, to: m.side === 'out' ? m.toIds : [], done }); if (!had.own || had.print !== t.print) ops.push({ m, edit: had.intent, text: t.text, print: t.print, first: true }); }
-      for (const p of intents.slice(1)) { if (p.own) continue; const m$ = msgs.find(x => x.blind === p.blind); if (m$) ops.push({ m: m$, edit: p.id, text: threadText(c, born, rec, s, m$, { prev: p.parent, to: m$.side === 'out' ? m$.toIds : [] }).text }); }
+      if (m) { const t = threadText(c, born, rec, s, m, { first, to: m.toIds, done }); if (!had.own || had.print !== t.print) ops.push({ m, edit: had.intent, text: t.text, print: t.print, first: true }); }
+      for (const p of intents) { if (p.own || p === headRow) continue; const m$ = msgs.find(x => x.blind === p.blind); if (m$) ops.push({ m: m$, edit: p.id, text: threadText(c, born, rec, s, m$, { head, to: others(m$) }).text }); }
     }
     for (const m of msgs) if (!byBlind.has(m.blind)) ops.push({ m, first: !headRow && !ops.some(o => o.first) });
-    let head = had ? had.intent : 0;
     for (let i = 0; i < ops.length; i += OPS) {
       if (c.stop()) throw new Stop();
       const part = ops.slice(i, i + OPS);
@@ -1349,15 +1347,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         for (const o of part) {
           await run('SAVEPOINT pms_intent');
           try {
-            if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayTheIntentThatStartsItsThreadWasNotWritten', "The {intent} that starts its thread was not written"));
-            const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.side === 'out' ? o.m.toIds : [] } : { prev: tail, to: o.m.side === 'out' ? o.m.toIds : [] });
+            if (!o.edit && !o.first && !head) throw new pub.Say(Sx('SayTheIntentThatStartsItsThreadWasNotWritten', "The {intent} that starts its thread was not written"));
+            const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.toIds } : { head, to: others(o.m) });
             if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first intent
             // written the way a member's intent is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
             if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_intent');
             add(res.chains); wrote++;
-            if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, act: 0, last: 0, tail: 0, stamp: '' }); } tail = res.id; if (o.m.side === 'in' && done && !o.first) reopened = true; }
+            if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, by: 0 }); } const h = held.get(first); if (h) h.by = o.m.by; if (o.m.side === 'in' && done && !o.first) reopened = true; }
             else if (o.first) { const h = held.get(first); if (h) { h.own = true; h.print = t.print; } }
           } catch (e) {
             await run('ROLLBACK TO SAVEPOINT pms_intent');
@@ -1369,28 +1367,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await breathe();
     }
     if (!head) return wrote ? 'changed' : 'same';
-    // its latest, and what the service's list said of it: one link from the connection, at the intent of the newest message, to the first intent; replaced when any of that moved
-    const newest = [...intents.map(p => ({ id: p.id, at: p.at })), ...msgs.filter(m => m.intent).map(m => ({ id: m.intent, at: m.at }))].reduce((a, b) => (!a || b.at > a.at || (b.at === a.at && b.id > a.id) ? b : a), null) || { id: head, at: 0 };
-    const stamp = stampOf(c, kindId, rec.stamp), h = held.get(first) || {};
-    if (fLast && (h.last !== newest.at || h.tail !== newest.id || h.stamp !== stamp || !h.act)) {
-      const act = await write(async run => {
-        // a person's tag is taken away when the other side writes again: the thread is pending once more
-        if (reopened) add(await retag(run, c.site, c.by, head, false));
-        return N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [c.site, c.by, fLast, newest.id, head, newest.at, stamp || null, h.act || null]))[0].id);
-      });
-      add(1); wrote++; h.act = act; h.last = newest.at; h.tail = newest.id; h.stamp = stamp;
-    } else if (reopened) add(await write(run => retag(run, c.site, c.by, head, false)));
+    if (reopened) add(await write(run => retag(run, c.site, c.by, head, false)));      // a person's tag is taken away when the other side writes again: the thread is pending once more
     row.intents = (row.intents || 0) + made;
     // A message from the other side that the ledger did not hold until now is said to whoever listens, once it is written
     // (Genie AI reads a guest's new message: apps/7704294.js). The listener is told and never waited for: nothing it does,
     // and nothing that goes wrong in it, reaches an import.
-    if (heardBy) { const came = msgs.filter(m => m.intent && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)); try { heardBy({ conn: c.by, site: c.site, born, head, intent: last.intent, at: last.at, newest: newest.id === last.intent }); } catch (e) { /* told, not waited for */ } } }
+    if (heardBy) { const came = msgs.filter(m => m.intent && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)), newest = ![...intents, ...msgs.filter(m => m.intent)].some(x => x.at > last.at); try { heardBy({ conn: c.by, site: c.site, born, head, intent: last.intent, at: last.at, newest }); } catch (e) { /* told, not waited for */ } } }
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
   async function threads(c, born, row, pages) {
     if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), seen = new Set();
-    if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt') || !c.at.field.get('LastMessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
+    if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
     for (const target of new Set([...Object.keys(spec.rel || {}), 'Guests', 'TeamUsers'])) if (c.at.kind.get(target) && M.KINDS[target].as === 'object') { await identOf(c, target); await elderOf(c, target); }
     row.intents = row.intents || 0;
     const before = { ...c.said }, told = k => c.said[k] - before[k];
@@ -1549,7 +1537,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const r of heads) {
       const id = N(r.id), first = split(await words(r)), bodies = [first.body], values = [], chosen = [], tied = [], under = [];
       if (M.KINDS[born].thread) {      // a thread: every message after the first, in the order they were sent
-        const later = (await threadRows(q, mine, id, connId)).slice(1, 400).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id), got$ = new Map((later.length ? await q(`SELECT id, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [later.map(x => x.id)]) : []).map(x => [N(x.id), x]));
+        const later = (await threadRows(q, mine, id, connId)).filter(x => x.id !== id).slice(0, 400), got$ = new Map((later.length ? await q(`SELECT id, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [later.map(x => x.id)]) : []).map(x => [N(x.id), x]));
         for (const x of later) if (got$.has(x.id)) bodies.push(split(await words(got$.get(x.id))).body);
       } else
       for (const m of more.filter(x => N(x.head) === id).sort((a, b) => N(a.n) - N(b.n))) bodies.push(split(await words(m)).body);
@@ -1623,9 +1611,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   // The second of the newest message a connection holds in any of its threads; 0 when it holds none.
   async function newest(connId) {
-    const at = await ids(), fLast = at.ready && at.field.get('LastMessageAt');
-    if (!fLast) return 0;
-    const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_out IS NOT NULL`, [N(connId), fLast]);
+    const at = await ids(), f = at.ready && at.field.get('MessageAt'); if (!f) return 0;
+    const [r] = await q(`SELECT greatest((SELECT max(l.num) FROM mench.links l WHERE l.type = $3 AND ${ledgerOrder.WHEN('l')} AND l.creator = $1),
+      (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.links m WHERE m.entity_in = $2 AND m.type = $4 AND m.creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
   return { idsHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,

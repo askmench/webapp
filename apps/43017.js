@@ -381,9 +381,6 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
       options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
-  // What Guesty's inbox list says of a conversation, as far as it tells that something moved: whether it is read, where it
-  // stands, who it is given to, and its bookings as they stand. The list carries no time of the last message.
-  const convStamp = cv => JSON.stringify([pick(cv, 'state', 'read'), pick(cv, 'state', 'status'), cv.priority, idOf(cv.assignee), list(pick(cv, 'meta', 'reservations')).map(r => r && [r._id, r.status, r.checkIn, r.checkOut])]);
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
   const VIA = { airbnb2: () => Sx('SayAirbnb', "{Airbnb}"), airbnb: () => Sx('SayAirbnb', "{Airbnb}"), bookingcom: () => Sx('SayBookingCom9yax', "{Booking.com}"), homeaway2: () => Sx('SayVrbo', "{Vrbo}"), homeaway: () => Sx('SayVrbo', "{Vrbo}"), email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}"), note: () => '', log: () => '' };
@@ -404,7 +401,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       return { id: first(m._id, m.id), at: when(m.createdAt), side, from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
         text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] ? VIA[via]() : title(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
     };
-    return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
+    return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en',      // its words are in as many languages as its guests and templates: none is named for it
       fields: { ConversationID: String(first(cv._id, cv.id) || '') },      // what Guesty knows it by: what an answer from Messages is sent to
       options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
       // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (apps/3900164.pmsimport.js, settle)
@@ -441,7 +438,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // the name of the member who sent it. `to`: whom it went to, as an entity on the ledger.
     said(id, sent, { text: words, who, entity, to }) {
       const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[wayOf(sent.way.channel)] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
-      rec.title = ''; delete rec.stamp;                         // (no word of Guesty's list: the next look reads the conversation whole again)
+      rec.title = '';
       rec.options = {}; rec.links = {};
       for (const m of rec.msgs) { m.from = entity ? { entity } : null; m.to = to ? [{ entity: to }] : []; }
       return rec;
@@ -454,17 +451,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     for await (const page of c.cursor('/communication/conversations/' + encodeURIComponent(id) + '/posts', {}, { size: 0, list: d => d.posts || [], most: 400 })) out.push(...page.rows);
     return out;
   }
-  // Every conversation with its messages. Guesty answers for the messages one conversation at a time, so a conversation
-  // that the ledger holds and the inbox list says nothing new about is not asked for again, unless it is still in play
-  // (see convLive), and then once in twenty hours at the most while the server runs.
+  // Every conversation with its messages. Guesty answers for the messages one conversation at a time, and its list carries no time of the
+  // last one, so a conversation that the ledger holds is asked for again only where something may be missing: it is still in play
+  // (see convLive), or Guesty says it is unread while the newest message held of it is not the guest's. Once in twenty hours at the most
+  // while the server runs. (A message that is sent now comes by itself: Guesty calls.)
   const asked = new Map();
   async function* allConversations(c, ctx) {
     for await (const page of c.cursor('/communication/conversations', {}, { size: 100, list: d => d.conversations || [] })) {
       const rows = [];
       for (const cv of page.rows) {
         if (!cv || !cv._id) continue;
-        const key = (ctx && ctx.account ? ctx.account.id : '') + ':' + cv._id, state = ctx && ctx.known ? await ctx.known('Conversations', cv._id, convStamp(cv)) : 'new';
-        if (state === 'same' && !(convLive(cv, now()) && !(asked.get(key) > now() - 20 * 36e5))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        const key = (ctx && ctx.account ? ctx.account.id : '') + ':' + cv._id, state = ctx && ctx.known ? await ctx.known('Conversations', cv._id) : 'new';
+        if (state !== 'new' && !((convLive(cv, now()) || (state === 'ours' && pick(cv, 'state', 'read') === false)) && !(asked.get(key) > now() - 20 * 36e5))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
         try { cv.posts = await messagesOf(c, cv._id); }
         catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
         if (asked.size > 60000) asked.clear();

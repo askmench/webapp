@@ -184,6 +184,7 @@ Under every intent there is a row named by the ledger's own types: Public Reply,
 | Save | the member → the intent (`entity_in` the member, `intent_in` and `intent_out` the intent). `/saved` lists them. |
 | Follow, Subscribe, Mute, Block | a link with the entity above and the member under it |
 | Reply | an intent like any other, whose text names the intent it answers with `+#` (Public Reply). A reply to a limited intent carries that intent's limits (`readers.js`), so it is not public |
+| Message of a thread | a reply to the **first** message of its thread, and never to the one before it. It says there when it was sent and which message of its service it is, `+#Thread 1766690400.52188`: the second is the link's number, the whole its value. So one link says which thread, in what order and when, and one index (`links_thread`) reads a thread in its order and finds its newest message (`ledgerorder.js`, `NEWEST`). Nothing else is written of either |
 | Report | an intent the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the entities under `@SuperpowerOfIdeation`. Administrators read them at `/moderation`. |
 
 - **Who sees what.** Public replies and community notes are read by everyone who can open the intent; the rest of an intent's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.

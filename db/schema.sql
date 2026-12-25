@@ -135,9 +135,10 @@ CREATE TABLE mench.links (
   num       bigint,
   value     text
 );
--- six indexes, one per question
+-- one index per question
 CREATE INDEX links_of_intent   ON mench.links (intent_in, type, num)  WHERE intent_in  IS NOT NULL;  -- an intent's references, settings, next intents and viewers
 CREATE INDEX links_to_intent   ON mench.links (intent_out, type)      WHERE intent_out IS NOT NULL;  -- what leads to an intent: parents, replies, choices
+CREATE INDEX links_thread ON mench.links (intent_out, num DESC, id DESC) INCLUDE (intent_in, creator) WHERE type = 31834 AND num > 1000000000;  -- the messages of a thread, the newest first: each a reply to its first one, with the second it was sent for its number
 CREATE INDEX links_entity_intent ON mench.links (entity_in, intent_in DESC) WHERE entity_in IS NOT NULL; -- what a reader has viewed; intents that mention an entity (the feed is "mentions @start")
 CREATE INDEX links_member    ON mench.links (entity_out, entity_in)   WHERE entity_out IS NOT NULL;  -- is this entity under that entity; everything an entity is under
 CREATE INDEX links_under     ON mench.links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)

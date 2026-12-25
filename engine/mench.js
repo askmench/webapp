@@ -48,8 +48,10 @@ const Mench = (() => {
       ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
       ln.segs.forEach((s, at) => {
         if (!s.ref) return;
-        // ...and if that first word is an @reference, the rest of the line is its value
-        s.value = (ln.structural && at === first && s.sign === '@') ? (ln.raw.slice(s.start + s.prefix.length + 1 + s.name.length).trim() || null) : null;
+        // ...and if that first word is an @reference, the rest of the line is its value. After a #reference it is words, unless it says when:
+        // the second something was sent, counted from 1970, and which of its kind it is ("+#Thread 1766690400.52188")
+        const rest = ln.structural && at === first ? ln.raw.slice(s.start + s.prefix.length + 1 + s.name.length).trim() : '';
+        s.value = s.sign === '@' || /^\d{10}(\.\d+)?$/.test(rest) ? rest || null : null;
         s.line = i;
         refs.push(s);
       });

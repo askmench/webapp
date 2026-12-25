@@ -1,7 +1,7 @@
 // App 3541686 on mench.com: Messages (@Messages). The inbox: every conversation a connection brought in, read in Messages.
 //
 // A conversation with a guest, an email thread and a guest's review are each a thread of intents on the ledger
-// (apps/3900164.pmsimport.js): the first intent starts it and stands for the whole, every later one answers the one before, and each is
+// (apps/3900164.pmsimport.js): the first intent starts it and stands for the whole, every later one answers that one, and each is
 // written in the name of whoever sent it. This file reads them back for a member, and is where a person says one is done.
 // Nothing here has a table of its own.
 //
@@ -9,8 +9,8 @@
 //                     connection imports for (apps/3900164.js, readable): the same rule as everything else a connection brings in
 //   its source        the connection its intents are limited to. Messages filters by it: two Guesty accounts and a mailbox
 //                     are three sources
-//   newest first      by the link that keeps a thread's latest (@PMSLastMessageAt, written by its connection): the second
-//                     its newest message was sent. A thread that gets a new message goes to the top
+//   newest first      by its newest message: the reply to its first intent with the highest number, which is the second it was
+//                     sent (ledgerorder.js, NEWEST). A thread that gets a new message goes to the top
 //   pending or done   a thread is pending until its first intent references @PMSConversationDone, and pending again when that
 //                     reference is taken away. Only a person signed in on the site sets it or takes it away: this file
 //                     refuses an API key, nothing that runs by itself calls it, and no AI is given a way to
@@ -126,18 +126,19 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
     const rows = await q(`SELECT l.intent_in AS intent, l.entity_in AS kind,
         (SELECT o.entity_in FROM mench.links o WHERE o.intent_in = l.intent_in AND o.type = $3 AND o.entity_in = ANY($4::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL ORDER BY o.id DESC LIMIT 1) AS source,
-        (SELECT a.num || ':' || coalesce(a.intent_in, 0) FROM mench.links a WHERE a.intent_out = l.intent_in AND a.type = $6 AND a.entity_in = ANY($5::bigint[]) AND a.entity_out IS NULL ORDER BY a.id DESC LIMIT 1) AS act,
+        ${ledgerOrder.NEWEST('l.intent_in', '$5', a => `${a}.num || ':' || ${a}.intent_in`)} AS act,
+        (SELECT f.value FROM mench.links f WHERE f.intent_in = l.intent_in AND f.entity_in = $6 AND f.type = $2 AND f.entity_out IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS began,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = l.intent_in AND d.entity_in = $7 AND d.type = $2 AND d.entity_out IS NULL AND d.intent_out IS NULL) AS done
       FROM mench.links l
       WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
         AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $8 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)`,
-      [kinds, MENTION, ONLY, conns, trusted, at.field.get('LastMessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
+      [kinds, MENTION, ONLY, conns, trusted, at.field.get('MessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
     const old = [];
     for (const r of rows) {
       const source = N(r.source); if (!source) continue;                              // limited to a connection this member does not read
-      if (!r.act) { old.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one intent for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
-      const [last, tail] = String(r.act).split(':').map(N);
-      out.rows.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '', last, tail: tail || N(r.intent), done: !!r.done });
+      if (!r.began) { old.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one intent for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
+      const began = N(String(r.began).split('.')[0]) || 0, [last, tail] = String(r.act || '').split(':').map(N);
+      out.rows.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '', last: Math.max(began, last || 0), tail: last >= began && tail || N(r.intent), done: !!r.done });
     }
     out.rows.sort((a, b) => b.last - a.last || b.intent - a.intent);
     // the property each thread is about, then only what Genie is on for (see aboutListing)
@@ -308,7 +309,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const f = await found(me, tag);
     if (!f) return { missing: true };
     const at = await engine.ids(), trusted = [f.source.id, ...f.source.kin], PER = 200;
-    const all = (await engine.threadRows(q, trusted, f.row.intent, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id);
+    const all = (await engine.threadRows(q, trusted, f.row.intent, f.source.id)).filter(r => r.blind);
     const cut = /^\d{1,6}$/.test(String(before || '')) ? Math.min(all.length, N(before)) : all.length, page = all.slice(Math.max(0, cut - PER), cut);
     const intents = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [page.map(r => r.id)]) : []).map(p => [N(p.id), p]));
     const entities = new Map(), who = [...new Set([...intents.values()].map(p => N(p.creator)))];
@@ -388,7 +389,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
 
   // A thread's messages as an AI app is given them, oldest first: who wrote each, which way it went, when, and what it said
   async function wordsOf(f, most) {
-    const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).sort((a, b) => a.at - b.at || a.depth - b.depth || a.id - b.id).slice(-most);
+    const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).slice(-most);
     const intents = new Map((all.length ? await q(`SELECT id, hashtag, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [all.map(r => r.id)]) : []).map(p => [N(p.id), p]));
     const out = [];
     for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }

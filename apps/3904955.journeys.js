@@ -11,6 +11,7 @@
 'use strict';
 const crypto = require('crypto');
 const Sx = require('../say');
+const { WHEN } = require('../ledgerorder');
 
 const N = Number, DAY = 86400;
 const clip = (s, most = 600) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
@@ -104,9 +105,10 @@ const RUN = {
   // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on the ledger
   async TestGuestMessages(x) {
     const k = await x.guests(), now = x.now() / 1000; if (!k.at || !k.list) return pass(Sx('SayNoConnectionBringsInMessages', "No {connection} brings in {messages}"));
-    const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, split_part(l.value, '.', 1)::float8 AS sent FROM (SELECT intent_in, value FROM mench.links WHERE entity_in = $1 AND intent_in IS NOT NULL ORDER BY intent_in DESC LIMIT 600) l
-      JOIN mench.intents p ON p.id = l.intent_in JOIN mench.chains c ON c.id = p.id WHERE l.value ~ '^[0-9]{10}[.]' AND split_part(l.value, '.', 1)::float8 > $3
-        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, now - DAY]);
+    const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, l.sent::float8 AS sent FROM (
+        SELECT intent_in, split_part(value, '.', 1)::bigint AS sent FROM mench.links WHERE entity_in = $1 AND intent_in IS NOT NULL AND value ~ '^[0-9]{10}[.]' AND split_part(value, '.', 1)::bigint > $3
+        UNION ALL SELECT r.intent_in, r.num FROM mench.links r WHERE r.type = 31834 AND ${WHEN('r')} AND r.num > $3) l
+      JOIN mench.intents p ON p.id = l.intent_in JOIN mench.chains c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, now - DAY]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
     const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), late = rows.filter(r => N(r.came) - N(r.sent) > 600), just = rows.filter(r => now - N(r.sent) < 21600), slow = just.filter(r => N(r.came) - N(r.sent) > 600);
     const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi33rl', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than ten minutes", rows.length, half, late.length);

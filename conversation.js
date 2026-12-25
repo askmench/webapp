@@ -10,7 +10,8 @@
 
      up      the intents above an intent, by the links alone. A reply stands under the intent it answers (readers.js, ANSWERS). An
              idea of an answer answers nothing itself: it stands in the answer that leads to it, so a reply to an idea goes
-             on from the whole answer. The same holds for the steps of a reply its writer wrote as several intents
+             on from the whole answer. The same holds for the steps of a reply its writer wrote as several intents. Every message of a
+             thread answers the first one and says when it was sent (ledgerorder.js, WHEN): above it stands the one sent before it
      read    those intents, oldest first, as one member may read them, each in its own words (own), with everything it leads to,
              to the last intent (context.js, down), and the pictures and videos it shows. An intent that not everybody who reads the
              answer may read is named and not told (readers.js, tells)
@@ -20,7 +21,7 @@
    Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of an intent, which shows the
    conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstIntent.
    What Mench is, in full: https://mench.com/about */
-const { ANSWERS } = require('./readers');
+const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder');
 
 const N = Number, NEXT = 4228;
 // Characters: of a whole conversation, of one intent, of each intent it leads to, and of an intent told in short; how many intents back
@@ -39,7 +40,8 @@ const UP = `WITH RECURSIVE up(id, how, d, seen) AS (
             AND NOT EXISTS (${answersOf('up.id', 'r')} AND NOT EXISTS (${answersOf('a.id', 's')} AND s.intent_out = r.intent_out))
           ORDER BY l.id LIMIT 1)
         UNION ALL
-        (SELECT l.intent_out, 'answers'::text, 1 FROM mench.links l WHERE l.intent_in = up.id AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 1)) y
+        (SELECT coalesce(${BEFORE('l')}, l.intent_out), 'answers'::text, 1
+          FROM mench.links l WHERE l.intent_in = up.id AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 1)) y
       ORDER BY y.first LIMIT 1) x
     WHERE up.d < $3 AND NOT x.id = ANY(up.seen))
   SELECT id, how FROM up WHERE d > 0 ORDER BY d`;
@@ -52,13 +54,13 @@ const up = async (q, id, most = MOST.up) => (N(id) ? await q(UP, [N(id), ANSWERS
    value of `says` (who asked, whose key paid). One of `alone` says nothing with nothing after it (an AI model it asked), or with a mark of the site's own. A line with a
    thing of a ranking and its place, a caption, a task's due date and anything else a person could mean stays. Only an answer has a line of `says`: in an intent a person wrote, the words
    after an entity of `quiet` are theirs ("@AIRanking these three hotels"), and a number is not (a most it may cost). */
-const LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, MARK = /^[a-z]:\S/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+[a-z]:\S.*)?[ \t]*$/gm;      // MARK: what an app of the site wrote to find an intent again (Knowledge, Distill, My Data)
+const SENT = /^\d{10}(\.\d+)?$/, LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, MARK = /^[a-z]:\S/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+[a-z]:\S.*)?[ \t]*$/gm;      // MARK: what an app of the site wrote to find an intent again (Knowledge, Distill, My Data)
 function own(body, { quiet = new Set(), says = new Set(), alone = null } = {}) {
   const lines = String(body || '').replace(/\r/g, '').split('\n').map(l => ({ l, m: LINE.exec(l.trim()) })), said = m => !!(m && m[4] && says.has(m[4].trim())), answer = lines.some(x => said(x.m));
   return lines.filter(({ m }) => {
     if (!m) return true;
     const [, mark, sign, id, value] = m;
-    if (sign === '#') return !!value;
+    if (sign === '#') return !!value && !SENT.test(value);      // (a message of a thread says there when it was sent)
     if (value ? said(m) || (MARK.test(value) && alone && alone.has(N(id))) : /[;:.,_]/.test(mark) || (alone && alone.has(N(id)))) return false;
     return !quiet.has(N(id)) || (!answer && /\p{L}/u.test(value || ''));
   }).map(x => x.l).join('\n').replace(/\n{3,}/g, '\n\n').trim();

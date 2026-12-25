@@ -256,8 +256,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
       return null;
     });
     const g = guesty({ fetch: s.fetch, ...c, perMinute: 60000 }), kind = kindOf(g, 'Conversations'), client = g.open({ lane: 'conv', token: 'T' });
-    // the ledger holds three of them; the inbox row of one of those reads differently now
-    const known = async (born, id, stamp) => { assert.strictEqual(born, 'Conversations'); assert.ok(typeof stamp === 'string' && stamp.length > 10); return id === 'new1' || id === 'none1' ? 'new' : id === 'moved1' ? 'changed' : 'same'; };
+    // the ledger holds three of them; of one, which Guesty says is unread, the newest message it holds is not the guest's
+    const known = async (born, id) => { assert.strictEqual(born, 'Conversations'); return id === 'new1' || id === 'none1' ? 'new' : id === 'moved1' ? 'ours' : 'theirs'; };
     const raws = await drain(kind.pull(client, { account: { id: 'acc' }, known })), by = id => raws.find(r => r._id === id);
     assert.deepStrictEqual(raws.map(r => r._id), ['new1', 'old1', 'live1', 'moved1', 'none1']);
     assert.deepStrictEqual(by('old1'), { _id: 'old1', unchanged: true });                     // long over and nothing new in its row: not asked for
@@ -267,9 +267,9 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const asked = () => s.calls.filter(x => /\/posts$/.test(x.path)).map(x => x.path.split('/')[3]);
     assert.deepStrictEqual(asked(), ['new1', 'new1', 'live1', 'moved1', 'none1']);
     assert.ok(s.calls.filter(x => /\/posts$/.test(x.path)).every(x => !('limit' in x.query)));
-    // a second run a moment later: the one in play was asked for within the last twenty hours, so it is left too
-    const again = await drain(kind.pull(client, { account: { id: 'acc' }, known: async (b, id) => id === 'moved1' ? 'changed' : 'same' }));
-    assert.deepStrictEqual(again.filter(r => !r.unchanged).map(r => r._id), ['moved1']);
+    // a second run a moment later: both were asked for within the last twenty hours, so they are left too
+    const again = await drain(kind.pull(client, { account: { id: 'acc' }, known: async (b, id) => id === 'moved1' ? 'ours' : 'theirs' }));
+    assert.deepStrictEqual(again.filter(r => !r.unchanged).map(r => r._id), []);
     // the shape: who said what, when, by what way; oldest first; a web page's words; what it names
     const rec = kind.shape(by('new1'));
     assert.strictEqual(rec.title, 'Conversation with Ann Guest');
@@ -282,9 +282,6 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual([rec.fields, rec.lang], [{ ConversationID: 'new1' }, 'en']);      // what Guesty knows it by is kept, for an answer; what moves (how many messages, when the last came, where it stands in Guesty's inbox) is not kept on its first intent
     assert.deepStrictEqual([rec.links, rec.options], [{ Guests: ['g1'], Reservations: ['r1'], Listings: ['l1'] }, { Channels: ['Airbnb'] }]);
     assert.deepStrictEqual(kind.shape(by('old1')), { id: 'old1', unchanged: true });
-    // its stamp reads the same while the inbox row does, and differently once the row is unread
-    assert.strictEqual(kind.shape(row('z')).stamp, kind.shape({ ...row('z'), createdAt: at(-1) }).stamp);
-    assert.notStrictEqual(kind.shape(row('z')).stamp, kind.shape(row('z', { state: { read: false, status: 'OPEN' } })).stamp);
     // a preview reads the messages of a few, to weigh them
     const pre = await kind.read(client, {});
     assert.ok(pre.total === 5 && pre.weigh.length >= 1 && pre.weigh[0].posts.length === 3 && pre.sample.length === 2);

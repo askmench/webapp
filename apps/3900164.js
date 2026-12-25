@@ -1049,14 +1049,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!last || !last.data || !Array.isArray(last.data.kinds)) return { kinds: [], site: 0, perms };
     return { kinds: last.data.kinds.map(k => k && k.born).filter(b => M.KINDS[b] && adapter.kinds.some(x => x.born === b && x.pull && x.shape)).map(said), site: N(last.data.site) || 0, perms };
   }
-  // A conversation or a review a connection still holds as one intent, as it was brought in before threads: its head has no latest message.
+  // A conversation or a review a connection still holds as one intent, as it was brought in before threads: its first intent says of no message when it was sent.
   const MENTION = 31835;
   async function oneApiece(connId, born) {
-    const E = await engine.ids(), kind = E.kind && E.kind.get(born), act = E.field && E.field.get('LastMessageAt'), part = (E.field && E.field.get('PartNumber')) || 0;
-    if (!kind || !act) return false;
+    const E = await engine.ids(), kind = E.kind && E.kind.get(born), said = E.field && E.field.get('MessageAt'), part = (E.field && E.field.get('PartNumber')) || 0;
+    if (!kind || !said) return false;
     return (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_out = l.intent_in AND a.type = $4 AND a.entity_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $5 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) LIMIT 1`, [kind, MENTION, connId, act, part])).length > 0;
+        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = $4 AND a.type = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $5 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) LIMIT 1`, [kind, MENTION, connId, said, part])).length > 0;
   }
   // A connection made before permissions were asked for is carried over once, in its member's name: what its last import
   // brought in it goes on reading, what could be changed at its app from Mench still can be, and the rest is none. Its

@@ -127,7 +127,7 @@ async function parse(q, text) {
   // The title is the first line that says something. A line that opens with a reference and goes on counts; a line that
   // is a reference and nothing else is passed over while another line can be the title, and stands as the title when none can.
   // So is a line that is the address of a picture, which the page shows.
-  const bare = l => (l.structural && l.segs.filter(s => s.ref).length === 1 && l.segs.every(s => s.ref || !(s.text || '').trim())) || PICTURE.test(l.raw.trim());
+  const bare = l => (l.structural && l.segs.filter(s => s.ref).length === 1 && l.segs.every(s => s.ref || !(s.text || '').trim() || l.segs.some(r => r.sign === '#' && r.value))) || PICTURE.test(l.raw.trim());
   for (const ln of parsed.lines) ln.bare = bare(ln);
   parsed.title = (parsed.lines.find(l => !l.bare && l.raw.trim()) || parsed.lines.find(l => l.raw.trim()) || { raw: '' }).raw.trim();
   return parsed;
@@ -353,11 +353,11 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const had = current ? { entities: new Set(before.filter(l => l.entity_in).map(l => l.entity_in)), intents: new Set(before.filter(l => l.intent_out).map(l => l.intent_out)) } : null;
     const added = { entities: [], intents: [] };
     for (const r of parsed.refs) {
-      const want = { ...wantOf(r, intent), num: ++n };
+      const want = { ...wantOf(r, intent), num: ++n }; if (r.sign === '#' && r.value) want.num = ledgerOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
       if (want.intent_out === intent) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
-      if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }
+      if (same) { kept.add(same.id); if (same.num !== want.num) { await write({ ...want, voids: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
         await write(want); written++;

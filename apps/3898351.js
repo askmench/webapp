@@ -31,6 +31,7 @@
 const together = require('../together');
 const given = require('../given'), { made } = require('../memory');
 const spaces = require('../spaces');      // which spaces a member is placed in
+const ledgerOrder = require('../ledgerorder');
 const { CHOICE } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
@@ -74,7 +75,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
         WHERE l.entity_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.intent_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')}) AND NOT ${CHOICE('p')}      -- (a choice names who reads the question it is of: they are told of the question)
-          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.intent_in = l.intent_in AND cm.entity_in = ${P(8)} AND cm.entity_out IS NULL AND cm.intent_out IS NULL))
+          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.intent_in = l.intent_in AND cm.entity_out IS NULL AND ((cm.entity_in = ${P(8)} AND cm.intent_out IS NULL) OR (cm.type = 31834 AND ${ledgerOrder.WHEN('cm')}))))      -- (a message a connection brought in: the first of its thread, or one that answers it)
           AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.intent_in = l.intent_in AND af.entity_in = ANY(${P(17)}::bigint[]) AND af.entity_out IS NULL AND af.intent_out IS NULL)
           -- an intent names them once: by the first of its references, so one written since is not told again for a second one
           AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = l.intent_in AND o.entity_in = $1 AND o.type = ANY(${P(1)}::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.creator <> $1 AND o.id < l.id)),
