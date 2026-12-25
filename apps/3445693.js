@@ -166,7 +166,8 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       for (const k of ['intent_in', 'intent_out']) if (r[k] !== null) pids.add(String(r[k]));
     }
     const limited = await limitedOf(rows.map(r => r.intent_in ?? r.intent_out)), shut = r => hiddenValue(r) || limited.has(String(r.intent_in ?? r.intent_out));
-    const bodies = rows.filter(r => shape(r) === 'intent' && r.value && !shut(r)).map(r => r.value);
+    const tied = r => shape(r) === 'link' && /^@\d+$/.test(r.value || '');      // a link whose value is one entity, by its number: it is said by the handle that entity has today
+    const bodies = rows.filter(r => (shape(r) === 'intent' || tied(r)) && r.value && !shut(r)).map(r => r.value);
     const names = await lookup([...bodies, ...[...pids].map(id => '#' + id)], [...uids]), entities = {}, intents = {}, types = {}, gone = Object.fromEntries(names.was);      // gone: the last name of what was removed since, by its sign and its id
     for (const id of uids) { const u = names.un.get(N(id)); if (u) entities[id] = [u.handle, u.name || '', u.cover || '']; }
     for (const id of pids) { const tag = names.pn.get(N(id)); if (tag) intents[id] = tag; }
@@ -178,7 +179,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const n = v => v === null ? null : N(v);
     const out = rows.map(r => {
       const is = shape(r), hid = shut(r), value = hid || r.value === null ? undefined : r.value.slice(0, CUT);
-      const body = is === 'intent' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : null;
+      const body = is === 'intent' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : value !== undefined && tied(r) ? readable(value, names) : null;
       return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.entity_in), uo: n(r.entity_out), pi: n(r.intent_in), po: n(r.intent_out),
         num: r.num === null ? null : String(r.num), voids: n(r.voids), voidedBy: n(r.voided_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
         value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,

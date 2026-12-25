@@ -65,7 +65,7 @@
       title = '<span class="tt">' + Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + '</span>';
     } else {
       badge = '<span class="av sq soft">' + (t.mark ? esc(t.mark) : typeIcon({ icon: t.icon }) || esc((t.name || '?').slice(0, 1))) + '</span>';
-      sub = r.value || ''; title = lgSlots(r, t);
+      sub = r.title || r.value || ''; title = lgSlots(r, t);
     }
     const site = (lg.entities[r.site] || [])[1] || (lg.entities[r.site] || [])[0] || '';
     const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.entities[r.app] || [])[1] || (lg.entities[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one

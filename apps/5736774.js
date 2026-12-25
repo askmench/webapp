@@ -162,6 +162,9 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.entities x WHERE x.id = l.entity_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', num: Number(r.num) || undefined, ...valueOf(r) }));      // (num: its place, as the link holds it)
     }
+    // a value that is one entity, by its number (what ties two listings: @123), is said by the handle that entity has today, as a reference in a text is
+    const tied = ['up', 'down', 'between'].includes(k.shape) ? out.rows.filter(r => /^@\d+$/.test(r.value || '')) : [];
+    if (tied.length) { const names = await lookup(tied.map(r => r.value)); for (const r of tied) r.value = named(r.value, names); }
     if (['entities', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
       const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);

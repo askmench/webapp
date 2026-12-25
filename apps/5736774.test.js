@@ -29,6 +29,11 @@ test('a line says the place its link holds, and administrators are led to the ki
   const rest = page.restOf({ handle: 'Ops', shape: 'down', rest: [{ id: 7, name: 'Invited', count: 2 }] }); assert.ok(rest.includes('/ledger?up=Ops&type=7&state=live') && rest.includes('>Invited</a> 2'), rest);
   assert.ok(page.restOf({ handle: 'Ops', shape: 'up', rest: [{ id: 7, name: 'Invited', count: 2 }] }).includes('/ledger?down=Ops&')); assert.strictEqual(page.restOf({ handle: 'Ops', shape: 'down' }) + page.restOf({ handle: 'Ops', shape: 'down', rest: [] }), '');
 });
+test('a value that is one entity, by its number, is said by the handle it has today, and every other value as it was typed', async () => {
+  const a = own.indexOf('    const tied = '), b = own.indexOf("\n    if (['entities', 'up'", a); assert.ok(a > 0 && b > a);
+  const say = async (shape, values) => { const out = { rows: values.map(value => ({ value })) }; await new Function('k', 'out', 'lookup', 'named', 'return (async () => {' + own.slice(a, b) + '})()')({ shape }, out, async texts => texts.map(t => t.slice(1)), (t, names) => names.includes(t.slice(1)) ? '@MirrorPricing' : t); return out.rows.map(r => r.value); };
+  assert.deepStrictEqual(await say('up', ['@123', 'Flat @5450', '', undefined, '@Ana', '12']), ['@MirrorPricing', 'Flat @5450', '', undefined, '@Ana', '12']); assert.deepStrictEqual(await say('views', ['@123']), ['@123']);
+});
 test('the line that says what a link is stands in a row on every page: no app names a box of its own the same', () => {
   // the box of Context must not wear that line's class: it once stood the line in a column on every page of an entity
   const css = read('web/styles.css'); assert.strictEqual((css.match(/^\.ctx \{/gm) || []).length, 1); assert.ok(!/class="ctx"/.test(read('apps/7723776.page.js')));
