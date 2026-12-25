@@ -261,6 +261,7 @@
   // what to do about it, as the ledger has it: the description of that kind of trouble
   const aiTodo = why => (menuChoices('AIAnswerTroubles').find(e => e.key === why) || menuChoices('AIAnswerTroubles').find(e => e.key === 'error') || { about: '' }).about;
   const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (ai.js, state)
+  const aiMany = (models, cost) => cost ? Hx('SayThisAsksAIModelsAboutInAllWithYourOwnKeys3ard', "This asks {} {AI models}, about {} in all with your own keys.", n(models), esc(cxCost(cost))) : Hx('SayThisAsksAIModelsWithYourOwnKeys86rr', "This asks {} {AI models} with your own keys.", n(models));
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
@@ -268,12 +269,14 @@
       todo = x => (t => (t ? ' <span class="dim">' + esc(t) + '</span>' : ''))(RULE[x.why] ? '' : aiTodo(x.why === 'againloop' ? 'again' : x.why));
     return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsAnswering5qcj', "{} is answering…", who(x)) + '</span></p>').join('')
       + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + todo(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
+      // so many that its writer sees the price first, and says yes
+      + (a.waits ? '<p class="aion"><span>' + aiMany(a.waits.models, a.waits.cost) + '</span></p><p><button type="button" class="btn small" data-aiagain="' + esc(p.hashtag) + '" data-sure="1">' + Hx('SayAskThemAll', "Ask them all") + '</button> <button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '" data-sure="0">' + Hx('SayDoNotAsk', "Do not ask") + '</button></p>' : '')
       + (a.lost.some(x => x.again) ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aiagain]'); if (!b) return;
     e.preventDefault(); e.stopPropagation(); b.disabled = true;
-    const r = await post('/api/ai/again', { intent: b.dataset.aiagain }).catch(() => null);
+    const r = await post('/api/ai/again', { intent: b.dataset.aiagain, ...(b.dataset.sure ? { sure: b.dataset.sure === '1' } : {}) }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     if (r.stopped) toast(Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field).replace(/^\. /, ''));
     else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
@@ -436,10 +439,10 @@
   }
   // Taking something back is asked first, in a sheet at the foot of the window: the question, a button that does it, and
   // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no.
-  function sure(question, doIt, note) {
+  function sure(question, doIt, note, calm = false) {      // calm: nothing is taken back, so its button is as any
     return new Promise(done => {
       const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', question);
-      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn danger" data-yes>' + esc(doIt) + '</button></div>';
+      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn' + (calm ? '' : ' danger') + '" data-yes>' + esc(doIt) + '</button></div>';
       let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(true); });
       d.addEventListener('cancel', e => { e.preventDefault(); end(false); });

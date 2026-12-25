@@ -38,6 +38,10 @@
     // an edit whose words changed is read for the entities it names, as a new intent is; where the reading finds something, it is
     // shown and the next press saves
     if (draft.edit && f.dataset.named !== '1' && String(f.text.value).trim() !== String(draft.was || '').trim() && await readEdit(f)) return;
+    // so many models that their writer sees the price first (ai.js, wakeApps)
+    const all = draft.edit || !spv.data ? [] : (spv.data.asks || []).filter(x => !x.stop), many = all.length > (spv.data && spv.data.most || Infinity);
+    if (many) { const cost = all.reduce((t, x) => t + (Number(x.cost) || 0), 0);
+      if (!(await sure(Tx('SayAskAIModels3ziq', "Ask {} {AI models}?", n(all.length)), Tx('SayAskThemAll', "Ask them all"), cost ? Tx('SayThisAsksAIModelsAboutInAllWithYourOwnKeys3ard', "This asks {} {AI models}, about {} in all with your own keys.", n(all.length), cxCost(cost)) : Tx('SayThisAsksAIModelsWithYourOwnKeys86rr', "This asks {} {AI models} with your own keys.", n(all.length)), true))) return; }
     btn.disabled = true;
     try {
       // the answers typed under a choice, if any (a choice may also name its answers in its own words, as #hashtags)
@@ -47,7 +51,7 @@
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
       const kept = await sealFiles(add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value), words = kept.text;
       if (kept.error) { msg.textContent = kept.error; btn.disabled = false; return; }
-      const r = await post('/api/intents', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(draft.reply && draft.pub ? { public: true } : {}) });      // public: a reply its writer made public (readers.js)
+      const r = await post('/api/intents', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(draft.reply && draft.pub ? { public: true } : {}), ...(many ? { sure: true } : {}) });      // public: a reply its writer made public (readers.js); sure: they have seen the price of asking so many
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       sentOpen.clear();
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'), opens = saved || replied ? '' : draft.open || ''; draft = BLANK();

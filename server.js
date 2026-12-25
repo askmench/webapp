@@ -3295,7 +3295,7 @@ const DOORS = new Map(Object.entries({
     // AI, in windows of the site
     // a page saved from the browser: the intent that would keep it, for its writer to read first (apps/7722704.keep.js)
     'chromeextension/keep': async (site, me, body) => { const made = require('./apps/7722704.keep').keepText({ ...body, me: me.handle }); if (!made) throw new pub.Say(Sx('SayThereIsNothingToSaveFromThatPageItNeedsAWebA6a95', "There is nothing to save from that page: it needs a web address and either a title or something selected")); return { ok: true, ...made }; },
-    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.intent), 'ai/lineup': (site, me, body) => agree.lineUp(site, me, body.intent, id => ai.rankingFor(me, id)), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, public: body.public }),
+    'ai/again': (site, me, body) => ai.askOnceMore(site, me, body.intent, body.sure), 'ai/lineup': (site, me, body) => agree.lineUp(site, me, body.intent, id => ai.rankingFor(me, id)), customagents: (site, me, body) => ai.agents.act(site, me, body), sendpreview: (site, me, body) => ai.previewDraft(site, me, { text: body.text, public: body.public }),
     genieai: (site, me, body) => genie.act(site, me, body), skills: (site, me, body) => skills.add(site, me, body),
     'inbox/act': (site, me, body) => inbox.act(site, me, body), 'inbox/summary': (site, me, body) => inbox.summarize(site, me, body), 'inbox/translate': (site, me, body) => inbox.translate(site, me, body), 'inbox/primary': (site, me, body) => inbox.setPrimary(site, me, body),
     // rentals
@@ -3508,7 +3508,8 @@ async function writeIntent(site, me, body) {
   beat.at = 0;
   // an AI app or agent the intent references answers it; an edit asks only the ones it added (done.added). The reader does not wait
   if (!edit || (done.added && (done.added.entities.length || done.added.intents.length))) try {
-    const asks = done.asks = await ai.wake(site, me, done);
+    const asks = done.asks = await ai.wake(site, me, done, { sure: body.sure === true && !me.viaKey });      // sure: they have seen what it costs to ask so many
+    if (asks.waits) done.waits = asks.waits;
     if (asks.batched && asks.batched.length) done.batched = asks.batched;
     if (asks.stopped) done.stopped = asks.stopped;
     if (asks.held && asks.held.length) done.held = asks.held;

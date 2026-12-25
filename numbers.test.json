@@ -470,5 +470,6 @@
  "ImportedTextsOnAPage": 15,
  "MissedAnswersInARow": 2,
  "DaysMissedAnswersCount": 30,
- "HoursBeforeALoopAsksAgain": 24
+ "HoursBeforeALoopAsksAgain": 24,
+ "ModelsAskedWithoutAYes": 10
 }

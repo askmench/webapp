@@ -106,7 +106,7 @@ const call0 = call;
 // two as one. With too little of it, a model that thinks before it writes uses it up before a word of its answer stands. A
 // member pays for what is used and never for the room. A model that can write less than this says so, and is asked with what
 // it can (ALLOWS.small)
-const ALLOWS = require('./numbers')({ room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000],
+const ALLOWS = require('./numbers')({ many: 'ModelsAskedWithoutAYes', room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000],
   lost: ['DaysAMissingAnswerIsSaid', 86400000], readers: 'AnswersPreparedAtOnce', writers: 'AnswersWrittenAtOnce', parts: 'PartsAnsweredOneByOne' });
 // One long question to a service (stream.js): its answer read as it is written, and what it took known even where it was cut off.
 // A service that will not send a stream is asked for its answer whole
@@ -732,7 +732,7 @@ function ownAddress(who) {
      `restart`    it is not asked again.
    These two rules need no ledger, so they stand here, where a test reads them (ai.again.test.js). */
 const CUT = { again: 'again', loop: 'againloop', over: 'restart' };      // one not taken up soon (ALLOWS.again) is not asked again: its writer has moved on
-const STOPPED = 'stopped';      // what stands at a loop for a model it left out because that has stopped answering (misses.js)
+const STOPPED = 'stopped', WAITS = 'waits';      // what stands at a loop for a model it left out because that has stopped answering (misses.js), and at an intent that asks so many that its writer says yes to the price first
 // Which of the three one answer under way gets. a: { me, intent, once, plain } as answer() keeps it; rerun: the intents of the
 // loops whose run this stop cut off.
 //   An answer of its own to an intent is asked again, once. The orders of a ranking, the parts of a team, the steps of a
@@ -820,7 +820,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         WHERE k.entity_in = ANY($3::bigint[]) AND k.intent_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND c.time >= now() - interval '30 days' GROUP BY 1`, [me.id, PAYS, ids, usd ? usd.id : 0])) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
     return out;
   }
-  const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop, STOPPED, 'trial', 'lent']);      // what held an answer back that is no trouble: its member's own limit or rule, a restart after which it is asked again, a loop that leaves out what has stopped answering; and what is no answer: a trial, what another's key paid
+  const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop, STOPPED, WAITS, 'trial', 'lent']);      // what held an answer back that is no trouble: its member's own limit or rule, a restart after which it is asked again, a loop that leaves out what has stopped answering; and what is no answer: a trial, what another's key paid
   /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
      after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
@@ -2116,9 +2116,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     log('[ai] the ranking of #' + p.hashtag + ': ' + things.length + ' things listed in #' + list.hashtag + ', ' + t.columns.length + ' of ' + ready.length + ' models gave an order, for member ' + me.id);
   }
 
-  async function wake(site, me, intent) {
-    const out = await wakeApps(site, me, intent);
-    if (!agentsOut || out.stopped) return out;               // an intent one of its writer's own rules kept from every AI goes to no agent either
+  async function wake(site, me, intent, opts = {}) {      // opts.sure: its writer has seen what it costs to ask so many, and said yes
+    const out = await wakeApps(site, me, intent, opts.sure ? { sure: true } : {});
+    if (!agentsOut || out.stopped || out.waits) return out;               // an intent one of its writer's own rules kept from every AI goes to no agent either
     let more = null; try { more = await agentsOut.wake(site, me, intent); } catch (e) { log('[a2a] the agents #' + (intent && intent.hashtag) + ' names were not asked: ' + String(e && e.message || e).slice(0, 200)); }
     if (!more || (!more.length && !more.held.length && !more.stopped)) return out;
     const all = [...new Set([...out, ...more])]; all.batched = out.batched || [];
@@ -2395,6 +2395,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       log('[ai] the loop #' + p.hashtag + ' of member ' + me.id + ' leaves out @' + r.app.handle + ', which did not answer the last ' + x.times + ' times (' + x.why + ')' + (to && to.pick ? ': @' + to.pick.the.handle + ' answers in its place' : ''));
     }
     if (!ready.length && !makers.length) return out0([]);
+    // More models at once than are asked without a yes: none is asked before their writer has seen the price and said so on the site (askOnceMore). It stands at the
+    // intent until then, with how many. A loop's writer said so when they published it, and once is asked again what a restart cut off
+    { const many = ready.length + makers.length; if (many > ALLOWS.many && !opts.sure && !opts.again && !me.viaLoop) {
+      await failedAt(site, me, p.id, (ready[0] || makers[0]).app.id, String(many), WAITS); log('[ai] #' + p.hashtag + ' asks ' + many + ' models: they wait until member ' + me.id + ' says yes');
+      const out = []; out.batched = []; out.waits = many; return out0(out); } }
     // @Batch: an intent that can wait is sent to the batch service of each maker that has one, for less, and answered when the
     // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIBatchForLoops: where the member
     // chose so, what a loop of theirs asks at each run goes through a batch as if the loop referenced @Batch. Not a loop that
@@ -3103,7 +3108,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
                 own that stopped it, as failedAt intents it. Not said any more once that app has answered, or another in its place.
                 `again`: can it be asked again by hand? One a restart cut off is asked again by itself (askAgain), and not while
                 another answers in its place */
-  async function standingAt(me, id) {
+  async function standingAt(me, id, site = home()) {
     if (!me || !me.id || me.viaKey) return undefined;
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
     const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, since: a.at, fell: !!a.fell }); }
@@ -3113,18 +3118,27 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND a.id > $6 AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4))`, [N(id), REPLY, me.id, ASKS, f.fell ? N(f.fell.id) : 0, N(rows[rows.length - 1].id)]);
       const by = new Map((await writersOf([...new Set(after.map(a => N(a.creator)))], all)).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
       const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
-      for (const r of rows) { const { model, why } = harness.stopRead(r.value);
+      for (const r of rows) { const { model, why } = harness.stopRead(r.value); if (why === WAITS) continue;
         const kind = await kindOf(r.app, model);
         if (lost.some(x => x.app === N(r.app) && x.model === model) || coming.some(x => x.app === N(r.app)) || after.some(a => N(a.id) > N(r.id) && came(a, N(r.app), kind))) continue;
         const a = await face(r.app, model); if (a) lost.push({ ...a, why, at: r.time, again: why !== CUT.again && why !== CUT.loop && !coming.some(x => x.fell) }); }
     }
-    return coming.length || lost.length ? { coming, lost } : undefined;
+    // what waits for its writer's yes: how many it asks, and what that is taken to cost, reckoned as it was before it was published
+    const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await q(`SELECT body FROM mench.intents WHERE id = $1 AND creator = $2`, [N(id), me.id]) : [];
+    const read = p ? await openBody({ id: N(id), body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
+    const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0 } : undefined;
+    return coming.length || lost.length || waits ? { coming, lost, waits } : undefined;
   }
   // Those that did not answer, asked once more by whoever wrote the intent: one question of theirs, as the intent asks it today
-  async function askOnceMore(site, me, tag) {
+  async function askOnceMore(site, me, tag, sure) {      // sure: yes or no to what waits for one
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const [p] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
     if (!p || N(p.creator) !== me.id) throw new Say(Sx('SayOnlyWhoWroteAnIntentAsksItsAIModelsAgain3yt0', "Only who wrote {an intent} asks its {AI models} again"));
+    if (sure !== undefined) {
+      const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_out = $3 AND value LIKE $4`, [type, me.id, p.id, '% ' + WAITS]) : [];
+      for (const r of rows) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
+      const out = sure === true && rows.length ? await wake(site, me, { id: N(p.id), hashtag: p.hashtag }, { sure: true }) : []; return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
+    }
     const lost = ((await standingAt(me, p.id)) || { lost: [] }).lost.filter(x => x.again); if (!lost.length) return { ok: true, asks: [] };
     const out = await wakeApps(site, me, { id: N(p.id), hashtag: p.hashtag }, { again: lost.map(x => ({ app: x.app, model: x.model })), hand: true });
     return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
@@ -4088,7 +4102,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // the connections line, where it is told: how many, how large, and which (theirs to see)
     const lineSaid = lined ? { n: lined.n, tokens: previewRules.tokensOf(lined.chars), list: lined.list, keys: lined.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
     const { depths } = await context.known();                // how far the entities are followed, and the choices there are
-    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight };
+    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight, most: ALLOWS.many };
   }
 
   /* ---------- @Batch: the batches in flight, and what is done when one comes back ----------
