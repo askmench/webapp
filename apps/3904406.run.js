@@ -9,10 +9,10 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
 const Sx = require('../say');
 
 module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  claims, core, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
-  pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
+  acts, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
-  const codeCheck = require('./3904406.codecheck')({ q });
+  const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop says why: `skill` (an instruction the site works by, about
   // loops), `model` (an AI model wrote it)
@@ -165,7 +165,10 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
-      run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
+      // a loop that references @CodeCheck asks an AI itself, about one part of the code at a time: none is asked to answer the loop besides
+      const checks = Number(await born.idOf(q, 'CodeCheck').catch(() => 0)), ofCode = checks > 0 && (await loopRefs(loop.intent)).includes(checks);
+      run.asked = ofCode ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack)
+      run.stopped = !!run.asked.stopped;
       // a loop that asks for an email sends what its agent answered to the members its intent is limited to, where its writer has authority over each of them
       if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: [Sx('SayTheEmailWasNotSentItDidNotWorkThisTime7wte', "the email was not sent: it did not work this time")] }; });
         run.did = sent.did || []; run.undone = sent.undone || [];
@@ -206,7 +209,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
     ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
-    ['CodeCheck', (site, me, loop) => codeCheck.loopRun(loop), () => Sx('SayTheReportOfTheCodeCheckWasNotReadItDidNotWor6zsf', "the report of the code check was not read: it did not work this time")]      // what the daily code check reported (apps/3904406.codecheck.js)
+    ['CodeCheck', (site, me, loop) => codeCheck.loopRun(site, me, loop), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request (apps/3904406.codecheck.js)
   ];
   // Unicode's list of today, and what is new in it (emoji.js)
   async function newEmojiRun(site, me) {

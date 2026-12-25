@@ -64,7 +64,7 @@ const { PmsError } = require('./43017');
 const BASE = 'https://api.github.com', AUTH = 'https://github.com/login/oauth/authorize', TOKEN = 'https://github.com/login/oauth/access_token', SCOPE = 'repo offline_access';
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
-const MOST = { files: 12, changes: 30, file: 400000, made: 200000, lines: 400, shown: 30000, tree: 600 };      // how much one proposal or one reading may hold
+const MOST = { files: 12, changes: 30, file: 400000, changed: 1000000, made: 200000, lines: 400, shown: 30000, tree: 600 };      // how much one proposal or one reading may hold
 
 /* ---------- GitHub's answers, in the one shape (apps/3900164.pmsmodel.js) ---------- */
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
@@ -225,7 +225,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
       if (!files.has(path)) {
         if (files.size >= MOST.files) throw new PmsError(Sx('SayThatIsMoreThanFilesAtOnceProposeThemInSmalle8nig', "That is more than {} files at once: propose them in smaller commits", MOST.files), { kind: 'asked' });
         const had = t.files.get(path);
-        if (had && had.size > MOST.file) throw new PmsError(Sx('SayIsTooLargeToChangeFromHere321g', "{} is too large to change from here", path), { kind: 'refused' });
+        if (had && had.size > MOST.changed) throw new PmsError(Sx('SayIsTooLargeToChangeFromHere321g', "{} is too large to change from here", path), { kind: 'refused' });
         const was = had ? await client.blob(full, had.sha) : null;
         if (had && was === null) throw new PmsError(Sx('SayIsNotTextItCannotBeChangedFromHere84mg', "{} is not text: it cannot be changed from here", path), { kind: 'refused' });
         files.set(path, { was, now: was, sha: had ? had.sha : '', mode: had ? had.mode : '100644' });

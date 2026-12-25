@@ -1,50 +1,168 @@
-// App 3904406 on mench.com: Loops (@Loops). The run of the daily code check (@CodeCheck). What Mench is, in full: https://mench.com/about
+// App 3904406 on mench.com: Loops (@Loops). Its part that works on the code (@CodeCheck). What Mench is, in full: https://mench.com/about
 //
-// This server does not check its own code. An AI that can read the code and push to it does that once a day, and leaves a
-// report on a branch of the repository that nothing deploys from. A run of a loop that references @CodeCheck reads that report
-// and logs what is new in it: the changes made, each with its commit, what was left for the loop's writer to decide, and
-// whether the check ran at all. Where the report is read from is the value on the loop's reference to @CodeCheck, so the address
-// is the ledger's and not this file's. Nothing is asked of an AI here, and nothing is written to the repository.
+// A loop that references @CodeCheck does this at each run, as its writer, with what its writer connected:
+//   what      it takes the next parts of the code, in turn, and asks an AI model about each, with the writer's own key, to move
+//             onto the ledger what the code holds itself and to make the code smaller. The model is told Mench's rules as the
+//             ledger has them (#BuildMenchByTheseRules) and the skill #CheckAPartOfTheCode
+//   changes   it answers with passages to find and what takes their place. Each part's are a commit of their own on a new branch,
+//             with one pull request: nothing reaches the branch the site runs until its writer merges it, and GitHub tests it first
+//   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says
+//             which parts were read, what was changed and where, and what was left to decide
+//   limits    one pull request at a time: while one waits, no model is asked. Of the files there it changes only the one it read
+//             a part of, and the tray. It never reads or changes a test or the schema; a test it writes is a new one
+// What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (3 where it says none, 10 at the most). It
+// names the repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model;
+// else the writer's default one answers.
 'use strict';
-const born = require('../born'), outbound = require('../outbound');
-const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const vm = require('vm');
+const { ANSWERS } = require('../readers');
+const { objectIn } = require('../acts');
+const pub = require('../publish'), defaultBorn = require('../born');
+const { PmsError } = require('./43017');
+const Sx = require('../say');
+const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules', holds: ['"says"', '"changes"', '"found"', '"left"'] } });
 
-const STALE = 30 * 3600000, BACK = 14 * 86400000, MOST = 10, BYTES = 1 << 20;
-const clean = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n);
-const when = r => Date.parse(r && r.at) || 0;
+const N = Number, PART = 40000, PARTS = 3, MOST = 10, BIG = 1000000, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules';
+// what is never read: tests, the schema and the tools, the site key, a list a program makes, and the tray, which every change may add to
+const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'tray.js', 'suffixes.js'] };
+const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
-// What one run of the loop logs. data: the report, { runs: [{ at, result: 'changed' | 'nothing' | 'failed', changes: [{ commit,
-// says }], left: [words], why }] }. before: the words of the loop's earlier views, so that nothing is logged twice.
-// → { found, trouble }, as every built-in action of a loop says what it did (apps/3904406.js, outcome)
-function news(data, before = '', now = Date.now()) {
-  const runs = (data && Array.isArray(data.runs) ? data.runs : []).filter(r => when(r)).sort((a, b) => when(b) - when(a)), last = runs[0];
-  if (!last) return { found: [], trouble: [Sx('SayTheCodeCheckHasNotReportedYet3jq3', "the code check has not reported yet")] };
-  const changes = new Set(), left = new Set(), trouble = [];
-  // a check that did not run, or did not finish, is never read as nothing new
-  if (now - when(last) > STALE) trouble.push(Sx('SayTheCodeCheckHasNotReportedSince1b9j', "the code check has not reported since {}", new Date(when(last)).toISOString().slice(0, 10)));
-  else if (last.result === 'failed') trouble.push(Sx('SayTheLastCodeCheckDidNotFinish2lu0', "the last code check did not finish: {}", clean(last.why, 300) || Sx('SayNoReasonWasGiven8e1f', "no reason was given")));
-  for (const r of runs.filter(r => now - when(r) <= BACK)) {
-    for (const c of Array.isArray(r.changes) ? r.changes : []) { const says = clean(c && c.says, 300), commit = clean(c && c.commit, 12); if (says && !before.includes(commit || says)) changes.add(commit ? says + ' (' + commit + ')' : says); }
-    for (const t of Array.isArray(r.left) ? r.left : []) { const words = clean(t, 300); if (words && !before.includes(words)) left.add(words); }
-  }
-  const some = set => [...set].slice(0, MOST).join('; ');
-  if (left.size) trouble.push(Sx('SayLeftForYouToDecide35sd', "left for you to decide: {}", some(left)));
-  return { found: changes.size ? [Sx('SayChangedTheCode134h', "changed the code: {}", some(changes))] : [], trouble };
+// The code in the order it is read: each file of the repository, a large one in parts. `files`: path → { sha, size }
+const partsOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= BIG).sort((a, b) => a[0] < b[0] ? -1 : 1)
+  .flatMap(([path, f]) => { const of = Math.max(1, Math.ceil(f.size / PART)); return Array.from({ length: of }, (_, i) => ({ path, sha: f.sha, part: i + 1, of })); });
+// One part of a file: the lines that begin in that share of it
+function slice(words, part, of) {
+  const each = words.length / of, from = (part - 1) * each, to = part === of ? Infinity : part * each;
+  let at = 0;
+  return words.split('\n').filter(line => { const start = at; at += line.length + 1; return start >= from && start < to; }).join('\n');
 }
-
-/** @param {{ q: Function, ask?: Function, idOf?: (handle: string) => Promise<number> }} deps */
-module.exports = ({ q, ask = outbound.call, idOf = handle => born.idOf(q, handle) }) => ({
-  // what a run of the loop `loop` ({ intent }) that references @CodeCheck logs
-  async loopRun(loop, now = Date.now()) {
-    const none = why => ({ found: [], trouble: [why] }), check = Number(await idOf('CodeCheck'));
-    const [ref] = await q(`SELECT value FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL ORDER BY id LIMIT 1`, [loop.intent, check]);
-    const address = clean(ref && ref.value, 300).split(' ')[0];
-    if (!address) return none(Sx('SayTheCodeCheckHasNoAddressToReadItsReportFrom3df6', "the code check has no address to read its report from"));
-    const got = await ask(address, { ms: 20000, most: BYTES });      // https and a public host only (outbound.js)
-    if (got.status !== 200 || !got.data) return none(Sx('SayTheReportOfTheCodeCheckCouldNotBeRead1si2', "the report of the code check could not be read ({})", got.status || Sx('SayNoAnswer6mnp', "no answer")));
-    const type = Number(await idOf('LoopRun').catch(() => 0));
-    const views = type ? await q(`SELECT value FROM mench.links WHERE intent_out = $1 AND type = $2 ORDER BY id DESC LIMIT 60`, [loop.intent, type]) : [];
-    return news(got.data, views.map(v => v.value || '').join('\n'), now);
+// A model's answer as it is used, { says, changes, found, left }, or null where it cannot be read
+function answerOf(said) {
+  const j = objectIn(said);
+  if (!j || !Array.isArray(j.changes)) return null;
+  const line = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300), list = a => (Array.isArray(a) ? a : []).map(line).filter(Boolean).slice(0, 8);
+  const changes = j.changes.filter(c => c && typeof c.path === 'string').map(c => typeof c.find === 'string' && typeof c.replace === 'string' ? { path: c.path, find: c.find, replace: c.replace }
+    : typeof c.content === 'string' ? { path: c.path, content: c.content } : null).filter(Boolean);
+  return { says: line(j.says), changes, found: list(j.found), left: list(j.left) };
+}
+// What a model may change, having read a part of `path`: passages of that file and of the tray, and a test that is not there yet.
+// A file it saw a part of is never given whole
+const mayChange = (c, path, files) => c.path === path || c.path === 'tray.js' ? c.find !== undefined
+  : c.content !== undefined && /^[A-Za-z0-9_./-]+\.test\.js$/.test(c.path) && !c.path.includes('..') && !files.has(c.path);
+// The files as these changes leave them, or why they cannot be made: the changes of one part are all made or none. `held`:
+// path → its words as they stand after the parts before. Each file changed still has to be a program
+function apply(held, changes) {
+  const next = new Map(held);
+  for (const c of changes) {
+    const words = next.get(c.path);
+    if (c.find === undefined) { next.set(c.path, c.content); continue; }
+    const at = typeof words === 'string' && c.find ? words.indexOf(c.find) : -1;
+    if (at < 0 || at !== words.lastIndexOf(c.find)) return { why: Sx('SayNoChangeToAPassageToChangeDoesNotStandInItOn46de', "no change to {}: a passage to change does not stand in it once", c.path) };
+    next.set(c.path, words.replace(c.find, () => c.replace));
   }
-});
-module.exports.news = news;
+  for (const c of changes) try { new vm.Script('(async function () {\n' + next.get(c.path) + '\n})'); }
+    catch (e) { return { why: Sx('SayNoChangeToItWouldNoLongerRun0w55', "no change to {}: it would no longer run", c.path) }; }
+  return { next };
+}
+// What a part is written up as, under the loop
+const writeUp = a => [a.says || Sx('SayNothingToChangeHere5czy', "Nothing to change here."),
+  ...a.found.map(x => Sx('SayStillHeldInTheCode1yrd', "Still held in the code: {}", x)),
+  ...a.left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x)),
+  a.changes.length ? Sx('SayFilesItWouldChange8ax1', "Files it would change: {}", [...new Set(a.changes.map(c => c.path))].join(', ')) : ''].filter(Boolean).join('\n');
+
+module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.now, types = () => pub.types(q) }) => {
+  // The repository a loop names and a way to ask GitHub for it, through the connection of its writer that reaches it
+  async function repositoryOf(me, loop) {
+    const c = (await acts.named(me, loop.intent)).find(x => (x.acts || []).some(a => a.key === 'commit_changes'));
+    if (!c) throw new pub.Say(Sx('SayNameYourRepositoryInThisLoopOrAGitHubConnect4ze0', "name your {repository} in this {loop}, or {a GitHub} {connection} of yours"));
+    if (c.may.get('PMSRepositories') !== 'write') throw new pub.Say(Sx('SayOnlyReadsGiveItReadAndWriteForItsRepositorie618u', "@{} only reads: give it {Read and write} for its {repositories} in {Connectors}", c.conn.handle));
+    const client = await pms.clientFor(c.conn.id), ids = new Set();
+    for (const thing of c.things) { const id = await pms.engine.pmsIdOf(c.conn.id, 'PMSRepositories', thing).catch(() => ''); if (id) ids.add(String(id)); }
+    const all = await client.repos(), meant = ids.size ? all.filter(r => ids.has(String(r.id))) : all;
+    if (meant.length !== 1) throw new pub.Say(Sx('SayNameOneRepositoryInThisLoopReaches04sk', "name one {repository} in this {loop}: @{} reaches {}", c.conn.handle, meant.length));
+    return { client, repo: meant[0], does: key => c.acts.find(a => a.key === key) };
+  }
+  // the AI model the loop names, else the one that answers for its writer
+  async function modelOf(me, loop) {
+    for (const r of await q(`SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [loop.intent])) {
+      const d = await ai.resolveModel(me, r.handle);
+      if (d && d.how === 'chosen') return d;
+    }
+    const d = await ai.resolveModel(me, '');
+    if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
+    return d;
+  }
+  // Mench's rules as the ledger has them now, as text: found by the hashtag they were born with
+  async function rulesOf(site, me) {
+    const [r] = await q(`SELECT p.hashtag FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (12273, 12274)
+      AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = 12273 AND c.intent_in = c.id)`, [RULES]);
+    const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
+    return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
+  }
+
+  // One run of the loop `loop` ({ intent, hashtag }), as its writer `me` → { found, trouble }
+  async function loopRun(site, me, loop) {
+    const check = N(await born.idOf(q, 'CodeCheck')), found = [], trouble = [];
+    const { client, repo, does } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch;
+    const open = (await client.call('GET', client.rp(full) + '/pulls?state=open&per_page=100') || []).find(p => String((p.head && p.head.ref) || '').startsWith(BRANCH));
+    if (open) return { found: [Sx('SayPullRequestWaitsToBeMergedOrClosedSoNoAIMode0d5t', "pull request #{} waits to be merged or closed, so no {AI model} was asked: {}", N(open.number), String(open.html_url || ''))], trouble };
+    const model = await modelOf(me, loop), rules = await rulesOf(site, me);
+    const [says] = await q(`SELECT value FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL ORDER BY id LIMIT 1`, [loop.intent, check]);
+    // the parts read so far: the write-ups under this loop that reference @CodeCheck
+    const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.links a WHERE a.type = $1 AND a.intent_out = $2
+      AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = a.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)`, [ANSWERS[0], loop.intent, check]);
+    const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(MOST, parseInt(says && says.value, 10) || PARTS, all.length);
+    // each run goes on where the parts read before it ended, and begins again after the last part
+    const read = Array.from({ length: each }, (_, i) => all[(n + i) % all.length]);
+    let files = new Map();
+    for (const path of [...read.map(u => u.path), 'tray.js']) if (!files.has(path) && tree.files.has(path)) files.set(path, await client.blob(full, tree.files.get(path).sha));
+    const reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [check]);
+    const answers = await Promise.all(read.map(async u => {
+      let answer = null;
+      try {
+        const made = await ai.aside(site, me, { app: model.app.handle, model: model.model || '', title: Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of),
+          system: skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules }), text: slice(files.get(u.path) || '', u.part, u.of),
+          refs: [about.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [], reshape: said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; } });
+        return { u, answer, made };
+      } catch (e) {
+        if (!(e instanceof pub.Say)) console.error('[loops] #' + loop.hashtag + ' did not check ' + u.path + ': ' + String(e && e.message).slice(0, 200));
+        return { u, why: e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time") };
+      }
+    }));
+    const commits = [], left = [];      // a commit for each part whose changes can be made: what they are, what they do and the model that wrote them
+    for (const { u, answer, why, made } of answers) {
+      if (!answer) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", u.path, why)); continue; }
+      left.push(...answer.left);
+      const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files));
+      if (mine.length < answer.changes.length) trouble.push(Sx('SayAChangeToAnotherFileWasLeftOut03u0', "{}: a change to another file was left out", u.path));
+      if (!mine.length) continue;
+      const done = apply(files, mine);
+      if (done.why) { trouble.push(done.why); continue; }
+      files = done.next; commits.push({ path: u.path, changes: mine, says: answer.says || u.path, by: (made.by && made.by.name) || model.name || model.handle });
+    }
+    const branch = BRANCH + new Date(now()).toISOString().slice(0, 16).replace(/\D/g, ''), committed = [];
+    const signed = by => ({ signs: Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle) + (by ? '\nCo-Authored-By: ' + by : '') });
+    // one commit at a time, the first making the branch: one that GitHub will not take leaves the others
+    for (const c of commits) try {
+      const commit = does('commit_changes'), planned = await commit.plan(client, { repository: full, branch, from: base, says: c.says, changes: c.changes }, signed(c.by));
+      await commit.run(client, planned.with);
+      committed.push(c);
+    } catch (e) {
+      if (!(e instanceof PmsError)) throw e;
+      trouble.push(Sx('SayTheChangeWasNotCommitted8syn', "{}: the change was not committed: {}", c.path, e.message));
+    }
+    if (committed.length) {
+      const title = committed.map(c => c.says).join('; ').slice(0, 120);
+      const body = [...committed.map(c => c.says), ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
+      const request = does('open_pull_request'), asked = await request.plan(client, { repository: full, from: branch, into: base, title, says: body }, signed());
+      const out = await request.run(client, asked.with);
+      found.push(Sx('SayChangedTheCodeForYouToMerge8bfj', "changed the code, for you to merge: {} {}", title, out.address || out.said));
+    } else if (answers.some(a => a.answer) && !answers.some(a => a.answer && a.answer.changes.length)) found.push(Sx('SayNothingToChangeInWhatWasRead58c0', "nothing to change in what was read"));
+    const readSaid = answers.filter(a => a.answer).map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag));
+    if (readSaid.length) found.push(Sx('SayRead3pn4', "read {}", readSaid.join(', ')));
+    found.push(...left.slice(0, 5).map(x => Sx('SayForYouToDecide0bax', "for you to decide: {}", x)));
+    return { found, trouble };
+  }
+  return { loopRun };
+};
+Object.assign(module.exports, { partsOf, slice, answerOf, apply, mayChange, BRANCH });
