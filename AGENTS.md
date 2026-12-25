@@ -272,6 +272,7 @@ the handle it was born with, which never changes.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`entities.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
+   To tie two entities no new type is needed: an Include link whose value names what ties them does it (`docs/ledger.md`).
    A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written. What Mench calls a
    thing stands in braces in the tray too (`{a space}`), and is written as its entity is called that day.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the

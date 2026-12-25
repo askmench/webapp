@@ -12,6 +12,8 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 
 **A chain is an entity, an intent, a void, or a link of a type that stands under one of the four kinds** (`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses every other (`mench.typed` in `db/schema.sql`, code `MT001`), so a new type of link is placed under its kind before the first link of it, a hidden one too. A type stays where it is for as long as a link of it stands (`MT002`). Removing it takes its links along: each is voided first, then the type, in one change. So whatever was written of a type that is gone is voided as well. Test Cases looks at the types of all links that stand every fifteen minutes (`@TestTypesHeld`), and `GET /api/chains?compare=1` says them beside the caches.
 
+**What a link between two entities says can stand in its value.** The Include link is the standard one from an entity to another, and its value may name what ties the two: an entity, by its number (`@123`), which no rename changes. Two listings with one price, two that close one another's calendar and two that are one rental unit are three values of that one type, and not three types; who wrote the link is where it comes from (`apps/3900242.md`). A type of its own is for a link that is followed, counted or kept private in a way of its own.
+
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called"). The links of a type that is gone are counted with the voids.
 
 ## Intents inside an intent

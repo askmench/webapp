@@ -29,25 +29,10 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'ListingsTabs', name: 'Listings tabs', cover: 'far fa-table-columns', bio: 'The tabs of {Listings}: the {listings} themselves, and what is kept and shown about them.', under: [['ListingsMenus', 6]], named: 'Listings' },
-    { handle: 'Mapping', name: 'Mapping', cover: 'far fa-link', bio: 'The links between two {listings}, and where each comes from: a price that follows another, two {listings} of one rental unit, and {calendars} that close one another.', under: [['ListingsTabs', 6]] },
-    { handle: 'ListingLinks', name: 'Link type', cover: 'far fa-link', bio: 'What ties two {listings}, besides one being a unit of the other. Each is an Include link from one {listing} to the other, and the value of that link names one of these.', under: [['ListingsMenus', 7]] },
-    { handle: 'EveryListingLink', name: 'Every link', cover: 'far fa-link', bio: 'Every link between two {listings}, whatever its type.', under: [['ListingLinks', 1]] },
-    { handle: 'MirrorPricing', name: 'Mirror Pricing', cover: 'far fa-tags', bio: 'The second {listing} gets the prices of the first. It is set where the prices are made, at {PriceLabs}, read from there every hour, and changed there alone.', under: [['ListingLinks', 2]] },
-    { handle: 'SameRentalUnit', name: 'Same Rental Unit', cover: 'far fa-door-open', bio: 'Two {listings} of one rental unit, listed more than once. {Members} who may change both map them, in {Direct Rentals} or in {Mapping}, as many as there are. In {Direct Rentals} they share one rent and one hydro, and what they earn is added up. Everywhere else each stays on its own.', under: [['ListingLinks', 3]] },
-    { handle: 'CalendarSync', name: 'Calendar Sync', cover: 'far fa-calendar-check', bio: '{A reservation} of the first {listing} closes the same nights of the second. It is set in the {PMS}, at {Guesty} by a smart calendar rule, read from there every hour, and changed there alone.', under: [['ListingLinks', 4]] }
-  ],
-  /** @type {any[][]} */ links: [
-    ['ListingsTabs', 'Listings', 1], ['ListingsTabs', 'Licenses', 2], ['ListingsTabs', 'ListingChannels', 3], ['ListingsTabs', 'GenieBilling', 4], ['ListingsTabs', 'DirectRentals', 5],
-    // tabs of Listings now, and apps of no shelf of their own
-    ['HiddenApp', 'Licenses'], ['HiddenApp', 'ListingChannels'], ['HiddenApp', 'GenieBilling'], ['HiddenApp', 'DirectRentals']
-  ],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
+  /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { handle: 'Listings', was: 'The properties a PMS holds: single units, multi-unit properties and their sub-units.', now: 'The properties {a PMS} holds: single units, {multi-unit} properties and their sub-units. Beside them, each in a tab: their {licenses}, the {channels} they are on, what {Genie} costs, which of them are rented from a landlord and what each month leaves, and which are linked to one another.' },
-    { handle: 'DirectRentals', was: 'less the rent and the hydro.', now: 'less the rent and the hydro. {Listings} that are mapped to one another as the same rental unit are one line.' }
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: []
