@@ -36,6 +36,7 @@ const IS = (alias, is, many = false) => {
 // looked for again for five minutes, or until an entity of that name is written (heard). A birth is found by the index of
 // names (chains_old_name, db/schema.sql); one written under another type than an entity's is found by reading them all, once.
 const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose ledgers change under it, has not
+let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
 const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.id
   WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.voids IS NULL ORDER BY c.id`;
 /**
@@ -45,15 +46,17 @@ const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, 
  */
 async function idsOf(q, handles) {
   const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {}, now = Date.now();
-  let missing = want.filter(h => !known.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
-  for (const [id, b] of heirs) if (missing.includes(b)) known.set(b, id);
-  if ((missing = missing.filter(h => !known.has(h))).length) {
+  // what this question holds is its own: a merge meanwhile forgets all that was known, and whoever is still being answered is answered whole
+  const at = turn, got = new Map(want.filter(h => known.has(h)).map(h => [h, Number(known.get(h))])), learn = (/** @type {string} */ h, /** @type {any} */ id) => { if (at === turn) known.set(h, Number(id)); got.set(h, Number(id)); };
+  let missing = want.filter(h => !got.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
+  for (const [id, b] of heirs) if (missing.includes(b)) learn(b, id);
+  if ((missing = missing.filter(h => !got.has(h))).length) {
     const gone = new Map();
-    for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !known.has(r.born)) known.set(r.born, Number(r.id)); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }
-    for (const [h, id] of gone) if (!known.has(h)) { const live = await heirOf(q, id); if (live) known.set(h, live); }      // one born so that is no entity now: merged into another, which it leads to
-    if ((missing = missing.filter(h => !known.has(h))).length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.entities u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
+    for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !got.has(r.born)) learn(r.born, r.id); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }
+    for (const [h, id] of gone) if (!got.has(h)) { const live = await heirOf(q, id); if (live) learn(h, live); }      // one born so that is no entity now: merged into another, which it leads to
+    if ((missing = missing.filter(h => !got.has(h))).length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.entities u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) learn(r.born, r.id);
   }
-  for (const h of want) if (known.has(h)) { out[h] = known.get(h); absent.delete(h); } else if (!absent.has(h) || missing.includes(h)) absent.set(h, now);
+  for (const h of want) if (got.has(h)) { out[h] = got.get(h); absent.delete(h); } else if (!absent.has(h) || missing.includes(h)) absent.set(h, now);
   return out;
 }
 /**
@@ -130,6 +133,6 @@ async function settle(q, { keys, apps = [] }) {
   return new Map(heirs);
 }
 // What was found is found again: after a merge, an entity born with a handle may be another one now
-function forget() { known.clear(); absent.clear(); }
+function forget() { turn++; known.clear(); absent.clear(); }
 
 module.exports = { BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };

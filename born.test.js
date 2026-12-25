@@ -59,6 +59,13 @@ t('a handle the code reads as a permission, or looks for and does not find, is n
   born.forget(); born.heirs.clear(); await born.idsOf(ledger(false), ['Skill', 'NotWrittenYet']);
   assert.deepStrictEqual(['SuperpowerOfBilling', '@notwrittenyet', 'Skill', 'Ana'].map(born.kept), [true, true, false, false]);
 });
+t('a question a merge comes in the middle of is answered whole, and what it read before the merge is not kept', async () => {
+  born.forget(); born.heirs.clear(); await born.idsOf(ledger(false), ['Skill']);
+  let asked = 0; const slow = async (sql, args) => { asked++; born.forget(); return ledger(false)(sql, args); };      // the merge, while the ledger is still answering
+  assert.deepStrictEqual(await born.idsOf(slow, ['Skill', 'Loops']), { skill: 10, loops: 40 }, 'nothing that was known is lost on the way');
+  const before = asked; await born.idsOf(slow, ['Loops']); assert.ok(asked > before, 'and the next to ask reads the ledger as it is after the merge');
+  born.forget();
+});
 t('an app merged into another app stays the app it was merged into', async () => {
   born.forget(); born.heirs.clear();
   const heirs = await born.settle(ledger(true), { keys: ['skill'], apps: ['skill', 'skills'] });
