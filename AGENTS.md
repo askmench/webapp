@@ -151,6 +151,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   and how both are read back from an intent's own lines.
 - `things.js` the entity behind a name, for an answer, a ranking, a draft and Distill: found by its letters, without its maker, or by a name it had before,
   and made under its kind (`@EntityKinds`) where there is none.
+- `agree.js` what several models answered to one intent, side by side: what most put first, each thing with its place in every answer, and the ideas that say the
+  same, found by one press of whoever asked.
 - `stream.js` an AI model's answer, read while its maker writes it: the pieces of each service put together, and what an answer that was cut off had taken.
 - `tally.js` what an answer took and what that cost, as the lines it ends with.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).

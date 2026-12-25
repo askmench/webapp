@@ -3,7 +3,7 @@
 'use strict';
 const conversation = require('../conversation'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
-module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
   readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
@@ -123,9 +123,10 @@ module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, 
     const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // an intent that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under an intent: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
+    const agreed = await agree.of(me, p.id, { ranking, mine: !!mine && Number(p.creator) === mine }).catch(e => { console.error('[agree] the answers to an intent were not laid side by side: ' + quiet(e)); return null; }) || undefined;      // what several models answered, side by side (agree.js)
     // who follows this hashtag, and whether this reader does (follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(entity_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL`, [social.TYPE.follow, p.id, mine]);
-    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, agree: agreed, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startEntity), invoice: marks.includes(INVOICE) || undefined, tree: Number(size.n) };
   }

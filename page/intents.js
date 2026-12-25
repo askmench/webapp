@@ -339,16 +339,19 @@
   // A ranking (rank.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.
-  const rankBar = p => { const R = p.ranking; if (!R || !R.things || !R.things.length) return '';
+  const rankTable = R => {
     const n = R.things.filter(t => t.place !== null).length || R.things.length;
     const head = c => '<th scope="col"' + (c.here ? ' class="here"' : '') + '><a href="/' + esc(c.hashtag) + '" title="' + esc(c.name) + '">' + avatar(c, 's') + '<span>' + esc(c.name) + '</span></a></th>';
-    const row = t => '<tr' + (t.place === 1 ? ' class="top"' : '') + '>' + menuCells('RankingColumns', { thing: '<th scope="row"><a href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.facts ? '<small>' + esc(t.facts) + '</small>' : '') + '</th>',
+    const row = t => '<tr' + (t.place === 1 ? ' class="top"' : '') + '>' + menuCells('RankingColumns', { thing: '<th scope="row">' + (t.handle ? '<a href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + esc(t.name) + '</a>' : esc(t.name)) + (t.facts ? '<small>' + esc(t.facts) + '</small>' : '') + '</th>',
       place: '<td class="rkp">' + (t.place === null ? '' : '<b>' + Number(t.place) + '</b>') + '</td>',
-      mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>' })
-      + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v)) + '</td>'; }).join('') + '</tr>';
+      mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.min(100, Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100))) + '%"></i></span>') + '</td>' })
+      + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v) || '•') + '</td>'; }).join('') + '</tr>';      // (•: an answer names it, and gives it no place)
+    return '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>';
+  };
+  const rankBar = p => { const R = p.ranking; if (!R || !R.things || !R.things.length) return '';
     return '<div class="card rkc"><h2>' + pic('AIRanking', 'list') + ' ' + esc(W('AIRanking')) + '</h2>'
       + (R.of ? '<p class="dim rkn">' + Hx('SayThisIsPartOfTheRankingAskedFor51ud', "This is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
-      + '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
+      + rankTable(R)
       + '<p class="dim rkn">' + (R.columns.length ? Hx('SayEachNumberIsThePlaceOneAnswerGaveOneThingAnd0420', "Each number is the place one answer gave one thing, and the average of them sets the order.") : Hx('SayTheThingsAreListedEachOrderIsAddedAsItsAnswe3ytk', "The things are listed. Each order is added as its answer arrives."))
       + ' ' + Hx('SayListedByIn45fu', "Listed by {} in {}.", esc(R.list.name), '<a class="tag" href="/' + esc(R.list.hashtag) + '">' + esc(R.list.hashtag) + '</a>')
       + (R.sum ? ' ' + Hx('SaySummedUpIn6i4f', "Summed up in {}.", '<a class="tag" href="/' + esc(R.sum.hashtag) + '">' + esc(R.sum.hashtag) + '</a>') : '')
