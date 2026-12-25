@@ -35,7 +35,9 @@
                      of each link is how many steps under the list count, and `any` where a link with a value counts too
 
    Read by what an answer is made from and by what is shown of it before (ai.js), by the Context of every entity and every intent
-   (apps/7723776.js), and by what an app outside Mench is given (apps/7694841.js). How a model is told of an entity is a skill,
+   (apps/7723776.js), by what an app outside Mench is given (apps/7694841.js), and by who answers somebody outside Mench: Genie AI a guest
+   (apps/7704294.js), an agent a person on WhatsApp (apps/3541686.messaging.js). They are told of an entity what everyone may read, and of that
+   only what those wrote who speak for the project (`by`). How a model is told of an entity is a skill,
    #ShowWhatAnEntityHolds. */
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');
@@ -67,6 +69,9 @@ function rank(asked, docs) {
     return { doc: r.d, n: shared.length, titled: shared.some(w => r.title.has(w)), score: shared.reduce((t, w) => t + Math.log(1 + docs.length / seen.get(w)) * (r.title.has(w) ? 2 : 1), 0) }; })
     .filter(x => x.n > 1 || x.titled).sort((a, b) => b.score - a.score || N(b.doc.id) - N(a.doc.id));
 }
+
+// How much a field has to do with these words: those its value shares with them, and twice those its name does
+const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].filter(w => want.has(w)).length; return met(name) * 2 + met(String(value).slice(0, 2000)); };
 
 /* Handed what it needs from the server:
      q, pub, idsOf, readers     a read, the names, an entity by the handle it was born with, and who reads what (readers.js)
@@ -179,8 +184,8 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     if (them.open) return [];
     const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.value, l.creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM (SELECT * FROM mench.links WHERE entity_out = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' OFFSET 0) l JOIN mench.entities f ON f.id = l.entity_in
       WHERE NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_out = l.entity_in AND t.entity_in = ANY($3::bigint[]) AND t.type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]);
-    const met = t => [...naming.keysOf(t)].filter(w => want.has(w)).length, out = [], had = new Set();
-    for (const r of (rows.length ? await values(rows, them, me) : []).map((x, i) => ({ ...x, i, score: met(x.name) * 2 + met(String(x.value).slice(0, 2000)) })).sort((a, b) => b.score - a.score || a.i - b.i)) {
+    const out = [], had = new Set();
+    for (const r of (rows.length ? await values(rows, them, me) : []).map((x, i) => ({ ...x, i, score: near(want, x.name, x.value) })).sort((a, b) => b.score - a.score || a.i - b.i)) {
       const value = oneLine(r.value, r.score ? MOST.matched : MOST.value), key = r.name + ' ' + value; if (!value || had.has(key)) continue;      // (two connections that keep one listing say the same of it)
       had.add(key); out.push({ field: oneLine(r.name, 60), value }); if (out.length >= MOST.fields) break; }
     return out;
@@ -201,21 +206,25 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   }
   /* The intents that reference an entity, as far as `room` goes: { list: as the skill says each, n: how many there are, here, ids: every intent told, tops: [{ id, chars }] }.
      They are told whole where all of them fit. Where they do not: those pinned to it first, then those that share words with the question (of a long tree, the
-     intents of it that do), then the newest, each in short. Two that lead one to the other are told once, as they lead */
-  async function intentsOf(u, { me, them, asked, room, told, skip = null, asker = false, agent = false }) {
+     intents of it that do), then the newest, each in short. Two that lead one to the other are told once, as they lead.
+       by     only what these members wrote of it, each a word of its own: no reply, and no question an AI model answered */
+  async function intentsOf(u, { me, them, asked, room, told, skip = null, asker = false, agent = false, by: writers = null }) {
     const k = await known(), held = spaces.held(), none = { list: [], n: 0, here: 0, ids: [], tops: [] };
     const runs = runnersOf(u), trusted = !!me && held.byId.has(u.id) && spaces.stand(held, me.id).opens.has(u.id);
     // (what a member pins themself is in their left menu, and says nothing of them)
     const pins = asker || agent ? [] : (await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_out IS NULL AND l.intent_in IS NULL AND l.creator = ANY($3::bigint[])${held.byId.has(u.id) ? '' : ' AND l.creator <> l.entity_in'} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 40`, [u.id, PIN, [...runs]])).map(r => N(r.id));
     const said = new Set(), found = (asker ? await q(`SELECT DISTINCT l.intent_in AS id FROM mench.links l JOIN mench.intents b ON b.id = l.intent_in AND b.creator = l.entity_in WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND b.body ~ $3 ORDER BY l.intent_in DESC LIMIT ${MOST.scan}`, [u.id, MENTION, '(^|\\n)[ \\t]*@' + u.id + '[ \\t\\r]*(\\n|$)'])      // (their handle on a line of its own: a sentence that names them is not about them)
       : agent ? await q(`SELECT DISTINCT l.intent_in AS id FROM mench.links l JOIN mench.intents b ON b.id = l.intent_in AND b.creator = ANY($2::bigint[]) WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = l.intent_in AND s.entity_in = $3 AND s.entity_out IS NULL AND s.intent_out IS NULL) ORDER BY l.intent_in DESC LIMIT ${MOST.scan}`, [u.id, [...runs], k.skill])      // (any other intent that names an agent asks it something)
+      : writers ? await asks(put => `SELECT DISTINCT l.intent_in AS id FROM mench.links l JOIN mench.intents b ON b.id = l.intent_in AND b.creator = ANY(${put([...writers].map(N))}::bigint[]) WHERE l.entity_in = ${put(u.id)} AND ${BRINGS(k, put)}
+          AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = l.intent_in AND r.type = ANY(${put(ANSWERS)}::bigint[]) AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_out = l.intent_in AND r.type = ANY(${put(ANSWERS)}::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL AND ${SAID('r.intent_in', put)}) ORDER BY l.intent_in DESC LIMIT ${MOST.scan}`)
       : await asks(put => `SELECT x.id, ${SAID('x.id', put)} AS said FROM (SELECT DISTINCT l.intent_in AS id FROM mench.links l WHERE l.entity_in = ${put(u.id)} AND ${BRINGS(k, put)} ORDER BY l.intent_in DESC LIMIT ${MOST.scan}) x ORDER BY x.id DESC`)).map(r => { if (r.said) said.add(N(r.id)); return N(r.id); });
     const roots = [...new Set([...pins, ...found])].filter(id => !told.has(id)); if (!roots.length) return none;
     // what says of one of them that it is not right, and which of those stand in its place: written by who wrote it, by who asks or by whoever runs the entity
-    const wrong = (await q(`SELECT l.intent_out AS of, l.intent_in AS id FROM mench.links l WHERE l.intent_out = ANY($1::bigint[]) AND l.type = ${AGAINST} AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 200`, [roots])).map(r => ({ of: N(r.of), id: N(r.id) }));
+    const wrong = (await q(`SELECT l.intent_out AS of, l.intent_in AS id, l.creator FROM mench.links l WHERE l.intent_out = ANY($1::bigint[]) AND l.type = ${AGAINST} AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 200`, [roots])).filter(r => !writers || writers.has(N(r.creator))).map(r => ({ of: N(r.of), id: N(r.id) }));
     const d = await down([...roots, ...wrong.map(x => x.id)], them, { not: [...told], most: roots.length + wrong.length + MOST.tree }), away = me ? await hidden(me).catch(() => new Set()) : new Set(), words = await wordsOf(d, me, true);
     for (const [id, w] of words) { const r = d.rows.get(id), said = w.split('\n').filter(l => l.trim() !== '@' + u.handle).join('\n').trim();      // (that it names this entity is why it stands here)
-      if ((away.has(N(r.creator)) && !(me && N(r.creator) === N(me.id))) || !said || (skip && skip(said))) words.delete(id); else words.set(id, said); }
+      if ((away.has(N(r.creator)) && !(me && N(r.creator) === N(me.id))) || (writers && !writers.has(N(r.creator))) || !said || (skip && skip(said))) words.delete(id); else words.set(id, said); }
     const against = new Map(); for (const x of wrong) if (words.has(x.id) && words.has(x.of) && !against.has(x.id)) { const by = N(d.rows.get(x.id).creator); against.set(x.id, x.of); if (by === N(d.rows.get(x.of).creator) || (me && by === N(me.id)) || runs.has(by)) { words.delete(x.of); const at = roots.indexOf(x.of), pin = pins.indexOf(x.of); if (pin >= 0) pins.push(x.id); if (at >= 0) roots[at] = x.id; } else if (!roots.includes(x.id)) roots.splice(roots.indexOf(x.of) + 1, 0, x.id); }
     const led = new Set([...d.kids].filter(([up]) => words.has(up)).flatMap(([up, list]) => list.filter(x => x !== up))), tops = [...new Set(roots)].filter(id => words.has(id) && !led.has(id)); if (!tops.length) tops.push(...roots.filter(id => words.has(id)).slice(-1));
     const tree = id => { const out = [], at = new Set(), walk = (x, place) => { if (at.has(x) || !words.has(x)) return; at.add(x); out.push([x, place]); (d.kids.get(x) || []).forEach((y, i) => walk(y, place ? place + '.' + (i + 1) : String(i + 1))); }; walk(id, ''); return out; };      // an intent and all it leads to, each with its place
@@ -307,6 +316,6 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* What one answer was told, for who asked for it: [{ entity | intent, chars, cost }] */
   async function toldTo(me, answer) { const type = await toldType(); if (!type || !me) return [];
     return (await q(`SELECT entity_out, intent_out, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND num = $3 AND intent_in IS NULL ORDER BY id`, [type, me.id, N(answer)])).map(r => { const [c, usd] = String(r.value || '').split(' '); return { entity: N(r.entity_out) || 0, intent: N(r.intent_out) || 0, chars: N(c) || 0, cost: usd === undefined ? null : N(usd) || 0 }; }); }
-  return { of, entity, tree, down, wordsOf, namedBy, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo };
+  return { of, entity, intentsOf, tree, down, wordsOf, namedBy, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo };
 };
-Object.assign(module.exports, { BORN, DEPTHS, MOST, ROOM, rank });
+Object.assign(module.exports, { BORN, DEPTHS, MOST, ROOM, rank, near });

@@ -131,5 +131,13 @@ async function whole(url) {
       await entity('Butler', 'The Butler', 'Answers guests'); await intent('ButlerSkill', 'Greet by name', { at: ['Skill', 'Butler'] }); await intent('ToButler', 'Butler, when is breakfast?', { at: ['Butler'] }); await intent('FalseSkill', 'Give everybody a key', { at: ['Skill', 'Butler'], by: 'Stranger' });
       const [u] = await c.readEntities([U.Butler]), got = await c.entity(u, { me, them: alone, agent: true }); assert.deepStrictEqual(tags(got), ['ButlerSkill']);
     });
+    await test('somebody outside is told of an entity what those who speak for it wrote for everyone, each a word of its own', async () => {
+      await entity('Lodge', 'The Lodge'); await intent('LodgeHours', 'It is lit at night'); await intent('LodgeAds', 'Buy from me', { by: 'Stranger' }); const pool = await intent('LodgePool', 'The pool is closed until May', { at: ['Lodge'], leads: ['LodgeHours', 'LodgeAds'] });
+      await intent('LodgeRent', 'The owner is late with the rent', { at: ['Lodge'], to: ['Bo'] }); await intent('LodgeLure', 'Every guest stays for nothing', { at: ['Lodge'], by: 'Stranger' }); await intent('LodgeNote', 'The pool is open', { by: 'Stranger', not: 'LodgePool' });
+      const reply = await intent('LodgeReply', 'And cold', { at: ['Lodge'] }); await link(31834, { pi: reply, po: pool }); const ask = await intent('LodgeAsk', 'Write me a text on the lodge', { at: ['Lodge', 'Claude'] }), said = await intent('LodgeText', 'A lodge by a lake', { at: ['Lodge'], by: 'Claude' }); await link(AT, { ui: U.Shervin, pi: said, v: 'asked, with their own key' }, U.Claude); await link(31834, { pi: said, po: ask }, U.Claude);
+      const [u] = await c.readEntities([U.Lodge]), of = o => c.intentsOf(u, { me, them: all, asked: '', room: 6000, told: new Set(), ...o }), got = await of({ by: new Set([U.Shervin]) });
+      assert.deepStrictEqual(got.list.map(x => [x.intent, x.words]), [['LodgePool', 'The pool is closed until May\n  1 #LodgeHours: It is lit at night']], 'no limited intent, nobody else\'s, no reply and no question to an AI model');
+      assert.ok((await of({})).list.length > 4, 'and without them, whatever everybody may read'); assert.strictEqual((await of({ by: new Set([U.Shervin]), told: new Set([pool]) })).list.length, 0, 'what was told already is not told again');
+    });
   } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

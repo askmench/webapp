@@ -89,7 +89,7 @@ function sayings(words) {
 }
 /**
  * What is wrong with these words as this skill, in a few words for whoever changed them, or '' where nothing is
- * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, holds: string[], lines: Record<string, string[]>, entries: boolean, both: boolean }} spec
+ * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, entries: boolean, both: boolean }} spec
  * @param {string} words
  */
 function wrong(spec, words) {
@@ -103,7 +103,7 @@ function wrong(spec, words) {
   const lists = new Map(Object.entries(spec.lists).map(([n, of]) => [n.split('.').pop(), of]));      // a list inside another is declared as actions.takes
   for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this {skill}", '{{each ' + n + '}}');
   for (const n of spec.needs) if (!c.names.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + n + '}}');
-  for (const [n, of] of lists) if (!c.lists.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{each ' + n + '}}'); else for (const v of of) if (!v.endsWith('?') && !c.names.has(v)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + v + '}}');
+  for (const [n, of] of lists) if (!c.lists.has(n)) { if (spec.spare && spec.spare.has(n)) continue; return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{each ' + n + '}}'); } else for (const v of of) if (!v.endsWith('?') && !c.names.has(v)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + v + '}}');
   for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the {reply} is read by", h);
   if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
   if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
@@ -127,12 +127,13 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  * Says which skills a file reads, and hands back the ways to read them. Written beside the code that reads them:
  *   const skill = require('./skills').reads({ ReviewAnAnswer: { needs: 'answer, by' } });
  *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
+ * A list a skill may leave out is declared with a ? after its name, as a value of a list is.
  * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, entries?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
   for (const [key, s] of Object.entries(specs)) {
-    const lists = Object.fromEntries(Object.entries(s.lists || {}).map(([k, v]) => [k, list(v)])), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
-    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, holds: s.holds || [], lines, entries: !!s.entries, both: !!s.both });
+    const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, entries: !!s.entries, both: !!s.both });
   }
   return say;
 }

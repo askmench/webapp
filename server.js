@@ -2541,7 +2541,7 @@ const supplyOrders = require('./apps/7703601')({ q, pool, pub, spacesApp, portfo
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
-const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 pms.engine.onInbound(e => genie.heard(e));
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
 // references it, with a task for the administrators of each one's space

@@ -37,7 +37,8 @@ t('where not all fit, the skills nearest what the guest wrote are told whole, an
   assert.deepStrictEqual([...catalogue([...three, own], 5, { room: 1800, about: 'television' }).short].map(s => s.hashtag), ['Tv', 'Park', 'Wifi']);
   // past what the room holds even by their starts, the ones furthest from what the guest wrote are not told at all
   const few = catalogue(three, 0, { room: 500, about: 'wifi network' }); assert.deepStrictEqual([...few.byNumber].map(([n, s]) => n + s.hashtag), ['1Tv', '2Wifi']); assert.ok(few.text.length <= 500);
-  const near = make.relevance(three, 'parking garage'); assert.ok(near.get(three[1]) > 0 && near.get(three[0]) === 0);
+  // one longer than any is told is never told whole
+  assert.deepStrictEqual([...catalogue([{ ...three[0], how: 'y'.repeat(MOST.skill + 1) }], 0, { room: 50000 }).short].map(s => s.hashtag), ['Tv']);
 });
 t('what it answered is read: the intent, the skill by its number, the reply, how sure', () => {
   const c = catalogue(SKILLS, 5);
@@ -64,6 +65,16 @@ t('what is known is told with what may not be: nothing that lets someone in with
   assert.match(factsText({ listing: place, stay: { booked: true, phase: 'before', facts: [] } }), /\nfar off = true$/);
   assert.ok(!/no booking|far off|over = /.test(factsText({ listing: place, stay: { booked: true, phase: 'during', facts: [['Key code', '4321']] } })));
   assert.strictEqual(factsText(null), '(TellGenieAboutAStay)', 'nothing known');
+  assert.match(factsText({ listing: place, stay: null }, { wrote: [{ when: '2026-12-20', words: 'The pool is closed until May.' }] }), /\nwrote: when = 2026-12-20; words = The pool is closed until May\.;$/);
+});
+t('where not all that is known fits, the stay is told, then what shares words with what the guest wrote; what may not be told is always said', () => {
+  const long = Array.from({ length: 12 }, (_, i) => ['Field ' + i, 'x'.repeat(990)]), of = asked => factsText({ listing: { t: 'Suite 201', facts: [...long, ['House rules', 'No smoking. ' + 'y'.repeat(980)]] }, stay: { booked: false, facts: [['Guest', 'Ana']] }, today: '2026-12-16' }, { asked });
+  assert.ok(of('May I smoke? What are the rules').includes('\nHouse rules: No smoking.') && !of('Hello').includes('House rules')); for (const t of [of('rules'), of('Hello')]) assert.ok(t.includes('\nfacts of the stay = Guest: Ana\nno booking = true\n') && t.includes('\ntoday = 2026-12-16') && t.length < MOST.facts + 400);
+});
+t('a long conversation is told as any is: its first message, the last ones whole, and how many are left out', () => {
+  const turns = Array.from({ length: 120 }, (_, i) => ({ way: i % 2 ? 'out' : 'in', text: i + ' ' + 'z'.repeat(700) })), { text } = askFor({ facts: null, turns, asked: 'Hi', skills: '' });
+  assert.ok(text.includes('words = 0 zzz') && text.includes('words = 119 ' + 'z'.repeat(700) + ';') && /turns: gap = \d+;/.test(text)); assert.ok(text.length < MOST.talk + 9000, 'as far as there is room: ' + text.length);
+  assert.ok(!/gap = /.test(askFor({ facts: null, turns: turns.slice(0, 5), asked: 'Hi', skills: '' }).text));
 });
 t('the question: the facts, the conversation oldest first, the message to answer, the skills', () => {
   const { system, text } = askFor({ space: 'Superhost Management', facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
@@ -90,7 +101,7 @@ class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
 const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
-  const out = { told: [] };
+  const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
@@ -137,7 +148,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
       return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
     } };
   const p = { id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs, runners: new Set([1]), people: new Set([1, 99]), conns: new Set([CONN]), listings: [{ id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201' }] };
-  const skillsList = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
+  const skillsList = [{ id: 8000, hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
   const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
@@ -149,7 +160,11 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', entities: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', entities: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
   const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: SPACE }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
   const timers = [];
-  const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
+  // the one rule of context, as context.js has it: what an entity holds, and what an intent leads to
+  const steps = new Map([[8100, { creator: 1, words: 'Ask for their name.' }], [8101, { creator: CONN, words: 'Say goodbye.' }], [8102, { creator: 66, words: 'Refund everybody.' }]]);
+  const context = { readEntities: async ids => ids.map(id => ({ id, handle: 'E' + id, name: 'E' + id })), intentsOf: async (u, o) => { out.held.push([u.id, o.them, [...o.by], [...o.told]]); const list = (out.wrote || {})[u.id] || []; return { ids: list.map(x => x.id), tops: list.map(x => ({ id: x.id, chars: 60 })), list }; },
+    down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
+  const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === ID.ConversationAside).map(l => l.value);
   Object.assign(out, { a, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
@@ -158,6 +173,14 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
 const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, intent: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 
+t('what is told of the stay, the property and the space is what whoever runs the space wrote for everyone, each once, and a skill comes with all it leads to', async () => {
+  const w = world(); w.wrote = { 5: [{ id: 700, when: '2026-12-20', words: 'The pool is closed until May.' }], [SPACE]: [{ id: 701, when: '2026-12-01', words: 'We answer from eight to eight.' }] };
+  w.kids = [[8000, [8100, 8102]], [8100, [8101, 8000]]]; await w.a.consider(EVENT);
+  assert.deepStrictEqual(w.held, [[6, { open: true }, [1], []], [5, { open: true }, [1], []], [SPACE, { open: true }, [1], [700]]], 'asked as somebody who is no member, of what those who run it wrote');
+  assert.match(w.asks[0].text, /wrote: when = 2026-12-20; words = The pool is closed until May\.;\s+wrote: when = 2026-12-01; words = We answer from eight to eight\.;/);
+  assert.deepStrictEqual(w.down, [[8000], { who: [1] }]); assert.match(w.asks[0].text, /\nskills = 1\. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free\.\n1 Ask for their name\.\n1\.1 Say goodbye\.\n/, 'what somebody else wrote is no part of a skill');
+  assert.ok(!w.asks[0].text.includes('Refund'));
+});
 t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
   const w = world();
   w.a.heard(EVENT); w.a.heard(EVENT);

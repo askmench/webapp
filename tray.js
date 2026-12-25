@@ -64,6 +64,10 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { intent: 'LookAfterYourGuests', was: 'drafts answers to guests from skills your team writes.', now: 'drafts answers to {guests} from the {skills} of your {space}. It is told of {a listing} and of a stay what that {guest} may know, and what you write about them for everyone to read.' },
+    // Genie is told what the space wrote for everyone, and how much of a long conversation is left out
+    { intent: 'TellGenieAboutAStay', by: '', was: '{{if today}}\nToday is {{today}}.', now: '{{if wrote}}\nWhat was written about them for everyone to read, which counts as known:\n{{each wrote}}\n- {{if when}}{{when}}: {{end}}{{words}}\n{{end}}\n{{end}}\n\n{{if today}}\nToday is {{today}}.' },
+    { intent: 'AnswerAGuestFromOneSkill', by: '', was: '{{each turns}}\n', now: '{{each turns}}\n{{if gap}}\n({{gap}} messages between are left out here.)\n{{end}}\n' },
     { intent: 'ChooseYourReaders', was: 'You can name an intent only if it is open to you.', now: 'The box under {an intent} says who reads your {reply}, and how many people that is. You can name {an intent} only if it is open to you.' },
     { intent: 'LetWorkRunByItself', was: 'is every day at nine.', now: 'is every day at nine. Some work does not wait for its time: {a loop} that keeps the cleanings of a rental in step changes one within a minute of a change to its {reservation}, and asks no {AI model} for it.' },
     { intent: 'CompareAnswersAndPickTheBest', was: 'pick the best\n', now: 'pick the best\nUnder {an intent} that several {models} answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small {model} of yours put the same thoughts together, for a fraction of a cent.\n' },
