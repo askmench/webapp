@@ -644,7 +644,7 @@ async function inNameOf(member, siteId, work) {
 }
 // @Batch (ai.js): an intent that can wait is with its maker's batch service, and a hidden link at the intent says so. Once a
 // minute every such link is looked at: the maker is asked, with its member's own key, whether the batch has come back
-// (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
+// (no tokens), and when it has the answer is written.
 const batchState = { busy: false };
 async function batchesDue() {
   if (!state.ready || batchState.busy) return '';
@@ -2706,6 +2706,12 @@ const jobsOf = require('./apps/6172865');
 const jobMemo = { paused: null, pausedAt: 0 };
 // the app, its list, its buttons, its two types and its jobs as the ledger names them today, by the handles they were born with (in lower case)
 const jobEntities = () => made('the background jobs', () => entities.named(q, [...jobsOf.NAMES, ...jobs.keys()]));
+// How often each has its turn: the seconds that stand on the link which places it under @BackgroundJobs. A Map of its key → milliseconds
+const jobPaces = () => made('how often each background job has its turn', async () => {
+  const e = await jobEntities(), list = e.backgroundjobs, of = new Map(jobs.keys().filter(k => e[k.toLowerCase()]).map(k => [e[k.toLowerCase()].id, k])); if (!list) return new Map();
+  return new Map((await q(`SELECT entity_out, value FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [list.id, pub.INCLUDE]))
+    .filter(l => of.has(Number(l.entity_out)) && /^\d{1,7}$/.test(l.value || '')).map(l => [of.get(Number(l.entity_out)), Number(l.value) * 1000]));
+});
 // The jobs an administrator paused: { key → { link, by, at } }. A link of the hidden type @JobPaused at the job, read from
 // the ledger at most every fifteen seconds: a job paused on one server is passed over on every one.
 async function jobsPaused() {
@@ -2834,28 +2840,27 @@ async function tidyIndexes(asked) {
   const r = await require('./db/keep').tidy(pool, line => console.log('[jobs] ' + line));
   return { said: Sx('SayIndexesWereMadeAgainMBInPlaceOfMB0rz9', "{} indexes were made again: {} MB in place of {} MB", r.n, MB(r.after), MB(r.before)), keep: true };
 }
-const BATCH_EVERY = Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000;
-const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord });
+const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord, pace: jobPaces });
 // (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
-jobs.add({ key: 'JobLoops', every: 20000, app: 'Loops', most: 1800000, run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
-jobs.add({ key: 'JobAIBatches', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
-jobs.add({ key: 'JobAgentTasks', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
-jobs.add({ key: 'JobAnswersAgain', every: 30000, app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
-jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
+jobs.add({ key: 'JobLoops', app: 'Loops', run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
+jobs.add({ key: 'JobAIBatches', app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
+jobs.add({ key: 'JobAgentTasks', app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
+jobs.add({ key: 'JobAnswersAgain', app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
+jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => pms.pace(ms), reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: (h.connections === 1 ? Sx('Say1Connection6h2b', "1 {connection}") : Sx('SayConnections8lre', "{} {connections}", h.connections)) + (h.running ? Sx('SayImportsUnderWay4bzf', ", {} imports under way", h.running) : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
-jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission intents were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
-jobs.add({ key: 'JobSendToLists', every: 60000, first: 60000, app: 'SendToList', single: true, run: async () => { const n = await toList.go(); return n ? n + (n === 1 ? ' intent' : ' intents') + ' on the way to a list' : ''; } });      // what is on its way, a stretch further
-jobs.add({ key: 'JobInvoices', every: 1800000, first: 240000, app: 'PayPalInvoice', single: true, run: () => invoices.look() });      // the invoices still open, asked of PayPal, should a call have been missed
-jobs.add({ key: 'JobEmailReturns', every: 600000, first: 120000, app: 'Notifications', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
-jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
-jobs.add({ key: 'JobKnowledge', every: 60000, first: 45000, app: 'KnowledgeSources', single: true, most: 900000, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
-jobs.add({ key: 'JobNightlyCopy', every: 1800000, first: 120000, app: 'BackgroundView', single: true, most: 3600000, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
-jobs.add({ key: 'JobTidyIndexes', every: 3600000, first: 1800000, app: 'BackgroundView', single: true, most: 3600000, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
-jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
-jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
-jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
-jobs.add({ key: 'JobHomePages', every: 4000, fixed: true, run: () => warmHomes() });
+jobs.add({ key: 'JobGenieBilling', app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission intents were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
+jobs.add({ key: 'JobSendToLists', app: 'SendToList', single: true, run: async () => { const n = await toList.go(); return n ? n + (n === 1 ? ' intent' : ' intents') + ' on the way to a list' : ''; } });      // what is on its way, a stretch further
+jobs.add({ key: 'JobInvoices', app: 'PayPalInvoice', single: true, run: () => invoices.look() });      // the invoices still open, asked of PayPal, should a call have been missed
+jobs.add({ key: 'JobEmailReturns', app: 'Notifications', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
+jobs.add({ key: 'JobDomains', app: 'Domains', single: true, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
+jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
+jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
+jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
+jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
+jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
+jobs.add({ key: 'JobFileStore', fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
+jobs.add({ key: 'JobHomePages', fixed: true, run: () => warmHomes() });
 jobs.add({ key: 'JobServerStart', once: true });
 jobs.start(['JobHomePages']);                                 // as it always did: from the moment the server is up
 // Background View's own page: every job as it stands, for administrators. Everyone else is told that it is theirs to read.
@@ -2907,6 +2912,7 @@ async function start() {
     applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
+    await jobs.paced();                                          // how often each has its turn
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)
     await engine.start({ q, pub, admins: () => [...ADMINS, HOME.id], log: line => console.log('[skills] ' + line) }).then(r => console.log('[skills] ' + r.held + ' of the ' + r.of + ' skills the site works by are in memory, and ' + r.more + ' more' + (r.missing.length ? '; not on the ledger yet: ' + r.missing.map(k => '#' + k).join(', ') : '')), failed('skills', 'not read: '));

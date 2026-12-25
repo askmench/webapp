@@ -78,7 +78,23 @@ module.exports = {
     // the first line of a kind is what a model is told of it
     { handle: 'Person', was: ' Distill proposes those that what it read is about: the ones you tick are entities, and what you keep about somebody references their entity.', now: '\nNo {AI model} makes one, and an answer references none. Distill proposes those that what it read is about: the ones you tick are {entities}, and what you keep about somebody references their {entity}.' },
     { handle: 'Place', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges. Distill proposes those that what it read is about, and the ones you tick are {entities}.' },
-    { handle: 'Thing', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges, and a ranking the ones it ranks. Distill proposes those that what it read is about, and the ones you tick are {entities}.' }
+    { handle: 'Thing', was: ' Distill proposes those that what it read is about, and the ones you tick are entities.', now: '\nAn answer of {an AI model} references the ones it offers or judges, and a ranking the ones it ranks. Distill proposes those that what it read is about, and the ones you tick are {entities}.' },
+    { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
+    { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
+    { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },
+    { handle: 'JobAgentTasks', was: 'Every minute the server asks', now: 'The server asks' },
+    { handle: 'JobAnswersAgain', was: 'Twice a minute the server looks', now: 'The server looks' },
+    { handle: 'JobConnections', was: 'Every few minutes the server looks', now: 'The server looks' },
+    { handle: 'JobGenieBilling', was: 'Every hour the server looks', now: 'The server looks' },
+    { handle: 'JobSendToLists', was: 'Every minute, the {intents} on their way', now: 'The {intents} on their way' },
+    { handle: 'JobInvoices', was: 'Every half hour the server also asks', now: 'The server also asks' },
+    { handle: 'JobEmailReturns', was: 'Every ten minutes the server asks', now: 'The server asks' },
+    { handle: 'JobDomains', was: 'Every minute the server looks', now: 'The server looks' },
+    { handle: 'JobKnowledge', was: 'Every minute, each {repository}', now: 'Each {repository}' },
+    { handle: 'JobTestCases', was: 'Every fifteen minutes the server checks', now: 'The server checks' },
+    { handle: 'JobAdministrators', was: 'Every minute each server reads', now: 'Each server reads' },
+    { handle: 'JobFileStore', was: 'Every minute each server reads', now: 'Each server reads' },
+    { handle: 'JobHomePages', was: 'Every few seconds each server makes again', now: 'Each server makes again' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

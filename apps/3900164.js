@@ -104,7 +104,7 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say, Refuse } = pub;
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
@@ -1542,9 +1542,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // New mail has a clock of its own: the schedule is looked at every few minutes, a live mailbox every minute.
   let mailClock = null, syncClock = null;
   const lookForMail = () => ids().then(at => (at.pmsimporter && at.pmsconnections ? pollAll(at) : null)).catch(e => log('[pms] new mail was not looked for: ' + String(e && e.message).slice(0, 160)));
+  const setClock = () => { if (clock) clearInterval(clock); clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref(); };
+  // How often that is stands on the ledger (@JobConnections, apps/6172865.js): the clock is set again where it changed, and first set where the server has asked for it
+  let asked$ = false;
+  function pace(ms) { if (ms === every && clock) return; const was = every; every = ms; if (clock) { if (was !== ms) setClock(); } else if (asked$) watch(); }
   function watch() {
-    if (clock || !(every > 0)) return;
-    clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref();
+    asked$ = true; if (clock || !(every > 0)) return;
+    setClock();
     const each = Math.min(...adapters.filter(a => a.poll && a.poll.every > 0).map(a => a.poll.every));
     if (isFinite(each)) { mailClock = setInterval(lookForMail, Math.max(1000, Math.min(every, each / (speed > 0 ? speed : 1)))); if (mailClock.unref) mailClock.unref(); }
     // in step by itself: every connection is looked at once a minute, and a few seconds after the server starts
@@ -2532,7 +2536,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
   return { isPms, pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
-    customFields, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

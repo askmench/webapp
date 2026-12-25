@@ -51,12 +51,12 @@ const world = () => { const w = { t: 1e12, lines: [], kept: [], paused: new Set(
   });
   await test('a turn that comes while the last is still going is passed over, and one that goes on far too long is called stuck', async () => {
     const w = world(), jobs = w.make(); let release;
-    jobs.add({ key: 'JobLoops', every: 20000, most: 60000, run: () => new Promise(r => { release = r; }) });
+    jobs.add({ key: 'JobLoops', every: 20000, run: () => new Promise(r => { release = r; }) });
     jobs.start();
     const long = jobs.turn('JobLoops'); await new Promise(r => setImmediate(r));
     assert.strictEqual((await jobs.turn('JobLoops')).state, 'busy');
     assert.strictEqual((await jobs.list())[0].state, 'running');
-    w.t += 61000; assert.strictEqual((await jobs.list())[0].state, 'stuck');
+    w.t += 1801000; assert.strictEqual((await jobs.list())[0].state, 'stuck');
     release(''); await long; assert.strictEqual((await jobs.list())[0].counts.passed, 1);
   });
   await test('a paused job is passed over on its times, still runs by hand, and a run by hand is kept on the ledger with who ran it', async () => {
@@ -95,6 +95,17 @@ const world = () => { const w = { t: 1e12, lines: [], kept: [], paused: new Set(
     assert.ok(w.lines.some(x => x === '[jobs] JobServerStart: started on code 138fe90 in 96 s (1.6 min)') || w.lines.some(x => /JobServerStart: started on code 138fe90/.test(x)));
     assert.deepStrictEqual(w.kept[0], ['JobServerStart', 'did', 'started on code 138fe90 in 96 s', null]);
     assert.strictEqual((await jobs.run('JobServerStart', { id: 1, handle: 'Shervin' })), null, 'what happens once is not run by hand');
+    jobs.stop();
+  });
+  await test('how often a job has its turn is the ledger\'s to say: set at the start, set again where it changed, and a job with no number waits', async () => {
+    const w = world(), says = new Map([['JobLoops', 20000], ['JobTestCases', 900000], ['JobHomePages', 500], ['JobConnections', 300000]]), told = [], jobs = w.make({ pace: async () => says }), of = async k => (await jobs.list()).find(j => j.key === k);
+    for (const key of ['JobLoops', 'JobTestCases', 'JobHomePages', 'JobInvoices']) jobs.add({ key, run: async () => '' }); jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => told.push(ms), reads: async () => ({}) });
+    jobs.start(['JobHomePages']); assert.strictEqual((await of('JobHomePages')).state, 'waiting', 'the ledger was not read yet');
+    await jobs.paced(); assert.deepStrictEqual([(await of('JobHomePages')).every, (await of('JobHomePages')).state, (await of('JobLoops')).state], [2000, 'ok', 'waiting'], 'never more often than every two seconds');
+    jobs.start(); assert.deepStrictEqual([(await of('JobLoops')).every, (await of('JobLoops')).state, (await of('JobInvoices')).every, (await of('JobInvoices')).state, told], [20000, 'ok', 0, 'waiting', [300000]]);
+    assert.strictEqual((await of('JobTestCases')).next, new Date(w.t + 180000).toISOString(), 'the first turn of a job that has its turn seldom comes soon'); assert.strictEqual((await of('JobLoops')).next, new Date(w.t + 20000).toISOString());
+    says.set('JobLoops', 60000); says.delete('JobTestCases'); await jobs.paced(); assert.deepStrictEqual([(await of('JobLoops')).every, (await of('JobTestCases')).state], [60000, 'waiting']);
+    assert.deepStrictEqual(w.lines, ['[jobs] JobLoops has its turn every 1 min from now on, in place of every 20 s', '[jobs] JobTestCases has no pace on the ledger, and waits']);
     jobs.stop();
   });
   await test('when the claim cannot be asked for, the turn is not begun, and that is said', async () => {

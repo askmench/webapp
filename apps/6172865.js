@@ -9,6 +9,8 @@
 //   a job        one thing the server does again and again. It is an entity on the ledger, placed under @BackgroundJobs in
 //                the order they are shown: its name, picture and description are read from there, so each can be renamed
 //                or reworded on the ledger. What it does is a function of the server's
+//   its pace     how often it has its turn: the seconds that stand on the link which places it there. Change the number and every server
+//                follows within a minute. A job with no number waits
 //   a turn       each time a job's time comes. It did something (and says what), had nothing to do, failed (and says
 //                why), was passed over because its last turn was still going, was paused, or was another server's:
 //                a job that must be one server's at a time claims its turn first (claims.js)
@@ -30,6 +32,8 @@ const Sx = require('../say');                                  // what a turn th
 // hidden types of link it writes, and its three buttons. A job is found by the key it was added with (server.js)
 const APP = 'BackgroundView', NAMES = [APP, 'BackgroundJobs', 'JobRun', 'JobPaused', 'RunJobNow', 'PauseJob', 'ResumeJob'];
 const CLAIM = 'mench-job-';
+// the shortest and the longest a job waits for its turn, whatever the ledger says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
+const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000, LONG = 1800000;
 
 const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 const span = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';
@@ -37,18 +41,18 @@ const every = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : ms < 3600000 ? M
 
 // now(): the time. log(line). claims: claims.js, for the jobs that are one server's at a time. as(app, work): runs work as
 // the doing of an app (applayer). paused(): the jobs paused on the ledger, as a Map or a Set of their keys. record(job,
-// entry): keeps a turn on the ledger. keep: how many turns of each job are kept in memory.
-module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, work) => work(), paused = async () => new Set(), record = async () => {}, keep = 40, beat = 600000 } = {}) => {
+// entry): keeps a turn on the ledger. pace(): how often each job has its turn, as the ledger has it, a Map of key → milliseconds.
+// keep: how many turns of each job are kept in memory.
+module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, work) => work(), paused = async () => new Set(), record = async () => {}, pace = null, keep = 40, beat = 600000 } = {}) => {
   const jobs = new Map();
-  let begun = 0, heart = null;                               // when the timers were started
-  // key: the handle its entity was born with. every: milliseconds between turns (none: it has no timer of its own). first:
-  // milliseconds after the start for its first turn (default: one interval). app: the app its work is the doing of.
-  // single: one server at a time. fixed: it is not paused from here. most: how long a turn may take before it is called
-  // stuck. run({ by }): its work → what it did, as words ('' or nothing: it had nothing to do), or { said, keep: true } to
-  // have the turn kept on the ledger. reads(): for a job another module keeps → { every, turned, busy, said, trouble }.
+  let begun = 0, heart = null, clock = null;                 // when the timers were started
+  // key: the handle its entity was born with. every: milliseconds between turns, where the ledger is not asked (a test). app: the
+  // app its work is the doing of. single: one server at a time. fixed: it is not paused from here. once: it has no turns of its own.
+  // run({ by }): its work → what it did, as words ('' or nothing: it had nothing to do), or { said, keep: true } to have the turn
+  // kept on the ledger. reads(): for a job another module keeps → { every, turned, busy, said, trouble }, and paced(ms), told its pace.
   function add(spec) {
     if (!spec || !spec.key || jobs.has(spec.key)) throw new Error('a job needs a key of its own');
-    const j = { most: 900000, ...spec, log: [], turns: 0, did: 0, none: 0, failed: 0, row: 0, passed: 0, elsewhere: 0, busy: false, since: 0, turned: 0, last: null, lastDid: null, lastFail: null, timer: null, lull: { turns: 0, did: 0, failed: 0 } };
+    const j = { ...spec, wanted: false, log: [], turns: 0, did: 0, none: 0, failed: 0, row: 0, passed: 0, elsewhere: 0, busy: false, since: 0, turned: 0, last: null, lastDid: null, lastFail: null, timer: null, lull: { turns: 0, did: 0, failed: 0 } };
     jobs.set(j.key, j); return j;
   }
   // a turn as it is kept: turns that had nothing to do (or were paused), one after the other, are one line with their number
@@ -113,27 +117,40 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     log('[jobs] turns in the last ' + every(beat) + ': ' + (said.join(', ') || 'none') + (late.length ? '. ' + late.join(', ') : ''));
   }
   // Every job with a time of its own is set going, once. only: the keys of the jobs to set going now (the ones a server
-  // needs before the rest of its start is done); without it, every job that is not going yet.
+  // needs before the rest of its start is done); without it, every job that is not going yet. Its first turn comes after one
+  // interval; a job that has its turn seldom has the first within minutes of the start.
+  function going(j) {
+    if (j.timer) clearInterval(j.timer); if (j.soon) clearTimeout(j.soon); j.timer = j.soon = null; if (!(j.every > 0) || !j.run) return;
+    const go = () => { turn(j, null).catch(e => log('[jobs] ' + j.key + ': ' + quiet(e))); }, first = j.every >= SELDOM ? Math.min(j.every / 5, SOON) : j.every;
+    j.begun = now(); j.timer = setInterval(go, j.every); if (j.timer.unref) j.timer.unref();
+    if (first < j.every && !j.turned) { j.soon = setTimeout(go, first); if (j.soon.unref) j.soon.unref(); j.firstAt = j.begun + first; }
+  }
   function start(only) {
     if (!begun) begun = now();
-    for (const j of jobs.values()) {
-      if ((only && !only.includes(j.key)) || j.timer || !(j.every > 0) || !j.run) continue;
-      const go = () => { turn(j, null).catch(e => log('[jobs] ' + j.key + ': ' + quiet(e))); };
-      j.begun = now();
-      j.timer = setInterval(go, j.every); if (j.timer.unref) j.timer.unref();
-      if (j.first >= 0 && j.first < j.every) { const t = setTimeout(go, j.first); if (t.unref) t.unref(); j.firstAt = j.begun + j.first; }
-    }
+    for (const j of jobs.values()) if (j.run && !j.once && !j.wanted && (!only || only.includes(j.key))) { j.wanted = true; going(j); }
     if (!only && beat > 0 && !heart) { heart = setInterval(() => { try { pulse(); } catch (e) { log('[jobs] ' + quiet(e)); } }, beat); if (heart.unref) heart.unref(); }
+    if (pace && !clock) { clock = setInterval(() => { paced().catch(() => {}); }, 60000); if (clock.unref) clock.unref(); }
   }
-  function stop() { for (const j of jobs.values()) { if (j.timer) clearInterval(j.timer); j.timer = null; j.begun = 0; } if (heart) clearInterval(heart); heart = null; begun = 0; }
+  // How often each has its turn, asked of the ledger: at the start, and once a minute. A job whose number changed has its timer set again.
+  async function paced() {
+    const p = pace && await pace().catch(() => null); if (!p) return;
+    for (const j of jobs.values()) {
+      const ms = p.get(j.key) || 0, every$ = ms > 0 ? Math.min(Math.max(ms, LEAST), LONGEST) : 0;
+      if (j.reads) { if (j.paced && every$) j.paced(every$); continue; }
+      if (!j.run || j.once || every$ === (j.every || 0)) continue;
+      const had = j.every; j.every = every$; if (j.wanted) going(j);
+      if (had) log('[jobs] ' + j.key + (every$ ? ' has its turn every ' + every(every$) + ' from now on, in place of every ' + every(had) : ' has no pace on the ledger, and waits'));
+    }
+  }
+  function stop() { for (const j of jobs.values()) { if (j.timer) clearInterval(j.timer); if (j.soon) clearTimeout(j.soon); j.timer = j.soon = null; j.wanted = false; j.begun = 0; } if (heart) clearInterval(heart); if (clock) clearInterval(clock); heart = clock = null; begun = 0; }
   // 'paused' is said by the caller, who reads the ledger. Otherwise: stuck (a turn has gone on far too long), failing (its
   // last three turns failed), waiting (it has not been set going yet: the server is still starting), late (its time came
   // and it was not looked at), running, or ok.
   function stand(j) {
     const t = now();
-    if (j.busy && t - j.since > j.most) return 'stuck';
+    if (j.busy && t - j.since > Math.max(LONG, (j.every || 0) * 2)) return 'stuck';
     if (j.row >= 3) return 'failing';
-    if (j.every > 0 && j.run && !j.timer) return 'waiting';
+    if (j.run && !j.once && !j.timer) return 'waiting';
     if (j.every > 0 && j.run && t - (j.turned || j.firstAt || j.begun) > j.every * 2 + 60000) return 'late';
     return j.busy ? 'running' : 'ok';
   }
@@ -150,7 +167,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
           next: r.every > 0 && r.turned ? new Date(r.turned + r.every).toISOString() : null, counts: null, log: [] });
         continue;
       }
-      const timed = j.every > 0 && !!j.run;
+      const timed = !!j.run && !j.once;
       out.push({ key: j.key, every: j.every || 0, single: !!j.single, state: stand(j), busy: j.busy, since: j.busy ? new Date(j.since).toISOString() : undefined,
         can: { run: !!j.run && !j.once, pause: timed && !j.fixed }, last: view(j.last), lastDid: view(j.lastDid), lastFail: view(j.lastFail),
         next: timed && j.timer ? new Date((j.turned || j.firstAt || j.begun) + (j.turned ? j.every : j.firstAt ? 0 : j.every)).toISOString() : null,
@@ -173,6 +190,6 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     if (hold) await Promise.resolve(record(j, e, null)).catch(err => log('[jobs] a turn of ' + j.key + ' was not kept on the ledger: ' + quiet(err)));
     return e;
   }
-  return { add, start, stop, run, said, list, turn: (key, by) => turn(jobs.get(key), by || null), keys: () => [...jobs.keys()], begun: () => begun };
+  return { add, start, stop, paced, run, said, list, turn: (key, by) => turn(jobs.get(key), by || null), keys: () => [...jobs.keys()], begun: () => begun };
 };
 Object.assign(module.exports, { APP, NAMES, CLAIM, quiet, span, every });
