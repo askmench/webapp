@@ -17,6 +17,7 @@
      a line of three dashes              above it what the model is told it is to do, below it what it is shown (both)
      name: words                         a skill may be a list of short sayings, each found by its name (line), or of the
                                          things that may be done, each with what it takes on the lines under it (entries)
+     a few words @Entity: words          ...or of words that each stand for an entity: `kinds` are the few words its lines begin with (entitiesOf)
 
    What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
    the values it fills in, and the names it looks for in the reply. A change that loses one of them is refused where it is
@@ -88,9 +89,11 @@ function sayings(words) {
   }
   return out;
 }
+// Its lines that each stand for an entity: [{ kind: the words before it, handle, words }], in their order
+const entitiesOf = words => [...String(words || '').matchAll(/^[ \t]*([A-Za-z][^@#:\n]*?)[ \t]+@([A-Za-z0-9_]+):[ \t]+(.+)$/gm)].map(m => ({ kind: m[1].replace(/\s+/g, ' ').toLowerCase(), handle: m[2], words: m[3].trim() }));
 /**
  * What is wrong with these words as this skill, in a few words for whoever changed them, or '' where nothing is
- * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, entries: boolean, both: boolean }} spec
+ * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, kinds?: string[], entries: boolean, both: boolean }} spec
  * @param {string} words
  */
 function wrong(spec, words) {
@@ -108,6 +111,7 @@ function wrong(spec, words) {
   for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the {reply} is read by", h);
   if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
   if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
+  for (const k of spec.kinds || []) if (!entitiesOf(t).some(l => l.kind === k)) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", k + ' @\u2026');
   return '';
 }
 
@@ -129,12 +133,12 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  *   const skill = require('./skills').reads({ ReviewAnAnswer: { needs: 'answer, by' } });
  *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
  * A list a skill may leave out is declared with a ? after its name, as a value of a list is.
- * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, entries?: boolean, both?: boolean }>} specs
+ * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], entries?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
   for (const [key, s] of Object.entries(specs)) {
     const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
-    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, entries: !!s.entries, both: !!s.both });
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], entries: !!s.entries, both: !!s.both });
   }
   return say;
 }
@@ -151,6 +155,10 @@ say.entries = (key, values) => new Map([...linesOf(of(key))].map(([k, l]) => [k,
 say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
 /** ...and the names of the values it says, so that what takes a reading is read only where it is told @param {number} id */
 say.asks = id => { const h = abouts.get(N(id)); return h ? h.whole.names : new Set(); };
+/** the entities its lines stand for: [{ kind, words, id, name, born }], each as the ledger calls it now; none while the ledger does not hold the skill yet @param {string} key */
+say.entities = key => { const h = of(key); return h.refs ? h.entities || (h.entities = entitiesOf(h.words).map(l => ({ kind: l.kind, words: l.words, ...(h.refs.get(l.handle.toLowerCase()) || {}) })).filter(l => l.id)) : []; };
+/** the skill as it was last read: another one from the moment it is read anew @param {string} key */
+say.held = key => { const h = of(key); return h.refs || h; };
 /** is it here to be read? @param {string} key */
 say.has = key => { const k = String(key).toLowerCase(); return !!(held.get(k) || waiting(k)); };
 
@@ -182,6 +190,8 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
   // every skill of the core engine: the ones the code reads by name, and any other an administrator wrote that references what they all reference
   const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
   const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = $2) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
+  // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with
+  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await q(`SELECT u.id, u.handle, u.name, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ${MENTION} AND l.entity_out IS NULL AND l.intent_out IS NULL`, [lined])).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
     let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
@@ -193,8 +203,9 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
       }
       if (!words) { if (!had) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }
-    if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version }); }
-    else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version });
+    const more = spec.kinds.length ? { refs, entities: null } : {};
+    if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
+    else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
   // the others, by the entities each is about: the first line of each its reference stands on, as the intent has it
   const others = rows.filter(r => !byId.has(N(r.id)) && mine.has(N(r.creator))), found = new Map();
@@ -226,6 +237,8 @@ const changed = async id => { if (state.ask && state.all.has(N(id))) await again
 const isCore = id => state.all.has(N(id));
 /** every skill of the core engine, by id */
 const all = () => [...state.all];
+/** the skills whose lines each stand for an entity, by id: such a line only names it, and says nothing of it (context.js) */
+const tables = () => [...ids].filter(([k]) => ((declared.get(k) || {}).kinds || []).length).map(([, id]) => id);
 /** ...and one the code reads by name, which the site cannot do without? @param {number} id */
 const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));
 /** Why this change to a skill the site works by is not taken, or '' @param {number} id @param {{ lines: { raw: string, structural?: boolean }[] }} parsed the new words, as publish.js reads them */
@@ -311,7 +324,7 @@ function stub() {
   }
   return held.size;
 }
-/** For a test: these words as this skill, or as the skill about an entity where a number is given. @param {string | number} key @param {string} words */
-const put = (key, words) => { if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words); };
+/** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] } @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] */
+const put = (key, words, refs) => { if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
 
-module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, declared, Missing };
+module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

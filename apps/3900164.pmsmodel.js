@@ -139,13 +139,14 @@ const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompany
 /* Which fields a profile asks, in which order, and the type of data each takes, are the ledger's to say: read here (look), and again when a chain changes one of them. A field is
    what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice. Its key is the handle it was born with, without PMS. A field taken out of a profile
    is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
-const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
+const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), byBirth = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
 const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
 // { profiles: { a profile: [its fields] }, types: { every field: its type } }, all by the handles they were born with
 function take({ profiles, types }) {
   const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('the ledger lists no fields under @' + lacks.join(', @'));
-  fieldOf.clear(); choiceOf.clear(); profileOf.clear();
+  fieldOf.clear(); choiceOf.clear(); profileOf.clear(); byBirth.clear();
   for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle); if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
+  for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h));
   for (const p of PROFILES) profileOf.set(p, { handle: p, fields: profiles[p].map(keyOf) });
 }
 /** @param {Mench.Query} q */
@@ -159,6 +160,8 @@ async function ask(q) {
   for (const r of await q(OF('mench.chains', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
   return { profiles, types };
 }
+/** the key of the field born with this handle, in any case */
+const keyBorn = born => byBirth.get(String(born || '').toLowerCase());
 const look = async q => take(await made('the fields of what a connection brings in', () => ask(q)));
 if (/\.test\.js$/.test(process.argv[1] || '')) take(require('./3900164.pmsmodel.test.json'));      // a test has no ledger: the lists as they were on the day this was written
 // every field and choice a kind's profiles list, in order, once
@@ -172,4 +175,4 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, look, ask };
+module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask };

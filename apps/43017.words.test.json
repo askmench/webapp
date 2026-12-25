@@ -1,0 +1,125 @@
+{
+ "words": "booked through @PMSChannelDirect: direct, website, websitebookings, website bookings, booking engine, bookingengine, be, guesty website, guestywebsite\nbooked through @PMSChannelManual: manual\nbooked through @Airbnb: ... airbnb* ...\nbooked through @Bookingcom: ... booking* ...\nbooked through @VRBO: ... homeaway* ..., ... home away* ..., ... vrbo* ...\nbooked through @Expedia: ... expedia* ...\nbooked through @Tripadvisor: ... tripadvisor* ..., ... trip advisor* ...\nbooked through @RentalsUnited: ... rentals united* ..., ... rentalsunited* ...\nbooked through @Agoda: ... agoda* ...\nbooked through @ChannelGoogle: ... google* ...\n\na listing is @PMSListingTypeSingle: single\na listing is @PMSListingTypeMulti: mtl\na listing is @PMSListingTypeSub: mtl child\n\na reservation is @PMSReservationCanceled: canceled, cancelled\n\na guest rates @PMSRatingCleanliness: ... clean* ...\na guest rates @PMSRatingAccuracy: ... accura* ...\na guest rates @PMSRatingCheckIn: ... check in ..., ... checkin* ...\na guest rates @PMSRatingCommunication: ... communic* ...\na guest rates @PMSRatingLocation: ... location* ...\na guest rates @PMSRatingValue: ... value* ...\na guest rates @PMSRatingComfort: ... comfort* ...\na guest rates @PMSRatingFacilities: ... facilit* ...\na guest rates @PMSRatingStaff: ... staff* ..., ... service* ...\n\na night is closed by @MultiCalendarBlocksLinkedListing: sr\na night is closed by @MultiCalendarBlocksByHand: m\na night is closed by @MultiCalendarBlocksAroundAStay: pt\na night is closed by @MultiCalendarBlocksOwnersStay: o\na night is closed by @MultiCalendarBlocksImported: ic\na night is closed by @MultiCalendarBlocksYearlyLimit: abl\na night is closed by @MultiCalendarBlocksClosed: bd\na night is booked: b\n\na task is finished: completed, done, finished\na task is called off: canceled, cancelled\na task is under way: in progress, inprogress, started, working\n\na message is from the guest: guest\na message is from the host: host, user\na message is for the host alone: note\na message is a line of the log: log\n\na field holds a number: number\na field holds a date: date\na field belongs to a reservation: reserv*\n\na license form asks for an exemption: ... exempt* ...\na license form asks for the first name: ... f name, ... fname\na license form asks for the last name: ... l name, ... lname\na license form asks for a registration: ... reg num, ... regnum\na license form asks for its last day: ... expir* ...\na license form asks for an address: ... street/unit/u num/number, ... zip* ..., ... postal* ..., ... street name ..., ... approval* ...\na license form asks for its number: ... num/number, ... license number ..., ... lic num ...",
+ "refs": {
+  "PMSChannelDirect": [
+   3901135,
+   "Direct"
+  ],
+  "PMSChannelManual": [
+   3901137,
+   "Manual"
+  ],
+  "Airbnb": [
+   19976,
+   "Airbnb"
+  ],
+  "Bookingcom": [
+   30372,
+   "Booking.com"
+  ],
+  "VRBO": [
+   30373,
+   "Vrbo"
+  ],
+  "Expedia": [
+   34152,
+   "Expedia"
+  ],
+  "Tripadvisor": [
+   20347,
+   "Tripadvisor"
+  ],
+  "RentalsUnited": [
+   3900216,
+   "Rentals United"
+  ],
+  "Agoda": [
+   5711354,
+   "Agoda"
+  ],
+  "ChannelGoogle": [
+   3905882,
+   "Google"
+  ],
+  "PMSListingTypeSingle": [
+   3901093,
+   "Single Unit"
+  ],
+  "PMSListingTypeMulti": [
+   3901095,
+   "Multi-Unit"
+  ],
+  "PMSListingTypeSub": [
+   3901097,
+   "Sub-Unit"
+  ],
+  "PMSReservationCanceled": [
+   3901125,
+   "Canceled"
+  ],
+  "PMSRatingCleanliness": [
+   1,
+   "Cleanliness"
+  ],
+  "PMSRatingAccuracy": [
+   2,
+   "Accuracy"
+  ],
+  "PMSRatingCheckIn": [
+   3,
+   "Check-In"
+  ],
+  "PMSRatingCommunication": [
+   4,
+   "Communication"
+  ],
+  "PMSRatingLocation": [
+   5,
+   "Location"
+  ],
+  "PMSRatingValue": [
+   6,
+   "Value"
+  ],
+  "PMSRatingComfort": [
+   7,
+   "Comfort"
+  ],
+  "PMSRatingFacilities": [
+   8,
+   "Facilities"
+  ],
+  "PMSRatingStaff": [
+   9,
+   "Staff"
+  ],
+  "MultiCalendarBlocksLinkedListing": [
+   11,
+   "Linked"
+  ],
+  "MultiCalendarBlocksByHand": [
+   12,
+   "By Hand"
+  ],
+  "MultiCalendarBlocksAroundAStay": [
+   13,
+   "Around"
+  ],
+  "MultiCalendarBlocksOwnersStay": [
+   14,
+   "Owner"
+  ],
+  "MultiCalendarBlocksImported": [
+   15,
+   "Imported"
+  ],
+  "MultiCalendarBlocksYearlyLimit": [
+   16,
+   "Limit"
+  ],
+  "MultiCalendarBlocksClosed": [
+   17,
+   "Closed"
+  ]
+ }
+}

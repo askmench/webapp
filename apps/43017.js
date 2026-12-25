@@ -16,6 +16,18 @@
 const lanes = require('../lanes');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
+// What Guesty calls a thing, and what that is on Mench: the skill #KnowWhatGuestyMeans, a line for each (theirwords.js). A word that begins to be
+// said otherwise is added there. No list of Guesty's words is typed here: only the names of its lines
+const G = require('../theirwords').of('KnowWhatGuestyMeans', {
+  which: { channel: 'booked through', built: 'a listing is', status: 'a reservation is', rated: 'a guest rates', closed: 'a night is closed by' },
+  means: { booked: 'a night is booked', finished: 'a task is finished', off: 'a task is called off', working: 'a task is under way',
+    guest: 'a message is from the guest', host: 'a message is from the host', alone: 'a message is for the host alone', log: 'a message is a line of the log',
+    number: 'a field holds a number', date: 'a field holds a date', booking: 'a field belongs to a reservation',
+    exempt: 'a license form asks for an exemption', first: 'a license form asks for the first name', last: 'a license form asks for the last name', reg: 'a license form asks for a registration',
+    ends: 'a license form asks for its last day', address: 'a license form asks for an address', license: 'a license form asks for its number' } }, () => require('./43017.words.test.json'));
+const PAGE_OF = { [AIRBNB]: 'airbnb', [BOOKING]: 'booking', [VRBO]: 'vrbo' };      // the booking sites whose page of a listing is known by its id there
+const CLOSED = Object.fromEntries(Object.entries(require('./7664904.menus').MultiCalendarBlocks).filter(([k]) => k !== '_').map(([k, born]) => [String(born).toLowerCase(), k]));      // why a night is closed, by the entity that says it
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -180,17 +192,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const words = v => list(v).flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
   const picture = p => typeof p === 'string' ? p : p && typeof p === 'object' ? first(p.large, p.regular, p.original, p.thumbnail) : undefined;
   const val = v => v && typeof v === 'object' && !Array.isArray(v) ? first(v.children, v.status, v.type, v.date, v.value, v.title, v.name) : v;      // a column of the task list comes wrapped, as the first previews of real accounts showed: { children }, { status }, { type }, { date }. What it wraps is the value
-  // the booking site or the way a booking came, by the name the ledger knows it by
-  const channel = s => {
-    const t = String(s || '').trim(), l = t.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (!l) return '';
-    return l.includes('airbnb') ? 'Airbnb' : l.includes('booking') && l !== 'bookingengine' ? 'Booking.com' : l.includes('homeaway') || l.includes('vrbo') ? 'VRBO' : l.includes('expedia') ? 'Expedia'
-      : l === 'manual' ? 'Manual' : ['direct', 'website', 'websitebookings', 'bookingengine', 'be', 'guestywebsite'].includes(l) ? 'Direct'
-      : l.includes('tripadvisor') ? 'Tripadvisor' : l.includes('rentalsunited') ? 'Rentals United' : l.includes('agoda') ? 'Agoda' : l.includes('google') ? 'Google' : t.slice(0, 60);
-  };
-  const LISTING_TYPE = { SINGLE: 'Single Unit', MTL: 'Multi-Unit', MTL_CHILD: 'Sub-Unit' };
+  // the booking site or the way a booking came, by the name the ledger knows it by; one it has no line for, by Guesty's own word
+  const channel = s => (G.which('channel', s) || { name: String(s || '').trim().slice(0, 60) }).name;
   const title = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, m => m.toUpperCase()).slice(0, 60);
-  const statusOf = s => title(String(s || '').toLowerCase() === 'cancelled' ? 'canceled' : s);      // (the option it stands for is found by every name it was ever called: apps/3900164.pmsimport.js)
+  const statusOf = s => (G.which('status', s) || { name: title(s) }).name;      // (the option it stands for is found by every name it was ever called: apps/3900164.pmsimport.js)
+  const isOff = s => (G.which('status', s) || {}).born === 'pmsreservationcanceled';
   // The other addresses or numbers of somebody, where there really is another: Guesty gives the first one again among them, now and then written another way
   const others = (all, plain) => { const seen = new Set([plain(all[0] || '')]); return all.slice(1).filter(x => { const k = plain(x); return k && !seen.has(k) && !!seen.add(k); }); };
   const digits = x => { const d = String(x).replace(/\D/g, ''); return d.length === 10 ? '1' + d : d; };
@@ -227,7 +233,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     for (const ig of list(l.integrations)) {
       if (!ig || typeof ig !== 'object') continue;
       shapeSeen(ig);
-      const name = channel(ig.platform), key = name === 'Airbnb' ? 'airbnb' : name === 'Booking.com' ? 'booking' : name === 'VRBO' ? 'vrbo' : null;
+      const key = PAGE_OF[(G.which('channel', ig.platform) || {}).id];
       if (!key || out[key]) continue;
       const direct = first(ig.listingUrl, ig.externalUrl, ig.url, pick(ig, 'airbnb2', 'listingUrl'), pick(ig, 'airbnb2', 'url'), pick(ig, 'homeaway2', 'listingUrl'), pick(ig, 'homeaway2', 'url'), pick(ig, 'bookingCom', 'listingUrl'), pick(ig, 'bookingCom', 'url'));
       const ext = first(ig.externalId, ig.id, ig.listingId, pick(ig, 'airbnb2', 'id'), pick(ig, 'airbnb2', 'listingId'), pick(ig, 'homeaway2', 'id'), pick(ig, 'homeaway2', 'listingId'), pick(ig, 'homeaway2', 'unitId'), pick(ig, 'bookingCom', 'id'), pick(ig, 'bookingCom', 'hotelId'), pick(ig, 'bookingCom', 'roomId'));
@@ -251,7 +257,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const word = [own.status, ig.status, own.approvalStatus].find(ok);
       if (!name || !word) continue;
       // Airbnb's approval as well as its status: both words are kept, and Channels reads the best of them
-      const words = [word.trim(), ...(/airbnb/i.test(String(ig.platform || '')) && ok(own.approvalStatus) && own.approvalStatus.trim() !== word.trim() ? [own.approvalStatus.trim()] : [])];
+      const words = [word.trim(), ...((G.which('channel', ig.platform) || {}).id === AIRBNB && ok(own.approvalStatus) && own.approvalStatus.trim() !== word.trim() ? [own.approvalStatus.trim()] : [])];
       for (const w of words) {
         const pair = name + ': ' + w;
         if (!by.has(name)) by.set(name, []);
@@ -280,14 +286,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         for (const d of list(pick(b, 'information', 'contentData'))) {
           if (!d || typeof d.name !== 'string') continue;
           const v = typeof d.value === 'string' ? d.value.trim() : d.value === undefined || d.value === null || typeof d.value === 'object' ? '' : String(d.value); if (!v) continue;
-          const n = d.name.toLowerCase();
-          if (/exempt/.test(n)) out.exempt = v.slice(0, 120);
-          else if (/(^|_)f_?name$/.test(n)) out.first = v.slice(0, 60);
-          else if (/(^|_)l_?name$/.test(n)) out.last = v.slice(0, 60);
-          else if (/(^|_)reg_?num$/.test(n)) out.reg = v.slice(0, 120);
-          else if (/expir/.test(n)) out.expires = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined;
-          else if (/(street|unit|(^|_)u)_?num(ber)?$|zip|postal|street_?name|approval/.test(n)) continue;
-          else if (/num(ber)?$|license ?number|lic_?num/.test(n) && !out.bnumber) out.bnumber = v.slice(0, 120);
+          const asks = ['exempt', 'first', 'last', 'reg', 'ends', 'address', 'license'].find(k => G.means(k, d.name));
+          if (asks === 'exempt') out.exempt = v.slice(0, 120);
+          else if (asks === 'first' || asks === 'last') out[asks] = v.slice(0, 60);
+          else if (asks === 'reg') out.reg = v.slice(0, 120);
+          else if (asks === 'ends') out.expires = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined;
+          else if (asks === 'license' && !out.bnumber) out.bnumber = v.slice(0, 120);
         }
       }
       if (p && typeof p === 'object' && Array.isArray(p.regulations) && out.airbnb === undefined)
@@ -307,7 +311,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   function listing(l) {
     if (l.unchanged) return { id: l._id, unchanged: true };
     const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {};
-    const typed = String(l.type || '').toUpperCase(), parent = typed === 'MTL_CHILD' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
+    const built = G.which('built', l.type), parent = (built || {}).born === 'pmslistingtypesub' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
     const told = v => typeof v === 'string' ? v : v && typeof v === 'object' ? first(v.instructions, v.text, v.description, v.type) : undefined;
     return { id: first(l._id, l.id), fields: { Title: l.title, Nickname: l.nickname, Active: l.active, Listed: first(l.isListed, l.listed), Address: a.full, Street: a.street, City: a.city, State: a.state, PostalCode: first(a.zipcode, a.zipCode), Country: a.country,
       Latitude: a.lat, Longitude: a.lng, Timezone: l.timezone, Accommodates: l.accommodates, Bedrooms: l.bedrooms, Beds: l.beds, Bathrooms: l.bathrooms, Area: l.areaSquareFeet, CheckInTime: l.defaultCheckInTime, CheckOutTime: l.defaultCheckOutTime,
@@ -317,7 +321,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
       Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo,
       CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
-      options: { ListingType: [LISTING_TYPE[typed] || title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
+      options: { ListingType: [built ? built.name : title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
       links: { HomeOwners: list(l.owners).map(idOf), Listings: [parent] }, custom: customValues(l.customFieldValues || l.customFields) };
   }
   function reservation(r) {
@@ -359,10 +363,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // starRatingOverall out of 5, starRatings, title and body. One with neither a rating nor a word is not brought in.
   // Every rating is brought to one scale, 1 to 10, whatever the site: five stars are doubled, a rating out of 10 stays as it
   // is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
-  const RATED = [[/clean/, 'RatingCleanliness'], [/accura/, 'RatingAccuracy'], [/check.?in/, 'RatingCheckIn'], [/communic/, 'RatingCommunication'], [/location/, 'RatingLocation'], [/value/, 'RatingValue'], [/comfort/, 'RatingComfort'], [/facilit/, 'RatingFacilities'], [/staff|service/, 'RatingStaff']];
+  const rated = name => M.keyBorn((G.which('rated', name) || {}).born);      // the field a rating belongs to
   function review(v) {
     const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
-    const marks = [], rate = (name, n) => { const hit = RATED.find(([re]) => re.test(String(name || '').toLowerCase())), val = num(n); if (hit && val !== undefined && fields[hit[1]] === undefined) { fields[hit[1]] = val; marks.push(hit[1]); } };
+    const marks = [], rate = (name, n) => { const key = rated(name), val = num(n); if (key && val !== undefined && fields[key] === undefined) { fields[key] = val; marks.push(key); } };
     for (const c of list(raw.category_ratings)) if (c && typeof c === 'object') { rate(c.category, c.rating); const note = text(c.comment); if (note) said.push(title(c.category) + ': ' + plain(note)); }
     for (const [k, n] of Object.entries(raw)) if (/^category_ratings_[a-z_]+$/.test(k) && !/_comment$/.test(k)) rate(k.slice(17), n);
     if (sc) for (const [k, n] of Object.entries(sc)) if (k !== 'review_score') rate(k, n);
@@ -385,8 +389,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
-  const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
-  const VIA = { airbnb2: () => Sx('SayAirbnb', "{Airbnb}"), airbnb: () => Sx('SayAirbnb', "{Airbnb}"), bookingcom: () => Sx('SayBookingCom9yax', "{Booking.com}"), homeaway2: () => Sx('SayVrbo', "{Vrbo}"), homeaway: () => Sx('SayVrbo', "{Vrbo}"), email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}"), note: () => '', log: () => '' };
+  const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && !isOff(r.status)) || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
+  // The ways a message goes that are no booking site, as Guesty's API names each; and how any way is called: a booking site by its entity
+  const OWN_WAYS = { email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}") };
+  const squeezed = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), wayOf = v => { const s = squeezed(v); return Object.keys(OWN_WAYS).find(k => k === s || squeezed(OWN_WAYS[k]()) === s) || ''; };
+  const viaOf = v => { const own = wayOf(v); return own ? OWN_WAYS[own]() : G.means('alone', v) || G.means('log', v) ? '' : (G.which('channel', v) || { name: title(v) }).name; };
   // A conversation is a thread: each message an intent of its own, in the name of whoever sent it. A message from the
   // guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by itself (a
   // scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
@@ -395,14 +402,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const g = pick(cv, 'meta', 'guest') || {}, rs = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object'), guest = first(g._id, cv.guestId);
     const msgs = list(cv.posts).filter(m => m && typeof m === 'object').sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const one = m => {
-      const via = String(pick(m, 'module', 'type') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), by = String(m.sentBy || pick(m, 'from', 'type') || '').toLowerCase(), who = text(pick(m, 'from', 'fullName'));
-      const guests = first(who, text(g.fullName)), said = via === 'note' ? (who ? Sx('SayIntentBy6fib', "{Intent} by {}", who) : Sx('SayIntent', "{Intent}")) : via === 'log' || by === 'log' ? Sx('SayLog', "Log") : by === 'guest' ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
-        : by === 'host' || by === 'user' ? (who ? Sx('SayHost390a', "Host, {}", who) : Sx('SayHost', "Host")) : who || title(by) || Sx('SayMessage', "{Message}");
+      const via = String(pick(m, 'module', 'type') || ''), by = String(m.sentBy || pick(m, 'from', 'type') || ''), noted = G.means('alone', via), logged = G.means('log', via) || G.means('log', by), asked = G.means('guest', by), who = text(pick(m, 'from', 'fullName'));
+      const guests = first(who, text(g.fullName)), said = noted ? (who ? Sx('SayIntentBy6fib', "{Intent} by {}", who) : Sx('SayIntent', "{Intent}")) : logged ? Sx('SayLog', "Log") : asked ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
+        : G.means('host', by) ? (who ? Sx('SayHost390a', "Host, {}", who) : Sx('SayHost', "Host")) : who || title(by) || Sx('SayMessage', "{Message}");
       const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
-      const own = m.isAutomatic === true || via === 'log' || by === 'log', side = via === 'note' || via === 'log' || by === 'log' ? 'note' : by === 'guest' ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
+      const own = m.isAutomatic === true || logged, side = noted || logged ? 'note' : asked ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
       const member = side === 'in' || own ? undefined : first(idOf(m.from), text(m.sentById), idOf(m.user), text(m.userId), idOf(m.createdBy));
       return { id: first(m._id, m.id), at: when(m.createdAt), side, from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
-        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] ? VIA[via]() : title(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
+        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, viaOf(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
     };
     return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en',      // its words are in as many languages as its guests and templates: none is named for it
       fields: { ConversationID: String(first(cv._id, cv.id) || '') },      // what Guesty knows it by: what an answer from Messages is sent to
@@ -415,23 +422,20 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // conversation by the way it is told: POST /communication/conversations/{id}/send-message { module: { type }, body },
   // where type is the booking channel (airbnb2 for Airbnb, platform for any other), email, sms or whatsapp. It answers
   // with the message as it keeps it. A request that got no answer is not sent again: a guest is never written to twice.
-  const OWN_WAYS = ['email', 'sms', 'whatsapp'], SENT_AS = { airbnb2: 'airbnb2', bookingcom: 'bookingCom', homeaway2: 'homeaway2' };
-  // the way a message says it went, as Guesty writes it: by what it is called today, or by its own word where the message is older than a rename
-  const squeezed = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), wayOf = v => { const s = squeezed(v); return s ? Object.keys(VIA).find(k => VIA[k]() && squeezed(VIA[k]()) === s) || Object.keys(VIA).find(k => k.startsWith(s)) || '' : ''; };
   const answers = {
     born: 'Conversations', most: 5000,
     // The ways this conversation can be answered, the one to offer first: [{ key, name, channel? }]. `said`: what its
     // messages say of themselves, oldest first ({ way: 'in' | 'out' | 'note', via }). The booking channel is offered only
     // where a message went through one, and the way the guest last wrote comes first.
     ways(said) {
-      const real = list(said).filter(m => m && m.way !== 'note' && m.via), chan = [...real].reverse().map(m => m.via).find(v => !OWN_WAYS.includes(wayOf(v))) || '';
-      const all = [...(chan ? [{ key: 'channel', name: chan, channel: chan }] : []), ...OWN_WAYS.map(k => ({ key: k, name: VIA[k]() }))];
+      const real = list(said).filter(m => m && m.way !== 'note' && m.via), chan = [...real].reverse().map(m => m.via).find(v => !wayOf(v)) || '';
+      const all = [...(chan ? [{ key: 'channel', name: chan, channel: chan }] : []), ...Object.keys(OWN_WAYS).map(k => ({ key: k, name: OWN_WAYS[k]() }))];
       const last = [...real].reverse().find(m => m.way === 'in') || real[real.length - 1], pickd = (last && all.find(w => w.name === last.via || (!w.channel && w.key === wayOf(last.via)))) || all[0];
       return [pickd, ...all.filter(w => w !== pickd)];
     },
     // Send it. Gives { id, at, way } as Guesty kept it.
     async send(c, id, { text: words, way }) {
-      const type = way && way.key === 'channel' ? (wayOf(way.channel) === 'airbnb2' ? 'airbnb2' : 'platform') : way && ['email', 'sms', 'whatsapp'].includes(way.key) ? way.key : '';
+      const type = way && way.key === 'channel' ? ((G.which('channel', way.channel) || {}).id === AIRBNB ? 'airbnb2' : 'platform') : way && OWN_WAYS[way.key] ? way.key : '';
       if (!id || !type) throw new PmsError(Sx('SayGuestyWasNotToldHowToSendIt', "{Guesty} was not told how to send it"), { kind: 'error' });
       const r = await c.send('POST', '/communication/conversations/' + encodeURIComponent(id) + '/send-message', { module: { type }, body: String(words) });
       const d = (r && typeof r.data === 'object' && r.data) || (r && typeof r === 'object' ? r : {}) || {};
@@ -440,7 +444,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // The record of that one message, as the import reads a conversation: it is added to the thread the ledger holds, in
     // the name of the member who sent it. `to`: whom it went to, as an entity on the ledger.
     said(id, sent, { text: words, who, entity, to }) {
-      const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[wayOf(sent.way.channel)] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
+      const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
       rec.title = '';
       rec.options = {}; rec.links = {};
       for (const m of rec.msgs) { m.from = entity ? { entity } : null; m.to = to ? [{ entity: to }] : []; }
@@ -477,21 +481,21 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
 
   // A task, brought in as a task: its title, where it stands, when it is due. Times are written as the account's clock shows them.
-  const TASK_STATE = { completed: 'Finished', done: 'Finished', finished: 'Finished', canceled: 'Cancelled', cancelled: 'Cancelled', inprogress: 'Working', started: 'Working', working: 'Working' };
+  const stateOf = s => (G.means('finished', s) && 'Finished') || (G.means('off', s) && 'Cancelled') || (G.means('working', s) && 'Working') || 'Pending';      // the states of a task, by the handles they were born with (M.TASK)
   const localTime = (v, zone) => { const iso = when(v); if (!iso) return undefined; try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; } catch (e) { return iso.slice(0, 16).replace('T', ' '); } };
   const task = (t, ctx) => { const zone = ctx && ctx.account && ctx.account.raw && typeof ctx.account.raw.timezone === 'string' ? ctx.account.raw.timezone : 'UTC', status = val(t.status);
     const from = first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), by = first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))), at = first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined);
-    return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), Sx('SayTask', "{Task}")), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: TASK_STATE[String(status || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Pending', due: localTime(first(by, at), zone), start: localTime(from, zone),
+    return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), Sx('SayTask', "{Task}")), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: stateOf(status), due: localTime(first(by, at), zone), start: localTime(from, zone),
       fields: { TaskTitle: val(t.taskTitle), TaskStatus: status, TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: at, EndTime: val(t.endTime), CanStartAfter: from, MustFinishBefore: by },
       links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'), typeof t.listing === 'string' ? t.listing : undefined, typeof t.listingId === 'string' ? t.listingId : undefined)],
         Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined, typeof t.reservationId === 'string' ? t.reservationId : undefined)],
         TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } }; };
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
-  const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), object: objectOf(f), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
+  const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), object: objectOf(f), type: G.means('number', f.type || f.fieldType) ? 'decimal' : G.means('date', f.type || f.fieldType) ? 'date' : 'text' });
   // The account's custom fields are of two kinds: Guesty says which in `object`, listing or reservation (read from its
   // reference). One it does not say is a listing's, as all were taken before.
-  const objectOf = f => /^reserv/i.test(String((f && (f.object || f.objectType)) || '')) ? 'reservation' : 'listing';
+  const objectOf = f => G.means('booking', f && (f.object || f.objectType)) ? 'reservation' : 'listing';
   const fieldsOf = object => r => arr(r).filter(f => f && typeof f === 'object' && objectOf(f) === object);
 
   /* ---------- reading every one of a kind ---------- */
@@ -554,7 +558,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // to another (two listings of one home), a block set by hand, the time kept free around a stay, an owner's stay, a calendar
   // brought in from elsewhere, a yearly limit, a calendar closed unless opened. What Guesty works out from the day it is asked on
   // (an: too soon, bw: too far ahead) and from a multi-unit's units (a) is nobody's block, and changes by itself: left out.
-  const BLOCKED = { sr: 'linked', m: 'hand', pt: 'around', o: 'owner', ic: 'calendar', abl: 'limit', bd: 'closed' };
+  const closedBy = word => CLOSED[(G.which('closed', word) || {}).born];
   // Whole months, from the first day of the last one to the end of the twelfth from now: the span moves once a month, so a
   // calendar that did not change says the same each time it is read
   const calendarSpan = () => { const d = new Date(now()), y = d.getUTCFullYear(), m = d.getUTCMonth(), iso = (...a) => new Date(Date.UTC(...a)).toISOString().slice(0, 10); return { startDate: iso(y, m - 1, 1), endDate: iso(y, m + 13, 0) }; };
@@ -583,10 +587,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     if (!v.calendar) return { id: String(v._id), fields: { CalendarBlocks: undefined } };
     const r = v.calendar, at = [r, r.days, r.data, r.data && r.data.days].find(x => x && Array.isArray(x.calendar)); if (!at) return null;
     const days = at.calendar.filter(x => x && typeof x.date === 'string').sort((a, b) => a.date.localeCompare(b.date)), held = at.blocks && typeof at.blocks === 'object' ? at.blocks : {}, runs = new Map(), all = [];
-    const whyOf = id => { const b = held[id]; return b && typeof b === 'object' ? BLOCKED[String(b.type || '').toLowerCase()] : undefined; };
+    const whyOf = id => { const b = held[id]; return b && typeof b === 'object' ? closedBy(b.type) : undefined; };
     days.forEach((x, i) => {
       const own = list(x.blockIds).map(String).filter(whyOf), why = new Set(own.map(whyOf));
-      const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && BLOCKED[k] && !why.has(BLOCKED[k])).map(([k]) => ':' + BLOCKED[k]);      // a night said to be blocked with no block named
+      const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && closedBy(k) && !why.has(closedBy(k))).map(([k]) => ':' + closedBy(k));      // a night said to be blocked with no block named
       for (const key of new Set([...own, ...bare])) { const run = runs.get(key); if (run && run.z === i - 1) run.z = i; else { const next = { key, a: i, z: i }; runs.set(key, next); all.push(next); } }
     });
     const day = t => /^\d{4}-\d{2}-\d{2}/.test(String(t || '')) ? String(t).slice(0, 10) : '';
@@ -597,9 +601,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       return [from, to, why, booking || '-', listing && listing !== String(v._id) ? listing : '-', ...(why === 'hand' && text(b.note) ? [b.note.replace(/\s+/g, ' ').trim().slice(0, 200)] : [])].join(' ');
     });
     // the smart calendar rules that close this listing: Guesty lists no rule, but each block a rule makes names the listing the rule begins with
-    const kinds = Object.values(held).filter(b => b && typeof b === 'object').map(b => [String(b.type || '').toLowerCase(), b]);
-    const leads = kinds.filter(([k]) => k === 'sr').map(([, b]) => text(first(pick(b, 'scr', 'sourceListingId'), pick(b, 'reservation', 'listingId')))).filter(id => id && id !== String(v._id));
-    return { id: String(v._id), ties: { CalendarSync: [...new Set(leads)] }, booked: kinds.some(([k]) => k === 'b'), fields: { CalendarBlocks: [...new Set(lines)].sort((a, b) => a.replace(/^\*/, ' ').localeCompare(b.replace(/^\*/, ' '))).slice(0, 400).join('\n') || undefined } };
+    const kinds = Object.values(held).filter(b => b && typeof b === 'object');
+    const leads = kinds.filter(b => closedBy(b.type) === 'linked').map(b => text(first(pick(b, 'scr', 'sourceListingId'), pick(b, 'reservation', 'listingId')))).filter(id => id && id !== String(v._id));
+    return { id: String(v._id), ties: { CalendarSync: [...new Set(leads)] }, booked: kinds.some(b => G.means('booked', b.type)), fields: { CalendarBlocks: [...new Set(lines)].sort((a, b) => a.replace(/^\*/, ' ').localeCompare(b.replace(/^\*/, ' '))).slice(0, 400).join('\n') || undefined } };
   }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
   // A look at every listing between syncs (apps/3900164.js, glance): the same list, a few requests, with each listing's own copy of its custom values

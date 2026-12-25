@@ -45,7 +45,7 @@ const spaces = require('./spaces');
 const naming = require('./naming');
 const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
 const { own, aloneIn, ANSWERS } = require('./conversation'), standard = require('./answer');
-const skill = require('./skills').reads({
+const skills = require('./skills'), skill = skills.reads({
   ReadATreeAsDecisions: { needs: 'tree', may: 'count, levels, short, cut, most' },      // (and three lines of #SayWhatAnAICannotSee, which ai.js reads)
   ShowWhatASourceHolds: { needs: 'entity', may: 'name, asks, about, above, from, kin, kin count, under count, intents count, intents here', lists: { fields: 'field, value', under: 'one, its name?, its about?', intents: 'intent, by, when, pinned?, runs?, part of?, against?, words' } },
 });
@@ -225,7 +225,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
           AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = l.intent_in AND r.type = ANY(${put(ANSWERS)}::bigint[]) AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL)
           AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_out = l.intent_in AND r.type = ANY(${put(ANSWERS)}::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL AND ${SAID('r.intent_in', put)}) ORDER BY l.intent_in DESC LIMIT ${MOST.scan}`)
       : await asks(put => `SELECT x.id, ${SAID('x.id', put)} AS said FROM (SELECT DISTINCT l.intent_in AS id FROM mench.links l WHERE l.entity_in = ${put(u.id)} AND ${BRINGS(k, put)} ORDER BY l.intent_in DESC LIMIT ${MOST.scan}) x ORDER BY x.id DESC`)).map(r => { if (r.said) said.add(N(r.id)); return N(r.id); });
-    const roots = [...new Set([...pins, ...found])].filter(id => !told.has(id)); if (!roots.length) return none;
+    const tables = skills.tables(), roots = [...new Set([...pins, ...found])].filter(id => !told.has(id) && !tables.includes(id)); if (!roots.length) return none;      // (a table of another service's words names an entity on one of its lines, and says nothing of it)
     // what says of one of them that it is not right, and which of those stand in its place: written by who wrote it, by who asks or by whoever runs the entity
     const wrong = (await q(`SELECT l.intent_out AS of, l.intent_in AS id, l.creator FROM mench.links l WHERE l.intent_out = ANY($1::bigint[]) AND l.type = ${AGAINST} AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 200`, [roots])).filter(r => !writers || writers.has(N(r.creator))).map(r => ({ of: N(r.of), id: N(r.id) }));
     const d = await down([...roots, ...wrong.map(x => x.id)], them, { not: [...told], most: roots.length + wrong.length + MOST.tree }), away = me ? await hidden(me).catch(() => new Set()) : new Set(), words = await wordsOf(d, me, true);

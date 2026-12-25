@@ -1,7 +1,7 @@
 // Phrases as an intent on the ledger says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, KEY } = require('./theirwords'), tray = require('./tray');
+const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, of, KEY } = require('./theirwords'), tray = require('./tray');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const hits = (line, text, at) => P.pattern(P.listOf(line), at).test(P.flat(text));
@@ -46,5 +46,17 @@ test('a maker is out of credit or was asked too often, in the words it says it i
 test('a word added to the intent is understood from then on, one taken out no longer is, and without the intent nothing is', () => {
   skills.put(KEY, 'a listing is live: actif, en ligne\na listing is off: hors ligne\nwrite to me no more: assez\na small version: petit\nout of credit: solde\nasked too often: trop vite');
   assert.ok(means('live', 'En ligne', true) && !means('live', 'ACTIVE', true) && means('stop', 'Assez !', true) && !means('stop', 'STOP', true));
+});
+test('a service with a skill to itself: a word stands for the entity its line references, and all of it has to be said', () => {
+  const W = of('KnowWhatATestMeans', { which: { channel: 'booked through', built: 'a listing is' }, means: { done: 'a task is finished' } });
+  const words = 'booked through @Direct: be, website\nbooked through @Airbnb: ... airbnb* ...\nbooked through @Bookingcom: ... booking* ...\na listing is @SubUnit: mtl child\n\na task is finished: completed, done', refs = { Direct: [5, 'Direct'], Airbnb: [1, 'Airbnb'], Bookingcom: [2, 'Booking.com'], SubUnit: [3, 'Sub-Unit'] };
+  assert.throws(() => { skills.put('KnowWhatATestMeans', words); W.which('channel', 'airbnb2'); }, /not read yet/, 'before the ledger has said which entities they are, nothing is guessed');
+  skills.put('KnowWhatATestMeans', words, refs);
+  const at = w => (W.which('channel', w) || { name: '' }).name;
+  assert.deepStrictEqual(['airbnb2', 'via-Airbnb now', 'bookingCom', 'Booking.com', 'BE', 'be there', 'hopper', '', null].map(at), ['Airbnb', 'Airbnb', 'Booking.com', 'Booking.com', 'Direct', '', '', '', '']);
+  assert.deepStrictEqual([W.which('built', 'MTL_CHILD').born, W.which('built', 'MTL'), W.which('built', 'Sub-Unit').id], ['subunit', null, 3], 'or by what the entity is called itself');
+  assert.ok(W.means('done', 'Completed') && !W.means('done', 'not completed') && !W.means('done', undefined));
+  skills.put('KnowWhatATestMeans', words + '\nbooked through @Hopper: hopper', { ...refs, Hopper: [4, 'Hopper'] }); assert.strictEqual(at('hopper'), 'Hopper', 'a line that is added is read from then on');
+  const spec = skills.declared.get('knowwhatatestmeans'); assert.ok(!skills.wrong(spec, words) && /booked through/.test(skills.wrong(spec, words.replace(/booked through/g, 'sold by'))) && /a task is finished/.test(skills.wrong(spec, words.replace('a task is finished', 'it is over'))), 'a change that loses a kind of line is refused');
 });
 console.log('phrases: ' + passed + ' tests passed');

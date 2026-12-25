@@ -77,6 +77,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameAnIntentFromItsTitle`).
 - `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
+  A service that says much in words of its own has a skill to itself (`of`), such as `#KnowWhatGuestyMeans`, where a line may stand for an entity: which channel, which rating.
 - `manage.js` changing the ledger by hand: editing and removing entities and intents, and the links between entities.
 - `related.js` what changes with a name: the entities named after the one being renamed, and the descriptions, links and intents that say it, shown in
   the new words in the window that renames it and written with it.
@@ -310,7 +311,7 @@ Whoever renames an entity or writes in another language would change what the si
   what a number counts is the unit its term is placed under. Moving the entity changes what the site does; renaming it does not.
 - **What an intent references** decides what is done with it.
 - **A word that comes from elsewhere** (a booking system, an AI maker, a person on WhatsApp) is matched once to what it means here,
-  by a line of the skill `#KnowWhatOtherServicesMean`: `means('credit', text)` (`theirwords.js`).
+  by a line of the skill `#KnowWhatOtherServicesMean`: `means('credit', text)`. Where it stands for an entity, the line references that entity: `G.which('channel', word)` (`theirwords.js`).
 - **What is kept by its name**, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
 - **What a member keeps for themselves** goes on the ledger (`keeps.js`), never in one browser alone.
 

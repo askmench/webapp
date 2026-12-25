@@ -65,7 +65,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual([rec.fields.Title, rec.fields.Nickname, rec.fields.Active, rec.fields.Listed, rec.fields.City, rec.fields.PostalCode, rec.fields.Latitude, rec.fields.CleaningFee, rec.fields.Currency, rec.fields.WeeklyFactor, rec.fields.MinNights, rec.fields.Summary],
       ['Loft', 'LOFT', false, true, 'Vancouver', 'V5Y', 49.2, 0, 'CAD', 0.9, 2, 'Nice.']);
     assert.deepStrictEqual([rec.fields.AirbnbLink, rec.fields.BookingLink, rec.fields.VrboLink, rec.fields.Pictures], ['https://www.airbnb.com/rooms/9007199254740993', 'ID: 77', 'https://www.vrbo.com/123', 'https://img/1.jpg\nhttps://img/2.jpg']);
-    assert.deepStrictEqual(rec.options, { ListingType: ['Sub-Unit'], PropertyType: ['Apartment'], RoomType: ['Entire Home/Apt'], ListingTags: ['VIP', 'Downtown'], Amenities: ['Wifi'], Channels: ['Airbnb', 'Booking.com', 'VRBO'] });
+    assert.deepStrictEqual(rec.options, { ListingType: ['Sub-Unit'], PropertyType: ['Apartment'], RoomType: ['Entire Home/Apt'], ListingTags: ['VIP', 'Downtown'], Amenities: ['Wifi'], Channels: ['Airbnb', 'Booking.com', 'Vrbo'] });
     assert.deepStrictEqual(rec.links, { HomeOwners: ['o1', 'o2'], Listings: ['parent1'] });
     assert.deepStrictEqual(rec.custom, [{ id: 'f1', value: 'the whole text' }, { id: 'f2', value: 4 }], 'a long text is taken whole');
     for (const key of Object.keys(rec.fields)) assert.ok(M.keysOf('Listings').includes(key), key + ' is not a field of a listing');
@@ -125,7 +125,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(M.CUSTOM, { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' });
     assert.ok(M.ORDER.indexOf('ReservationCustomFields') < M.ORDER.indexOf('Reservations'));
     assert.deepStrictEqual([kindOf(g, 'ListingTags').shape(' VIP '), kindOf(g, 'ListingTags').shape(''), kindOf(g, 'Amenities').shape({ name: 'Gym', group: 'Wellness' }).name, kindOf(g, 'Channels').shape({ _id: 'i1', platform: 'homeaway2' }).name, kindOf(g, 'Channels').shape({ _id: 'i2', platform: 'manual' }).name],
-      [{ id: 'VIP', name: 'VIP' }, null, 'Gym', 'VRBO', 'Manual']);
+      [{ id: 'VIP', name: 'VIP' }, null, 'Gym', 'Vrbo', 'Manual']);
     assert.deepStrictEqual(kindOf(g, 'PMSAccount').shape({ _id: 'acc', name: 'Stays', email: 'o@x.co', currency: 'CAD', timezone: 'America/Vancouver', companyInformation: { country: 'Canada' }, billing: { card: 'x' } }).fields,
       { AccountName: 'Stays', AccountEmail: 'o@x.co', AccountCurrency: 'CAD', AccountTimezone: 'America/Vancouver', AccountCountry: 'Canada' });
     const cx = kindOf(g, 'Complexes').shape({ id: 'c1', title: 'Tower', nickname: 'TWR', propertyIds: ['l1', 'l2'], tags: ['x'] });
@@ -220,7 +220,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual([bk.title, bk.msgs.map(m => m.text), bk.lang], ['8.8 out of 10 · Booking.com review', ['[2026-09-30 10:00 UTC · Guest · Booking.com review]\nTrès bien\n\nLiked: Tout\n\nDisliked: Rien'], 'fr']);
     assert.deepStrictEqual([bk.fields.ReviewRating, bk.fields.RatingOutOf, bk.fields.RatingCleanliness, bk.fields.RatingStaff, bk.fields.RatingFacilities, bk.fields.ReviewedAt], [8.8, 10, 10, 9, 7.5, '2026-09-30T10:00:00.000Z']);      // a time with no zone is read as UTC wherever the server runs
     const vr = shape({ ...base, channelId: 'homeaway2', rawReview: { title: { locale: 'en_US', value: 'Lovely' }, body: { locale: 'en_US', value: 'We enjoyed it' }, starRatingOverall: 4, starRatings: [{ category: 'CLEANLINESS', value: 5 }], createdDateTime: '2026-09-29T12:00:00Z' } });
-    assert.deepStrictEqual([vr.title, vr.msgs.map(m => m.text.split('\n').slice(1).join('|')), vr.fields.ReviewRating, vr.fields.RatingOutOf, vr.fields.RatingCleanliness, vr.lang], ['8 out of 10 · VRBO review', ['Lovely||We enjoyed it'], 8, 5, 10, 'en']);
+    assert.deepStrictEqual([vr.title, vr.msgs.map(m => m.text.split('\n').slice(1).join('|')), vr.fields.ReviewRating, vr.fields.RatingOutOf, vr.fields.RatingCleanliness, vr.lang], ['8 out of 10 · Vrbo review', ['Lovely||We enjoyed it'], 8, 5, 10, 'en']);
     // and then the host's answer, an intent of its own, written as the connection and for the guest
     const answered = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 4, public_review: 'Good', reviewee_response: 'Thank you, Ann' } });
     assert.deepStrictEqual(answered.msgs.map(m => [m.id, m.side, m.from, m.to, m.text.split('\n')[1]]), [['review', 'in', { kind: 'Guests', id: 'g1' }, [], 'Good'], ['answer', 'out', null, [{ kind: 'Guests', id: 'g1' }], 'Thank you, Ann']]);
