@@ -52,7 +52,7 @@ function pool({ broken = () => false } = {}) { const asked = [], out = []; let b
     assert.ok(!(await say([4], ['error', 'error', 'error'])).ok); assert.ok((await say([], ['key', 'key'])).ok, 'two are too few to say');
   });
   await test("a guest's message: how long after it was written it was here", async () => {
-    const now = 1766000000, say = rows => RUN.TestGuestMessages({ now: () => now * 1000, guests: async () => ({ at: 3, list: 4 }), q: async (sql, args) => { assert.deepStrictEqual(args.slice(0, 2), [3, 4]); return rows.map(([ago, wait]) => ({ sent: now - ago, came: now - ago + wait })); } });
+    const now = 1766000000, say = rows => RUN.TestGuestMessages({ now: () => now * 1000 + 247, guests: async () => ({ at: 3, list: 4 }), q: async (sql, args) => { assert.deepStrictEqual(args.slice(0, 2), [3, 4]); assert.ok(Number.isInteger(args[2])); return rows.map(([ago, wait]) => ({ sent: now - ago, came: now - ago + wait })); } });
     const ok = await say([[7200, 8], [6000, 9], [90000, 4000], [3000, 700]]); assert.ok(ok.ok && ok.figure === '9.0 s' && /2 took more than ten minutes/.test(ok.says), ok.says);
     assert.ok(!(await say([[7200, 900], [6000, 1200], [3000, 700], [1000, 5]])).ok); assert.ok((await say([])).ok); assert.ok((await RUN.TestGuestMessages({ now: () => 1, guests: async () => ({ at: 0, list: 0 }) })).ok);
   });
